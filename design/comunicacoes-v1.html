@@ -1,0 +1,671 @@
+<title>CMCRM — Comunicações v1</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 6px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+    --sidebar-w: 216px; --sidebar-w-collapsed: 64px; --topbar-h: 56px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button { font-family: inherit; }
+  input, textarea { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
+
+  .icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- Shell ---------- */
+  .shell { display: flex; height: 100vh; min-height: 640px; }
+  .sidebar { width: var(--sidebar-w); flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-head { height: var(--topbar-h); display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .org-switch { display: flex; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; color: var(--text); padding: 6px; border-radius: var(--radius); flex: 1; min-width: 0; text-align: left; }
+  .org-switch:hover { background: var(--neutral-100); }
+  .org-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-scroll { flex: 1; overflow-y: auto; padding: 8px 8px 12px; }
+  .nav-top { display: flex; flex-direction: column; gap: 1px; margin-bottom: 10px; }
+  .nav-group { margin-bottom: 4px; }
+  .group-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--text-soft); text-decoration: none; font-size: 12.5px; font-weight: 500; }
+  .nav-item:hover { background: var(--neutral-100); color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--mist); color: var(--accent); font-weight: 600; }
+  .nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-count { font-size: 10.5px; font-weight: 600; color: var(--text-muted); background: var(--neutral-100); border-radius: 999px; padding: 1px 6px; font-variant-numeric: tabular-nums; }
+  .nav-item[aria-current="page"] .nav-count { background: var(--surface); color: var(--accent); }
+  .sidebar-foot { border-top: 1px solid var(--border); padding: 10px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; flex-shrink: 0; }
+  .user-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .user-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .user-role { font-size: 10.5px; color: var(--text-muted); }
+
+  .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100vh; }
+  .topbar { height: var(--topbar-h); flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .breadcrumb { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .search-trigger { display: flex; align-items: center; gap: 8px; width: 260px; max-width: 32vw; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); color: var(--text-muted); font-size: 12px; }
+  .kbd { margin-left: auto; font-size: 10.5px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--text-muted); background: var(--surface); }
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--radius); border: none; background: none; color: var(--text-soft); cursor: pointer; display: flex; align-items: center; justify-content: center; position: relative; }
+  .icon-btn:hover { background: var(--neutral-100); color: var(--text); }
+  .icon-btn .dot { position: absolute; top: 6px; right: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+  .btn { height: 32px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 600; border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-ghost { background: transparent; color: var(--accent); }
+  .btn-ghost:hover { background: var(--mist); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11px; }
+
+  /* ---------- State switcher ---------- */
+  .state-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--warning-bg); border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .state-bar span.note { font-size: 11px; color: var(--warning); flex-shrink: 0; }
+  .state-switch { display: inline-flex; gap: 2px; background: var(--surface); border-radius: var(--radius); padding: 2px; }
+  .state-switch button { border: none; background: none; cursor: pointer; font-family: inherit; font-size: 10.5px; font-weight: 600; color: var(--text-muted); padding: 4px 8px; border-radius: 4px; }
+  .state-switch button[aria-pressed="true"] { background: var(--mist); color: var(--accent); }
+
+  /* ---------- Communications 3-col ---------- */
+  .comm { flex: 1; display: flex; min-height: 0; }
+  [data-view] { display: none; flex: 1; min-height: 0; }
+  [data-view][data-active="true"] { display: flex; }
+
+  .col-queues { width: 172px; flex-shrink: 0; border-right: 1px solid var(--border); background: var(--surface); padding: 10px 8px; overflow-y: auto; }
+  .queue-item { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: var(--radius); font-size: 12px; font-weight: 500; color: var(--text-soft); cursor: pointer; }
+  .queue-item:hover { background: var(--neutral-100); }
+  .queue-item[aria-current="true"] { background: var(--mist); color: var(--accent); font-weight: 600; }
+  .queue-item .label { flex: 1; }
+  .queue-item .n { font-size: 10.5px; font-weight: 600; color: var(--text-muted); background: var(--neutral-100); border-radius: 999px; padding: 1px 6px; }
+  .queue-item[aria-current="true"] .n { background: var(--surface); color: var(--accent); }
+  .queue-sep { height: 1px; background: var(--border); margin: 8px 4px; }
+
+  .col-list { width: 300px; flex-shrink: 0; border-right: 1px solid var(--border); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
+  .list-search { padding: 8px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .list-search input { width: 100%; height: 30px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); padding: 0 9px; font-size: 12px; color: var(--text); }
+  .conv-scroll { flex: 1; overflow-y: auto; }
+  .conv-item { display: flex; gap: 9px; padding: 9px 12px; border-bottom: 1px solid var(--border); cursor: pointer; align-items: flex-start; }
+  .conv-item:hover { background: var(--neutral-50); }
+  .conv-item[data-selected="true"] { background: var(--mist); }
+  .chan-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex-shrink: 0; }
+  .chan-dot.unread { background: var(--accent); }
+  .chan-dot.read { background: transparent; border: 1.5px solid var(--neutral-300); }
+  .conv-main { flex: 1; min-width: 0; }
+  .conv-top-row { display: flex; justify-content: space-between; gap: 6px; }
+  .conv-name { font-size: 12px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .conv-time { font-size: 10.5px; color: var(--text-muted); flex-shrink: 0; }
+  .conv-sub { font-size: 11.5px; color: var(--text-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+  .conv-tags { display: flex; gap: 5px; margin-top: 4px; }
+  .tag { font-size: 9.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; padding: 1px 6px; border-radius: 999px; }
+  .tag-email { background: var(--mist); color: var(--accent); }
+  .tag-whatsapp { background: var(--success-bg); color: var(--success); }
+  .tag-unassoc { background: var(--warning-bg); color: var(--warning); }
+  .tag-handoff { background: var(--danger-bg); color: var(--danger); }
+
+  .col-thread { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--page-bg); }
+  .thread-head { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .thread-head-main { flex: 1; min-width: 0; }
+  .thread-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .thread-sub { font-size: 11.5px; color: var(--text-soft); margin-top: 1px; }
+  .link-select { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 11.5px; color: var(--text); background: var(--surface); cursor: pointer; }
+  .link-select:hover { background: var(--neutral-100); }
+
+  .thread-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .bubble-row { display: flex; }
+  .bubble-row.in { justify-content: flex-start; }
+  .bubble-row.out { justify-content: flex-end; }
+  .bubble { max-width: 62%; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; }
+  .bubble.in { background: var(--surface); border: 1px solid var(--border); border-top-left-radius: 2px; color: var(--text); }
+  .bubble.out { background: var(--accent); color: var(--accent-contrast); border-top-right-radius: 2px; }
+  .bubble-meta { font-size: 10px; margin-top: 4px; opacity: 0.75; }
+
+  .ai-block { align-self: flex-start; max-width: 78%; background: var(--mist); border-radius: var(--radius); padding: 10px 12px; font-size: 12px; color: var(--text); display: flex; flex-direction: column; gap: 4px; }
+  .ai-block .lbl { font-size: 10.5px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 5px; }
+  .ai-block .ev { font-size: 11px; color: var(--text-muted); }
+
+  .note-block { align-self: stretch; background: var(--warning-bg); border: 1px dashed var(--warning); border-radius: var(--radius); padding: 8px 12px; font-size: 11.5px; color: var(--warning); }
+
+  .composer { border-top: 1px solid var(--border); background: var(--surface); padding: 10px 14px 12px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+  .composer textarea { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; font-size: 12.5px; color: var(--text); background: var(--neutral-50); resize: vertical; }
+  .composer-actions { display: flex; align-items: center; gap: 6px; }
+  .composer-actions .spacer { flex: 1; }
+
+  .col-context { width: 260px; flex-shrink: 0; border-left: 1px solid var(--border); background: var(--surface); overflow-y: auto; transition: width 0.15s ease, opacity 0.15s ease; }
+  .col-context[data-open="false"] { width: 0; opacity: 0; overflow: hidden; border-left: none; }
+  .ctx-section { padding: 12px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .ctx-section:last-child { border-bottom: none; }
+  .ctx-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; gap: 8px; }
+  .kv .k { color: var(--text-muted); flex-shrink: 0; }
+  .kv .v { font-weight: 500; text-align: right; }
+  .ctx-ai { background: var(--mist); border-radius: 6px; padding: 9px 10px; font-size: 11.5px; color: var(--text); display: flex; gap: 6px; }
+  .ctx-ai .mark { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+  .banner { margin: 12px 16px 0; padding: 10px 14px; border-radius: var(--radius); font-size: 12px; display: flex; align-items: center; gap: 10px; }
+  .banner-danger { background: var(--danger-bg); color: var(--danger); }
+  .banner-warning { background: var(--warning-bg); color: var(--warning); }
+  .banner .spacer { flex: 1; }
+
+  .list-empty, .thread-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 40px 20px; text-align: center; }
+  .list-empty h4, .thread-empty h4 { font-size: 13px; font-weight: 600; color: var(--text); }
+  .list-empty p, .thread-empty p { font-size: 12px; color: var(--text-muted); max-width: 32ch; }
+
+  /* ---------- Association dialog ---------- */
+  .dlg-overlay { position: fixed; inset: 0; background: rgba(15,22,32,0.4); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .dlg-overlay[data-open="true"] { display: flex; }
+  .dlg { width: 420px; max-width: 92vw; background: var(--surface); border-radius: 10px; box-shadow: var(--shadow-pop); border: 1px solid var(--border); overflow: hidden; }
+  .dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+  .dlg-head h3 { font-size: 14px; font-weight: 600; }
+  .dlg-close { background: none; border: none; cursor: pointer; color: var(--text-muted); }
+  .dlg-body { padding: 14px 18px; display: flex; flex-direction: column; gap: 14px; max-height: 60vh; overflow-y: auto; }
+  .dlg-note { font-size: 12px; color: var(--text-soft); }
+  .dlg-group-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin-bottom: 6px; }
+  .radio-opt { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; font-size: 12.5px; cursor: pointer; }
+  .radio-opt input { margin-top: 2px; }
+  .radio-opt .rlabel { font-weight: 600; color: var(--text); }
+  .radio-opt .rmeta { font-size: 11px; color: var(--text-muted); }
+  .check-opt { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-soft); padding: 3px 0; }
+  .dlg-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+  .gate-note { max-width: 100%; padding: 8px 16px; background: var(--warning-bg); color: var(--warning); font-size: 11px; display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+</style>
+
+<div class="shell" id="shell" style="flex-direction: column; height: 100vh;">
+  <div class="gate-note"><span>◆</span><span>Wireframe de alta fidelidade — Gate C. Use o seletor de estado para revisar os 6 estados obrigatórios de Comunicações (doc 04 §13). O painel de estado não existe no produto final.</span></div>
+
+  <div style="display: flex; flex: 1; min-height: 0;">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <button class="org-switch" type="button">
+          <svg width="20" height="16" viewBox="0 0 22 18" aria-hidden="true"><polygon points="11,0 22,18 0,18" fill="var(--accent)"></polygon><polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35"></polygon></svg>
+          <span class="org-name">CloudMountain Solutions</span>
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+        </button>
+      </div>
+      <nav class="nav-scroll">
+        <div class="nav-top">
+          <a class="nav-item" href="#" title="Meu Dia">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"></circle><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6"></path></svg>
+            <span class="nav-label">Meu Dia</span>
+          </a>
+          <a class="nav-item" href="#" aria-current="page" title="Comunicações">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v7H6.5L3 13.5v-3H2z"></path></svg>
+            <span class="nav-label">Comunicações</span>
+            <span class="nav-count">12</span>
+          </a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Trabalho</div>
+          <a class="nav-item" href="#" title="Tarefas"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect><path d="M5 8.2l2 2 4-4.4"></path></svg><span class="nav-label">Tarefas</span><span class="nav-count">9</span></a>
+          <a class="nav-item" href="#" title="Reuniões"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="1.5"></rect><path d="M2.5 6.2h11"></path></svg><span class="nav-label">Reuniões</span></a>
+          <a class="nav-item" href="#" title="Aprovações"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.6"></path><rect x="2" y="2" width="12" height="12" rx="3"></rect></svg><span class="nav-label">Aprovações</span><span class="nav-count">3</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Relacionamentos</div>
+          <a class="nav-item" href="#" title="Grupos econômicos"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"></circle><circle cx="11" cy="9.5" r="2.6"></circle></svg><span class="nav-label">Grupos econômicos</span></a>
+          <a class="nav-item" href="#" title="Empresas"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="11" rx="0.6"></rect><path d="M9.5 6.2h4v7.3h-4z"></path></svg><span class="nav-label">Empresas</span></a>
+          <a class="nav-item" href="#" title="Pessoas"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.4"></circle><path d="M3 13.4c0-2.6 2.2-4 5-4s5 1.4 5 4"></path></svg><span class="nav-label">Pessoas</span></a>
+          <a class="nav-item" href="#" title="Leads"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11l-4 5.4v4l-3 1.4v-5.4z"></path></svg><span class="nav-label">Leads</span><span class="nav-count">4</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Vendas</div>
+          <a class="nav-item" href="#" title="Oportunidades"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 14,8 8,14 2,8"></polygon></svg><span class="nav-label">Oportunidades</span></a>
+          <a class="nav-item" href="#" title="Pipeline"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V6M8 13V3M13 13V9"></path></svg><span class="nav-label">Pipeline</span></a>
+          <a class="nav-item" href="#" title="Produtos"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l5.2 3v6L8 14 2.8 11V5z"></path></svg><span class="nav-label">Produtos</span></a>
+          <a class="nav-item" href="#" title="Propostas"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2h6l2 2v9.6H4z"></path></svg><span class="nav-label">Propostas</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Inteligência</div>
+          <a class="nav-item" href="#" title="Relatórios"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8.5M8 13V4M13 13v-6"></path></svg><span class="nav-label">Relatórios</span></a>
+          <a class="nav-item" href="#" title="Pipeline em risco"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path></svg><span class="nav-label">Pipeline em risco</span></a>
+          <a class="nav-item" href="#" title="Qualidade dos dados"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.4l4-1.4 4 1.4v4.4c0 3-1.7 5-4 5.8-2.3-.8-4-2.8-4-5.8z"></path></svg><span class="nav-label">Qualidade dos dados</span></a>
+        </div>
+      </nav>
+      <div style="padding: 0 8px;">
+        <a class="nav-item" href="#" title="Administração" style="margin-bottom: 4px;">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h7M11.5 5.5h2.5M2 10.5h2.5M7 10.5h7"></path><circle cx="9" cy="5.5" r="1.6"></circle><circle cx="5" cy="10.5" r="1.6"></circle></svg>
+          <span class="nav-label">Administração</span>
+        </a>
+      </div>
+      <div class="sidebar-foot">
+        <div class="avatar">AS</div>
+        <div class="user-meta"><span class="user-name">Álvaro Sakae</span><span class="user-role">Executivo comercial</span></div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <div class="topbar">
+        <span class="breadcrumb">Comunicações</span>
+        <button class="search-trigger" type="button">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M13 13l-2.7-2.7"></path></svg>
+          <span>Buscar ou executar um comando…</span>
+          <span class="kbd">⌘K</span>
+        </button>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" style="stroke: var(--accent-contrast);"><path d="M8 3v10M3 8h10"></path></svg>Criar</button>
+          <button class="icon-btn" type="button" id="themeToggle" title="Alternar tema claro/escuro">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="sun"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path></svg>
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="moon" style="display: none;"><path d="M13 9.3A5.3 5.3 0 1 1 6.7 3a4.2 4.2 0 0 0 6.3 6.3z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="state-bar">
+        <span class="note">Estados (revisão):</span>
+        <div class="state-switch" role="group">
+          <button type="button" data-set-state="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-set-state="vazio">Vazio</button>
+          <button type="button" data-set-state="nao-associado">Não associado</button>
+          <button type="button" data-set-state="erro-envio">Erro de envio</button>
+          <button type="button" data-set-state="conexao-perdida">Conexão perdida</button>
+          <button type="button" data-set-state="handoff">Handoff</button>
+        </div>
+      </div>
+
+      <div class="comm">
+
+        <!-- ===== NORMAL ===== -->
+        <div data-view="normal" data-active="true">
+          <div class="col-queues">
+            <div class="queue-item" aria-current="true"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item"><span class="label">Todas</span><span class="n">12</span></div>
+            <div class="queue-item"><span class="label">E-mail</span></div>
+            <div class="queue-item"><span class="label">WhatsApp</span></div>
+            <div class="queue-item"><span class="label">Reuniões</span></div>
+            <div class="queue-sep"></div>
+            <div class="queue-item"><span class="label">Não associados</span><span class="n">3</span></div>
+            <div class="queue-item"><span class="label">Aguardando</span><span class="n">7</span></div>
+            <div class="queue-item"><span class="label">Handoffs</span><span class="n">1</span></div>
+            <div class="queue-item"><span class="label">Atribuídas a mim</span></div>
+          </div>
+
+          <div class="col-list">
+            <div class="list-search"><input type="text" placeholder="Buscar conversas…" /></div>
+            <div class="conv-scroll">
+              <div class="conv-item" data-selected="true">
+                <span class="chan-dot unread"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Carlos Mendes · Atlas</span><span class="conv-time">25 min</span></div>
+                  <div class="conv-sub">Revisão da proposta v3 — prazo e cronograma</div>
+                  <div class="conv-tags"><span class="tag tag-email">E-mail</span></div>
+                </div>
+              </div>
+              <div class="conv-item">
+                <span class="chan-dot read"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Juliana Silva · Porto Sul</span><span class="conv-time">ontem</span></div>
+                  <div class="conv-sub">Confirmação da agenda de visita técnica</div>
+                  <div class="conv-tags"><span class="tag tag-email">E-mail</span></div>
+                </div>
+              </div>
+              <div class="conv-item">
+                <span class="chan-dot unread"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Número desconhecido</span><span class="conv-time">2 min</span></div>
+                  <div class="conv-sub">Preciso de um orçamento para CFTV</div>
+                  <div class="conv-tags"><span class="tag tag-whatsapp">WhatsApp</span><span class="tag tag-unassoc">Não associado</span></div>
+                </div>
+              </div>
+              <div class="conv-item">
+                <span class="chan-dot read"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Lead qualificado</span><span class="conv-time">5 dias</span></div>
+                  <div class="conv-sub">Aguardando retorno sobre proposta comercial</div>
+                  <div class="conv-tags"><span class="tag tag-whatsapp">WhatsApp</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-thread">
+            <div class="thread-head">
+              <div class="thread-head-main">
+                <div class="thread-title">Carlos Mendes · Atlas Engenharia</div>
+                <div class="thread-sub">Proposta Data Center</div>
+              </div>
+              <button class="link-select" type="button">Oportunidade: Expansão Data Center <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" style="width:12px;height:12px;"><path d="M4 6l4 4 4-4"></path></svg></button>
+              <button class="icon-btn" type="button" id="ctxToggle" title="Mostrar/ocultar contexto">
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"></rect><path d="M10.5 2.5v11"></path></svg>
+              </button>
+            </div>
+            <div class="thread-body">
+              <div class="bubble-row in">
+                <div class="bubble in">Olá Álvaro, revisamos a proposta v3 internamente. Precisamos ajustar o cronograma de entrega — é possível estender em 15 dias?<div class="bubble-meta">Carlos Mendes · 25 min atrás</div></div>
+              </div>
+              <div class="ai-block">
+                <span class="lbl">◆ Resumo da IA</span>
+                <span>Pedido: revisar prazo de entrega em +15 dias. Cliente ainda não confirmou aprovação de compras.</span>
+                <span class="ev">Evidência: mensagem acima</span>
+              </div>
+              <div class="note-block">Nota interna: já alinhei com o time técnico, prazo de +15 dias é viável.</div>
+              <div class="bubble-row out">
+                <div class="bubble out">Vou verificar com nosso time técnico e retorno ainda hoje com uma posição.<div class="bubble-meta">Álvaro Sakae · 20 min atrás</div></div>
+              </div>
+            </div>
+            <div class="composer">
+              <textarea placeholder="Escreva uma resposta…">Carlos, confirmamos o novo cronograma com +15 dias. Segue anexo o cronograma revisado.</textarea>
+              <div class="composer-actions">
+                <button class="btn btn-secondary btn-sm" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" style="width:13px;height:13px;"><path d="M5 8.5l4-4a2.5 2.5 0 0 1 3.5 3.5l-6 6a1.5 1.5 0 0 1-2-2l5-5"></path></svg>Anexo</button>
+                <button class="btn btn-secondary btn-sm" type="button">Nota interna</button>
+                <button class="btn btn-ghost btn-sm" type="button">◆ Sugerir rascunho</button>
+                <span class="spacer"></span>
+                <button class="btn btn-primary" type="button">Enviar</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-context" id="ctxPanel" data-open="true">
+            <div class="ctx-section">
+              <span class="ctx-title">Empresa</span>
+              <div class="kv"><span class="k">Nome</span><span class="v">Atlas Engenharia</span></div>
+              <div class="kv"><span class="k">Grupo</span><span class="v">Atlas Holding</span></div>
+              <div class="kv"><span class="k">Responsável</span><span class="v">Álvaro Sakae</span></div>
+            </div>
+            <div class="ctx-section">
+              <span class="ctx-title">Oportunidade</span>
+              <div class="kv"><span class="k">Valor</span><span class="v">R$ 850.000</span></div>
+              <div class="kv"><span class="k">Etapa</span><span class="v">Negociação</span></div>
+              <div class="kv"><span class="k">Fechamento</span><span class="v">30/08/2026</span></div>
+            </div>
+            <div class="ctx-section">
+              <span class="ctx-title">Resumo</span>
+              <div class="ctx-ai"><span class="mark">◆</span><span>Relacionamento ativo, risco: compras ainda não envolvida.</span></div>
+            </div>
+            <div class="ctx-section">
+              <span class="ctx-title">Compromissos</span>
+              <div class="kv"><span class="k">Próxima ação</span><span class="v">Responder revisão</span></div>
+              <div class="kv"><span class="k">Reunião</span><span class="v">Hoje, 14:00</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== VAZIO ===== -->
+        <div data-view="vazio">
+          <div class="col-queues">
+            <div class="queue-item"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item" aria-current="true"><span class="label">Handoffs</span><span class="n">0</span></div>
+            <div class="queue-item"><span class="label">Todas</span><span class="n">12</span></div>
+          </div>
+          <div class="col-list">
+            <div class="list-search"><input type="text" placeholder="Buscar conversas…" /></div>
+            <div class="list-empty">
+              <h4>Nenhuma conversa nesta fila</h4>
+              <p>Não há handoffs pendentes no momento. Novas transferências aparecem aqui assim que um agente precisar da sua ajuda.</p>
+            </div>
+          </div>
+          <div class="col-thread">
+            <div class="thread-empty">
+              <h4>Selecione uma conversa</h4>
+              <p>Escolha uma conversa na lista ao lado para ver o histórico completo.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== NÃO ASSOCIADO ===== -->
+        <div data-view="nao-associado">
+          <div class="col-queues">
+            <div class="queue-item"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item" aria-current="true"><span class="label">Não associados</span><span class="n">3</span></div>
+            <div class="queue-item"><span class="label">Todas</span><span class="n">12</span></div>
+          </div>
+          <div class="col-list">
+            <div class="list-search"><input type="text" placeholder="Buscar conversas…" /></div>
+            <div class="conv-scroll">
+              <div class="conv-item" data-selected="true">
+                <span class="chan-dot unread"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Número desconhecido</span><span class="conv-time">2 min</span></div>
+                  <div class="conv-sub">Preciso de um orçamento para CFTV</div>
+                  <div class="conv-tags"><span class="tag tag-whatsapp">WhatsApp</span><span class="tag tag-unassoc">Não associado</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-thread">
+            <div class="thread-head">
+              <div class="thread-head-main">
+                <div class="thread-title">Número desconhecido</div>
+                <div class="thread-sub">+55 11 9****-2231</div>
+              </div>
+              <button class="link-select" type="button" id="openAssocBtn" style="border-color: var(--warning); color: var(--warning);">Associar conversa</button>
+            </div>
+            <div class="thread-body">
+              <div class="bubble-row in"><div class="bubble in">Boa tarde, vocês fazem orçamento de câmeras de CFTV para um galpão?<div class="bubble-meta">WhatsApp · 2 min atrás</div></div></div>
+              <div class="ai-block"><span class="lbl">◆ Sugestão</span><span>Encontramos possíveis correspondências para pessoa e empresa. Associe para continuar a conversa vinculada ao CRM.</span></div>
+            </div>
+            <div class="composer">
+              <textarea placeholder="Escreva uma resposta…"></textarea>
+              <div class="composer-actions">
+                <button class="btn btn-secondary btn-sm" type="button">Nota interna</button>
+                <span class="spacer"></span>
+                <button class="btn btn-primary" type="button" onclick="document.getElementById('assocOverlay').setAttribute('data-open','true')">Associar antes de responder</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== ERRO DE ENVIO ===== -->
+        <div data-view="erro-envio">
+          <div class="col-queues">
+            <div class="queue-item" aria-current="true"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item"><span class="label">Todas</span><span class="n">12</span></div>
+          </div>
+          <div class="col-list">
+            <div class="list-search"><input type="text" placeholder="Buscar conversas…" /></div>
+            <div class="conv-scroll">
+              <div class="conv-item" data-selected="true">
+                <span class="chan-dot unread"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Carlos Mendes · Atlas</span><span class="conv-time">25 min</span></div>
+                  <div class="conv-sub">Revisão da proposta v3</div>
+                  <div class="conv-tags"><span class="tag tag-email">E-mail</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-thread">
+            <div class="thread-head">
+              <div class="thread-head-main"><div class="thread-title">Carlos Mendes · Atlas Engenharia</div><div class="thread-sub">Proposta Data Center</div></div>
+            </div>
+            <div class="thread-body">
+              <div class="bubble-row in"><div class="bubble in">Precisamos ajustar o cronograma de entrega — é possível estender em 15 dias?<div class="bubble-meta">Carlos Mendes · 25 min atrás</div></div></div>
+              <div class="banner banner-danger" style="margin: 0;">
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg>
+                <span>Não foi possível enviar sua mensagem. Ela foi salva como rascunho — nada foi perdido.</span>
+                <span class="spacer"></span>
+                <button class="btn btn-secondary btn-sm" type="button">Tentar novamente</button>
+              </div>
+            </div>
+            <div class="composer">
+              <textarea placeholder="Escreva uma resposta…">Carlos, confirmamos o novo cronograma com +15 dias.</textarea>
+              <div class="composer-actions"><span class="spacer"></span><button class="btn btn-primary" type="button">Reenviar</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== CONEXÃO PERDIDA ===== -->
+        <div data-view="conexao-perdida">
+          <div class="col-queues">
+            <div class="queue-item"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item" aria-current="true"><span class="label">WhatsApp</span></div>
+          </div>
+          <div class="col-list">
+            <div class="banner banner-warning" style="margin: 10px 10px 0;">
+              <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg>
+              <span>WhatsApp desconectado há 3 h. Mensagens já recebidas continuam disponíveis.</span>
+            </div>
+            <div class="conv-scroll">
+              <div class="conv-item" data-selected="true">
+                <span class="chan-dot read"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Lead qualificado</span><span class="conv-time">5 dias</span></div>
+                  <div class="conv-sub">Aguardando retorno sobre proposta</div>
+                  <div class="conv-tags"><span class="tag tag-whatsapp">WhatsApp</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-thread">
+            <div class="thread-head"><div class="thread-head-main"><div class="thread-title">Lead qualificado</div><div class="thread-sub">WhatsApp comercial</div></div></div>
+            <div class="thread-body">
+              <div class="banner banner-warning">
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg>
+                <span>A sincronização foi interrompida há 3 horas porque a autorização expirou. Última sincronização bem-sucedida: hoje, 10:42.</span>
+                <span class="spacer"></span>
+                <button class="btn btn-secondary btn-sm" type="button">Reconectar</button>
+              </div>
+              <div class="bubble-row in"><div class="bubble in">Olá, ainda têm interesse na nossa proposta?<div class="bubble-meta">5 dias atrás</div></div></div>
+            </div>
+            <div class="composer">
+              <textarea placeholder="Reconecte o WhatsApp para responder…" disabled="disabled"></textarea>
+              <div class="composer-actions"><span class="spacer"></span><button class="btn btn-secondary" type="button" disabled="disabled">Enviar</button></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== HANDOFF ===== -->
+        <div data-view="handoff">
+          <div class="col-queues">
+            <div class="queue-item"><span class="label">Prioridade</span><span class="n">4</span></div>
+            <div class="queue-item" aria-current="true"><span class="label">Handoffs</span><span class="n">1</span></div>
+          </div>
+          <div class="col-list">
+            <div class="list-search"><input type="text" placeholder="Buscar conversas…" /></div>
+            <div class="conv-scroll">
+              <div class="conv-item" data-selected="true">
+                <span class="chan-dot unread"></span>
+                <div class="conv-main">
+                  <div class="conv-top-row"><span class="conv-name">Roberto Nunes · Atlas</span><span class="conv-time">4 min</span></div>
+                  <div class="conv-sub">Questão contratual sobre a proposta</div>
+                  <div class="conv-tags"><span class="tag tag-whatsapp">WhatsApp</span><span class="tag tag-handoff">Handoff</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="col-thread">
+            <div class="thread-head"><div class="thread-head-main"><div class="thread-title">Roberto Nunes · Atlas Engenharia</div><div class="thread-sub">Diretor Financeiro · decisor econômico</div></div></div>
+            <div class="thread-body">
+              <div class="bubble-row in"><div class="bubble in">Preciso entender uma cláusula contratual antes de aprovar o pagamento.<div class="bubble-meta">Roberto Nunes · 6 min atrás</div></div></div>
+              <div class="ai-block" style="background: var(--danger-bg);">
+                <span class="lbl" style="color: var(--danger);">◆ Transferido para atendimento humano</span>
+                <span>Motivo: questão jurídica sensível fora do escopo do agente. Histórico e resumo preservados abaixo.</span>
+                <span class="ev">Assumido por: fila de Pré-vendas</span>
+              </div>
+            </div>
+            <div class="composer">
+              <textarea placeholder="Assumir e responder…"></textarea>
+              <div class="composer-actions"><button class="btn btn-secondary btn-sm" type="button">Assumir conversa</button><span class="spacer"></span><button class="btn btn-primary" type="button">Enviar</button></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="dlg-overlay" id="assocOverlay">
+  <div class="dlg" role="dialog" aria-label="Associar esta conversa">
+    <div class="dlg-head"><h3>Associar esta conversa</h3><button class="dlg-close" type="button" onclick="document.getElementById('assocOverlay').setAttribute('data-open','false')">✕</button></div>
+    <div class="dlg-body">
+      <p class="dlg-note">Encontramos mais de uma possibilidade.</p>
+      <div>
+        <div class="dlg-group-label">Pessoa</div>
+        <label class="radio-opt"><input type="radio" name="pessoa" checked="checked" /><span><span class="rlabel">Carlos Mendes · Atlas Engenharia</span><br /><span class="rmeta">Mesmo e-mail e domínio</span></span></label>
+        <label class="radio-opt"><input type="radio" name="pessoa" /><span><span class="rlabel">Carlos Mendes · Atlas Serviços</span><br /><span class="rmeta">Mesmo nome, telefone diferente</span></span></label>
+        <label class="radio-opt"><input type="radio" name="pessoa" /><span><span class="rlabel">Criar nova pessoa</span></span></label>
+      </div>
+      <div>
+        <div class="dlg-group-label">Oportunidade</div>
+        <label class="radio-opt"><input type="radio" name="oport" checked="checked" /><span><span class="rlabel">Renovação CFTV</span> · <span class="rmeta">R$ 210.000</span></span></label>
+        <label class="radio-opt"><input type="radio" name="oport" /><span><span class="rlabel">Expansão Data Center</span> · <span class="rmeta">R$ 850.000</span></span></label>
+        <label class="radio-opt"><input type="radio" name="oport" /><span><span class="rlabel">Sem oportunidade</span></span></label>
+      </div>
+      <div>
+        <label class="check-opt"><input type="checkbox" /> Aplicar a toda a thread</label>
+        <label class="check-opt"><input type="checkbox" /> Usar esta regra em mensagens futuras equivalentes</label>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn btn-secondary" type="button" onclick="document.getElementById('assocOverlay').setAttribute('data-open','false')">Cancelar</button>
+      <button class="btn btn-primary" type="button" onclick="document.getElementById('assocOverlay').setAttribute('data-open','false')">Associar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  var themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeToggle.querySelector('[data-icon="sun"]').style.display = next === 'dark' ? 'none' : 'block';
+    themeToggle.querySelector('[data-icon="moon"]').style.display = next === 'dark' ? 'block' : 'none';
+  });
+
+  document.getElementById('ctxToggle').addEventListener('click', function () {
+    var panel = document.getElementById('ctxPanel');
+    panel.setAttribute('data-open', panel.getAttribute('data-open') === 'true' ? 'false' : 'true');
+  });
+
+  document.getElementById('openAssocBtn').addEventListener('click', function () {
+    document.getElementById('assocOverlay').setAttribute('data-open', 'true');
+  });
+
+  document.querySelectorAll('.state-switch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.state-switch button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      var target = btn.getAttribute('data-set-state');
+      document.querySelectorAll('[data-view]').forEach(function (v) { v.setAttribute('data-active', v.getAttribute('data-view') === target ? 'true' : 'false'); });
+    });
+  });
+</script>

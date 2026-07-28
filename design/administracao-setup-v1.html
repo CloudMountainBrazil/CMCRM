@@ -1,0 +1,675 @@
+<title>CMCRM — Administração + Setup v1</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 6px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+    --sidebar-w: 216px; --topbar-h: 56px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button { font-family: inherit; }
+  input, select, textarea { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
+  .icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .shell { display: flex; flex-direction: column; height: 100vh; min-height: 640px; }
+  .gate-note { padding: 8px 16px; background: var(--warning-bg); color: var(--warning); font-size: 11px; display: flex; gap: 8px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
+  .meta-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+  .meta-bar .note { font-size: 11px; color: var(--text-muted); }
+  .seg { display: inline-flex; gap: 2px; background: var(--neutral-100); border-radius: var(--radius); padding: 2px; flex-wrap: wrap; }
+  .seg button { border: none; background: none; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 5px 10px; border-radius: 4px; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+
+  [data-page-view] { display: none; }
+  [data-page-view][data-active="true"] { display: flex; flex: 1; min-height: 0; }
+
+  /* ===== Admin shell ===== */
+  .admin-sidebar { width: 220px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .admin-back { display: flex; align-items: center; gap: 8px; height: var(--topbar-h); padding: 0 16px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600; color: var(--text-soft); text-decoration: none; flex-shrink: 0; }
+  .admin-back:hover { color: var(--accent); }
+  .admin-nav { flex: 1; overflow-y: auto; padding: 10px 8px; }
+  .admin-group-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 10px 10px 4px; }
+  .admin-item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--text-soft); font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .admin-item:hover { background: var(--neutral-100); color: var(--text); }
+  .admin-item[aria-current="true"] { background: var(--mist); color: var(--accent); font-weight: 600; }
+  .admin-sub { padding-left: 12px; }
+
+  .admin-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .admin-topbar { height: var(--topbar-h); flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .breadcrumb { font-size: 13px; font-weight: 600; }
+  .breadcrumb .sep { color: var(--text-muted); font-weight: 400; margin: 0 4px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--radius); border: none; background: none; color: var(--text-soft); cursor: pointer; display: flex; align-items: center; justify-content: center; margin-left: auto; }
+  .icon-btn:hover { background: var(--neutral-100); color: var(--text); }
+
+  .admin-content { flex: 1; overflow-y: auto; padding: 18px 24px 40px; }
+  .admin-inner { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  [data-sec] { display: none; flex-direction: column; gap: 14px; }
+  [data-sec][data-active="true"] { display: flex; }
+
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 19px; font-weight: 600; }
+  .page-head p { font-size: 12px; color: var(--text-soft); margin-top: 2px; }
+
+  .btn { height: 32px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 600; border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-ghost { background: transparent; color: var(--accent); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11px; }
+
+  .int-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .int-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .int-head { display: flex; justify-content: space-between; align-items: center; }
+  .int-name { font-size: 13px; font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-success { background: var(--success-bg); color: var(--success); } .badge-success .badge-dot { background: var(--success); }
+  .badge-warning { background: var(--warning-bg); color: var(--warning); } .badge-warning .badge-dot { background: var(--warning); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); } .badge-danger .badge-dot { background: var(--danger); }
+  .badge-inactive { background: var(--inactive-bg); color: var(--inactive); } .badge-inactive .badge-dot { background: var(--inactive); }
+  .int-meta { font-size: 11.5px; color: var(--text-muted); }
+  .int-actions { display: flex; gap: 6px; margin-top: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 0 10px; height: 30px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 0 10px; height: 38px; border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: var(--mist); cursor: pointer; }
+  tbody tr:last-child td { border-bottom: none; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .cell-primary { font-weight: 600; }
+  .cell-muted { color: var(--text-muted); }
+
+  .agent-editor { display: flex; flex-direction: column; gap: 12px; }
+  .editor-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .editor-title { font-size: 14px; font-weight: 600; }
+  .editor-sub { font-size: 11.5px; color: var(--text-muted); }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab { background: none; border: none; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 500; color: var(--text-soft); padding: 9px 4px; margin-right: 18px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  [data-etab] { display: none; }
+  [data-etab][data-active="true"] { display: flex; flex-direction: column; gap: 12px; }
+  [data-utab] { display: none; }
+  [data-utab][data-active="true"] { display: block; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11.5px; font-weight: 500; color: var(--text-soft); }
+  .field input, .field select, .field textarea { height: 32px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 0 9px; font-size: 12px; color: var(--text); }
+  .field textarea { height: auto; padding: 8px 9px; min-height: 70px; resize: vertical; }
+  .fields-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+
+  .co-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .tool-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .tool-row:last-child { border-bottom: none; }
+  .tool-row .name { flex: 1; font-weight: 500; }
+  .tool-row .risk-tag { font-size: 10.5px; color: var(--text-muted); }
+
+  .trace-grid { display: grid; grid-template-columns: 260px 1fr; gap: 16px; }
+  @media (max-width: 760px) { .trace-grid { grid-template-columns: 1fr; } }
+  .trace-step { display: flex; justify-content: space-between; font-size: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .trace-step:last-child { border-bottom: none; }
+  .trace-step .t { color: var(--text-muted); }
+
+  /* ===== Setup wizard ===== */
+  .setup-shell { flex: 1; display: flex; flex-direction: column; align-items: center; background: var(--page-bg); padding: 24px 16px 40px; overflow-y: auto; }
+  .setup-card { width: 100%; max-width: 620px; display: flex; flex-direction: column; gap: 18px; }
+  .setup-brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-soft); }
+  .stepper { display: flex; gap: 6px; flex-wrap: wrap; }
+  .step-dot { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--text-muted); }
+  .step-dot .d { width: 8px; height: 8px; border-radius: 50%; background: var(--neutral-300); }
+  .step-dot.done .d { background: var(--success); }
+  .step-dot.current .d { background: var(--accent); }
+  .step-dot.current { color: var(--accent); font-weight: 600; }
+  .setup-body { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 24px; display: flex; flex-direction: column; gap: 16px; box-shadow: var(--shadow-card); }
+  .setup-body h2 { font-size: 17px; font-weight: 600; }
+  .setup-foot { display: flex; justify-content: space-between; align-items: center; }
+  .setup-note { font-size: 11px; color: var(--text-muted); text-align: center; }
+  .choice-card { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .choice-card:hover { background: var(--neutral-50); }
+  .choice-card[data-selected="true"] { border-color: var(--accent); background: var(--mist); }
+  .choice-card .ctitle { font-size: 12.5px; font-weight: 600; }
+  .choice-card .cdesc { font-size: 11.5px; color: var(--text-muted); }
+</style>
+
+<div class="shell" id="shell" style="display:flex; flex-direction:column;">
+  <div class="gate-note"><span>◆</span><span>Wireframe de alta fidelidade — Gate C. Alterne entre Administração e Setup abaixo; nenhum controle de revisão existe no produto final.</span></div>
+  <div class="meta-bar">
+    <span class="note">Tela:</span>
+    <div class="seg" id="pageSwitch">
+      <button type="button" data-page="admin" aria-pressed="true">Administração</button>
+      <button type="button" data-page="setup">Setup inicial</button>
+    </div>
+  </div>
+
+  <!-- ===================== ADMINISTRAÇÃO ===================== -->
+  <div data-page-view="admin" data-active="true">
+    <aside class="admin-sidebar">
+      <a class="admin-back" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"></path></svg>Voltar ao CMCRM</a>
+      <nav class="admin-nav">
+        <div class="admin-group-title">Organização</div>
+        <div class="admin-item" data-set-sec="organizacao">Dados e branding</div>
+        <div class="admin-item" data-set-sec="usuarios">Usuários e equipes</div>
+        <div class="admin-item" data-set-sec="pipelines">Pipelines e etapas</div>
+        <div class="admin-group-title">Integrações</div>
+        <div class="admin-item" aria-current="true" data-set-sec="integracoes">Todas as integrações</div>
+        <div class="admin-group-title">Inteligência Artificial</div>
+        <div class="admin-item" data-set-sec="ia-visao">Visão geral</div>
+        <div class="admin-item" data-set-sec="agentes">Agentes</div>
+        <div class="admin-item admin-sub" data-set-sec="agente-editor">↳ Comunicação (editor)</div>
+        <div class="admin-item" data-set-sec="execucoes">Execuções</div>
+        <div class="admin-group-title">Governança</div>
+        <div class="admin-item" data-set-sec="privacidade">Privacidade e retenção</div>
+        <div class="admin-item" data-set-sec="auditoria">Auditoria</div>
+        <div class="admin-item" data-set-sec="diagnostico">Diagnóstico</div>
+      </nav>
+    </aside>
+
+    <div class="admin-main">
+      <div class="admin-topbar">
+        <span class="breadcrumb" id="adminBreadcrumb">Administração <span class="sep">/</span> Integrações</span>
+        <button class="icon-btn" type="button" id="themeToggle" title="Alternar tema">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="sun"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path></svg>
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="moon" style="display:none;"><path d="M13 9.3A5.3 5.3 0 1 1 6.7 3a4.2 4.2 0 0 0 6.3 6.3z"></path></svg>
+        </button>
+      </div>
+
+      <div class="admin-content">
+        <div class="admin-inner">
+
+          <div data-sec="organizacao">
+            <div class="page-head"><div><h1>Dados e branding</h1><p>Gerenciado pelo CMSaaS — mesmo padrão do PreSales.</p></div><span class="badge badge-inactive"><span class="badge-dot"></span>Somente leitura</span></div>
+            <div class="co-card">
+              <div class="fields-row">
+                <div class="field"><label>Nome de exibição</label><input type="text" value="CloudMountain Solutions Brasil" disabled="disabled" /></div>
+                <div class="field"><label>Identificação fiscal</label><input type="text" value="00.000.000/0001-00" disabled="disabled" /></div>
+                <div class="field"><label>País</label><input type="text" value="Brasil" disabled="disabled" /></div>
+                <div class="field"><label>Fuso horário</label><input type="text" value="América/São Paulo" disabled="disabled" /></div>
+                <div class="field"><label>Moeda padrão</label><input type="text" value="BRL — Real" disabled="disabled" /></div>
+                <div class="field"><label>Idioma</label><input type="text" value="Português (Brasil)" disabled="disabled" /></div>
+              </div>
+              <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Editar no CMSaaS</button></div>
+            </div>
+            <div class="co-card">
+              <h4 style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Assinatura e contrato <span class="badge badge-inactive" style="margin-left:6px;"><span class="badge-dot"></span>CMSaaS</span></h4>
+              <div class="tool-row"><span class="name">Plano</span><span class="risk-tag">Enterprise</span></div>
+              <div class="tool-row"><span class="name">Renovação do contrato</span><span class="risk-tag">15/01/2027</span></div>
+              <div class="tool-row"><span class="name">Usuários contratados</span><span class="risk-tag">10 de 25 em uso</span></div>
+              <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Ver detalhes no CMSaaS</button></div>
+            </div>
+          </div>
+
+          <div data-sec="diagnostico">
+            <div class="page-head"><div><h1>Diagnóstico</h1><p>Logs, vulnerabilidades e bugs — reaproveita o CMSaaS Diagnostics Center (CDC), mesmo usado pelo PreSales.</p></div><span class="badge badge-inactive"><span class="badge-dot"></span>CMSaaS</span></div>
+            <div class="int-grid">
+              <div class="co-card"><span class="int-meta">Vulnerabilidades abertas</span><span style="font-size:20px;font-weight:600;color:var(--warning);">2</span></div>
+              <div class="co-card"><span class="int-meta">Bugs reportados (30 dias)</span><span style="font-size:20px;font-weight:600;">5</span></div>
+              <div class="co-card"><span class="int-meta">Erros de log (24h)</span><span style="font-size:20px;font-weight:600;">18</span></div>
+            </div>
+            <div class="int-actions"><button class="btn btn-primary btn-sm" type="button">Abrir Diagnostics Center completo</button></div>
+          </div>
+
+          <div data-sec="usuarios">
+            <div class="page-head"><div><h1>Usuários e equipes</h1><p>6 usuários ativos · 3 equipes · 4 perfis de acesso</p></div><button class="btn btn-primary" type="button">Convidar usuário</button></div>
+            <div class="tabs" role="tablist">
+              <button class="tab" role="tab" aria-selected="true" data-set-utab="lista" type="button">Usuários</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-utab="perfis" type="button">Perfis de acesso</button>
+            </div>
+            <div data-utab="lista" data-active="true">
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Nome</th><th>Perfil</th><th>Equipe</th><th>Status</th></tr></thead>
+                  <tbody>
+                    <tr><td class="cell-primary">Álvaro Sakae</td><td>Executivo Comercial</td><td>Enterprise</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                    <tr><td class="cell-primary">Marina Costa</td><td>Executivo Comercial</td><td>Enterprise</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                    <tr><td class="cell-primary">Renata Souza</td><td>Gestor Comercial</td><td>Enterprise</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                    <tr><td class="cell-primary">Camila Alves</td><td>Pré-vendas</td><td>Pré-vendas</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                    <tr><td class="cell-primary">Fernanda Rocha</td><td>Administrador da Organização</td><td class="cell-muted">—</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                    <tr><td class="cell-primary">Bruno Lima</td><td>Executivo Comercial</td><td>Governo e Infraestrutura</td><td><span class="badge badge-warning"><span class="badge-dot"></span>Convite pendente</span></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div data-utab="perfis">
+              <div class="fields-row" style="grid-template-columns: 200px 1fr;">
+                <div class="co-card" style="gap:2px; padding:8px;">
+                  <div class="admin-item" aria-current="true">Executivo Comercial</div>
+                  <div class="admin-item">Gestor Comercial</div>
+                  <div class="admin-item">Pré-vendas</div>
+                  <div class="admin-item">Visualizador</div>
+                  <div class="int-actions" style="padding:6px 10px 0;"><button class="btn btn-ghost btn-sm" type="button">+ Novo perfil</button></div>
+                </div>
+                <div class="co-card">
+                  <h4>Executivo Comercial <span class="badge badge-inactive">4 usuários</span></h4>
+                  <div class="tool-row"><span class="name">Empresas e Pessoas (permitidas)</span><span class="risk-tag">Ver, criar, editar</span></div>
+                  <div class="tool-row"><span class="name">Oportunidades</span><span class="risk-tag">Ver, criar, editar</span></div>
+                  <div class="tool-row"><span class="name">Valores e margens</span><span class="risk-tag">Somente as próprias</span></div>
+                  <div class="tool-row"><span class="name">Relatórios</span><span class="risk-tag" style="color:var(--danger);">Sem acesso</span></div>
+                  <div class="tool-row"><span class="name">Administração</span><span class="risk-tag" style="color:var(--danger);">Sem acesso</span></div>
+                  <div class="tool-row"><span class="name">Aprovar ações de IA</span><span class="risk-tag">Apenas das próprias contas</span></div>
+                  <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Editar permissões</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div data-sec="pipelines">
+            <div class="page-head"><div><h1>Pipelines e etapas</h1><p>1 pipeline ativo</p></div><button class="btn btn-primary" type="button">+ Pipeline</button></div>
+            <div class="co-card">
+              <div class="int-head"><span class="int-name">Vendas diretas</span><span class="badge badge-success"><span class="badge-dot"></span>Padrão</span></div>
+              <div class="int-meta">7 etapas: Novo Lead → Qualificação → Diagnóstico → Proposta Enviada → Negociação → Ganha / Perdida</div>
+              <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Editar etapas</button></div>
+            </div>
+          </div>
+
+          <div data-sec="integracoes" data-active="true">
+            <div class="page-head"><div><h1>Integrações</h1><p>Conecte as ferramentas que sua equipe já usa.</p></div></div>
+            <div class="int-grid">
+              <div class="int-card">
+                <div class="int-head"><span class="int-name">Google Workspace</span><span class="badge badge-success"><span class="badge-dot"></span>Saudável</span></div>
+                <div class="int-meta">Conta de Álvaro · Gmail + Calendar · última sincronização há 2 min</div>
+                <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Configurar</button><button class="btn btn-secondary btn-sm" type="button">Sincronizar</button><button class="btn btn-secondary btn-sm" type="button">Desconectar</button></div>
+              </div>
+              <div class="int-card">
+                <div class="int-head"><span class="int-name">Microsoft 365</span><span class="badge badge-inactive"><span class="badge-dot"></span>Não configurado</span></div>
+                <div class="int-meta">Nenhuma conta conectada ainda.</div>
+                <div class="int-actions"><button class="btn btn-primary btn-sm" type="button">Conectar</button></div>
+              </div>
+              <div class="int-card" style="grid-column: span 2;">
+                <div class="int-head"><span class="int-name">WhatsApp comercial</span><span class="badge badge-success"><span class="badge-dot"></span>Saudável</span></div>
+                <div class="int-meta">Modelo híbrido: número de equipe para novos contatos + número pessoal por vendedor para contas em carteira.</div>
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th>Número</th><th>Tipo</th><th>Responsável</th><th>Status</th></tr></thead>
+                    <tbody>
+                      <tr><td class="cell-primary">+55 11 ****-1234</td><td><span class="badge badge-inactive"><span class="badge-dot"></span>Equipe</span></td><td class="cell-muted">Fila · Enterprise</td><td><span class="badge badge-success"><span class="badge-dot"></span>Saudável</span></td></tr>
+                      <tr><td class="cell-primary">+55 11 ****-5521</td><td><span class="badge badge-warning"><span class="badge-dot"></span>Pessoal</span></td><td>Álvaro Sakae</td><td><span class="badge badge-success"><span class="badge-dot"></span>Saudável</span></td></tr>
+                      <tr><td class="cell-primary">+55 11 ****-8890</td><td><span class="badge badge-warning"><span class="badge-dot"></span>Pessoal</span></td><td>Marina Costa</td><td><span class="badge badge-inactive"><span class="badge-dot"></span>Não configurado</span></td></tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="int-actions"><button class="btn btn-primary btn-sm" type="button">+ Número pessoal</button><button class="btn btn-secondary btn-sm" type="button">Configurar número de equipe</button></div>
+              </div>
+              <div class="int-card">
+                <div class="int-head"><span class="int-name">PreSales Compliance Platform</span><span class="badge badge-warning"><span class="badge-dot"></span>Atenção</span></div>
+                <div class="int-meta">Token expira em 5 dias — reconecte para evitar interrupção.</div>
+                <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Reconectar</button></div>
+              </div>
+              <div class="int-card">
+                <div class="int-head"><span class="int-name">Pesquisa de empresas — Receita Federal</span><span class="badge badge-success"><span class="badge-dot"></span>Saudável</span></div>
+                <div class="int-meta">Provedor base, sempre disponível.</div>
+                <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Configurar</button></div>
+              </div>
+              <div class="int-card">
+                <div class="int-head"><span class="int-name">Enriquecimento comercial (Econodata)</span><span class="badge badge-inactive"><span class="badge-dot"></span>Não configurado</span></div>
+                <div class="int-meta">Opcional — adiciona porte, faturamento estimado e tecnologia.</div>
+                <div class="int-actions"><button class="btn btn-primary btn-sm" type="button">Conectar</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div data-sec="ia-visao">
+            <div class="page-head"><div><h1>Inteligência Artificial · Visão geral</h1></div></div>
+            <div class="int-grid">
+              <div class="co-card"><span class="int-meta">Agentes ativos</span><span style="font-size:20px;font-weight:600;">6</span></div>
+              <div class="co-card"><span class="int-meta">Taxa de aprovação</span><span style="font-size:20px;font-weight:600;">86%</span></div>
+              <div class="co-card"><span class="int-meta">Handoffs (7 dias)</span><span style="font-size:20px;font-weight:600;">4</span></div>
+              <div class="co-card"><span class="int-meta">Consumo do mês</span><span style="font-size:20px;font-weight:600;">62% da franquia</span></div>
+            </div>
+            <div class="co-card">
+              <h4>Custo de IA — projeção de fatura do mês</h4>
+              <div class="int-head">
+                <span class="int-meta">Gasto até agora (18 de 31 dias)</span>
+                <span style="font-size:20px;font-weight:600;">R$ 412,00</span>
+              </div>
+              <div class="int-head">
+                <span class="int-meta">Projeção para o fim do mês, no ritmo atual</span>
+                <span style="font-size:20px;font-weight:600;color:var(--accent);">≈ R$ 710,00</span>
+              </div>
+              <div class="int-meta">Franquia do plano Enterprise: R$ 1.000,00/mês — projeção dentro da franquia, sem excedente previsto.</div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Agente</th><th>Execuções (mês)</th><th>Custo (mês)</th></tr></thead>
+                  <tbody>
+                    <tr><td class="cell-primary">Comunicação</td><td>1.240</td><td>R$ 198,00</td></tr>
+                    <tr><td class="cell-primary">Reuniões</td><td>86</td><td>R$ 142,00</td></tr>
+                    <tr><td class="cell-primary">Assistente Comercial</td><td>410</td><td>R$ 51,00</td></tr>
+                    <tr><td class="cell-primary">Atendimento Inicial</td><td>120</td><td>R$ 21,00</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="int-actions"><button class="btn btn-secondary btn-sm" type="button">Configurar alertas (70/90/100%)</button></div>
+            </div>
+          </div>
+
+          <div data-sec="agentes">
+            <div class="page-head"><div><h1>Agentes de IA</h1><p>Configure responsabilidades, ferramentas e autonomia.</p></div><button class="btn btn-primary" type="button">+ Agente</button></div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Nome</th><th>Função</th><th>Canais</th><th>Versão</th><th>Status</th></tr></thead>
+                <tbody>
+                  <tr><td class="cell-primary">Assistente Comercial</td><td>Trabalho diário</td><td>Produto</td><td>v4</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                  <tr onclick="document.querySelector('[data-set-sec=\'agente-editor\']').click()"><td class="cell-primary">Comunicação</td><td>E-mail/WhatsApp</td><td>3 canais</td><td>v7</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                  <tr><td class="cell-primary">Reuniões</td><td>Pré/pós-reunião</td><td>Calendar</td><td>v3</td><td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td></tr>
+                  <tr><td class="cell-primary">Atendimento Inicial</td><td>Qualificação</td><td>WhatsApp</td><td>v5</td><td><span class="badge badge-inactive"><span class="badge-dot"></span>Pausado</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-sec="agente-editor">
+            <div class="agent-editor">
+              <div class="editor-head">
+                <div><div class="editor-title">Comunicação <span class="editor-sub">· versão em rascunho v8</span></div></div>
+                <div style="display:flex; gap:8px;"><button class="btn btn-secondary" type="button">Testar</button><button class="btn btn-primary" type="button">Publicar</button></div>
+              </div>
+              <div class="tabs" role="tablist">
+                <button class="tab" role="tab" aria-selected="true" data-set-etab="identidade" type="button">Identidade</button>
+                <button class="tab" role="tab" aria-selected="false" data-set-etab="ferramentas" type="button">Ferramentas</button>
+                <button class="tab" role="tab" aria-selected="false" data-set-etab="conhecimento" type="button">Conhecimento</button>
+                <button class="tab" role="tab" aria-selected="false" data-set-etab="autonomia" type="button">Autonomia</button>
+                <button class="tab" role="tab" aria-selected="false" data-set-etab="teste" type="button">Teste</button>
+                <button class="tab" role="tab" aria-selected="false" data-set-etab="versoes" type="button">Versões</button>
+              </div>
+
+              <div data-etab="identidade" data-active="true">
+                <div class="co-card">
+                  <div class="field"><label>Nome</label><input type="text" value="Comunicação" /></div>
+                  <div class="field"><label>Função</label><input type="text" value="Resume, associa e prepara respostas de e-mail e WhatsApp" /></div>
+                  <div class="field"><label>Instruções</label><textarea>Você ajuda o vendedor a manter as conversas em dia, resumindo mensagens, sugerindo rascunhos alinhados à memória do cliente e nunca enviando nada sem aprovação...</textarea></div>
+                  <div class="fields-row">
+                    <div class="field"><label>Modelo</label><select><option>OpenAI · gpt-4.1</option></select></div>
+                    <div class="field"><label>Credencial</label><select><option>CloudMountain Produção</option></select></div>
+                  </div>
+                </div>
+              </div>
+
+              <div data-etab="ferramentas">
+                <div class="co-card">
+                  <div class="tool-row"><span class="name">Ler conversa</span><span class="risk-tag">Baixo risco</span><input type="checkbox" checked="checked" /></div>
+                  <div class="tool-row"><span class="name">Buscar empresa</span><span class="risk-tag">Baixo risco</span><input type="checkbox" checked="checked" /></div>
+                  <div class="tool-row"><span class="name">Criar rascunho</span><span class="risk-tag">Requer revisão</span><input type="checkbox" checked="checked" /></div>
+                  <div class="tool-row"><span class="name">Enviar e-mail</span><span class="risk-tag" style="color:var(--danger);">Alto risco · não permitido no padrão</span><input type="checkbox" /></div>
+                  <div class="tool-row"><span class="name">Alterar oportunidade</span><span class="risk-tag">Requer aprovação</span><input type="checkbox" /></div>
+                </div>
+                <div class="fields-row">
+                  <div class="field"><label>Orçamento por execução (R$)</label><input type="text" value="0,50" /></div>
+                  <div class="field"><label>Máximo de etapas</label><input type="text" value="8" /></div>
+                </div>
+              </div>
+
+              <div data-etab="conhecimento">
+                <div class="co-card">
+                  <div class="tool-row"><span class="name">Política comercial — descontos e prazos</span><span class="risk-tag">Ativo</span></div>
+                  <div class="tool-row"><span class="name">Catálogo de produtos</span><span class="risk-tag">Ativo</span></div>
+                  <div class="tool-row"><span class="name">Perguntas frequentes — suporte técnico</span><span class="risk-tag">Ativo</span></div>
+                </div>
+              </div>
+
+              <div data-etab="autonomia">
+                <div class="co-card">
+                  <div class="tool-row"><span class="name">Rascunho de e-mail</span><span class="risk-tag">Aprovação antes do envio</span></div>
+                  <div class="tool-row"><span class="name">Rascunho de WhatsApp</span><span class="risk-tag">Aprovação antes do envio</span></div>
+                  <div class="tool-row"><span class="name">Associação inequívoca</span><span class="risk-tag">Automática, reversível</span></div>
+                </div>
+              </div>
+
+              <div data-etab="teste">
+                <div class="trace-grid">
+                  <div class="co-card">
+                    <div class="field"><label>Canal</label><select><option>E-mail</option></select></div>
+                    <div class="field"><label>Registro</label><select><option>Atlas Engenharia</option></select></div>
+                    <div class="field"><label>Mensagem</label><input type="text" placeholder="Cole uma mensagem de teste" /></div>
+                    <button class="btn btn-primary" type="button">Executar teste</button>
+                  </div>
+                  <div class="co-card">
+                    <h4 style="font-size:11px;color:var(--text-muted);text-transform:uppercase;">Trace</h4>
+                    <div class="trace-step"><span>1. Contexto carregado</span><span class="t">120 ms</span></div>
+                    <div class="trace-step"><span>2. Empresa encontrada</span><span class="t">45 ms</span></div>
+                    <div class="trace-step"><span>3. Conhecimento consultado</span><span class="t">310 ms</span></div>
+                    <div class="trace-step"><span>4. Rascunho criado</span><span class="t">1,2 s</span></div>
+                    <p style="font-size:12px; margin-top:6px;">"Olá Carlos, confirmamos o novo cronograma com +15 dias..."</p>
+                    <div class="trace-step"><span>Tokens</span><span class="t">2.140 · R$ 0,08</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div data-etab="versoes">
+                <div class="table-scroll">
+                  <table>
+                    <thead><tr><th>Versão</th><th>Status</th><th>Publicado por</th><th>Data</th></tr></thead>
+                    <tbody>
+                      <tr><td>v8</td><td><span class="badge badge-warning"><span class="badge-dot"></span>Rascunho</span></td><td class="cell-muted">—</td><td class="cell-muted">—</td></tr>
+                      <tr><td>v7</td><td><span class="badge badge-success"><span class="badge-dot"></span>Publicada</span></td><td>Fernanda Rocha</td><td>20/07/2026</td></tr>
+                      <tr><td>v6</td><td><span class="badge badge-inactive"><span class="badge-dot"></span>Arquivada</span></td><td>Fernanda Rocha</td><td>02/07/2026</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div data-sec="execucoes">
+            <div class="page-head"><div><h1>Execuções</h1><p>Histórico de execuções dos agentes, com custo e latência.</p></div></div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Agente</th><th>Contexto</th><th>Status</th><th>Custo</th><th>Latência</th></tr></thead>
+                <tbody>
+                  <tr><td class="cell-primary">Comunicação</td><td>Atlas Engenharia</td><td><span class="badge badge-success"><span class="badge-dot"></span>Concluída</span></td><td>R$ 0,08</td><td>1,2 s</td></tr>
+                  <tr><td class="cell-primary">Reuniões</td><td>Porto Sul Terminais</td><td><span class="badge badge-success"><span class="badge-dot"></span>Concluída</span></td><td>R$ 0,22</td><td>4,8 s</td></tr>
+                  <tr><td class="cell-primary">Atendimento Inicial</td><td>Lead WhatsApp</td><td><span class="badge badge-danger"><span class="badge-dot"></span>Falha</span></td><td>R$ 0,01</td><td>0,8 s</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div data-sec="privacidade">
+            <div class="page-head"><div><h1>Privacidade e retenção</h1></div></div>
+            <div class="co-card">
+              <div class="tool-row"><span class="name">Retenção de dados comerciais</span><span class="risk-tag">Enquanto o contrato estiver ativo</span></div>
+              <div class="tool-row"><span class="name">Domínios internos excluídos</span><span class="risk-tag">cloudmountain.com.br</span></div>
+              <div class="tool-row"><span class="name">Acesso de suporte</span><span class="risk-tag">Nenhum ativo no momento</span></div>
+            </div>
+          </div>
+
+          <div data-sec="auditoria">
+            <div class="page-head"><div><h1>Auditoria</h1></div></div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Ator</th><th>Ação</th><th>Registro</th><th>Data</th></tr></thead>
+                <tbody>
+                  <tr><td>Álvaro Sakae</td><td>Aprovou atualização de oportunidade</td><td>Atlas Engenharia</td><td>Hoje, 13:40</td></tr>
+                  <tr><td>Fernanda Rocha</td><td>Publicou agente</td><td>Comunicação v7</td><td>20/07/2026</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== SETUP ===================== -->
+  <div data-page-view="setup">
+    <div class="setup-shell">
+      <div class="setup-card">
+        <div class="setup-brand">
+          <svg width="20" height="16" viewBox="0 0 22 18" aria-hidden="true"><polygon points="11,0 22,18 0,18" fill="var(--accent)"></polygon><polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35"></polygon></svg>
+          CMCRM · Configuração inicial
+        </div>
+        <div class="stepper" id="stepper"></div>
+        <div class="setup-body" id="setupBody"></div>
+        <p class="setup-note">O progresso é salvo automaticamente.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeToggle.querySelector('[data-icon="sun"]').style.display = next === 'dark' ? 'none' : 'block';
+    themeToggle.querySelector('[data-icon="moon"]').style.display = next === 'dark' ? 'block' : 'none';
+  });
+
+  document.querySelectorAll('#pageSwitch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#pageSwitch button').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      var page = btn.getAttribute('data-page');
+      document.querySelectorAll('[data-page-view]').forEach(function (v) { v.setAttribute('data-active', v.getAttribute('data-page-view') === page ? 'true' : 'false'); });
+    });
+  });
+
+  var sectionLabels = {
+    organizacao: 'Organização', usuarios: 'Usuários e equipes', pipelines: 'Pipelines e etapas',
+    integracoes: 'Integrações', 'ia-visao': 'Inteligência Artificial', agentes: 'Agentes',
+    'agente-editor': 'Agentes › Comunicação', execucoes: 'Execuções', privacidade: 'Privacidade e retenção', auditoria: 'Auditoria', diagnostico: 'Diagnóstico'
+  };
+  document.querySelectorAll('[data-set-sec]').forEach(function (item) {
+    item.addEventListener('click', function () {
+      document.querySelectorAll('[data-set-sec]').forEach(function (i) { i.removeAttribute('aria-current'); });
+      item.setAttribute('aria-current', 'true');
+      var sec = item.getAttribute('data-set-sec');
+      document.querySelectorAll('[data-sec]').forEach(function (s) { s.setAttribute('data-active', s.getAttribute('data-sec') === sec ? 'true' : 'false'); });
+      document.getElementById('adminBreadcrumb').innerHTML = 'Administração <span class="sep">/</span> ' + sectionLabels[sec];
+    });
+  });
+
+  document.querySelectorAll('[data-set-utab]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('[data-set-utab]').forEach(function (t) { t.setAttribute('aria-selected', 'false'); });
+      tab.setAttribute('aria-selected', 'true');
+      var target = tab.getAttribute('data-set-utab');
+      document.querySelectorAll('[data-utab]').forEach(function (t) { t.setAttribute('data-active', t.getAttribute('data-utab') === target ? 'true' : 'false'); });
+    });
+  });
+
+  document.querySelectorAll('[data-set-etab]').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('[data-set-etab]').forEach(function (t) { t.setAttribute('aria-selected', 'false'); });
+      tab.setAttribute('aria-selected', 'true');
+      var target = tab.getAttribute('data-set-etab');
+      document.querySelectorAll('[data-etab]').forEach(function (t) { t.setAttribute('data-active', t.getAttribute('data-etab') === target ? 'true' : 'false'); });
+    });
+  });
+
+  var steps = [
+    { label: 'Boas-vindas' }, { label: 'Sistema' }, { label: 'Administrador' }, { label: 'Organização' },
+    { label: 'Equipes' }, { label: 'Pipeline' }, { label: 'Usuários' }, { label: 'IA' },
+    { label: 'Google' }, { label: 'Microsoft' }, { label: 'WhatsApp' }, { label: 'Revisão' }
+  ];
+  var current = 2;
+
+  function renderStepper() {
+    var wrap = document.getElementById('stepper');
+    wrap.innerHTML = '';
+    steps.forEach(function (s, i) {
+      var d = document.createElement('div');
+      d.className = 'step-dot' + (i < current ? ' done' : i === current ? ' current' : '');
+      d.innerHTML = '<span class="d"></span>' + s.label;
+      wrap.appendChild(d);
+    });
+  }
+
+  var bodies = {
+    2: function () {
+      return '<h2>Crie o administrador da instalação</h2>' +
+        '<div class="fields-row">' +
+        '<div class="field"><label>Nome completo</label><input type="text" placeholder="Seu nome"></div>' +
+        '<div class="field"><label>E-mail</label><input type="text" placeholder="voce@empresa.com"></div>' +
+        '<div class="field"><label>Senha</label><input type="password" placeholder="••••••••"></div>' +
+        '<div class="field"><label>Confirmar</label><input type="password" placeholder="••••••••"></div>' +
+        '</div>';
+    },
+    7: function () {
+      return '<h2>Configuração de Inteligência Artificial</h2>' +
+        '<div class="choice-card" data-selected="true"><div><div class="ctitle">Consumo CloudMountain</div><div class="cdesc">A CloudMountain fornece acesso e mede o consumo conforme o plano.</div></div></div>' +
+        '<div class="choice-card"><div><div class="ctitle">Chave própria (BYO Key)</div><div class="cdesc">Cadastre suas credenciais de provedores autorizados.</div></div></div>' +
+        '<div class="choice-card"><div><div class="ctitle">Pular por enquanto</div><div class="cdesc">Ativar IA depois, em Administração.</div></div></div>';
+    },
+    11: function () {
+      return '<h2>Revise e ative</h2>' +
+        '<div class="co-card">' +
+        '<div class="tool-row"><span class="name">Organização</span><span class="risk-tag">CloudMountain Solutions Brasil</span></div>' +
+        '<div class="tool-row"><span class="name">Administrador</span><span class="risk-tag">Fernanda Rocha</span></div>' +
+        '<div class="tool-row"><span class="name">Pipeline inicial</span><span class="risk-tag">Vendas diretas (7 etapas)</span></div>' +
+        '<div class="tool-row"><span class="name">IA</span><span class="risk-tag">Consumo CloudMountain</span></div>' +
+        '<div class="tool-row"><span class="name">Integrações</span><span class="risk-tag">Google Workspace conectado</span></div>' +
+        '</div>';
+    }
+  };
+
+  function genericBody() {
+    return '<h2>' + steps[current].label + '</h2>' +
+      '<p style="font-size:12.5px;color:var(--text-muted);">Etapa representada de forma simplificada nesta revisão — segue o mesmo padrão visual (stepper, campos, navegação) das etapas detalhadas ao lado (Administrador, IA, Revisão).</p>' +
+      '<div class="fields-row"><div class="field"><label>Campo de exemplo</label><input type="text" placeholder="…"></div></div>';
+  }
+  function renderBody() {
+    var body = document.getElementById('setupBody');
+    var fn = bodies[current] || genericBody;
+    body.innerHTML = fn() + '<div class="setup-foot"><button class="btn btn-secondary" type="button" id="backBtn">Voltar</button><button class="btn btn-primary" type="button" id="nextBtn">Continuar</button></div>';
+    document.getElementById('backBtn').addEventListener('click', function () { current = Math.max(0, current - 1); renderAll(); });
+    document.getElementById('nextBtn').addEventListener('click', function () { current = Math.min(steps.length - 1, current + 1); renderAll(); });
+    body.querySelectorAll('.choice-card').forEach(function (c) {
+      c.addEventListener('click', function () { body.querySelectorAll('.choice-card').forEach(function (x) { x.removeAttribute('data-selected'); }); c.setAttribute('data-selected', 'true'); });
+    });
+  }
+  function renderAll() { renderStepper(); renderBody(); }
+  renderAll();
+</script>

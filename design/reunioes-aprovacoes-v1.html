@@ -1,0 +1,494 @@
+<title>CMCRM — Reuniões + Aprovações v1</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 6px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+    --sidebar-w: 216px; --topbar-h: 56px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --shadow-pop: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button { font-family: inherit; }
+  textarea, input { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
+  .icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .shell { display: flex; flex-direction: column; height: 100vh; min-height: 640px; }
+  .gate-note { padding: 8px 16px; background: var(--warning-bg); color: var(--warning); font-size: 11px; display: flex; gap: 8px; align-items: center; flex-shrink: 0; flex-wrap: wrap; }
+  .meta-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+  .meta-bar .note { font-size: 11px; color: var(--text-muted); }
+  .seg { display: inline-flex; gap: 2px; background: var(--neutral-100); border-radius: var(--radius); padding: 2px; flex-wrap: wrap; }
+  .seg button { border: none; background: none; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 5px 10px; border-radius: 4px; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+
+  .body-row { display: flex; flex: 1; min-height: 0; }
+  .sidebar { width: var(--sidebar-w); flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-head { height: var(--topbar-h); display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .org-switch { display: flex; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; color: var(--text); padding: 6px; border-radius: var(--radius); flex: 1; min-width: 0; text-align: left; }
+  .org-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-scroll { flex: 1; overflow-y: auto; padding: 8px 8px 12px; }
+  .nav-top { display: flex; flex-direction: column; gap: 1px; margin-bottom: 10px; }
+  .nav-group { margin-bottom: 4px; }
+  .group-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--text-soft); text-decoration: none; font-size: 12.5px; font-weight: 500; }
+  .nav-item:hover { background: var(--neutral-100); color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--mist); color: var(--accent); font-weight: 600; }
+  .nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-count { font-size: 10.5px; font-weight: 600; color: var(--text-muted); background: var(--neutral-100); border-radius: 999px; padding: 1px 6px; }
+  .nav-item[aria-current="page"] .nav-count { background: var(--surface); color: var(--accent); }
+  .sidebar-foot { border-top: 1px solid var(--border); padding: 10px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; flex-shrink: 0; }
+  .user-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .user-name { font-size: 12px; font-weight: 600; }
+  .user-role { font-size: 10.5px; color: var(--text-muted); }
+
+  .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; }
+  .topbar { height: var(--topbar-h); flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .breadcrumb { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .search-trigger { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 30vw; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); color: var(--text-muted); font-size: 12px; }
+  .kbd { margin-left: auto; font-size: 10.5px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--text-muted); background: var(--surface); }
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--radius); border: none; background: none; color: var(--text-soft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .icon-btn:hover { background: var(--neutral-100); color: var(--text); }
+  .btn { height: 32px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 600; border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-ghost { background: transparent; color: var(--accent); }
+  .btn-ghost:hover { background: var(--mist); }
+  .btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11px; }
+
+  .content-scroll { flex: 1; overflow-y: auto; padding: 16px 24px 40px; }
+  .content-inner { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  [data-page-view] { display: none; flex-direction: column; gap: 14px; }
+  [data-page-view][data-active="true"] { display: flex; }
+  [data-view] { display: none; flex-direction: column; gap: 14px; }
+  [data-view][data-active="true"] { display: flex; }
+
+  .page-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 20px; font-weight: 600; color: var(--text); }
+  .page-head .sub { font-size: 12px; color: var(--text-muted); }
+  .head-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 0 10px; height: 30px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+  tbody td { padding: 0 10px; height: 36px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tbody tr:hover { background: var(--mist); }
+  tbody tr:last-child td { border-bottom: none; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .cell-primary { font-weight: 600; }
+  .cell-muted { color: var(--text-muted); }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-success { background: var(--success-bg); color: var(--success); } .badge-success .badge-dot { background: var(--success); }
+  .badge-warning { background: var(--warning-bg); color: var(--warning); } .badge-warning .badge-dot { background: var(--warning); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); } .badge-danger .badge-dot { background: var(--danger); }
+  .badge-inactive { background: var(--inactive-bg); color: var(--inactive); } .badge-inactive .badge-dot { background: var(--inactive); }
+
+  .banner { padding: 10px 14px; border-radius: var(--radius); font-size: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .banner-danger { background: var(--danger-bg); color: var(--danger); }
+  .banner-warning { background: var(--warning-bg); color: var(--warning); }
+  .banner-success { background: var(--success-bg); color: var(--success); }
+  .banner .spacer { flex: 1; }
+
+  .meeting-head { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .meeting-title { font-size: 15px; font-weight: 600; }
+  .meeting-sub { font-size: 12px; color: var(--text-soft); }
+
+  .co-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .co-card h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; }
+  .co-card .ai { display: flex; gap: 8px; font-size: 12.5px; color: var(--text); }
+  .co-card .ai .mark { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+  .field-full { width: 100%; min-height: 36px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); padding: 8px 10px; font-size: 12.5px; color: var(--text); resize: vertical; }
+  .co-list-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; }
+  .co-list-row .name { font-weight: 600; flex: 1; }
+  .co-list-row .meta { color: var(--text-muted); font-size: 11px; }
+  .check-row { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; padding: 4px 0; }
+  .check-row input { margin-top: 3px; }
+  .qa-num { width: 16px; height: 16px; border-radius: 50%; background: var(--mist); color: var(--accent); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 800px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .skeleton-line { height: 12px; border-radius: 4px; background: linear-gradient(90deg, var(--neutral-100) 25%, var(--neutral-200) 37%, var(--neutral-100) 63%); background-size: 400% 100%; animation: shimmer 1.6s ease-in-out infinite; }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+
+  .diff-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .diff-table th { text-align: left; font-size: 10.5px; color: var(--text-muted); text-transform: uppercase; padding: 4px 0; }
+  .diff-table td { padding: 6px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .diff-table tr:last-child td { border-bottom: none; }
+  .diff-old { color: var(--text-muted); text-decoration: line-through; }
+  .diff-new { color: var(--success); font-weight: 600; }
+
+  .approval-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .approval-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .approval-title { font-size: 13.5px; font-weight: 600; }
+  .approval-meta { font-size: 11.5px; color: var(--text-muted); }
+  .evidence { font-size: 11.5px; color: var(--text-soft); background: var(--neutral-50); border-radius: 6px; padding: 8px 10px; }
+  .approval-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .queue-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+  .queue-tabs button { height: 30px; padding: 0 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); font-size: 11.5px; font-weight: 600; color: var(--text-soft); cursor: pointer; }
+  .queue-tabs button[aria-pressed="true"] { background: var(--mist); color: var(--accent); border-color: var(--mist-strong); }
+</style>
+
+<div class="shell" id="shell">
+  <div class="gate-note"><span>◆</span><span>Wireframe de alta fidelidade — Gate C. Alterne entre as telas e estados abaixo; nenhum desses controles existe no produto final.</span></div>
+  <div class="meta-bar">
+    <span class="note">Tela:</span>
+    <div class="seg" id="pageSwitch">
+      <button type="button" data-page="lista" aria-pressed="true">Lista de Reuniões</button>
+      <button type="button" data-page="antes">Antes da reunião</button>
+      <button type="button" data-page="depois">Depois da reunião</button>
+      <button type="button" data-page="aprovacoes">Aprovações</button>
+    </div>
+    <span class="note" id="stateNote" style="margin-left: 16px; display:none;">Estado:</span>
+    <div class="seg" id="stateSwitch" style="display:none;"></div>
+  </div>
+
+  <div class="body-row">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <button class="org-switch" type="button">
+          <svg width="20" height="16" viewBox="0 0 22 18" aria-hidden="true"><polygon points="11,0 22,18 0,18" fill="var(--accent)"></polygon><polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35"></polygon></svg>
+          <span class="org-name">CloudMountain Solutions</span>
+        </button>
+      </div>
+      <nav class="nav-scroll">
+        <div class="nav-top">
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"></circle></svg><span class="nav-label">Meu Dia</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v7H6.5L3 13.5v-3H2z"></path></svg><span class="nav-label">Comunicações</span><span class="nav-count">12</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Trabalho</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect></svg><span class="nav-label">Tarefas</span><span class="nav-count">9</span></a>
+          <a class="nav-item" href="#" aria-current="page"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="1.5"></rect></svg><span class="nav-label">Reuniões</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3"></rect></svg><span class="nav-label">Aprovações</span><span class="nav-count">8</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Relacionamentos</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"></circle><circle cx="11" cy="9.5" r="2.6"></circle></svg><span class="nav-label">Grupos econômicos</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="11" rx="0.6"></rect></svg><span class="nav-label">Empresas</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.4"></circle></svg><span class="nav-label">Pessoas</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11l-4 5.4v4l-3 1.4v-5.4z"></path></svg><span class="nav-label">Leads</span><span class="nav-count">4</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Vendas</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 14,8 8,14 2,8"></polygon></svg><span class="nav-label">Oportunidades</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V6M8 13V3M13 13V9"></path></svg><span class="nav-label">Pipeline</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l5.2 3v6L8 14 2.8 11V5z"></path></svg><span class="nav-label">Produtos</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2h6l2 2v9.6H4z"></path></svg><span class="nav-label">Propostas</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Inteligência</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8.5M8 13V4M13 13v-6"></path></svg><span class="nav-label">Relatórios</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path></svg><span class="nav-label">Pipeline em risco</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.4l4-1.4 4 1.4v4.4c0 3-1.7 5-4 5.8-2.3-.8-4-2.8-4-5.8z"></path></svg><span class="nav-label">Qualidade dos dados</span></a>
+        </div>
+      </nav>
+      <div style="padding: 0 8px;">
+        <a class="nav-item" href="#" style="margin-bottom: 4px;"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h7M11.5 5.5h2.5M2 10.5h2.5M7 10.5h7"></path><circle cx="9" cy="5.5" r="1.6"></circle><circle cx="5" cy="10.5" r="1.6"></circle></svg><span class="nav-label">Administração</span></a>
+      </div>
+      <div class="sidebar-foot">
+        <div class="avatar">AS</div>
+        <div class="user-meta"><span class="user-name">Álvaro Sakae</span><span class="user-role">Executivo comercial</span></div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <div class="topbar">
+        <span class="breadcrumb" id="breadcrumb">Reuniões</span>
+        <button class="search-trigger" type="button">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M13 13l-2.7-2.7"></path></svg>
+          <span>Buscar ou executar um comando…</span><span class="kbd">⌘K</span>
+        </button>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" style="stroke: var(--accent-contrast);"><path d="M8 3v10M3 8h10"></path></svg>Criar</button>
+          <button class="icon-btn" type="button" id="themeToggle" title="Alternar tema">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="sun"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path></svg>
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="moon" style="display: none;"><path d="M13 9.3A5.3 5.3 0 1 1 6.7 3a4.2 4.2 0 0 0 6.3 6.3z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="content-scroll">
+        <div class="content-inner">
+
+          <!-- ===================== LISTA DE REUNIÕES ===================== -->
+          <div data-page-view="lista" data-active="true">
+            <div class="page-head"><h1>Reuniões</h1><button class="btn btn-primary" type="button">+ Reunião</button></div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th>Data</th><th>Título</th><th>Empresa</th><th>Oportunidade</th><th>Participantes</th><th>Briefing</th><th>Pós-processamento</th><th>Follow-up</th></tr></thead>
+                <tbody>
+                  <tr><td>Hoje, 14:00</td><td class="cell-primary">Revisão de proposta</td><td>Atlas Engenharia</td><td class="cell-muted">Expansão Data Center</td><td>5</td><td><span class="badge badge-success"><span class="badge-dot"></span>Pronto</span></td><td class="cell-muted">—</td><td class="cell-muted">—</td></tr>
+                  <tr><td>Ontem, 10:00</td><td class="cell-primary">Visita técnica</td><td>Porto Sul Terminais</td><td class="cell-muted">—</td><td>3</td><td><span class="badge badge-success"><span class="badge-dot"></span>Pronto</span></td><td><span class="badge badge-success"><span class="badge-dot"></span>Processado</span></td><td><span class="badge badge-success"><span class="badge-dot"></span>Enviado</span></td></tr>
+                  <tr><td>Hoje, 16:30</td><td class="cell-primary">Forecast da equipe</td><td class="cell-muted">Interna</td><td class="cell-muted">—</td><td>4</td><td><span class="badge badge-warning"><span class="badge-dot"></span>Sem briefing</span></td><td class="cell-muted">—</td><td class="cell-muted">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ===================== ANTES DA REUNIÃO ===================== -->
+          <div data-page-view="antes">
+            <div data-view="pendente">
+              <div class="meeting-head"><div><div class="meeting-title">Reunião com Atlas · Hoje, 14:00</div><div class="meeting-sub">5 participantes · Expansão Data Center</div></div><button class="btn btn-secondary" type="button" disabled="disabled">Abrir no Meet</button></div>
+              <div class="banner banner-warning"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg><span>O briefing ainda está sendo preparado. Isso leva menos de um minuto.</span></div>
+              <div class="co-card"><h4>Briefing</h4><div class="skeleton-line" style="width: 90%;"></div><div class="skeleton-line" style="width: 60%;"></div><div class="skeleton-line" style="width: 75%;"></div></div>
+            </div>
+
+            <div data-view="pronto" data-active="true">
+              <div class="meeting-head"><div><div class="meeting-title">Reunião com Atlas · Hoje, 14:00</div><div class="meeting-sub">5 participantes · Expansão Data Center</div></div><button class="btn btn-primary" type="button">Abrir no Meet</button></div>
+              <div class="co-card">
+                <h4>Objetivo</h4>
+                <textarea class="field-full" rows="2">Validar revisão da proposta e confirmar cronograma.</textarea>
+              </div>
+              <div class="co-card">
+                <h4>◆ Briefing</h4>
+                <div class="ai"><span class="mark">◆</span><span>Situação: proposta v3 em análise, cliente pediu ajuste de cronograma em +15 dias.</span></div>
+                <button class="btn btn-ghost btn-sm" type="button" style="align-self:flex-start;">Evidências</button>
+              </div>
+              <div class="grid-2">
+                <div class="co-card">
+                  <h4>Participantes</h4>
+                  <div class="co-list-row"><span class="name">Carlos Mendes</span><span class="meta">Decisor técnico · favorável</span></div>
+                  <div class="co-list-row"><span class="name">Ana Lima</span><span class="meta">Compras · pouco relacionamento</span></div>
+                </div>
+                <div class="co-card">
+                  <h4>Pendências</h4>
+                  <label class="check-row"><input type="checkbox" /><span>Confirmar prazo de integração</span></label>
+                  <label class="check-row"><input type="checkbox" /><span>Entender aprovação de compras</span></label>
+                </div>
+              </div>
+              <div class="co-card">
+                <h4>Perguntas sugeridas</h4>
+                <div class="check-row"><span class="qa-num">1</span><span>Qual é o cronograma interno de aprovação?</span></div>
+                <div class="check-row"><span class="qa-num">2</span><span>Quem precisa validar a condição comercial?</span></div>
+              </div>
+              <div class="head-actions"><button class="btn btn-secondary" type="button">Adicionar nota</button><button class="btn btn-secondary" type="button">Compartilhar briefing</button></div>
+            </div>
+          </div>
+
+          <!-- ===================== DEPOIS DA REUNIÃO ===================== -->
+          <div data-page-view="depois">
+            <div data-view="processamento" data-active="true">
+              <div class="meeting-head"><div class="meeting-title">Processar reunião com Atlas</div><button class="btn btn-secondary" type="button" disabled="disabled">Salvar rascunho</button></div>
+              <div class="banner banner-warning"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg><span>Processando transcrição e notas — isso pode levar até 2 minutos.</span></div>
+              <div class="co-card"><h4>Resumo</h4><div class="skeleton-line" style="width: 95%;"></div><div class="skeleton-line" style="width: 80%;"></div></div>
+              <div class="co-card"><h4>Ações propostas</h4><div class="skeleton-line" style="width: 70%;"></div><div class="skeleton-line" style="width: 55%;"></div></div>
+            </div>
+
+            <div data-view="erro">
+              <div class="meeting-head"><div class="meeting-title">Processar reunião com Atlas</div></div>
+              <div class="banner banner-danger"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg><span>Não foi possível transcrever o áudio enviado. Suas notas manuais continuam disponíveis.</span><span class="spacer"></span><button class="btn btn-secondary btn-sm" type="button">Tentar novamente</button></div>
+              <div class="co-card"><h4>Notas manuais</h4><p style="font-size:12.5px;">Cliente aprovou escopo técnico, pediu ajuste de cronograma em +15 dias.</p></div>
+            </div>
+
+            <div data-view="pacote-pronto">
+              <div class="meeting-head"><div class="meeting-title">Processar reunião com Atlas</div><button class="btn btn-secondary" type="button">Salvar rascunho</button></div>
+              <div class="banner banner-success"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.6"></path></svg><span>Processamento concluído · 2 min atrás</span></div>
+              <div class="co-card"><h4>Resumo <button class="btn btn-ghost btn-sm" type="button">Editar</button></h4><p style="font-size:12.5px;">Cliente aprovou escopo técnico e pediu ajuste do cronograma em +15 dias.</p></div>
+              <div class="co-card">
+                <h4>Ações propostas</h4>
+                <label class="check-row"><input type="checkbox" checked="checked" /><span>Criar tarefa: enviar cronograma · Álvaro · 30/jul</span></label>
+                <label class="check-row"><input type="checkbox" checked="checked" /><span>Criar tarefa: envolver compras · Álvaro · 31/jul</span></label>
+                <label class="check-row"><input type="checkbox" checked="checked" /><span>Atualizar fechamento: <span class="diff-old">30/08</span> → <span class="diff-new">15/09</span> <button class="btn btn-ghost btn-sm" type="button">Ver evidência</button></span></label>
+                <label class="check-row"><input type="checkbox" /><span>Alterar etapa: Negociação → Aprovação <button class="btn btn-ghost btn-sm" type="button">Ver evidência</button></span></label>
+                <label class="check-row"><input type="checkbox" checked="checked" /><span>Registrar risco: aprovação de compras</span></label>
+              </div>
+              <div class="co-card"><h4>Follow-up</h4><textarea class="field-full" rows="3">Carlos, confirmamos o novo cronograma com +15 dias. Seguem os próximos passos combinados.</textarea></div>
+              <div class="head-actions" style="justify-content:flex-end;"><button class="btn btn-secondary" type="button">Cancelar</button><button class="btn btn-secondary" type="button">Aplicar selecionadas</button><button class="btn btn-primary" type="button">Aplicar e abrir e-mail</button></div>
+            </div>
+
+            <div data-view="aprovado-parcial">
+              <div class="meeting-head"><div class="meeting-title">Processar reunião com Atlas</div></div>
+              <div class="banner banner-success"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.6"></path></svg><span>3 de 5 ações aplicadas. A alteração de etapa ficou pendente de aprovação do gestor.</span></div>
+              <div class="co-card">
+                <h4>Aplicadas</h4>
+                <div class="co-list-row"><span class="name">✓ Tarefa: enviar cronograma</span></div>
+                <div class="co-list-row"><span class="name">✓ Tarefa: envolver compras</span></div>
+                <div class="co-list-row"><span class="name">✓ Risco registrado: aprovação de compras</span></div>
+              </div>
+              <div class="co-card"><h4>Pendente de aprovação</h4><div class="co-list-row"><span class="name">Alterar etapa: Negociação → Aprovação</span><span class="meta">Aguardando gestor</span></div></div>
+            </div>
+          </div>
+
+          <!-- ===================== APROVAÇÕES ===================== -->
+          <div data-page-view="aprovacoes">
+            <div class="page-head"><h1>Aprovações</h1><span class="sub">8 pendentes</span></div>
+            <div class="queue-tabs">
+              <button type="button" aria-pressed="true">Minhas</button>
+              <button type="button">Comerciais</button>
+              <button type="button">Dados</button>
+              <button type="button">Comunicação</button>
+              <button type="button">IA</button>
+              <button type="button">Expiradas</button>
+            </div>
+
+            <div class="approval-card">
+              <div class="approval-head">
+                <div><div class="approval-title">Atualizar oportunidade — Atlas Engenharia</div><div class="approval-meta">Proposto pelo agente Reuniões · há 10 min</div></div>
+              </div>
+              <table class="diff-table">
+                <thead><tr><th>Campo</th><th>Atual</th><th>Proposto</th></tr></thead>
+                <tbody>
+                  <tr><td>Fechamento</td><td class="diff-old">30/08/2026</td><td class="diff-new">15/09/2026</td></tr>
+                  <tr><td>Risco</td><td class="cell-muted">—</td><td class="diff-new">Aprovação de compras</td></tr>
+                  <tr><td>Próxima ação</td><td class="diff-old">Responder proposta</td><td class="diff-new">Envolver compras</td></tr>
+                </tbody>
+              </table>
+              <div class="evidence">Evidência: "Precisaremos da aprovação de compras antes de fechar…" — e-mail de Carlos Mendes, hoje.</div>
+              <div class="approval-actions">
+                <button class="btn btn-danger" type="button">Rejeitar</button>
+                <button class="btn btn-secondary" type="button">Editar</button>
+                <button class="btn btn-secondary" type="button">Adiar</button>
+                <button class="btn btn-primary" type="button">Aprovar</button>
+              </div>
+            </div>
+
+            <div class="approval-card">
+              <div class="approval-head">
+                <div><div class="approval-title">Rascunho de e-mail — Orion Telecom</div><div class="approval-meta">Proposto pelo agente Comunicação · há 22 min</div></div>
+              </div>
+              <div class="evidence">"Olá, gostaria de retomar nossa conversa sobre a proposta de telecom. Podemos agendar uma call esta semana?"</div>
+              <div class="approval-actions">
+                <button class="btn btn-danger" type="button">Rejeitar</button>
+                <button class="btn btn-secondary" type="button">Editar</button>
+                <button class="btn btn-secondary" type="button">Adiar</button>
+                <button class="btn btn-primary" type="button">Aprovar e enviar</button>
+              </div>
+            </div>
+
+            <div class="approval-card">
+              <div class="approval-head">
+                <div><div class="approval-title">Mesclar empresas duplicadas — Metrovia Mobilidade</div><div class="approval-meta">Proposto pelo agente Qualidade do CRM · há 1 h</div></div>
+              </div>
+              <div class="evidence">Dois registros com mesmo CNPJ e domínio identificados. Selecione qual registro será o principal antes de aprovar.</div>
+              <div class="approval-actions">
+                <button class="btn btn-danger" type="button">Rejeitar</button>
+                <button class="btn btn-secondary" type="button">Editar</button>
+                <button class="btn btn-secondary" type="button">Adiar</button>
+                <button class="btn btn-primary" type="button">Aprovar</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeToggle.querySelector('[data-icon="sun"]').style.display = next === 'dark' ? 'none' : 'block';
+    themeToggle.querySelector('[data-icon="moon"]').style.display = next === 'dark' ? 'block' : 'none';
+  });
+
+  var stateOptions = {
+    lista: [],
+    antes: [{ key: 'pendente', label: 'Briefing pendente' }, { key: 'pronto', label: 'Pronto' }],
+    depois: [{ key: 'processamento', label: 'Processamento' }, { key: 'erro', label: 'Erro' }, { key: 'pacote-pronto', label: 'Pacote pronto' }, { key: 'aprovado-parcial', label: 'Aprovado parcialmente' }],
+    aprovacoes: []
+  };
+  var breadcrumbs = { lista: 'Reuniões', antes: 'Reuniões › Antes da reunião', depois: 'Reuniões › Depois da reunião', aprovacoes: 'Aprovações' };
+
+  function buildStateSwitch(page) {
+    var wrap = document.getElementById('stateSwitch');
+    wrap.innerHTML = '';
+    var opts = stateOptions[page];
+    if (!opts.length) { wrap.style.display = 'none'; document.getElementById('stateNote').style.display = 'none'; return; }
+    wrap.style.display = 'inline-flex';
+    document.getElementById('stateNote').style.display = 'inline';
+    opts.forEach(function (o, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = o.label; b.setAttribute('data-set-state', o.key);
+      b.setAttribute('aria-pressed', i === (page === 'antes' ? 1 : 2) ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        wrap.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        b.setAttribute('aria-pressed', 'true');
+        document.querySelectorAll('[data-page-view="' + page + '"] > [data-view]').forEach(function (v) {
+          v.setAttribute('data-active', v.getAttribute('data-view') === o.key ? 'true' : 'false');
+        });
+      });
+      wrap.appendChild(b);
+    });
+    document.querySelectorAll('[data-page-view="' + page + '"] > [data-view]').forEach(function (v, i2) {
+      v.setAttribute('data-active', i2 === (page === 'antes' ? 1 : 2) ? 'true' : 'false');
+    });
+  }
+
+  document.querySelectorAll('#pageSwitch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var page = btn.getAttribute('data-page');
+      document.querySelectorAll('#pageSwitch button').forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+      document.querySelectorAll('[data-page-view]').forEach(function (v) { v.setAttribute('data-active', v.getAttribute('data-page-view') === page ? 'true' : 'false'); });
+      document.getElementById('breadcrumb').textContent = breadcrumbs[page];
+      buildStateSwitch(page);
+    });
+  });
+
+  document.querySelectorAll('.queue-tabs button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btn.parentElement.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+    });
+  });
+</script>

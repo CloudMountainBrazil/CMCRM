@@ -1,0 +1,138 @@
+# CMCRM — Plano de Implementação do Gate D (Protótipo Navegável) v1.0
+
+**Status:** aprovado pelo proprietário do produto em 28/07/2026
+**Objetivo:** construir o protótipo navegável exigido pelo Gate D (doc 05), em 16 fases executáveis uma por vez, cada uma preferencialmente em uma conversa nova.
+**Painel de acompanhamento:** ver a Artifact publicada (URL registrada no doc 07 / mencionada na conversa que aprovou este plano) — cada fase concluída atualiza o painel e gera o prompt de handoff da fase seguinte.
+
+---
+
+## Contexto
+
+O CMCRM concluiu o Gate C (wireframes de alta fidelidade das 11 telas obrigatórias, aprovados em 28/07/2026 — ver `CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md` §2.18). Pela governança do projeto (`CMCRM_00_INDICE_E_GOVERNANCA_v1.0.md`), o próximo passo obrigatório antes de qualquer código de produção é o **Gate D — Protótipo Navegável**: uma aplicação React real, isolada do futuro repositório de produção, com dados mockados, que valida navegação, comportamento, responsividade e componentes antes de investir em arquitetura de produção.
+
+Projeto greenfield — não existe nenhum código de protótipo hoje, só os documentos normativos em `docs/` e os wireframes estáticos em HTML/CSS/JS em `design/` (referência visual definitiva). Especificação normativa: `CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md`. Stack decidida: `CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md`.
+
+Ambiente confirmado em 28/07/2026: Node v24.18.0, npm 11.16.0, corepack 0.35.0 (pnpm ainda não habilitado), git 2.43.0, ~45GB livres. Nenhum repositório git existia ainda em `cmcrm/` até este plano ser aprovado.
+
+## Decisões estruturais (valem para todas as fases)
+
+1. **Localização:** `/home/sakae/projects/cmcrm/prototype/` — pasta de topo, irmã de `docs/` e `design/`, **não** aninhada em `apps/` como a futura estrutura de produção do doc 06 §16. O protótipo é descartável (doc 05 §18, doc 00); mantê-lo isolado como pasta de topo deixa isso inequívoco.
+2. **Git:** inicializar na raiz `cmcrm/` (cobre `docs/`, `design/` e `prototype/` num histórico só). Primeiro commit com o estado atual antes de tocar em código.
+3. **Gerenciador de pacotes:** pnpm workspace (`corepack enable && corepack prepare pnpm@latest --activate`), sem Nx/Turborepo (doc 06 §16: simples é melhor com um único app).
+4. **Estrutura interna:**
+   ```text
+   prototype/
+     pnpm-workspace.yaml, package.json, tsconfig.base.json, .gitignore
+     apps/web/            (Vite + React 19.2 + TS — a SPA)
+     packages/design-system/   (tokens, primitivas Radix+Tailwind, Storybook)
+     packages/mock-data/       (fixtures, handlers MSW, motor de cenários)
+     e2e/                      (Playwright: specs, screenshots)
+   ```
+5. **Portação de tokens:** `design/design-system-v1.html` já define os tokens como CSS custom properties em três blocos (`:root` claro, `@media (prefers-color-scheme: dark)`, `:root[data-theme]`). Copiar quase 1:1 para `packages/design-system/src/tokens.css`; manter o mecanismo de tema por atributo `data-theme` no `<html>` (não trocar pela estratégia `dark:` do Tailwind); mapear `tailwind.config.ts` para ler as variáveis, não hardcodar hex.
+6. **Motor de 15 cenários (doc 05 §7) via MSW:** generaliza o padrão de `state-switch` já usado nos wireframes HTML. Fixtures em `packages/mock-data/src/fixtures/*.ts`; cenários como transformações sobre o fixture base em `packages/mock-data/src/scenarios/`; seleção por query param (`?scenario=...`, permite deep-link para Playwright) + overlay dev-only (atalho de teclado, nunca visível em screenshots finais). Cenários de usuário (executivo/gestor/visualizador) afetam também navegação/permissões, não só dados. Cenário "mobile" é resolvido por emulação de viewport no Playwright, não pelo motor de dados.
+7. **Sequenciamento das telas:** App Shell primeiro (todas as telas moram dentro dele), depois na ordem dos roteiros de teste A-F do doc 05 §10: Meu Dia → Comunicações → Empresas → Oportunidades → Reuniões/Aprovações → Administração.
+8. **Lacunas conhecidas:** rotas do doc 05 §5 sem wireframe do Gate C (`/app/tasks` standalone, `/app/groups`, `/app/leads`, `/app/people` além de Carlos Mendes, `/app/products`, `/app/proposals`, `/app/reports`) serão construídas na Fase 13 reaproveitando os padrões já aprovados (DataTable, SidePanel, 360), sinalizadas no relatório de validação como extensão de design sem aprovação visual prévia — não podem ficar vazias (item proibido do doc 05 §18).
+9. **Decisão local de protótipo (não decisão de produção):** usar TanStack Table (headless) em vez de AG Grid Community para o DataTable do protótipo — a escolha de produção continua pendente do Spike 01 (doc 06 §22). Registrar isso no relatório de validação final.
+
+## Fases
+
+### Fase 0 — Bootstrap do ambiente e ferramental
+Repositório git + workspace pnpm + Vite/React/TS scaffold + Tailwind + Radix instalados (sem tokens ainda) + ESLint/Prettier + Vitest + Storybook (vazio) + Playwright (smoke test) + MSW instalado. Scripts raiz: `dev`, `storybook`, `test`, `e2e`, `build`.
+**Valida:** `pnpm install` limpo; `pnpm --filter web dev` sobe placeholder; Storybook sobe; `pnpm test` e Playwright smoke passam. Commit.
+
+### Fase 1 — Tokens e primitivas de fundação
+Tokens de `design-system-v1.html` portados para `tokens.css` (3 blocos: claro, media-query dark, `data-theme`). `tailwind.config.ts` mapeando cores/tipografia/espaçamento às variáveis. Componentes: Button, Input, Select (Radix), badges, Tabs (Radix), EmptyState, Skeleton, Toast (Radix), Dialog (Radix), SidePanel — cada um com story mostrando as variantes do HTML de referência, toggle de tema no Storybook.
+**Valida:** Storybook com paridade visual ao HTML; tema alterna sem quebra; testes unitários passam. Commit.
+
+### Fase 2 — Componentes de dados
+`DataTable` (TanStack Table headless: ordenação, seleção, paginação, formatação, responsivo, teclado), `FilterBar` reutilizável, base do `Kanban` (colunas flexíveis, drag-and-drop, sem scroll horizontal forçado), padrão `SidePanel` disparado por linha.
+**Valida:** Storybook com DataTable de ~50 linhas e Kanban de 7 colunas funcionais; sem scroll horizontal em 1366px; sem violações críticas de acessibilidade (axe). Commit.
+
+### Fase 3 — Dataset de demonstração + MSW + motor de cenários
+Modelagem TS das entidades (doc 05 §6) + fixtures fiéis (incluindo Vale Norte Mineração do doc 07 §2.11) + os 15 cenários (doc 05 §7) + handlers MSW + seletor de cenário (query param + overlay dev-only) + persistência em `localStorage`.
+**Valida:** página de smoke-test mostra dados mudando por cenário; 15 cenários nomeados e documentados; overlay fechado por padrão. Commit.
+
+### Fase 4 — Router, App Shell e todas as ~50 rotas (stub)
+TanStack Router com toda a árvore do doc 05 §5 (placeholders onde ainda não implementado). App Shell completo: sidebar (grupos abertos por padrão), colapsar, topbar com busca/⌘K, criar, notificações, tema, trocador de organização simulada. Navegação adaptada por permission set simulado. Guard simples de rota.
+**Valida:** Playwright navega todas as rotas sem 404/crash; só um item de nav ativo por vez; sem quebra em 1366px/390px. Commit.
+
+### Fase 5 — Login e Setup (12 etapas)
+`/login` + `/setup/*` com o stepper de 12 etapas do `administracao-setup-v1.html` (Administrador/IA/Revisão detalhados), React Hook Form + Zod.
+**Valida:** navegação por teclado completa; validação de formulário consistente com o design system; screenshots sem overflow. Commit.
+
+### Fase 6 — Meu Dia (5 estados)
+Faixa de KPIs com sparklines, Agora, Recomendações, painéis Aguardando/Agenda/Revisões/Tarefas (grade de 4 colunas). Interações completas do doc 05 §9.2.
+**Valida:** 5 estados obrigatórios reproduzíveis via cenário; Roteiro A executável em até 3 min; screenshots nas 4 resoluções prioritárias. Commit.
+
+### Fase 7 — Comunicações (6 estados)
+3 colunas (filas/conversas/thread) + contexto recolhível + diálogo de associação ambígua. Interações do doc 05 §9.3.
+**Valida:** 6 estados reproduzíveis; Roteiro C executável sem compromisso indevido, histórico preservado. Commit.
+
+### Fase 8 — Empresas + Empresa 360 (5 estados)
+Lista com DataTable+SidePanel; 360 com 9 abas incluindo SOW, poder de compra e mapa de hierarquia/influência (doc 07 §2.9).
+**Valida:** 5 estados reproduzíveis; painel lateral funcional em 1366px; nenhum dado genérico. Commit.
+
+### Fase 9 — Oportunidades + Oportunidade 360
+Tabela/Kanban do funil de 7 etapas com popover de definição por etapa; validação/conflito ao mover card; 360 com 10 abas.
+**Valida:** Kanban sem scroll horizontal em 1366px; estados de validação/conflito distintos sem depender só de cor. Commit.
+
+### Fase 10 — Reuniões + Aprovações
+Lista + Antes/Depois da reunião (processamento IA, pacote de ações) + Aprovações (filas, diff, evidência).
+**Valida:** Roteiro B executável de ponta a ponta; aprovação parcial reproduzível. Commit.
+
+### Fase 11 — Administração parte 1
+Sidebar contextual + Organização (somente leitura, "vinda do CMSaaS") + editor de perfis de acesso + Pipelines + Integrações (conectar/reconectar simulado).
+**Valida:** Roteiro F executável; permissões com estados visíveis. Commit.
+
+### Fase 12 — Administração parte 2 (IA)
+Editor de agente completo (abas, tools, dry-run, trace, publicar/versão imutável) + custo de IA com projeção de fatura (doc 07 §2.17).
+**Valida:** Roteiro E executável sem conhecimento de código; estados rascunho/publicado/teste/limite. Commit.
+
+### Fase 13 — Rotas remanescentes sem wireframe dedicado
+Tarefas standalone, Grupo Econômico, Leads, Pessoas restantes, Produtos, Propostas, Relatórios — reaproveitando padrões já aprovados.
+**Valida:** todas as ~50 rotas com conteúdo real; nenhuma vazia ou genérica. Commit.
+
+### Fase 14 — Automação Playwright: roteiros, teclado, responsividade, screenshots
+Specs para os 6 roteiros A-F; navegação só-teclado para A/B/C; screenshots nas 4 resoluções prioritárias + verificação das 7 do doc 05 §11; zoom 200%/`prefers-reduced-motion`.
+**Valida:** suíte Playwright passa; screenshots organizados, sem overlay de cenário visível. Commit.
+
+### Fase 15 — Checklist final dos 18 critérios + relatório de validação
+Checklist do doc 05 §15 item a item com evidência; `VALIDATION_REPORT.md` (cenários, decisões locais, screenshots, itens aprovados/pendentes); revisão dos itens proibidos do doc 05 §18; lista das saídas do doc 05 §19 como próximos passos pós-aprovação.
+**Valida:** 18 critérios marcados; item 18 (aprovação visual do proprietário do produto) fica como decisão humana pendente, não falha técnica. Commit.
+
+## Dependências entre fases
+
+| Fase | Depende de |
+|---|---|
+| 0 | — |
+| 1 | 0 |
+| 2 | 1 |
+| 3 | 0 (paralelizável com 1/2) |
+| 4 | 1, 3 |
+| 5 | 4 |
+| 6–12 | 2, 3, 4 (entre si, só App Shell/dataset em comum — podem ser reordenadas) |
+| 13 | 2, 3, 4, 8 |
+| 14 | 5–13 |
+| 15 | 14 |
+
+## Verificação end-to-end
+
+Cada fase tem seu próprio critério de validação (acima). Ao final da Fase 15, a verificação completa do Gate D é: `pnpm --filter e2e exec playwright test` verde cobrindo os 6 roteiros + navegação por teclado + responsividade, `pnpm test` (Vitest) verde, Storybook com paridade visual completa ao design system aprovado no Gate C, e o `VALIDATION_REPORT.md` preenchido — seguido da aprovação visual manual do proprietário do produto (não automatizável), que fecha o Gate D.
+
+## Protocolo de execução por fase (novo, fixado nesta versão)
+
+Cada fase é executada em uma conversa nova, seguindo este protocolo:
+
+1. O usuário abre uma conversa nova e cola o prompt de handoff fornecido ao final da fase anterior (ou o prompt da Fase 0, gerado junto com este plano).
+2. O agente executa **apenas** a fase indicada no prompt, sem adiantar fases seguintes.
+3. Ao concluir (todos os critérios de validação da fase atendidos), o agente:
+   - atualiza este documento se alguma decisão nova tiver sido tomada durante a fase (registrando como as demais decisões do projeto, com justificativa);
+   - atualiza a Artifact do painel de fases (mesmo `file_path`, para manter a mesma URL), marcando a fase como concluída e gerando o prompt de handoff da fase seguinte;
+   - informa ao usuário, no chat, a URL do painel e o prompt da próxima fase.
+4. Se a fase não puder ser concluída integralmente, o agente registra o que falta e não marca a fase como concluída — nem no painel, nem aqui.
+
+---
+
+| Versão | Data | Alteração |
+|---|---|---|
+| 1.0 | 28/07/2026 | Plano aprovado pelo proprietário do produto; painel de fases publicado |

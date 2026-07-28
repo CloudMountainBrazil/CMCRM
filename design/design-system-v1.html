@@ -1,0 +1,817 @@
+<title>CMCRM — Sistema de Design v0.1</title>
+<style>
+  :root {
+    --accent: #1D5FC2;
+    --accent-hover: #164E9E;
+    --accent-contrast: #FFFFFF;
+    --ink: #16324F;
+    --ink-soft: #3E5872;
+    --mist: #E4F0F7;
+    --mist-strong: #BFE1EE;
+
+    --neutral-0: #FFFFFF;
+    --neutral-50: #F6F8FA;
+    --neutral-100: #EEF1F5;
+    --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6;
+    --neutral-400: #93A1AF;
+    --neutral-500: #6B7A88;
+    --neutral-700: #3C4A57;
+    --neutral-900: #1B2530;
+
+    --success: #1F8B4C;
+    --success-bg: #E5F5EC;
+    --warning: #B57A12;
+    --warning-bg: #FBF0DD;
+    --danger: #C23B31;
+    --danger-bg: #FBEAE8;
+    --inactive: #8592A0;
+    --inactive-bg: #EEF1F4;
+
+    --page-bg: var(--neutral-50);
+    --surface: var(--neutral-0);
+    --border: var(--neutral-200);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--neutral-500);
+
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 6px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE;
+      --accent-hover: #7CAAF2;
+      --accent-contrast: #0B1420;
+      --ink: #E7EEF5;
+      --ink-soft: #A9BBCB;
+      --mist: #1E3550;
+      --mist-strong: #274568;
+
+      --neutral-0: #0F1620;
+      --neutral-50: #16202B;
+      --neutral-100: #1C2733;
+      --neutral-200: #283544;
+      --neutral-300: #3B4A59;
+      --neutral-400: #6B7A88;
+      --neutral-500: #93A1AF;
+      --neutral-700: #C3CDD6;
+      --neutral-900: #EEF1F5;
+
+      --success: #4ADE94;
+      --success-bg: #12301F;
+      --warning: #F0B429;
+      --warning-bg: #372A0C;
+      --danger: #F1685C;
+      --danger-bg: #391613;
+      --inactive: #93A1AF;
+      --inactive-bg: #1C2733;
+
+      --page-bg: #0B1017;
+      --surface: var(--neutral-50);
+      --border: var(--neutral-200);
+      --text: var(--ink);
+      --text-soft: var(--ink-soft);
+      --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --shadow-panel: -4px 0 24px rgba(0,0,0,0.4);
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --accent: #5B96EE;
+    --accent-hover: #7CAAF2;
+    --accent-contrast: #0B1420;
+    --ink: #E7EEF5;
+    --ink-soft: #A9BBCB;
+    --mist: #1E3550;
+    --mist-strong: #274568;
+    --neutral-0: #0F1620;
+    --neutral-50: #16202B;
+    --neutral-100: #1C2733;
+    --neutral-200: #283544;
+    --neutral-300: #3B4A59;
+    --neutral-400: #6B7A88;
+    --neutral-500: #93A1AF;
+    --neutral-700: #C3CDD6;
+    --neutral-900: #EEF1F5;
+    --success: #4ADE94;
+    --success-bg: #12301F;
+    --warning: #F0B429;
+    --warning-bg: #372A0C;
+    --danger: #F1685C;
+    --danger-bg: #391613;
+    --inactive: #93A1AF;
+    --inactive-bg: #1C2733;
+    --page-bg: #0B1017;
+    --surface: var(--neutral-50);
+    --border: var(--neutral-200);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --shadow-panel: -4px 0 24px rgba(0,0,0,0.4);
+  }
+
+  :root[data-theme="light"] {
+    --accent: #1D5FC2;
+    --accent-hover: #164E9E;
+    --accent-contrast: #FFFFFF;
+    --ink: #16324F;
+    --ink-soft: #3E5872;
+    --mist: #E4F0F7;
+    --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF;
+    --neutral-50: #F6F8FA;
+    --neutral-100: #EEF1F5;
+    --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6;
+    --neutral-400: #93A1AF;
+    --neutral-500: #6B7A88;
+    --neutral-700: #3C4A57;
+    --neutral-900: #1B2530;
+    --success: #1F8B4C;
+    --success-bg: #E5F5EC;
+    --warning: #B57A12;
+    --warning-bg: #FBF0DD;
+    --danger: #C23B31;
+    --danger-bg: #FBEAE8;
+    --inactive: #8592A0;
+    --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50);
+    --surface: var(--neutral-0);
+    --border: var(--neutral-200);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-ui);
+    background: var(--page-bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 { text-wrap: balance; margin: 0; }
+  p { margin: 0; }
+  ::selection { background: var(--mist-strong); }
+  a { color: var(--accent); }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 56px;
+    padding: 0 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .brand-mark { flex-shrink: 0; }
+  .brand-name { font-size: 14px; letter-spacing: 0.2px; }
+  .brand-name b { color: var(--accent); }
+  .topnav { display: flex; gap: 4px; overflow-x: auto; }
+  .topnav a {
+    text-decoration: none;
+    color: var(--text-soft);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    white-space: nowrap;
+  }
+  .topnav a:hover { background: var(--neutral-100); color: var(--text); }
+  .topbar-status {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  main { max-width: 1040px; margin: 0 auto; padding: 40px 24px 96px; display: flex; flex-direction: column; gap: 64px; }
+
+  .hero { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .hero h1 { font-size: 26px; font-weight: 600; color: var(--text); }
+  .hero .lede { font-size: 14px; color: var(--text-soft); max-width: 62ch; }
+  .hero-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 4px; font-size: 12px; color: var(--text-muted); }
+
+  section { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 72px; }
+  .section-head h2 { font-size: 18px; font-weight: 600; }
+  .section-head p { font-size: 13px; color: var(--text-soft); margin-top: 6px; max-width: 68ch; }
+
+  .grid { display: grid; gap: 16px; }
+  .grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 720px) {
+    .grid-cols-3, .grid-cols-4 { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .swatch {
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .swatch-color { height: 64px; }
+  .swatch-body { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .swatch-name { font-size: 12px; font-weight: 600; }
+  .swatch-hex { font-size: 11px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .swatch-use { font-size: 11px; color: var(--text-soft); }
+
+  .neutral-strip { display: flex; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); }
+  .neutral-step { flex: 1; height: 48px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 10px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .type-row { display: flex; align-items: baseline; gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .type-row:last-child { border-bottom: none; }
+  .type-label { width: 168px; flex-shrink: 0; font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .type-sample { color: var(--text); }
+  .t-page-title { font-size: 20px; font-weight: 600; }
+  .t-section-title { font-size: 14px; font-weight: 600; }
+  .t-body { font-size: 13px; font-weight: 400; }
+  .t-secondary { font-size: 12px; font-weight: 400; color: var(--text-soft); }
+  .t-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+  .t-kpi { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .t-button { font-size: 12px; font-weight: 600; }
+
+  .space-row { display: flex; align-items: center; gap: 16px; padding: 8px 0; }
+  .space-box { background: var(--mist-strong); border-radius: 3px; height: 16px; }
+  .space-value { width: 48px; font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .density-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .density-compare { grid-template-columns: 1fr; } }
+  .density-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .density-card-head { padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text-soft); border-bottom: 1px solid var(--border); }
+  .density-row { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .density-row:last-child { border-bottom: none; }
+  .density-row.h40 { height: 40px; }
+  .density-row.h44 { height: 44px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); }
+  .card-pad { padding: 20px; }
+  .subblock { display: flex; flex-direction: column; gap: 10px; }
+  .subblock h3 { font-size: 13px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .btn {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: var(--radius);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-ghost { background: transparent; color: var(--accent); }
+  .btn-ghost:hover { background: var(--mist); }
+  .btn-danger { background: var(--surface); color: var(--danger); border-color: var(--danger); }
+  .btn-danger:hover { background: var(--danger-bg); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; max-width: 320px; }
+  .field label { font-size: 12px; font-weight: 500; color: var(--text-soft); }
+  .field input, .field select {
+    height: 32px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    padding: 0 10px;
+    font-family: inherit;
+    font-size: 12px;
+  }
+  .field input:focus, .field select:focus { border-color: var(--accent); }
+  .field .help { font-size: 11px; color: var(--text-muted); }
+  .field.error input { border-color: var(--danger); }
+  .field.error .help { color: var(--danger); }
+  .fields-row { display: flex; gap: 20px; flex-wrap: wrap; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .badge-success { background: var(--success-bg); color: var(--success); }
+  .badge-success .badge-dot { background: var(--success); }
+  .badge-warning { background: var(--warning-bg); color: var(--warning); }
+  .badge-warning .badge-dot { background: var(--warning); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); }
+  .badge-danger .badge-dot { background: var(--danger); }
+  .badge-inactive { background: var(--inactive-bg); color: var(--inactive); }
+  .badge-inactive .badge-dot { background: var(--inactive); }
+  .badge-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+  .priority { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
+  .priority::before { content: ""; width: 8px; height: 8px; border-radius: 2px; }
+  .priority-alta::before { background: var(--danger); }
+  .priority-alta { color: var(--danger); }
+  .priority-media::before { background: var(--warning); }
+  .priority-media { color: var(--warning); }
+  .priority-baixa::before { background: var(--neutral-400); }
+  .priority-baixa { color: var(--text-muted); }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab {
+    background: none; border: none; cursor: pointer;
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    color: var(--text-soft);
+    padding: 10px 4px;
+    margin-right: 20px;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab:hover { color: var(--text); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    text-align: left;
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    padding: 0 10px;
+    height: 30px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+  }
+  thead th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody td { padding: 0 10px; height: 36px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tbody tr:hover { background: var(--mist); }
+  tbody tr:last-child td { border-bottom: none; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .cell-primary { font-weight: 600; }
+  .cell-muted { color: var(--text-muted); }
+  .row-check { width: 16px; height: 16px; }
+
+  .empty-state {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    padding: 28px 24px;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius);
+    background: var(--neutral-50);
+  }
+  .empty-state h4 { font-size: 13px; font-weight: 600; }
+  .empty-state p { font-size: 13px; color: var(--text-soft); max-width: 46ch; }
+
+  .skeleton-line { height: 12px; border-radius: 4px; background: linear-gradient(90deg, var(--neutral-100) 25%, var(--neutral-200) 37%, var(--neutral-100) 63%); background-size: 400% 100%; animation: shimmer 1.6s ease-in-out infinite; }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  .skeleton-stack { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
+
+  .toast {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: var(--ink); color: var(--surface);
+    padding: 10px 16px; border-radius: var(--radius);
+    font-size: 12px; font-weight: 500;
+    box-shadow: var(--shadow-card);
+  }
+  :root[data-theme="dark"] .toast, @media (prefers-color-scheme: dark) { }
+  .toast .badge-dot { background: var(--success); width: 8px; height: 8px; border-radius: 50%; }
+
+  .dialog-preview {
+    max-width: 380px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+    padding: 20px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .dialog-preview h4 { font-size: 14px; font-weight: 600; }
+  .diff-table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  .diff-table td { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .diff-table tr:last-child td { border-bottom: none; }
+  .diff-old { color: var(--text-muted); text-decoration: line-through; }
+  .diff-new { color: var(--success); font-weight: 600; }
+
+  .panel-preview {
+    max-width: 340px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
+  }
+  .panel-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .panel-head-top { display: flex; align-items: center; justify-content: space-between; }
+  .panel-title { font-size: 13px; font-weight: 600; }
+  .panel-sub { font-size: 12px; color: var(--text-soft); }
+  .panel-section { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .panel-section:last-child { border-bottom: none; }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; }
+  .kv .k { color: var(--text-muted); }
+  .kv .v { font-weight: 500; }
+  .panel-ai { background: var(--mist); border-radius: 6px; padding: 10px 12px; font-size: 12px; color: var(--text); display: flex; gap: 8px; align-items: flex-start; }
+  .panel-ai .mark { color: var(--accent); font-weight: 700; }
+  .panel-actions { padding: 12px 16px; display: flex; gap: 8px; }
+
+  .footnote { font-size: 12px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 16px; }
+  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+  .changelog { font-size: 12px; color: var(--text-muted); display: flex; gap: 8px; }
+</style>
+
+<div class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" width="22" height="18" viewBox="0 0 22 18" aria-hidden="true">
+      <polygon points="11,0 22,18 0,18" fill="var(--accent)"></polygon>
+      <polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35"></polygon>
+    </svg>
+    <span class="brand-name">CMCRM <b>· Design System</b></span>
+  </div>
+  <nav class="topnav">
+    <a href="#cores">Cores</a>
+    <a href="#tipografia">Tipografia</a>
+    <a href="#espacamento">Espaçamento &amp; densidade</a>
+    <a href="#componentes">Componentes</a>
+  </nav>
+  <div class="topbar-status">
+    <span class="badge badge-warning"><span class="badge-dot"></span>Proposta para aprovação</span>
+  </div>
+</div>
+
+<main>
+
+  <div class="hero">
+    <span class="eyebrow">Gate C — wireframes de alta fidelidade</span>
+    <h1>Sistema de Design v0.1</h1>
+    <p class="lede">Base visual do CMCRM antes das telas de negócio, conforme a regra 5 da governança (doc 00): cores, tipografia, espaçamento e componentes fundamentais precisam ser aprovados antes do App Shell, Meu Dia e demais páginas.</p>
+    <div class="hero-meta">
+      <span>Produto: CMCRM (nome provisório)</span>
+      <span>Empresa: CloudMountain</span>
+      <span>Data: 28 de julho de 2026</span>
+      <span>Fonte: doc 04 — Wireframes Funcionais §2</span>
+    </div>
+  </div>
+
+  <section id="cores">
+    <div class="section-head">
+      <h2>Cores</h2>
+      <p>Paleta derivada da identidade CloudMountain (azul da montanha e do wordmark). Semântica de sucesso/atenção/risco é separada do acento e nunca é o único indicador de estado — sempre acompanhada de texto ou ícone.</p>
+    </div>
+
+    <div class="grid grid-cols-3">
+      <div class="swatch">
+        <div class="swatch-color" style="background: var(--accent);"></div>
+        <div class="swatch-body">
+          <span class="swatch-name">Accent</span>
+          <span class="swatch-hex">#1D5FC2</span>
+          <span class="swatch-use">Ação primária, links, item ativo na navegação</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-color" style="background: var(--ink);"></div>
+        <div class="swatch-body">
+          <span class="swatch-name">Ink</span>
+          <span class="swatch-hex">#16324F</span>
+          <span class="swatch-use">Títulos e texto de alto contraste</span>
+        </div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-color" style="background: var(--mist);"></div>
+        <div class="swatch-body">
+          <span class="swatch-name">Mist</span>
+          <span class="swatch-hex">#E4F0F7</span>
+          <span class="swatch-use">Hover de linha, seleção, fundo de recomendação de IA</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="subblock">
+      <h3>Neutros (estrutura)</h3>
+      <div class="neutral-strip">
+        <div class="neutral-step" style="background: var(--neutral-0);">0</div>
+        <div class="neutral-step" style="background: var(--neutral-50);">50</div>
+        <div class="neutral-step" style="background: var(--neutral-100);">100</div>
+        <div class="neutral-step" style="background: var(--neutral-200);">200</div>
+        <div class="neutral-step" style="background: var(--neutral-300); color: var(--ink);">300</div>
+        <div class="neutral-step" style="background: var(--neutral-400); color: #fff;">400</div>
+        <div class="neutral-step" style="background: var(--neutral-500); color: #fff;">500</div>
+        <div class="neutral-step" style="background: var(--neutral-700); color: #fff;">700</div>
+        <div class="neutral-step" style="background: var(--neutral-900); color: #fff;">900</div>
+      </div>
+    </div>
+
+    <div class="subblock">
+      <h3>Semântica (sempre com texto/ícone junto)</h3>
+      <div class="badge-row">
+        <span class="badge badge-success"><span class="badge-dot"></span>Saudável</span>
+        <span class="badge badge-warning"><span class="badge-dot"></span>Atenção</span>
+        <span class="badge badge-danger"><span class="badge-dot"></span>Risco</span>
+        <span class="badge badge-inactive"><span class="badge-dot"></span>Inativo</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="tipografia">
+    <div class="section-head">
+      <h2>Tipografia</h2>
+      <p>Uma única família de interface (pilha de fontes do sistema, sem dependência de fonte externa) em todos os pesos — conforme critério de qualidade do doc 04 §14.2 ("uma família principal"). Números monetários e de tabela usam algarismos tabulares para alinhar corretamente.</p>
+    </div>
+    <div class="card card-pad">
+      <div class="type-row">
+        <span class="type-label">Título de página — 20/600</span>
+        <span class="type-sample t-page-title">Atlas Engenharia</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">Título de seção — 14/600</span>
+        <span class="type-sample t-section-title">Oportunidades</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">Texto principal — 13/400</span>
+        <span class="type-sample t-body">Cliente revisa a proposta v3 e solicitou ajuste no cronograma de entrega.</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">Texto secundário — 12/400</span>
+        <span class="type-sample t-secondary">Última interação há 2 dias · Responsável: Álvaro Sakae</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">Label — 11/500</span>
+        <span class="type-sample t-label">Próxima ação</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">KPI compacto — 20/600</span>
+        <span class="type-sample t-kpi">R$ 1.060.000</span>
+      </div>
+      <div class="type-row">
+        <span class="type-label">Botão — 12/600</span>
+        <span class="type-sample t-button">Aprovar</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="espacamento">
+    <div class="section-head">
+      <h2>Espaçamento &amp; densidade</h2>
+      <p>Escala fixa de 4 a 32px. Densidade corporativa compacta: linhas de tabela entre 40–44px, controles entre 32–36px (doc 04 §2.1).</p>
+    </div>
+
+    <div class="subblock">
+      <h3>Escala de espaçamento</h3>
+      <div>
+        <div class="space-row"><span class="space-value">4px</span><div class="space-box" style="width: 4px;"></div></div>
+        <div class="space-row"><span class="space-value">8px</span><div class="space-box" style="width: 8px;"></div></div>
+        <div class="space-row"><span class="space-value">12px</span><div class="space-box" style="width: 12px;"></div></div>
+        <div class="space-row"><span class="space-value">16px</span><div class="space-box" style="width: 16px;"></div></div>
+        <div class="space-row"><span class="space-value">24px</span><div class="space-box" style="width: 24px;"></div></div>
+        <div class="space-row"><span class="space-value">32px</span><div class="space-box" style="width: 32px;"></div></div>
+      </div>
+    </div>
+
+    <div class="subblock">
+      <h3>Densidade de tabela — 40px vs. 44px</h3>
+      <div class="density-compare">
+        <div class="density-card">
+          <div class="density-card-head">40px por linha</div>
+          <div class="density-row h40">Atlas Engenharia</div>
+          <div class="density-row h40">Porto Sul Terminais</div>
+          <div class="density-row h40">Metrovia Mobilidade</div>
+        </div>
+        <div class="density-card">
+          <div class="density-card-head">44px por linha</div>
+          <div class="density-row h44">Atlas Engenharia</div>
+          <div class="density-row h44">Porto Sul Terminais</div>
+          <div class="density-row h44">Metrovia Mobilidade</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="componentes">
+    <div class="section-head">
+      <h2>Componentes fundamentais</h2>
+      <p>Primitivas reutilizadas em todas as telas de negócio. Componentes específicos de domínio (RecommendationRow, ApprovalDiff, MessageBubble, Composer, AIExplanation, IntegrationStatus, CommandMenu) serão detalhados junto das telas Meu Dia, Comunicações e Administração.</p>
+    </div>
+
+    <div class="card card-pad subblock">
+      <h3>Button</h3>
+      <div class="btn-row">
+        <button class="btn btn-primary" type="button">Aprovar</button>
+        <button class="btn btn-secondary" type="button">Adiar</button>
+        <button class="btn btn-ghost" type="button">Ver evidência</button>
+        <button class="btn btn-danger" type="button">Rejeitar</button>
+        <button class="btn btn-primary" type="button" disabled="disabled">Enviando…</button>
+      </div>
+    </div>
+
+    <div class="card card-pad subblock">
+      <h3>Input &amp; Select</h3>
+      <div class="fields-row">
+        <div class="field">
+          <label for="ds-nome">Nome da oportunidade</label>
+          <input id="ds-nome" type="text" value="Expansão Data Center" />
+          <span class="help">Visível para a equipe Enterprise</span>
+        </div>
+        <div class="field">
+          <label for="ds-etapa">Etapa</label>
+          <select id="ds-etapa">
+            <option>Qualificação</option>
+            <option selected="selected">Negociação</option>
+            <option>Aprovação</option>
+          </select>
+        </div>
+        <div class="field error">
+          <label for="ds-valor">Valor (R$)</label>
+          <input id="ds-valor" type="text" value="" />
+          <span class="help">Informe o valor para avançar de etapa</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card card-pad subblock">
+      <h3>Prioridade &amp; status</h3>
+      <div class="badge-row">
+        <span class="priority priority-alta">Alta</span>
+        <span class="priority priority-media">Média</span>
+        <span class="priority priority-baixa">Baixa</span>
+      </div>
+      <div class="badge-row">
+        <span class="badge badge-success"><span class="badge-dot"></span>Ativo</span>
+        <span class="badge badge-warning"><span class="badge-dot"></span>Aguardando</span>
+        <span class="badge badge-danger"><span class="badge-dot"></span>Erro</span>
+        <span class="badge badge-inactive"><span class="badge-dot"></span>Pausado</span>
+      </div>
+    </div>
+
+    <div class="card card-pad subblock">
+      <h3>Tabs — Empresa 360</h3>
+      <div class="tabs" role="tablist" aria-label="Abas da Empresa 360">
+        <button class="tab" role="tab" aria-selected="true" type="button">Visão geral</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Pessoas</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Oportunidades</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Atividades</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Comunicações</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Documentos</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Inteligência</button>
+        <button class="tab" role="tab" aria-selected="false" type="button">Histórico</button>
+      </div>
+    </div>
+
+    <div class="subblock">
+      <h3>DataTable — Lista de Empresas</h3>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 32px;"><input class="row-check" type="checkbox" aria-label="Selecionar todas" /></th>
+              <th>Empresa</th>
+              <th>Segmento</th>
+              <th>Responsável</th>
+              <th class="num">Oport.</th>
+              <th class="num">Pipeline</th>
+              <th>Última</th>
+              <th>Próxima</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><input class="row-check" type="checkbox" aria-label="Selecionar Atlas Engenharia" /></td>
+              <td class="cell-primary">Atlas Engenharia</td>
+              <td>Infraestrutura</td>
+              <td>Álvaro Sakae</td>
+              <td class="num">3</td>
+              <td class="num">R$ 850.000</td>
+              <td class="cell-muted">2 dias</td>
+              <td>Hoje</td>
+            </tr>
+            <tr>
+              <td><input class="row-check" type="checkbox" aria-label="Selecionar Porto Sul Terminais" /></td>
+              <td class="cell-primary">Porto Sul Terminais</td>
+              <td>Portos</td>
+              <td>Marina Costa</td>
+              <td class="num">2</td>
+              <td class="num">R$ 420.000</td>
+              <td class="cell-muted">5 dias</td>
+              <td>30/jul</td>
+            </tr>
+            <tr>
+              <td><input class="row-check" type="checkbox" aria-label="Selecionar Metrovia Mobilidade" /></td>
+              <td class="cell-primary">Metrovia Mobilidade</td>
+              <td>Mobilidade</td>
+              <td>Bruno Lima</td>
+              <td class="num">1</td>
+              <td class="num">R$ 1.200.000</td>
+              <td class="cell-muted">1 dia</td>
+              <td>Amanhã</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3" style="align-items: start;">
+      <div class="subblock" style="grid-column: span 2;">
+        <h3>Empty state</h3>
+        <div class="empty-state">
+          <h4>Nenhuma oportunidade sem próxima ação</h4>
+          <p>Todas as oportunidades da sua equipe têm uma próxima ação definida. Bom trabalho — nada pendente aqui hoje.</p>
+        </div>
+      </div>
+      <div class="subblock">
+        <h3>Loading skeleton</h3>
+        <div class="skeleton-stack">
+          <div class="skeleton-line" style="width: 70%;"></div>
+          <div class="skeleton-line" style="width: 45%;"></div>
+          <div class="skeleton-line" style="width: 85%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3" style="align-items: start;">
+      <div class="subblock">
+        <h3>Toast</h3>
+        <div class="toast"><span class="badge-dot"></span>Proposta enviada para Carlos Mendes.</div>
+      </div>
+      <div class="subblock" style="grid-column: span 2;">
+        <h3>Dialog — pacote de aprovação</h3>
+        <div class="dialog-preview">
+          <h4>Aprovar atualização da Atlas Engenharia?</h4>
+          <table class="diff-table">
+            <tr><td>Fechamento</td><td><span class="diff-old">30/08/2026</span> → <span class="diff-new">15/09/2026</span></td></tr>
+            <tr><td>Risco</td><td><span class="diff-new">Aprovação de compras</span></td></tr>
+          </table>
+          <div class="btn-row">
+            <button class="btn btn-secondary" type="button">Rejeitar</button>
+            <button class="btn btn-primary" type="button">Aprovar</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="subblock">
+      <h3>SidePanel — Empresa</h3>
+      <div class="panel-preview">
+        <div class="panel-head">
+          <div class="panel-head-top">
+            <span class="panel-title">Atlas Engenharia</span>
+            <button class="btn btn-ghost" type="button" style="height: 26px; padding: 0 8px;">Abrir</button>
+          </div>
+          <span class="panel-sub">Cliente estratégico · Infraestrutura</span>
+        </div>
+        <div class="panel-section">
+          <div class="kv"><span class="k">Responsável</span><span class="v">Álvaro Sakae</span></div>
+          <div class="kv"><span class="k">Grupo</span><span class="v">Atlas Holding</span></div>
+          <div class="kv"><span class="k">Última interação</span><span class="v">há 2 dias</span></div>
+        </div>
+        <div class="panel-section">
+          <div class="panel-ai"><span class="mark">◆</span><span>Relacionamento ativo, 3 oportunidades abertas, risco: compras ainda não envolvida.</span></div>
+        </div>
+        <div class="panel-actions">
+          <button class="btn btn-secondary" type="button">Criar tarefa</button>
+          <button class="btn btn-secondary" type="button">Registrar nota</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      <p>Componentes ainda não cobertos aqui — AppShell, Sidebar, Topbar, CommandMenu, RecommendationRow, ApprovalDiff completo, ConversationList, MessageBubble, Composer, AIExplanation, IntegrationStatus, Stepper, DatePicker, MoneyInput, UserPicker, TeamPicker — serão especificados junto das telas onde aparecem primeiro (App Shell, Meu Dia, Comunicações, Administração), conforme <code>CMCRM_04_WIREFRAMES_FUNCIONAIS_v1.0.md §2.5</code>.</p>
+      <p class="changelog"><span>v0.1</span><span>·</span><span>28/07/2026</span><span>·</span><span>Primeira versão do sistema de design para aprovação do Gate C</span></p>
+    </div>
+
+  </section>
+
+</main>

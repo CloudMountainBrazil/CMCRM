@@ -1,0 +1,176 @@
+# CMCRM — Pacote de Definição de Produto v1.0  
+  
+**Data de consolidação:** 28 de julho de 2026   
+**Status:** conceito funcional consolidado; desenvolvimento de produção bloqueado até aprovação do protótipo navegável e dos spikes tecnológicos   
+**Produto:** CMCRM — nome provisório   
+**Empresa:** CloudMountain   
+**Idioma normativo:** português do Brasil  
+  
+---  
+  
+## 1. Finalidade deste pacote  
+  
+Este conjunto de documentos transforma o brainstorm do CMCRM em uma base organizada para decisões de produto, experiência, arquitetura e implementação.  
+  
+O pacote **não autoriza o início imediato do desenvolvimento**. A sequência obrigatória é:  
+  
+1. consolidar conceito, escopo, modelo de dados, agentes e permissões;  
+2. aprovar a arquitetura da informação;  
+3. validar as jornadas completas e suas exceções;  
+4. aprovar os wireframes funcionais;  
+5. aprovar um protótipo navegável com dados realistas;  
+6. concluir os spikes tecnológicos obrigatórios;  
+7. somente então produzir o PRD executável e o plano de construção.  
+  
+Nenhum agente de desenvolvimento deve interpretar estes documentos como autorização para implementar funcionalidades sem uma especificação de entrega delimitada e aprovada.  
+  
+---  
+  
+## 2. Documentos do pacote  
+  
+| Ordem | Documento | Função |  
+|---|---|---|  
+| 00 | `CMCRM_00_INDICE_E_GOVERNANCA_v1.0.md` | Índice, precedência, gates e regras de condução |  
+| 01 | `CMCRM_01_CONCEITO_MODELO_FUNCIONAL_E_PERMISSOES_v1.0.md` | Fonte de verdade do produto, domínio comercial, agentes, permissões e Release 1 |  
+| 02 | `CMCRM_02_ARQUITETURA_DA_INFORMACAO_v1.0.md` | Navegação, taxonomia, hierarquia de conteúdo, páginas e padrões de interação |  
+| 03 | `CMCRM_03_JORNADAS_DETALHADAS_v1.0.md` | Jornadas ponta a ponta, estados alternativos, falhas e critérios de sucesso |  
+| 04 | `CMCRM_04_WIREFRAMES_FUNCIONAIS_v1.0.md` | Wireframes textuais, composição das telas e regras visuais funcionais |  
+| 05 | `CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md` | Escopo, entregáveis, dados, testes e critérios de aprovação do protótipo |  
+| 06 | `CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md` | Investigação tecnológica, baseline recomendada, riscos, ADRs e spikes |  
+  
+---  
+  
+## 3. Precedência normativa  
+  
+Em caso de conflito, prevalece a ordem abaixo:  
+  
+1. decisões explícitas aprovadas pelo proprietário do produto;  
+2. documento 01 — conceito e modelo funcional;  
+3. documento 02 — arquitetura da informação;  
+4. documento 03 — jornadas;  
+5. documento 04 — wireframes;  
+6. documento 05 — protótipo;  
+7. documento 06 — stack;  
+8. documentos históricos do CRM Inteligente;  
+9. código do protótipo anterior.  
+  
+O código anterior é um experimento descartável. Ele não é fonte da verdade e não pode limitar o novo desenho.  
+  
+---  
+  
+## 4. Gates de aprovação  
+  
+### Gate A — Produto  
+  
+Requer aprovação de:  
+  
+- proposta de valor;  
+- público B2B;  
+- canais;  
+- objetos comerciais;  
+- papéis;  
+- autonomia da IA;  
+- limites da Release 1.  
+  
+**Situação:** consolidado neste pacote.  
+  
+### Gate B — Informação e jornadas  
+  
+Requer:  
+  
+- mapa de navegação;  
+- taxonomia;  
+- jornadas principais;  
+- estados vazios;  
+- falhas;  
+- permissões;  
+- recuperação.  
+  
+**Situação:** aprovado em 28/07/2026 (ver `CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md` §2 para o registro da validação).  
+  
+### Gate C — Wireframes  
+  
+Requer aprovação visual de:  
+  
+- App Shell;  
+- Meu Dia;  
+- Comunicações;  
+- Empresas;  
+- Empresa 360;  
+- Oportunidades;  
+- Oportunidade 360;  
+- Reuniões;  
+- Aprovações;  
+- Administração;  
+- Setup.  
+  
+**Situação:** aprovado em 28/07/2026 (ver `CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md` §2 para o registro completo — wireframes de alta fidelidade das 11 telas em `design/*.html`).  
+  
+### Gate D — Protótipo navegável  
+  
+Requer:  
+  
+- navegação completa;  
+- dados realistas;  
+- densidade correta;  
+- responsividade mínima;  
+- estados de loading, vazio, erro e permissão;  
+- execução das jornadas;  
+- validação manual nas resoluções definidas;  
+- ausência de IDs, mensagens técnicas e widgets de desenvolvimento.  
+  
+**Situação:** não construído.  
+  
+### Gate E — Tecnologia  
+  
+Requer a conclusão dos spikes obrigatórios do documento 06.  
+  
+**Situação:** investigação inicial concluída; spikes pendentes.  
+  
+### Gate F — Desenvolvimento  
+  
+Somente após os Gates A a E.  
+  
+---  
+  
+## 5. Regras de condução  
+  
+1. Cada entrega terá um objetivo funcional e visual claramente delimitado.  
+2. Build, lint e testes automatizados não substituem validação visual e de jornada.  
+3. Agentes de código não podem decidir livremente identidade visual, nomenclatura, navegação ou comportamento.  
+4. Alterações de escopo exigem registro no documento normativo correspondente.  
+5. O design system será implementado e aprovado antes das páginas de negócio.  
+6. Dados de demonstração devem representar vendas B2B reais, sem UUIDs ou textos técnicos visíveis.  
+7. Nenhuma integração externa será considerada concluída apenas por mock.  
+8. Funcionalidades de IA precisam registrar evidência, nível de confiança, ação e resultado.  
+9. O produto deve funcionar sem IA quando a organização não contratar ou configurar um provedor.  
+10. SaaS e instalação dedicada devem compartilhar o mesmo produto, com variações de implantação, não forks funcionais.  
+11. O protótipo navegável será um artefato separado do repositório de produção.  
+12. A cada novo módulo, a jornada será validada antes da arquitetura técnica detalhada.  
+13. A interface será aprovada manualmente em desktop e mobile antes de merge.  
+14. Nenhuma tela pode exibir nomes internos de eventos, tabelas, rotas, IDs ou códigos de erro.  
+15. Alterações críticas da IA devem ser reversíveis ou exigir aprovação.  
+16. Responsividade é obrigatória em toda tela, sem exceção: nenhum container pode ter largura máxima artificial que desperdice espaço em telas largas, e nenhum layout pode depender de rolagem horizontal evitável. Vale para wireframes do Gate C, protótipo do Gate D e produto final. Toda tela deve ser validada nas resoluções do doc 04 §23 (1366×768, 1440×900, 1920×1080, 390×844) antes de ser considerada aprovada.  
+  
+---  
+  
+## 6. Definição de pronto para iniciar o PRD executável  
+  
+O PRD executável poderá ser produzido quando:  
+  
+- as decisões abertas estiverem classificadas como aprovadas, postergadas ou rejeitadas;  
+- o protótipo tiver sido aprovado;  
+- os fluxos de integração tiverem sido validados;  
+- a stack baseline tiver sido confirmada pelos spikes;  
+- os critérios de aceite de UX tiverem medidas objetivas;  
+- a Release 1 tiver uma sequência de entregas verticalizada por valor de usuário;  
+- os riscos de licença e dependências externas estiverem documentados;  
+- a estratégia de operação SaaS e dedicada tiver runbooks preliminares.  
+  
+---  
+  
+## 7. Registro de alterações  
+  
+| Versão | Data | Alteração |  
+|---|---|---|  
+| 1.0 | 28/07/2026 | Consolidação inicial do novo conceito do CMCRM após reinício do brainstorm |  

@@ -1,0 +1,719 @@
+<title>CMCRM — Empresas + Empresa 360 v1</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --radius: 6px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16);
+    --shadow-panel: -6px 0 28px rgba(22, 50, 79, 0.16);
+    --sidebar-w: 216px; --topbar-h: 56px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --shadow-pop: 0 12px 32px rgba(0,0,0,0.45); --shadow-panel: -6px 0 28px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --shadow-pop: 0 12px 32px rgba(0,0,0,0.45); --shadow-panel: -6px 0 28px rgba(0,0,0,0.5);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --shadow-pop: 0 8px 28px rgba(22, 50, 79, 0.16); --shadow-panel: -6px 0 28px rgba(22, 50, 79, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 13px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  button { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; } }
+  .icon { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+  .shell { display: flex; flex-direction: column; height: 100vh; min-height: 640px; }
+  .gate-note { padding: 8px 16px; background: var(--warning-bg); color: var(--warning); font-size: 11px; display: flex; gap: 8px; align-items: center; flex-shrink: 0; }
+  .meta-bar { display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); flex-shrink: 0; flex-wrap: wrap; }
+  .meta-bar .note { font-size: 11px; color: var(--text-muted); }
+  .seg { display: inline-flex; gap: 2px; background: var(--neutral-100); border-radius: var(--radius); padding: 2px; }
+  .seg button { border: none; background: none; cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; color: var(--text-muted); padding: 5px 10px; border-radius: 4px; }
+  .seg button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--shadow-card); }
+
+  .body-row { display: flex; flex: 1; min-height: 0; }
+  .sidebar { width: var(--sidebar-w); flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .sidebar-head { height: var(--topbar-h); display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .org-switch { display: flex; align-items: center; gap: 8px; background: none; border: none; cursor: pointer; color: var(--text); padding: 6px; border-radius: var(--radius); flex: 1; min-width: 0; text-align: left; }
+  .org-name { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-scroll { flex: 1; overflow-y: auto; padding: 8px 8px 12px; }
+  .nav-top { display: flex; flex-direction: column; gap: 1px; margin-bottom: 10px; }
+  .nav-group { margin-bottom: 4px; }
+  .group-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 12px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 10px; border-radius: var(--radius); color: var(--text-soft); text-decoration: none; font-size: 12.5px; font-weight: 500; }
+  .nav-item:hover { background: var(--neutral-100); color: var(--text); }
+  .nav-item[aria-current="page"] { background: var(--mist); color: var(--accent); font-weight: 600; }
+  .nav-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-count { font-size: 10.5px; font-weight: 600; color: var(--text-muted); background: var(--neutral-100); border-radius: 999px; padding: 1px 6px; }
+  .nav-item[aria-current="page"] .nav-count { background: var(--surface); color: var(--accent); }
+  .sidebar-foot { border-top: 1px solid var(--border); padding: 10px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-contrast); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 700; flex-shrink: 0; }
+  .user-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .user-name { font-size: 12px; font-weight: 600; }
+  .user-role { font-size: 10.5px; color: var(--text-muted); }
+
+  .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; position: relative; }
+  .topbar { height: var(--topbar-h); flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+  .breadcrumb { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  .breadcrumb .sep { color: var(--text-muted); font-weight: 400; margin: 0 4px; }
+  .search-trigger { display: flex; align-items: center; gap: 8px; width: 240px; max-width: 30vw; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); color: var(--text-muted); font-size: 12px; }
+  .kbd { margin-left: auto; font-size: 10.5px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--text-muted); background: var(--surface); }
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .icon-btn { width: 32px; height: 32px; border-radius: var(--radius); border: none; background: none; color: var(--text-soft); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .icon-btn:hover { background: var(--neutral-100); color: var(--text); }
+  .btn { height: 32px; padding: 0 12px; border-radius: var(--radius); font-size: 12px; font-weight: 600; border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: var(--accent-contrast); }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+  .btn-secondary:hover { background: var(--neutral-100); }
+  .btn-ghost { background: transparent; color: var(--accent); }
+  .btn-ghost:hover { background: var(--mist); }
+  .btn-sm { height: 26px; padding: 0 9px; font-size: 11px; }
+
+  .content-scroll { flex: 1; overflow-y: auto; padding: 16px 24px 40px; }
+  .content-inner { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+  [data-view] { display: none; flex-direction: column; gap: 14px; }
+  [data-view][data-active="true"] { display: flex; }
+
+  .page-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .page-head h1 { font-size: 20px; font-weight: 600; color: var(--text); }
+  .page-head .sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .head-actions { display: flex; gap: 8px; }
+
+  .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .filter-select { height: 30px; padding: 0 9px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; }
+  .filter-search { height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--neutral-50); color: var(--text); font-size: 12px; width: 200px; margin-left: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { text-align: left; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding: 0 10px; height: 30px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+  thead th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody td { padding: 0 10px; height: 36px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: var(--mist); }
+  tbody tr[data-selected="true"] { background: var(--mist-strong); }
+  tbody tr:last-child td { border-bottom: none; }
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .cell-primary { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .cell-muted { color: var(--text-muted); }
+  .row-avatar { width: 20px; height: 20px; border-radius: 5px; background: var(--mist); color: var(--accent); font-size: 8.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 10.5px; font-weight: 600; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-success { background: var(--success-bg); color: var(--success); } .badge-success .badge-dot { background: var(--success); }
+  .badge-warning { background: var(--warning-bg); color: var(--warning); } .badge-warning .badge-dot { background: var(--warning); }
+  .badge-danger { background: var(--danger-bg); color: var(--danger); } .badge-danger .badge-dot { background: var(--danger); }
+  .badge-inactive { background: var(--inactive-bg); color: var(--inactive); } .badge-inactive .badge-dot { background: var(--inactive); }
+  .pagination { display: flex; align-items: center; justify-content: space-between; padding: 8px 2px; font-size: 11.5px; color: var(--text-muted); }
+  .pg-btns { display: flex; gap: 4px; }
+  .pg-btns button { width: 24px; height: 24px; border: 1px solid var(--border); background: var(--surface); border-radius: 4px; cursor: pointer; font-size: 11px; color: var(--text-soft); }
+  .pg-btns button[aria-current="true"] { background: var(--accent); color: var(--accent-contrast); border-color: var(--accent); }
+
+  .banner { padding: 10px 14px; border-radius: var(--radius); font-size: 12px; display: flex; align-items: center; gap: 10px; }
+  .banner-danger { background: var(--danger-bg); color: var(--danger); }
+  .banner-warning { background: var(--warning-bg); color: var(--warning); }
+  .banner .spacer { flex: 1; }
+  .progress-track { height: 6px; border-radius: 999px; background: var(--mist); overflow: hidden; width: 160px; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 999px; }
+
+  .empty-block { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 40px 24px; border-radius: var(--radius); border: 1px dashed var(--border); background: var(--neutral-50); }
+  .empty-block h3 { font-size: 14px; font-weight: 600; }
+  .empty-block p { font-size: 12.5px; color: var(--text-soft); max-width: 52ch; }
+
+  /* Side panel */
+  .overlay-scrim { position: fixed; inset: 0; background: rgba(15,22,32,0.25); display: none; z-index: 40; }
+  .overlay-scrim[data-open="true"] { display: block; }
+  .side-panel { position: fixed; top: 0; right: -380px; width: 360px; height: 100vh; background: var(--surface); box-shadow: var(--shadow-panel); z-index: 50; transition: right 0.18s ease; display: flex; flex-direction: column; }
+  .side-panel[data-open="true"] { right: 0; }
+  .panel-head { padding: 14px 18px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .panel-head-top { display: flex; align-items: center; justify-content: space-between; }
+  .panel-title { font-size: 15px; font-weight: 600; }
+  .panel-sub { font-size: 12px; color: var(--text-soft); }
+  .panel-close { background: none; border: none; cursor: pointer; color: var(--text-muted); }
+  .panel-section { padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px; }
+  .kv { display: flex; justify-content: space-between; font-size: 12px; }
+  .kv .k { color: var(--text-muted); }
+  .kv .v { font-weight: 500; }
+  .panel-ai { background: var(--mist); border-radius: 6px; padding: 10px 12px; font-size: 12px; color: var(--text); display: flex; gap: 8px; }
+  .panel-ai .mark { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+  .panel-actions { padding: 12px 18px; display: flex; gap: 8px; margin-top: auto; }
+
+  /* Empresa 360 */
+  .co-header { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+  .co-header-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .co-header-top h1 { font-size: 19px; font-weight: 600; }
+  .co-title-row { display: flex; align-items: center; gap: 10px; }
+  .co-sub { font-size: 12px; color: var(--text-soft); }
+
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+  .tab { background: none; border: none; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 500; color: var(--text-soft); padding: 9px 4px; margin-right: 18px; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab:hover { color: var(--text); }
+  [data-tab] { display: none; }
+  [data-tab][data-active="true"] { display: block; }
+
+  .co-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .co-grid { grid-template-columns: 1fr; } }
+  .co-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .co-card h4 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .co-card .ai { display: flex; gap: 8px; font-size: 12.5px; color: var(--text); }
+  .co-card .ai .mark { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+  .co-list-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; }
+  .co-list-row .name { font-weight: 600; flex: 1; }
+  .co-list-row .meta { color: var(--text-muted); font-size: 11px; }
+  .risk-row { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--warning); }
+
+  .timeline { display: flex; flex-direction: column; gap: 0; }
+  .tl-item { display: flex; gap: 12px; padding: 8px 0; border-left: 2px solid var(--border); margin-left: 4px; padding-left: 14px; position: relative; }
+  .tl-item::before { content: ""; position: absolute; left: -5px; top: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+  .tl-item:last-child { border-left-color: transparent; }
+  .tl-date { font-size: 10.5px; color: var(--text-muted); width: 52px; flex-shrink: 0; }
+  .tl-text { font-size: 12.5px; color: var(--text); }
+
+  .acct-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .acct-row { grid-template-columns: 1fr; } }
+  .acct-tile { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .acct-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .acct-label { font-size: 11px; font-weight: 600; color: var(--text-muted); }
+  .acct-value { font-size: 17px; font-weight: 600; color: var(--text); }
+  .acct-caption { font-size: 11px; color: var(--text-muted); }
+  .meter-track { height: 6px; border-radius: 999px; background: var(--mist); overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 999px; background: var(--accent); }
+  .power-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; width: fit-content; }
+  .power-alto { background: var(--success-bg); color: var(--success); }
+  .power-medio { background: var(--warning-bg); color: var(--warning); }
+  .power-baixo { background: var(--inactive-bg); color: var(--inactive); }
+
+  .org-columns { display: flex; gap: 28px; justify-content: center; padding: 10px 4px 4px; flex-wrap: wrap; }
+  .org-col { display: flex; flex-direction: column; align-items: center; }
+  .org-connector { width: 1.5px; height: 16px; background: var(--border); }
+  .org-node { width: 168px; border: 1px solid var(--border); border-top: 3px solid var(--neutral-300); border-radius: 8px; background: var(--surface); padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+  .org-node.stance-favoravel { border-top-color: var(--success); }
+  .org-node.stance-neutro { border-top-color: var(--warning); }
+  .org-node.stance-detrator { border-top-color: var(--danger); }
+  .org-name-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .org-name { font-size: 12px; font-weight: 600; }
+  .org-role { font-size: 10.5px; color: var(--text-muted); }
+  .org-stance { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .org-stance.stance-favoravel { color: var(--success); }
+  .org-stance.stance-neutro { color: var(--warning); }
+  .org-stance.stance-detrator { color: var(--danger); }
+  .org-influence { display: flex; gap: 2px; margin-top: 4px; }
+  .org-influence span { width: 14px; height: 4px; border-radius: 2px; background: var(--neutral-200); }
+  .org-influence span.on { background: var(--accent); }
+  .org-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 10.5px; color: var(--text-muted); padding-top: 8px; border-top: 1px solid var(--border); margin-top: 6px; }
+  .org-legend .lg-item { display: flex; align-items: center; gap: 5px; }
+  .org-legend .lg-dot { width: 8px; height: 8px; border-radius: 2px; }
+</style>
+
+<div class="shell" id="shell">
+  <div class="gate-note"><span>◆</span><span>Wireframe de alta fidelidade — Gate C. Alterne entre Lista de Empresas e Empresa 360; dentro da Lista, use o seletor de estado. Nenhum desses controles existe no produto final.</span></div>
+  <div class="meta-bar">
+    <span class="note">Tela:</span>
+    <div class="seg" id="pageSwitch">
+      <button type="button" data-page="lista" aria-pressed="true">Lista de Empresas</button>
+      <button type="button" data-page="co360" aria-pressed="false">Empresa 360</button>
+    </div>
+    <span class="note" id="stateNote" style="margin-left: 16px;">Estado:</span>
+    <div class="seg" id="stateSwitch">
+      <button type="button" data-set-state="normal" aria-pressed="true">Normal</button>
+      <button type="button" data-set-state="vazio">Vazio</button>
+      <button type="button" data-set-state="filtro-vazio">Filtro vazio</button>
+      <button type="button" data-set-state="importando">Importando</button>
+      <button type="button" data-set-state="erro">Erro</button>
+    </div>
+  </div>
+
+  <div class="body-row">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <button class="org-switch" type="button">
+          <svg width="20" height="16" viewBox="0 0 22 18" aria-hidden="true"><polygon points="11,0 22,18 0,18" fill="var(--accent)"></polygon><polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35"></polygon></svg>
+          <span class="org-name">CloudMountain Solutions</span>
+        </button>
+      </div>
+      <nav class="nav-scroll">
+        <div class="nav-top">
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"></circle></svg><span class="nav-label">Meu Dia</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5h12v7H6.5L3 13.5v-3H2z"></path></svg><span class="nav-label">Comunicações</span><span class="nav-count">12</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Trabalho</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="2"></rect></svg><span class="nav-label">Tarefas</span><span class="nav-count">9</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3" width="11" height="10.5" rx="1.5"></rect></svg><span class="nav-label">Reuniões</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="2" width="12" height="12" rx="3"></rect></svg><span class="nav-label">Aprovações</span><span class="nav-count">3</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Relacionamentos</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="6.5" r="2.6"></circle><circle cx="11" cy="9.5" r="2.6"></circle></svg><span class="nav-label">Grupos econômicos</span></a>
+          <a class="nav-item" href="#" aria-current="page"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="11" rx="0.6"></rect><path d="M9.5 6.2h4v7.3h-4z"></path></svg><span class="nav-label">Empresas</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="2.4"></circle></svg><span class="nav-label">Pessoas</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3h11l-4 5.4v4l-3 1.4v-5.4z"></path></svg><span class="nav-label">Leads</span><span class="nav-count">4</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Vendas</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,2 14,8 8,14 2,8"></polygon></svg><span class="nav-label">Oportunidades</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V6M8 13V3M13 13V9"></path></svg><span class="nav-label">Pipeline</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l5.2 3v6L8 14 2.8 11V5z"></path></svg><span class="nav-label">Produtos</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.2h6l2 2v9.6H4z"></path></svg><span class="nav-label">Propostas</span></a>
+        </div>
+        <div class="nav-group">
+          <div class="group-title">Inteligência</div>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13V8.5M8 13V4M13 13v-6"></path></svg><span class="nav-label">Relatórios</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path></svg><span class="nav-label">Pipeline em risco</span></a>
+          <a class="nav-item" href="#"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3.4l4-1.4 4 1.4v4.4c0 3-1.7 5-4 5.8-2.3-.8-4-2.8-4-5.8z"></path></svg><span class="nav-label">Qualidade dos dados</span></a>
+        </div>
+      </nav>
+      <div style="padding: 0 8px;">
+        <a class="nav-item" href="#" style="margin-bottom: 4px;"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 5.5h7M11.5 5.5h2.5M2 10.5h2.5M7 10.5h7"></path><circle cx="9" cy="5.5" r="1.6"></circle><circle cx="5" cy="10.5" r="1.6"></circle></svg><span class="nav-label">Administração</span></a>
+      </div>
+      <div class="sidebar-foot">
+        <div class="avatar">AS</div>
+        <div class="user-meta"><span class="user-name">Álvaro Sakae</span><span class="user-role">Executivo comercial</span></div>
+      </div>
+    </aside>
+
+    <div class="main-col">
+      <div class="topbar">
+        <span class="breadcrumb" id="breadcrumb">Empresas</span>
+        <button class="search-trigger" type="button">
+          <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M13 13l-2.7-2.7"></path></svg>
+          <span>Buscar ou executar um comando…</span><span class="kbd">⌘K</span>
+        </button>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" type="button"><svg class="icon" viewBox="0 0 16 16" aria-hidden="true" style="stroke: var(--accent-contrast);"><path d="M8 3v10M3 8h10"></path></svg>Criar</button>
+          <button class="icon-btn" type="button" id="themeToggle" title="Alternar tema">
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="sun"><circle cx="8" cy="8" r="3"></circle><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1"></path></svg>
+            <svg class="icon" viewBox="0 0 16 16" aria-hidden="true" data-icon="moon" style="display: none;"><path d="M13 9.3A5.3 5.3 0 1 1 6.7 3a4.2 4.2 0 0 0 6.3 6.3z"></path></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="content-scroll">
+        <div class="content-inner">
+
+          <!-- ===================== LISTA DE EMPRESAS ===================== -->
+          <div data-page-view="lista" data-active="true">
+
+            <div data-view="normal" data-active="true">
+              <div class="page-head">
+                <div><h1>Empresas</h1><p class="sub">1.248 registros</p></div>
+                <div class="head-actions"><button class="btn btn-secondary" type="button">Importar</button><button class="btn btn-primary" type="button">+ Empresa</button></div>
+              </div>
+              <div class="filter-row">
+                <select class="filter-select"><option>Todas</option></select>
+                <select class="filter-select"><option>Responsável</option></select>
+                <select class="filter-select"><option>Segmento</option></select>
+                <button class="btn btn-secondary btn-sm" type="button">Mais filtros</button>
+                <input class="filter-search" type="text" placeholder="Buscar…" />
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Empresa</th><th>Segmento</th><th>Grupo</th><th>Responsável</th><th>Status</th><th class="num">Oport.</th><th class="num">Pipeline</th><th>Última</th><th>Próxima</th><th>Risco</th></tr></thead>
+                  <tbody id="companyRows">
+                    <tr data-company="atlas" data-selected="true">
+                      <td><span class="cell-primary"><span class="row-avatar">AE</span>Atlas Engenharia</span></td>
+                      <td>Infraestrutura</td><td class="cell-muted">Atlas Holding</td><td>Álvaro Sakae</td>
+                      <td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td>
+                      <td class="num">3</td><td class="num">R$ 850.000</td><td class="cell-muted">2 dias</td><td>Hoje</td>
+                      <td><span class="badge badge-warning"><span class="badge-dot"></span>Atenção</span></td>
+                    </tr>
+                    <tr data-company="portosul">
+                      <td><span class="cell-primary"><span class="row-avatar">PS</span>Porto Sul Terminais</span></td>
+                      <td>Portos</td><td class="cell-muted">—</td><td>Marina Costa</td>
+                      <td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td>
+                      <td class="num">2</td><td class="num">R$ 420.000</td><td class="cell-muted">5 dias</td><td>30/jul</td>
+                      <td><span class="badge badge-inactive"><span class="badge-dot"></span>Baixo</span></td>
+                    </tr>
+                    <tr data-company="metrovia">
+                      <td><span class="cell-primary"><span class="row-avatar">MM</span>Metrovia Mobilidade</span></td>
+                      <td>Mobilidade</td><td class="cell-muted">—</td><td>Bruno Lima</td>
+                      <td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td>
+                      <td class="num">1</td><td class="num">R$ 1.200.000</td><td class="cell-muted">1 dia</td><td>Amanhã</td>
+                      <td><span class="badge badge-inactive"><span class="badge-dot"></span>Baixo</span></td>
+                    </tr>
+                    <tr data-company="orion">
+                      <td><span class="cell-primary"><span class="row-avatar">OT</span>Orion Telecom</span></td>
+                      <td>Telecom</td><td class="cell-muted">—</td><td>Álvaro Sakae</td>
+                      <td><span class="badge badge-warning"><span class="badge-dot"></span>Sem contato</span></td>
+                      <td class="num">1</td><td class="num">R$ 310.000</td><td class="cell-muted">4 dias</td><td class="cell-muted">—</td>
+                      <td><span class="badge badge-danger"><span class="badge-dot"></span>Alto</span></td>
+                    </tr>
+                    <tr data-company="horizonte">
+                      <td><span class="cell-primary"><span class="row-avatar">HE</span>Horizonte Engenharia</span></td>
+                      <td>Engenharia</td><td class="cell-muted">—</td><td>Marina Costa</td>
+                      <td><span class="badge badge-inactive"><span class="badge-dot"></span>Prospect</span></td>
+                      <td class="num">0</td><td class="num">—</td><td class="cell-muted">12 dias</td><td class="cell-muted">—</td>
+                      <td><span class="badge badge-inactive"><span class="badge-dot"></span>—</span></td>
+                    </tr>
+                    <tr data-company="novarota">
+                      <td><span class="cell-primary"><span class="row-avatar">NR</span>Nova Rota Concessões</span></td>
+                      <td>Concessões</td><td class="cell-muted">—</td><td>Bruno Lima</td>
+                      <td><span class="badge badge-success"><span class="badge-dot"></span>Ativo</span></td>
+                      <td class="num">1</td><td class="num">R$ 640.000</td><td class="cell-muted">3 dias</td><td>02/ago</td>
+                      <td><span class="badge badge-inactive"><span class="badge-dot"></span>Baixo</span></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pagination"><span>1–6 de 1.248</span><div class="pg-btns"><button type="button">‹</button><button type="button" aria-current="true">1</button><button type="button">2</button><button type="button">3</button><button type="button">›</button></div></div>
+            </div>
+
+            <div data-view="vazio">
+              <div class="page-head"><div><h1>Empresas</h1><p class="sub">0 registros</p></div><div class="head-actions"><button class="btn btn-secondary" type="button">Importar</button><button class="btn btn-primary" type="button">+ Empresa</button></div></div>
+              <div class="empty-block">
+                <h3>Nenhuma empresa cadastrada ainda</h3>
+                <p>Importe sua carteira atual por CSV ou conecte o Google Workspace/Microsoft 365 para que o CMCRM identifique empresas a partir dos seus e-mails.</p>
+                <div style="display:flex; gap:8px; margin-top:4px;"><button class="btn btn-primary" type="button">Importar CSV</button><button class="btn btn-secondary" type="button">Conectar e-mail</button></div>
+              </div>
+            </div>
+
+            <div data-view="filtro-vazio">
+              <div class="page-head"><div><h1>Empresas</h1><p class="sub">1.248 registros</p></div><div class="head-actions"><button class="btn btn-secondary" type="button">Importar</button><button class="btn btn-primary" type="button">+ Empresa</button></div></div>
+              <div class="filter-row">
+                <select class="filter-select"><option>Segmento: Varejo</option></select>
+                <select class="filter-select"><option>Responsável: Camila Alves</option></select>
+                <button class="btn btn-secondary btn-sm" type="button">Limpar filtros</button>
+                <input class="filter-search" type="text" placeholder="Buscar…" />
+              </div>
+              <div class="empty-block">
+                <h3>Nenhum resultado para os filtros aplicados</h3>
+                <p>Não há empresas de segmento "Varejo" com Camila Alves como responsável. Ajuste os filtros ou limpe-os para ver todos os registros.</p>
+              </div>
+            </div>
+
+            <div data-view="importando">
+              <div class="page-head"><div><h1>Empresas</h1><p class="sub">1.248 registros</p></div><div class="head-actions"><button class="btn btn-secondary" type="button" disabled="disabled">Importar</button><button class="btn btn-primary" type="button">+ Empresa</button></div></div>
+              <div class="banner banner-warning">
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg>
+                <span>Importando carteira_clientes_julho.csv — 640 de 1.100 linhas processadas.</span>
+                <div class="progress-track"><div class="progress-fill" style="width: 58%;"></div></div>
+                <span class="spacer"></span>
+                <button class="btn btn-secondary btn-sm" type="button">Ver detalhes</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th>Empresa</th><th>Segmento</th><th>Responsável</th><th class="num">Pipeline</th></tr></thead>
+                  <tbody>
+                    <tr><td><span class="cell-primary"><span class="row-avatar">AE</span>Atlas Engenharia</span></td><td>Infraestrutura</td><td>Álvaro Sakae</td><td class="num">R$ 850.000</td></tr>
+                    <tr><td><span class="cell-primary"><span class="row-avatar">PS</span>Porto Sul Terminais</span></td><td>Portos</td><td>Marina Costa</td><td class="num">R$ 420.000</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div data-view="erro">
+              <div class="page-head"><div><h1>Empresas</h1></div></div>
+              <div class="banner banner-danger">
+                <svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5l6 10.4H2z"></path><path d="M8 6.6v3M8 11h.01"></path></svg>
+                <span>Não foi possível carregar a lista de empresas agora. Seus dados estão seguros — tente novamente.</span>
+                <span class="spacer"></span>
+                <button class="btn btn-secondary btn-sm" type="button">Tentar novamente</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- ===================== EMPRESA 360 ===================== -->
+          <div data-page-view="co360">
+            <div class="co-header">
+              <div class="co-header-top">
+                <div class="co-title-row"><h1>Atlas Engenharia</h1><span class="badge badge-success"><span class="badge-dot"></span>Cliente estratégico</span></div>
+                <div class="head-actions"><button class="btn btn-secondary" type="button">Editar</button><button class="btn btn-secondary" type="button">Criar ação</button><button class="icon-btn" type="button">⋯</button></div>
+              </div>
+              <span class="co-sub">Grupo Atlas Holding · Responsável Álvaro Sakae · São Paulo, SP</span>
+            </div>
+
+            <div class="tabs" role="tablist">
+              <button class="tab" role="tab" aria-selected="true" data-set-tab="visao" type="button">Visão geral</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="pessoas" type="button">Pessoas</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="oportunidades" type="button">Oportunidades</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="atividades" type="button">Atividades</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="comunicacoes" type="button">Comunicações</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="documentos" type="button">Documentos</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="produtos" type="button">Produtos</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="inteligencia" type="button">Inteligência</button>
+              <button class="tab" role="tab" aria-selected="false" data-set-tab="historico" type="button">Histórico</button>
+            </div>
+
+            <div data-tab="visao" data-active="true" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="co-grid">
+                <div class="co-card">
+                  <h4>◆ Resumo executivo</h4>
+                  <div class="ai"><span class="mark">◆</span><span>Relacionamento ativo, 3 oportunidades abertas. Cliente revisa proposta v3 e pediu ajuste de cronograma.</span></div>
+                  <button class="btn btn-ghost btn-sm" type="button" style="align-self:flex-start;">Ver evidências</button>
+                </div>
+                <div class="co-card">
+                  <h4>Situação comercial</h4>
+                  <div class="kv"><span class="k">Pipeline</span><span class="v">R$ 1.060.000</span></div>
+                  <div class="kv"><span class="k">Oportunidades</span><span class="v">2 abertas</span></div>
+                  <div class="kv"><span class="k">Última ação</span><span class="v">há 2 dias</span></div>
+                </div>
+                <div class="co-card">
+                  <h4>Pessoas-chave</h4>
+                  <div class="co-list-row"><span class="name">Carlos Mendes</span><span class="meta">Decisor técnico</span></div>
+                  <div class="co-list-row"><span class="name">Ana Lima</span><span class="meta">Compras</span></div>
+                </div>
+                <div class="co-card">
+                  <h4>Próximos passos</h4>
+                  <div class="co-list-row"><span class="name">Responder proposta</span><span class="meta">Hoje</span></div>
+                  <div class="co-list-row"><span class="name">Workshop técnico</span><span class="meta">03/ago</span></div>
+                </div>
+                <div class="co-card">
+                  <h4>Oportunidades</h4>
+                  <div class="co-list-row"><span class="name">Expansão Data Center</span><span class="meta">R$ 850.000</span></div>
+                  <div class="co-list-row"><span class="name">Renovação CFTV</span><span class="meta">R$ 210.000</span></div>
+                </div>
+                <div class="co-card">
+                  <h4>Riscos</h4>
+                  <div class="risk-row">⚠ Prazo de entrega ainda sem confirmação</div>
+                  <div class="risk-row">⚠ Compras ainda não envolvida na negociação</div>
+                </div>
+              </div>
+              <div class="co-card">
+                <h4>Painel de estratégia</h4>
+
+                <div class="acct-row">
+                  <div class="acct-tile">
+                    <div class="acct-top"><span class="acct-label">Share of wallet</span><span class="acct-value">33%</span></div>
+                    <div class="meter-track"><div class="meter-fill" style="width: 33%;"></div></div>
+                    <span class="acct-caption">R$ 850.000 capturados de um potencial estimado de R$ 2.600.000 no grupo Atlas Holding</span>
+                  </div>
+                  <div class="acct-tile">
+                    <div class="acct-top"><span class="acct-label">Poder de compra</span><span class="power-badge power-alto">Alto</span></div>
+                    <span class="acct-caption">Orçamento anual estimado em infraestrutura: R$ 3–5 milhões</span>
+                  </div>
+                </div>
+
+                <div class="co-grid">
+                  <div>
+                    <div class="co-list-row"><span class="name">Cobertura de stakeholders</span><span class="meta">2 de 4 mapeados</span></div>
+                    <div class="co-list-row"><span class="name">Concorrente ativo</span><span class="meta">SecurTech (incumbente)</span></div>
+                  </div>
+                  <div>
+                    <div class="co-list-row"><span class="name">Whitespace</span><span class="meta">Atlas Data Centers ainda sem oportunidade aberta</span></div>
+                    <div class="co-list-row"><span class="name">Plano de conta</span><span class="meta">Expandir para as 3 empresas do grupo Atlas Holding</span></div>
+                  </div>
+                </div>
+
+                <div>
+                  <span style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">Hierarquia e mapa de influência</span>
+                  <div class="org-columns">
+                    <div class="org-col">
+                      <div class="org-node stance-neutro">
+                        <div class="org-name-row"><span class="org-name">Roberto Nunes</span><span class="org-stance stance-neutro">Neutro</span></div>
+                        <span class="org-role">Diretor Financeiro · decisor econômico</span>
+                        <div class="org-influence"><span class="on"></span><span class="on"></span><span class="on"></span><span></span></div>
+                      </div>
+                      <div class="org-connector"></div>
+                      <div class="org-node stance-favoravel">
+                        <div class="org-name-row"><span class="org-name">Ana Lima</span><span class="org-stance stance-favoravel">Favorável</span></div>
+                        <span class="org-role">Gerente de Compras · compradora</span>
+                        <div class="org-influence"><span class="on"></span><span class="on"></span><span></span><span></span></div>
+                      </div>
+                    </div>
+                    <div class="org-col">
+                      <div class="org-node stance-favoravel">
+                        <div class="org-name-row"><span class="org-name">Carlos Mendes</span><span class="org-stance stance-favoravel">Favorável</span></div>
+                        <span class="org-role">Diretor de Tecnologia · decisor técnico</span>
+                        <div class="org-influence"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span></div>
+                      </div>
+                      <div class="org-connector"></div>
+                      <div class="org-node stance-favoravel">
+                        <div class="org-name-row"><span class="org-name">Juliana Silva</span><span class="org-stance stance-favoravel">Favorável</span></div>
+                        <span class="org-role">Engenheira de Projetos · usuária</span>
+                        <div class="org-influence"><span class="on"></span><span></span><span></span><span></span></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="org-legend">
+                    <span class="lg-item"><span class="lg-dot" style="background: var(--success);"></span>Favorável</span>
+                    <span class="lg-item"><span class="lg-dot" style="background: var(--warning);"></span>Neutro</span>
+                    <span class="lg-item"><span class="lg-dot" style="background: var(--danger);"></span>Detrator</span>
+                    <span class="lg-item"><span class="lg-dot" style="background: var(--accent);"></span>Barras = nível de influência</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div data-tab="pessoas" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="co-card">
+                <div class="co-list-row"><span class="name">Carlos Mendes</span><span class="meta">Diretor de Tecnologia · decisor técnico</span></div>
+                <div class="co-list-row"><span class="name">Ana Lima</span><span class="meta">Gerente de Compras · compradora</span></div>
+                <div class="co-list-row"><span class="name">Roberto Nunes</span><span class="meta">Diretor Financeiro · decisor econômico</span></div>
+                <div class="co-list-row"><span class="name">Juliana Silva</span><span class="meta">Engenheira de Projetos · usuária</span></div>
+              </div>
+            </div>
+
+            <div data-tab="oportunidades" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="co-card">
+                <div class="co-list-row"><span class="name">Expansão Data Center</span><span class="meta">Negociação · R$ 850.000 · fecha 30/08</span></div>
+                <div class="co-list-row"><span class="name">Renovação CFTV</span><span class="meta">Qualificação · R$ 210.000</span></div>
+              </div>
+            </div>
+
+            <div data-tab="atividades" style="display:flex; flex-direction:column; gap:8px;">
+              <div class="co-card">
+                <div class="timeline">
+                  <div class="tl-item"><span class="tl-date">Hoje</span><span class="tl-text">E-mail recebido de Carlos Mendes — pedido de revisão de cronograma</span></div>
+                  <div class="tl-item"><span class="tl-date">25/jul</span><span class="tl-text">Reunião técnica realizada — briefing e follow-up registrados</span></div>
+                  <div class="tl-item"><span class="tl-date">22/jul</span><span class="tl-text">Proposta v3 enviada a Carlos Mendes</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div data-tab="comunicacoes" style="display:flex; flex-direction:column; gap:8px;"><div class="co-card"><h4>Conversas vinculadas</h4><div class="co-list-row"><span class="name">Carlos Mendes · E-mail</span><span class="meta">25 min</span></div></div></div>
+            <div data-tab="documentos" style="display:flex; flex-direction:column; gap:8px;"><div class="co-card"><h4>Documentos</h4><div class="co-list-row"><span class="name">Proposta_v3_Atlas.pdf</span><span class="meta">22/jul</span></div></div></div>
+            <div data-tab="produtos" style="display:flex; flex-direction:column; gap:8px;"><div class="co-card"><h4>Produtos presentes</h4><div class="co-list-row"><span class="name">Câmeras CFTV série X</span><span class="meta">Instalado</span></div></div></div>
+            <div data-tab="inteligencia" style="display:flex; flex-direction:column; gap:8px;"><div class="co-card"><h4>◆ Inteligência da conta</h4><div class="ai"><span class="mark">◆</span><span>Empresa com potencial de expansão para as demais unidades do grupo Atlas Holding.</span></div></div></div>
+            <div data-tab="historico" style="display:flex; flex-direction:column; gap:8px;"><div class="co-card"><h4>Histórico de alterações</h4><div class="co-list-row"><span class="name">Responsável alterado</span><span class="meta">14/jun</span></div></div></div>
+
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay-scrim" id="scrim"></div>
+<div class="side-panel" id="sidePanel">
+  <div class="panel-head">
+    <div class="panel-head-top"><span class="panel-title" id="panelTitle">Atlas Engenharia</span><button class="panel-close" id="panelClose" type="button">✕</button></div>
+    <span class="panel-sub" id="panelSub">Cliente estratégico · Infraestrutura</span>
+  </div>
+  <div class="panel-section">
+    <div class="kv"><span class="k">Responsável</span><span class="v" id="panelResp">Álvaro Sakae</span></div>
+    <div class="kv"><span class="k">Grupo</span><span class="v" id="panelGroup">Atlas Holding</span></div>
+    <div class="kv"><span class="k">Última interação</span><span class="v" id="panelLast">há 2 dias</span></div>
+    <div class="kv"><span class="k">Próxima ação</span><span class="v" id="panelNext">Responder proposta</span></div>
+  </div>
+  <div class="panel-section"><div class="panel-ai"><span class="mark">◆</span><span id="panelSummary">Relacionamento ativo, 3 oportunidades abertas, risco: compras ainda não envolvida.</span></div></div>
+  <div class="panel-section">
+    <span style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;">Oportunidades</span>
+    <div class="co-list-row"><span class="name">Expansão Data Center</span><span class="meta">R$ 850.000</span></div>
+    <div class="co-list-row"><span class="name">Renovação CFTV</span><span class="meta">R$ 210.000</span></div>
+  </div>
+  <div class="panel-actions">
+    <button class="btn btn-secondary" type="button">Criar tarefa</button>
+    <button class="btn btn-primary" type="button" id="panelOpen360">Abrir 360</button>
+  </div>
+</div>
+
+<script>
+  var themeToggle = document.getElementById('themeToggle');
+  themeToggle.addEventListener('click', function () {
+    var root = document.documentElement;
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    themeToggle.querySelector('[data-icon="sun"]').style.display = next === 'dark' ? 'none' : 'block';
+    themeToggle.querySelector('[data-icon="moon"]').style.display = next === 'dark' ? 'block' : 'none';
+  });
+
+  var companyData = {
+    atlas: { title: 'Atlas Engenharia', sub: 'Cliente estratégico · Infraestrutura', resp: 'Álvaro Sakae', group: 'Atlas Holding', last: 'há 2 dias', next: 'Responder proposta', summary: 'Relacionamento ativo, 3 oportunidades abertas, risco: compras ainda não envolvida.' },
+    portosul: { title: 'Porto Sul Terminais', sub: 'Cliente · Portos', resp: 'Marina Costa', group: '—', last: 'há 5 dias', next: 'Confirmar visita técnica', summary: 'Relacionamento saudável, sem riscos identificados no momento.' },
+    metrovia: { title: 'Metrovia Mobilidade', sub: 'Cliente · Mobilidade', resp: 'Bruno Lima', group: '—', last: 'há 1 dia', next: 'Enviar proposta revisada', summary: 'Oportunidade avançando bem, follow-up da reunião pendente de aprovação.' },
+    orion: { title: 'Orion Telecom', sub: 'Prospect · Telecom', resp: 'Álvaro Sakae', group: '—', last: 'há 4 dias', next: '—', summary: 'Sem contato recente — risco de esfriar. Considere retomar contato esta semana.' },
+    horizonte: { title: 'Horizonte Engenharia', sub: 'Prospect · Engenharia', resp: 'Marina Costa', group: '—', last: 'há 12 dias', next: '—', summary: 'Prospect ainda não qualificado — nenhuma oportunidade aberta.' },
+    novarota: { title: 'Nova Rota Concessões', sub: 'Cliente · Concessões', resp: 'Bruno Lima', group: '—', last: 'há 3 dias', next: 'Reunião de fechamento', summary: 'Negociação em fase final, fechamento previsto para 02/ago.' }
+  };
+
+  var sidePanel = document.getElementById('sidePanel');
+  var scrim = document.getElementById('scrim');
+  function openPanel(key) {
+    var d = companyData[key];
+    if (!d) return;
+    document.getElementById('panelTitle').textContent = d.title;
+    document.getElementById('panelSub').textContent = d.sub;
+    document.getElementById('panelResp').textContent = d.resp;
+    document.getElementById('panelGroup').textContent = d.group;
+    document.getElementById('panelLast').textContent = d.last;
+    document.getElementById('panelNext').textContent = d.next;
+    document.getElementById('panelSummary').textContent = d.summary;
+    sidePanel.setAttribute('data-open', 'true');
+    scrim.setAttribute('data-open', 'true');
+    document.querySelectorAll('#companyRows tr').forEach(function (r) { r.removeAttribute('data-selected'); });
+    var row = document.querySelector('#companyRows tr[data-company="' + key + '"]');
+    if (row) row.setAttribute('data-selected', 'true');
+  }
+  function closePanel() { sidePanel.setAttribute('data-open', 'false'); scrim.setAttribute('data-open', 'false'); }
+  document.getElementById('panelClose').addEventListener('click', closePanel);
+  scrim.addEventListener('click', closePanel);
+  document.querySelectorAll('#companyRows tr').forEach(function (row) {
+    row.addEventListener('click', function () { openPanel(row.getAttribute('data-company')); });
+  });
+  document.getElementById('panelOpen360').addEventListener('click', function () {
+    closePanel();
+    setPage('co360');
+  });
+
+  function setPage(page) {
+    document.querySelectorAll('#pageSwitch button').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-page') === page ? 'true' : 'false'); });
+    document.querySelectorAll('[data-page-view]').forEach(function (v) { v.setAttribute('data-active', v.getAttribute('data-page-view') === page ? 'true' : 'false'); });
+    document.getElementById('breadcrumb').textContent = page === 'lista' ? 'Empresas' : 'Empresas › Atlas Engenharia';
+    document.getElementById('stateNote').style.display = page === 'lista' ? 'inline' : 'none';
+    document.getElementById('stateSwitch').style.display = page === 'lista' ? 'inline-flex' : 'none';
+  }
+  document.querySelectorAll('#pageSwitch button').forEach(function (btn) {
+    btn.addEventListener('click', function () { setPage(btn.getAttribute('data-page')); });
+  });
+
+  document.querySelectorAll('#stateSwitch button').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('#stateSwitch button').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true');
+      var target = btn.getAttribute('data-set-state');
+      document.querySelectorAll('[data-page-view="lista"] [data-view]').forEach(function (v) { v.setAttribute('data-active', v.getAttribute('data-view') === target ? 'true' : 'false'); });
+    });
+  });
+
+  document.querySelectorAll('.tabs .tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      document.querySelectorAll('.tabs .tab').forEach(function (t) { t.setAttribute('aria-selected', 'false'); });
+      tab.setAttribute('aria-selected', 'true');
+      var target = tab.getAttribute('data-set-tab');
+      document.querySelectorAll('[data-tab]').forEach(function (t) { t.setAttribute('data-active', t.getAttribute('data-tab') === target ? 'true' : 'false'); });
+    });
+  });
+</script>
