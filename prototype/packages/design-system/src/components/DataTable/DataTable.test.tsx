@@ -89,7 +89,7 @@ describe("DataTable", () => {
     const onRowClick = vi.fn();
     render(<DataTable columns={columns} data={rows} onRowClick={onRowClick} />);
 
-    const row = screen.getByRole("button", { name: /abrir detalhes da linha 1/i });
+    const row = screen.getByRole("row", { name: /abrir detalhes da linha 1/i });
     row.focus();
     await user.keyboard("{Enter}");
 

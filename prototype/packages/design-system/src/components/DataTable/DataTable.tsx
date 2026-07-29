@@ -170,10 +170,17 @@ export function DataTable<TData>({
               </tr>
             ) : (
               rows.map((row) => (
+                // `role="row"` é o padrão implícito de `<tr>` — não sobrescrever para
+                // "button" (bug real encontrado na Fase 9, doc 08): a role "cell" dos
+                // `<td>` filhos exige um ancestral com role "row" por regra da ARIA
+                // ("required context role"); sobrescrever para "button" invalidava essa
+                // cadeia e o Chromium deixava de expor os `<td>` com role "cell" —
+                // `getByRole("cell", ...)` (Playwright) parava de encontrar as células
+                // de forma confiável. `tabIndex`/`onClick`/`onKeyDown` já tornam a linha
+                // operável por teclado sem precisar de `role="button"`.
                 <tr
                   key={row.id}
                   tabIndex={onRowClick ? 0 : undefined}
-                  role={onRowClick ? "button" : undefined}
                   aria-label={onRowClick ? `Abrir detalhes da linha ${row.index + 1}` : undefined}
                   className={cx(
                     "border-b border-border last:border-b-0 hover:bg-mist",

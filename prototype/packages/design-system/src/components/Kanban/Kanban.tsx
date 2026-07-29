@@ -8,8 +8,14 @@ export type KanbanColumnTone = "default" | "success" | "danger";
 
 export interface KanbanColumn {
   id: string;
-  title: string;
-  meta?: string;
+  /**
+   * Título da coluna — aceita `ReactNode` (não só `string`) desde a Fase 9,
+   * para permitir compor o nome da etapa com um popover de definição
+   * (`InfoPopover` local a `pages/opportunities`) sem exigir um slot de
+   * cabeçalho separado no componente.
+   */
+  title: ReactNode;
+  meta?: ReactNode;
   tone?: KanbanColumnTone;
 }
 
@@ -25,6 +31,16 @@ export interface KanbanBoardProps<TCard extends KanbanCardData> {
   onCardMove: (cardId: string, toColumnId: string) => void;
   cardAriaLabel?: (card: TCard) => string;
   className?: string;
+  /**
+   * Largura mínima de cada coluna (`minmax(minColumnWidth, 1fr)`), padrão
+   * 180px (decisão da Fase 2). Configurável desde a Fase 9: embutido no App
+   * Shell real (sidebar 216px + padding da página), a largura de conteúdo
+   * disponível em 1366px (~1100px) é menor que a validada isoladamente no
+   * Storybook da Fase 2 (canvas cheio) — um consumidor com mais colunas ou
+   * menos largura de conteúdo pode precisar de um valor menor para não
+   * forçar rolagem horizontal.
+   */
+  minColumnWidth?: number;
 }
 
 const toneHeadClasses: Record<KanbanColumnTone, string> = {
@@ -56,6 +72,7 @@ export function KanbanBoard<TCard extends KanbanCardData>({
   onCardMove,
   cardAriaLabel,
   className,
+  minColumnWidth = 180,
 }: KanbanBoardProps<TCard>) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -81,7 +98,7 @@ export function KanbanBoard<TCard extends KanbanCardData>({
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
       <div
         className={cx("grid gap-2 overflow-x-auto", className)}
-        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(180px, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${minColumnWidth}px, 1fr))` }}
       >
         {columns.map((column) => (
           <KanbanColumnView
@@ -114,13 +131,12 @@ function KanbanColumnView<TCard extends KanbanCardData>({
   onMove,
 }: KanbanColumnViewProps<TCard>) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
-  const totalValue = cards.length;
 
   return (
     <div className="flex min-h-0 min-w-0 flex-col rounded-ds border border-border bg-neutral-50">
       <div className={cx("flex flex-col gap-0.5 rounded-t-ds px-2.5 py-2", toneHeadClasses[column.tone ?? "default"])}>
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
-        <span className="font-sans text-[11px] text-text-muted">{totalValue}</span>
+        <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
       </div>
       <div
         ref={setNodeRef}

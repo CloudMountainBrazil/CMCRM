@@ -9,6 +9,7 @@ import {
   formatDeltaPct,
   formatDeltaPts,
   meetingRoute,
+  opportunityIdFromSlug,
   opportunityRoute,
 } from "./format";
 
@@ -39,10 +40,18 @@ describe("format — helpers de Meu Dia (Fase 6)", () => {
     expect(meetingRoute("meeting-forecast-interno")).toBe("/app/meetings");
   });
 
-  it("opportunityRoute resolve a Expansão Data Center e cai para a lista nas demais", () => {
+  it("opportunityRoute resolve o slug de cada uma das 12 oportunidades do dataset e cai para a lista sem id (Fase 9)", () => {
     expect(opportunityRoute("opp-expansao-datacenter")).toBe("/app/opportunities/atlas-datacenter");
-    expect(opportunityRoute("opp-metrovia")).toBe("/app/opportunities");
+    expect(opportunityRoute("opp-metrovia")).toBe("/app/opportunities/metrovia");
+    expect(opportunityRoute("opp-inexistente")).toBe("/app/opportunities");
     expect(opportunityRoute(undefined)).toBe("/app/opportunities");
+  });
+
+  it("opportunityIdFromSlug é o inverso de opportunityRoute para as 12 oportunidades do dataset (Fase 9)", () => {
+    expect(opportunityIdFromSlug("atlas-datacenter")).toBe("opp-expansao-datacenter");
+    expect(opportunityIdFromSlug("metrovia")).toBe("opp-metrovia");
+    expect(opportunityIdFromSlug("slug-inexistente")).toBeUndefined();
+    expect(opportunityIdFromSlug(undefined)).toBeUndefined();
   });
 
   it("companyInitials extrai as iniciais de nomes com uma ou mais palavras", () => {

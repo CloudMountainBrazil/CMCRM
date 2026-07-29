@@ -50,13 +50,39 @@ export function meetingRoute(meetingId: string): string {
   return MEETING_ROUTES[meetingId] ?? "/app/meetings";
 }
 
-const OPPORTUNITY_ROUTES: Record<string, string> = {
-  "opp-expansao-datacenter": "/app/opportunities/atlas-datacenter",
+/**
+ * Slugs da Oportunidade 360 (Fase 9, mesmo padrão de `COMPANY_SLUGS` acima,
+ * decisão 36 do doc 08): uma única rota dinâmica
+ * (`/app/opportunities/$opportunitySlug`) cobre as 12 oportunidades do
+ * dataset, em vez de uma rota-stub por oportunidade. "atlas-datacenter"
+ * continua sendo o slug da Expansão Data Center (única rota nomeada exigida
+ * pelo doc 05 §5); as demais 11 ganham slugs derivados do id (sem o
+ * prefixo "opp-").
+ */
+const OPPORTUNITY_SLUGS: Record<string, string> = {
+  "opp-expansao-datacenter": "atlas-datacenter",
+  "opp-renovacao-cftv": "renovacao-cftv",
+  "opp-vale-norte": "vale-norte",
+  "opp-porto-sul": "porto-sul",
+  "opp-metrovia": "metrovia",
+  "opp-nova-rota": "nova-rota",
+  "opp-orion-telecom": "orion-telecom",
+  "opp-horizonte-engenharia": "horizonte-engenharia",
+  "opp-cerrado-logistica": "cerrado-logistica",
+  "opp-litoral-terminais": "litoral-terminais",
+  "opp-serra-azul": "serra-azul",
+  "opp-atlas-servicos-suporte": "atlas-servicos-suporte",
 };
 
 export function opportunityRoute(opportunityId: string | undefined): string {
   if (!opportunityId) return "/app/opportunities";
-  return OPPORTUNITY_ROUTES[opportunityId] ?? "/app/opportunities";
+  const slug = OPPORTUNITY_SLUGS[opportunityId];
+  return slug ? `/app/opportunities/${slug}` : "/app/opportunities";
+}
+
+export function opportunityIdFromSlug(slug: string | undefined): string | undefined {
+  if (!slug) return undefined;
+  return Object.entries(OPPORTUNITY_SLUGS).find(([, candidateSlug]) => candidateSlug === slug)?.[0];
 }
 
 export function companyName(companies: Company[], companyId: string | undefined): string | undefined {

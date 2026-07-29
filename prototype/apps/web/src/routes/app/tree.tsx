@@ -2,6 +2,8 @@ import { createRoute } from "@tanstack/react-router";
 import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
 import { CompaniesPage } from "../../pages/companies/CompaniesPage";
 import { CompanyDetailPage } from "../../pages/companies/CompanyDetailPage";
+import { OpportunitiesPage } from "../../pages/opportunities/OpportunitiesPage";
+import { OpportunityDetailPage } from "../../pages/opportunities/OpportunityDetailPage";
 import { StubPage } from "../../pages/StubPage";
 import { TodayPage } from "../../pages/today/TodayPage";
 import { ADMIN_ROUTES, APP_ROUTES } from "../config";
@@ -82,8 +84,33 @@ const companyDetailRoute = createRoute({
   component: () => <CompanyDetailPage />,
 });
 
+/*
+ * Oportunidades (Fase 9, mesmo padrão de Empresas — item 36 do doc 08):
+ * `/app/opportunities` (lista) e `/app/opportunities/atlas-datacenter` saem
+ * do `.map()` genérico. Uma única rota dinâmica (`/opportunities/
+ * $opportunitySlug`) cobre as 12 oportunidades do dataset, não uma
+ * rota-stub por oportunidade.
+ */
+const OPPORTUNITY_ROUTE_PATHS = new Set(["/app/opportunities", "/app/opportunities/atlas-datacenter"]);
+
+const opportunitiesListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/opportunities",
+  component: () => <OpportunitiesPage />,
+});
+
+const opportunityDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/opportunities/$opportunitySlug",
+  component: () => <OpportunityDetailPage />,
+});
+
 const appLeafRoutes = APP_ROUTES.filter(
-  (routeDef) => routeDef.path !== "/app/today" && !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path) && !COMPANY_ROUTE_PATHS.has(routeDef.path),
+  (routeDef) =>
+    routeDef.path !== "/app/today" &&
+    !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path) &&
+    !COMPANY_ROUTE_PATHS.has(routeDef.path) &&
+    !OPPORTUNITY_ROUTE_PATHS.has(routeDef.path),
 ).map((routeDef) =>
   createRoute({
     getParentRoute: () => appRoute,
@@ -108,6 +135,8 @@ export const appRouteTree = appRoute.addChildren([
   communicationsWhatsappNewLeadRoute,
   companiesListRoute,
   companyDetailRoute,
+  opportunitiesListRoute,
+  opportunityDetailRoute,
   ...appLeafRoutes,
   adminGuardRoute.addChildren(adminLeafRoutes),
 ]);
