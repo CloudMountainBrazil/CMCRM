@@ -136,8 +136,8 @@
   var PANEL_URL = "https://claude.ai/code/artifact/717724ff-5a04-4153-b717-968c06c72966";
 
   var phases = [
-    { n: 0, title: "Bootstrap do ambiente e ferramental", status: "current", summary: "Git init, workspace pnpm, scaffold Vite+React+TS, Tailwind, Radix, ESLint/Prettier, Vitest, Storybook, Playwright, MSW." },
-    { n: 1, title: "Tokens e primitivas de fundação", status: "pending", summary: "Portar tokens do design-system-v1.html, mapear Tailwind, Button/Input/Select/badges/Tabs/EmptyState/Skeleton/Toast/Dialog/SidePanel." },
+    { n: 0, title: "Bootstrap do ambiente e ferramental", status: "done", summary: "Git init, workspace pnpm, scaffold Vite+React+TS, Tailwind, Radix, ESLint/Prettier, Vitest, Storybook, Playwright, MSW. Executado em cmcrm-dev-01 (192.168.3.197), commit c2247a2." },
+    { n: 1, title: "Tokens e primitivas de fundação", status: "current", summary: "Portar tokens do design-system-v1.html, mapear Tailwind, Button/Input/Select/badges/Tabs/EmptyState/Skeleton/Toast/Dialog/SidePanel." },
     { n: 2, title: "Componentes de dados", status: "pending", summary: "DataTable (TanStack Table), FilterBar, base do Kanban, padrão SidePanel." },
     { n: 3, title: "Dataset de demonstração + MSW + motor de 15 cenários", status: "pending", summary: "Fixtures fiéis ao doc 05 §6, os 15 cenários, handlers MSW, seletor de cenário." },
     { n: 4, title: "Router, App Shell e todas as rotas (stub)", status: "pending", summary: "TanStack Router com a árvore completa do doc 05 §5, App Shell completo." },
@@ -154,12 +154,14 @@
     { n: 15, title: "Checklist final e relatório de validação", status: "pending", summary: "18 critérios do doc 05 §15, VALIDATION_REPORT.md." }
   ];
 
-  var nextPhasePrompt = "Estou trabalhando no projeto CMCRM (CRM B2B da CloudMountain), em /home/sakae/projects/cmcrm/. O planejamento (Gates A-C) já foi aprovado; agora estamos no Gate D (protótipo navegável), sendo implementado em 16 fases, cada uma nesta conversa nova.\n\n" +
-    "Leia primeiro /home/sakae/projects/cmcrm/docs/CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md — tem o contexto completo, as decisões estruturais e a definição de todas as 16 fases. Leia também /home/sakae/projects/cmcrm/docs/CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md e /home/sakae/projects/cmcrm/docs/CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md para os detalhes normativos referenciados. Os 7 wireframes de referência estão em /home/sakae/projects/cmcrm/design/*.html.\n\n" +
-    "Execute APENAS a Fase 0 (Bootstrap do ambiente e ferramental), descrita no doc 08. Não avance para a Fase 1 nem para nenhuma fase seguinte.\n\n" +
-    "Ao concluir a Fase 0 com todos os critérios de validação atendidos:\n" +
-    "1. Atualize o painel de fases publicado em " + PANEL_URL + " (arquivo fonte: /home/sakae/projects/cmcrm/design/gate-d-painel-fases.html) — republique no MESMO caminho de arquivo para manter a mesma URL — marcando a Fase 0 como concluída e substituindo o prompt de \"próximo passo\" pelo prompt de handoff da Fase 1, seguindo o protocolo descrito na seção final do doc 08.\n" +
-    "2. Me entregue, na resposta, a URL do painel e o prompt completo da Fase 1 para eu colar numa conversa nova.\n\n" +
+  var nextPhasePrompt = "Estou trabalhando no projeto CMCRM (CRM B2B da CloudMountain). O planejamento (Gates A-C) já foi aprovado; estamos no Gate D (protótipo navegável), implementado em 16 fases, cada uma nesta conversa nova.\n\n" +
+    "AMBIENTE CANÔNICO — leia isto antes de qualquer coisa: o repositório git (docs/, design/, prototype/) vive inteiramente em cmcrm-dev-01 (CT 105, IP 192.168.3.197), NÃO na máquina local desta sessão. Acesse via `ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197` e faça todo o trabalho de código, git e build dentro de /home/sakae/projects/cmcrm/ nesse host (Fase 0 já confirmou Node 24.18.0 LTS, pnpm 11 e o workspace funcionando lá). Não rode `git init`, scaffold ou instale nada na máquina local — se algo já existir localmente em /home/sakae/projects/cmcrm/, é só uma cópia de leitura (o arquivo do painel de fases é a única exceção: ele é editado e publicado localmente via Artifact, e depois sincronizado de volta para o CT).\n\n" +
+    "Leia primeiro, no host cmcrm-dev-01, /home/sakae/projects/cmcrm/docs/CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md — tem o contexto completo, as decisões estruturais (inclusive a decisão do ambiente canônico e o item 10 sobre TypeScript 6.0.3) e a definição de todas as 16 fases. Leia também CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md e CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md para os detalhes normativos referenciados. Os wireframes de referência estão em /home/sakae/projects/cmcrm/design/*.html, no mesmo host.\n\n" +
+    "Execute APENAS a Fase 1 (Tokens e primitivas de fundação), descrita no doc 08. Não avance para a Fase 2 nem para nenhuma fase seguinte.\n\n" +
+    "Ao concluir a Fase 1 com todos os critérios de validação atendidos:\n" +
+    "1. Atualize o doc 08 (versão + seção da Fase 1) registrando o que foi executado e qualquer decisão nova, do mesmo jeito que a Fase 0 fez.\n" +
+    "2. Atualize o painel de fases publicado em " + PANEL_URL + " (arquivo fonte local: /home/sakae/projects/cmcrm/design/gate-d-painel-fases.html) — republique no MESMO caminho de arquivo para manter a mesma URL — marcando a Fase 1 como concluída e substituindo o prompt de \"próximo passo\" pelo prompt de handoff da Fase 2. Depois de publicar, sincronize esse mesmo arquivo de volta para /home/sakae/projects/cmcrm/design/ no CT (rsync/scp) e faça commit lá — é o mesmo arquivo, tem que ficar igual nos dois lugares.\n" +
+    "3. Me entregue, na resposta, a URL do painel e o prompt completo da Fase 2 para eu colar numa conversa nova.\n\n" +
     "Se não conseguir concluir algo, não marque a fase como feita — me diga o que falta.";
 
   function render() {
