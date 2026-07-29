@@ -263,6 +263,11 @@ export type CommunicationChannel = "email" | "whatsapp";
 export type CommunicationDirection = "inbound" | "outbound";
 export type CommunicationStatus = "novo" | "aguardando-resposta" | "respondido" | "arquivado";
 
+export interface CommunicationHandoff {
+  fromQueue: string;
+  reason: string;
+}
+
 export interface Communication {
   id: ID;
   channel: CommunicationChannel;
@@ -275,8 +280,45 @@ export interface Communication {
   relatedCompanyId?: ID;
   relatedPersonId?: ID;
   relatedLeadId?: ID;
+  relatedOpportunityId?: ID;
   receivedAt: string;
   waitingSinceDays?: number;
+  /** Transferida de um agente de IA para atendimento humano (Fase 7, doc 05 §8.4/§13 estado "handoff"). */
+  handoff?: CommunicationHandoff;
+}
+
+// ---------------------------------------------------------------------------
+// Mensagens de thread (Fase 7) — entidade só de protótipo, mesmo padrão
+// pragmático de Recomendação (doc 08, decisão 21): `Communication` (doc 05
+// §6.7) modela uma linha de fila/inbox, não o histórico completo de um
+// thread. `ThreadMessage` cobre os elementos de doc 05 §8.4 (bolhas,
+// resumo/sugestão de IA, nota interna, handoff, anexos) que uma única
+// `Communication` por thread não sustenta.
+// ---------------------------------------------------------------------------
+
+export type ThreadMessageKind = "message" | "ai-note" | "internal-note" | "handoff";
+export type ThreadMessageDeliveryStatus = "sent" | "failed" | "draft";
+
+export interface ThreadMessageAttachment {
+  id: ID;
+  name: string;
+  sizeLabel: string;
+}
+
+export interface ThreadMessage {
+  id: ID;
+  threadId: string;
+  kind: ThreadMessageKind;
+  /** Só se aplica a `kind: "message"`. */
+  direction?: CommunicationDirection;
+  authorLabel: string;
+  body: string;
+  sentAt: string;
+  deliveryStatus?: ThreadMessageDeliveryStatus;
+  attachments?: ThreadMessageAttachment[];
+  /** Só se aplica a `kind: "ai-note"` — rótulo curto ("Resumo da IA", "Sugestão"). */
+  aiLabel?: string;
+  evidence?: string;
 }
 
 export type MeetingKind = "externa" | "interna";
@@ -479,6 +521,7 @@ export interface Snapshot {
   opportunities: Opportunity[];
   leads: Lead[];
   communications: Communication[];
+  threadMessages: ThreadMessage[];
   meetings: Meeting[];
   tasks: Task[];
   recommendations: Recommendation[];

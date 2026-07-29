@@ -6,6 +6,7 @@ import { pipelines } from "./pipeline";
 import { opportunities } from "./opportunities";
 import { leads } from "./leads";
 import { communications } from "./communications";
+import { communicationMessages } from "./communicationMessages";
 import { meetings } from "./meetings";
 import { tasks } from "./tasks";
 import { recommendations } from "./recommendations";
@@ -21,6 +22,7 @@ export * from "./pipeline";
 export * from "./opportunities";
 export * from "./leads";
 export * from "./communications";
+export * from "./communicationMessages";
 export * from "./meetings";
 export * from "./tasks";
 export * from "./recommendations";
@@ -41,6 +43,7 @@ export const baseSnapshot: Snapshot = {
   opportunities,
   leads,
   communications,
+  threadMessages: communicationMessages,
   meetings,
   tasks,
   recommendations,

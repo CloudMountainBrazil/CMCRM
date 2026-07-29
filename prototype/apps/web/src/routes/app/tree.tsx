@@ -1,4 +1,5 @@
 import { createRoute } from "@tanstack/react-router";
+import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
 import { StubPage } from "../../pages/StubPage";
 import { TodayPage } from "../../pages/today/TodayPage";
 import { ADMIN_ROUTES, APP_ROUTES } from "../config";
@@ -24,7 +25,42 @@ const todayRoute = createRoute({
   component: TodayPage,
 });
 
-const appLeafRoutes = APP_ROUTES.filter((routeDef) => routeDef.path !== "/app/today").map((routeDef) =>
+/*
+ * Comunicações (Fase 7, doc 08 decisão 30): mesmo padrão da Fase 6 — as 3
+ * rotas de Comunicações saem do `.map()` genérico. As duas rotas nomeadas
+ * (`/email-atlas`, `/whatsapp-new-lead`) continuam existindo como
+ * deep-links fixos (usadas por `communicationRoute()` em `pages/today` e
+ * pela suíte Playwright da Fase 6), mas agora renderizam o layout real de 3
+ * colunas com uma conversa pré-selecionada, em vez de página própria —
+ * "vira estado de UI dentro do layout", não uma tela separada. Qualquer
+ * seleção de conversa feita depois (inclusive nessas duas rotas) passa a
+ * ser refletida via `?thread=<id>` (mesmo mecanismo de `?scenario=`), sem
+ * navegação de rota — por isso o path original permanece intacto
+ * imediatamente após entrar por uma dessas duas rotas nomeadas.
+ */
+const COMMUNICATIONS_ROUTE_PATHS = new Set(["/app/communications", "/app/communications/email-atlas", "/app/communications/whatsapp-new-lead"]);
+
+const communicationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/communications",
+  component: () => <CommunicationsPage />,
+});
+
+const communicationsEmailAtlasRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/communications/email-atlas",
+  component: () => <CommunicationsPage preselectedCommunicationId="comm-carlos-revisao" />,
+});
+
+const communicationsWhatsappNewLeadRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/communications/whatsapp-new-lead",
+  component: () => <CommunicationsPage preselectedCommunicationId="comm-whatsapp-desconhecido" />,
+});
+
+const appLeafRoutes = APP_ROUTES.filter(
+  (routeDef) => routeDef.path !== "/app/today" && !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path),
+).map((routeDef) =>
   createRoute({
     getParentRoute: () => appRoute,
     path: routeDef.path.slice(APP_PREFIX.length),
@@ -43,6 +79,9 @@ const adminLeafRoutes = ADMIN_ROUTES.map((routeDef) =>
 export const appRouteTree = appRoute.addChildren([
   appIndexRoute,
   todayRoute,
+  communicationsRoute,
+  communicationsEmailAtlasRoute,
+  communicationsWhatsappNewLeadRoute,
   ...appLeafRoutes,
   adminGuardRoute.addChildren(adminLeafRoutes),
 ]);

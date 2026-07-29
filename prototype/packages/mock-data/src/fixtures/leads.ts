@@ -10,7 +10,7 @@ export const leads: Lead[] = [
     status: "novo",
     channelHandle: "+55 11 96543-2210",
     message: "Boa tarde, vocês fazem orçamento para climatização de data center?",
-    createdAt: "2026-07-27T16:40:00.000Z",
+    createdAt: "2026-07-28T14:03:00.000Z",
     // Sem correspondência definida no cenário padrão — o cenário
     // "dados-ambiguos" popula `ambiguousMatches` para demonstrar o caso.
   },

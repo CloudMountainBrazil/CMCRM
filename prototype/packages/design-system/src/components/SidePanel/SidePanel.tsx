@@ -88,34 +88,44 @@ function SidePanelOverlay({ open, onOpenChange, title, subtitle, children, class
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/25" />
-        <RadixDialog.Content
-          className={cx(
-            "fixed right-0 top-0 z-50 flex h-full w-full max-w-[360px] flex-col overflow-hidden",
-            "bg-surface shadow-ds-panel outline-none",
-            className,
-          )}
-        >
-          <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">{title}</RadixDialog.Title>
-              <RadixDialog.Close asChild>
-                <button
-                  type="button"
-                  aria-label="Fechar painel"
-                  className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-text-muted hover:bg-mist hover:text-text"
-                >
-                  <CloseIcon />
-                </button>
-              </RadixDialog.Close>
+        {/*
+         * Wrapper flex `justify-end`, não `right-0 top-0` no `Content` —
+         * mesmo achado/correção de `Dialog.tsx` (Fase 7, doc 08).
+         * `pointer-events-none` no wrapper + `pointer-events-auto` só no
+         * `Content`: sem isso, a área transparente à esquerda do painel
+         * (resto da tela) intercepta cliques destinados a qualquer coisa
+         * atrás dela, inclusive o próprio botão que abre/fecha este painel.
+         */}
+        <div className="pointer-events-none fixed inset-0 z-50 flex justify-end">
+          <RadixDialog.Content
+            className={cx(
+              "pointer-events-auto flex h-full w-full max-w-[360px] flex-col overflow-hidden",
+              "bg-surface shadow-ds-panel outline-none",
+              className,
+            )}
+          >
+            <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">{title}</RadixDialog.Title>
+                <RadixDialog.Close asChild>
+                  <button
+                    type="button"
+                    aria-label="Fechar painel"
+                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-text-muted hover:bg-mist hover:text-text"
+                  >
+                    <CloseIcon />
+                  </button>
+                </RadixDialog.Close>
+              </div>
+              {subtitle ? (
+                <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                  {subtitle}
+                </RadixDialog.Description>
+              ) : null}
             </div>
-            {subtitle ? (
-              <RadixDialog.Description className="font-sans text-xs text-text-soft">
-                {subtitle}
-              </RadixDialog.Description>
-            ) : null}
-          </div>
-          <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>
-        </RadixDialog.Content>
+            <div className="flex flex-1 flex-col overflow-y-auto">{children}</div>
+          </RadixDialog.Content>
+        </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );

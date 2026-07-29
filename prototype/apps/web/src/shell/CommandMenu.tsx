@@ -57,9 +57,17 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
     <RadixDialog.Root open={open} onOpenChange={handleOpenChange}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        {/*
+         * Centralização via wrapper flex, não `left-1/2 -translate-x-1/2` —
+         * mesmo achado/correção de `Dialog.tsx` (Fase 7, doc 08).
+         * `pointer-events-none`/`auto`: mesmo raciocínio de `Dialog.tsx` —
+         * evita que a faixa transparente ao redor do menu intercepte
+         * cliques atrás dela.
+         */}
+        <div className="pointer-events-none fixed inset-x-0 top-[14vh] z-50 flex justify-center px-4">
         <RadixDialog.Content
           aria-label="Busca e comandos"
-          className="fixed left-1/2 top-[14vh] z-50 w-full max-w-[520px] -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-surface shadow-ds-card outline-none"
+          className="pointer-events-auto w-full max-w-[520px] overflow-hidden rounded-lg border border-border bg-surface shadow-ds-card outline-none"
         >
           <RadixDialog.Title className="sr-only">Busca e comandos</RadixDialog.Title>
           <div className="flex items-center gap-2.5 border-b border-border px-4 py-3">
@@ -105,6 +113,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
             )}
           </div>
         </RadixDialog.Content>
+        </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );

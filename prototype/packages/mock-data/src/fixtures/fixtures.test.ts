@@ -109,6 +109,31 @@ describe("baseSnapshot — fidelidade ao doc 05 §6", () => {
     expect(overdueCompanyIds.has("company-atlas-engenharia")).toBe(true);
     expect(overdueCompanyIds.has("company-orion-telecom")).toBe(true);
   });
+
+  it("Comunicações (Fase 7): 6 itens, threadMessages referenciam threads existentes, Roberto Nunes é o único handoff no cenário base", () => {
+    expect(baseSnapshot.communications).toHaveLength(6);
+
+    const companyIds = new Set(collectIds(baseSnapshot.companies));
+    const personIds = new Set(collectIds(baseSnapshot.people));
+    const leadIds = new Set(collectIds(baseSnapshot.leads));
+    const opportunityIds = new Set(collectIds(baseSnapshot.opportunities));
+    for (const communication of baseSnapshot.communications) {
+      if (communication.relatedCompanyId) expect(companyIds.has(communication.relatedCompanyId), communication.id).toBe(true);
+      if (communication.relatedPersonId) expect(personIds.has(communication.relatedPersonId), communication.id).toBe(true);
+      if (communication.relatedLeadId) expect(leadIds.has(communication.relatedLeadId), communication.id).toBe(true);
+      if (communication.relatedOpportunityId) expect(opportunityIds.has(communication.relatedOpportunityId), communication.id).toBe(true);
+    }
+
+    const handoffCommunications = baseSnapshot.communications.filter((communication) => communication.handoff);
+    expect(handoffCommunications).toHaveLength(1);
+    expect(handoffCommunications[0]!.id).toBe("comm-roberto-financeiro");
+
+    const threadIds = new Set(baseSnapshot.communications.map((communication) => communication.threadId));
+    for (const message of baseSnapshot.threadMessages) {
+      expect(threadIds.has(message.threadId), message.id).toBe(true);
+    }
+    expect(hasUniqueValues(collectIds(baseSnapshot.threadMessages))).toBe(true);
+  });
 });
 
 describe("cloneBaseSnapshot", () => {

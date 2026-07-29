@@ -178,6 +178,7 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
       opportunities: [],
       leads: [],
       communications: [],
+      threadMessages: [],
       meetings: [],
       tasks: [],
       recommendations: [],

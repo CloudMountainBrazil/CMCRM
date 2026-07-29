@@ -86,7 +86,7 @@ test.describe("Fase 6 — Roteiro A (executivo inicia o dia, doc 05 §10)", () =
 
     // 4. responder Atlas — executar a recomendação abre a comunicação real.
     await page.getByRole("button", { name: "Abrir", exact: true }).first().click();
-    await expect(page).toHaveURL(/\/app\/communications\/email-atlas$/);
+    await expect(page).toHaveURL(/\/app\/communications\/email-atlas(\?|$)/);
 
     // 5. preparar reunião — volta a Meu Dia e abre o briefing da Atlas.
     await page.goto("/app/today");
@@ -119,7 +119,7 @@ test.describe("Fase 6 — Roteiro A (executivo inicia o dia, doc 05 §10)", () =
     await openButton.focus();
     await expect(openButton).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\/app\/communications\/email-atlas$/);
+    await expect(page).toHaveURL(/\/app\/communications\/email-atlas(\?|$)/);
   });
 });
 

@@ -51,6 +51,7 @@ export const handlers = [
 
   http.get("*/api/leads", () => HttpResponse.json(currentSnapshot().leads)),
   http.get("*/api/communications", () => HttpResponse.json(currentSnapshot().communications)),
+  http.get("*/api/communication-messages", () => HttpResponse.json(currentSnapshot().threadMessages)),
   http.get("*/api/meetings", () => HttpResponse.json(currentSnapshot().meetings)),
   http.get("*/api/tasks", () => HttpResponse.json(currentSnapshot().tasks)),
   http.get("*/api/recommendations", () => HttpResponse.json(currentSnapshot().recommendations)),

@@ -18,21 +18,43 @@ export function Dialog({ trigger, title, description, children, open, onOpenChan
       <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
-        <RadixDialog.Content
-          className={cx(
-            "fixed left-1/2 top-1/2 z-50 flex w-full max-w-[380px] -translate-x-1/2 -translate-y-1/2 flex-col gap-3.5",
-            "rounded-lg border border-border bg-surface p-5 shadow-ds-card outline-none",
-            className,
-          )}
-        >
-          <RadixDialog.Title className="font-sans text-sm font-semibold text-text">{title}</RadixDialog.Title>
-          {description ? (
-            <RadixDialog.Description className="font-sans text-xs text-text-soft">
-              {description}
-            </RadixDialog.Description>
-          ) : null}
-          {children}
-        </RadixDialog.Content>
+        {/*
+         * Centralização via wrapper flex (`fixed inset-0 flex items-center
+         * justify-center`), não `left-1/2 top-1/2 -translate-x/y-1/2` no
+         * próprio `Content` (achado real desta fase, doc 08 Fase 7): nesta
+         * versão do Tailwind v4 (4.3.3) as utilidades de fração `top-*` e
+         * `-translate-x/y-*` não geram regra CSS neste projeto — `left-*`
+         * funciona isolado, mas sem a compensação de `translate` o
+         * elemento não fica centralizado. Bug pré-existente desde a Fase 1
+         * nunca antes exposto porque `Dialog` só tinha sido exercitado no
+         * Storybook/testes (jsdom, sem layout real) até este componente
+         * ser usado pela primeira vez numa página real. Mesmo problema
+         * corrigido em `CommandMenu.tsx` (Fase 4).
+         *
+         * `pointer-events-none` no wrapper + `pointer-events-auto` só no
+         * `Content` (achado real, também nesta fase): sem isso, a área
+         * transparente do wrapper ao redor do card centralizado intercepta
+         * cliques destinados a qualquer coisa atrás dele (ex. o próprio
+         * `RadixDialog.Overlay`, que depende de receber o clique para
+         * fechar o diálogo ao clicar fora).
+         */}
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4">
+          <RadixDialog.Content
+            className={cx(
+              "pointer-events-auto flex w-full max-w-[380px] flex-col gap-3.5",
+              "rounded-lg border border-border bg-surface p-5 shadow-ds-card outline-none",
+              className,
+            )}
+          >
+            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">{title}</RadixDialog.Title>
+            {description ? (
+              <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                {description}
+              </RadixDialog.Description>
+            ) : null}
+            {children}
+          </RadixDialog.Content>
+        </div>
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
