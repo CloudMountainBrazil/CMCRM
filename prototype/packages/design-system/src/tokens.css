@@ -1,0 +1,163 @@
+/*
+ * Tokens de design do CMCRM — portados quase 1:1 de design/design-system-v1.html
+ * (Gate C, aprovado 28/07/2026). Ver CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md,
+ * decisão estrutural 5.
+ *
+ * Três mecanismos de tema convivem de propósito:
+ *  - :root                          -> valores padrão (tema claro)
+ *  - @media (prefers-color-scheme)  -> segue a preferência do SO quando o app
+ *                                       não força um tema explícito
+ *  - :root[data-theme="dark|light"] -> força um tema explícito (maior
+ *                                       especificidade, sempre vence quando presente)
+ */
+
+:root {
+  --accent: #1D5FC2;
+  --accent-hover: #164E9E;
+  --accent-contrast: #FFFFFF;
+  --ink: #16324F;
+  --ink-soft: #3E5872;
+  --mist: #E4F0F7;
+  --mist-strong: #BFE1EE;
+
+  --neutral-0: #FFFFFF;
+  --neutral-50: #F6F8FA;
+  --neutral-100: #EEF1F5;
+  --neutral-200: #DCE3EA;
+  --neutral-300: #C3CDD6;
+  --neutral-400: #93A1AF;
+  --neutral-500: #6B7A88;
+  --neutral-700: #3C4A57;
+  --neutral-900: #1B2530;
+
+  --success: #1F8B4C;
+  --success-bg: #E5F5EC;
+  --warning: #B57A12;
+  --warning-bg: #FBF0DD;
+  --danger: #C23B31;
+  --danger-bg: #FBEAE8;
+  --inactive: #8592A0;
+  --inactive-bg: #EEF1F4;
+
+  --page-bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+  --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #5B96EE;
+    --accent-hover: #7CAAF2;
+    --accent-contrast: #0B1420;
+    --ink: #E7EEF5;
+    --ink-soft: #A9BBCB;
+    --mist: #1E3550;
+    --mist-strong: #274568;
+
+    --neutral-0: #0F1620;
+    --neutral-50: #16202B;
+    --neutral-100: #1C2733;
+    --neutral-200: #283544;
+    --neutral-300: #3B4A59;
+    --neutral-400: #6B7A88;
+    --neutral-500: #93A1AF;
+    --neutral-700: #C3CDD6;
+    --neutral-900: #EEF1F5;
+
+    --success: #4ADE94;
+    --success-bg: #12301F;
+    --warning: #F0B429;
+    --warning-bg: #372A0C;
+    --danger: #F1685C;
+    --danger-bg: #391613;
+    --inactive: #93A1AF;
+    --inactive-bg: #1C2733;
+
+    --page-bg: #0B1017;
+    --surface: var(--neutral-50);
+    --border: var(--neutral-200);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
+    --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme="dark"] {
+  --accent: #5B96EE;
+  --accent-hover: #7CAAF2;
+  --accent-contrast: #0B1420;
+  --ink: #E7EEF5;
+  --ink-soft: #A9BBCB;
+  --mist: #1E3550;
+  --mist-strong: #274568;
+  --neutral-0: #0F1620;
+  --neutral-50: #16202B;
+  --neutral-100: #1C2733;
+  --neutral-200: #283544;
+  --neutral-300: #3B4A59;
+  --neutral-400: #6B7A88;
+  --neutral-500: #93A1AF;
+  --neutral-700: #C3CDD6;
+  --neutral-900: #EEF1F5;
+  --success: #4ADE94;
+  --success-bg: #12301F;
+  --warning: #F0B429;
+  --warning-bg: #372A0C;
+  --danger: #F1685C;
+  --danger-bg: #391613;
+  --inactive: #93A1AF;
+  --inactive-bg: #1C2733;
+  --page-bg: #0B1017;
+  --surface: var(--neutral-50);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
+  --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="light"] {
+  --accent: #1D5FC2;
+  --accent-hover: #164E9E;
+  --accent-contrast: #FFFFFF;
+  --ink: #16324F;
+  --ink-soft: #3E5872;
+  --mist: #E4F0F7;
+  --mist-strong: #BFE1EE;
+  --neutral-0: #FFFFFF;
+  --neutral-50: #F6F8FA;
+  --neutral-100: #EEF1F5;
+  --neutral-200: #DCE3EA;
+  --neutral-300: #C3CDD6;
+  --neutral-400: #93A1AF;
+  --neutral-500: #6B7A88;
+  --neutral-700: #3C4A57;
+  --neutral-900: #1B2530;
+  --success: #1F8B4C;
+  --success-bg: #E5F5EC;
+  --warning: #B57A12;
+  --warning-bg: #FBF0DD;
+  --danger: #C23B31;
+  --danger-bg: #FBEAE8;
+  --inactive: #8592A0;
+  --inactive-bg: #EEF1F4;
+  --page-bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+  --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+}
