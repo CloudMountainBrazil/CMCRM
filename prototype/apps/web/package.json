@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-router": "^1.170.0",
+    "design-system": "workspace:*",
     "mock-data": "workspace:*",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
