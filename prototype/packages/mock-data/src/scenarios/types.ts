@@ -15,7 +15,8 @@ export type ScenarioId =
   | "dados-ambiguos"
   | "aprovacao-parcial"
   | "conflito-edicao"
-  | "mobile";
+  | "mobile"
+  | "dia-concluido";
 
 export interface ScenarioDefinition {
   id: ScenarioId;

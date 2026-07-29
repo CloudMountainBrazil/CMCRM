@@ -7,6 +7,9 @@ import { opportunities } from "./opportunities";
 import { leads } from "./leads";
 import { communications } from "./communications";
 import { meetings } from "./meetings";
+import { tasks } from "./tasks";
+import { recommendations } from "./recommendations";
+import { todayMetrics } from "./todayMetrics";
 import { agents, integrations, aiBudget } from "./agents";
 import { approvals } from "./approvals";
 import { session, syncStatus, aiAvailability } from "./session";
@@ -19,6 +22,9 @@ export * from "./opportunities";
 export * from "./leads";
 export * from "./communications";
 export * from "./meetings";
+export * from "./tasks";
+export * from "./recommendations";
+export * from "./todayMetrics";
 export * from "./agents";
 export * from "./approvals";
 export * from "./session";
@@ -36,6 +42,9 @@ export const baseSnapshot: Snapshot = {
   leads,
   communications,
   meetings,
+  tasks,
+  recommendations,
+  todayMetrics,
   agents,
   integrations,
   aiAvailability,

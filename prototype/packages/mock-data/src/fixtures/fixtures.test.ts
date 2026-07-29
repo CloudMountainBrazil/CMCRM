@@ -75,6 +75,40 @@ describe("baseSnapshot — fidelidade ao doc 05 §6", () => {
   it("tem os 7 agentes do doc 05 §6.9", () => {
     expect(baseSnapshot.agents).toHaveLength(7);
   });
+
+  it("Meu Dia (Fase 6): 9 tarefas, 5 recomendações, todas referenciando registros existentes", () => {
+    expect(baseSnapshot.tasks).toHaveLength(9);
+    expect(baseSnapshot.recommendations).toHaveLength(5);
+
+    const companyIds = new Set(collectIds(baseSnapshot.companies));
+    const opportunityIds = new Set(collectIds(baseSnapshot.opportunities));
+    const meetingIds = new Set(collectIds(baseSnapshot.meetings));
+    const communicationIds = new Set(collectIds(baseSnapshot.communications));
+    const agentIds = new Set(collectIds(baseSnapshot.agents));
+
+    for (const task of baseSnapshot.tasks) {
+      if (task.relatedCompanyId) expect(companyIds.has(task.relatedCompanyId), task.id).toBe(true);
+      if (task.relatedOpportunityId) expect(opportunityIds.has(task.relatedOpportunityId), task.id).toBe(true);
+      if (task.relatedMeetingId) expect(meetingIds.has(task.relatedMeetingId), task.id).toBe(true);
+    }
+    for (const recommendation of baseSnapshot.recommendations) {
+      expect(agentIds.has(recommendation.generatedByAgentId), recommendation.id).toBe(true);
+      if (recommendation.relatedCompanyId) expect(companyIds.has(recommendation.relatedCompanyId), recommendation.id).toBe(true);
+      if (recommendation.relatedOpportunityId) expect(opportunityIds.has(recommendation.relatedOpportunityId), recommendation.id).toBe(true);
+      if (recommendation.relatedCommunicationId) {
+        expect(communicationIds.has(recommendation.relatedCommunicationId), recommendation.id).toBe(true);
+      }
+    }
+  });
+
+  it('3 tarefas atrasadas envolvendo Atlas Engenharia e Orion Telecom (referência: 28/07/2026)', () => {
+    const reference = new Date("2026-07-28T00:00:00.000Z");
+    const overdue = baseSnapshot.tasks.filter((task) => new Date(task.dueAt) < reference && task.status !== "concluida");
+    expect(overdue).toHaveLength(3);
+    const overdueCompanyIds = new Set(overdue.map((task) => task.relatedCompanyId));
+    expect(overdueCompanyIds.has("company-atlas-engenharia")).toBe(true);
+    expect(overdueCompanyIds.has("company-orion-telecom")).toBe(true);
+  });
 });
 
 describe("cloneBaseSnapshot", () => {

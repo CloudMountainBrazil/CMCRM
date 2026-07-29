@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import {
+  communicationRoute,
+  companyInitials,
+  companyRoute,
+  formatCurrencyBRL,
+  formatDaysAgo,
+  formatDeltaPct,
+  formatDeltaPts,
+  meetingRoute,
+  opportunityRoute,
+} from "./format";
+
+describe("format — helpers de Meu Dia (Fase 6)", () => {
+  it("companyRoute usa a rota dedicada da Atlas e cai para a lista nas demais", () => {
+    expect(companyRoute("company-atlas-engenharia")).toBe("/app/companies/atlas");
+    expect(companyRoute("company-orion-telecom")).toBe("/app/companies");
+    expect(companyRoute(undefined)).toBe("/app/companies");
+  });
+
+  it("communicationRoute resolve o e-mail da Atlas e cai para a lista nas demais", () => {
+    expect(communicationRoute("comm-carlos-revisao")).toBe("/app/communications/email-atlas");
+    expect(communicationRoute("comm-atlas-servicos-aguardando")).toBe("/app/communications");
+    expect(communicationRoute(undefined)).toBe("/app/communications");
+  });
+
+  it("meetingRoute resolve a reunião da Atlas e cai para a lista nas demais", () => {
+    expect(meetingRoute("meeting-atlas-revisao-proposta")).toBe("/app/meetings/atlas");
+    expect(meetingRoute("meeting-forecast-interno")).toBe("/app/meetings");
+  });
+
+  it("opportunityRoute resolve a Expansão Data Center e cai para a lista nas demais", () => {
+    expect(opportunityRoute("opp-expansao-datacenter")).toBe("/app/opportunities/atlas-datacenter");
+    expect(opportunityRoute("opp-metrovia")).toBe("/app/opportunities");
+    expect(opportunityRoute(undefined)).toBe("/app/opportunities");
+  });
+
+  it("companyInitials extrai as iniciais de nomes com uma ou mais palavras", () => {
+    expect(companyInitials("Atlas Engenharia")).toBe("AE");
+    expect(companyInitials("Metrovia")).toBe("M");
+  });
+
+  it("formatCurrencyBRL abrevia milhões e milhares", () => {
+    expect(formatCurrencyBRL(1_480_000)).toBe("R$ 1,48M");
+    expect(formatCurrencyBRL(210_000)).toBe("R$ 210mil");
+  });
+
+  it("formatDeltaPct e formatDeltaPts usam seta para cima/baixo conforme o sinal", () => {
+    expect(formatDeltaPct(12)).toBe("▲ 12%");
+    expect(formatDeltaPct(-18)).toBe("▼ 18%");
+    expect(formatDeltaPts(4)).toBe("▲ 4 pts");
+    expect(formatDeltaPts(-2)).toBe("▼ 2 pts");
+  });
+
+  it("formatDaysAgo pluraliza corretamente", () => {
+    expect(formatDaysAgo(1)).toBe("há 1 dia");
+    expect(formatDaysAgo(2)).toBe("há 2 dias");
+  });
+});

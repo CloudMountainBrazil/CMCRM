@@ -2,10 +2,15 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_SCENARIO_ID, listScenarios, resolveSnapshot } from "./index";
 
 describe("motor de cenários — doc 05 §7", () => {
-  it("registra exatamente os 15 cenários, numerados de 1 a 15 sem lacunas", () => {
+  it("registra exatamente os 16 cenários, numerados de 1 a 16 sem lacunas", () => {
+    // 16, não 15 (doc 05 §7): a Fase 6 (Meu Dia) acrescentou o cenário
+    // "dia-concluido" para o estado obrigatório "tudo concluído" (doc 05
+    // §13) — não há como reproduzi-lo a partir de nenhum dos 15 originais
+    // sem uma transformação de dados própria. Doc 05 §7/doc 08 item 6
+    // precisam ser atualizados para refletir a contagem de 16.
     const scenarios = listScenarios();
-    expect(scenarios).toHaveLength(15);
-    expect(scenarios.map((scenario) => scenario.number)).toEqual(Array.from({ length: 15 }, (_, index) => index + 1));
+    expect(scenarios).toHaveLength(16);
+    expect(scenarios.map((scenario) => scenario.number)).toEqual(Array.from({ length: 16 }, (_, index) => index + 1));
   });
 
   it("todo cenário tem label e descrição não vazias", () => {
@@ -28,19 +33,25 @@ describe("motor de cenários — doc 05 §7", () => {
     }
   });
 
-  it('"org-nova" zera dados comerciais e desconecta integrações', () => {
+  it('"org-nova" zera dados comerciais (incl. tarefas e recomendações) e desconecta integrações', () => {
     const snapshot = resolveSnapshot("org-nova");
     expect(snapshot.organization.status).toBe("em-configuracao");
     expect(snapshot.companies).toHaveLength(0);
     expect(snapshot.opportunities).toHaveLength(0);
+    // Tarefas/recomendações referenciam empresas — sem isso, "org-nova"
+    // mostraria tarefas para empresas inexistentes (achado real da Fase 6).
+    expect(snapshot.tasks).toHaveLength(0);
+    expect(snapshot.recommendations).toHaveLength(0);
     expect(snapshot.integrations.every((integration) => integration.status === "desconectada")).toBe(true);
   });
 
-  it('"sem-registros" zera empresas, oportunidades e comunicações sem alterar a organização', () => {
+  it('"sem-registros" zera empresas, oportunidades, comunicações, tarefas e recomendações sem alterar a organização', () => {
     const snapshot = resolveSnapshot("sem-registros");
     expect(snapshot.companies).toHaveLength(0);
     expect(snapshot.opportunities).toHaveLength(0);
     expect(snapshot.communications).toHaveLength(0);
+    expect(snapshot.tasks).toHaveLength(0);
+    expect(snapshot.recommendations).toHaveLength(0);
     expect(snapshot.organization.status).toBe("ativa");
   });
 
@@ -106,5 +117,16 @@ describe("motor de cenários — doc 05 §7", () => {
     const healthy = resolveSnapshot("operacao-saudavel");
     expect(mobile.companies).toEqual(healthy.companies);
     expect(mobile.opportunities).toEqual(healthy.opportunities);
+  });
+
+  it('"dia-concluido" zera recomendações, conclui todas as tarefas e a Atlas já foi processada', () => {
+    const snapshot = resolveSnapshot("dia-concluido");
+    expect(snapshot.recommendations).toHaveLength(0);
+    expect(snapshot.tasks.every((task) => task.status === "concluida")).toBe(true);
+    expect(snapshot.communications.some((communication) => communication.status === "aguardando-resposta")).toBe(false);
+    const atlasMeeting = snapshot.meetings.find((meeting) => meeting.id === "meeting-atlas-revisao-proposta");
+    expect(atlasMeeting?.status).toBe("processada");
+    const forecastMeeting = snapshot.meetings.find((meeting) => meeting.id === "meeting-forecast-interno");
+    expect(forecastMeeting?.status).toBe("agendada");
   });
 });

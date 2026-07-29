@@ -291,6 +291,8 @@ export interface Meeting {
   scheduledAt: string;
   status: MeetingStatus;
   attendeeNames: string[];
+  /** Briefing pré-reunião (IA) já está pronto para consulta — Meu Dia (Fase 6) e Antes/Depois da reunião (Fase 10). */
+  briefingReady?: boolean;
   summary?: string;
   actionItems?: string[];
 }
@@ -355,6 +357,89 @@ export interface Approval {
 }
 
 // ---------------------------------------------------------------------------
+// Tarefa (doc 01 §8.2) e Recomendação de IA (doc 05 §8.5, §9.2) — Meu Dia
+// (Fase 6). Recomendação não tem entidade própria no doc 01: modelada aqui
+// como decisão local de protótipo (mesmo padrão do item 14 do doc 08),
+// usando o vocabulário de doc 05 §8.5 (recomendação, evidência, confiança).
+// ---------------------------------------------------------------------------
+
+export type TaskStatus = "aberta" | "em-andamento" | "aguardando" | "concluida" | "cancelada";
+export type TaskPriority = "alta" | "media" | "baixa";
+export type TaskOrigin = "manual" | "ia" | "reuniao";
+
+export interface Task {
+  id: ID;
+  title: string;
+  description?: string;
+  assigneeUserId: ID;
+  priority: TaskPriority;
+  /** Data-limite (ISO). Tarefas com `dueAt` no passado e `status` não concluído/cancelado contam como atrasadas. */
+  dueAt: string;
+  status: TaskStatus;
+  relatedCompanyId?: ID;
+  relatedOpportunityId?: ID;
+  relatedMeetingId?: ID;
+  origin: TaskOrigin;
+  createdByUserId: ID;
+}
+
+export type RecommendationPriority = "alta" | "media" | "baixa";
+export type RecommendationActionKind = "responder" | "criar-tarefa" | "revisar";
+export type RecommendationStatus = "pendente" | "adiada" | "ignorada" | "executada";
+/** Como a recomendação some da fila ao ser descartada (varia por item, refletindo o wireframe de referência). */
+export type RecommendationDismissKind = "adiar" | "ignorar";
+
+export interface Recommendation {
+  id: ID;
+  title: string;
+  priority: RecommendationPriority;
+  /** Motivo curto (uma linha, exibido na fila) — doc 05 §8.5 "evidência". */
+  reason: string;
+  /** Evidência completa (exibida só ao expandir "Ver evidência" no painel de detalhe). */
+  evidence: string;
+  /** Confiança da IA na recomendação, 0-1 — doc 05 §8.5 "confiança". */
+  confidence: number;
+  actionKind: RecommendationActionKind;
+  actionLabel: string;
+  dismissKind: RecommendationDismissKind;
+  status: RecommendationStatus;
+  generatedByAgentId: ID;
+  relatedCompanyId?: ID;
+  relatedOpportunityId?: ID;
+  relatedCommunicationId?: ID;
+  relatedMeetingId?: ID;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Métricas agregadas de Meu Dia (KPIs com sparkline, doc 05 §9.2/§13) — como
+// `aiBudget`/`syncStatus`, um agregado pré-computado: o histórico de eventos
+// que sustentaria calcular tempo médio de resposta ou taxa de aprovação de
+// IA ao longo do tempo não faz parte do subconjunto pragmático de entidades
+// (item 14 do doc 08). "Pipeline sob responsabilidade" também vive aqui, não
+// derivado de `opportunities` em tempo real, para manter as 4 métricas e
+// seus sparklines consistentes entre si e estáveis para screenshot.
+// ---------------------------------------------------------------------------
+
+export interface TodaySparklineMetric {
+  value: number;
+  /** Variação percentual (métricas monetárias/tempo) — mutuamente exclusivo com `deltaPts`. */
+  deltaPct?: number;
+  /** Variação em pontos percentuais (métricas que já são um percentual) — mutuamente exclusivo com `deltaPct`. */
+  deltaPts?: number;
+  trend: "positivo" | "negativo";
+  /** 8 pontos, escala arbitrária pequena (renderizados como sparkline SVG, doc 04). */
+  sparkline: number[];
+}
+
+export interface TodayMetrics {
+  pipelineOwned: TodaySparklineMetric & { currency: string };
+  avgResponseTimeHours: TodaySparklineMetric;
+  aiRecommendationApprovalRate: TodaySparklineMetric;
+  stakeholderCoverage: { coveredCount: number; totalCount: number };
+}
+
+// ---------------------------------------------------------------------------
 // Sessão (perspectiva do usuário atual — afeta navegação/permissões) e sync
 // ---------------------------------------------------------------------------
 
@@ -395,6 +480,9 @@ export interface Snapshot {
   leads: Lead[];
   communications: Communication[];
   meetings: Meeting[];
+  tasks: Task[];
+  recommendations: Recommendation[];
+  todayMetrics: TodayMetrics;
   agents: Agent[];
   integrations: Integration[];
   aiAvailability: AIAvailability;

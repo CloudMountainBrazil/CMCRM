@@ -5,6 +5,7 @@ import { CommandMenu } from "./CommandMenu";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { applyTheme, getStoredTheme, getSystemTheme, setTheme, type Theme } from "./theme";
+import { AppToastProvider } from "./ToastContext";
 import { useShellData } from "./useSession";
 
 const TITLE_BY_PATH = new Map(ALL_SHELL_ROUTES.map((route) => [route.path, route.title]));
@@ -47,22 +48,24 @@ export function AppShellLayout() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-neutral-50">
-      <Sidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((current) => !current)}
-        organization={organization}
-        session={session}
-        currentUser={currentUser}
-        navCounts={navCounts}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar pageTitle={pageTitle} onOpenSearch={() => setSearchOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
+    <AppToastProvider>
+      <div className="flex h-screen w-full overflow-hidden bg-neutral-50">
+        <Sidebar
+          collapsed={collapsed}
+          onToggleCollapse={() => setCollapsed((current) => !current)}
+          organization={organization}
+          session={session}
+          currentUser={currentUser}
+          navCounts={navCounts}
+        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Topbar pageTitle={pageTitle} onOpenSearch={() => setSearchOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
+          <main className="flex-1 overflow-y-auto">
+            <Outlet />
+          </main>
+        </div>
+        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       </div>
-      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
-    </div>
+    </AppToastProvider>
   );
 }

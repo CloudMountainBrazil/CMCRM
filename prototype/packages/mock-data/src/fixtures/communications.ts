@@ -14,6 +14,7 @@ export const communications: Communication[] = [
     relatedCompanyId: "company-atlas-engenharia",
     relatedPersonId: "person-carlos-mendes",
     receivedAt: "2026-07-27T13:20:00.000Z",
+    waitingSinceDays: 2,
   },
   {
     id: "comm-juliana-confirmacao",

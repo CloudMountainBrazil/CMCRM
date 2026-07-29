@@ -66,6 +66,8 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
       leads: [],
       communications: [],
       meetings: [],
+      tasks: [],
+      recommendations: [],
       approvals: [],
       integrations: base.integrations.map((integration) => ({ ...integration, status: "desconectada", lastSyncAt: undefined })),
       aiBudget: { ...base.aiBudget, used: 0, projected: 0, limitReached: false },
@@ -177,6 +179,8 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
       leads: [],
       communications: [],
       meetings: [],
+      tasks: [],
+      recommendations: [],
       approvals: [],
       economicGroups: [],
     }),
@@ -261,5 +265,32 @@ export const scenarioDefinitions: ScenarioDefinition[] = [
     description:
       "Sem transformação de dados — resolvido por emulação de viewport no Playwright (decisão estrutural 6 do doc 08), não pelo motor de cenários.",
     apply: (base) => base,
+  },
+  {
+    id: "dia-concluido",
+    number: 16,
+    label: "Dia concluído",
+    description:
+      "Meu Dia (Fase 6, doc 05 §13): todas as recomendações da IA foram resolvidas, todas as tarefas de hoje foram concluídas e a reunião com a Atlas Engenharia já aconteceu — só resta a reunião interna de forecast.",
+    apply: (base) => ({
+      ...base,
+      recommendations: [],
+      tasks: base.tasks.map((task) => ({ ...task, status: "concluida" })),
+      communications: base.communications.map((communication) =>
+        communication.status === "aguardando-resposta" || communication.status === "novo"
+          ? { ...communication, status: "respondido", waitingSinceDays: undefined }
+          : communication,
+      ),
+      meetings: base.meetings.map((meeting) =>
+        meeting.id === "meeting-atlas-revisao-proposta"
+          ? {
+              ...meeting,
+              status: "processada",
+              summary: "Proposta revisada e aceita; contrato segue para assinatura.",
+              actionItems: ["Enviar contrato final assinado"],
+            }
+          : meeting,
+      ),
+    }),
   },
 ];
