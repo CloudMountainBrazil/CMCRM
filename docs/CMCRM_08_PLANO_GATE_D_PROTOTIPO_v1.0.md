@@ -14,6 +14,8 @@ Projeto greenfield — não existe nenhum código de protótipo hoje, só os doc
 
 Ambiente confirmado em 28/07/2026: Node v24.18.0, npm 11.16.0, corepack 0.35.0 (pnpm ainda não habilitado), git 2.43.0, ~45GB livres. Nenhum repositório git existia ainda em `cmcrm/` até este plano ser aprovado.
 
+**Ambiente canônico de execução (fixado na Fase 0, 28/07/2026):** todo o trabalho do Gate D — repositório git, workspace pnpm, servidores de dev, Storybook, testes — roda em **`cmcrm-dev-01`** (CT 105 no host `home-core-01`, Ubuntu 24.04 LXC, IP `192.168.3.197`), não na máquina local de onde as sessões são abertas. Acesso: `ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197`. Node.js foi atualizado de 22 para **24.18.0 LTS** (repositório NodeSource ajustado de `node_22.x` para `node_24.x`) para alinhar com a baseline do doc 06 §4.1. O repositório git de `cmcrm/` (`docs/`, `design/`, `prototype/`) vive inteiramente em `/home/sakae/projects/cmcrm/` **nesse CT**; qualquer cópia local em outra máquina é apenas um espelho de leitura dos documentos, não a fonte de verdade — não editar nem commitar a partir dela. Cada fase seguinte deve abrir a conversa nova já assumindo esse host, sem reconfirmar a decisão.
+
 ## Decisões estruturais (valem para todas as fases)
 
 1. **Localização:** `/home/sakae/projects/cmcrm/prototype/` — pasta de topo, irmã de `docs/` e `design/`, **não** aninhada em `apps/` como a futura estrutura de produção do doc 06 §16. O protótipo é descartável (doc 05 §18, doc 00); mantê-lo isolado como pasta de topo deixa isso inequívoco.
@@ -33,12 +35,14 @@ Ambiente confirmado em 28/07/2026: Node v24.18.0, npm 11.16.0, corepack 0.35.0 (
 7. **Sequenciamento das telas:** App Shell primeiro (todas as telas moram dentro dele), depois na ordem dos roteiros de teste A-F do doc 05 §10: Meu Dia → Comunicações → Empresas → Oportunidades → Reuniões/Aprovações → Administração.
 8. **Lacunas conhecidas:** rotas do doc 05 §5 sem wireframe do Gate C (`/app/tasks` standalone, `/app/groups`, `/app/leads`, `/app/people` além de Carlos Mendes, `/app/products`, `/app/proposals`, `/app/reports`) serão construídas na Fase 13 reaproveitando os padrões já aprovados (DataTable, SidePanel, 360), sinalizadas no relatório de validação como extensão de design sem aprovação visual prévia — não podem ficar vazias (item proibido do doc 05 §18).
 9. **Decisão local de protótipo (não decisão de produção):** usar TanStack Table (headless) em vez de AG Grid Community para o DataTable do protótipo — a escolha de produção continua pendente do Spike 01 (doc 06 §22). Registrar isso no relatório de validação final.
+10. **TypeScript 6.0.3, não 7 (decisão tomada na Fase 0):** doc 06 §4.2 já previa esse risco — na data da Fase 0, `typescript-eslint` 8.65.0 declara peer dependency `typescript: ">=4.8.4 <6.1.0"`, incompatível com TypeScript 7.0.2. Fallback aplicado em todo o workspace do protótipo (`tsconfig.base.json` e todos os `package.json`), conforme a regra do doc 06 de não quebrar ferramentas críticas por ganho de compilação. Reavaliar quando `typescript-eslint` publicar suporte a TS7.
 
 ## Fases
 
-### Fase 0 — Bootstrap do ambiente e ferramental
+### Fase 0 — Bootstrap do ambiente e ferramental — **concluída em 28/07/2026**
 Repositório git + workspace pnpm + Vite/React/TS scaffold + Tailwind + Radix instalados (sem tokens ainda) + ESLint/Prettier + Vitest + Storybook (vazio) + Playwright (smoke test) + MSW instalado. Scripts raiz: `dev`, `storybook`, `test`, `e2e`, `build`.
 **Valida:** `pnpm install` limpo; `pnpm --filter web dev` sobe placeholder; Storybook sobe; `pnpm test` e Playwright smoke passam. Commit.
+**Executado em:** `cmcrm-dev-01` (192.168.3.197) — ver "Ambiente canônico de execução" acima. Commit `c2247a2`. Todos os critérios de validação confirmados (dev server HTTP 200, Storybook indexando a story placeholder, `pnpm test` verde nos 3 pacotes, Playwright smoke verde, build de produção do app web funcional, ESLint sem erros). Decisão nova registrada: item 10 acima (TypeScript 6.0.3).
 
 ### Fase 1 — Tokens e primitivas de fundação
 Tokens de `design-system-v1.html` portados para `tokens.css` (3 blocos: claro, media-query dark, `data-theme`). `tailwind.config.ts` mapeando cores/tipografia/espaçamento às variáveis. Componentes: Button, Input, Select (Radix), badges, Tabs (Radix), EmptyState, Skeleton, Toast (Radix), Dialog (Radix), SidePanel — cada um com story mostrando as variantes do HTML de referência, toggle de tema no Storybook.
@@ -136,3 +140,4 @@ Cada fase é executada em uma conversa nova, seguindo este protocolo:
 | Versão | Data | Alteração |
 |---|---|---|
 | 1.0 | 28/07/2026 | Plano aprovado pelo proprietário do produto; painel de fases publicado |
+| 1.1 | 28/07/2026 | Fase 0 concluída (commit `c2247a2` em cmcrm-dev-01); fixado o ambiente canônico de execução (`cmcrm-dev-01`, 192.168.3.197); registrada decisão de usar TypeScript 6.0.3 (item 10 das decisões estruturais) |
