@@ -1,0 +1,181 @@
+import type { KeyboardEvent, ReactNode } from "react";
+import { DndContext, PointerSensor, useDroppable, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
+import { cx } from "../../utils/cx";
+
+export type KanbanColumnTone = "default" | "success" | "danger";
+
+export interface KanbanColumn {
+  id: string;
+  title: string;
+  meta?: string;
+  tone?: KanbanColumnTone;
+}
+
+export interface KanbanCardData {
+  id: string;
+  columnId: string;
+}
+
+export interface KanbanBoardProps<TCard extends KanbanCardData> {
+  columns: KanbanColumn[];
+  cards: TCard[];
+  renderCard: (card: TCard) => ReactNode;
+  onCardMove: (cardId: string, toColumnId: string) => void;
+  cardAriaLabel?: (card: TCard) => string;
+  className?: string;
+}
+
+const toneHeadClasses: Record<KanbanColumnTone, string> = {
+  default: "",
+  success: "border-t-2 border-t-success",
+  danger: "border-t-2 border-t-danger",
+};
+
+/*
+ * Base do Kanban (design-system-v1.html / oportunidades-v1.html `.kanban`,
+ * `.kb-col`, `.kb-card`): colunas flexíveis via CSS grid (mesma fórmula do
+ * wireframe, `repeat(n, minmax(190px, 1fr))`), sem scroll horizontal forçado
+ * — `overflow-x-auto` só entra como rede de segurança abaixo de ~190px por
+ * coluna. Drag-and-drop por ponteiro via @dnd-kit; alternativa por teclado
+ * (setas esquerda/direita com o card focado) garante a navegação por teclado
+ * exigida pelo doc 05 §12 sem depender do sensor de teclado do dnd-kit, cuja
+ * heurística de coordenadas por pixel não mapeia bem para colunas discretas.
+ *
+ * Largura mínima de coluna ajustada para 180px (wireframe usa 190px): com 7
+ * colunas, gap e bordas, 190px estoura os 1366px exigidos pelo critério de
+ * validação da Fase 2 (7×190 + 6×gap + bordas > 1366); 180px cabe com folga.
+ * Decisão local de protótipo, não altera o wireframe (Gate C permanece a
+ * referência visual; só a régua de breakpoint do Kanban muda).
+ */
+export function KanbanBoard<TCard extends KanbanCardData>({
+  columns,
+  cards,
+  renderCard,
+  onCardMove,
+  cardAriaLabel,
+  className,
+}: KanbanBoardProps<TCard>) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  function handleDragEnd(event: DragEndEvent) {
+    const overId = event.over?.id;
+    if (!overId) return;
+    const targetColumn = columns.find((column) => column.id === overId);
+    if (!targetColumn) return;
+    const card = cards.find((item) => item.id === event.active.id);
+    if (!card || card.columnId === targetColumn.id) return;
+    onCardMove(String(event.active.id), targetColumn.id);
+  }
+
+  function moveByOffset(card: TCard, offset: number) {
+    const currentIndex = columns.findIndex((column) => column.id === card.columnId);
+    const nextIndex = currentIndex + offset;
+    const nextColumn = columns[nextIndex];
+    if (currentIndex < 0 || nextIndex < 0 || !nextColumn) return;
+    onCardMove(card.id, nextColumn.id);
+  }
+
+  return (
+    <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+      <div
+        className={cx("grid gap-2 overflow-x-auto", className)}
+        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(180px, 1fr))` }}
+      >
+        {columns.map((column) => (
+          <KanbanColumnView
+            key={column.id}
+            column={column}
+            cards={cards.filter((card) => card.columnId === column.id)}
+            renderCard={renderCard}
+            cardAriaLabel={cardAriaLabel}
+            onMove={moveByOffset}
+          />
+        ))}
+      </div>
+    </DndContext>
+  );
+}
+
+interface KanbanColumnViewProps<TCard extends KanbanCardData> {
+  column: KanbanColumn;
+  cards: TCard[];
+  renderCard: (card: TCard) => ReactNode;
+  cardAriaLabel?: (card: TCard) => string;
+  onMove: (card: TCard, offset: number) => void;
+}
+
+function KanbanColumnView<TCard extends KanbanCardData>({
+  column,
+  cards,
+  renderCard,
+  cardAriaLabel,
+  onMove,
+}: KanbanColumnViewProps<TCard>) {
+  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const totalValue = cards.length;
+
+  return (
+    <div className="flex min-h-0 min-w-0 flex-col rounded-ds border border-border bg-neutral-50">
+      <div className={cx("flex flex-col gap-0.5 rounded-t-ds px-2.5 py-2", toneHeadClasses[column.tone ?? "default"])}>
+        <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
+        <span className="font-sans text-[11px] text-text-muted">{totalValue}</span>
+      </div>
+      <div
+        ref={setNodeRef}
+        className={cx(
+          "flex min-h-[120px] flex-1 flex-col gap-2 overflow-y-auto p-2",
+          isOver && "bg-mist",
+        )}
+      >
+        {cards.map((card) => (
+          <KanbanCardView key={card.id} card={card} label={cardAriaLabel?.(card) ?? card.id} onMove={onMove}>
+            {renderCard(card)}
+          </KanbanCardView>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface KanbanCardViewProps<TCard extends KanbanCardData> {
+  card: TCard;
+  label: string;
+  onMove: (card: TCard, offset: number) => void;
+  children: ReactNode;
+}
+
+function KanbanCardView<TCard extends KanbanCardData>({ card, label, onMove, children }: KanbanCardViewProps<TCard>) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: card.id });
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onMove(card, 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onMove(card, -1);
+    }
+  }
+
+  return (
+    <div
+      ref={setNodeRef}
+      {...listeners}
+      {...attributes}
+      tabIndex={0}
+      role="group"
+      aria-roledescription="cartão do quadro Kanban, use as setas esquerda e direita para mover entre colunas"
+      aria-label={label}
+      onKeyDown={handleKeyDown}
+      className={cx(
+        "cursor-grab rounded-md border border-border bg-surface p-2.5 shadow-ds-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
+        isDragging && "cursor-grabbing opacity-60",
+      )}
+      style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}
+    >
+      {children}
+    </div>
+  );
+}

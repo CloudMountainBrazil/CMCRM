@@ -9,6 +9,16 @@
  *                                       não força um tema explícito
  *  - :root[data-theme="dark|light"] -> força um tema explícito (maior
  *                                       especificidade, sempre vence quando presente)
+ *
+ * --neutral-500 do tema claro ajustado de #6B7A88 para #63717E na Fase 2:
+ * contraste de texto (--text-muted) contra --neutral-50/branco media 4.14:1-
+ * 4.41:1, abaixo do mínimo WCAG 2 AA (4.5:1) — achado pelo axe-core ao
+ * validar DataTable/Kanban. --warning (#B57A12→#90610E) e --success
+ * (#1F8B4C→#1B7A42) do tema claro ajustados pelo mesmo motivo: como texto
+ * (Priority da Fase 1; cartões do Kanban da Fase 2) mediam só 3.2–4.3:1
+ * contra branco e contra os próprios fundos tintados de Badge
+ * (--warning-bg/--success-bg). Tema escuro já era conforme em todos os
+ * três casos (>=6:1), não alterado.
  */
 
 :root {
@@ -26,13 +36,13 @@
   --neutral-200: #DCE3EA;
   --neutral-300: #C3CDD6;
   --neutral-400: #93A1AF;
-  --neutral-500: #6B7A88;
+  --neutral-500: #63717E;
   --neutral-700: #3C4A57;
   --neutral-900: #1B2530;
 
-  --success: #1F8B4C;
+  --success: #1B7A42;
   --success-bg: #E5F5EC;
-  --warning: #B57A12;
+  --warning: #90610E;
   --warning-bg: #FBF0DD;
   --danger: #C23B31;
   --danger-bg: #FBEAE8;
@@ -141,12 +151,12 @@
   --neutral-200: #DCE3EA;
   --neutral-300: #C3CDD6;
   --neutral-400: #93A1AF;
-  --neutral-500: #6B7A88;
+  --neutral-500: #63717E;
   --neutral-700: #3C4A57;
   --neutral-900: #1B2530;
-  --success: #1F8B4C;
+  --success: #1B7A42;
   --success-bg: #E5F5EC;
-  --warning: #B57A12;
+  --warning: #90610E;
   --warning-bg: #FBF0DD;
   --danger: #C23B31;
   --danger-bg: #FBEAE8;

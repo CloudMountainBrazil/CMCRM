@@ -9,3 +9,6 @@ export * from "./components/Skeleton/Skeleton";
 export * from "./components/Toast/Toast";
 export * from "./components/Dialog/Dialog";
 export * from "./components/SidePanel/SidePanel";
+export * from "./components/DataTable/DataTable";
+export * from "./components/FilterBar/FilterBar";
+export * from "./components/Kanban/Kanban";
