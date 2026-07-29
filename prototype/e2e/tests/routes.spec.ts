@@ -64,6 +64,8 @@ const ADMIN_ROUTES = [
 
 async function login(page: Page) {
   await page.goto("/login");
+  await page.getByLabel("E-mail").fill("fernanda.rocha@cloudmountain.com.br");
+  await page.getByLabel("Senha").fill("senha-de-teste");
   await page.getByRole("button", { name: "Entrar" }).click();
   await expect(page).toHaveURL(/\/app\/today$/);
 }

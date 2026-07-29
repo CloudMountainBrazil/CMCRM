@@ -10,12 +10,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.5.7",
     "@tanstack/react-router": "^1.170.0",
     "design-system": "workspace:*",
     "mock-data": "workspace:*",
+    "radix-ui": "1.6.7",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "radix-ui": "1.6.7"
+    "react-hook-form": "^7.83.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
@@ -29,6 +32,8 @@
     "vitest": "4.1.10"
   },
   "msw": {
-    "workerDirectory": ["public"]
+    "workerDirectory": [
+      "public"
+    ]
   }
 }

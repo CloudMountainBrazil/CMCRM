@@ -2,7 +2,7 @@ import { createRouter } from "@tanstack/react-router";
 import { indexRoute } from "./routes/index";
 import { loginRoute } from "./routes/login";
 import { rootRoute } from "./routes/root";
-import { setupRoutes } from "./routes/setup";
+import { setupRouteTree } from "./routes/setup";
 import { appRouteTree } from "./routes/app/tree";
 
 /**
@@ -22,7 +22,11 @@ import { appRouteTree } from "./routes/app/tree";
  * registra `Register`: `to` aceita `string` sem checagem literal em troca de
  * não precisar de codegen para ~48 rotas majoritariamente placeholder.
  * Reavaliar se/quando o protótipo adotar o plugin de codegen.
+ *
+ * `/setup/*` (Fase 5) virou uma rota-layout com filhas (`setupRouteTree`) em
+ * vez de rotas soltas geradas por `.map()` (como na Fase 4): o wizard
+ * precisa de um `SetupWizardProvider` compartilhado entre as 6 rotas.
  */
-const routeTree = rootRoute.addChildren([indexRoute, loginRoute, ...setupRoutes, appRouteTree]);
+const routeTree = rootRoute.addChildren([indexRoute, loginRoute, setupRouteTree, appRouteTree]);
 
 export const router = createRouter({ routeTree, defaultPreload: "intent" });
