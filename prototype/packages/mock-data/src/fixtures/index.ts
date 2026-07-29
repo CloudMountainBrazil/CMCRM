@@ -1,0 +1,51 @@
+import type { Snapshot } from "../types";
+import { organization, teams, users } from "./organization";
+import { economicGroups, companies } from "./companies";
+import { people } from "./people";
+import { pipelines } from "./pipeline";
+import { opportunities } from "./opportunities";
+import { leads } from "./leads";
+import { communications } from "./communications";
+import { meetings } from "./meetings";
+import { agents, integrations, aiBudget } from "./agents";
+import { approvals } from "./approvals";
+import { session, syncStatus, aiAvailability } from "./session";
+
+export * from "./organization";
+export * from "./companies";
+export * from "./people";
+export * from "./pipeline";
+export * from "./opportunities";
+export * from "./leads";
+export * from "./communications";
+export * from "./meetings";
+export * from "./agents";
+export * from "./approvals";
+export * from "./session";
+
+/** Snapshot base do cenário "operação saudável" — ponto de partida de todos os cenários. */
+export const baseSnapshot: Snapshot = {
+  organization,
+  teams,
+  users,
+  economicGroups,
+  companies,
+  people,
+  pipelines,
+  opportunities,
+  leads,
+  communications,
+  meetings,
+  agents,
+  integrations,
+  aiAvailability,
+  aiBudget,
+  approvals,
+  session,
+  syncStatus,
+};
+
+/** Cópia estrutural profunda do snapshot base — cada cenário parte de uma cópia própria, nunca mutando o original. */
+export function cloneBaseSnapshot(): Snapshot {
+  return structuredClone(baseSnapshot);
+}

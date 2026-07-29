@@ -1,0 +1,405 @@
+/**
+ * Modelagem das entidades do CMCRM para o protótipo (Gate D, Fase 3).
+ *
+ * Escopo: campos suficientes para o dataset de demonstração do doc
+ * `CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md` §6 e para as telas das
+ * fases 4-13. Não é o modelo de dados de produção (doc
+ * `CMCRM_01_CONCEITO_MODELO_FUNCIONAL_E_PERMISSOES_v1.0.md` §7 é mais amplo,
+ * ex. Proposta e Item da Oportunidade completos, catálogo de permissões) —
+ * subconjunto pragmático, decisão local de protótipo (doc 08, decisões
+ * estruturais item 1: o protótipo é descartável).
+ */
+
+export type ID = string;
+
+// ---------------------------------------------------------------------------
+// Organização, equipes, usuários (doc 01 §7.1/7.3, doc 05 §6.1)
+// ---------------------------------------------------------------------------
+
+export type OrganizationStatus = "ativa" | "em-configuracao" | "suspensa";
+
+export interface Organization {
+  id: ID;
+  legalName: string;
+  displayName: string;
+  country: string;
+  language: string;
+  timezone: string;
+  currency: string;
+  deploymentModel: "cloud" | "on-premise";
+  status: OrganizationStatus;
+  activatedAt?: string;
+}
+
+export interface Team {
+  id: ID;
+  name: string;
+  description?: string;
+  managerUserId?: ID;
+  region?: string;
+}
+
+export type UserJobRole = "Executivo" | "Gestora" | "Pré-vendas" | "Administradora";
+
+export interface User {
+  id: ID;
+  name: string;
+  jobRole: UserJobRole;
+  teamId?: ID;
+  email: string;
+  avatarInitials: string;
+}
+
+// ---------------------------------------------------------------------------
+// Grupo econômico, empresa, pessoa (doc 01 §7.4-7.6, doc 05 §6.2-6.4/6.6)
+// ---------------------------------------------------------------------------
+
+export type PotentialLevel = "alto" | "medio" | "baixo";
+
+export interface EconomicGroup {
+  id: ID;
+  name: string;
+  sector: string;
+  potential: PotentialLevel;
+  classification: string;
+  ownerUserId: ID;
+  summary?: string;
+  risks?: string[];
+  companyIds: ID[];
+}
+
+export type CompanyType =
+  | "prospect"
+  | "cliente"
+  | "parceiro"
+  | "distribuidor"
+  | "integrador"
+  | "fornecedor"
+  | "concorrente"
+  | "orgao-publico"
+  | "inativa";
+
+export interface ShareOfWallet {
+  currentPct: number;
+  potentialPct: number;
+}
+
+export interface PurchasingPower {
+  classification: PotentialLevel;
+  estimatedAnnualBudget?: string;
+}
+
+export interface Company {
+  id: ID;
+  name: string;
+  legalName?: string;
+  taxId?: string;
+  domain?: string;
+  sector: string;
+  segment?: string;
+  type: CompanyType;
+  economicGroupId?: ID;
+  ownerUserId: ID;
+  teamId: ID;
+  relationshipStatus: string;
+  potential?: PotentialLevel;
+  lastInteractionAt?: string;
+  lastInteractionSummary?: string;
+  nextAction?: string;
+  executiveSummary?: string;
+  origin?: string;
+  tags?: string[];
+  shareOfWallet?: ShareOfWallet;
+  purchasingPower?: PurchasingPower;
+}
+
+export interface PersonCompanyLink {
+  companyId: ID;
+  title: string;
+  department?: string;
+  isCurrent: boolean;
+  linkType: "funcionario" | "consultor" | "terceiro";
+}
+
+export type DecisionRole =
+  | "decisor-economico"
+  | "decisor-tecnico"
+  | "comprador"
+  | "usuario"
+  | "influenciador"
+  | "patrocinador"
+  | "detrator"
+  | "juridico"
+  | "financeiro"
+  | "consultor"
+  | "desconhecido";
+
+export interface Person {
+  id: ID;
+  name: string;
+  title: string;
+  department?: string;
+  emails: string[];
+  phones?: string[];
+  influence: "alta" | "media" | "baixa";
+  decisionRole: DecisionRole;
+  relationshipStrength?: "forte" | "media" | "fraca";
+  ownerUserId: ID;
+  lastInteractionAt?: string;
+  status: "ativo" | "inativo";
+  companyLinks: PersonCompanyLink[];
+}
+
+// ---------------------------------------------------------------------------
+// Pipeline, etapa, oportunidade, stakeholder (doc 01 §7.8-7.11, doc 07 §2.11)
+// ---------------------------------------------------------------------------
+
+export type StageType = "aberta" | "ganha" | "perdida";
+
+export interface Stage {
+  id: ID;
+  name: string;
+  order: number;
+  type: StageType;
+  tone?: "success" | "danger";
+  description: string;
+  entryCriteria: string;
+  exitTrigger: string;
+  suggestedProbability: number;
+}
+
+export interface Pipeline {
+  id: ID;
+  name: string;
+  description?: string;
+  isDefault: boolean;
+  status: "ativo" | "arquivado";
+  currency: string;
+  stages: Stage[];
+}
+
+export interface Stakeholder {
+  personId: ID;
+  role: DecisionRole;
+  influence: "alta" | "media" | "baixa";
+  interest: "alto" | "medio" | "baixo";
+  stance: "favoravel" | "neutro" | "contrario" | "desconhecido";
+}
+
+export type OpportunityStatus = "aberta" | "ganha" | "perdida";
+
+export interface OpportunityConflict {
+  conflictingUserId: ID;
+  field: "stageId" | "value" | "expectedCloseDate";
+  localValue: string;
+  remoteValue: string;
+  detectedAt: string;
+}
+
+export interface Opportunity {
+  id: ID;
+  name: string;
+  companyId: ID;
+  pipelineId: ID;
+  stageId: ID;
+  ownerUserId: ID;
+  teamId: ID;
+  origin: string;
+  status: OpportunityStatus;
+  value: number;
+  currency: string;
+  expectedCloseDate?: string;
+  probability?: number;
+  stakeholders: Stakeholder[];
+  risks?: string[];
+  nextAction?: string;
+  nextActionDate?: string;
+  outcomeReason?: string;
+  latestProposalSummary?: string;
+  conflict?: OpportunityConflict;
+}
+
+// ---------------------------------------------------------------------------
+// Lead (doc 01 §7.7)
+// ---------------------------------------------------------------------------
+
+export type LeadOrigin =
+  | "whatsapp"
+  | "formulario"
+  | "email"
+  | "evento"
+  | "indicacao"
+  | "importacao"
+  | "api"
+  | "integracao"
+  | "manual";
+
+export type LeadStatus = "novo" | "em-qualificacao" | "qualificado" | "descartado" | "convertido";
+
+export interface LeadCandidateMatch {
+  companyId: ID;
+  confidence: number;
+}
+
+export interface Lead {
+  id: ID;
+  contactName?: string;
+  origin: LeadOrigin;
+  status: LeadStatus;
+  channelHandle: string;
+  message: string;
+  createdAt: string;
+  ownerUserId?: ID;
+  convertedCompanyId?: ID;
+  convertedOpportunityId?: ID;
+  ambiguousMatches?: LeadCandidateMatch[];
+}
+
+// ---------------------------------------------------------------------------
+// Comunicações, reuniões, agentes (doc 05 §6.7-6.9)
+// ---------------------------------------------------------------------------
+
+export type CommunicationChannel = "email" | "whatsapp";
+export type CommunicationDirection = "inbound" | "outbound";
+export type CommunicationStatus = "novo" | "aguardando-resposta" | "respondido" | "arquivado";
+
+export interface Communication {
+  id: ID;
+  channel: CommunicationChannel;
+  direction: CommunicationDirection;
+  threadId: string;
+  fromLabel: string;
+  subject?: string;
+  preview: string;
+  status: CommunicationStatus;
+  relatedCompanyId?: ID;
+  relatedPersonId?: ID;
+  relatedLeadId?: ID;
+  receivedAt: string;
+  waitingSinceDays?: number;
+}
+
+export type MeetingKind = "externa" | "interna";
+export type MeetingStatus = "agendada" | "em-processamento" | "processada";
+
+export interface Meeting {
+  id: ID;
+  title: string;
+  kind: MeetingKind;
+  companyId?: ID;
+  opportunityId?: ID;
+  scheduledAt: string;
+  status: MeetingStatus;
+  attendeeNames: string[];
+  summary?: string;
+  actionItems?: string[];
+}
+
+export type AgentKind = "autonomo" | "assistivo";
+export type AgentStatus = "publicado" | "rascunho" | "teste";
+
+export interface Agent {
+  id: ID;
+  name: string;
+  version: string;
+  kind: AgentKind;
+  status: AgentStatus;
+  description?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Integrações, orçamento de IA, aprovações — suporte aos cenários 4/5/6/13
+// ---------------------------------------------------------------------------
+
+export type IntegrationStatus = "conectada" | "desconectada" | "erro";
+
+export interface Integration {
+  id: ID;
+  name: string;
+  provider: string;
+  status: IntegrationStatus;
+  lastSyncAt?: string;
+}
+
+export interface AIAvailability {
+  available: boolean;
+  reason?: string;
+}
+
+export interface AIBudget {
+  currency: string;
+  period: "mensal";
+  limit: number;
+  used: number;
+  projected: number;
+  limitReached: boolean;
+}
+
+export type ApprovalItemStatus = "pendente" | "aprovado" | "rejeitado";
+
+export interface ApprovalItem {
+  id: ID;
+  label: string;
+  status: ApprovalItemStatus;
+}
+
+export type ApprovalStatus = "pendente" | "aprovada" | "rejeitada" | "parcial";
+
+export interface Approval {
+  id: ID;
+  subject: string;
+  requestedByUserId: ID;
+  relatedOpportunityId?: ID;
+  status: ApprovalStatus;
+  items: ApprovalItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Sessão (perspectiva do usuário atual — afeta navegação/permissões) e sync
+// ---------------------------------------------------------------------------
+
+export type SessionRole = "executivo" | "gestor" | "visualizador";
+
+export interface SessionPermissions {
+  canEdit: boolean;
+  canApprove: boolean;
+  canManageTeam: boolean;
+  dataScope: "propria" | "equipe" | "organizacao";
+}
+
+export interface Session {
+  currentUserId: ID;
+  role: SessionRole;
+  permissions: SessionPermissions;
+}
+
+export interface SyncStatus {
+  inProgress: boolean;
+  progressPct?: number;
+  source?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot — o "banco" completo servido pelos handlers MSW para um cenário
+// ---------------------------------------------------------------------------
+
+export interface Snapshot {
+  organization: Organization;
+  teams: Team[];
+  users: User[];
+  economicGroups: EconomicGroup[];
+  companies: Company[];
+  people: Person[];
+  pipelines: Pipeline[];
+  opportunities: Opportunity[];
+  leads: Lead[];
+  communications: Communication[];
+  meetings: Meeting[];
+  agents: Agent[];
+  integrations: Integration[];
+  aiAvailability: AIAvailability;
+  aiBudget: AIBudget;
+  approvals: Approval[];
+  session: Session;
+  syncStatus: SyncStatus;
+}

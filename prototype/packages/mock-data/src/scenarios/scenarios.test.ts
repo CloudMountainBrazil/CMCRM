@@ -1,0 +1,110 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SCENARIO_ID, listScenarios, resolveSnapshot } from "./index";
+
+describe("motor de cenários — doc 05 §7", () => {
+  it("registra exatamente os 15 cenários, numerados de 1 a 15 sem lacunas", () => {
+    const scenarios = listScenarios();
+    expect(scenarios).toHaveLength(15);
+    expect(scenarios.map((scenario) => scenario.number)).toEqual(Array.from({ length: 15 }, (_, index) => index + 1));
+  });
+
+  it("todo cenário tem label e descrição não vazias", () => {
+    for (const scenario of listScenarios()) {
+      expect(scenario.label.length, scenario.id).toBeGreaterThan(0);
+      expect(scenario.description.length, scenario.id).toBeGreaterThan(0);
+    }
+  });
+
+  it('o cenário padrão é "operacao-saudavel" (cenário 3)', () => {
+    expect(DEFAULT_SCENARIO_ID).toBe("operacao-saudavel");
+  });
+
+  it("todo cenário resolve sem lançar exceção e devolve um snapshot com as listas esperadas", () => {
+    for (const scenario of listScenarios()) {
+      const snapshot = resolveSnapshot(scenario.id);
+      expect(snapshot.organization, scenario.id).toBeDefined();
+      expect(Array.isArray(snapshot.companies), scenario.id).toBe(true);
+      expect(Array.isArray(snapshot.opportunities), scenario.id).toBe(true);
+    }
+  });
+
+  it('"org-nova" zera dados comerciais e desconecta integrações', () => {
+    const snapshot = resolveSnapshot("org-nova");
+    expect(snapshot.organization.status).toBe("em-configuracao");
+    expect(snapshot.companies).toHaveLength(0);
+    expect(snapshot.opportunities).toHaveLength(0);
+    expect(snapshot.integrations.every((integration) => integration.status === "desconectada")).toBe(true);
+  });
+
+  it('"sem-registros" zera empresas, oportunidades e comunicações sem alterar a organização', () => {
+    const snapshot = resolveSnapshot("sem-registros");
+    expect(snapshot.companies).toHaveLength(0);
+    expect(snapshot.opportunities).toHaveLength(0);
+    expect(snapshot.communications).toHaveLength(0);
+    expect(snapshot.organization.status).toBe("ativa");
+  });
+
+  it('"muitos-registros" adiciona um volume grande e determinístico de empresas/oportunidades', () => {
+    const first = resolveSnapshot("muitos-registros");
+    const second = resolveSnapshot("muitos-registros");
+    expect(first.companies.length).toBeGreaterThan(100);
+    expect(first.opportunities.length).toBeGreaterThan(100);
+    // determinístico: duas resoluções do mesmo cenário produzem os mesmos ids gerados.
+    expect(first.companies.map((company) => company.id)).toEqual(second.companies.map((company) => company.id));
+  });
+
+  it('"integracao-desconectada" desconecta só o WhatsApp, mantendo as demais integrações', () => {
+    const snapshot = resolveSnapshot("integracao-desconectada");
+    const whatsapp = snapshot.integrations.find((integration) => integration.id === "integration-whatsapp");
+    const others = snapshot.integrations.filter((integration) => integration.id !== "integration-whatsapp");
+    expect(whatsapp?.status).toBe("desconectada");
+    expect(others.every((integration) => integration.status === "conectada")).toBe(true);
+  });
+
+  it('"ia-indisponivel" marca a IA como indisponível', () => {
+    expect(resolveSnapshot("ia-indisponivel").aiAvailability.available).toBe(false);
+  });
+
+  it('"orcamento-ia-atingido" atinge o limite do orçamento de IA', () => {
+    const snapshot = resolveSnapshot("orcamento-ia-atingido");
+    expect(snapshot.aiBudget.limitReached).toBe(true);
+    expect(snapshot.aiBudget.used).toBeGreaterThanOrEqual(snapshot.aiBudget.limit);
+  });
+
+  it.each([
+    ["usuario-executivo", "user-alvaro", "executivo"],
+    ["usuario-gestor", "user-renata", "gestor"],
+    ["usuario-visualizador", "user-camila", "visualizador"],
+  ] as const)('"%s" define a sessão como %s com papel %s', (scenarioId, expectedUserId, expectedRole) => {
+    const snapshot = resolveSnapshot(scenarioId);
+    expect(snapshot.session.currentUserId).toBe(expectedUserId);
+    expect(snapshot.session.role).toBe(expectedRole);
+  });
+
+  it('"dados-ambiguos" popula candidatos ambíguos no lead desconhecido', () => {
+    const snapshot = resolveSnapshot("dados-ambiguos");
+    const lead = snapshot.leads.find((candidate) => candidate.id === "lead-whatsapp-desconhecido");
+    expect(lead?.ambiguousMatches?.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('"aprovacao-parcial" deixa a aprovação de desconto com status parcial e um item aprovado', () => {
+    const snapshot = resolveSnapshot("aprovacao-parcial");
+    const approval = snapshot.approvals.find((candidate) => candidate.id === "approval-desconto-nova-rota");
+    expect(approval?.status).toBe("parcial");
+    expect(approval?.items.some((item) => item.status === "aprovado")).toBe(true);
+    expect(approval?.items.some((item) => item.status === "pendente")).toBe(true);
+  });
+
+  it('"conflito-edicao" anexa um conflito à oportunidade Expansão Data Center', () => {
+    const snapshot = resolveSnapshot("conflito-edicao");
+    const opportunity = snapshot.opportunities.find((candidate) => candidate.id === "opp-expansao-datacenter");
+    expect(opportunity?.conflict).toBeDefined();
+  });
+
+  it('"mobile" não transforma os dados — mesmo conteúdo do cenário "operacao-saudavel"', () => {
+    const mobile = resolveSnapshot("mobile");
+    const healthy = resolveSnapshot("operacao-saudavel");
+    expect(mobile.companies).toEqual(healthy.companies);
+    expect(mobile.opportunities).toEqual(healthy.opportunities);
+  });
+});
