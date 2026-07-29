@@ -41,6 +41,9 @@ importers:
       '@tanstack/react-router':
         specifier: ^1.170.0
         version: 1.170.18(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      '@tanstack/react-table':
+        specifier: ^8.21.3
+        version: 8.21.3(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       design-system:
         specifier: workspace:*
         version: link:../../packages/design-system

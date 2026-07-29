@@ -1,13 +1,36 @@
 import type { Company } from "mock-data";
 
-/** Rotas com stub dedicado por empresa (Fase 4/5) — as demais caem em `/app/companies` (lista). */
-const COMPANY_ROUTES: Record<string, string> = {
-  "company-atlas-engenharia": "/app/companies/atlas",
+/**
+ * Slugs da Empresa 360 (Fase 8, doc 08 decisão 36) — uma única rota dinâmica
+ * (`/app/companies/$companySlug`) cobre as 12 empresas do dataset, em vez de
+ * uma rota-stub por empresa. "atlas" continua sendo o slug da Atlas
+ * Engenharia (única rota nomeada exigida pelo doc 05 §5); as demais 11
+ * ganham slugs derivados do id (sem o prefixo "company-").
+ */
+const COMPANY_SLUGS: Record<string, string> = {
+  "company-atlas-engenharia": "atlas",
+  "company-atlas-servicos": "atlas-servicos",
+  "company-atlas-datacenters": "atlas-datacenters",
+  "company-porto-sul": "porto-sul",
+  "company-metrovia": "metrovia",
+  "company-orion-telecom": "orion-telecom",
+  "company-horizonte-engenharia": "horizonte-engenharia",
+  "company-nova-rota": "nova-rota",
+  "company-vale-norte": "vale-norte",
+  "company-cerrado-logistica": "cerrado-logistica",
+  "company-litoral-terminais": "litoral-terminais",
+  "company-serra-azul": "serra-azul",
 };
 
 export function companyRoute(companyId: string | undefined): string {
   if (!companyId) return "/app/companies";
-  return COMPANY_ROUTES[companyId] ?? "/app/companies";
+  const slug = COMPANY_SLUGS[companyId];
+  return slug ? `/app/companies/${slug}` : "/app/companies";
+}
+
+export function companyIdFromSlug(slug: string | undefined): string | undefined {
+  if (!slug) return undefined;
+  return Object.entries(COMPANY_SLUGS).find(([, candidateSlug]) => candidateSlug === slug)?.[0];
 }
 
 const COMMUNICATION_ROUTES: Record<string, string> = {

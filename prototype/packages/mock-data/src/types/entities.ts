@@ -184,6 +184,14 @@ export interface Stakeholder {
   influence: "alta" | "media" | "baixa";
   interest: "alto" | "medio" | "baixo";
   stance: "favoravel" | "neutro" | "contrario" | "desconhecido";
+  /**
+   * Reporta a outro stakeholder da mesma empresa (referência a `personId`),
+   * opcional — Fase 8, doc 07 §2.9 item 3 (hierarquia com mapa de
+   * influência da Empresa 360). Escopo por oportunidade como o restante de
+   * `Stakeholder`; a visão de hierarquia da Empresa 360 agrega os
+   * stakeholders de todas as oportunidades da empresa (doc 08, decisão 38).
+   */
+  reportsTo?: ID;
 }
 
 export type OpportunityStatus = "aberta" | "ganha" | "perdida";

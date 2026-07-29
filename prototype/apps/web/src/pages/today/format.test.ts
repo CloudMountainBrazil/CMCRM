@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   communicationRoute,
+  companyIdFromSlug,
   companyInitials,
   companyRoute,
   formatCurrencyBRL,
@@ -12,10 +13,19 @@ import {
 } from "./format";
 
 describe("format — helpers de Meu Dia (Fase 6)", () => {
-  it("companyRoute usa a rota dedicada da Atlas e cai para a lista nas demais", () => {
+  it("companyRoute resolve o slug de cada uma das 12 empresas do dataset e cai para a lista sem id (Fase 8)", () => {
     expect(companyRoute("company-atlas-engenharia")).toBe("/app/companies/atlas");
-    expect(companyRoute("company-orion-telecom")).toBe("/app/companies");
+    expect(companyRoute("company-orion-telecom")).toBe("/app/companies/orion-telecom");
+    expect(companyRoute("company-vale-norte")).toBe("/app/companies/vale-norte");
+    expect(companyRoute("company-inexistente")).toBe("/app/companies");
     expect(companyRoute(undefined)).toBe("/app/companies");
+  });
+
+  it("companyIdFromSlug é o inverso de companyRoute para as 12 empresas do dataset (Fase 8)", () => {
+    expect(companyIdFromSlug("atlas")).toBe("company-atlas-engenharia");
+    expect(companyIdFromSlug("orion-telecom")).toBe("company-orion-telecom");
+    expect(companyIdFromSlug("slug-inexistente")).toBeUndefined();
+    expect(companyIdFromSlug(undefined)).toBeUndefined();
   });
 
   it("communicationRoute resolve o e-mail da Atlas e cai para a lista nas demais", () => {

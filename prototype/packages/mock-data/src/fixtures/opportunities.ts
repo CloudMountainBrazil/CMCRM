@@ -33,6 +33,9 @@ export const opportunities: Opportunity[] = [
       { personId: "person-carlos-mendes", role: "decisor-tecnico", influence: "alta", interest: "alto", stance: "favoravel" },
       { personId: "person-roberto-nunes", role: "decisor-economico", influence: "alta", interest: "medio", stance: "neutro" },
     ],
+    // Ambos sem `reportsTo`: topo das duas cadeias de hierarquia da Atlas
+    // Engenharia (doc 08, decisão 38) — completadas pelos stakeholders da
+    // Renovação CFTV abaixo (Juliana reporta a Carlos, Ana reporta a Roberto).
     risks: ["Prazo", "Aprovação de compras"],
     nextAction: "Responder revisão",
     latestProposalSummary: "Proposta v3 enviada",
@@ -50,7 +53,16 @@ export const opportunities: Opportunity[] = [
     value: 210000,
     currency: "BRL",
     probability: 25,
-    stakeholders: [{ personId: "person-juliana-silva", role: "usuario", influence: "baixa", interest: "alto", stance: "favoravel" }],
+    // Ana Lima (comprador) somada aqui — antes ausente de qualquer
+    // `Opportunity.stakeholders`, apesar de já existir em `people.ts`.
+    // Vinculada à Renovação CFTV (não à Expansão Data Center, onde o risco
+    // registrado é justamente "compras ainda não envolvida") — sustenta a
+    // hierarquia de doc 07 §2.9 item 3 sem inventar pessoa nova (doc 08,
+    // decisão 38).
+    stakeholders: [
+      { personId: "person-juliana-silva", role: "usuario", influence: "baixa", interest: "alto", stance: "favoravel", reportsTo: "person-carlos-mendes" },
+      { personId: "person-ana-lima", role: "comprador", influence: "media", interest: "medio", stance: "favoravel", reportsTo: "person-roberto-nunes" },
+    ],
     nextAction: "Confirmar inventário",
   },
   {

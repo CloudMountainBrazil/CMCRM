@@ -1,5 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
 import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
+import { CompaniesPage } from "../../pages/companies/CompaniesPage";
+import { CompanyDetailPage } from "../../pages/companies/CompanyDetailPage";
 import { StubPage } from "../../pages/StubPage";
 import { TodayPage } from "../../pages/today/TodayPage";
 import { ADMIN_ROUTES, APP_ROUTES } from "../config";
@@ -58,8 +60,30 @@ const communicationsWhatsappNewLeadRoute = createRoute({
   component: () => <CommunicationsPage preselectedCommunicationId="comm-whatsapp-desconhecido" />,
 });
 
+/*
+ * Empresas (Fase 8, doc 08 decisão 36): `/app/companies` (lista) e
+ * `/app/companies/atlas` saem do `.map()` genérico. Diferente de Meu Dia
+ * (item 20) e Comunicações (item 30), a Empresa 360 não ganha uma rota
+ * dedicada por empresa — uma única rota dinâmica (`/companies/$companySlug`)
+ * cobre as 12 empresas do dataset; "atlas" continua sendo o slug da Atlas
+ * Engenharia, a única exigida pelo doc 05 §5.
+ */
+const COMPANY_ROUTE_PATHS = new Set(["/app/companies", "/app/companies/atlas"]);
+
+const companiesListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/companies",
+  component: () => <CompaniesPage />,
+});
+
+const companyDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/companies/$companySlug",
+  component: () => <CompanyDetailPage />,
+});
+
 const appLeafRoutes = APP_ROUTES.filter(
-  (routeDef) => routeDef.path !== "/app/today" && !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path),
+  (routeDef) => routeDef.path !== "/app/today" && !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path) && !COMPANY_ROUTE_PATHS.has(routeDef.path),
 ).map((routeDef) =>
   createRoute({
     getParentRoute: () => appRoute,
@@ -82,6 +106,8 @@ export const appRouteTree = appRoute.addChildren([
   communicationsRoute,
   communicationsEmailAtlasRoute,
   communicationsWhatsappNewLeadRoute,
+  companiesListRoute,
+  companyDetailRoute,
   ...appLeafRoutes,
   adminGuardRoute.addChildren(adminLeafRoutes),
 ]);
