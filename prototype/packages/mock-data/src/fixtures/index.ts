@@ -1,5 +1,5 @@
 import type { Snapshot } from "../types";
-import { organization, teams, users } from "./organization";
+import { accessProfiles, organization, subscription, teams, users } from "./organization";
 import { economicGroups, companies } from "./companies";
 import { people } from "./people";
 import { pipelines } from "./pipeline";
@@ -11,7 +11,7 @@ import { meetings } from "./meetings";
 import { tasks } from "./tasks";
 import { recommendations } from "./recommendations";
 import { todayMetrics } from "./todayMetrics";
-import { agents, integrations, aiBudget } from "./agents";
+import { agents, integrations, whatsappNumbers, aiBudget } from "./agents";
 import { approvals } from "./approvals";
 import { session, syncStatus, aiAvailability } from "./session";
 
@@ -50,6 +50,9 @@ export const baseSnapshot: Snapshot = {
   todayMetrics,
   agents,
   integrations,
+  whatsappNumbers,
+  subscription,
+  accessProfiles,
   aiAvailability,
   aiBudget,
   approvals,

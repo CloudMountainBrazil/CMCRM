@@ -1,4 +1,9 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminIntegrationDetailPage } from "../../pages/admin/AdminIntegrationDetailPage";
+import { AdminIntegrationsPage } from "../../pages/admin/AdminIntegrationsPage";
+import { AdminOrganizationPage } from "../../pages/admin/AdminOrganizationPage";
+import { AdminPipelinesPage } from "../../pages/admin/AdminPipelinesPage";
+import { AdminUsersPage } from "../../pages/admin/AdminUsersPage";
 import { ApprovalsPage } from "../../pages/approvals/ApprovalsPage";
 import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
 import { CompaniesPage } from "../../pages/companies/CompaniesPage";
@@ -162,7 +167,73 @@ const appLeafRoutes = APP_ROUTES.filter(
   }),
 );
 
-const adminLeafRoutes = ADMIN_ROUTES.map((routeDef) =>
+/*
+ * Administração parte 1 (Fase 11, doc 08 decisão 54): as 8 rotas do doc 05
+ * §5 sobre Organização/Usuários/Equipes/Pipelines/Integrações saem do
+ * `.map()` genérico — mesmo padrão de Empresas/Oportunidades/Reuniões. As
+ * 11 rotas restantes de `ADMIN_ROUTES` (IA/Execuções/Privacidade/Auditoria)
+ * continuam em `StubPage`, reservadas para as Fases 12/13.
+ */
+const ADMIN_ROUTE_PATHS = new Set([
+  "/app/admin/organization",
+  "/app/admin/users",
+  "/app/admin/teams",
+  "/app/admin/pipelines",
+  "/app/admin/integrations",
+  "/app/admin/integrations/google",
+  "/app/admin/integrations/microsoft",
+  "/app/admin/integrations/whatsapp",
+]);
+
+const adminOrganizationRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/organization",
+  component: () => <AdminOrganizationPage />,
+});
+
+const adminUsersRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/users",
+  component: () => <AdminUsersPage initialTab="lista" />,
+});
+
+const adminTeamsRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/teams",
+  component: () => <AdminUsersPage initialTab="equipes" />,
+});
+
+const adminPipelinesRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/pipelines",
+  component: () => <AdminPipelinesPage />,
+});
+
+const adminIntegrationsRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/integrations",
+  component: () => <AdminIntegrationsPage />,
+});
+
+const adminIntegrationGoogleRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/integrations/google",
+  component: () => <AdminIntegrationDetailPage provider="google" />,
+});
+
+const adminIntegrationMicrosoftRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/integrations/microsoft",
+  component: () => <AdminIntegrationDetailPage provider="microsoft" />,
+});
+
+const adminIntegrationWhatsappRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/integrations/whatsapp",
+  component: () => <AdminIntegrationDetailPage provider="whatsapp" />,
+});
+
+const adminLeafRoutes = ADMIN_ROUTES.filter((routeDef) => !ADMIN_ROUTE_PATHS.has(routeDef.path)).map((routeDef) =>
   createRoute({
     getParentRoute: () => adminGuardRoute,
     path: routeDef.path.slice(APP_PREFIX.length),
@@ -185,5 +256,15 @@ export const appRouteTree = appRoute.addChildren([
   meetingProcessRoute,
   approvalsRoute,
   ...appLeafRoutes,
-  adminGuardRoute.addChildren(adminLeafRoutes),
+  adminGuardRoute.addChildren([
+    adminOrganizationRoute,
+    adminUsersRoute,
+    adminTeamsRoute,
+    adminPipelinesRoute,
+    adminIntegrationsRoute,
+    adminIntegrationGoogleRoute,
+    adminIntegrationMicrosoftRoute,
+    adminIntegrationWhatsappRoute,
+    ...adminLeafRoutes,
+  ]),
 ]);

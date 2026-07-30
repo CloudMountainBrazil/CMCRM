@@ -64,12 +64,21 @@ describe("motor de cenários — doc 05 §7", () => {
     expect(first.companies.map((company) => company.id)).toEqual(second.companies.map((company) => company.id));
   });
 
-  it('"integracao-desconectada" desconecta só o WhatsApp, mantendo as demais integrações', () => {
+  it('"integracao-desconectada" desconecta só o WhatsApp, mantendo o status base das demais integrações', () => {
+    // Comparação contra o baseline (não contra "conectada" fixo): a Fase 11
+    // estendeu `integrations` de 3 para 6 entradas, e nem todas partem
+    // conectadas por padrão (Microsoft 365 e Econodata são "desconectada"
+    // no próprio wireframe, "Não configurado") — o teste original assumia
+    // que todas as integrações fora do WhatsApp começavam conectadas.
     const snapshot = resolveSnapshot("integracao-desconectada");
+    const base = resolveSnapshot("operacao-saudavel");
     const whatsapp = snapshot.integrations.find((integration) => integration.id === "integration-whatsapp");
-    const others = snapshot.integrations.filter((integration) => integration.id !== "integration-whatsapp");
     expect(whatsapp?.status).toBe("desconectada");
-    expect(others.every((integration) => integration.status === "conectada")).toBe(true);
+    for (const integration of snapshot.integrations) {
+      if (integration.id === "integration-whatsapp") continue;
+      const baseline = base.integrations.find((candidate) => candidate.id === integration.id);
+      expect(integration.status).toBe(baseline?.status);
+    }
   });
 
   it('"ia-indisponivel" marca a IA como indisponível', () => {

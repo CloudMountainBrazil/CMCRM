@@ -22,6 +22,8 @@ export interface Organization {
   id: ID;
   legalName: string;
   displayName: string;
+  /** CNPJ — exibido somente leitura em Administração › Organização (Fase 11, doc 07 §2.17). */
+  taxId?: string;
   country: string;
   language: string;
   timezone: string;
@@ -29,6 +31,19 @@ export interface Organization {
   deploymentModel: "cloud" | "on-premise";
   status: OrganizationStatus;
   activatedAt?: string;
+}
+
+/**
+ * Assinatura/contrato — dado vindo do CMSaaS, somente leitura no CMCRM
+ * (Fase 11, doc 07 §2.17: "mesmo padrão do PreSales"). Pendência
+ * cross-project já registrada (doc 07 §2.17): o CMSaaS ainda não expõe isso
+ * de verdade para o CMCRM — este é o formato simulado do protótipo.
+ */
+export interface Subscription {
+  plan: string;
+  renewalDate: string;
+  seatsLimit: number;
+  seatsUsed: number;
 }
 
 export interface Team {
@@ -40,6 +55,7 @@ export interface Team {
 }
 
 export type UserJobRole = "Executivo" | "Gestora" | "Pré-vendas" | "Administradora";
+export type UserStatus = "ativo" | "convite-pendente";
 
 export interface User {
   id: ID;
@@ -48,6 +64,35 @@ export interface User {
   teamId?: ID;
   email: string;
   avatarInitials: string;
+  /** Ausente = "ativo" (default) — só Fase 11 popula "convite-pendente" (Bruno Lima, doc 07 §2.16). */
+  status?: UserStatus;
+}
+
+/**
+ * Perfil de acesso (permission set) — Fase 11, doc 07 §2.17 ("editor de
+ * perfis de acesso: Usuários e equipes ganha uma tela de gestão de
+ * permission sets, não só lista de usuários"). As 4 linhas de permissão de
+ * cada perfil seguem o vocabulário real de `CMCRM_01 §13.3-13.6` (Gestor
+ * Comercial, Executivo Comercial, Pré-vendas, Visualizador); o perfil
+ * "Executivo Comercial" reproduz literalmente o exemplo do wireframe
+ * (`design/administracao-setup-v1.html`, seção `usuarios`/aba `perfis`).
+ * Cada perfil se associa a `User.jobRole` (sem campo de associação novo) —
+ * a contagem de usuários por perfil é derivada ao vivo do dataset real, não
+ * armazenada aqui.
+ */
+export interface AccessProfilePermissionRow {
+  category: string;
+  level: string;
+  /** true = nível restritivo (ex. "Sem acesso"), estilizado em destaque no perfil. */
+  restricted?: boolean;
+}
+
+export interface AccessProfile {
+  id: ID;
+  name: string;
+  /** `User.jobRole` correspondente, quando o perfil tem usuários reais associados no dataset. */
+  jobRole?: UserJobRole;
+  permissions: AccessProfilePermissionRow[];
 }
 
 // ---------------------------------------------------------------------------
@@ -410,6 +455,31 @@ export interface Integration {
   provider: string;
   status: IntegrationStatus;
   lastSyncAt?: string;
+  /** Linha descritiva do cartão (conta conectada, escopo, disponibilidade) — Fase 11. */
+  meta?: string;
+  /**
+   * Presente + `status: "conectada"` → estado "atenção" (doc 05 §13), sem
+   * precisar de um 4º valor em `IntegrationStatus`. Fase 11, real desde o
+   * fixture (PreSales Compliance Platform, token expirando).
+   */
+  warningExpiresInDays?: number;
+}
+
+export type WhatsappNumberKind = "equipe" | "pessoal";
+
+/**
+ * Números do modelo híbrido de WhatsApp (doc 01 §12.1, doc 07 §2.17) — só a
+ * tabela de exemplo do wireframe (Fase 11); gestão completa (+Número
+ * pessoal/Configurar número de equipe) fora do escopo das 4 interações do
+ * doc 05 §9.7 desta fase.
+ */
+export interface WhatsappNumber {
+  id: ID;
+  phoneMasked: string;
+  kind: WhatsappNumberKind;
+  ownerUserId?: ID;
+  teamLabel?: string;
+  status: IntegrationStatus;
 }
 
 export interface AIAvailability {
@@ -595,6 +665,9 @@ export interface Snapshot {
   todayMetrics: TodayMetrics;
   agents: Agent[];
   integrations: Integration[];
+  whatsappNumbers: WhatsappNumber[];
+  subscription: Subscription;
+  accessProfiles: AccessProfile[];
   aiAvailability: AIAvailability;
   aiBudget: AIBudget;
   approvals: Approval[];
