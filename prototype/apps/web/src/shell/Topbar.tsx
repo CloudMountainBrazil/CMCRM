@@ -26,11 +26,11 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme }: Topbar
         type="button"
         onClick={onOpenSearch}
         aria-label="Buscar ou executar um comando"
-        className="flex h-8 flex-1 items-center justify-center gap-2 rounded-md border border-border bg-neutral-50 px-3 font-sans text-[13px] text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
+        className="flex h-8 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-neutral-50 px-3 font-sans text-[13px] text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
       >
-        <SearchIcon />
-        <span className="hidden flex-1 text-left md:inline">Buscar ou executar um comando…</span>
-        <span className="hidden rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">⌘K</span>
+        <SearchIcon className="flex-shrink-0" />
+        <span className="hidden flex-1 truncate whitespace-nowrap text-left md:inline">Buscar ou executar um comando…</span>
+        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">⌘K</span>
       </button>
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">

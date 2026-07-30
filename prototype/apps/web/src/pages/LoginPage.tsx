@@ -3,8 +3,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Field, Input } from "design-system";
-import { OrgMark } from "../shell/icons";
 import { signIn } from "../shell/auth";
+import logoLockup from "../assets/logo-lockup.png";
+import logoLockupDark from "../assets/logo-lockup-dark.png";
 
 const loginSchema = z.object({
   email: z.string().min(1, "Informe o e-mail.").email("Informe um e-mail válido."),
@@ -36,7 +37,8 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
       <div className="flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
-        <OrgMark />
+        <img src={logoLockup} alt="CloudMountain" className="brand-lockup-light h-auto w-40" />
+        <img src={logoLockupDark} alt="CloudMountain" className="brand-lockup-dark h-auto w-40" />
         <div className="text-center">
           <h1 className="font-sans text-lg font-semibold text-text">CMCRM</h1>
           <p className="mt-1 font-sans text-[13px] text-text-soft">Protótipo navegável — Gate D</p>

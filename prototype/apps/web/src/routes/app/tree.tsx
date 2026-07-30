@@ -1,4 +1,7 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminAgentEditorPage } from "../../pages/admin/AdminAgentEditorPage";
+import { AdminAIAgentsPage } from "../../pages/admin/AdminAIAgentsPage";
+import { AdminAIOverviewPage } from "../../pages/admin/AdminAIOverviewPage";
 import { AdminIntegrationDetailPage } from "../../pages/admin/AdminIntegrationDetailPage";
 import { AdminIntegrationsPage } from "../../pages/admin/AdminIntegrationsPage";
 import { AdminOrganizationPage } from "../../pages/admin/AdminOrganizationPage";
@@ -170,9 +173,16 @@ const appLeafRoutes = APP_ROUTES.filter(
 /*
  * Administração parte 1 (Fase 11, doc 08 decisão 54): as 8 rotas do doc 05
  * §5 sobre Organização/Usuários/Equipes/Pipelines/Integrações saem do
- * `.map()` genérico — mesmo padrão de Empresas/Oportunidades/Reuniões. As
- * 11 rotas restantes de `ADMIN_ROUTES` (IA/Execuções/Privacidade/Auditoria)
- * continuam em `StubPage`, reservadas para as Fases 12/13.
+ * `.map()` genérico — mesmo padrão de Empresas/Oportunidades/Reuniões.
+ * Administração parte 2 (Fase 12): +3 rotas de IA (Visão geral, Agentes,
+ * editor nomeado do agente Comunicação). `/app/admin/ai/agents/
+ * communication/test` segue em `StubPage`: o wireframe faz do "Teste" uma
+ * aba do editor (`AdminAgentEditorPage`), não uma rota própria — a rota
+ * continua no catálogo geral de `ADMIN_ROUTES` sem nenhum link real
+ * apontando para ela, mesmo padrão de `/app/proposals` na Fase 9 (item
+ * 46: "abrir proposta" virou diálogo local, a rota genérica ficou órfã).
+ * As 8 rotas restantes (Execuções/Privacidade/Auditoria/Diagnóstico)
+ * continuam em `StubPage`, reservadas para fase futura.
  */
 const ADMIN_ROUTE_PATHS = new Set([
   "/app/admin/organization",
@@ -183,6 +193,9 @@ const ADMIN_ROUTE_PATHS = new Set([
   "/app/admin/integrations/google",
   "/app/admin/integrations/microsoft",
   "/app/admin/integrations/whatsapp",
+  "/app/admin/ai",
+  "/app/admin/ai/agents",
+  "/app/admin/ai/agents/communication",
 ]);
 
 const adminOrganizationRoute = createRoute({
@@ -233,6 +246,24 @@ const adminIntegrationWhatsappRoute = createRoute({
   component: () => <AdminIntegrationDetailPage provider="whatsapp" />,
 });
 
+const adminAIOverviewRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/ai",
+  component: () => <AdminAIOverviewPage />,
+});
+
+const adminAIAgentsRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/ai/agents",
+  component: () => <AdminAIAgentsPage />,
+});
+
+const adminAgentCommunicationRoute = createRoute({
+  getParentRoute: () => adminGuardRoute,
+  path: "/admin/ai/agents/communication",
+  component: () => <AdminAgentEditorPage />,
+});
+
 const adminLeafRoutes = ADMIN_ROUTES.filter((routeDef) => !ADMIN_ROUTE_PATHS.has(routeDef.path)).map((routeDef) =>
   createRoute({
     getParentRoute: () => adminGuardRoute,
@@ -265,6 +296,9 @@ export const appRouteTree = appRoute.addChildren([
     adminIntegrationGoogleRoute,
     adminIntegrationMicrosoftRoute,
     adminIntegrationWhatsappRoute,
+    adminAIOverviewRoute,
+    adminAIAgentsRoute,
+    adminAgentCommunicationRoute,
     ...adminLeafRoutes,
   ]),
 ]);

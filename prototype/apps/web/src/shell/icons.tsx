@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import logoIcon from "../assets/logo-icon.png";
 
 /**
  * Ícones do App Shell, portados 1:1 dos paths SVG de `design/app-shell-meu-dia-v1.html`
@@ -237,11 +238,11 @@ export function MoreIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function OrgMark(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg width="20" height="16" viewBox="0 0 22 18" aria-hidden="true" {...props}>
-      <polygon points="11,0 22,18 0,18" fill="var(--accent)" />
-      <polygon points="11,0 16.5,9 5.5,9" fill="var(--surface)" opacity="0.35" />
-    </svg>
-  );
+/**
+ * Ícone real da marca CloudMountain (fundo transparente, recortado da fonte
+ * `docs/assets/logo_cloudmountain_notext.png` — Fase 12, correção crítica
+ * de logo). Substitui o antigo placeholder SVG (triângulo genérico).
+ */
+export function OrgMark({ className }: { className?: string }) {
+  return <img src={logoIcon} alt="CloudMountain" className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"} />;
 }

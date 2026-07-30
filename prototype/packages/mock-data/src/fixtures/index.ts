@@ -11,7 +11,7 @@ import { meetings } from "./meetings";
 import { tasks } from "./tasks";
 import { recommendations } from "./recommendations";
 import { todayMetrics } from "./todayMetrics";
-import { agents, integrations, whatsappNumbers, aiBudget } from "./agents";
+import { agents, agentMonthlyCosts, communicationAgentDetail, integrations, whatsappNumbers, aiBudget } from "./agents";
 import { approvals } from "./approvals";
 import { session, syncStatus, aiAvailability } from "./session";
 
@@ -55,6 +55,8 @@ export const baseSnapshot: Snapshot = {
   accessProfiles,
   aiAvailability,
   aiBudget,
+  agentMonthlyCosts,
+  communicationAgentDetail,
   approvals,
   session,
   syncStatus,

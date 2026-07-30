@@ -494,6 +494,88 @@ export interface AIBudget {
   used: number;
   projected: number;
   limitReached: boolean;
+  /**
+   * Dias decorridos/total do período (Fase 12, doc 07 §2.17 — "Gasto até
+   * agora (18 de 31 dias)"). Campos específicos em vez de calcular a partir
+   * da data real do sistema, mesmo raciocínio do item 57 (campo dedicado em
+   * vez de mecanismo novo): datas de cenário e data do sistema não
+   * precisam coincidir.
+   */
+  daysElapsed: number;
+  daysInMonth: number;
+}
+
+/** Custo mensal por agente (Fase 12, IA → Visão geral, doc 07 §2.17). */
+export interface AgentMonthlyCost {
+  agentId: ID;
+  executions: number;
+  costBRL: number;
+}
+
+/** Ferramenta habilitável de um agente, com o rótulo de risco do wireframe (Fase 12, doc 05 §9.7 "alterar tool"). */
+export interface AgentTool {
+  name: string;
+  riskLabel: string;
+  enabled: boolean;
+}
+
+/** Item de base de conhecimento vinculado a um agente (Fase 12, aba "Conhecimento"). */
+export interface AgentKnowledgeItem {
+  name: string;
+  active: boolean;
+}
+
+/** Regra de autonomia de um agente (Fase 12, doc 05 §9.7 "alterar autonomia"). */
+export type AgentAutonomyMode = "aprovacao-previa" | "automatica-reversivel";
+
+export interface AgentAutonomyRule {
+  name: string;
+  mode: AgentAutonomyMode;
+}
+
+export type AgentVersionStatus = "rascunho" | "publicada" | "arquivada";
+
+/** Versão imutável publicada de um agente (Fase 12, doc 05 §9.7 "publicar"/"ver versão"). */
+export interface AgentVersion {
+  version: string;
+  status: AgentVersionStatus;
+  publishedBy?: string;
+  publishedAt?: string;
+}
+
+/** Passo de execução simulada de um dry-run (Fase 12, doc 05 §9.7 "executar dry-run"). */
+export interface AgentTraceStep {
+  label: string;
+  durationLabel: string;
+}
+
+export interface AgentDryRunResult {
+  steps: AgentTraceStep[];
+  draftPreview: string;
+  tokens: number;
+  costBRL: number;
+}
+
+/**
+ * Configuração completa de um agente para o editor (Fase 12, wireframe
+ * `administracao-setup-v1.html` seção `agente-editor`). Escopo pragmático
+ * (doc 08 item 1): modelado só para o agente real pinado no editor
+ * (Comunicação v7, mesmo padrão de rota nomeada da Fase 10/11), não para um
+ * catálogo completo de todos os agentes — os outros 6 aparecem só na lista
+ * (`AdminAIAgentsPage`), sem editor próprio nesta fase.
+ */
+export interface AgentDetail {
+  agentId: ID;
+  role: string;
+  instructions: string;
+  model: string;
+  credential: string;
+  tools: AgentTool[];
+  budgetPerRunBRL: number;
+  maxSteps: number;
+  knowledge: AgentKnowledgeItem[];
+  autonomy: AgentAutonomyRule[];
+  versions: AgentVersion[];
 }
 
 export type ApprovalItemStatus = "pendente" | "aprovado" | "rejeitado";
@@ -670,6 +752,8 @@ export interface Snapshot {
   accessProfiles: AccessProfile[];
   aiAvailability: AIAvailability;
   aiBudget: AIBudget;
+  agentMonthlyCosts: AgentMonthlyCost[];
+  communicationAgentDetail: AgentDetail;
   approvals: Approval[];
   session: Session;
   syncStatus: SyncStatus;

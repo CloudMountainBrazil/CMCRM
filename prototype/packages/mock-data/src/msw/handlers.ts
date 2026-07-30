@@ -63,6 +63,8 @@ export const handlers = [
   http.get("*/api/access-profiles", () => HttpResponse.json(currentSnapshot().accessProfiles)),
   http.get("*/api/ai/availability", () => HttpResponse.json(currentSnapshot().aiAvailability)),
   http.get("*/api/ai/budget", () => HttpResponse.json(currentSnapshot().aiBudget)),
+  http.get("*/api/ai/agent-monthly-costs", () => HttpResponse.json(currentSnapshot().agentMonthlyCosts)),
+  http.get("*/api/ai/agents/communication", () => HttpResponse.json(currentSnapshot().communicationAgentDetail)),
   http.get("*/api/approvals", () => HttpResponse.json(currentSnapshot().approvals)),
   http.get("*/api/sync-status", () => HttpResponse.json(currentSnapshot().syncStatus)),
 ];

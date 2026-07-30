@@ -171,3 +171,21 @@
   --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
   --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
 }
+
+/*
+ * Lockup da marca (ícone + "CLOUD MOUNTAIN", tela de Login) — Fase 12,
+ * correção crítica de logo. O texto do arquivo fonte é azul-marinho fixo,
+ * ilegível sobre o fundo escuro do cartão de login; em vez de recolorir a
+ * marca do zero, geramos uma 2ª versão do recorte com o texto clareado
+ * (`logo-lockup-dark.png`) e alternamos por `data-theme`, mesmo mecanismo
+ * já usado pelos tokens de cor acima.
+ */
+.brand-lockup-dark {
+  display: none;
+}
+:root[data-theme="dark"] .brand-lockup-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-lockup-dark {
+  display: block;
+}

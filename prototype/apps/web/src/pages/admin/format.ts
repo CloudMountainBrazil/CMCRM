@@ -1,5 +1,5 @@
 import type { BadgeVariant } from "design-system";
-import type { Integration, Team, User, UserJobRole } from "mock-data";
+import type { Agent, Integration, Team, User, UserJobRole } from "mock-data";
 
 /** Rótulo de perfil de acesso a partir do `User.jobRole` real (doc 01 §13.2-13.6). */
 const JOB_ROLE_LABEL: Record<UserJobRole, string> = {
@@ -70,4 +70,21 @@ export function formatDateBR(iso: string): string {
 export function formatSyncLabel(lastSyncAt: string | undefined): string {
   if (!lastSyncAt) return "nunca sincronizado";
   return `última sincronização em ${formatDateBR(lastSyncAt)}`;
+}
+
+/**
+ * Moeda com centavos sempre visíveis (Fase 12, IA → Visão geral/editor de
+ * agente) — diferente de `formatCurrencyBRL` (today/format.ts), que
+ * abrevia valores grandes de pipeline em "mil"/"M"; aqui os valores são
+ * pequenos e a precisão em centavos importa (ex. "R$ 0,08" por execução).
+ */
+export function formatCurrencyBRLPrecise(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/** Estado do agente (doc 05 §13: rascunho/publicado/teste). */
+export function agentStatusBadge(agent: Agent): BadgeInfo {
+  if (agent.status === "publicado") return { label: "Publicado", variant: "success" };
+  if (agent.status === "teste") return { label: "Teste", variant: "warning" };
+  return { label: "Rascunho", variant: "inactive" };
 }
