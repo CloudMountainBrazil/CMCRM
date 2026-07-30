@@ -332,6 +332,32 @@ export interface ThreadMessage {
 export type MeetingKind = "externa" | "interna";
 export type MeetingStatus = "agendada" | "em-processamento" | "processada";
 
+/** Participante do briefing pré-reunião (Fase 10, Antes da reunião — doc 05 §9.6/§13). */
+export interface MeetingParticipant {
+  name: string;
+  role?: string;
+  relationship?: string;
+}
+
+/**
+ * Ação proposta pela IA no pacote pós-reunião (Fase 10, Depois da reunião).
+ * `kind: "etapa"` exige aprovação do gestor (fila de Aprovações) em vez de
+ * aplicar direto — mesma fronteira de autorização de `Session.permissions.
+ * canApprove` (cenários 7/8/9).
+ */
+export interface MeetingProposedAction {
+  id: ID;
+  label: string;
+  kind: "tarefa" | "campo" | "risco" | "etapa";
+  assignee?: string;
+  due?: string;
+  diffBefore?: string;
+  diffAfter?: string;
+  evidence?: string;
+  requiresApproval?: boolean;
+  defaultChecked?: boolean;
+}
+
 export interface Meeting {
   id: ID;
   title: string;
@@ -343,8 +369,21 @@ export interface Meeting {
   attendeeNames: string[];
   /** Briefing pré-reunião (IA) já está pronto para consulta — Meu Dia (Fase 6) e Antes/Depois da reunião (Fase 10). */
   briefingReady?: boolean;
+  /** Objetivo editável da reunião (Antes da reunião, doc 05 §9.6 "editar objetivo"). */
+  objective?: string;
+  /** Texto curto do briefing gerado por IA ("◆ Briefing"). */
+  briefingSummary?: string;
+  briefingParticipants?: MeetingParticipant[];
+  pendingItems?: string[];
+  suggestedQuestions?: string[];
   summary?: string;
   actionItems?: string[];
+  /** Pacote de ações propostas pelo processamento pós-reunião (Depois da reunião, estado "pacote pronto"). */
+  proposedActions?: MeetingProposedAction[];
+  /** Rascunho de follow-up (editável antes de aplicar; consultável depois de enviado — doc 05 §9.6 "abrir rascunho"). */
+  followUpDraft?: string;
+  /** Notas manuais preservadas quando a transcrição falha (estado "erro"). */
+  manualNotes?: string;
 }
 
 export type AgentKind = "autonomo" | "assistivo";
@@ -397,11 +436,31 @@ export interface ApprovalItem {
 
 export type ApprovalStatus = "pendente" | "aprovada" | "rejeitada" | "parcial";
 
+/** Fila de Aprovações (Fase 10, doc 05 §9.6/§13) — categorias das abas da fila. */
+export type ApprovalCategory = "comerciais" | "dados" | "comunicacao" | "ia";
+
+export interface ApprovalDiffRow {
+  field: string;
+  before?: string;
+  after: string;
+}
+
 export interface Approval {
   id: ID;
   subject: string;
-  requestedByUserId: ID;
+  /** Origem humana (solicitação de um usuário) — mutuamente exclusivo com `requestedByAgentName` na prática dos dados, mas não no tipo. */
+  requestedByUserId?: ID;
+  /** Origem por agente de IA (ex. "Reuniões", "Comunicação", "Qualidade do CRM"). */
+  requestedByAgentName?: string;
+  createdAt: string;
+  category: ApprovalCategory;
   relatedOpportunityId?: ID;
+  relatedCompanyId?: ID;
+  relatedMeetingId?: ID;
+  evidence?: string;
+  diff?: ApprovalDiffRow[];
+  /** Rótulo do botão primário quando difere de "Aprovar" (ex. "Aprovar e enviar"). */
+  primaryActionLabel?: string;
   status: ApprovalStatus;
   items: ApprovalItem[];
 }

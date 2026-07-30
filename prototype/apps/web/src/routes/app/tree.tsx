@@ -1,7 +1,11 @@
 import { createRoute } from "@tanstack/react-router";
+import { ApprovalsPage } from "../../pages/approvals/ApprovalsPage";
 import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
 import { CompaniesPage } from "../../pages/companies/CompaniesPage";
 import { CompanyDetailPage } from "../../pages/companies/CompanyDetailPage";
+import { MeetingBeforePage } from "../../pages/meetings/MeetingBeforePage";
+import { MeetingProcessPage } from "../../pages/meetings/MeetingProcessPage";
+import { MeetingsPage } from "../../pages/meetings/MeetingsPage";
 import { OpportunitiesPage } from "../../pages/opportunities/OpportunitiesPage";
 import { OpportunityDetailPage } from "../../pages/opportunities/OpportunityDetailPage";
 import { StubPage } from "../../pages/StubPage";
@@ -105,12 +109,51 @@ const opportunityDetailRoute = createRoute({
   component: () => <OpportunityDetailPage />,
 });
 
+/*
+ * Reuniões + Aprovações (Fase 10, doc 08 decisão 50): diferente de Empresas/
+ * Oportunidades (item 36/41 — rota dinâmica `$slug` cobrindo todos os
+ * registros), Reuniões segue o padrão nomeado de Comunicações (Fase 7):
+ * `/app/meetings/atlas` e `/app/meetings/atlas/process` são as únicas rotas
+ * de detalhe exigidas pelo doc 05 §5, pinadas à reunião real da Atlas
+ * Engenharia — o wireframe (`design/reunioes-aprovacoes-v1.html`) desenha
+ * "Antes"/"Depois da reunião" especificamente em torno dela, não como uma
+ * 360 genérica por reunião. As outras 2 reuniões do dataset aparecem só na
+ * lista (`/app/meetings`), com os estados reais nas colunas. `/app/approvals`
+ * sai do `.map()` genérico junto.
+ */
+const MEETING_ROUTE_PATHS = new Set(["/app/meetings", "/app/meetings/atlas", "/app/meetings/atlas/process", "/app/approvals"]);
+
+const meetingsListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/meetings",
+  component: () => <MeetingsPage />,
+});
+
+const meetingBeforeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/meetings/atlas",
+  component: () => <MeetingBeforePage />,
+});
+
+const meetingProcessRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/meetings/atlas/process",
+  component: () => <MeetingProcessPage />,
+});
+
+const approvalsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/approvals",
+  component: () => <ApprovalsPage />,
+});
+
 const appLeafRoutes = APP_ROUTES.filter(
   (routeDef) =>
     routeDef.path !== "/app/today" &&
     !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path) &&
     !COMPANY_ROUTE_PATHS.has(routeDef.path) &&
-    !OPPORTUNITY_ROUTE_PATHS.has(routeDef.path),
+    !OPPORTUNITY_ROUTE_PATHS.has(routeDef.path) &&
+    !MEETING_ROUTE_PATHS.has(routeDef.path),
 ).map((routeDef) =>
   createRoute({
     getParentRoute: () => appRoute,
@@ -137,6 +180,10 @@ export const appRouteTree = appRoute.addChildren([
   companyDetailRoute,
   opportunitiesListRoute,
   opportunityDetailRoute,
+  meetingsListRoute,
+  meetingBeforeRoute,
+  meetingProcessRoute,
+  approvalsRoute,
   ...appLeafRoutes,
   adminGuardRoute.addChildren(adminLeafRoutes),
 ]);

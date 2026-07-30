@@ -18,6 +18,63 @@ export const meetings: Meeting[] = [
     status: "agendada",
     attendeeNames: ["Álvaro Sakae", "Carlos Mendes", "Roberto Nunes"],
     briefingReady: true,
+    // Antes da reunião (Fase 10, doc 05 §9.6 "editar objetivo"/estado "pronto").
+    objective: "Validar revisão da proposta e confirmar cronograma.",
+    briefingSummary: "Situação: proposta v3 em análise, cliente pediu ajuste de cronograma em +15 dias.",
+    briefingParticipants: [
+      { name: "Carlos Mendes", role: "Decisor técnico", relationship: "favorável" },
+      { name: "Ana Lima", role: "Compras", relationship: "pouco relacionamento" },
+    ],
+    pendingItems: ["Confirmar prazo de integração", "Entender aprovação de compras"],
+    suggestedQuestions: ["Qual é o cronograma interno de aprovação?", "Quem precisa validar a condição comercial?"],
+    // Depois da reunião (Fase 10) — pacote de ações propostas pelo processamento por IA.
+    // O item "etapa" (kind: "etapa") sempre exige aprovação do gestor ao aplicar
+    // (item 50 do doc 08) — é o que sustenta o estado obrigatório "aprovado
+    // parcialmente" a partir de uma interação real de "aplicar selecionadas",
+    // não de um mecanismo local inventado.
+    proposedActions: [
+      {
+        id: "meeting-atlas-action-tarefa-cronograma",
+        label: "Criar tarefa: enviar cronograma",
+        kind: "tarefa",
+        assignee: "Álvaro",
+        due: "30/jul",
+        defaultChecked: true,
+      },
+      {
+        id: "meeting-atlas-action-tarefa-compras",
+        label: "Criar tarefa: envolver compras",
+        kind: "tarefa",
+        assignee: "Álvaro",
+        due: "31/jul",
+        defaultChecked: true,
+      },
+      {
+        id: "meeting-atlas-action-fechamento",
+        label: "Atualizar fechamento",
+        kind: "campo",
+        diffBefore: "30/08/2026",
+        diffAfter: "15/09/2026",
+        evidence: '"Precisaremos de +15 dias para fechar por causa da aprovação de compras" — Carlos Mendes, na reunião.',
+        defaultChecked: true,
+      },
+      {
+        id: "meeting-atlas-action-etapa",
+        label: "Alterar etapa: Negociação → Aprovação",
+        kind: "etapa",
+        evidence: '"Vamos levar para o comitê de compras antes de assinar" — Carlos Mendes, na reunião.',
+        requiresApproval: true,
+        defaultChecked: true,
+      },
+      {
+        id: "meeting-atlas-action-risco",
+        label: "Registrar risco: aprovação de compras",
+        kind: "risco",
+        defaultChecked: true,
+      },
+    ],
+    followUpDraft:
+      "Carlos, confirmamos o novo cronograma com +15 dias. Seguem os próximos passos combinados.",
   },
   {
     id: "meeting-porto-sul-visita-tecnica",
@@ -30,6 +87,10 @@ export const meetings: Meeting[] = [
     attendeeNames: ["Marina Costa"],
     summary: "Visita técnica concluída; cliente confirmou intenção de fechamento ainda em julho.",
     actionItems: ["Enviar contrato final", "Agendar kickoff de implantação"],
+    // Follow-up já enviado (lista de Reuniões mostra "Enviado") — doc 05 §9.6
+    // "abrir rascunho" consulta este texto real em modo somente leitura.
+    followUpDraft:
+      "Marina, confirmamos o cronograma de fechamento discutido na visita. Contrato final e agenda de kickoff seguem em anexo.",
   },
   {
     id: "meeting-forecast-interno",
