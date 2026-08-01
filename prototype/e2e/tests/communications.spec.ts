@@ -245,6 +245,31 @@ test.describe("Fase 7 — Roteiro C (novo lead WhatsApp, doc 05 §10)", () => {
     await page.getByRole("button", { name: "Abrir oportunidade" }).click();
     await expect(page).toHaveURL(/\/app\/opportunities/);
   });
+
+  test("Roteiro C só com teclado (doc 05 §15 item 17): assumir a conversa sem mouse", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill("alvaro.sakae@cloudmountain.com.br");
+    await page.getByLabel("Senha").fill("senha-de-teste");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/app\/today$/);
+
+    await page.goto("/app/communications/whatsapp-new-lead?scenario=dados-ambiguos");
+    await hideDevOverlay(page);
+    await expect(page.getByText("Agente atendendo")).toBeVisible();
+
+    // 4. assumir — botão real, focado e ativado com Enter; diálogo com foco (doc 05 §12) confirmado pelo botão dentro dele ficar acessível sem mouse.
+    const assumeButton = page.getByRole("button", { name: "Associar antes de responder" });
+    await assumeButton.focus();
+    await expect(assumeButton).toBeFocused();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const confirmButton = dialog.getByRole("button", { name: "Associar", exact: true });
+    await confirmButton.focus();
+    await expect(confirmButton).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("Associação atualizada.", { exact: true }).first()).toBeVisible();
+  });
 });
 
 test.describe("Fase 7 — responsividade (doc 05 §11, 4 resoluções prioritárias)", () => {

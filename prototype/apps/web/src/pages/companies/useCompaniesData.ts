@@ -13,6 +13,7 @@ import {
   type Proposal,
   type Session,
   type Task,
+  type Team,
   type User,
 } from "mock-data";
 
@@ -28,6 +29,7 @@ export interface CompaniesData {
   users: User[];
   products: Product[];
   proposals: Proposal[];
+  teams: Team[];
   currentUserId: string | undefined;
   /** true enquanto os dados carregados não correspondem ao cenário ativo — mesmo padrão de `useTodayData`/`useCommunicationsData`. */
   loading: boolean;
@@ -50,6 +52,7 @@ const EMPTY: FetchedData = {
   users: [],
   products: [],
   proposals: [],
+  teams: [],
   currentUserId: undefined,
 };
 
@@ -62,7 +65,9 @@ function useActiveScenarioId() {
  * cenário. Estendido na Fase 13 (doc 08 item 68) com `leads`/`products`/
  * `proposals` para servir também Tarefas, Grupos econômicos, Pessoas,
  * Leads, Produtos, Propostas e Relatórios — mesmo padrão de extensão (não
- * criar um hook irmão) já usado em `useAdminData` na Fase 12.
+ * criar um hook irmão) já usado em `useAdminData` na Fase 12. Estendido de
+ * novo na Fase 14 (doc 08 item 74) com `teams`, para o filtro de equipe do
+ * Roteiro D em Relatórios (mesmo dado já usado em `useOpportunitiesData`).
  */
 export function useCompaniesData(): CompaniesData {
   const activeScenarioId = useActiveScenarioId();
@@ -82,8 +87,9 @@ export function useCompaniesData(): CompaniesData {
       fetch("/api/users").then((response) => response.json() as Promise<User[]>),
       fetch("/api/products").then((response) => response.json() as Promise<Product[]>),
       fetch("/api/proposals").then((response) => response.json() as Promise<Proposal[]>),
+      fetch("/api/teams").then((response) => response.json() as Promise<Team[]>),
       fetch("/api/users/me").then((response) => response.json() as Promise<{ session: Session }>),
-    ]).then(([companies, economicGroups, people, leads, opportunities, tasks, communications, meetings, users, products, proposals, me]) => {
+    ]).then(([companies, economicGroups, people, leads, opportunities, tasks, communications, meetings, users, products, proposals, teams, me]) => {
       if (cancelled) return;
       setData({
         scenarioId: activeScenarioId,
@@ -98,6 +104,7 @@ export function useCompaniesData(): CompaniesData {
         users,
         products,
         proposals,
+        teams,
         currentUserId: me.session.currentUserId,
       });
     });
@@ -118,6 +125,7 @@ export function useCompaniesData(): CompaniesData {
     users: data.users,
     products: data.products,
     proposals: data.proposals,
+    teams: data.teams,
     currentUserId: data.currentUserId,
     loading: data.scenarioId !== activeScenarioId,
   };

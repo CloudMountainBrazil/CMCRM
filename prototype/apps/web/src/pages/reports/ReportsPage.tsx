@@ -1,10 +1,13 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, DataTable, EmptyState, SkeletonStack, StatTile, Tabs } from "design-system";
-import type { Company, Opportunity, Person } from "mock-data";
+import { Badge, type BadgeVariant, Button, DataTable, EmptyState, Select, SkeletonStack, StatTile, Tabs } from "design-system";
+import type { Company, Opportunity, Person, Task } from "mock-data";
+import { useToast } from "../../shell/ToastContext";
 import { companyRoute, formatCurrencyBRL, opportunityRoute } from "../today/format";
 import { useCompaniesData } from "../companies/useCompaniesData";
+
+const ALL_TEAMS_FILTER = "todas";
 
 type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
@@ -54,11 +57,19 @@ function riskReasons(opportunity: Opportunity): string[] {
  * "Inteligência": "Pipeline em risco" e "Qualidade dos dados") — decisão 17
  * do doc 08 já previa tratá-los como sub-views desta página quando a Fase
  * 13 a implementasse de fato. As 3 abas usam só dado real, calculado ao
- * vivo (mesma disciplina do item 63): nenhum KPI é hardcoded.
+ * vivo (mesma disciplina do item 63): nenhum KPI é hardcoded. Fase 14 (doc
+ * 08 item 74) completou o Roteiro D (doc 05 §10) na aba "Pipeline em
+ * risco": filtro de equipe (`teams`, estendido em `useCompaniesData`) e
+ * ação "Criar ação ao vendedor" por linha, mesmo padrão de tarefa local já
+ * usado em `CompaniesPage.handleCreateTask`/`TasksPage` (botão de ação
+ * compacto em célula de tabela).
  */
 export function ReportsPage() {
   const data = useCompaniesData();
   const navigate = useNavigate();
+  const { showToast } = useToast();
+  const [teamFilter, setTeamFilter] = useState(ALL_TEAMS_FILTER);
+  const [extraTasks, setExtraTasks] = useState<Task[]>([]);
 
   if (data.loading) {
     return (
@@ -73,6 +84,26 @@ export function ReportsPage() {
   const wonValue = data.opportunities.filter((opportunity) => opportunity.stageId === "ganhas").reduce((total, opportunity) => total + opportunity.value, 0);
   const overdueTasks = data.tasks.filter((task) => task.status !== "concluida" && task.status !== "cancelada" && new Date(task.dueAt) < REFERENCE_NOW);
   const riskyOpportunities = openOpportunities.filter((opportunity) => opportunityRiskLevel(opportunity) !== "baixo");
+  const teamOptions = data.teams.filter((team) => riskyOpportunities.some((opportunity) => opportunity.teamId === team.id));
+  const riskyOpportunitiesFiltered = riskyOpportunities.filter((opportunity) => teamFilter === ALL_TEAMS_FILTER || opportunity.teamId === teamFilter);
+
+  function handleCreateTaskForOwner(opportunity: Opportunity) {
+    const owner = data.users.find((user) => user.id === opportunity.ownerUserId);
+    const newTask: Task = {
+      id: `task-local-${opportunity.id}-${extraTasks.length}`,
+      title: `Tarefa — ${opportunity.name}`,
+      assigneeUserId: opportunity.ownerUserId,
+      priority: "media",
+      dueAt: REFERENCE_NOW.toISOString(),
+      status: "aberta",
+      relatedCompanyId: opportunity.companyId,
+      relatedOpportunityId: opportunity.id,
+      origin: "manual",
+      createdByUserId: data.currentUserId ?? "user-alvaro",
+    };
+    setExtraTasks((current) => [...current, newTask]);
+    showToast(`Tarefa criada para ${owner?.name ?? "o vendedor"} sobre ${opportunity.name}.`);
+  }
 
   const companiesWithoutGroup = data.companies.filter((company) => !company.economicGroupId);
   const opportunitiesWithoutStakeholders = openOpportunities.filter((opportunity) => opportunity.stakeholders.length === 0);
@@ -112,6 +143,11 @@ export function ReportsPage() {
     },
     { id: "valor", header: "Valor", accessorFn: (opportunity) => opportunity.value, meta: { align: "right" }, cell: ({ getValue }) => formatCurrencyBRL(getValue<number>()) },
     {
+      id: "vendedor",
+      header: "Vendedor",
+      accessorFn: (opportunity) => data.users.find((user) => user.id === opportunity.ownerUserId)?.name ?? "—",
+    },
+    {
       id: "risco",
       header: "Risco",
       accessorFn: (opportunity) => opportunityRiskLevel(opportunity),
@@ -126,13 +162,36 @@ export function ReportsPage() {
       accessorFn: (opportunity) => riskReasons(opportunity).join(", "),
       cell: ({ getValue }) => <span className="text-text-muted">{getValue<string>()}</span>,
     },
+    {
+      id: "acoes",
+      header: "",
+      accessorFn: () => "",
+      cell: ({ row }) => (
+        <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => handleCreateTaskForOwner(row.original)}>
+          Criar ação ao vendedor
+        </Button>
+      ),
+    },
   ];
 
   const riskTab =
     riskyOpportunities.length === 0 ? (
       <EmptyState title="Nenhuma oportunidade em risco" description="Todas as oportunidades abertas têm próxima ação e stakeholders mapeados." />
     ) : (
-      <DataTable columns={riskColumns} data={riskyOpportunities} getRowId={(opportunity) => opportunity.id} caption="Pipeline em risco" />
+      <div className="flex flex-col gap-3">
+        <Select
+          aria-label="Filtrar por equipe"
+          value={teamFilter}
+          onValueChange={setTeamFilter}
+          options={[{ value: ALL_TEAMS_FILTER, label: "Equipe: todas" }, ...teamOptions.map((team) => ({ value: team.id, label: team.name }))]}
+          className="w-48"
+        />
+        {riskyOpportunitiesFiltered.length === 0 ? (
+          <EmptyState title="Nenhuma oportunidade em risco nesta equipe" description="Ajuste o filtro de equipe para ver outras oportunidades." />
+        ) : (
+          <DataTable columns={riskColumns} data={riskyOpportunitiesFiltered} getRowId={(opportunity) => opportunity.id} caption="Pipeline em risco" />
+        )}
+      </div>
     );
 
   const qualityTab = (

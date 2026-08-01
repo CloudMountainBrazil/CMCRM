@@ -117,6 +117,30 @@ test.describe("Fase 10 — Reuniões (6 estados obrigatórios, doc 05 §13)", ()
     // 7. abrir follow-up (toast de confirmação, já coberto pelo botão "Aplicar e abrir e-mail" nos demais casos)
   });
 
+  test("Roteiro B só com teclado (doc 05 §15 item 17): abrir reunião e iniciar pós-reunião sem mouse", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel("E-mail").fill("alvaro.sakae@cloudmountain.com.br");
+    await page.getByLabel("Senha").fill("senha-de-teste");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/app\/today$/);
+
+    // 1. abrir reunião — linha da tabela é focável (tabIndex, onRowClick) e ativa com Enter.
+    await page.goto("/app/meetings");
+    const meetingRow = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "Revisão de proposta" }) });
+    await meetingRow.focus();
+    await expect(meetingRow).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/app\/meetings\/atlas$/);
+
+    // 3. abrir pós-reunião — botão real, sem mouse.
+    const processButton = page.getByRole("button", { name: "Processar reunião" });
+    await processButton.focus();
+    await expect(processButton).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/app\/meetings\/atlas\/process$/);
+    await expect(page.getByText("Processamento concluído")).toBeVisible({ timeout: 3000 });
+  });
+
   test("sem estouro horizontal em 1366px e 390px", async ({ page }) => {
     await login(page);
     const paths = ["/app/meetings", "/app/meetings/atlas", "/app/meetings/atlas/process", "/app/approvals"];
