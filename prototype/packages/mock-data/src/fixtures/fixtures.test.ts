@@ -134,6 +134,23 @@ describe("baseSnapshot — fidelidade ao doc 05 §6", () => {
     }
     expect(hasUniqueValues(collectIds(baseSnapshot.threadMessages))).toBe(true);
   });
+
+  it("Fase 13: produtos com ids/códigos únicos; a única proposta real referencia oportunidade, produto e responsável existentes", () => {
+    expect(hasUniqueValues(collectIds(baseSnapshot.products))).toBe(true);
+    expect(hasUniqueValues(baseSnapshot.products.map((product) => product.code))).toBe(true);
+
+    expect(baseSnapshot.proposals).toHaveLength(1);
+    const productIds = new Set(collectIds(baseSnapshot.products));
+    const opportunityIds = new Set(collectIds(baseSnapshot.opportunities));
+    const userIds = new Set(collectIds(baseSnapshot.users));
+    for (const proposal of baseSnapshot.proposals) {
+      expect(opportunityIds.has(proposal.opportunityId), proposal.id).toBe(true);
+      expect(userIds.has(proposal.responsibleUserId), proposal.id).toBe(true);
+      for (const item of proposal.items) {
+        if (item.productId) expect(productIds.has(item.productId), `${proposal.id} → ${item.productId}`).toBe(true);
+      }
+    }
+  });
 });
 
 describe("cloneBaseSnapshot", () => {

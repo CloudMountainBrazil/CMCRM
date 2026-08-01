@@ -50,6 +50,37 @@ export function meetingRoute(meetingId: string): string {
   return MEETING_ROUTES[meetingId] ?? "/app/meetings";
 }
 
+/*
+ * Grupos econômicos, Pessoas e Leads (Fase 13, doc 08 item 68): mesmo
+ * padrão nomeado de Reuniões (item 50) — o dataset real tem só 1 grupo
+ * econômico, 4 pessoas e 2 leads, então uma única rota de detalhe por tipo
+ * (a exigida pelo doc 05 §5) basta; os demais registros aparecem só na
+ * lista, sem rota-stub própria.
+ */
+const GROUP_ROUTES: Record<string, string> = {
+  "eg-atlas-holding": "/app/groups/atlas-holding",
+};
+
+export function groupRoute(groupId: string): string {
+  return GROUP_ROUTES[groupId] ?? "/app/groups";
+}
+
+const PERSON_ROUTES: Record<string, string> = {
+  "person-carlos-mendes": "/app/people/carlos-mendes",
+};
+
+export function personRoute(personId: string): string {
+  return PERSON_ROUTES[personId] ?? "/app/people";
+}
+
+const LEAD_ROUTES: Record<string, string> = {
+  "lead-whatsapp-desconhecido": "/app/leads/lead-whatsapp",
+};
+
+export function leadRoute(leadId: string): string {
+  return LEAD_ROUTES[leadId] ?? "/app/leads";
+}
+
 /**
  * Slugs da Oportunidade 360 (Fase 9, mesmo padrão de `COMPANY_SLUGS` acima,
  * decisão 36 do doc 08): uma única rota dinâmica

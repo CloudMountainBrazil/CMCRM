@@ -644,6 +644,58 @@ export interface Task {
   createdByUserId: ID;
 }
 
+// ---------------------------------------------------------------------------
+// Produto/Serviço (doc 01 §7.12) e Proposta (doc 01 §7.14) — Fase 13. Escopo
+// pragmático (doc 08 item 1): campos suficientes para a lista de Produtos e
+// a lista/visualização de Propostas, não um catálogo completo nem um CPQ
+// (o doc 01 já descarta CPQ completo explicitamente).
+// ---------------------------------------------------------------------------
+
+export type ProductStatus = "ativo" | "descontinuado";
+
+export interface Product {
+  id: ID;
+  code: string;
+  name: string;
+  description?: string;
+  category: string;
+  manufacturer?: string;
+  unit: string;
+  referencePrice: number;
+  currency: string;
+  status: ProductStatus;
+  tags?: string[];
+}
+
+export type ProposalStatus = "rascunho" | "em-aprovacao" | "aprovada" | "enviada" | "revisada" | "aceita" | "rejeitada" | "expirada";
+
+export interface ProposalItem {
+  productId?: ID;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  discountPct?: number;
+  value: number;
+}
+
+export interface Proposal {
+  id: ID;
+  opportunityId: ID;
+  version: number;
+  status: ProposalStatus;
+  value: number;
+  currency: string;
+  validUntil?: string;
+  items: ProposalItem[];
+  conditions?: string;
+  documentName?: string;
+  responsibleUserId: ID;
+  approverUserIds?: ID[];
+  sentAt?: string;
+  respondedAt?: string;
+  history: { at: string; label: string }[];
+}
+
 export type RecommendationPriority = "alta" | "media" | "baixa";
 export type RecommendationActionKind = "responder" | "criar-tarefa" | "revisar";
 export type RecommendationStatus = "pendente" | "adiada" | "ignorada" | "executada";
@@ -757,4 +809,6 @@ export interface Snapshot {
   approvals: Approval[];
   session: Session;
   syncStatus: SyncStatus;
+  products: Product[];
+  proposals: Proposal[];
 }

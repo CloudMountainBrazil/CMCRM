@@ -14,6 +14,8 @@ import { todayMetrics } from "./todayMetrics";
 import { agents, agentMonthlyCosts, communicationAgentDetail, integrations, whatsappNumbers, aiBudget } from "./agents";
 import { approvals } from "./approvals";
 import { session, syncStatus, aiAvailability } from "./session";
+import { products } from "./products";
+import { proposals } from "./proposals";
 
 export * from "./organization";
 export * from "./companies";
@@ -30,6 +32,8 @@ export * from "./todayMetrics";
 export * from "./agents";
 export * from "./approvals";
 export * from "./session";
+export * from "./products";
+export * from "./proposals";
 
 /** Snapshot base do cenário "operação saudável" — ponto de partida de todos os cenários. */
 export const baseSnapshot: Snapshot = {
@@ -60,6 +64,8 @@ export const baseSnapshot: Snapshot = {
   approvals,
   session,
   syncStatus,
+  products,
+  proposals,
 };
 
 /** Cópia estrutural profunda do snapshot base — cada cenário parte de uma cópia própria, nunca mutando o original. */

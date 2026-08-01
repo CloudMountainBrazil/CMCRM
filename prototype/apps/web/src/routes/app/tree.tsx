@@ -11,12 +11,22 @@ import { ApprovalsPage } from "../../pages/approvals/ApprovalsPage";
 import { CommunicationsPage } from "../../pages/communications/CommunicationsPage";
 import { CompaniesPage } from "../../pages/companies/CompaniesPage";
 import { CompanyDetailPage } from "../../pages/companies/CompanyDetailPage";
+import { GroupDetailPage } from "../../pages/groups/GroupDetailPage";
+import { GroupsPage } from "../../pages/groups/GroupsPage";
+import { LeadDetailPage } from "../../pages/leads/LeadDetailPage";
+import { LeadsPage } from "../../pages/leads/LeadsPage";
 import { MeetingBeforePage } from "../../pages/meetings/MeetingBeforePage";
 import { MeetingProcessPage } from "../../pages/meetings/MeetingProcessPage";
 import { MeetingsPage } from "../../pages/meetings/MeetingsPage";
 import { OpportunitiesPage } from "../../pages/opportunities/OpportunitiesPage";
 import { OpportunityDetailPage } from "../../pages/opportunities/OpportunityDetailPage";
+import { PeoplePage } from "../../pages/people/PeoplePage";
+import { PersonDetailPage } from "../../pages/people/PersonDetailPage";
+import { ProductsPage } from "../../pages/products/ProductsPage";
+import { ProposalsPage } from "../../pages/proposals/ProposalsPage";
+import { ReportsPage } from "../../pages/reports/ReportsPage";
 import { StubPage } from "../../pages/StubPage";
+import { TasksPage } from "../../pages/tasks/TasksPage";
 import { TodayPage } from "../../pages/today/TodayPage";
 import { ADMIN_ROUTES, APP_ROUTES } from "../config";
 import { adminGuardRoute, appIndexRoute, appRoute } from "./shell";
@@ -155,13 +165,97 @@ const approvalsRoute = createRoute({
   component: () => <ApprovalsPage />,
 });
 
+/*
+ * Rotas remanescentes sem wireframe dedicado (Fase 13, doc 08 item 68):
+ * Tarefas, Grupos econômicos, Pessoas, Leads, Produtos, Propostas e
+ * Relatórios saem do `.map()` genérico — mesmo padrão de Empresas/
+ * Oportunidades/Reuniões. Grupos/Pessoas/Leads seguem o padrão nomeado de
+ * Reuniões (item 50): só o registro real exigido pelo doc 05 §5 tem rota
+ * de detalhe própria; Produtos/Propostas/Relatórios não têm sub-rota de
+ * detalhe no doc 05 §5, então ficam só como rota única.
+ */
+const TASK_ROUTE_PATHS = new Set(["/app/tasks"]);
+const GROUP_ROUTE_PATHS = new Set(["/app/groups", "/app/groups/atlas-holding"]);
+const PEOPLE_ROUTE_PATHS = new Set(["/app/people", "/app/people/carlos-mendes"]);
+const LEADS_ROUTE_PATHS = new Set(["/app/leads", "/app/leads/lead-whatsapp"]);
+const PRODUCTS_ROUTE_PATHS = new Set(["/app/products"]);
+const PROPOSALS_ROUTE_PATHS = new Set(["/app/proposals"]);
+const REPORTS_ROUTE_PATHS = new Set(["/app/reports"]);
+
+const tasksRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/tasks",
+  component: () => <TasksPage />,
+});
+
+const groupsListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/groups",
+  component: () => <GroupsPage />,
+});
+
+const groupDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/groups/atlas-holding",
+  component: () => <GroupDetailPage />,
+});
+
+const peopleListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/people",
+  component: () => <PeoplePage />,
+});
+
+const personDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/people/carlos-mendes",
+  component: () => <PersonDetailPage />,
+});
+
+const leadsListRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads",
+  component: () => <LeadsPage />,
+});
+
+const leadDetailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/leads/lead-whatsapp",
+  component: () => <LeadDetailPage />,
+});
+
+const productsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/products",
+  component: () => <ProductsPage />,
+});
+
+const proposalsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/proposals",
+  component: () => <ProposalsPage />,
+});
+
+const reportsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/reports",
+  component: () => <ReportsPage />,
+});
+
 const appLeafRoutes = APP_ROUTES.filter(
   (routeDef) =>
     routeDef.path !== "/app/today" &&
     !COMMUNICATIONS_ROUTE_PATHS.has(routeDef.path) &&
     !COMPANY_ROUTE_PATHS.has(routeDef.path) &&
     !OPPORTUNITY_ROUTE_PATHS.has(routeDef.path) &&
-    !MEETING_ROUTE_PATHS.has(routeDef.path),
+    !MEETING_ROUTE_PATHS.has(routeDef.path) &&
+    !TASK_ROUTE_PATHS.has(routeDef.path) &&
+    !GROUP_ROUTE_PATHS.has(routeDef.path) &&
+    !PEOPLE_ROUTE_PATHS.has(routeDef.path) &&
+    !LEADS_ROUTE_PATHS.has(routeDef.path) &&
+    !PRODUCTS_ROUTE_PATHS.has(routeDef.path) &&
+    !PROPOSALS_ROUTE_PATHS.has(routeDef.path) &&
+    !REPORTS_ROUTE_PATHS.has(routeDef.path),
 ).map((routeDef) =>
   createRoute({
     getParentRoute: () => appRoute,
@@ -286,6 +380,16 @@ export const appRouteTree = appRoute.addChildren([
   meetingBeforeRoute,
   meetingProcessRoute,
   approvalsRoute,
+  tasksRoute,
+  groupsListRoute,
+  groupDetailRoute,
+  peopleListRoute,
+  personDetailRoute,
+  leadsListRoute,
+  leadDetailRoute,
+  productsRoute,
+  proposalsRoute,
+  reportsRoute,
   ...appLeafRoutes,
   adminGuardRoute.addChildren([
     adminOrganizationRoute,
