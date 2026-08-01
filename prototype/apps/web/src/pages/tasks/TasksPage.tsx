@@ -182,7 +182,7 @@ export function TasksPage() {
       accessorFn: () => "",
       cell: ({ row }) =>
         row.original.status !== "concluida" && row.original.status !== "cancelada" ? (
-          <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => completeTask(row.original.task.id)}>
+          <Button variant="ghost" className="h-7 px-2.5 text-xs" onClick={() => completeTask(row.original.task.id)}>
             Concluir
           </Button>
         ) : null,
@@ -190,7 +190,7 @@ export function TasksPage() {
   ];
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Tarefas</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">

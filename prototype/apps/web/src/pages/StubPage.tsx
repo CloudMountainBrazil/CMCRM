@@ -12,7 +12,7 @@ export interface StubPageProps {
  */
 export function StubPage({ title, description }: StubPageProps) {
   return (
-    <div className="mx-auto max-w-[1100px] px-6 py-8">
+    <div className="px-6 py-8">
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-text">{title}</h1>
       </div>

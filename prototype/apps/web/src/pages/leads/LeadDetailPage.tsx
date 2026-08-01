@@ -36,7 +36,7 @@ export function LeadDetailPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto flex max-w-[800px] flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -44,7 +44,7 @@ export function LeadDetailPage() {
 
   if (!lead) {
     return (
-      <div className="mx-auto flex max-w-[800px] flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-6 py-8">
         <EmptyState
           title="Lead não encontrado"
           description="Este lead não existe no cenário de dados atual."
@@ -59,7 +59,7 @@ export function LeadDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[800px] flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-6 py-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs text-text-muted">

@@ -73,7 +73,7 @@ export function MeetingProcessPage() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  if (data.loading || !meeting) return <div className="mx-auto max-w-[900px] px-6 py-8" />;
+  if (data.loading || !meeting) return <div className="px-6 py-8" />;
 
   const actions = meeting.proposedActions ?? [];
 
@@ -97,7 +97,7 @@ export function MeetingProcessPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
         <h1 className="font-sans text-[15px] font-semibold text-text">Processar reunião com Atlas</h1>
         {phase === "pacote-pronto" ? (

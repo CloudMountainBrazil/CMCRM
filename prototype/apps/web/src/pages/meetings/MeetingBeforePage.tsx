@@ -48,7 +48,7 @@ export function MeetingBeforePage() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
 
-  if (data.loading || !meeting) return <div className="mx-auto max-w-[900px] px-6 py-8" />;
+  if (data.loading || !meeting) return <div className="px-6 py-8" />;
 
   const pending = readBriefingPendingFlag();
   const evidenceText = meeting.proposedActions?.find((action) => action.id === "meeting-atlas-action-fechamento")?.evidence;
@@ -58,7 +58,7 @@ export function MeetingBeforePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
         <div>
           <h1 className="font-sans text-[15px] font-semibold text-text">Reunião com Atlas · {formatMeetingTime(meeting.scheduledAt)}</h1>

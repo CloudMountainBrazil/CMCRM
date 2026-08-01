@@ -27,7 +27,7 @@ export function PersonDetailPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto flex max-w-[900px] flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -35,7 +35,7 @@ export function PersonDetailPage() {
 
   if (!person) {
     return (
-      <div className="mx-auto flex max-w-[900px] flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-6 py-8">
         <EmptyState
           title="Pessoa não encontrada"
           description="Este contato não existe no cenário de dados atual."
@@ -56,7 +56,7 @@ export function PersonDetailPage() {
     .filter((entry): entry is { opportunity: (typeof data.opportunities)[number]; stakeholder: NonNullable<(typeof entry)["stakeholder"]> } => Boolean(entry.stakeholder));
 
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-6 py-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs text-text-muted">

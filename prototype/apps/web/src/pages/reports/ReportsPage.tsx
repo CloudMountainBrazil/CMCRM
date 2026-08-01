@@ -73,7 +73,7 @@ export function ReportsPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -251,7 +251,7 @@ export function ReportsPage() {
   );
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Relatórios</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">Visão consolidada de pipeline e qualidade de dados, calculada a partir dos registros reais.</p>

@@ -21,7 +21,7 @@ export function GroupDetailPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto flex max-w-[1000px] flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -29,7 +29,7 @@ export function GroupDetailPage() {
 
   if (!group) {
     return (
-      <div className="mx-auto flex max-w-[1000px] flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-6 py-8">
         <EmptyState
           title="Grupo não encontrado"
           description="Este grupo não existe no cenário de dados atual."
@@ -47,7 +47,7 @@ export function GroupDetailPage() {
   const ownerName = data.users.find((user) => user.id === group.ownerUserId)?.name ?? "—";
 
   return (
-    <div className="mx-auto flex max-w-[1000px] flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-6 py-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs text-text-muted">

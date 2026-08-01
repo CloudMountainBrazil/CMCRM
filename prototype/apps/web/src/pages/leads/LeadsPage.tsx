@@ -94,7 +94,7 @@ export function LeadsPage() {
   ];
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Leads</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">

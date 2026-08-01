@@ -101,7 +101,7 @@ export function MeetingsPage() {
   const draftMeeting = data.meetings.find((meeting) => meeting.id === draftOpenMeetingId) ?? null;
 
   return (
-    <div className="mx-auto max-w-[1100px] px-6 py-8">
+    <div className="px-6 py-8">
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Reuniões</h1>
         <Button variant="primary" onClick={() => showToast("Criação manual de reunião fora do escopo do protótipo.")}>

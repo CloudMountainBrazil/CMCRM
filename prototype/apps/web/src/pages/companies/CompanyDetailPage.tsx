@@ -70,7 +70,7 @@ export function CompanyDetailPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3" aria-live="polite" aria-busy="true">
+      <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -78,7 +78,7 @@ export function CompanyDetailPage() {
 
   if (!company) {
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-6 py-8">
         <EmptyState
           title="Empresa não encontrada"
           description="Esta empresa não existe no cenário de dados atual."
@@ -139,7 +139,7 @@ export function CompanyDetailPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

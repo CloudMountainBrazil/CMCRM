@@ -35,7 +35,7 @@ export function ApprovalsPage() {
 
   if (data.loading) {
     return (
-      <div className="mx-auto max-w-[900px] px-6 py-8">
+      <div className="px-6 py-8">
         <SkeletonStack />
       </div>
     );
@@ -63,7 +63,7 @@ export function ApprovalsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[900px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Aprovações</h1>
         <span className="font-sans text-xs text-text-muted">{pendingCount} pendentes</span>

@@ -72,7 +72,7 @@ export function ProductsPage() {
   ];
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Produtos</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">
