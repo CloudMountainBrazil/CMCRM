@@ -1,0 +1,228 @@
+<title>CMCRM — Gate E · Painel de Spikes</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --radius: 8px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  code, pre { font-family: var(--font-mono); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+
+  main { max-width: 880px; margin: 0 auto; padding: 32px 20px 80px; display: flex; flex-direction: column; gap: 28px; }
+
+  .hero { display: flex; flex-direction: column; gap: 8px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .hero h1 { font-size: 24px; font-weight: 700; }
+  .hero p { font-size: 13.5px; color: var(--text-soft); max-width: 68ch; }
+
+  .progress-row { display: flex; align-items: center; gap: 12px; }
+  .progress-track { flex: 1; height: 8px; border-radius: 999px; background: var(--neutral-200); overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+  .progress-label { font-size: 12.5px; font-weight: 600; color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  .track-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .track-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-soft); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px 5px 10px; }
+  .track-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); flex-shrink: 0; }
+  .track-chip code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+  .next-card { border: 1px solid var(--mist-strong); background: var(--mist); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .next-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .next-card-head h2 { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .next-card p.desc { font-size: 13px; color: var(--text-soft); }
+  .prompt-box { position: relative; }
+  .prompt-box pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 340px; overflow-y: auto; }
+  .copy-btn { position: sticky; float: right; top: 8px; margin: 8px 8px 0 0; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .copy-btn:hover { background: var(--neutral-100); }
+  .copy-btn[data-copied="true"] { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+
+  .group-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 4px 0 -4px 4px; }
+
+  .phase-list { display: flex; flex-direction: column; gap: 8px; }
+  .phase-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px; box-shadow: var(--shadow-card); }
+  .phase-num { width: 26px; height: 26px; border-radius: 50%; background: var(--neutral-100); color: var(--text-muted); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .phase-card[data-status="done"] .phase-num { background: var(--success-bg); color: var(--success); }
+  .phase-card[data-status="current"] .phase-num { background: var(--accent); color: var(--accent-contrast); }
+  .phase-main { flex: 1; min-width: 0; }
+  .phase-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .phase-title { font-size: 13.5px; font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-done { background: var(--success-bg); color: var(--success); } .badge-done .badge-dot { background: var(--success); }
+  .badge-current { background: var(--mist); color: var(--accent); } .badge-current .badge-dot { background: var(--accent); }
+  .badge-pending { background: var(--inactive-bg); color: var(--inactive); } .badge-pending .badge-dot { background: var(--inactive); }
+  .badge-warn { background: var(--warning-bg); color: var(--warning); } .badge-warn .badge-dot { background: var(--warning); }
+  .phase-summary { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+</style>
+
+<main>
+  <div class="hero">
+    <span class="eyebrow">◆ CMCRM · Gate E — Tecnologia</span>
+    <h1>Painel de Spikes</h1>
+    <p>Cada spike roda em uma conversa nova, mesmo protocolo do Gate D. Este painel é atualizado ao final de cada spike concluído — a URL não muda. Os 12 spikes obrigatórios (doc 06 §22) estão sequenciados em <code>docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md</code>.</p>
+  </div>
+
+  <div class="progress-row">
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width: 0%;"></div></div>
+    <span class="progress-label" id="progressLabel">0 de 12 spikes concluídos</span>
+  </div>
+
+  <div class="track-row">
+    <span class="track-chip"><span class="dot"></span>Paralelo — fechar Gate D: Fase 12 (telas de IA) + aprovação visual final</span>
+    <span class="track-chip"><span class="dot"></span>Paralelo — 5 pendências cross-project no <code>CMSaaS</code> (doc 07 §2.19)</span>
+  </div>
+
+  <div class="next-card">
+    <div class="next-card-head">
+      <h2 id="nextTitle">Spike 1 — Design system e tabela de dados densa</h2>
+      <span class="badge badge-current"><span class="badge-dot"></span>Pronto para começar</span>
+    </div>
+    <p class="desc">Sem dependências — pode rodar em paralelo com o resto do Gate E. Copie o prompt abaixo numa conversa nova para iniciar.</p>
+    <div class="prompt-box">
+      <button class="copy-btn" type="button">Copiar prompt</button>
+      <pre id="nextPrompt">Você vai executar o Spike 1 do Gate E do CMCRM (docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md, secao 3, trilha paralela sem dependencias).
+
+Contexto: o CMCRM e um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositorio canonico em /home/sakae/projects/cmcrm. O Gate D (prototipo navegavel) esta tecnicamente completo. Agora comecam os 12 spikes tecnicos obrigatorios do Gate E antes do PRD executavel — este e o primeiro, nao depende de nenhum outro spike.
+
+Objetivo: decidir entre AG Grid Community e uma tabela controlada com TanStack Table para as telas de lista de dados densos (Empresas, Oportunidades, Pipeline, etc.), conforme doc 06 (CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md) e doc 09 secao 3 (Spike 1).
+
+Criterios de decisao a validar tecnicamente, nao so em teoria:
+- performance com volume real (milhares de linhas, nao as ~12 linhas do protótipo mockado);
+- paridade com o DataTable ja validado no Gate D (design-system, hoje baseado em TanStack Table);
+- licenciamento (AG Grid Community e MIT, mas as features "Enterprise" nao sao — confirmar que nada do Release 1 precisa delas);
+- esforco de integracao com os tokens/design system ja aprovados nos Gates C/D.
+
+Entregavel: um ADR em docs/adr/ (criar o diretorio se nao existir) registrando a decisao, alternativas consideradas e o motivo. Se a decisao for trocar para AG Grid, um prototipo tecnico isolado no Storybook com dataset sintetico de volume realista (ex.: 5.000 linhas) e obrigatorio antes de fechar o spike — nao e codigo de producao, e validacao.
+
+Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo fonte design/gate-e-painel-spikes.html) marcando o Spike 1 como concluido com um resumo do que foi decidido, e escreva o prompt de handoff do Spike 2 (Postgres + RLS) no lugar deste card — mesmo protocolo do Gate D.</pre>
+    </div>
+  </div>
+
+  <div class="phase-list" id="phaseList"></div>
+
+  <div class="footnote">
+    <span>Plano completo: <code>docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md</code> · Stack: <code>docs/CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md</code> · Decisões: <code>docs/CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md</code> §2.19</span>
+    <span id="lastUpdated"></span>
+  </div>
+</main>
+
+<script>
+  var PANEL_URL = "https://claude.ai/code/artifact/094ee301-a11c-452e-b70b-af759dc618b0";
+
+  var phases = [
+    { n: 1, title: "Design system e tabela de dados densa", group: "Paralelo, sem dependências", status: "current", summary: "AG Grid Community vs. tabela controlada com TanStack Table, validado com volume realista de dados." },
+    { n: 2, title: "PostgreSQL + RLS", group: "Grupo 1 — Fundação", status: "pending", summary: "Modelo multi-tenant com Row-Level Security, já incorporando busca full-text (pg_trgm+FTS+unaccent) e auditoria de negócio." },
+    { n: 3, title: "Keycloak", group: "Grupo 1 — Fundação", status: "pending", summary: "Identidade, SSO, 2FA e base de multi-tenancy para o RLS do Spike 2." },
+    { n: 4, title: "Temporal", group: "Grupo 1 — Fundação", status: "pending", summary: "Motor de workflows duráveis — validar operacionalmente antes dos grupos 2 e 3 dependerem dele. Critério backend-first se aplica aqui." },
+    { n: 5, title: "AI runtime", group: "Grupo 2 — Núcleo de IA", status: "pending", summary: "Vercel AI SDK 6 + providers/tools próprios, com regras determinísticas leves ao lado dos 7 agentes. Depende do Spike 4." },
+    { n: 6, title: "MCP", group: "Grupo 2 — Núcleo de IA", status: "pending", summary: "Fronteira externa de ferramentas — tools internas continuam nativas e tipadas. Depende do Spike 5." },
+    { n: 7, title: "WhatsApp Cloud API", group: "Grupo 3 — Integrações", status: "pending", summary: "Modelo híbrido (número de equipe + pessoal), diferencial competitivo sobre o TwentyCRM." },
+    { n: 8, title: "Google Workspace", group: "Grupo 3 — Integrações", status: "pending", summary: "Inbox completo via IMAP/SMTP (decisão de 04/08) — força decisão de retenção/criptografia de e-mail." },
+    { n: 9, title: "Microsoft 365", group: "Grupo 3 — Integrações", status: "pending", summary: "Mesma profundidade e mesma decisão de retenção/criptografia do Spike 8, via Graph API." },
+    { n: 10, title: "Documentos e reunião", group: "Grupo 3 — Integrações", status: "pending", summary: "Transcrição, briefing e decisões de reunião. Depende dos Spikes 4 e 5." },
+    { n: 11, title: "Cliente OpenAPI + governança no CMSaaS", group: "Grupo 4 — Plataforma", status: "pending", summary: "Integração bidirecional com o PreSales Compliance Platform + hooks para o CMSaaS centralizar governança de integrações e custo de IA." },
+    { n: 12, title: "Topologia dedicada", group: "Grupo 4 — Plataforma", status: "pending", summary: "Docker Compose (instalação dedicada) vs. Kubernetes/Helm (SaaS). Depende dos Spikes 2–4 estarem validados." }
+  ];
+
+  function render() {
+    var done = phases.filter(function (p) { return p.status === "done"; }).length;
+    document.getElementById("progressFill").style.width = (done / phases.length * 100) + "%";
+    document.getElementById("progressLabel").textContent = done + " de " + phases.length + " spikes concluídos";
+
+    var list = document.getElementById("phaseList");
+    list.innerHTML = "";
+    var lastGroup = null;
+    phases.forEach(function (p) {
+      if (p.group !== lastGroup) {
+        var label = document.createElement("div");
+        label.className = "group-label";
+        label.textContent = p.group;
+        list.appendChild(label);
+        lastGroup = p.group;
+      }
+      var card = document.createElement("div");
+      card.className = "phase-card";
+      card.setAttribute("data-status", p.status);
+      var badgeClass = p.status === "done" ? "badge-done" : p.status === "current" ? "badge-current" : "badge-pending";
+      var badgeLabel = p.status === "done" ? "Concluído" : p.status === "current" ? "Pronto para começar" : "Pendente";
+      card.innerHTML =
+        '<span class="phase-num">' + p.n + '</span>' +
+        '<div class="phase-main">' +
+          '<div class="phase-top"><span class="phase-title">' + p.title + '</span><span class="badge ' + badgeClass + '"><span class="badge-dot"></span>' + badgeLabel + '</span></div>' +
+          '<div class="phase-summary">' + p.summary + '</div>' +
+        '</div>';
+      list.appendChild(card);
+    });
+
+    document.getElementById("lastUpdated").textContent = "Última atualização: 4 de agosto de 2026";
+  }
+  render();
+
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var pre = btn.closest(".prompt-box").querySelector("pre");
+      navigator.clipboard.writeText(pre.textContent).then(function () {
+        btn.setAttribute("data-copied", "true");
+        var original = btn.textContent;
+        btn.textContent = "Copiado!";
+        setTimeout(function () {
+          btn.removeAttribute("data-copied");
+          btn.textContent = original;
+        }, 2000);
+      });
+    });
+  });
+</script>
