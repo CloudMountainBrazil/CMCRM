@@ -1,0 +1,36 @@
+{
+  "name": "spike-04-temporal",
+  "private": true,
+  "type": "module",
+  "description": "Gate E, Spike 4 — validação técnica do Temporal como motor de workflows duráveis (timer de 7 dias, retry, versionamento, backend-first). Protótipo de validação (doc 09 §3), não é o backend de produção do Gate F.",
+  "scripts": {
+    "temporal:up": "docker compose up -d --wait",
+    "temporal:down": "docker compose down",
+    "temporal:reset": "docker compose down -v && docker compose up -d --wait",
+    "worker": "tsx src/worker.ts",
+    "start:backend-first": "tsx scripts/start-backend-first.ts",
+    "check:backend-first": "tsx scripts/check-backend-first.ts",
+    "start:retry-demo": "tsx scripts/start-retry-demo.ts",
+    "start:upgrade-old": "tsx scripts/start-upgrade-demo.ts old",
+    "start:upgrade-new": "tsx scripts/start-upgrade-demo.ts new",
+    "check:upgrade": "tsx scripts/check-upgrade-demo.ts",
+    "backup": "tsx scripts/backup-restore.ts backup",
+    "restore": "tsx scripts/backup-restore.ts restore",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@temporalio/activity": "1.21.1",
+    "@temporalio/client": "1.21.1",
+    "@temporalio/worker": "1.21.1",
+    "@temporalio/workflow": "1.21.1"
+  },
+  "devDependencies": {
+    "@temporalio/testing": "1.21.1",
+    "@types/node": "^24.13.2",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  }
+}

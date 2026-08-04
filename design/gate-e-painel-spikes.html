@@ -116,8 +116,8 @@
   </div>
 
   <div class="progress-row">
-    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width: 0%;"></div></div>
-    <span class="progress-label" id="progressLabel">0 de 12 spikes concluídos</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill" style="width: 16.7%;"></div></div>
+    <span class="progress-label" id="progressLabel">2 de 12 spikes concluídos</span>
   </div>
 
   <div class="track-row">
@@ -127,34 +127,32 @@
 
   <div class="next-card">
     <div class="next-card-head">
-      <h2 id="nextTitle">Spike 2 — PostgreSQL + RLS</h2>
+      <h2 id="nextTitle3">Spike 3 — Keycloak</h2>
       <span class="badge badge-current"><span class="badge-dot"></span>Pronto para começar</span>
     </div>
-    <p class="desc">Primeiro spike do Grupo 1 — Fundação (bloqueia Keycloak, Temporal e tudo que depende de dados). Copie o prompt abaixo numa conversa nova para iniciar.</p>
+    <p class="desc">Grupo 1 — Fundação. Não depende do Spike 4 (Temporal) — pode rodar em paralelo, numa conversa separada, usando o outro prompt abaixo. Os dois juntos liberam o Grupo 2. Copie o prompt numa conversa nova para iniciar.</p>
     <div class="prompt-box">
       <button class="copy-btn" type="button">Copiar prompt</button>
-      <pre id="nextPrompt">Você vai executar o Spike 2 do Gate E do CMCRM (docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md, secao 3, Grupo 1 — Fundacao).
+      <pre id="keycloakPrompt">Você vai executar o Spike 3 do Gate E do CMCRM (docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md, secao 3, Grupo 1 — Fundacao) — Keycloak.
 
-Contexto: o CMCRM e um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositorio canonico em /home/sakae/projects/cmcrm. O Gate D (prototipo navegavel) esta tecnicamente completo. O Spike 1 (tabela de dados densos) foi concluido — decisao: permanecer com TanStack Table, ADR em docs/adr/0001-tabela-de-dados-densos.md. O Spike 2 e o primeiro do Grupo 1 — Fundacao, e bloqueia todo o resto do Gate E (Keycloak, Temporal, e os grupos 2-4 dependem do modelo de dados).
+Contexto: o CMCRM e um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositorio canonico em /home/sakae/projects/cmcrm. O Gate D (prototipo navegavel) esta tecnicamente completo. Spikes 1 e 2 concluidos: Spike 1 decidiu permanecer com TanStack Table (ADR 0001); Spike 2 validou PostgreSQL 18 + Row-Level Security multi-tenant com Kysely, FTS/pg_trgm, auditoria de negocio e pgvector (ADR 0002, docs/adr/0002-postgresql-rls-multi-tenant.md) — o prototipo de validacao vive em prototype/packages/spike-02-db. O Spike 3 (Keycloak) e o Spike 4 (Temporal) sao os dois spikes restantes do Grupo 1 — Fundacao; nao dependem um do outro e podem rodar em paralelo (o Spike 4 tem seu proprio prompt de handoff, numa conversa separada) — mas os dois juntos bloqueiam o Grupo 2 (Nucleo de IA) e o resto do Gate E.
 
-Objetivo: modelo de dados PostgreSQL multi-tenant com Row-Level Security (RLS), conforme doc 06 (CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md, Spike 02 em §22) e doc 09 secao 3 (Spike 2). Incorporar desde ja, sem custo incremental de stack (ja eram baseline do doc 06 ou decisao fechada em 04/08/2026, doc 07 §2.19):
-- busca full-text (pg_trgm + unaccent + FTS);
-- tabela de auditoria de negocio (quem fez o que, quando, em qual registro).
+Objetivo: identidade, SSO e a base de multi-tenancy que a RLS do Spike 2 aplica, conforme doc 06 (CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md, Spike 04 em §22 — atencao: a numeracao de spikes do doc 06 §22 NAO bate com a numeracao do doc 09 §3; Keycloak e "Spike 04" no doc 06 mas "Spike 3" no plano do doc 09) e o modelo de responsabilidade ja registrado em doc 06 §10 (Keycloak autentica, o CMCRM autoriza — RBAC + permission sets + ABAC + RLS como defesa adicional, esta ultima ja provada rodando no Spike 2).
 
-Criterios de decisao a validar tecnicamente, nao so em teoria (doc 06 §22, Spike 02):
-- contexto de organizacao (isolamento multi-tenant real, nao so por WHERE clause manual);
-- queries reais contra o modelo;
-- migrations (ferramenta, estrategia, rollback);
-- RLS funcionando de fato (testar com 2+ tenants simulados, provar que um tenant nao ve dados de outro mesmo com bug de aplicacao);
-- pooling de conexao;
-- jobs (como o RLS se comporta fora do contexto de request HTTP, ja que o principio backend-first do doc 09 §1 exige que nada dependa da aba do navegador ficar aberta);
-- testes automatizados;
-- pgvector (para memoria/embeddings dos agentes de IA, uso futuro mas o schema precisa suportar);
-- performance com volume realista (nao um schema vazio).
+Criterios de decisao a validar tecnicamente, nao so em teoria (doc 06 §22, Spike 04):
+- OIDC;
+- MFA;
+- organizacao (mapeamento real entre organizacao/realm do Keycloak e o organization_id que a RLS do Spike 2 usa como fronteira de tenant — nao pode ser um valor hardcoded, precisa vir de um token real);
+- SAML;
+- LDAP;
+- cenario dedicado (on-premise) e SaaS (multi-tenant) — doc 06 §10.1 exige suportar os dois;
+- logout;
+- token (emissao, validacao, expiracao, revogacao);
+- acesso de suporte (support access).
 
-Entregavel: um ADR em docs/adr/ (o diretorio ja existe, criado no Spike 1) registrando a decisao de ORM/query builder (doc 06 menciona Kysely), estrategia de RLS, estrategia de migrations e o resultado dos testes de isolamento multi-tenant. Nao e so leitura de documentacao — RLS precisa ser provado rodando (criar 2 tenants de teste, inserir dados, provar isolamento via query direta).
+Entregavel: um ADR em docs/adr/ (verifique o proximo numero livre com `ls docs/adr/` antes de nomear o arquivo — o Spike 4/Temporal pode estar rodando em paralelo numa conversa separada e ja ter usado o proximo numero) registrando a decisao de topologia do Keycloak (realm por tenant vs. multi-tenant num realm so, ou outro modelo), como o claim de organizacao do token OIDC alimenta o contexto de tenant do Spike 2 (withTenant(), prototype/packages/spike-02-db/src/tenant-context.ts) e o resultado dos testes de login/MFA/logout. Nao e so leitura de documentacao — o fluxo de autenticacao precisa ser provado rodando (Keycloak real, realm de teste, usuario de teste, token real validado).
 
-Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo fonte design/gate-e-painel-spikes.html) marcando o Spike 2 como concluido com um resumo do que foi decidido, e escreva o prompt de handoff do proximo spike sem dependencia pendente no lugar deste card — mesmo protocolo do Gate D. Note que Keycloak (Spike 3) e Temporal (Spike 4) tambem sao Grupo 1 — Fundacao e nao dependem do Spike 2 entre si, entao podem ser o proximo handoff mesmo que rodem em paralelo ao inves de estritamente em sequencia.</pre>
+Ao concluir: releia o estado atual do painel (design/gate-e-painel-spikes.html) antes de editar — o Spike 4 (Temporal) pode ter terminado em paralelo e ja marcado o proprio card como concluido; nao sobrescreva isso. Marque o Spike 3 como concluido com um resumo do que foi decidido. Se o Spike 4 ja estiver concluido quando voce terminar, o proximo handoff sem dependencia pendente e o Spike 5 (AI runtime, Grupo 2); se o Spike 4 ainda estiver pendente, deixe o card dele como esta (ja tem seu proprio prompt) e nao crie um novo handoff duplicado.</pre>
     </div>
   </div>
 
@@ -171,9 +169,9 @@ Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo
 
   var phases = [
     { n: 1, title: "Design system e tabela de dados densa", group: "Paralelo, sem dependências", status: "done", summary: "Decisão: permanecer com TanStack Table (ADR 0001). AG Grid Community testado com 10 mil linhas reais — empate de performance (<700ms), mas ~11× mais bundle e atrito real de integração (registro de módulos, conflito de cascata CSS com Tailwind v4). Licença não era o risco: filtro e agrupamento já são componentes próprios do app, não features de grid." },
-    { n: 2, title: "PostgreSQL + RLS", group: "Grupo 1 — Fundação", status: "current", summary: "Modelo multi-tenant com Row-Level Security, já incorporando busca full-text (pg_trgm+FTS+unaccent) e auditoria de negócio." },
-    { n: 3, title: "Keycloak", group: "Grupo 1 — Fundação", status: "pending", summary: "Identidade, SSO, 2FA e base de multi-tenancy para o RLS do Spike 2." },
-    { n: 4, title: "Temporal", group: "Grupo 1 — Fundação", status: "pending", summary: "Motor de workflows duráveis — validar operacionalmente antes dos grupos 2 e 3 dependerem dele. Critério backend-first se aplica aqui." },
+    { n: 2, title: "PostgreSQL + RLS", group: "Grupo 1 — Fundação", status: "done", summary: "Decisão: confirmar PostgreSQL 18 + Kysely + RLS (ADR 0002), sem mudança de stack. RLS provado com Postgres real — bug simulado sem WHERE de tenant não vazou dado, INSERT/UPDATE/DELETE cross-tenant bloqueados, vazamento de pooling via SET de sessão reproduzido e corrigido (padrão withTenant() com set_config transaction-local), RLS validado fora de contexto HTTP (job sem sessão). 4 bugs reais encontrados e corrigidos (FK cascade do audit_log, unaccent em índice de expressão, API de migration do Kysely 0.29). 150 mil empresas + 150 mil linhas de auditoria + 5 mil embeddings semeados, EXPLAIN ANALYZE real. 17 testes automatizados, todos passando." },
+    { n: 3, title: "Keycloak", group: "Grupo 1 — Fundação", status: "current", summary: "Identidade, SSO, 2FA e base de multi-tenancy para o RLS do Spike 2. Não depende do Spike 4 — pode rodar em paralelo." },
+    { n: 4, title: "Temporal", group: "Grupo 1 — Fundação", status: "done", summary: "Decisão: adotar Temporal (ADR 0003), condição de fallback do doc 06 §9.2 não confirmada. Docker Compose real (Postgres 17 dedicado, sem Elasticsearch), 2 achados de infra corrigidos (dynamic config inexistente na imagem auto-setup, ausência de tctl/shell para healthcheck). Timer de 7 dias provado via time-skipping determinístico e contra servidor real (TimerStarted de 604800s). Critério backend-first provado explicitamente: workflow completa com processo cliente morto, reconectado só depois por processo novo. Retry real (2 falhas + sucesso na 3ª tentativa). Upgrade/versionamento provado com experimento real v1→v2 (patched()): execução em andamento sobrevive ao upgrade do worker, execução nova já usa código novo, sem erro de não-determinismo. Backup/restore real via pg_dump/pg_restore (7 execuções restauradas). Observabilidade via Web UI real. Helm/multi-tenant (1 Namespace por tenant) documentado via pesquisa — sem cluster Kubernetes no host, deploy real fica para o Spike 12." },
     { n: 5, title: "AI runtime", group: "Grupo 2 — Núcleo de IA", status: "pending", summary: "Vercel AI SDK 6 + providers/tools próprios, com regras determinísticas leves ao lado dos 7 agentes. Depende do Spike 4." },
     { n: 6, title: "MCP", group: "Grupo 2 — Núcleo de IA", status: "pending", summary: "Fronteira externa de ferramentas — tools internas continuam nativas e tipadas. Depende do Spike 5." },
     { n: 7, title: "WhatsApp Cloud API", group: "Grupo 3 — Integrações", status: "pending", summary: "Modelo híbrido (número de equipe + pessoal), diferencial competitivo sobre o TwentyCRM." },
@@ -214,7 +212,7 @@ Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo
       list.appendChild(card);
     });
 
-    document.getElementById("lastUpdated").textContent = "Última atualização: 4 de agosto de 2026 — Spike 1 concluído";
+    document.getElementById("lastUpdated").textContent = "Última atualização: 4 de agosto de 2026 — Spike 4 concluído (ADR 0003); Spike 3 (Keycloak) ainda em andamento em paralelo";
   }
   render();
 

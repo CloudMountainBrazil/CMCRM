@@ -3,5 +3,10 @@ packages:
   - "packages/*"
   - "e2e"
 allowBuilds:
+  '@swc/core': true
+  '@temporalio/core-bridge': true
   esbuild: true
   msw: true
+  protobufjs: true
+minimumReleaseAgeExclude:
+  - '@types/pg@8.20.4'
