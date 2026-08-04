@@ -26,6 +26,18 @@ Nenhum agente de desenvolvimento deve interpretar estes documentos como autoriza
   
 ---  
   
+## 1.1 Repositório oficial e acesso  
+  
+**Repositório oficial:** `https://github.com/ASFKM/CMCRM` (privado). É a origem canônica a partir de 04/08/2026 — histórico completo (Gates B–D, ADRs dos spikes do Gate E) migrado para lá.  
+  
+**Cópia de trabalho canônica:** host `cmcrm-dev-01` (192.168.3.197), diretório `/home/sakae/projects/cmcrm`, branch `master`. É onde os spikes do Gate E e o desenvolvimento do Gate F rodam — não um checkout descartável.  
+  
+**Acesso de push:** via deploy key SSH dedicada ao repositório (`~/.ssh/cmcrm_github_deploy_ed25519` no host `cmcrm-dev-01`, alias `github-cmcrm` em `~/.ssh/config`, remote `origin` configurado como `github-cmcrm:ASFKM/CMCRM.git`). A chave privada não sai do host; qualquer outra máquina que precisar dar push precisa de sua própria deploy key ou de acesso equivalente, nunca reaproveitando esta.  
+  
+**Protocolo de commit:** cada spike/fase do Gate E (doc 09 §6) commita o próprio trabalho ao concluir — não há commit automático de trabalho em andamento de outra sessão paralela, mesmo que compartilhe o mesmo diretório.  
+  
+---  
+  
 ## 2. Documentos do pacote  
   
 | Ordem | Documento | Função |  
@@ -177,3 +189,4 @@ O PRD executável poderá ser produzido quando:
 | Versão | Data | Alteração |  
 |---|---|---|  
 | 1.0 | 28/07/2026 | Consolidação inicial do novo conceito do CMCRM após reinício do brainstorm |  
+| 1.1 | 04/08/2026 | Adicionada seção 1.1 registrando `https://github.com/ASFKM/CMCRM` como repositório oficial e o modelo de acesso (deploy key dedicada em `cmcrm-dev-01`) |  
