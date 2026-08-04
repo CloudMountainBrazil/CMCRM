@@ -37,6 +37,9 @@ Nenhum agente de desenvolvimento deve interpretar estes documentos como autoriza
 | 04 | `CMCRM_04_WIREFRAMES_FUNCIONAIS_v1.0.md` | Wireframes textuais, composição das telas e regras visuais funcionais |  
 | 05 | `CMCRM_05_ESPECIFICACAO_PROTOTIPO_NAVEGAVEL_v1.0.md` | Escopo, entregáveis, dados, testes e critérios de aprovação do protótipo |  
 | 06 | `CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md` | Investigação tecnológica, baseline recomendada, riscos, ADRs e spikes |  
+| 07 | `CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md` | Registro de decisões abertas do doc 01 §21 e validação dos Gates B/C/D |  
+| 08 | `CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md` | Plano de implementação em 16 fases do protótipo navegável (Gate D) |  
+| 09 | `CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` | Sequenciamento dos 12 spikes técnicos do Gate E e critério de saída para o PRD executável |  
   
 ---  
   
@@ -125,7 +128,7 @@ Requer:
   
 Requer a conclusão dos spikes obrigatórios do documento 06.  
   
-**Situação:** investigação inicial concluída; spikes pendentes.  
+**Situação:** investigação inicial concluída; spikes sequenciados em `CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` (04/08/2026); execução pendente.  
   
 ### Gate F — Desenvolvimento  
   

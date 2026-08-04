@@ -234,6 +234,24 @@ Gaps sinalizados mas não decididos (backlog, não bloqueiam o Gate C): tela de 
 
 **Próximo passo pela governança (doc 00):** Gate D — protótipo navegável (doc 05), seguido dos spikes técnicos obrigatórios (Gate E, doc 06 §22) antes do PRD executável.
 
+### 2.19 Decisões de escopo pós-Gate D — gap analysis TwentyCRM (04/08/2026)
+
+Com o Gate D tecnicamente completo, foi feito um gap analysis comparando o CMCRM (Release 1 especificado + protótipo construído) com o TwentyCRM (CRM open-source instalado em paralelo em `cmcrm-dev-01` para referência), com o objetivo de identificar o que falta para o CMCRM ficar operacional com paridade ampla de funcionalidades. Cinco decisões de escopo foram fechadas com o proprietário do produto:
+
+**Fechado — automação leve fora dos 7 agentes de IA:** regras determinísticas leves cobrem casos críticos (ex.: reatribuição de lead sem contato há X dias, alerta de SLA), mantendo-os previsíveis e auditáveis; os 7 agentes de IA cobrem o restante (qualificação, priorização, recomendações). Afeta o desenho do spike de AI runtime (doc 06 §22).
+
+**Fechado — profundidade de sync de e-mail/calendário:** inbox completo via IMAP/SMTP (não só agenda/reuniões), nos moldes do TwentyCRM. É o spike de integração mais pesado dos cinco; implica decisão de retenção/criptografia de e-mail a fechar durante o spike, reaproveitando o framework de SLA/RPO/RTO já definido para o PreSales (ver §1, decisão de SLA/RPO/RTO).
+
+**Fechado — estratégia de API/integrações:** além da integração obrigatória com o PreSales Compliance Platform, o CMCRM pode ter outras integrações menores no futuro — mas toda a governança (ativação, limites, credenciais) fica centralizada no CMSaaS, mesmo padrão já usado para planos, CDC e roadmap do PreSales (ver §1.4, §2.17). **Nova pendência cross-project (5ª, soma-se às de §1.4/§2.9/§2.17):** o CMSaaS também deve centralizar a governança de custo/token de IA e a escolha do melhor modelo por tipo de tarefa para o CMCRM, mesmo modelo já usado para o PreSales — permite bilhetar uso de tokens. Nenhuma das 5 pendências cross-project existe ainda do lado do CMSaaS.
+
+**Fechado por precedente (não é decisão nova) — auditoria/observabilidade:** logs/vulnerabilidades seguem via push para o CDC do CMSaaS, mesma lógica do PreSales (já registrado em §2.17). Trilha de auditoria de negócio (quem mudou o quê num registro) é tarefa padrão do spike de banco (Postgres + RLS), não uma decisão de arquitetura à parte.
+
+**Fechado — busca global entre entidades:** busca full-text avançada (Postgres FTS + pg_trgm + unaccent, já baseline no doc 06) entra na Release 1 desde o início, não uma busca simples — sem custo incremental de stack, já que a busca full-text já era a escolha candidata do doc 06.
+
+**Premissa operacional adicional (04/08/2026):** tudo que for possível deve rodar no backend, para que nenhuma tarefa se perca se o frontend for atualizado ou a sessão reiniciar. Reforça (não substitui) o princípio Backend-first workflows já registrado no doc 06 §3.3 — vale como critério explícito de aceite para os spikes de AI runtime, Temporal, e as integrações de e-mail/calendário/WhatsApp: nenhuma execução longa pode depender da aba do navegador permanecer aberta.
+
+Relatório completo do gap analysis (matriz de paridade TwentyCRM x CMCRM, priorização dos gaps) mantido fora deste documento, como registro de sessão.
+
 ## 3. Registro de alterações
 
 | Versão | Data | Alteração |
@@ -244,3 +262,4 @@ Gaps sinalizados mas não decididos (backlog, não bloqueiam o Gate C): tela de 
 | 0.4 | 28/07/2026 | Validação formal do Gate B realizada: itens do doc 02 §24 reclassificados (maioria já resolvida por precedência normativa), 2 decisões novas fechadas (visibilidade de menu via permission sets, grupos de menu abertos por padrão), checklist estrutural completo sem lacunas críticas. Gate B pronto para aprovação formal do proprietário do produto. |
 | 0.5 | 28/07/2026 | Gate B aprovado formalmente. Iniciado Gate C: Sistema de Design v0.1 publicado (`design/design-system-v1.html`). Ajuste de densidade pedido pelo proprietário do produto: tipografia geral reduzida (dentro das faixas já documentadas) e linha de tabela reduzida para 36–40px (fora da faixa antes documentada — doc 04 §2.1 atualizado). |
 | 0.6 | 28/07/2026 | As 11 telas do Gate C construídas e aprovadas: App Shell+Meu Dia, Comunicações, Empresas+Empresa 360 (com SOW/poder de compra/hierarquia), Oportunidades+Oportunidade 360 (funil de 7 etapas), Reuniões+Aprovações, Administração+Setup (dados do CMSaaS, perfis de acesso, custo de IA, WhatsApp híbrido, diagnóstico via CDC). Regra de responsividade obrigatória elevada a governança (doc 00 regra 16). **Gate C aprovado.** |
+| 0.7 | 04/08/2026 | Gate D tecnicamente completo. Gap analysis CMCRM x TwentyCRM: 5 decisões de escopo fechadas (automação leve, sync de e-mail completo, governança de API/integrações e custo de IA no CMSaaS, auditoria via CDC, busca full-text). Nova pendência cross-project (5ª): governança de custo/token de IA no CMSaaS. Premissa operacional backend-first reforçada para os spikes do Gate E. |
