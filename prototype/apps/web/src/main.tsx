@@ -8,10 +8,16 @@ async function enableMocking() {
   return worker.start({ onUnhandledRequest: "bypass", quiet: true });
 }
 
-void enableMocking().then(() => {
+void enableMocking()
+  .catch((error: unknown) => {
+    // O MSW exige contexto seguro em alguns navegadores. O protótipo deve
+    // continuar navegável no acesso HTTP pela LAN mesmo quando ele falhar.
+    console.warn("MSW indisponível; iniciando sem interceptação de rede.", error);
+  })
+  .finally(() => {
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
       <App />
     </StrictMode>,
   );
-});
+  });
