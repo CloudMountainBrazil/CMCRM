@@ -170,3 +170,21 @@ export const Vazio: Story = {
     </div>
   ),
 };
+
+/*
+ * Story de volume — Gate E, Spike 1 (docs/adr/0001-tabela-de-dados-densos.md).
+ * Prova performance com volume real (doc 06 §22 exige 10 mil linhas), não os
+ * 52 registros sintéticos das demais stories. Mantida como regressão viva:
+ * qualquer troca futura de tecnologia de tabela deve continuar navegável e
+ * responsiva aqui antes de ir para produção.
+ */
+const volumeCompanies = buildCompanies(10000);
+
+export const Volume10Mil: Story = {
+  name: "Volume (10 mil linhas)",
+  render: () => (
+    <div className="w-[900px]">
+      <DataTable columns={columns} data={volumeCompanies} pageSize={50} caption="Lista de empresas — volume de 10 mil linhas" />
+    </div>
+  ),
+};

@@ -127,27 +127,34 @@
 
   <div class="next-card">
     <div class="next-card-head">
-      <h2 id="nextTitle">Spike 1 — Design system e tabela de dados densa</h2>
+      <h2 id="nextTitle">Spike 2 — PostgreSQL + RLS</h2>
       <span class="badge badge-current"><span class="badge-dot"></span>Pronto para começar</span>
     </div>
-    <p class="desc">Sem dependências — pode rodar em paralelo com o resto do Gate E. Copie o prompt abaixo numa conversa nova para iniciar.</p>
+    <p class="desc">Primeiro spike do Grupo 1 — Fundação (bloqueia Keycloak, Temporal e tudo que depende de dados). Copie o prompt abaixo numa conversa nova para iniciar.</p>
     <div class="prompt-box">
       <button class="copy-btn" type="button">Copiar prompt</button>
-      <pre id="nextPrompt">Você vai executar o Spike 1 do Gate E do CMCRM (docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md, secao 3, trilha paralela sem dependencias).
+      <pre id="nextPrompt">Você vai executar o Spike 2 do Gate E do CMCRM (docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md, secao 3, Grupo 1 — Fundacao).
 
-Contexto: o CMCRM e um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositorio canonico em /home/sakae/projects/cmcrm. O Gate D (prototipo navegavel) esta tecnicamente completo. Agora comecam os 12 spikes tecnicos obrigatorios do Gate E antes do PRD executavel — este e o primeiro, nao depende de nenhum outro spike.
+Contexto: o CMCRM e um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositorio canonico em /home/sakae/projects/cmcrm. O Gate D (prototipo navegavel) esta tecnicamente completo. O Spike 1 (tabela de dados densos) foi concluido — decisao: permanecer com TanStack Table, ADR em docs/adr/0001-tabela-de-dados-densos.md. O Spike 2 e o primeiro do Grupo 1 — Fundacao, e bloqueia todo o resto do Gate E (Keycloak, Temporal, e os grupos 2-4 dependem do modelo de dados).
 
-Objetivo: decidir entre AG Grid Community e uma tabela controlada com TanStack Table para as telas de lista de dados densos (Empresas, Oportunidades, Pipeline, etc.), conforme doc 06 (CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md) e doc 09 secao 3 (Spike 1).
+Objetivo: modelo de dados PostgreSQL multi-tenant com Row-Level Security (RLS), conforme doc 06 (CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md, Spike 02 em §22) e doc 09 secao 3 (Spike 2). Incorporar desde ja, sem custo incremental de stack (ja eram baseline do doc 06 ou decisao fechada em 04/08/2026, doc 07 §2.19):
+- busca full-text (pg_trgm + unaccent + FTS);
+- tabela de auditoria de negocio (quem fez o que, quando, em qual registro).
 
-Criterios de decisao a validar tecnicamente, nao so em teoria:
-- performance com volume real (milhares de linhas, nao as ~12 linhas do protótipo mockado);
-- paridade com o DataTable ja validado no Gate D (design-system, hoje baseado em TanStack Table);
-- licenciamento (AG Grid Community e MIT, mas as features "Enterprise" nao sao — confirmar que nada do Release 1 precisa delas);
-- esforco de integracao com os tokens/design system ja aprovados nos Gates C/D.
+Criterios de decisao a validar tecnicamente, nao so em teoria (doc 06 §22, Spike 02):
+- contexto de organizacao (isolamento multi-tenant real, nao so por WHERE clause manual);
+- queries reais contra o modelo;
+- migrations (ferramenta, estrategia, rollback);
+- RLS funcionando de fato (testar com 2+ tenants simulados, provar que um tenant nao ve dados de outro mesmo com bug de aplicacao);
+- pooling de conexao;
+- jobs (como o RLS se comporta fora do contexto de request HTTP, ja que o principio backend-first do doc 09 §1 exige que nada dependa da aba do navegador ficar aberta);
+- testes automatizados;
+- pgvector (para memoria/embeddings dos agentes de IA, uso futuro mas o schema precisa suportar);
+- performance com volume realista (nao um schema vazio).
 
-Entregavel: um ADR em docs/adr/ (criar o diretorio se nao existir) registrando a decisao, alternativas consideradas e o motivo. Se a decisao for trocar para AG Grid, um prototipo tecnico isolado no Storybook com dataset sintetico de volume realista (ex.: 5.000 linhas) e obrigatorio antes de fechar o spike — nao e codigo de producao, e validacao.
+Entregavel: um ADR em docs/adr/ (o diretorio ja existe, criado no Spike 1) registrando a decisao de ORM/query builder (doc 06 menciona Kysely), estrategia de RLS, estrategia de migrations e o resultado dos testes de isolamento multi-tenant. Nao e so leitura de documentacao — RLS precisa ser provado rodando (criar 2 tenants de teste, inserir dados, provar isolamento via query direta).
 
-Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo fonte design/gate-e-painel-spikes.html) marcando o Spike 1 como concluido com um resumo do que foi decidido, e escreva o prompt de handoff do Spike 2 (Postgres + RLS) no lugar deste card — mesmo protocolo do Gate D.</pre>
+Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo fonte design/gate-e-painel-spikes.html) marcando o Spike 2 como concluido com um resumo do que foi decidido, e escreva o prompt de handoff do proximo spike sem dependencia pendente no lugar deste card — mesmo protocolo do Gate D. Note que Keycloak (Spike 3) e Temporal (Spike 4) tambem sao Grupo 1 — Fundacao e nao dependem do Spike 2 entre si, entao podem ser o proximo handoff mesmo que rodem em paralelo ao inves de estritamente em sequencia.</pre>
     </div>
   </div>
 
@@ -163,8 +170,8 @@ Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo
   var PANEL_URL = "https://claude.ai/code/artifact/094ee301-a11c-452e-b70b-af759dc618b0";
 
   var phases = [
-    { n: 1, title: "Design system e tabela de dados densa", group: "Paralelo, sem dependências", status: "current", summary: "AG Grid Community vs. tabela controlada com TanStack Table, validado com volume realista de dados." },
-    { n: 2, title: "PostgreSQL + RLS", group: "Grupo 1 — Fundação", status: "pending", summary: "Modelo multi-tenant com Row-Level Security, já incorporando busca full-text (pg_trgm+FTS+unaccent) e auditoria de negócio." },
+    { n: 1, title: "Design system e tabela de dados densa", group: "Paralelo, sem dependências", status: "done", summary: "Decisão: permanecer com TanStack Table (ADR 0001). AG Grid Community testado com 10 mil linhas reais — empate de performance (<700ms), mas ~11× mais bundle e atrito real de integração (registro de módulos, conflito de cascata CSS com Tailwind v4). Licença não era o risco: filtro e agrupamento já são componentes próprios do app, não features de grid." },
+    { n: 2, title: "PostgreSQL + RLS", group: "Grupo 1 — Fundação", status: "current", summary: "Modelo multi-tenant com Row-Level Security, já incorporando busca full-text (pg_trgm+FTS+unaccent) e auditoria de negócio." },
     { n: 3, title: "Keycloak", group: "Grupo 1 — Fundação", status: "pending", summary: "Identidade, SSO, 2FA e base de multi-tenancy para o RLS do Spike 2." },
     { n: 4, title: "Temporal", group: "Grupo 1 — Fundação", status: "pending", summary: "Motor de workflows duráveis — validar operacionalmente antes dos grupos 2 e 3 dependerem dele. Critério backend-first se aplica aqui." },
     { n: 5, title: "AI runtime", group: "Grupo 2 — Núcleo de IA", status: "pending", summary: "Vercel AI SDK 6 + providers/tools próprios, com regras determinísticas leves ao lado dos 7 agentes. Depende do Spike 4." },
@@ -207,7 +214,7 @@ Ao concluir: atualize o painel de acompanhamento (mesma URL do Artifact, arquivo
       list.appendChild(card);
     });
 
-    document.getElementById("lastUpdated").textContent = "Última atualização: 4 de agosto de 2026";
+    document.getElementById("lastUpdated").textContent = "Última atualização: 4 de agosto de 2026 — Spike 1 concluído";
   }
   render();
 
