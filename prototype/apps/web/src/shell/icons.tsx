@@ -239,10 +239,11 @@ export function MoreIcon(props: SVGProps<SVGSVGElement>) {
 }
 
 /**
- * Ícone real da marca CloudMountain (fundo transparente, recortado da fonte
- * `docs/assets/logo_cloudmountain_notext.png` — Fase 12, correção crítica
- * de logo). Substitui o antigo placeholder SVG (triângulo genérico).
+ * Ícone real da marca CMCRM (fundo transparente, recortado da fonte
+ * `docs/assets/logo_cmcrm_notext.png` — correção de branding, 2026-08-04:
+ * a logo da CloudMountain havia sido usada como placeholder na Fase 12
+ * por falta de uma logo própria do CMCRM na época).
  */
 export function OrgMark({ className }: { className?: string }) {
-  return <img src={logoIcon} alt="CloudMountain" className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"} />;
+  return <img src={logoIcon} alt="CMCRM" className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"} />;
 }
