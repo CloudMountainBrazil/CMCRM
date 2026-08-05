@@ -1,6 +1,6 @@
 # ADR 0007 — WhatsApp Cloud API: modelo híbrido, webhook autenticado, handoff automatizado→humano e retry via Temporal
 
-**Status:** proposto — arquitetura fechada e scaffold técnico completo; teste real contra a Cloud API PENDENTE, adiado por decisão do proprietário do produto (05/08/2026) para um lote de testes consolidado ao final do Gate E, junto do provisionamento do Meta App — não bloqueia a sequência dos demais spikes.
+**Status:** proposto — arquitetura de canal fechada e revalidada contra referência externa (§10), scaffold técnico completo; teste real contra a Cloud API PENDENTE, adiado por decisão do proprietário do produto (05/08/2026) para um lote de testes consolidado ao final do Gate E, junto do provisionamento do Meta App — não bloqueia a sequência dos demais spikes.
 **Data:** criada em 05 de agosto de 2026, decisão de adiamento registrada no mesmo dia
 **Spike:** Gate E, Spike 7 (`docs/CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` §3, Grupo 3 — Integrações externas) — critério de prova em `docs/CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md` §22, Spike 07 (confirmado antes de começar: a numeração dos dois documentos bate para este spike, ao contrário do que aconteceu no Spike 6/MCP). Sem dependência de nenhum spike anterior (Grupo 3 é independente do Grupo 2), mas é o primeiro do grupo pela ordem de prioridade de diferenciação de produto do doc 09 §3.
 
@@ -74,6 +74,8 @@ Modelado como política nativa do Temporal (`src/workflows/workflows.ts`, `proxy
 - **Mockar a chamada real à Cloud API para "fechar" o spike sem credencial** — descartado por instrução explícita: um resultado simulado teria o mesmo risco que o Spike 5 evitou deliberadamente ao usar chamadas reais a OpenAI/Anthropic/Google em vez de stubs — não teria validado nada que um teste de unidade já não provasse, e daria falsa confiança sobre um fluxo (Embedded Signup, webhook assinado, retry contra erro real da Meta) que só se comporta de um jeito específico contra a API de verdade.
 - **Reimplementar retry/backoff manual em vez de usar a política nativa do Temporal** — descartado pelo mesmo motivo do Spike 4/5: o motor de retry já é um componente validado (ADR 0003), reescrevê-lo por spike introduziria divergência de comportamento sem ganho.
 - **Inventar um mecanismo de handoff específico do canal WhatsApp** — descartado: o handoff já é uma decisão fechada e provada no nível do `AgentRuntime` (ADR 0005 §3.11), independente de canal; reaproveitar é o que garante que WhatsApp, e-mail (Spike 8/9) e qualquer canal futuro se comportem de forma consistente.
+- **Canal não-oficial (wrapper de WhatsApp Web tipo WAHA/Baileys/whatsapp-web.js)** — avaliado e descartado, ver §10. Reconfirma, não reabre, a decisão já fechada em doc 01 §12.1/doc 06 §13.3 ("ambos via Cloud API oficial, nenhum número usa o aplicativo pessoal do WhatsApp").
+- **BSP (Business Solution Provider) como intermediário da Cloud API (ex.: 360dialog, Gupshup, Twilio, Zenvia)** — avaliado e descartado por ora, ver §10. Continua sendo Cloud API oficial (não é a mesma categoria de risco do item acima); registrado como opção futura documentada, não uma lacuna silenciosa.
 
 ## 9. Decisão de adiamento (05/08/2026) e próximos passos
 
@@ -86,3 +88,36 @@ Quando o lote de testes for executado (retomada deste spike especificamente):
 3. Rodar, nesta ordem: `prove:number-status` → `prove:send-template` → subir `webhook:serve` atrás do túnel e cadastrar a URL/verify token no Meta App Dashboard → enviar mensagem real de um número de teste para confirmar o webhook → `prove:media` → `start:retry-workflow`/`check:retry-workflow` (com `pnpm worker` rodando).
 4. Atualizar este ADR com os resultados reais (status → "aceito") e marcar o Spike 7 como concluído (não mais "adiado") em `design/gate-e-painel-spikes.html`.
 5. Confirmar, no critério de saída do Gate E (doc 09 §5), que o teste real deste spike (e dos demais adiados pela mesma razão) foi concluído antes de autorizar o PRD executável — a ausência de teste real não impede o AVANÇO dos spikes, mas impede o FECHAMENTO do Gate E.
+
+## 10. Estudo comparativo de estabilidade/segurança do canal (referência externa + decisão de fornecedor)
+
+### 10.1 Referência externa: DeskcommCRM (`github.com/melgarafael/DeskcommCRM`)
+
+CRM open-source comparável (self-hosted, IA nativa, multi-tenant, LGPD) analisado em 05/08/2026 como ponto de comparação real, não hipotético. Dois achados relevantes:
+
+1. **Mesmo bloqueio, mesma recusa em mockar.** O handoff do projeto (`docs/handoffs/HANDOFF-canais-oficial.md`) registra literalmente: *"Bloqueio conhecido — recurso externo: App Meta + WABA (...) Mock não substitui — a doutrina de QA Visual do repo já diz que mock não estressa o egress real."* — a mesma decisão tomada neste ADR (§3), de forma independente, por outro projeto. Reforça que o bloqueio é estrutural da Cloud API (qualquer integração séria esbarra nele), não uma falha de preparação deste spike.
+2. **Validação cruzada da implementação de webhook.** `lib/channels/meta/webhook.ts` usa exatamente o mesmo mecanismo implementado em `src/webhook/verifySignature.ts` deste spike: HMAC-SHA256 sobre o corpo bruto, header `X-Hub-Signature-256` no formato `sha256=<hex>`, comparação em tempo constante, e handshake `hub.challenge` devolvido em texto puro (não JSON). Achado adicional deles, útil para quando os testes reais rodarem: número de celular brasileiro pode chegar no `wa_id` sem o 9º dígito — quem resolve o contato precisa considerar as duas variantes, ou duplica a pessoa.
+
+**Arquitetura deles é diferente da nossa por design, não por descuido:** o canal principal de produção é o WAHA (WhatsApp HTTP API), um wrapper não-oficial do WhatsApp Web (conexão por QR code, sem App Meta). O canal oficial (Cloud API, `meta_cloud`) está sendo construído em paralelo como uma segunda opção, atrás de um `ChannelAdapter` comum ("seam de canais") — ou seja, eles suportam os dois, com o não-oficial como padrão.
+
+### 10.2 As três opções técnicas avaliadas para o CMCRM
+
+| Opção | O que é | Estabilidade | Segurança/risco | Custo/complexidade |
+|---|---|---|---|---|
+| **A — Cloud API oficial direta** (adotada, já implementada no scaffold) | CMCRM fala direto com `graph.facebook.com`, cada organização com seu próprio Meta App/WABA (BYO) | Depende só da Meta; exposta à variação de `quality_rating`/limites de conta, mas sem camada extra de indisponibilidade | Sem ToS violado; risco de suspensão de conta gerido diretamente com a Meta; menor superfície de terceiros tocando dado de conversa (só Meta + CMCRM) | Sem custo de intermediário; mais engenharia própria (Embedded Signup, rotação de token, monitorar `quality_rating`) |
+| **B — BSP/parceiro oficial** (ex.: 360dialog, Gupshup, Twilio, Zenvia, Take Blip) | Ainda Cloud API oficial, mas através de um revendedor autorizado pela Meta que gerencia parte da relação técnica/comercial com a WABA | BSP pode amortecer problema de conta (suporte dedicado), mas adiciona um segundo ponto de falha (outage do BSP derruba o canal mesmo com a Meta no ar) | Ainda oficial (sem risco de ban por ToS), mas mais um terceiro processando dado de conversa — exige DPA/contrato adicional, mais superfície LGPD | Custo recorrente de markup sobre o preço da Meta; menos engenharia própria (alguns BSPs já entregam Embedded Signup pronto) |
+| **C — Wrapper não-oficial de WhatsApp Web** (WAHA/Baileys/whatsapp-web.js, canal principal do DeskcommCRM) | Automação de uma sessão de WhatsApp Web via protocolo não documentado publicamente pela Meta | Depende de engenharia reversa que quebra sempre que a Meta muda o protocolo do WhatsApp Web — o próprio DeskcommCRM precisou construir uma camada de abstração (`ChannelAdapter`) antecipando essa troca | **Viola os Termos de Serviço do WhatsApp** para uso comercial automatizado; risco real de banimento do número sem canal de recurso oficial — para um cliente B2B pagante, perder o número comercial é um dano grave e um risco reputacional/legal para o CMCRM como fornecedor | Sem custo de API (grátis), mas custo de manutenção contínua da engenharia reversa e risco operacional muito maior |
+
+### 10.3 Decisão
+
+**Manter a Opção A — Cloud API oficial direta, sem BSP.** Reconfirma doc 01 §12.1/doc 06 §13.3, não reabre.
+
+Razões, para estabilidade e segurança especificamente (pergunta que motivou este estudo):
+
+1. **Opção C está descartada por segurança, não é uma questão técnica de gosto.** Um wrapper não-oficial expõe o cliente do CMCRM (uma empresa pagante) ao risco de perder o número comercial de WhatsApp sem nenhum canal de recurso — inaceitável para um CRM B2B que já trata retenção, RLS e auditoria como requisitos de primeira classe em todo o resto do produto (Spikes 2/3). A instabilidade de manutenção (protocolo não documentado, quebra a cada mudança da Meta) é o próprio DeskcommCRM quem demonstra, ao precisar de uma camada de abstração de canal só para poder trocar de fornecedor quando (não se) o WAHA parar de funcionar.
+2. **Opção B (BSP) não é descartada por insegurança, mas por desalinhamento arquitetural e de custo.** O CMCRM já fechou, no Spike 5 (ADR 0005 §4, item 7), que **BYO é a via primária de credencial** — cada organização traz sua própria chave/conta, plataforma é só fallback. Isso é exatamente o modelo de Opção A (cada tenant com seu próprio Meta App/WABA) e conflita com o modelo comercial típico de BSP (que tende a intermediar/revender a relação com a WABA). Adotar um BSP agora quebraria essa consistência sem resolver um problema real que o CMCRM tenha hoje — fica documentado como opção futura (§10.4), não uma necessidade atual.
+3. **Direta é o que já está construído e provado tecnicamente** (§4) — nenhum retrabalho de arquitetura é necessário; a decisão de fornecedor não muda nada do scaffold, só confirma que ele é o caminho certo.
+
+### 10.4 Trabalho futuro documentado (não bloqueante)
+
+Se a fricção de onboarding do Meta App/verificação de negócio se mostrar um problema real para clientes menores do CMCRM (App Review da Meta pode ser lento para empresas novas/pequenas), reavaliar um BSP como **opção adicional opcional** por tenant — nunca como substituto único —, mantendo a Opção A como caminho padrão. Não é uma decisão a antecipar agora (doc 00 §3, regra 1: não planejar o que depende de um problema ainda não observado).
