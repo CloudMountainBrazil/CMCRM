@@ -7,6 +7,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { extractInboundMessages } from "./whatsapp/webhook-payload.js";
 import { WhatsappTemporalClientService } from "./whatsapp/temporal-client.service.js";
 import { verifyWhatsappSignature } from "./whatsapp/verify-signature.js";
+import { timingSafeEqual } from "node:crypto";
 
 type RawBodyRequest = FastifyRequest & { rawBody?: Buffer };
 
@@ -19,6 +20,14 @@ type RawBodyRequest = FastifyRequest & { rawBody?: Buffer };
  * abaixo. `@ApiExcludeController`: não é um endpoint de produto, não deve aparecer no
  * Swagger consumido por `packages/contracts`.
  */
+/** Comparacao constant-time do verify_token do handshake GET, mesmo padrao ja usado no POST (verify-signature.ts). */
+function timingSafeEqualStrings(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return timingSafeEqual(bufA, bufB);
+}
+
 @ApiExcludeController()
 @Controller("communications/webhook")
 export class CommunicationsWebhookController {
@@ -34,7 +43,8 @@ export class CommunicationsWebhookController {
   @HttpCode(200)
   verify(@Query("hub.mode") mode: string, @Query("hub.verify_token") token: string, @Query("hub.challenge") challenge: string, @Res() reply: FastifyReply) {
     const expected = process.env.META_WEBHOOK_VERIFY_TOKEN;
-    if (expected && mode === "subscribe" && token === expected) {
+    const tokenMatches = Boolean(expected) && Boolean(token) && timingSafeEqualStrings(token, expected as string);
+    if (expected && mode === "subscribe" && tokenMatches) {
       this.logger.log("verificação de handshake do webhook aceita");
       reply.status(200).send(challenge);
       return;

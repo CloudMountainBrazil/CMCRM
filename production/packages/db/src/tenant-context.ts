@@ -37,8 +37,11 @@ export async function withTenant<T>(
  * transaction-local já provado (`app.current_org_id`) com uma segunda política
  * permissiva só de leitura (`organizations_select_scheduler`, migration 0005) —
  * `cmcrm_app` já tem `grant select` em `organizations` desde a Fase 1, só faltava a
- * política. Uso exclusivo: a activity de varredura de SLA; nenhum outro código lê
- * `organizations` fora de tenant.
+ * política. Uso conhecido (2, Fase 5 em diante — mantenha esta lista atualizada a cada
+ * novo uso): (1) a activity de varredura de SLA (Fase 3); (2) o webhook do WhatsApp
+ * (`communications-webhook.controller.ts`, Fase 5), que resolve `organization_id` a
+ * partir de `phone_number_id` ANTES de existir sessão/tenant — mesmo select mínimo,
+ * sem escrita, sem alargar RLS.
  */
 export async function withScheduler<T>(db: Kysely<Database>, fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
   return db.transaction().execute(async (trx) => {
