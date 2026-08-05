@@ -1,0 +1,341 @@
+<title>CMCRM — Gate F · Painel de Fases</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --radius: 8px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  code, pre { font-family: var(--font-mono); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; display: flex; flex-direction: column; gap: 28px; }
+
+  .hero { display: flex; flex-direction: column; gap: 8px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .hero h1 { font-size: 24px; font-weight: 700; }
+  .hero p { font-size: 13.5px; color: var(--text-soft); max-width: 72ch; }
+
+  .overall-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 10px; }
+  .overall-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .overall-top h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .overall-pct { font-size: 22px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .progress-track { height: 10px; border-radius: 999px; background: var(--neutral-200); overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
+  .progress-track.mini { height: 6px; }
+  .progress-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .track-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .track-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-soft); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px 5px 10px; }
+  .track-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); flex-shrink: 0; }
+  .track-chip code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+  .next-card { border: 1px solid var(--mist-strong); background: var(--mist); border-radius: var(--radius); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+  .next-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .next-card-head h2 { font-size: 15px; font-weight: 700; color: var(--accent); }
+  .next-card p.desc { font-size: 13px; color: var(--text-soft); }
+  .prompt-box { position: relative; }
+  .prompt-box pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 340px; overflow-y: auto; }
+  .copy-btn { position: sticky; float: right; top: 8px; margin: 8px 8px 0 0; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .copy-btn:hover { background: var(--neutral-100); }
+  .copy-btn[data-copied="true"] { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+
+  .group-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 4px 0 -4px 4px; }
+
+  .phase-list { display: flex; flex-direction: column; gap: 8px; }
+  .phase-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px; box-shadow: var(--shadow-card); }
+  .phase-num { width: 26px; height: 26px; border-radius: 50%; background: var(--neutral-100); color: var(--text-muted); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .phase-card[data-status="done"] .phase-num { background: var(--success-bg); color: var(--success); }
+  .phase-card[data-status="current"] .phase-num { background: var(--accent); color: var(--accent-contrast); }
+  .phase-card[data-status="blocked"] .phase-num { background: var(--warning-bg); color: var(--warning); }
+  .phase-main { flex: 1; min-width: 0; }
+  .phase-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .phase-title { font-size: 13.5px; font-weight: 600; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-done { background: var(--success-bg); color: var(--success); } .badge-done .badge-dot { background: var(--success); }
+  .badge-current { background: var(--mist); color: var(--accent); } .badge-current .badge-dot { background: var(--accent); }
+  .badge-pending { background: var(--inactive-bg); color: var(--inactive); } .badge-pending .badge-dot { background: var(--inactive); }
+  .badge-blocked { background: var(--warning-bg); color: var(--warning); } .badge-blocked .badge-dot { background: var(--warning); }
+  .phase-summary { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .phase-progress-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .phase-progress-row .progress-track { flex: 1; }
+  .phase-progress-row .progress-sub { flex-shrink: 0; }
+  .substep-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .substep-list li { font-size: 11.5px; color: var(--text-muted); display: flex; align-items: baseline; gap: 6px; }
+  .substep-list li[data-done="true"] { color: var(--text-soft); text-decoration: line-through; text-decoration-color: var(--neutral-300); }
+  .substep-list .mark { flex-shrink: 0; font-family: var(--font-mono); }
+
+  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+</style>
+
+<main>
+  <div class="hero">
+    <span class="eyebrow">🏗️ CMCRM · Gate F — Produção</span>
+    <h1>Painel de Fases</h1>
+    <p>Cada fase roda em uma conversa nova, mesmo protocolo do Gate D/E. Este painel é atualizado ao final de cada fase concluída — a URL não muda. As 15 fases (0-14) estão sequenciadas em <code>docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md</code>, cobrindo os 27 módulos do doc 06 §3.1. Objetivo explícito: o CMCRM virar um produto real — cada fase entrega dado real, não mock.</p>
+  </div>
+
+  <div class="overall-card">
+    <div class="overall-top">
+      <h2 id="overallLabel">Progresso geral do projeto</h2>
+      <span class="overall-pct" id="overallPct">0%</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="overallFill" style="width: 0%;"></div></div>
+    <span class="progress-sub" id="overallSub">0 de 0 entregáveis concluídos em 0 de 15 fases</span>
+  </div>
+
+  <div class="track-row">
+    <span class="track-chip"><span class="dot"></span>Autorizado direto pelo proprietário do produto (05/08/2026) — sem aguardar auditoria formal de fechamento do Gate E, ver doc 10 §0</span>
+    <span class="track-chip"><span class="dot"></span>Fases 5/7/13 têm pré-requisito de credencial/endpoint externo — podem ficar bloqueadas sem travar as demais</span>
+  </div>
+
+  <div class="next-card">
+    <div class="next-card-head">
+      <h2 id="nextTitle">Fase 0 — Bootstrap de produção</h2>
+      <span class="badge badge-current"><span class="badge-dot"></span>Pronta para começar</span>
+    </div>
+    <p class="desc">NestJS 11 + Fastify 5 real, Postgres com RLS real, Keycloak real, login funcionando de ponta a ponta. Primeira fase do Gate F — sem ela, nenhuma outra pode começar. Copie o prompt numa conversa nova para iniciar.</p>
+    <div class="prompt-box">
+      <button class="copy-btn" type="button">Copiar prompt</button>
+      <pre id="phase0Prompt">Você vai executar a Fase 0 do Gate F do CMCRM (docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md, seção 3) — Bootstrap de produção: NestJS + Postgres/RLS + Keycloak real, login funcional. Esta é a PRIMEIRA fase do Gate F — nenhuma fase seguinte pode começar sem ela.
+
+Contexto: o CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. O Gate D (protótipo navegável mockado, prototype/apps/web + packages/mock-data) e o Gate E (12 spikes técnicos isolados, ADRs 0001-0012 em docs/adr/) estão tecnicamente concluídos, mas nenhum dos dois é o produto — ambos são descartáveis por design (doc 05 §18, doc 09 §3). O Gate F é onde o backend e o frontend de PRODUÇÃO são construídos de verdade, módulo por módulo, sobre as decisões já provadas pelos 12 ADRs. Plano completo com as 15 fases (0-14), decisões estruturais e dependências: docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md — leia a seção 0 (nota de autorização) e a seção 2 (decisões estruturais, valem para TODAS as fases) antes de começar.
+
+IMPORTANTE — autorização: este plano foi autorizado diretamente pelo proprietário do produto em 05/08/2026, SEM esperar a auditoria formal de fechamento do critério de saída do Gate E (doc 09 §5) — não questione essa decisão nem tente refazer essa auditoria como pré-requisito desta fase; ela é trabalho paralelo, não bloqueante (ver doc 10 §0 para o registro completo dessa decisão).
+
+Objetivo desta fase (doc 10 §3, Fase 0): criar production/ (novo diretório de topo, irmão de docs/design/prototype — nunca dentro de prototype/, que continua existindo intacto como protótipo descartável). Dentro dele: apps/api com NestJS 11 + adapter Fastify 5 (doc 06 §21.2 já recomenda essa combinação com uma tabela de critérios, mas NENHUM dos 12 spikes do Gate E chegou a subir um servidor NestJS real — todos usaram scripts TypeScript standalone via tsx; esta fase é a primeira vez que essa recomendação é exercitada com código real, mesmo espírito da Fase 0 do Gate D que confirmou/ajustou decisões de bootstrap com evidência real). Postgres real (novo, não reaproveitar o volume efêmero cmcrm_spike02_data do Spike 2) com RLS aplicado desde a primeira migration (reaproveitar o padrão withTenant()/set_config transaction-local provado no Spike 2, ADR 0002 — não redescobrir o bug de vazamento por pooling já documentado lá). Keycloak real: uma NOVA instância de produção (não cmcrm-spike03-keycloak, que é efêmero) com o realm/Organizations já modelado no Spike 3 (ADR 0004) — reaproveite os scripts de bootstrap de realm do Spike 3 (bootstrap-realm.ts) em vez de recriar o realm manualmente. apps/web: clone por referência do prototype/apps/web (mesmos componentes de design-system, mesma estrutura de rotas) com a tela de Login religada ao Keycloak real via fluxo OIDC completo (não mock) — depois do login, um App Shell vazio mas real (sem módulo de negócio ainda, só a prova de que sessão/tenant funcionam de ponta a ponta).
+
+Critérios de validação (doc 10 §3, Fase 0): logar de verdade com um usuário real criado no Keycloak; token JWT real decodificado no backend (claim org_id validado via JWKS, mesmo mecanismo do Spike 3); uma query trivial (SELECT 1) rodando sob RLS de um tenant real (não simulado); pnpm --filter api dev e pnpm --filter web dev sobem sem erro; nenhum mock de autenticação em lugar nenhum do código (grep por MSW/mock no fluxo de auth deve dar zero resultado).
+
+Estrutura interna esperada (doc 10 §2 item 2):
+production/
+  pnpm-workspace.yaml, package.json, tsconfig.base.json
+  apps/api/, apps/web/, packages/design-system/ (referência ao do protótipo), packages/db/, packages/contracts/, e2e/
+
+Decisões estruturais que valem desde já e para todas as fases seguintes (releia doc 10 §2 completo, não resuma de memória): monólito modular com limites obrigatórios entre módulos (nenhum acesso direto a tabela de outro módulo); multi-tenancy via RLS em toda tabela de negócio; identidade real desde a Fase 0 (nunca login mockado em nenhuma fase futura); execução durável via Temporal para qualquer job longo que aparecer nas fases seguintes; frontend evolutivo (nunca redesenhar telas do zero, só trocar mock por chamada real); nenhuma integração externa conta como concluída só por mock; cada fase só fecha quando o FRONTEND está religado a dado real, não só o backend pronto.
+
+Ao concluir: atualize docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md se alguma decisão nova tiver sido tomada durante a fase (registre com justificativa, mesmo padrão do doc 08). Releia o estado atual do painel (design/gate-f-painel-fases.html) antes de editar. Marque os entregáveis da Fase 0 no array de substeps de cada fase (isso recalcula automaticamente a barra de progresso da fase E a barra de progresso geral do projeto — não edite as porcentagens à mão, elas são calculadas em JS a partir de quantos substeps de cada fase têm done:true). Gere o prompt de handoff da Fase 1 (Identity, Organizations, Users & Teams, Permissions) no card "next-card", substituindo este. IMPORTANTE — mesmo passo obrigatório usado desde o Gate D/E, não pule: depois de editar e commitar o arquivo local, publique/atualize também o Artifact publicado (use a Artifact tool passando `url: PANEL_URL`, a constante já declarada no bloco de script deste arquivo, para atualizar no lugar, nunca criar um novo Artifact). Use o mesmo favicon já em uso (🏗️) para manter a identidade da aba estável entre republicações. CUIDADO: nunca escreva a tag de abertura/fechamento do bloco de script por extenso dentro deste bloco de pre (ela fecha o bloco e quebra a página) — se precisar mencioná-la, escreva por extenso como fiz aqui ou use entidades HTML. Repita esta instrução no que você escrever a seguir, para que o hábito se mantenha.</pre>
+    </div>
+  </div>
+
+  <div class="phase-list" id="phaseList"></div>
+
+  <div class="footnote">
+    <span>Plano completo: <code>docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md</code> · Stack: <code>docs/CMCRM_06_INVESTIGACAO_E_DECISAO_DE_STACK_v1.0.md</code> · ADRs do Gate E: <code>docs/adr/0001</code>–<code>0012</code> · Painel do Gate E: <code>design/gate-e-painel-spikes.html</code></span>
+    <span id="lastUpdated"></span>
+  </div>
+</main>
+
+<script>
+  var PANEL_URL = "https://claude.ai/code/artifact/37fa219e-3008-492c-9e3e-51ae070c8ce2";
+
+  var phases = [
+    { n: 0, title: "Bootstrap de produção", group: "Fundação", status: "current", summary: "NestJS 11 + Fastify 5, Postgres com RLS real, Keycloak real, login funcional de ponta a ponta.", substeps: [
+      { label: "production/ criado, workspace pnpm configurado", done: false },
+      { label: "apps/api NestJS 11 + Fastify 5 rodando", done: false },
+      { label: "Postgres real com RLS aplicado desde a 1ª migration", done: false },
+      { label: "Keycloak real (nova instância) com login OIDC completo", done: false },
+      { label: "apps/web clonado, Login religado, App Shell vazio pós-login", done: false }
+    ] },
+    { n: 1, title: "Identity, Organizations, Users & Teams, Permissions", group: "Fundação", status: "pending", summary: "Módulos de fundação completos — criar organização, convidar usuário, atribuir perfil de acesso, tudo real.", substeps: [
+      { label: "Schema + migrations reais (organizations/users-teams/permissions)", done: false },
+      { label: "API real dos 4 módulos", done: false },
+      { label: "Setup + Administração (Usuários/Perfis) religados", done: false },
+      { label: "403 real do backend quando falta permissão (não só esconder botão)", done: false }
+    ] },
+    { n: 2, title: "Companies & People", group: "Núcleo CRM", status: "pending", summary: "CRUD real de Empresas e Pessoas; Empresa 360 religada, 9 abas com dado real ou vazio real.", substeps: [
+      { label: "Schema + migrations reais (companies/people)", done: false },
+      { label: "API real com busca full-text (FTS/trgm do Spike 2)", done: false },
+      { label: "Lista de Empresas + Empresa 360 religadas", done: false },
+      { label: "Import respeitando limite do plano", done: false }
+    ] },
+    { n: 3, title: "Leads, Opportunities, Pipelines", group: "Núcleo CRM", status: "pending", summary: "Funil de vendas real — Kanban/tabela religado, SLA e reatribuição de lead via Temporal.", substeps: [
+      { label: "Schema + migrations reais (leads/opportunities/pipelines)", done: false },
+      { label: "API real com validação de campo obrigatório por etapa", done: false },
+      { label: "Kanban/tabela de Oportunidades religado", done: false },
+      { label: "Regra de SLA/reatribuição via Temporal, sobrevive a aba fechada", done: false }
+    ] },
+    { n: 4, title: "Activities & Tasks", group: "Núcleo CRM", status: "pending", summary: "Atividades e tarefas reais vinculadas a empresas/oportunidades/pessoas; Meu Dia religado.", substeps: [
+      { label: "Schema + migrations reais (activities/tasks)", done: false },
+      { label: "API real", done: false },
+      { label: "Tela de Tarefas + painéis de Meu Dia religados", done: false },
+      { label: "Atualização em tempo real (SSE/polling), sem reload", done: false }
+    ] },
+    { n: 5, title: "Communications + WhatsApp Cloud API real", group: "Canais", status: "pending", summary: "Fila de comunicações real; webhook real do WhatsApp; handoff automatizado→humano ligado à fila real.", substeps: [
+      { label: "Pré-requisito: Meta App com credencial real provisionado", done: false },
+      { label: "Schema + migrations reais (communications)", done: false },
+      { label: "Webhook real recebendo mensagem do WhatsApp", done: false },
+      { label: "Fila de Comunicações do protótipo religada", done: false }
+    ] },
+    { n: 6, title: "Meetings & Documents", group: "Canais", status: "pending", summary: "Upload real (storage + ClamAV), processamento de reunião real via Temporal.", substeps: [
+      { label: "Schema + migrations reais (meetings/documents)", done: false },
+      { label: "Storage + scan real (reaproveita Spike 10)", done: false },
+      { label: "Transcrição/briefing real via Temporal, sobrevive a cliente morto", done: false },
+      { label: "Abas Documentos/Reuniões religadas", done: false }
+    ] },
+    { n: 7, title: "Google Workspace & Microsoft 365 real", group: "Canais", status: "pending", summary: "OAuth real, sync de e-mail/agenda real via Pub/Sub e Graph subscriptions.", substeps: [
+      { label: "Pré-requisito: credencial Google Workspace e Microsoft 365 real", done: false },
+      { label: "OAuth real conectando uma conta", done: false },
+      { label: "Sync real via Temporal, renovação de watch sobrevive a restart", done: false },
+      { label: "Tela de Integrações religada com status real", done: false }
+    ] },
+    { n: 8, title: "Products & Proposals", group: "Comercial", status: "pending", summary: "Catálogo de produtos real; proposta real vinculada a oportunidade.", substeps: [
+      { label: "Schema + migrations reais (products/proposals)", done: false },
+      { label: "API real", done: false },
+      { label: "Aba Propostas da Oportunidade 360 religada", done: false }
+    ] },
+    { n: 9, title: "Approvals", group: "Comercial", status: "pending", summary: "Fila de aprovações real; aprovação automática abaixo de limite, escalonamento acima.", substeps: [
+      { label: "Schema + migrations reais (approvals)", done: false },
+      { label: "Regra determinística de limite (Spike 5) ligada", done: false },
+      { label: "Aprovação real muda estado real da oportunidade/proposta", done: false }
+    ] },
+    { n: 10, title: "AI runtime, Agents, Knowledge, Memory, Runs", group: "IA", status: "pending", summary: "7 agentes reais rodando contra dado real do CRM; telas de administração de IA (hoje StubPage) ganham conteúdo real.", substeps: [
+      { label: "Módulos ai-agents/ai-knowledge/ai-memory/ai-runs reais", done: false },
+      { label: "Agente real sugerindo ação sobre lead/oportunidade real", done: false },
+      { label: "Evidência/confiança/ação/resultado registrados por sugestão", done: false },
+      { label: "8 rotas de administração de IA (StubPage) religadas de verdade", done: false },
+      { label: "Produto funciona sem provedor de IA configurado", done: false }
+    ] },
+    { n: 11, title: "Analytics & Audit", group: "Operação", status: "pending", summary: "Relatórios religados a agregação real; trilha de auditoria real navegável.", substeps: [
+      { label: "Agregação real (não mais métricas pré-computadas)", done: false },
+      { label: "Trilha de auditoria real navegável na UI", done: false },
+      { label: "Relatórios religados", done: false }
+    ] },
+    { n: 12, title: "Billing & Platform Operations", group: "Operação", status: "pending", summary: "Instalação registrada de verdade no CMSaaS; deploy real dedicado com o produto dentro.", substeps: [
+      { label: "Instalação real registrada no CMSaaS (API key emitida)", done: false },
+      { label: "Heartbeat/ai-proxy reais aceitos (200, não mais 401)", done: false },
+      { label: "Deploy real da instalação dedicada (Spike 12) com produto dentro", done: false }
+    ] },
+    { n: 13, title: "PreSales Bridge", group: "Operação", status: "blocked", summary: "Integração bidirecional real Propostas↔PreSales — bloqueada até o PreSales expor o endpoint de máquina (ADR 0011 §7).", substeps: [
+      { label: "Pré-requisito: PreSales expõe endpoint de máquina (fora do CMCRM)", done: false },
+      { label: "Integração real Propostas↔PreSales", done: false },
+      { label: "Proposta real visível nos dois sistemas", done: false }
+    ] },
+    { n: 14, title: "Hardening e release", group: "Release", status: "pending", summary: "Segurança, E2E contra API real, release-readiness, declaração formal de produto pronto.", substeps: [
+      { label: "Revisão de segurança completa (RLS sob carga, autorização)", done: false },
+      { label: "E2E do protótipo migrado para rodar contra API real", done: false },
+      { label: "Checklist de release-readiness sem pendência crítica", done: false },
+      { label: "Instalação dedicada limpa sobe o produto completo do zero", done: false }
+    ] }
+  ];
+
+  function phaseDone(p) { return p.substeps.filter(function (s) { return s.done; }).length; }
+  function phaseTotal(p) { return p.substeps.length; }
+  function phasePct(p) { return phaseTotal(p) === 0 ? 0 : Math.round((phaseDone(p) / phaseTotal(p)) * 100); }
+
+  function render() {
+    var totalDone = 0, totalSteps = 0, phasesDone = 0;
+    phases.forEach(function (p) {
+      totalDone += phaseDone(p);
+      totalSteps += phaseTotal(p);
+      if (phasePct(p) === 100) phasesDone++;
+    });
+    var overallPct = totalSteps === 0 ? 0 : Math.round((totalDone / totalSteps) * 100);
+    document.getElementById("overallFill").style.width = overallPct + "%";
+    document.getElementById("overallPct").textContent = overallPct + "%";
+    document.getElementById("overallSub").textContent = totalDone + " de " + totalSteps + " entregáveis concluídos em " + phasesDone + " de " + phases.length + " fases";
+
+    var list = document.getElementById("phaseList");
+    list.innerHTML = "";
+    var lastGroup = null;
+    phases.forEach(function (p) {
+      if (p.group !== lastGroup) {
+        var label = document.createElement("div");
+        label.className = "group-label";
+        label.textContent = p.group;
+        list.appendChild(label);
+        lastGroup = p.group;
+      }
+      var pct = phasePct(p);
+      var done = phaseDone(p), total = phaseTotal(p);
+      var effectiveStatus = pct === 100 ? "done" : p.status;
+      var card = document.createElement("div");
+      card.className = "phase-card";
+      card.setAttribute("data-status", effectiveStatus);
+      var badgeClass = effectiveStatus === "done" ? "badge-done" : effectiveStatus === "current" ? "badge-current" : effectiveStatus === "blocked" ? "badge-blocked" : "badge-pending";
+      var badgeLabel = effectiveStatus === "done" ? "Concluída" : effectiveStatus === "current" ? "Em andamento" : effectiveStatus === "blocked" ? "Bloqueada (pré-requisito externo)" : "Pendente";
+      var substepsHtml = p.substeps.map(function (s) {
+        return '<li data-done="' + (s.done ? "true" : "false") + '"><span class="mark">' + (s.done ? "✓" : "○") + '</span>' + s.label + '</li>';
+      }).join("");
+      card.innerHTML =
+        '<span class="phase-num">' + p.n + '</span>' +
+        '<div class="phase-main">' +
+          '<div class="phase-top"><span class="phase-title">' + p.title + '</span><span class="badge ' + badgeClass + '"><span class="badge-dot"></span>' + badgeLabel + '</span></div>' +
+          '<div class="phase-summary">' + p.summary + '</div>' +
+          '<div class="phase-progress-row"><div class="progress-track mini"><div class="progress-fill" style="width:' + pct + '%"></div></div><span class="progress-sub">' + done + '/' + total + '</span></div>' +
+          '<ul class="substep-list">' + substepsHtml + '</ul>' +
+        '</div>';
+      list.appendChild(card);
+    });
+
+    document.getElementById("lastUpdated").textContent = "Última atualização: 5 de agosto de 2026 — Plano do Gate F criado (docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md), autorizado diretamente pelo proprietário do produto sem aguardar a auditoria formal de fechamento do Gate E. 15 fases (0-14) cobrindo os 27 módulos do doc 06 §3.1. Painel publicado — Fase 0 (Bootstrap de produção) pronta para começar.";
+  }
+  render();
+
+  document.querySelectorAll(".copy-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var pre = btn.closest(".prompt-box").querySelector("pre");
+      navigator.clipboard.writeText(pre.textContent).then(function () {
+        btn.setAttribute("data-copied", "true");
+        var original = btn.textContent;
+        btn.textContent = "Copiado!";
+        setTimeout(function () {
+          btn.removeAttribute("data-copied");
+          btn.textContent = original;
+        }, 2000);
+      });
+    });
+  });
+</script>

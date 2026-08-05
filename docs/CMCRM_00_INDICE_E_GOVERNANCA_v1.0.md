@@ -52,6 +52,7 @@ Nenhum agente de desenvolvimento deve interpretar estes documentos como autoriza
 | 07 | `CMCRM_07_REGISTRO_DE_DECISOES_v0.1.md` | Registro de decisões abertas do doc 01 §21 e validação dos Gates B/C/D |  
 | 08 | `CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md` | Plano de implementação em 16 fases do protótipo navegável (Gate D) |  
 | 09 | `CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` | Sequenciamento dos 12 spikes técnicos do Gate E e critério de saída para o PRD executável |  
+| 10 | `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` | Plano de implementação em 15 fases (0-14) do backend/frontend de produção (Gate F), autorizado diretamente pelo proprietário do produto |  
   
 ---  
   
@@ -134,17 +135,19 @@ Requer:
 - validação manual nas resoluções definidas;  
 - ausência de IDs, mensagens técnicas e widgets de desenvolvimento.  
   
-**Situação:** não construído.  
+**Situação:** concluído tecnicamente em 01/08/2026 (`CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md` v1.16, 16/16 fases, `VALIDATION_REPORT.md`, 17/18 critérios técnicos atendidos) — falta só o item 18 (aprovação visual final), decisão humana do proprietário do produto, ainda pendente. Corrigido em 05/08/2026 (esta linha dizia "não construído", desatualizada desde 01/08/2026).  
   
 ### Gate E — Tecnologia  
   
 Requer a conclusão dos spikes obrigatórios do documento 06.  
   
-**Situação:** investigação inicial concluída; spikes sequenciados em `CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` (04/08/2026); execução pendente.  
+**Situação:** os 12 spikes técnicos concluídos em 05/08/2026, ADRs 0001-0012 registrados em `docs/adr/` (`CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md`). A auditoria formal do critério de saída (doc 09 §5) não foi feita item a item — fica como trabalho paralelo recomendado, não bloqueante (ver `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` §0 para o registro da decisão do proprietário do produto de autorizar o Gate F sem esperar essa auditoria).  
   
 ### Gate F — Desenvolvimento  
   
 Somente após os Gates A a E.  
+  
+**Situação:** autorizado diretamente pelo proprietário do produto em 05/08/2026, antes da conclusão formal do Gate E (ver Situação do Gate E acima) — decisão explícita, topo da precedência normativa (§3 item 1). Plano de 15 fases em `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md`; execução em andamento a partir da Fase 0.  
   
 ---  
   
@@ -189,4 +192,5 @@ O PRD executável poderá ser produzido quando:
 | Versão | Data | Alteração |  
 |---|---|---|  
 | 1.0 | 28/07/2026 | Consolidação inicial do novo conceito do CMCRM após reinício do brainstorm |  
-| 1.1 | 04/08/2026 | Adicionada seção 1.1 registrando `https://github.com/ASFKM/CMCRM` como repositório oficial e o modelo de acesso (deploy key dedicada em `cmcrm-dev-01`) |  
+| 1.1 | 04/08/2026 | Adicionada seção 1.1 registrando `https://github.com/ASFKM/CMCRM` como repositório oficial e o modelo de acesso (deploy key dedicada em `cmcrm-dev-01`) |
+| 1.2 | 05/08/2026 | Registrado `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` na tabela de documentos (§2). Corrigida a Situação do Gate D (§4), desatualizada desde 01/08/2026 ("não construído" → concluído tecnicamente, só falta aprovação visual). Atualizada a Situação do Gate E (12/12 spikes concluídos, auditoria formal do critério de saída pendente como trabalho paralelo). Adicionada Situação do Gate F: autorizado diretamente pelo proprietário do produto, antes da conclusão formal do Gate E — decisão explícita registrada em doc 10 §0. |  
