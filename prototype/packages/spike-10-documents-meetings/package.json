@@ -1,0 +1,38 @@
+{
+  "name": "spike-10-documents-meetings",
+  "private": true,
+  "type": "module",
+  "description": "Gate E, Spike 10 — validação técnica de documentos e reunião (doc 09 §3, doc 06 §22 \"Spike 10\" — numeração dos dois documentos conferida, batem desta vez): upload, storage (S3-compatible + filesystem), scan, extração de PDF, transcrição (TranscriptionProvider), chunking, embeddings (EmbeddingProvider), citação e custo. Também cobre o ADR obrigatório \"11. Storage\" do doc 09 §23. Depende dos Spikes 4 (Temporal, jobs longos) e 5 (AI runtime, credencial OpenAI reaproveitada para embeddings e mecanismo de transcrição). Protótipo de validação, não é o backend de produção do Gate F.",
+  "scripts": {
+    "prove:storage-filesystem": "tsx scripts/prove-storage-filesystem.ts",
+    "prove:pdf-extraction": "tsx scripts/prove-pdf-extraction.ts",
+    "prove:chunking": "tsx scripts/prove-chunking.ts",
+    "prove:embeddings": "tsx scripts/prove-embeddings.ts",
+    "prove:transcription-mechanism": "tsx scripts/prove-transcription-mechanism.ts",
+    "prove:scan-clamav": "tsx scripts/prove-scan-clamav.ts",
+    "prove:citation": "tsx scripts/prove-citation.ts",
+    "prove:cost": "tsx scripts/prove-cost.ts",
+    "start:document-pipeline": "tsx scripts/start-document-pipeline.ts",
+    "check:document-pipeline": "tsx scripts/check-document-pipeline.ts",
+    "worker": "tsx src/workflows/worker.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "spike-04-temporal": "workspace:*",
+    "spike-05-ai-runtime": "workspace:*",
+    "@temporalio/activity": "1.21.1",
+    "@temporalio/client": "1.21.1",
+    "@temporalio/worker": "1.21.1",
+    "@temporalio/workflow": "1.21.1",
+    "pdfjs-dist": "4.9.155"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10",
+    "pdf-lib": "1.17.1"
+  }
+}
