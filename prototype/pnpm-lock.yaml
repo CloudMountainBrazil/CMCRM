@@ -368,6 +368,49 @@ importers:
         specifier: 4.1.10
         version: 4.1.10(@types/node@24.13.3)(jsdom@30.0.0(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@24.13.3)(typescript@6.0.3))(vite@8.1.5(@types/node@24.13.3)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.49.0)(tsx@4.23.5))
 
+  packages/spike-07-whatsapp:
+    dependencies:
+      '@temporalio/activity':
+        specifier: 1.21.1
+        version: 1.21.1
+      '@temporalio/client':
+        specifier: 1.21.1
+        version: 1.21.1
+      '@temporalio/worker':
+        specifier: 1.21.1
+        version: 1.21.1(esbuild@0.28.1)(lightningcss@1.33.0)(postcss@8.5.23)
+      '@temporalio/workflow':
+        specifier: 1.21.1
+        version: 1.21.1
+      express:
+        specifier: 5.2.1
+        version: 5.2.1(supports-color@8.1.1)
+      spike-05-ai-runtime:
+        specifier: workspace:*
+        version: link:../spike-05-ai-runtime
+      zod:
+        specifier: 4.4.3
+        version: 4.4.3
+    devDependencies:
+      '@types/express':
+        specifier: 5.0.6
+        version: 5.0.6
+      '@types/node':
+        specifier: ^24.13.2
+        version: 24.13.3
+      dotenv:
+        specifier: 17.4.2
+        version: 17.4.2
+      tsx:
+        specifier: 4.23.5
+        version: 4.23.5
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 4.1.10
+        version: 4.1.10(@types/node@24.13.3)(jsdom@30.0.0(@noble/hashes@1.8.0))(msw@2.15.0(@types/node@24.13.3)(typescript@6.0.3))(vite@8.1.5(@types/node@24.13.3)(esbuild@0.28.1)(jiti@2.7.0)(terser@5.49.0)(tsx@4.23.5))
+
 packages:
 
   '@adobe/css-tools@4.5.0':

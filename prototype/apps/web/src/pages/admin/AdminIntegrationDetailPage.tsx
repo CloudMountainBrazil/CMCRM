@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, Field, Input, SkeletonStack } from "design-system";
 import type { Integration, IntegrationStatus, WhatsappNumber } from "mock-data";
 import { useToast } from "../../shell/ToastContext";
 import { AdminLayout } from "./AdminLayout";
@@ -8,6 +8,7 @@ import { formatSyncLabel, integrationBadge, integrationBadgeStatus } from "./for
 import { useAdminData } from "./useAdminData";
 
 const RECONNECT_DELAY_MS = 1200;
+const SAVE_CONFIG_DELAY_MS = 900;
 
 export type IntegrationProvider = "google" | "microsoft" | "whatsapp";
 
@@ -140,7 +141,12 @@ export function AdminIntegrationDetailPage({ provider }: { provider: Integration
         )}
       </div>
 
-      {provider === "whatsapp" ? <WhatsappNumbersTable numbers={data.whatsappNumbers} users={data.users} /> : null}
+      {provider === "whatsapp" ? (
+        <>
+          <WhatsappNumbersTable numbers={data.whatsappNumbers} users={data.users} />
+          <WhatsappTechnicalConfigForm />
+        </>
+      ) : null}
     </AdminLayout>
   );
 }
@@ -188,6 +194,109 @@ function WhatsappNumbersTable({ numbers, users }: { numbers: WhatsappNumber[]; u
         </Button>
         <Button variant="secondary" onClick={() => showToast("Gerenciamento de números fora do escopo desta fase do protótipo.")}>
           Configurar número de equipe
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function generateVerifyToken(): string {
+  return Array.from({ length: 24 }, () => Math.floor(Math.random() * 36).toString(36)).join("");
+}
+
+interface WhatsappTechnicalConfig {
+  appId: string;
+  appSecret: string;
+  accessToken: string;
+  verifyToken: string;
+  signupConfigId: string;
+}
+
+const EMPTY_CONFIG: WhatsappTechnicalConfig = { appId: "", appSecret: "", accessToken: "", verifyToken: "", signupConfigId: "" };
+
+/**
+ * Configuração técnica do Meta App/WhatsApp Cloud API (Spike 7 do Gate E,
+ * doc 09 §3, doc 06 §22). Guarda só em estado local do componente — este
+ * protótipo (Fase 11) não tem backend real, então nada aqui é persistido
+ * ou enviado pela rede; "Salvar" e "Iniciar Embedded Signup" são
+ * simulados, mesmo padrão de `connect`/`reconnect` acima. O armazenamento
+ * real de credenciais (cifrado, escopado por organização) só existe do
+ * lado técnico do Spike 7, seguindo o mesmo contrato do `CredentialStore`
+ * do Spike 5 (ADR 0005 §5) — nunca neste formulário de protótipo.
+ */
+function WhatsappTechnicalConfigForm() {
+  const { showToast } = useToast();
+  const [draft, setDraft] = useState<WhatsappTechnicalConfig>(EMPTY_CONFIG);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const canSave = draft.appId.trim() !== "" && draft.appSecret.trim() !== "" && draft.accessToken.trim() !== "" && draft.verifyToken.trim() !== "";
+
+  function update<K extends keyof WhatsappTechnicalConfig>(key: K, value: WhatsappTechnicalConfig[K]) {
+    setSaved(false);
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  function save() {
+    setSaving(true);
+    window.setTimeout(() => {
+      setSaving(false);
+      setSaved(true);
+      showToast("Configuração técnica salva (simulada neste protótipo).");
+    }, SAVE_CONFIG_DELAY_MS);
+  }
+
+  function startEmbeddedSignup() {
+    if (draft.appId.trim() === "" || draft.signupConfigId.trim() === "") {
+      showToast("Preencha App ID e Configuration ID antes de iniciar o Embedded Signup.");
+      return;
+    }
+    showToast("Embedded Signup real acontece fora deste protótipo — ver Spike 7 técnico (doc 09 §3).");
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-sans text-[13px] font-semibold text-text">Configuração técnica (Meta App)</span>
+        {saved ? <Badge variant="success">Configurado</Badge> : <Badge variant="inactive">Não configurado</Badge>}
+      </div>
+      <p className="font-sans text-xs text-text-muted">
+        Dados do Meta App/WhatsApp Business Account usados pelo Spike 7 técnico. Nada neste formulário é enviado pela rede ou
+        persistido — é só o cadastro simulado deste protótipo.
+      </p>
+
+      <div className="flex flex-wrap gap-3">
+        <Field label="App ID" htmlFor="wa-app-id">
+          <Input id="wa-app-id" value={draft.appId} onChange={(event) => update("appId", event.target.value)} placeholder="Ex.: 1234567890123456" />
+        </Field>
+        <Field label="App Secret" htmlFor="wa-app-secret" help="Nunca reexibido após salvar.">
+          <Input id="wa-app-secret" type="password" value={draft.appSecret} onChange={(event) => update("appSecret", event.target.value)} />
+        </Field>
+        <Field label="Token de acesso (System User, permanente)" htmlFor="wa-access-token" help="Escopos whatsapp_business_messaging + whatsapp_business_management.">
+          <Input id="wa-access-token" type="password" value={draft.accessToken} onChange={(event) => update("accessToken", event.target.value)} />
+        </Field>
+        <Field label="Embedded Signup Configuration ID" htmlFor="wa-signup-config">
+          <Input id="wa-signup-config" value={draft.signupConfigId} onChange={(event) => update("signupConfigId", event.target.value)} placeholder="Ex.: 987654321098765" />
+        </Field>
+        <Field label="Verify token do webhook" htmlFor="wa-verify-token">
+          <div className="flex gap-1.5">
+            <Input id="wa-verify-token" value={draft.verifyToken} onChange={(event) => update("verifyToken", event.target.value)} />
+            <Button variant="secondary" onClick={() => update("verifyToken", generateVerifyToken())}>
+              Gerar
+            </Button>
+          </div>
+        </Field>
+        <Field label="URL do webhook" htmlFor="wa-webhook-url" help="No Meta App Dashboard, cadastre esta URL com o verify token acima.">
+          <Input id="wa-webhook-url" readOnly value="https://<seu-túnel-https>/api/integrations/whatsapp/webhook" />
+        </Field>
+      </div>
+
+      <div className="flex flex-wrap justify-end gap-2 pt-1">
+        <Button variant="secondary" onClick={startEmbeddedSignup}>
+          Iniciar Embedded Signup
+        </Button>
+        <Button variant="primary" disabled={!canSave || saving} onClick={save}>
+          {saving ? "Salvando…" : "Salvar configuração"}
         </Button>
       </div>
     </div>
