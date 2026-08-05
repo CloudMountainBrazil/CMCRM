@@ -1,0 +1,94 @@
+import { apiGet, apiPatch, apiPost } from "./client.js";
+
+export type OpportunityStageType = "aberta" | "ganha" | "perdida";
+export type OpportunityStatus = "aberta" | "ganha" | "perdida";
+
+export interface OpportunityListItemDto {
+  id: string;
+  name: string;
+  companyId: string;
+  companyName: string;
+  pipelineId: string;
+  stageId: string;
+  stageKey: string;
+  stageName: string;
+  stageType: OpportunityStageType;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  presalesUserId: string | null;
+  presalesUserName: string | null;
+  origin: string | null;
+  status: OpportunityStatus;
+  /** Vem como string do backend (tipo `numeric` do Postgres) — converta antes de formatar (ver `opportunityValueNumber` em `format.ts`). */
+  value: string;
+  currency: string;
+  expectedCloseDate: string | null;
+  probability: number | null;
+  nextAction: string | null;
+  nextActionDate: string | null;
+  outcomeReason: string | null;
+  latestProposalSummary: string | null;
+  risks: string[];
+  lastContactAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type OpportunityDetailDto = OpportunityListItemDto;
+
+export interface CreateOpportunityPayload {
+  name: string;
+  companyId: string;
+  pipelineId?: string;
+  stageId?: string;
+  ownerUserId?: string;
+  presalesUserId?: string;
+  origin?: string;
+  value?: number;
+  currency?: string;
+  expectedCloseDate?: string;
+  probability?: number;
+  nextAction?: string;
+  nextActionDate?: string;
+  risks?: string[];
+}
+
+export type UpdateOpportunityPayload = Partial<CreateOpportunityPayload> & {
+  outcomeReason?: string;
+  latestProposalSummary?: string;
+};
+
+export interface MoveOpportunityStagePayload {
+  stageId: string;
+  nextAction?: string;
+  expectedCloseDate?: string;
+  outcomeReason?: string;
+}
+
+/**
+ * Oportunidades reais (Fase 3, doc 10 §3, módulo `opportunities`) — evolução real do
+ * Kanban/tabela do protótipo (Gate C `oportunidades-v1.html`): mesma UX de
+ * Kanban+tabela+painel lateral, agora dado real via estes endpoints (`JwtAuthGuard` +
+ * `BusinessWriteGuard` nas rotas de escrita, 403 real para Visualizador).
+ */
+export function listOpportunities(query?: string): Promise<OpportunityListItemDto[]> {
+  const search = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  return apiGet(`/opportunities${search}`);
+}
+
+export function getOpportunity(id: string): Promise<OpportunityDetailDto> {
+  return apiGet(`/opportunities/${id}`);
+}
+
+export function createOpportunity(payload: CreateOpportunityPayload): Promise<OpportunityDetailDto> {
+  return apiPost("/opportunities", payload);
+}
+
+export function updateOpportunity(id: string, payload: UpdateOpportunityPayload): Promise<OpportunityDetailDto> {
+  return apiPatch(`/opportunities/${id}`, payload);
+}
+
+/** Move de etapa — é aqui que a validação real de campos obrigatórios por etapa acontece (400 real do backend). */
+export function moveOpportunityStage(id: string, payload: MoveOpportunityStagePayload): Promise<OpportunityDetailDto> {
+  return apiPatch(`/opportunities/${id}/stage`, payload);
+}

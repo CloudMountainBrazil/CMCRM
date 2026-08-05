@@ -4,9 +4,12 @@ import { DbModule } from "./db/db.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
+import { LeadsModule } from "./modules/leads/leads.module.js";
+import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
+import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
 
 @Module({
@@ -19,6 +22,9 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     OrganizationsModule,
     CompaniesModule,
     PeopleModule,
+    PipelinesModule,
+    OpportunitiesModule,
+    LeadsModule,
     HealthModule,
   ],
 })

@@ -113,6 +113,112 @@ export interface CompanyPeopleTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `pipelines` (doc 10 §2 item 3). Fase 3: 1 pipeline fixo seedado por organização. */
+export interface PipelinesTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  is_default: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `pipelines`. `key` é o slug estável (ex. 'negociacao') usado pela regra de campo obrigatório. */
+export interface StagesTable {
+  id: Generated<string>;
+  organization_id: string;
+  pipeline_id: string;
+  key: string;
+  name: string;
+  stage_order: number;
+  /** 'aberta' | 'ganha' | 'perdida'. */
+  type: string;
+  tone: string | null;
+  description: string | null;
+  entry_criteria: string | null;
+  exit_trigger: string | null;
+  suggested_probability: number | null;
+  /** item 43 do doc08: exigência real de backend por etapa, não fixture de frontend. */
+  requires_next_action: ColumnType<boolean, boolean | undefined, boolean>;
+  requires_expected_close_date: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `opportunities` (doc 10 §2 item 3). `last_contact_at` alimenta a regra de SLA/reatribuição via Temporal. */
+export interface OpportunitiesTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  company_id: string;
+  pipeline_id: string;
+  stage_id: string;
+  owner_user_id: string | null;
+  /** Pré-vendas vinculado (doc 01 §13.5, escopo "oportunidades vinculadas"). */
+  presales_user_id: string | null;
+  origin: string | null;
+  /** 'aberta' | 'ganha' | 'perdida'. */
+  status: ColumnType<string, string | undefined, string>;
+  value: ColumnType<string, string | number | undefined, string | number>;
+  currency: ColumnType<string, string | undefined, string>;
+  expected_close_date: ColumnType<Date, string | undefined | null, string | null>;
+  probability: number | null;
+  next_action: string | null;
+  next_action_date: ColumnType<Date, string | undefined | null, string | null>;
+  outcome_reason: string | null;
+  latest_proposal_summary: string | null;
+  risks: ColumnType<string[], string[] | undefined, string[]>;
+  last_contact_at: ColumnType<Date, string | undefined, string>;
+  search_vector: ColumnType<unknown, never, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Trilha real de movimentação de etapa (doc 10 §3, critério "tudo persistido") — base de dado para SLA/auditoria futura. */
+export interface OpportunityStageHistoryTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  from_stage_id: string | null;
+  to_stage_id: string;
+  changed_by_user_id: string | null;
+  changed_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `leads` (doc 10 §2 item 3). */
+export interface LeadsTable {
+  id: Generated<string>;
+  organization_id: string;
+  contact_name: string | null;
+  /** 'whatsapp'|'formulario'|'email'|'evento'|'indicacao'|'importacao'|'api'|'integracao'|'manual'. */
+  origin: ColumnType<string, string | undefined, string>;
+  /** 'novo'|'em-qualificacao'|'qualificado'|'descartado'|'convertido'. */
+  status: ColumnType<string, string | undefined, string>;
+  channel_handle: ColumnType<string, string | undefined, string>;
+  message: string | null;
+  owner_user_id: string | null;
+  converted_company_id: string | null;
+  converted_opportunity_id: string | null;
+  ambiguous_matches: ColumnType<unknown, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Prova persistida da regra determinística de SLA/reatribuição (doc 07 §2.19, ADR 0003) —
+ * gravada pela activity do Temporal, nunca pelo frontend (doc 10 §3, critério backend-first).
+ */
+export interface SlaEventsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  /** 'reatribuicao' | 'alerta_sla'. */
+  kind: string;
+  days_since_last_contact: number;
+  previous_owner_user_id: string | null;
+  new_owner_user_id: string | null;
+  detail: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -121,4 +227,10 @@ export interface Database {
   companies: CompaniesTable;
   people: PeopleTable;
   company_people: CompanyPeopleTable;
+  pipelines: PipelinesTable;
+  stages: StagesTable;
+  opportunities: OpportunitiesTable;
+  opportunity_stage_history: OpportunityStageHistoryTable;
+  leads: LeadsTable;
+  sla_events: SlaEventsTable;
 }

@@ -1,0 +1,79 @@
+import { ApiProperty } from "@nestjs/swagger";
+import { IsArray, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, Min, MinLength } from "class-validator";
+
+export class CreateOpportunityDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  name!: string;
+
+  @ApiProperty()
+  @IsUUID()
+  companyId!: string;
+
+  @ApiProperty({ required: false, description: "Se omitido, usa o pipeline default da organização" })
+  @IsOptional()
+  @IsUUID()
+  pipelineId?: string;
+
+  @ApiProperty({ required: false, description: "Se omitido, usa a primeira etapa 'aberta' do pipeline" })
+  @IsOptional()
+  @IsUUID()
+  stageId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  ownerUserId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsUUID()
+  presalesUserId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  origin?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(999999999999.99)
+  value?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  currency?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsISO8601()
+  expectedCloseDate?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsNumber()
+  probability?: number;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  nextAction?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsISO8601()
+  nextActionDate?: string;
+
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  risks?: string[];
+}
+
+export const OPPORTUNITY_STATUSES = ["aberta", "ganha", "perdida"] as const;
+export type OpportunityStatus = (typeof OPPORTUNITY_STATUSES)[number];

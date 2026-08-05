@@ -1,5 +1,5 @@
 export { createDb, createPool } from "./db.js";
-export { withTenant } from "./tenant-context.js";
+export { withTenant, withScheduler } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export type {
   Database,
@@ -11,4 +11,10 @@ export type {
   CompaniesTable,
   PeopleTable,
   CompanyPeopleTable,
+  PipelinesTable,
+  StagesTable,
+  OpportunitiesTable,
+  OpportunityStageHistoryTable,
+  LeadsTable,
+  SlaEventsTable,
 } from "./types.js";

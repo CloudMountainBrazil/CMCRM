@@ -89,11 +89,29 @@ export class AdminClient {
     return json.value;
   }
 
+  /**
+   * Achado real, Fase 3 (doc 10 §6): `GET .../organizations` sem `first`/`max` volta só a
+   * PRIMEIRA página (limite default do Keycloak, 100 registros) — funcionou em todas as
+   * Fases 0-2 porque o realm ainda tinha poucas dezenas de organizações de teste; passou a
+   * falhar de verdade (`ensureOrganization` lançando "não encontrada após criação" mesmo
+   * logo depois do POST 201) só quando o acúmulo de organizações de e2e ao longo das fases
+   * ultrapassou 100 — a organização nova nem sempre cai na primeira página. Corrigido para
+   * paginar de verdade (`first`/`max`) até encontrar o alias ou esgotar as páginas, em vez
+   * de assumir que a lista inteira cabe numa chamada. `?search=` continua não servindo
+   * (casa contra nome/domínio, não alias, achado do ADR 0004 §3.1.2).
+   */
   async findOrganizationByAlias(realm: string, alias: string): Promise<{ id: string; alias: string } | null> {
-    // `?search=` do endpoint de organizations casa contra nome/domínio, não contra alias
-    // (achado do ADR 0004 §3.1.2) — lista tudo e filtra no cliente.
-    const { json } = await this.request<Array<{ id: string; alias: string }>>("GET", `/admin/realms/${realm}/organizations`);
-    return json?.find((o) => o.alias === alias) ?? null;
+    const pageSize = 100;
+    for (let first = 0; ; first += pageSize) {
+      const { json } = await this.request<Array<{ id: string; alias: string }>>(
+        "GET",
+        `/admin/realms/${realm}/organizations?first=${first}&max=${pageSize}`,
+      );
+      if (!json || json.length === 0) return null;
+      const match = json.find((o) => o.alias === alias);
+      if (match) return match;
+      if (json.length < pageSize) return null;
+    }
   }
 
   async ensureOrganization(realm: string, rep: { name: string; alias: string; domains: Array<{ name: string; verified: boolean }> }): Promise<string> {

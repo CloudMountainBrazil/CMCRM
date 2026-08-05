@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "infra/keycloak"
+  - "infra/temporal"
   - "e2e"
   # design-system é reaproveitado do protótipo por referência de dependência workspace,
   # nunca copiado (doc 10 §2 item 2) — o glob abaixo aponta para fora de production/,
@@ -11,6 +12,11 @@ allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
   esbuild: true
+  # Fase 3 (doc 10 §3): @temporalio/client puxa protobufjs — postinstall só imprime aviso de
+  # patrocínio (opencollective), sem efeito funcional; permitido para não deixar o install
+  # com build ignorado silenciosamente (mesmo espírito de `ignoredBuiltDependencies` abaixo,
+  # mas este É seguro rodar, não só seguro ignorar).
+  protobufjs: true
 ignoredBuiltDependencies:
   - '@scarf/scarf'
 minimumReleaseAgeExclude:

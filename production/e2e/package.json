@@ -3,12 +3,16 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Gate F — Playwright contra a API/web/Keycloak reais (doc 10 §2 item 2), substitui progressivamente o e2e do protótipo (que roda contra MSW). Fase 0: um único teste — login real de ponta a ponta.",
+  "description": "Gate F — Playwright contra a API/web/Keycloak reais (doc 10 §2 item 2), substitui progressivamente o e2e do protótipo (que roda contra MSW). Fase 3: `sla-reassignment.spec.ts` também depende de `db` (workspace) para backdate real de `last_contact_at` em teste — única forma honesta de testar uma regra de 'dias sem contato' sem esperar dias reais de relógio (doc 10 §6).",
   "scripts": {
     "test": "playwright test"
   },
+  "dependencies": {
+    "db": "workspace:*"
+  },
   "devDependencies": {
     "@playwright/test": "1.62.0",
+    "dotenv": "17.4.2",
     "typescript": "6.0.3"
   }
 }

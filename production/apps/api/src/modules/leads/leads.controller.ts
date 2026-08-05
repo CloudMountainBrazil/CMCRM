@@ -1,0 +1,58 @@
+import { Body, Controller, Get, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { TenantContext } from "db";
+import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { ConvertLeadDto } from "./dto/convert-lead.dto.js";
+import { CreateLeadDto } from "./dto/create-lead.dto.js";
+import { UpdateLeadDto } from "./dto/update-lead.dto.js";
+import { LeadsService } from "./leads.service.js";
+
+/** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
+@ApiTags("leads")
+@Controller("leads")
+export class LeadsController {
+  constructor(@Inject(LeadsService) private readonly leads: LeadsService) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Lista leads reais visíveis ao perfil do usuário" })
+  list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.leads.list(tenantContext, viewerEmail);
+  }
+
+  @Get(":id")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Lead real por id (404 se fora do escopo de visibilidade do perfil)" })
+  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+    return this.leads.findById(tenantContext, viewerEmail, id);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria lead real (origem manual ou de canal — webhook real de WhatsApp/formulário chega na Fase 5)" })
+  create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateLeadDto) {
+    return this.leads.create(tenantContext, dto);
+  }
+
+  @Patch(":id")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Edita lead real" })
+  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateLeadDto) {
+    return this.leads.update(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Post(":id/convert")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Converte o lead em uma Oportunidade real (doc 05 §10, Roteiro C)" })
+  convert(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: ConvertLeadDto) {
+    return this.leads.convert(tenantContext, viewerEmail, id, dto);
+  }
+}

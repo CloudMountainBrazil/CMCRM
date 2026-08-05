@@ -4,6 +4,7 @@ import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 
@@ -33,6 +34,7 @@ export class OrganizationsService {
     @Inject(KYSELY_BOOTSTRAP_DB) private readonly bootstrapDb: Kysely<Database>,
     @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
+    @Inject(PipelinesService) private readonly pipelines: PipelinesService,
   ) {}
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
@@ -110,6 +112,10 @@ export class OrganizationsService {
 
       await this.usersTeams.insertAdminUser(trx, { organizationId, email: dto.admin.email, name: dto.admin.nomeCompleto });
       await this.usersTeams.insertTeams(trx, organizationId, teamNames);
+      // Fase 3 (doc 10 §6): todo tenant novo já nasce com o funil de vendas pronto — sem
+      // isso, Oportunidades ficaria vazia até um passo manual de setup que não existe em
+      // nenhum wireframe (doc 04/05 nunca desenharam "criar pipeline" como etapa do wizard).
+      await this.pipelines.seedDefaultPipeline(trx, organizationId);
 
       return { organizationId, slug };
     });

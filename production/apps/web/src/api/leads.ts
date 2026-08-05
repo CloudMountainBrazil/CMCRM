@@ -1,0 +1,77 @@
+import { apiGet, apiPatch, apiPost } from "./client.js";
+
+export type LeadOrigin = "whatsapp" | "formulario" | "email" | "evento" | "indicacao" | "importacao" | "api" | "integracao" | "manual";
+export type LeadStatus = "novo" | "em-qualificacao" | "qualificado" | "descartado" | "convertido";
+
+export interface LeadAmbiguousMatch {
+  companyId: string;
+  confidence?: number;
+}
+
+export interface LeadDto {
+  id: string;
+  contactName: string | null;
+  origin: LeadOrigin;
+  status: LeadStatus;
+  channelHandle: string;
+  message: string | null;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  convertedCompanyId: string | null;
+  convertedOpportunityId: string | null;
+  ambiguousMatches: LeadAmbiguousMatch[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateLeadPayload {
+  contactName?: string;
+  origin: LeadOrigin;
+  channelHandle: string;
+  message?: string;
+  ownerUserId?: string;
+}
+
+export type UpdateLeadPayload = Partial<CreateLeadPayload> & { status?: LeadStatus };
+
+export interface ConvertLeadPayload {
+  companyId: string;
+  opportunityName: string;
+  value?: number;
+  ownerUserId?: string;
+}
+
+/**
+ * Resposta de `POST /leads/:id/convert` não documentada explicitamente no contrato desta
+ * fase — assumimos o mesmo padrão de mutação usado no resto do módulo (retorna o `Lead`
+ * atualizado, já com `convertedCompanyId`/`convertedOpportunityId` preenchidos), já que é
+ * o formato mínimo suficiente para navegar à oportunidade recém-criada. Se o backend real
+ * devolver algo diferente (ex.: `{ lead, opportunity }`), ajustar aqui é a única mudança
+ * necessária no frontend.
+ */
+export type ConvertLeadResult = LeadDto;
+
+/**
+ * Leads reais (Fase 3, doc 10 §3, módulo `leads`) — esta fase só cobre leitura/gestão do
+ * lead e conversão manual; o fluxo de conversão a partir da fila de Comunicações
+ * (`ConvertLeadDialog` do protótipo) é da Fase 5 (módulo `communications`), fora de escopo.
+ */
+export function listLeads(): Promise<LeadDto[]> {
+  return apiGet("/leads");
+}
+
+export function getLead(id: string): Promise<LeadDto> {
+  return apiGet(`/leads/${id}`);
+}
+
+export function createLead(payload: CreateLeadPayload): Promise<LeadDto> {
+  return apiPost("/leads", payload);
+}
+
+export function updateLead(id: string, payload: UpdateLeadPayload): Promise<LeadDto> {
+  return apiPatch(`/leads/${id}`, payload);
+}
+
+export function convertLead(id: string, payload: ConvertLeadPayload): Promise<ConvertLeadResult> {
+  return apiPost(`/leads/${id}/convert`, payload);
+}

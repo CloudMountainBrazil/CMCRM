@@ -25,3 +25,24 @@ export async function withTenant<T>(
     return fn(trx);
   });
 }
+
+/**
+ * Fase 3 (doc 10 §3): primeiro job de sistema que precisa enumerar organizações
+ * ATRAVÉS de tenants (varredura de SLA/reatribuição de lead parado via Temporal,
+ * ADR 0003) — `withTenant()` não serve aqui de propósito (não há UM tenant, é a
+ * varredura que decide quais tenants têm oportunidade parada). `organizations`
+ * também tem `force row level security` (migration 0002); em vez de um role Postgres
+ * novo com BYPASSRLS (superfície de privilégio maior, mesmo risco que motivou o pool
+ * `cmcrm_bootstrap` dedicado só a INSERT na Fase 1), reusa o MESMO idioma de GUC
+ * transaction-local já provado (`app.current_org_id`) com uma segunda política
+ * permissiva só de leitura (`organizations_select_scheduler`, migration 0005) —
+ * `cmcrm_app` já tem `grant select` em `organizations` desde a Fase 1, só faltava a
+ * política. Uso exclusivo: a activity de varredura de SLA; nenhum outro código lê
+ * `organizations` fora de tenant.
+ */
+export async function withScheduler<T>(db: Kysely<Database>, fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`select set_config('app.is_scheduler', 'true', true)`.execute(trx);
+    return fn(trx);
+  });
+}

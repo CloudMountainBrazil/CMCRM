@@ -1,0 +1,79 @@
+name: cmcrm-prod-temporal
+
+# Fase 3 (doc 10 §3): primeira infra de Temporal de PRODUÇÃO do Gate F (ADR 0003) — copiada
+# tal qual de `prototype/packages/spike-04-temporal/docker-compose.yml` (2 achados reais já
+# corrigidos lá: sem DYNAMIC_CONFIG_FILE_PATH, sem healthcheck no serviço `temporal`, imagem
+# `auto-setup` não tem tctl/shell), só com nomes/portas/volumes próprios de produção
+# (`cmcrm-prod-*`, mesmo padrão de `packages/db` e `infra/keycloak`) — nunca compartilhando
+# rede/volume com o spike ou com `cmcrm-prod-postgres`/`cmcrm-prod-keycloak`. Instalação
+# dedicada (doc 06 §17.1): sem Elasticsearch, visibility no próprio Postgres deste compose.
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: cmcrm-prod-temporal-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: temporal
+      POSTGRES_USER: temporal
+      POSTGRES_PASSWORD: ${TEMPORAL_POSTGRES_PASSWORD:?defina TEMPORAL_POSTGRES_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:5547:5432"
+    volumes:
+      - cmcrm_prod_temporal_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U temporal -d temporal"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_prod_temporal
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    container_name: cmcrm-prod-temporal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: temporal
+      POSTGRES_PWD: ${TEMPORAL_POSTGRES_PASSWORD:?defina TEMPORAL_POSTGRES_PASSWORD no .env local, nunca no compose}
+      POSTGRES_SEEDS: postgres
+      ENABLE_ES: "false"
+    ports:
+      - "127.0.0.1:7233:7233"
+    # Sem healthcheck (achado real do Spike 4: imagem sem tctl/curl/shell) — prontidão
+    # validada por retry do client TypeScript (worker/ensure-schedule), mesmo padrão do spike.
+    networks:
+      - cmcrm_prod_temporal
+
+  # Achado de revisão de segurança (Fase 3, doc 10 §6): esta UI não tem autenticação própria
+  # e mostra histórico de execução (organization_id/opportunity_id/owner_user_id) de TODOS
+  # os tenants, já que o worker roda globalmente — aceitável hoje só porque a porta é
+  # publicada em 127.0.0.1 (nunca 0.0.0.0), mesmo padrão do Spike 4. Nota operacional para
+  # quando este compose for adaptado a um deploy real (Fase 12, SaaS/dedicado): NUNCA expor
+  # esta porta via reverse proxy/port-forward sem colocar autenticação na frente.
+  temporal-ui:
+    image: temporalio/ui:2.40.1
+    container_name: cmcrm-prod-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:5173
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks:
+      - cmcrm_prod_temporal
+
+networks:
+  cmcrm_prod_temporal:
+    name: cmcrm_prod_temporal
+
+volumes:
+  cmcrm_prod_temporal_pg:
+    name: cmcrm_prod_temporal_pg

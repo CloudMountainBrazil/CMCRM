@@ -1,0 +1,29 @@
+{
+  "name": "infra-temporal",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Gate F, Fase 3 — infra/temporal: primeira instância real de Temporal de PRODUÇÃO do CMCRM (ADR 0003), copiada tal qual de `prototype/packages/spike-04-temporal` (proxyActivities/sleep/timer real), mesmo padrão de co-locação docker-compose+worker já usado por `infra/keycloak`. Varredura de SLA/reatribuição de lead parado (doc 07 §2.19) via Temporal Schedule — backend-first, sobrevive a worker restart e aba fechada.",
+  "scripts": {
+    "temporal:up": "docker compose up -d --wait",
+    "temporal:down": "docker compose down",
+    "worker": "tsx src/worker.ts",
+    "ensure-schedule": "tsx scripts/ensure-schedule.ts",
+    "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@temporalio/activity": "1.21.1",
+    "@temporalio/client": "1.21.1",
+    "@temporalio/worker": "1.21.1",
+    "@temporalio/workflow": "1.21.1",
+    "db": "workspace:*",
+    "kysely": "0.29.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3"
+  }
+}

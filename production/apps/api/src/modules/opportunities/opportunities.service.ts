@@ -1,0 +1,393 @@
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
+import type { MoveStageDto } from "./dto/move-stage.dto.js";
+import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "opportunities.id",
+  "opportunities.name",
+  "opportunities.company_id as companyId",
+  "companies.name as companyName",
+  "opportunities.pipeline_id as pipelineId",
+  "opportunities.stage_id as stageId",
+  "stages.key as stageKey",
+  "stages.name as stageName",
+  "stages.type as stageType",
+  "opportunities.owner_user_id as ownerUserId",
+  "owner.name as ownerName",
+  "opportunities.presales_user_id as presalesUserId",
+  "presales.name as presalesUserName",
+  "opportunities.origin",
+  "opportunities.status",
+  "opportunities.value",
+  "opportunities.currency",
+  "opportunities.expected_close_date as expectedCloseDate",
+  "opportunities.probability",
+  "opportunities.next_action as nextAction",
+  "opportunities.next_action_date as nextActionDate",
+  "opportunities.outcome_reason as outcomeReason",
+  "opportunities.latest_proposal_summary as latestProposalSummary",
+  "opportunities.risks",
+  "opportunities.last_contact_at as lastContactAt",
+  "opportunities.created_at as createdAt",
+  "opportunities.updated_at as updatedAt",
+] as const;
+
+/**
+ * Dona de `opportunities`/`opportunity_stage_history` (doc 10 §2 item 3). Nenhum outro
+ * módulo consulta estas tabelas direto — `leads.converted_opportunity_id` é só uma FK,
+ * `LeadsService.convert()` chama `OpportunitiesService.create()`, nunca insere em
+ * `opportunities` por conta própria.
+ */
+@Injectable()
+export class OpportunitiesService {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  /**
+   * Recorte fino de visibilidade (doc 01 §13.3/§13.5, achado 8 da Fase 1 / achado 5 da Fase
+   * 2 — adiado até existir dado real de negócio para escopar contra; esta é essa fase).
+   * `org_admin`, `executivo-comercial` e `visualizador` enxergam toda a organização (doc 01
+   * não define um filtro concreto para eles nesta categoria — não fabricar recorte sem
+   * regra explícita, mesmo princípio já usado no `BusinessWriteGuard`). `gestor-comercial`:
+   * só oportunidades cujo dono pertence a uma equipe que ele gerencia (`teams.manager_user_
+   * id`). `pre-vendas`: só oportunidades vinculadas a ele (dono OU pré-vendas atribuído).
+   */
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  /** Retorna a condição SQL de escopo a aplicar num `.where()`, ou `null` se o perfil vê tudo. */
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`opportunities.owner_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
+    }
+    return null;
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, query?: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunities")
+        .innerJoin("companies", "companies.id", "opportunities.company_id")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+        .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
+        .select(DETAIL_COLUMNS);
+
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+
+      const trimmed = query?.trim();
+      if (trimmed) {
+        builder = builder.where(
+          sql<boolean>`(opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed}))`,
+        );
+      }
+
+      return builder.orderBy("opportunities.created_at", "desc").limit(500).execute();
+    });
+  }
+
+  private selectDetail(trx: Transaction<Database>, id: string) {
+    return trx
+      .selectFrom("opportunities")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .innerJoin("stages", "stages.id", "opportunities.stage_id")
+      .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+      .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
+      .select(DETAIL_COLUMNS)
+      .where("opportunities.id", "=", id);
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const opportunity = await builder.executeTakeFirst();
+      // 404 (não 403) fora do escopo do viewer — não confirma a um Pré-vendas sem vínculo
+      // que a oportunidade de outra equipe existe (mesmo princípio de não vazar existência
+      // já aplicado em `findById` de companies/people, agora estendido a escopo, não só a
+      // tenant).
+      if (!opportunity) throw new NotFoundException("oportunidade não encontrada");
+      return opportunity;
+    });
+  }
+
+  private async resolveDefaultPipelineAndStage(trx: Transaction<Database>) {
+    const pipeline = await trx.selectFrom("pipelines").select("id").where("is_default", "=", true).executeTakeFirst();
+    if (!pipeline) throw new BadRequestException("organização sem pipeline default — contate o administrador");
+    const stage = await trx
+      .selectFrom("stages")
+      .select("id")
+      .where("pipeline_id", "=", pipeline.id)
+      .where("stage_order", "=", 1)
+      .executeTakeFirstOrThrow();
+    return { pipelineId: pipeline.id, stageId: stage.id };
+  }
+
+  /**
+   * Achado real de revisão de segurança (Fase 3, doc 10 §6): FKs de `opportunities` para
+   * `companies`/`users` são checadas pelo Postgres IGNORANDO RLS (comportamento documentado
+   * do Postgres — integridade referencial sempre bypassa row security). Sem esta validação,
+   * um usuário com permissão de escrita podia gravar o UUID de uma empresa/usuário de OUTRO
+   * tenant como `companyId`/`ownerUserId`/`presalesUserId` — a FK aceitava silenciosamente
+   * (confusão de dado cross-tenant, mesmo sem vazar leitura direta). A query roda dentro da
+   * MESMA transação sob `withTenant()`, então RLS já filtra: uma linha de outro tenant
+   * simplesmente não existe do ponto de vista desta query, "não encontrado" cobre os dois
+   * casos (id inexistente OU de outro tenant) sem diferenciar — não vaza existência.
+   */
+  private async assertCompanyInOrg(trx: Transaction<Database>, companyId: string) {
+    const row = await trx.selectFrom("companies").select("id").where("id", "=", companyId).executeTakeFirst();
+    if (!row) throw new BadRequestException("empresa inválida");
+  }
+
+  private async assertUserInOrg(trx: Transaction<Database>, userId: string) {
+    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    if (!row) throw new BadRequestException("usuário inválido");
+  }
+
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateOpportunityDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // Achado 1.2 item 4 (doc 10 §6), repetido aqui: `tenantContext.userId` é o `sub` do
+      // Keycloak, espaço de UUID diferente de `users.id` gerado pelo Postgres — usar
+      // direto como FK de `opportunity_stage_history.changed_by_user_id` viola a
+      // constraint (23503, "Key is not present in table users"). Resolve o `users.id`
+      // real por e-mail, mesmo padrão de `resolveViewer()`.
+      const actor = await this.resolveViewer(trx, viewerEmail);
+      await this.assertCompanyInOrg(trx, dto.companyId);
+      if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+      if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
+      const defaults = dto.pipelineId && dto.stageId ? null : await this.resolveDefaultPipelineAndStage(trx);
+      const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
+      const stageId = dto.stageId ?? defaults!.stageId;
+
+      const inserted = await trx
+        .insertInto("opportunities")
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: dto.name,
+          company_id: dto.companyId,
+          pipeline_id: pipelineId,
+          stage_id: stageId,
+          owner_user_id: dto.ownerUserId ?? null,
+          presales_user_id: dto.presalesUserId ?? null,
+          origin: dto.origin ?? null,
+          value: dto.value ?? 0,
+          currency: dto.currency ?? "BRL",
+          expected_close_date: dto.expectedCloseDate ?? null,
+          probability: dto.probability ?? null,
+          next_action: dto.nextAction ?? null,
+          next_action_date: dto.nextActionDate ?? null,
+          risks: dto.risks ?? [],
+          last_contact_at: new Date().toISOString(),
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+
+      await trx
+        .insertInto("opportunity_stage_history")
+        .values({
+          organization_id: tenantContext.organizationId,
+          opportunity_id: inserted.id,
+          from_stage_id: null,
+          to_stage_id: stageId,
+          changed_by_user_id: actor.userId,
+        })
+        .execute();
+
+      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Achado real de revisão de segurança (Fase 3, doc 10 §6, severidade alta): `update()`
+   * não aplicava `resolveScopeCondition` — um perfil escopado (Gestor: só a equipe;
+   * Pré-vendas: só vinculadas) conseguia editar/ler de volta uma oportunidade de OUTRA
+   * equipe/sem vínculo só sabendo o UUID, já que `BusinessWriteGuard` é binário (escreve/
+   * não escreve, não sabe de escopo). Corrigido aplicando o MESMO filtro de `findById` na
+   * busca de `existing` — 404 (não 403) se fora do escopo, mesmo padrão de não vazar
+   * existência já usado em `findById`/`listSlaEvents`.
+   */
+  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateOpportunityDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx.selectFrom("opportunities").select(["id"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("oportunidade não encontrada");
+
+      if (dto.companyId !== undefined) await this.assertCompanyInOrg(trx, dto.companyId);
+      if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
+      if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
+
+      await trx
+        .updateTable("opportunities")
+        .set({
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
+          ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
+          ...(dto.presalesUserId !== undefined ? { presales_user_id: dto.presalesUserId } : {}),
+          ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+          ...(dto.value !== undefined ? { value: dto.value } : {}),
+          ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+          ...(dto.expectedCloseDate !== undefined ? { expected_close_date: dto.expectedCloseDate } : {}),
+          ...(dto.probability !== undefined ? { probability: dto.probability } : {}),
+          ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
+          ...(dto.nextActionDate !== undefined ? { next_action_date: dto.nextActionDate } : {}),
+          ...(dto.outcomeReason !== undefined ? { outcome_reason: dto.outcomeReason } : {}),
+          ...(dto.latestProposalSummary !== undefined ? { latest_proposal_summary: dto.latestProposalSummary } : {}),
+          ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `PATCH /opportunities/:id/stage` — regra real de backend (item 43 do doc08, agora não
+   * só front): a etapa de destino carrega `requires_next_action`/`requires_expected_close_
+   * date` (dado, não fixture); se a oportunidade (já persistida OU o corpo deste request)
+   * não tiver os campos exigidos, 400 real — o Kanban do protótipo já pedia esses campos
+   * antes de mover (`pendingValidation`), este endpoint é o que torna essa exigência real
+   * mesmo para quem chamar a API direto (curl, outro cliente).
+   *
+   * `last_contact_at` é atualizado aqui (e em `create()`) — únicos dois sinais reais de
+   * contato disponíveis nesta fase, antes de `communications` (Fase 5) existir para prover
+   * eventos de contato de verdade; decisão registrada em doc 10 §6 (placeholder honesto,
+   * mesmo padrão já usado para o limite de import de CSV na Fase 2), não fabricar um sinal
+   * de "contato" que não existe ainda.
+   */
+  async moveStage(tenantContext: TenantContext, viewerEmail: string, id: string, dto: MoveStageDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const actor = await this.resolveViewer(trx, viewerEmail);
+      // Achado real de revisão de segurança (Fase 3, doc 10 §6, severidade alta) — mesmo
+      // problema de `update()`: sem este filtro, um perfil escopado conseguia mover de
+      // etapa uma oportunidade fora do seu escopo de visibilidade.
+      let existingBuilder = trx
+        .selectFrom("opportunities")
+        .select(["id", "stage_id as stageId", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
+        .where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, actor);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("oportunidade não encontrada");
+
+      const targetStage = await trx
+        .selectFrom("stages")
+        .select(["id", "type", "requires_next_action as requiresNextAction", "requires_expected_close_date as requiresExpectedCloseDate"])
+        .where("id", "=", dto.stageId)
+        .executeTakeFirst();
+      if (!targetStage) throw new BadRequestException("etapa de destino inválida");
+
+      const nextAction = dto.nextAction ?? existing.nextAction;
+      const existingExpectedCloseDate = existing.expectedCloseDate ? existing.expectedCloseDate.toISOString() : null;
+      const expectedCloseDate = dto.expectedCloseDate ?? existingExpectedCloseDate;
+      const missing: string[] = [];
+      if (targetStage.requiresNextAction && !nextAction) missing.push("nextAction");
+      if (targetStage.requiresExpectedCloseDate && !expectedCloseDate) missing.push("expectedCloseDate");
+      if (missing.length > 0) {
+        throw new BadRequestException(`campos obrigatórios ausentes para mover para esta etapa: ${missing.join(", ")}`);
+      }
+      if (targetStage.type === "perdida" && !dto.outcomeReason) {
+        throw new BadRequestException("outcomeReason é obrigatório ao mover para uma etapa de perda");
+      }
+
+      const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
+
+      await trx
+        .updateTable("opportunities")
+        .set({
+          stage_id: dto.stageId,
+          status,
+          next_action: nextAction ?? null,
+          expected_close_date: expectedCloseDate ?? null,
+          outcome_reason: dto.outcomeReason ?? null,
+          last_contact_at: new Date().toISOString(),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      await trx
+        .insertInto("opportunity_stage_history")
+        .values({
+          organization_id: tenantContext.organizationId,
+          opportunity_id: id,
+          from_stage_id: existing.stageId,
+          to_stage_id: dto.stageId,
+          changed_by_user_id: actor.userId,
+        })
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `sla_events` é gravado só pela activity do Temporal (`infra/temporal/src/activities.ts`,
+   * ADR 0003) — exceção documentada e deliberada ao module boundary (doc06 §3.1): não existe
+   * um "módulo Temporal" na malha de módulos Nest para ser dono da tabela, então
+   * `opportunities` (dona da entidade pai) expõe a leitura, mesmo espírito do pool dedicado
+   * `cmcrm_bootstrap` já usado na Fase 1 para o caso "não há um dono Nest óbvio ainda".
+   * Único propósito desta rota nesta fase: tornar o alerta de SLA observável pela própria
+   * API (doc 10 §3, critério "confirme que a reatribuição/alerta aconteceu"), não só via
+   * inspeção direta do banco no e2e.
+   */
+  async listSlaEvents(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existsBuilder = trx.selectFrom("opportunities").select("id").where("id", "=", opportunityId);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
+      const exists = await existsBuilder.executeTakeFirst();
+      if (!exists) throw new NotFoundException("oportunidade não encontrada");
+
+      return trx
+        .selectFrom("sla_events")
+        .select([
+          "id",
+          "kind",
+          "days_since_last_contact as daysSinceLastContact",
+          "previous_owner_user_id as previousOwnerUserId",
+          "new_owner_user_id as newOwnerUserId",
+          "detail",
+          "created_at as createdAt",
+        ])
+        .where("opportunity_id", "=", opportunityId)
+        .orderBy("created_at", "desc")
+        .execute();
+    });
+  }
+}
