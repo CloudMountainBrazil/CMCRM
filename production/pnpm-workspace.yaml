@@ -15,3 +15,14 @@ ignoredBuiltDependencies:
   - '@scarf/scarf'
 minimumReleaseAgeExclude:
   - '@types/pg@8.20.4'
+# Correção de vulnerabilidades Dependabot (15 alertas, 5 high/10 moderate, achado real ao
+# empurrar o commit da Fase 1 do Gate F) — forca toda a arvore a resolver essas 4
+# dependencias transitivas/diretas para a primeira versao corrigida de cada CVE aberto,
+# independente do que @nestjs/swagger, @nestjs/platform-fastify ou openapi-typescript
+# pedirem internamente. @fastify/static nao e importado em lugar nenhum do codigo
+# (so puxado pelo NestJS) - bump de major (8.x -> 10.x) e seguro aqui.
+overrides:
+  "@fastify/static": ">=10.1.2"
+  "find-my-way": ">=9.7.0"
+  "js-yaml": ">=4.3.0"
+  "lodash": ">=4.18.0"
