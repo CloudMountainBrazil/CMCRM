@@ -2,11 +2,17 @@
   "name": "infra-keycloak",
   "private": true,
   "type": "module",
-  "description": "Gate F, Fase 0 — instância real de Keycloak de produção (não cmcrm-spike03-keycloak, efêmero). Reaproveita o cliente Admin REST e o script de bootstrap de realm do Gate E, Spike 3 (ADR 0004), adaptados para o tenant real de desenvolvimento.",
+  "description": "Gate F — instância real de Keycloak de produção. Reaproveita o cliente Admin REST e o script de bootstrap de realm do Gate E, Spike 3 (ADR 0004). Fase 1 (doc 10 §3): também consumido como dependência de workspace por apps/api (módulo organizations, invite real de usuário) — por isso ganhou build/dist/exports, mesmo padrão de packages/db (doc 10 §6, achado da Fase 0: consumo direto de fonte TS não funciona entre Nest/tsx e outro workspace heterogêneo).",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
   "scripts": {
     "kc:up": "docker compose up -d --wait",
     "kc:down": "docker compose down",
     "bootstrap": "tsx scripts/bootstrap-realm.ts",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

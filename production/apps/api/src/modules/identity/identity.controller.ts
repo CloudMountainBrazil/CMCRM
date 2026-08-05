@@ -32,8 +32,17 @@ export class IdentityController {
 
       const email = claims.email ?? claims.preferred_username;
       const user = email
-        ? await trx.selectFrom("users").select(["id", "email", "name", "role"]).where("email", "=", email).executeTakeFirst()
+        ? await trx.selectFrom("users").select(["id", "email", "name", "role", "status"]).where("email", "=", email).executeTakeFirst()
         : undefined;
+
+      // Fase 1 (doc 10 §3): flip real de "convite-pendente" -> "ativo" no primeiro login
+      // bem sucedido — inline aqui (não em users-teams) porque é a MESMA transação/query
+      // que já carrega o usuário para a sessão, e importar UsersTeamsModule aqui criaria um
+      // ciclo (users-teams já importa identity, para JwtAuthGuard). Idempotente.
+      if (user && user.status === "convite-pendente") {
+        await trx.updateTable("users").set({ status: "ativo" }).where("id", "=", user.id).execute();
+        user.status = "ativo";
+      }
 
       // Prova explícita do critério de validação da Fase 0: "uma query trivial (SELECT 1)
       // rodando sob RLS de um tenant real" — não simulada, executada na mesma transação

@@ -1,11 +1,13 @@
 import { createRoute, redirect } from "@tanstack/react-router";
 import { getActiveUser } from "../../auth/oidc.js";
-import { AppShellPage } from "../../pages/AppShellPage.js";
+import { AppShellLayout } from "../../pages/AppShellLayout.js";
 import { rootRoute } from "../root.js";
 
 /**
  * Guard real (não o `localStorage.getItem("cmcrm.auth") === "true"` do protótipo Gate D):
  * exige uma sessão OIDC real e não expirada antes de renderizar o App Shell (doc 10 §3).
+ * Fase 1: vira rota-layout (`AppShellLayout` + `<Outlet/>`) — ver `routes/app/index.tsx` e
+ * `routes/app/admin/index.tsx` para as rotas filhas.
  */
 export const appRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -16,5 +18,5 @@ export const appRoute = createRoute({
       throw redirect({ to: "/login" });
     }
   },
-  component: AppShellPage,
+  component: AppShellLayout,
 });

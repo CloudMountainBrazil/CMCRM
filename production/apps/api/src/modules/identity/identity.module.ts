@@ -1,14 +1,16 @@
 import { Module } from "@nestjs/common";
 import { IdentityController } from "./identity.controller.js";
+import { KeycloakAdminService } from "./infrastructure/keycloak-admin.service.js";
 import { KeycloakJwtService } from "./infrastructure/keycloak-jwt.service.js";
 
 /**
- * Fase 0: só autenticação (verificação de token real + fronteira de tenant). Organizations
- * completo, Users & Teams e Permissions entram na Fase 1 (doc 10 §3).
+ * Fase 1 (doc 10 §3): identity completo — autenticação (Fase 0, `KeycloakJwtService`) +
+ * `KeycloakAdminService`, usado por organizations (bootstrap de tenant) e users-teams
+ * (convite real de usuário) para criar organization/usuário reais no Keycloak.
  */
 @Module({
   controllers: [IdentityController],
-  providers: [KeycloakJwtService],
-  exports: [KeycloakJwtService],
+  providers: [KeycloakJwtService, KeycloakAdminService],
+  exports: [KeycloakJwtService, KeycloakAdminService],
 })
 export class IdentityModule {}

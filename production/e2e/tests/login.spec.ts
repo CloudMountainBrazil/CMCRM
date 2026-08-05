@@ -7,6 +7,11 @@ import { test, expect } from "@playwright/test";
  * `/login` do protótipo Gate D). Requer `pnpm --filter web dev`, `pnpm --filter api dev` e
  * o Keycloak/Postgres reais de pé, com o tenant seedado (packages/db seed:dev-tenant +
  * infra/keycloak bootstrap).
+ *
+ * Fase 1 (doc 10 §6): App Shell ganhou chrome persistente (`AppShellLayout`, nav +
+ * `<Outlet/>`) — o texto "App Shell (Fase 0)" saiu do header; a asserção abaixo foi
+ * atualizada para o novo `<h1>Visão geral</h1>` da rota-índice `/app`, sem perder o
+ * critério original (organização/tenant real visível, SELECT 1 sob RLS).
  */
 const email = process.env.DEV_USER_EMAIL;
 const password = process.env.DEV_USER_PASSWORD;
@@ -27,7 +32,7 @@ test("login real via Keycloak chega ao App Shell com sessão/tenant reais", asyn
   await page.locator("#kc-login").click();
 
   await page.waitForURL(/\/app$/);
-  await expect(page.getByText("App Shell (Fase 0)")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
 
   // Prova visível de ponta a ponta: dado real lido do Postgres sob RLS, não um placeholder.
   const dl = page.locator("dl");

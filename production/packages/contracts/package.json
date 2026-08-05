@@ -3,7 +3,11 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Gate F — tipos OpenAPI gerados da API real (apps/api, /api/docs-json), mesmo padrão do Gate E Spike 11 (openapi-typescript + openapi-fetch, ADR 0011): nunca uma spec escrita à mão, nunca tipos mantidos manualmente em paralelo ao backend.",
+  "description": "Gate F — tipos OpenAPI gerados da API real (apps/api, /api/docs-json), mesmo padrão do Gate E Spike 11 (openapi-typescript + openapi-fetch, ADR 0011): nunca uma spec escrita à mão, nunca tipos mantidos manualmente em paralelo ao backend. Consumido como fonte TS direta por apps/web (Vite/bundler), mesmo padrão de design-system — nunca precisou de build/dist porque quem importa é sempre um bundler, não o Nest/tsx (doc 10 §6).",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
     "codegen": "tsx scripts/codegen.ts",
     "typecheck": "tsc --noEmit"

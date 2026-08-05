@@ -1,0 +1,117 @@
+import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
+import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { UsersTeamsService } from "../users-teams/users-teams.service.js";
+import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
+
+// U+0300-U+036F = marcas diacríticas combinantes (resultado de normalize("NFD") separar
+// acento de letra base) — escape unicode explícito, não o caractere literal, por
+// robustez de encoding em qualquer editor/terminal que abrir este arquivo depois.
+const COMBINING_DIACRITICS = /[̀-ͯ]/g;
+
+function slugify(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(COMBINING_DIACRITICS, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
+}
+
+/**
+ * Dona de `organizations` (doc 10 §2 item 3). `bootstrap()` é o único método que precisa
+ * do pool privilegiado `KYSELY_BOOTSTRAP_DB` (migration 0003) — todo o resto do módulo lê
+ * sob `withTenant()`/`KYSELY_DB` como qualquer outro.
+ */
+@Injectable()
+export class OrganizationsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(KYSELY_BOOTSTRAP_DB) private readonly bootstrapDb: Kysely<Database>,
+    @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
+    @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
+  ) {}
+
+  /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
+  async hasAnyOrganization(): Promise<boolean> {
+    const row = await this.bootstrapDb.selectFrom("organizations").select("id").limit(1).executeTakeFirst();
+    return row !== undefined;
+  }
+
+  async findMine(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("organizations")
+        .select(["id", "name", "slug", "legal_name", "tax_id", "country", "timezone", "currency", "created_at"])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow(),
+    );
+  }
+
+  /**
+   * "Um tenant novo criado do zero pela UI de Setup real persiste no Postgres" (doc 10 §3,
+   * critério de validação da Fase 1). Ordem deliberada (doc 10 §6): Keycloak primeiro
+   * (`ensure*` idempotente — reexecutar em caso de falha parcial reaproveita o que já
+   * existe), Postgres depois, numa única transação no pool `cmcrm_bootstrap`. Sem Temporal:
+   * é uma requisição síncrona de instalação única, não um job longo (doc 10 §2 item 6 só
+   * exige Temporal para execução longa).
+   */
+  async bootstrap(dto: BootstrapOrganizationDto) {
+    const organizationId = randomUUID();
+    const slug = `${slugify(dto.organization.nomeExibicao)}-${organizationId.slice(0, 8)}`;
+    const emailDomain = dto.admin.email.split("@")[1];
+    if (!emailDomain) throw new ConflictException("e-mail do administrador inválido");
+
+    const keycloakInternalOrgId = await this.keycloakAdmin.ensureOrganization({
+      name: dto.organization.nomeExibicao,
+      alias: organizationId,
+      domains: [{ name: emailDomain, verified: false }],
+    });
+
+    // Achado real desta fase (doc 10 §6): o perfil de usuário deste realm exige `lastName`
+    // — mandar só `firstName` com o nome completo inteiro faz o Keycloak disparar o
+    // required action "Update Account Information" no primeiro login (campo obrigatório
+    // ausente), interrompendo o fluxo OIDC antes de chegar no app. `nomeCompleto` é um
+    // único campo no wizard (doc 08); split ingênuo no primeiro espaço é suficiente aqui —
+    // não há formulário de nome/sobrenome separado para religar.
+    const [firstName, ...rest] = dto.admin.nomeCompleto.trim().split(/\s+/);
+    const lastName = rest.length > 0 ? rest.join(" ") : firstName;
+
+    const keycloakUserId = await this.keycloakAdmin.ensureUser({
+      username: dto.admin.email,
+      email: dto.admin.email,
+      enabled: true,
+      emailVerified: true,
+      firstName,
+      lastName,
+      credentials: [{ type: "password", value: dto.admin.senha, temporary: false }],
+    });
+    await this.keycloakAdmin.addOrganizationMember(keycloakInternalOrgId, keycloakUserId);
+
+    const teamNames = dto.teams.map((t) => t.nome);
+
+    return withTenant(this.bootstrapDb, { organizationId }, async (trx) => {
+      await trx
+        .insertInto("organizations")
+        .values({
+          id: organizationId,
+          name: dto.organization.nomeExibicao,
+          slug,
+          legal_name: dto.organization.razaoSocial,
+          tax_id: dto.organization.cnpj,
+          country: dto.organization.pais,
+          timezone: dto.organization.fusoHorario,
+          currency: dto.organization.moeda,
+        })
+        .execute();
+
+      await this.usersTeams.insertAdminUser(trx, { organizationId, email: dto.admin.email, name: dto.admin.nomeCompleto });
+      await this.usersTeams.insertTeams(trx, organizationId, teamNames);
+
+      return { organizationId, slug };
+    });
+  }
+}

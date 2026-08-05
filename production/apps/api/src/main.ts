@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
@@ -12,6 +13,13 @@ async function bootstrap() {
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
   app.enableCors({ origin: [webOrigin], credentials: true });
   app.setGlobalPrefix("api");
+
+  // Fase 1 (doc 10 §3): primeiros DTOs reais com corpo de requisição (bootstrap de
+  // organização, convite de usuário) — `whitelist` descarta campo não declarado no DTO em
+  // vez de deixá-lo passar silenciosamente para o service; `forbidNonWhitelisted` rejeita
+  // (400) em vez de descartar, expondo erro de integração cedo em vez de dado ignorado
+  // silenciosamente.
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
 
   // OpenAPI real servido pela própria API (doc 06 §21.2 "OpenAPI integrado") — fonte do
   // codegen de packages/contracts (mesmo padrão do Spike 11, ADR 0011), não uma spec

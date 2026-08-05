@@ -1,0 +1,96 @@
+import type { ReactNode } from "react";
+import { useNavigate } from "@tanstack/react-router";
+
+export type AdminSection = "organizacao" | "usuarios" | "equipes";
+
+interface AdminNavItem {
+  section: AdminSection;
+  label: string;
+  path: string;
+}
+
+/**
+ * Evolução de `prototype/apps/web/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
+ * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato") aplicada à
+ * Fase 1 real — só "Dados e branding" (organizations) e "Usuários e equipes"
+ * (users-teams/permissions) existem de verdade aqui. Pipelines/Integrações/IA saem do nav
+ * até as fases que os construírem (3/7/10).
+ */
+const NAV_ITEMS: AdminNavItem[] = [
+  { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
+  { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
+];
+
+export interface AdminLayoutProps {
+  active: AdminSection;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+export function AdminLayout({ active, title, description, actions, children }: AdminLayoutProps) {
+  const navigate = useNavigate();
+
+  return (
+    <div className="flex min-h-full flex-col lg:flex-row">
+      <nav aria-label="Navegação de Administração" className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden">
+        {NAV_ITEMS.map((item) => (
+          <AdminNavPill key={item.section} item={item} active={active === item.section} onNavigate={() => navigate({ to: item.path })} />
+        ))}
+      </nav>
+      <aside className="hidden w-[220px] flex-shrink-0 border-r border-border bg-surface px-2 py-4 lg:block">
+        <div className="mb-3 flex flex-col gap-0.5">
+          <span className="px-2.5 pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Organização</span>
+          {NAV_ITEMS.map((item) => (
+            <AdminNavLink key={item.section} item={item} active={active === item.section} onNavigate={() => navigate({ to: item.path })} />
+          ))}
+        </div>
+      </aside>
+      <div className="mx-auto flex min-w-0 flex-1 flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-sans text-xl font-semibold text-text">{title}</h1>
+            {description ? <p className="font-sans text-xs text-text-muted">{description}</p> : null}
+          </div>
+          {actions}
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function AdminNavLink({ item, active, onNavigate }: { item: AdminNavItem; active: boolean; onNavigate: () => void }) {
+  return (
+    <a
+      href={item.path}
+      aria-current={active ? "page" : undefined}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onNavigate();
+      }}
+      className="flex h-8 items-center rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+    >
+      {item.label}
+    </a>
+  );
+}
+
+function AdminNavPill({ item, active, onNavigate }: { item: AdminNavItem; active: boolean; onNavigate: () => void }) {
+  return (
+    <a
+      href={item.path}
+      aria-current={active ? "page" : undefined}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onNavigate();
+      }}
+      className="flex h-8 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 font-sans text-[12.5px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:border-accent aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+    >
+      {item.label}
+    </a>
+  );
+}

@@ -1,0 +1,13 @@
+import { Module } from "@nestjs/common";
+import { IdentityModule } from "../identity/identity.module.js";
+import { UsersTeamsModule } from "../users-teams/users-teams.module.js";
+import { OrganizationsController } from "./organizations.controller.js";
+import { OrganizationsService } from "./organizations.service.js";
+
+@Module({
+  imports: [IdentityModule, UsersTeamsModule],
+  controllers: [OrganizationsController],
+  providers: [OrganizationsService],
+  exports: [OrganizationsService],
+})
+export class OrganizationsModule {}
