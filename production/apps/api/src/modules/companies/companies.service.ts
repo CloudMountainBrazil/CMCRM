@@ -1,0 +1,257 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import type { CreateCompanyDto } from "./dto/create-company.dto.js";
+import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
+
+/**
+ * `IMPORT_MAX_ROWS_PER_FILE` (doc 10 §3, critério "import de lista respeitando o limite/
+ * permite do plano): a governança real de planos/limites do CMCRM é responsabilidade do
+ * CMSaaS (doc 07 §2.19, decisão fechada #9 — "limites por plano... configurados e aplicados
+ * via CMSaaS"), e essa integração só existe na Fase 12 (`billing`/`platform-operations`).
+ * Fabricar uma consulta real ao CMSaaS aqui violaria doc 00 §5 regra 7 (nenhuma integração
+ * externa conta como concluída só por mock) — não há credencial/endpoint real disponível
+ * ainda. Em vez de simular o limite no frontend (que seria voltar a "filtro em memória",
+ * exatamente o que este critério de validação proíbe para busca), o limite abaixo é
+ * REAL e aplicado pelo backend (rejeita com 400 de verdade, testado em e2e) — placeholder
+ * honesto, documentado como tal, a ser substituído pelo limite real consultado do CMSaaS na
+ * Fase 12 (registrado em doc 10 §6).
+ */
+export const IMPORT_MAX_ROWS_PER_FILE = Number(process.env.COMPANIES_IMPORT_MAX_ROWS ?? 2000);
+
+interface ImportRow {
+  name: string;
+  segment?: string;
+  taxId?: string;
+  sector?: string;
+  domain?: string;
+}
+
+export interface ImportResult {
+  imported: number;
+  skipped: { row: number; reason: string }[];
+}
+
+/**
+ * Dona de `companies` (doc 10 §2 item 3) — nenhum outro módulo consulta esta tabela direto.
+ */
+@Injectable()
+export class CompaniesService {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  async list(tenantContext: TenantContext, query?: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      let builder = trx
+        .selectFrom("companies")
+        .leftJoin("users", "users.id", "companies.owner_user_id")
+        .select([
+          "companies.id",
+          "companies.name",
+          "companies.legal_name as legalName",
+          "companies.tax_id as taxId",
+          "companies.domain",
+          "companies.sector",
+          "companies.segment",
+          "companies.type",
+          "companies.owner_user_id as ownerUserId",
+          "users.name as ownerName",
+          "companies.relationship_status as relationshipStatus",
+          "companies.potential",
+          "companies.last_interaction_at as lastInteractionAt",
+          "companies.next_action as nextAction",
+          "companies.tags",
+          "companies.created_at as createdAt",
+        ]);
+
+      const trimmed = query?.trim();
+      if (trimmed) {
+        // Busca full-text real (FTS + pg_trgm, ADR 0002 §3.7) — nunca filtro em array em
+        // memória (doc 10 §3, critério de validação explícito da Fase 2). `websearch_to_
+        // tsquery` tolera texto livre digitado por usuário (sem exigir sintaxe de operador);
+        // `f_unaccent(name) % termo` (pg_trgm) cobre erro de digitação/busca parcial que FTS
+        // sozinho não pega — mesmo padrão comprovado no Spike 2.
+        builder = builder
+          .where(
+            sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed}))`,
+          )
+          .orderBy(sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`, "desc");
+      } else {
+        builder = builder.orderBy("companies.created_at", "desc");
+      }
+
+      return builder.limit(500).execute();
+    });
+  }
+
+  /**
+   * Seleção de detalhe com os mesmos aliases camelCase em `list`/`findById`/`create`/
+   * `update` — achado real desta fase: `.returningAll()` num INSERT/UPDATE do Kysely devolve
+   * as colunas cruas (`snake_case`, sem o join com `users` para `ownerName`), formato
+   * diferente do que `CompanyDetailDto` (frontend) espera; reusar esta seleção depois do
+   * insert/update evita a UI quebrar silenciosamente (`company.nextAction`, etc. viravam
+   * `undefined` depois de criar/editar, sem erro nenhum — só descoberto rodando o e2e real).
+   */
+  private selectDetail(trx: Transaction<Database>, id: string) {
+    return trx
+      .selectFrom("companies")
+      .leftJoin("users", "users.id", "companies.owner_user_id")
+      .select([
+        "companies.id",
+        "companies.name",
+        "companies.legal_name as legalName",
+        "companies.tax_id as taxId",
+        "companies.domain",
+        "companies.sector",
+        "companies.segment",
+        "companies.type",
+        "companies.owner_user_id as ownerUserId",
+        "users.name as ownerName",
+        "companies.relationship_status as relationshipStatus",
+        "companies.potential",
+        "companies.last_interaction_at as lastInteractionAt",
+        "companies.last_interaction_summary as lastInteractionSummary",
+        "companies.next_action as nextAction",
+        "companies.origin",
+        "companies.tags",
+        "companies.created_at as createdAt",
+        "companies.updated_at as updatedAt",
+      ])
+      .where("companies.id", "=", id);
+  }
+
+  async findById(tenantContext: TenantContext, id: string) {
+    const company = await withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, id).executeTakeFirst());
+    if (!company) throw new NotFoundException("empresa não encontrada");
+    return company;
+  }
+
+  async create(tenantContext: TenantContext, dto: CreateCompanyDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const inserted = await trx
+        .insertInto("companies")
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: dto.name,
+          legal_name: dto.legalName ?? null,
+          tax_id: dto.taxId ?? null,
+          domain: dto.domain ?? null,
+          sector: dto.sector ?? "",
+          segment: dto.segment ?? null,
+          type: dto.type ?? "prospect",
+          owner_user_id: dto.ownerUserId ?? null,
+          relationship_status: dto.relationshipStatus ?? "",
+          potential: dto.potential ?? null,
+          last_interaction_at: dto.lastInteractionAt ?? null,
+          last_interaction_summary: dto.lastInteractionSummary ?? null,
+          next_action: dto.nextAction ?? null,
+          origin: dto.origin ?? null,
+          tags: dto.tags ?? [],
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
+  async update(tenantContext: TenantContext, id: string, dto: UpdateCompanyDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx.selectFrom("companies").select(["id"]).where("id", "=", id).executeTakeFirst();
+      if (!existing) throw new NotFoundException("empresa não encontrada");
+
+      await trx
+        .updateTable("companies")
+        .set({
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.legalName !== undefined ? { legal_name: dto.legalName } : {}),
+          ...(dto.taxId !== undefined ? { tax_id: dto.taxId } : {}),
+          ...(dto.domain !== undefined ? { domain: dto.domain } : {}),
+          ...(dto.sector !== undefined ? { sector: dto.sector } : {}),
+          ...(dto.segment !== undefined ? { segment: dto.segment } : {}),
+          ...(dto.type !== undefined ? { type: dto.type } : {}),
+          ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
+          ...(dto.relationshipStatus !== undefined ? { relationship_status: dto.relationshipStatus } : {}),
+          ...(dto.potential !== undefined ? { potential: dto.potential } : {}),
+          ...(dto.lastInteractionAt !== undefined ? { last_interaction_at: dto.lastInteractionAt } : {}),
+          ...(dto.lastInteractionSummary !== undefined ? { last_interaction_summary: dto.lastInteractionSummary } : {}),
+          ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
+          ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+          ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Import real de CSV (`nome,segmento,cnpj,setor,domínio`, cabeçalho obrigatório) — nunca
+   * uma barra de progresso fabricada (o protótipo simulava "640 de 1.100 linhas
+   * processadas" sem nenhum arquivo real por trás). Processamento síncrono (não Temporal):
+   * volume de uma lista de import de vendedor (centenas de linhas, doc 10 §3) roda em
+   * menos de 1s — Temporal (doc 10 §2 item 6) é para jobs longos de verdade (sync de
+   * e-mail, transcrição), não para isto; revisitar se o volume real justificar no futuro.
+   */
+  async importCsv(tenantContext: TenantContext, csvContent: string): Promise<ImportResult> {
+    const lines = csvContent.split(/\r?\n/).filter((line) => line.trim().length > 0);
+    if (lines.length === 0) throw new BadRequestException("arquivo CSV vazio");
+
+    const header = lines[0]!.split(",").map((column) => column.trim().toLowerCase());
+    const nameIdx = header.indexOf("nome");
+    if (nameIdx === -1) throw new BadRequestException("CSV precisa de uma coluna 'nome' no cabeçalho");
+    const segmentIdx = header.indexOf("segmento");
+    const taxIdIdx = header.indexOf("cnpj");
+    const sectorIdx = header.indexOf("setor");
+    const domainIdx = header.indexOf("dominio");
+
+    const dataLines = lines.slice(1);
+    if (dataLines.length > IMPORT_MAX_ROWS_PER_FILE) {
+      throw new BadRequestException(
+        `import excede o limite de ${IMPORT_MAX_ROWS_PER_FILE} linhas por arquivo (recebido: ${dataLines.length})`,
+      );
+    }
+
+    const rows: ImportRow[] = [];
+    const skipped: { row: number; reason: string }[] = [];
+    dataLines.forEach((line, index) => {
+      const columns = line.split(",").map((value) => value.trim());
+      const name = columns[nameIdx];
+      if (!name) {
+        skipped.push({ row: index + 2, reason: "coluna 'nome' vazia" });
+        return;
+      }
+      rows.push({
+        name,
+        segment: segmentIdx >= 0 ? columns[segmentIdx] || undefined : undefined,
+        taxId: taxIdIdx >= 0 ? columns[taxIdIdx] || undefined : undefined,
+        sector: sectorIdx >= 0 ? columns[sectorIdx] || undefined : undefined,
+        domain: domainIdx >= 0 ? columns[domainIdx] || undefined : undefined,
+      });
+    });
+
+    if (rows.length === 0) return { imported: 0, skipped };
+
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .insertInto("companies")
+        .values(
+          rows.map((row) => ({
+            organization_id: tenantContext.organizationId,
+            name: row.name,
+            segment: row.segment ?? null,
+            tax_id: row.taxId ?? null,
+            sector: row.sector ?? "",
+            domain: row.domain ?? null,
+            type: "prospect",
+            relationship_status: "Importado",
+            origin: "import-csv",
+          })),
+        )
+        .execute(),
+    );
+
+    return { imported: rows.length, skipped };
+  }
+}

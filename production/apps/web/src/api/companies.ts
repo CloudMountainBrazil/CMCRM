@@ -1,0 +1,71 @@
+import { apiGet, apiPatch, apiPost, apiUpload } from "./client.js";
+
+export interface CompanyListItemDto {
+  id: string;
+  name: string;
+  legalName: string | null;
+  taxId: string | null;
+  domain: string | null;
+  sector: string;
+  segment: string | null;
+  type: string;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  relationshipStatus: string;
+  potential: string | null;
+  lastInteractionAt: string | null;
+  nextAction: string | null;
+  tags: string[];
+  createdAt: string;
+}
+
+export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteractionAt"> {
+  lastInteractionAt: string | null;
+  lastInteractionSummary: string | null;
+  origin: string | null;
+  updatedAt: string;
+}
+
+export interface CreateCompanyPayload {
+  name: string;
+  legalName?: string;
+  taxId?: string;
+  domain?: string;
+  sector?: string;
+  segment?: string;
+  type?: string;
+  ownerUserId?: string;
+  relationshipStatus?: string;
+  potential?: string;
+  nextAction?: string;
+  origin?: string;
+  tags?: string[];
+}
+
+export type UpdateCompanyPayload = Partial<CreateCompanyPayload>;
+
+export interface ImportCompaniesResult {
+  imported: number;
+  skipped: { row: number; reason: string }[];
+}
+
+export function listCompanies(query?: string): Promise<CompanyListItemDto[]> {
+  const search = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  return apiGet(`/companies${search}`);
+}
+
+export function getCompany(id: string): Promise<CompanyDetailDto> {
+  return apiGet(`/companies/${id}`);
+}
+
+export function createCompany(payload: CreateCompanyPayload): Promise<CompanyDetailDto> {
+  return apiPost("/companies", payload);
+}
+
+export function updateCompany(id: string, payload: UpdateCompanyPayload): Promise<CompanyDetailDto> {
+  return apiPatch(`/companies/${id}`, payload);
+}
+
+export function importCompaniesCsv(file: File): Promise<ImportCompaniesResult> {
+  return apiUpload("/companies/import", file);
+}

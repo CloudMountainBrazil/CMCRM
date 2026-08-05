@@ -1,0 +1,99 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { Button, EmptyState, SkeletonStack } from "design-system";
+import { getPerson, type PersonDetailDto } from "../../api/people.js";
+
+/** Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`, inclui empresas vinculadas reais (`company_people`). */
+export function PersonDetailPage() {
+  const params = useParams({ strict: false }) as { personId?: string };
+  const navigate = useNavigate();
+  const [person, setPerson] = useState<PersonDetailDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  const personId = params.personId;
+
+  useEffect(() => {
+    if (!personId) return;
+    let cancelled = false;
+    setLoading(true);
+    setNotFound(false);
+    getPerson(personId)
+      .then((data) => {
+        if (!cancelled) {
+          setPerson(data);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNotFound(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [personId]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+
+  if (notFound || !person) {
+    return (
+      <div className="flex flex-col gap-4 px-6 py-8">
+        <EmptyState
+          title="Pessoa não encontrada"
+          description="Este contato não existe ou você não tem acesso a ele."
+          action={
+            <Button variant="secondary" onClick={() => navigate({ to: "/app/people" })}>
+              Voltar para Pessoas
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3.5 px-6 py-8">
+      <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
+        <h1 className="text-[19px] font-semibold text-text">{person.name}</h1>
+        <span className="font-sans text-xs text-text-soft">{[person.title, person.department].filter(Boolean).join(" · ") || "—"}</span>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Contato</h4>
+          <p className="font-sans text-xs text-text">E-mail: {person.emails[0] ?? "—"}</p>
+          <p className="font-sans text-xs text-text">Telefone: {person.phones[0] ?? "—"}</p>
+          <p className="font-sans text-xs text-text">Responsável: {person.ownerName ?? "—"}</p>
+          <p className="font-sans text-xs text-text">Status: {person.status}</p>
+        </div>
+        <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Empresas vinculadas</h4>
+          {person.companyLinks.length === 0 ? (
+            <p className="font-sans text-xs text-text-muted">Nenhuma empresa vinculada ainda.</p>
+          ) : (
+            person.companyLinks.map((link) => (
+              <button
+                key={link.companyId}
+                type="button"
+                className="flex items-center justify-between gap-2 py-0.5 text-left font-sans text-xs hover:text-accent"
+                onClick={() => void navigate({ to: `/app/companies/${link.companyId}` })}
+              >
+                <span className="font-semibold text-text">{link.companyName}</span>
+                <span className="text-[11px] text-text-muted">{link.title ?? link.linkType}</span>
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

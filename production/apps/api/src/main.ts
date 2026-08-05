@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
@@ -10,8 +11,22 @@ async function bootstrap() {
     logger: ["error", "warn", "log"],
   });
 
+  // Fase 2 (doc 10 §3): primeiro upload real da API (import de CSV de Empresas) — plugin
+  // Fastify nativo, não Multer/`@nestjs/platform-express` (fora da stack Fastify, doc 06
+  // §21.2). Limite de tamanho de arquivo é defesa de borda (não o critério de negócio "limite
+  // do plano", que é aplicado por linha em `CompaniesService.importCsv`).
+  await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+
   const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
-  app.enableCors({ origin: [webOrigin], credentials: true });
+  // Achado real da Fase 2 (doc 10 §6): o default de `@fastify/cors` (herdado por
+  // `app.enableCors()` no adapter Fastify) NÃO inclui PATCH em `Access-Control-Allow-
+  // Methods` — Fases 0/1 nunca chamaram PATCH do browser (só GET/POST), então o bug ficou
+  // latente até `EditCompanyDialog` (primeiro PATCH real disparado do navegador em todo o
+  // Gate F): preflight OPTIONS aprovava, mas o browser bloqueava a PATCH real com "Method
+  // PATCH is not allowed by Access-Control-Allow-Methods in preflight response" — 100%
+  // client-side (nem chega a logar no backend), só reproduzível via `fetch()` real no
+  // browser, não via `page.request` do Playwright (que não passa pelo CORS do browser).
+  app.enableCors({ origin: [webOrigin], credentials: true, methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"] });
   app.setGlobalPrefix("api");
 
   // Fase 1 (doc 10 §3): primeiros DTOs reais com corpo de requisição (bootstrap de

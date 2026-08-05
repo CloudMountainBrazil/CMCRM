@@ -8,4 +8,7 @@ export type {
   TeamsTable,
   PermissionProfilesTable,
   PermissionProfileRow,
+  CompaniesTable,
+  PeopleTable,
+  CompanyPeopleTable,
 } from "./types.js";

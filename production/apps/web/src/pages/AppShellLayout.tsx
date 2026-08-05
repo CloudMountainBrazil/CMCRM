@@ -4,6 +4,8 @@ import { signOut } from "../auth/oidc.js";
 
 const NAV_ITEMS = [
   { label: "Visão geral", path: "/app" },
+  { label: "Empresas", path: "/app/companies" },
+  { label: "Pessoas", path: "/app/people" },
   { label: "Administração", path: "/app/admin/users" },
 ];
 
@@ -13,7 +15,9 @@ const NAV_ITEMS = [
  * primeira navegação interna real (Administração), então o shell precisa de um `<Outlet/>`
  * — mesmo padrão de `SetupLayout`. Evolução mínima: nav de topo, não a sidebar completa do
  * protótipo (`shell/nav.ts`, ainda não portada) — nenhuma outra seção do App Shell além de
- * Administração existe de verdade ainda (doc 10 §2 item 9).
+ * Administração existia de verdade até aqui (doc 10 §2 item 9). Fase 2 acrescenta
+ * Empresas/Pessoas (primeiro dado de negócio real) — as demais seções do protótipo seguem
+ * de fora até seus módulos donos existirem.
  */
 export function AppShellLayout() {
   const navigate = useNavigate();

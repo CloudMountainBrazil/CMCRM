@@ -52,6 +52,27 @@ export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: "PATCH", body: body !== undefined ? JSON.stringify(body) : undefined });
 }
 
+/**
+ * Upload multipart real (import de CSV, Fase 2, doc 10 §3) — sem `Content-Type` manual: o
+ * browser define o boundary do multipart sozinho a partir do `FormData`; setar
+ * `application/json` (como `request()` faz para todo o resto) quebraria o parse no
+ * `@fastify/multipart` do backend.
+ */
+export async function apiUpload<T>(path: string, file: File): Promise<T> {
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const form = new FormData();
+  form.set("file", file);
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `POST ${path} -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<T>;
+}
+
 /** Sem token — só os 2 endpoints que precisam existir antes de qualquer sessão (bootstrap-status/bootstrap). */
 export function apiPublicGet<T>(path: string): Promise<T> {
   return request<T>(path, { auth: false });
