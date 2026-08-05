@@ -1,0 +1,33 @@
+{
+  "name": "db",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Gate F, Fase 0 — packages/db: schema Kysely, migrations e RLS multi-tenant de produção do CMCRM, reaproveitando tal qual o padrão withTenant()/set_config transaction-local provado no Spike 2 do Gate E (ADR 0002). Postgres real e novo (cmcrm_prod), não o volume efêmero cmcrm_spike02_data.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "bootstrap:roles": "tsx scripts/bootstrap-roles.ts",
+    "migrate:up": "tsx scripts/migrate.ts up",
+    "migrate:down": "tsx scripts/migrate.ts down",
+    "seed:dev-tenant": "tsx scripts/seed-dev-tenant.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "kysely": "0.29.4",
+    "pg": "8.22.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "@types/pg": "8.20.4",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3"
+  }
+}

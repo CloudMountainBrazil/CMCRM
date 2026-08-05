@@ -1,0 +1,20 @@
+{
+  "name": "contracts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Gate F — tipos OpenAPI gerados da API real (apps/api, /api/docs-json), mesmo padrão do Gate E Spike 11 (openapi-typescript + openapi-fetch, ADR 0011): nunca uma spec escrita à mão, nunca tipos mantidos manualmente em paralelo ao backend.",
+  "scripts": {
+    "codegen": "tsx scripts/codegen.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.13.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "openapi-typescript": "^7.4.4",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,38 @@
+name: cmcrm-prod-db
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-prod-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cmcrm_prod
+      POSTGRES_USER: cmcrm_migrator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:5545:5432"
+    volumes:
+      # Postgres 18+ monta em /var/lib/postgresql (diretório pai), não .../data — achado
+      # de infraestrutura registrado no ADR 0002 §3.1, aplicado aqui desde o início.
+      - cmcrm_prod_db_data:/var/lib/postgresql
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cmcrm_migrator -d cmcrm_prod"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_prod_db
+
+networks:
+  cmcrm_prod_db:
+    name: cmcrm_prod_db
+
+volumes:
+  cmcrm_prod_db_data:
+    name: cmcrm_prod_db_data

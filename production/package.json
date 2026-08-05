@@ -1,0 +1,23 @@
+{
+  "name": "cmcrm-production",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "packageManager": "pnpm@11.17.0",
+  "scripts": {
+    "dev:api": "pnpm --filter api dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "typecheck": "pnpm -r run typecheck",
+    "db:up": "pnpm --filter db db:up",
+    "db:migrate": "pnpm --filter db migrate:up",
+    "keycloak:up": "pnpm --filter infra-keycloak kc:up",
+    "keycloak:bootstrap": "pnpm --filter infra-keycloak bootstrap"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

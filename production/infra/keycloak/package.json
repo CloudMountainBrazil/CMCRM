@@ -1,0 +1,18 @@
+{
+  "name": "infra-keycloak",
+  "private": true,
+  "type": "module",
+  "description": "Gate F, Fase 0 — instância real de Keycloak de produção (não cmcrm-spike03-keycloak, efêmero). Reaproveita o cliente Admin REST e o script de bootstrap de realm do Gate E, Spike 3 (ADR 0004), adaptados para o tenant real de desenvolvimento.",
+  "scripts": {
+    "kc:up": "docker compose up -d --wait",
+    "kc:down": "docker compose down",
+    "bootstrap": "tsx scripts/bootstrap-realm.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,17 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "infra/keycloak"
+  - "e2e"
+  # design-system é reaproveitado do protótipo por referência de dependência workspace,
+  # nunca copiado (doc 10 §2 item 2) — o glob abaixo aponta para fora de production/,
+  # para o pacote físico que já existe em prototype/packages/design-system.
+  - "../prototype/packages/design-system"
+allowBuilds:
+  '@scarf/scarf': false
+  '@swc/core': true
+  esbuild: true
+ignoredBuiltDependencies:
+  - '@scarf/scarf'
+minimumReleaseAgeExclude:
+  - '@types/pg@8.20.4'

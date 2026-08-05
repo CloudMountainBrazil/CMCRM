@@ -1,0 +1,52 @@
+import { Controller, Get, Inject, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { sql, type Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { AuthClaims } from "./infrastructure/auth-claims.decorator.js";
+import type { CmcrmTokenClaims } from "./infrastructure/keycloak-jwt.service.js";
+import { JwtAuthGuard } from "./infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "./infrastructure/tenant-context.decorator.js";
+
+/**
+ * Prova de ponta a ponta da Fase 0 (doc 10 §3): token real → JwtAuthGuard (JWKS) →
+ * `withTenant()` → RLS real do Postgres — mesma cadeia provada no Spike 3 (ADR 0004
+ * §3.1.1), agora dentro do backend de produção real, não de um script standalone.
+ */
+@ApiTags("identity")
+@Controller("session")
+export class IdentityController {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Sessão real: claims do token + organização/usuário lidos do Postgres sob RLS" })
+  async getSession(@TenantCtx() tenantContext: TenantContext, @AuthClaims() claims: CmcrmTokenClaims) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const organization = await trx
+        .selectFrom("organizations")
+        .select(["id", "name", "slug"])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirst();
+
+      const email = claims.email ?? claims.preferred_username;
+      const user = email
+        ? await trx.selectFrom("users").select(["id", "email", "name", "role"]).where("email", "=", email).executeTakeFirst()
+        : undefined;
+
+      // Prova explícita do critério de validação da Fase 0: "uma query trivial (SELECT 1)
+      // rodando sob RLS de um tenant real" — não simulada, executada na mesma transação
+      // com o contexto de tenant já setado por withTenant().
+      const selectOne = await sql<{ ok: number }>`select 1 as ok`.execute(trx);
+
+      return {
+        tokenClaims: { sub: claims.sub, org_id: claims.org_id, email, iss: claims.iss },
+        tenantContext,
+        organization: organization ?? null,
+        user: user ?? null,
+        rlsProbe: { selectOne: selectOne.rows[0]?.ok ?? null },
+      };
+    });
+  }
+}

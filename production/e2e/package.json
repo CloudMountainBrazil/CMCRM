@@ -1,0 +1,14 @@
+{
+  "name": "e2e-production",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Gate F — Playwright contra a API/web/Keycloak reais (doc 10 §2 item 2), substitui progressivamente o e2e do protótipo (que roda contra MSW). Fase 0: um único teste — login real de ponta a ponta.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.62.0",
+    "typescript": "6.0.3"
+  }
+}

@@ -1,0 +1,67 @@
+name: cmcrm-prod-keycloak
+
+services:
+  keycloak-db:
+    image: postgres:17
+    container_name: cmcrm-prod-keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?defina KEYCLOAK_DB_PASSWORD no .env local, nunca no compose}
+    volumes:
+      - cmcrm_prod_keycloak_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_prod_keycloak
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: cmcrm-prod-keycloak
+    restart: unless-stopped
+    # start-dev por enquanto (host de desenvolvimento, cmcrm-dev-01) — troca para `start`
+    # com TLS/hostname real fica para a Fase 14 (hardening e release), não bloqueia a
+    # Fase 0. Instância nova e nomeada como produção desde já (não cmcrm-spike03-*), para
+    # nunca reaproveitar o realm efêmero do Spike 3.
+    command: ["start-dev", "--import-realm", "--features=organization"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?defina KEYCLOAK_DB_PASSWORD no .env local, nunca no compose}
+      # Precisa bater exatamente com KEYCLOAK_BASE_URL (apps/api/.env) e VITE_KEYCLOAK_URL
+      # (apps/web/.env) — achado real da Fase 0: com KC_HOSTNAME=localhost, o claim `iss`
+      # do token vinha como "http://localhost:8280/...", mas a API validava contra
+      # "http://127.0.0.1:8280/..." (KEYCLOAK_BASE_URL), causando 401 em toda requisição
+      # real ("unexpected iss claim value", jose só aceita issuer com igualdade exata).
+      KC_HOSTNAME: 127.0.0.1
+      KC_HOSTNAME_PORT: "8280"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env local}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:8280:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master/.well-known/openid-configuration HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cmcrm_prod_keycloak
+
+networks:
+  cmcrm_prod_keycloak:
+    name: cmcrm_prod_keycloak
+
+volumes:
+  cmcrm_prod_keycloak_db:
+    name: cmcrm_prod_keycloak_db
