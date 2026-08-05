@@ -1,0 +1,219 @@
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { PeopleService } from "../people/people.service.js";
+import type { CreateActivityDto } from "./dto/create-activity.dto.js";
+import type { UpdateActivityDto } from "./dto/update-activity.dto.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "activities.id",
+  "activities.kind",
+  "activities.subject",
+  "activities.notes",
+  "activities.occurred_at as occurredAt",
+  "activities.company_id as companyId",
+  "company.name as companyName",
+  "activities.opportunity_id as opportunityId",
+  "opportunity.name as opportunityName",
+  "activities.person_id as personId",
+  "person.name as personName",
+  "activities.created_by_user_id as createdByUserId",
+  "creator.name as createdByUserName",
+  "activities.created_at as createdAt",
+  "activities.updated_at as updatedAt",
+] as const;
+
+/**
+ * Dona de `activities` (doc 10 §2 item 3). Log manual de interação — desenhada do zero na
+ * Fase 4 (nenhum fixture equivalente no protótipo, a aba "Atividades" 360 era uma timeline
+ * derivada de communications+meetings, ainda não reais). Vínculos com empresa/oportunidade/
+ * pessoa são validados chamando o SERVIÇO do módulo dono (`CompaniesService`/
+ * `OpportunitiesService`/`PeopleService`), nunca por SELECT direto na tabela de outro módulo
+ * — regra reforçada explicitamente para esta fase (doc 10 §2 item 3).
+ */
+@Injectable()
+export class ActivitiesService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(PeopleService) private readonly people: PeopleService,
+  ) {}
+
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  /**
+   * Recorte análogo ao de `opportunities`/`leads` (doc 01 §13.3/§13.5), aplicado por posse
+   * direta (`created_by_user_id`) — doc 01 não descreve, para "Atividades", um vínculo de
+   * equipe via campo próprio como faz para oportunidades (`owner_user_id`); usar quem
+   * registrou é a leitura mais direta do "Pode: ...tarefas" (§13.4/§13.5) sem fabricar regra
+   * que o doc não descreve para este módulo.
+   */
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`activities.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`activities.created_by_user_id = ${viewer.userId}`;
+    }
+    return null;
+  }
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("activities")
+      .leftJoin("companies as company", "company.id", "activities.company_id")
+      .leftJoin("opportunities as opportunity", "opportunity.id", "activities.opportunity_id")
+      .leftJoin("people as person", "person.id", "activities.person_id")
+      .leftJoin("users as creator", "creator.id", "activities.created_by_user_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("activities.id", "=", id);
+    return builder;
+  }
+
+  /** Timeline real de uma empresa/oportunidade/pessoa — usada pelas abas 360 (Fase 4). */
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: { companyId?: string; opportunityId?: string; personId?: string },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filter.companyId) builder = builder.where("activities.company_id", "=", filter.companyId);
+      if (filter.opportunityId) builder = builder.where("activities.opportunity_id", "=", filter.opportunityId);
+      if (filter.personId) builder = builder.where("activities.person_id", "=", filter.personId);
+      return builder.orderBy("activities.occurred_at", "desc").limit(500).execute();
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const activity = await builder.executeTakeFirst();
+      if (!activity) throw new NotFoundException("atividade não encontrada");
+      return activity;
+    });
+  }
+
+  /**
+   * Validação real de posse cross-módulo (doc 10 §2 item 3): chama o serviço DONO em vez de
+   * consultar a tabela direto. `findById` do módulo dono já aplica RLS de tenant (e, no caso
+   * de `opportunities`, escopo por perfil) — "não encontrado" cobre id inexistente, de outro
+   * tenant, OU fora do escopo do viewer, sem diferenciar (mesmo princípio de não vazar
+   * existência já usado em `opportunities.service.ts`).
+   */
+  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+    try {
+      await this.companies.findById(tenantContext, companyId);
+    } catch {
+      throw new BadRequestException("empresa inválida");
+    }
+  }
+
+  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new BadRequestException("oportunidade inválida");
+    }
+  }
+
+  private async assertPersonRef(tenantContext: TenantContext, personId: string) {
+    try {
+      await this.people.findById(tenantContext, personId);
+    } catch {
+      throw new BadRequestException("pessoa inválida");
+    }
+  }
+
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateActivityDto) {
+    const actorScope = await withTenant(this.db, tenantContext, (trx) => this.resolveViewer(trx, viewerEmail));
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const inserted = await trx
+        .insertInto("activities")
+        .values({
+          organization_id: tenantContext.organizationId,
+          kind: dto.kind,
+          subject: dto.subject,
+          notes: dto.notes ?? null,
+          occurred_at: dto.occurredAt ?? new Date().toISOString(),
+          company_id: dto.companyId ?? null,
+          opportunity_id: dto.opportunityId ?? null,
+          person_id: dto.personId ?? null,
+          created_by_user_id: actorScope.userId,
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
+  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateActivityDto) {
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      // Mesmo achado de segurança da Fase 3 (doc 10 §6 v1.5 item 8): todo método que busca
+      // um registro por id precisa do filtro de escopo, não só os de leitura pública.
+      let existingBuilder = trx.selectFrom("activities").select(["id"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("atividade não encontrada");
+
+      await trx
+        .updateTable("activities")
+        .set({
+          ...(dto.kind !== undefined ? { kind: dto.kind } : {}),
+          ...(dto.subject !== undefined ? { subject: dto.subject } : {}),
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+          ...(dto.occurredAt !== undefined ? { occurred_at: dto.occurredAt } : {}),
+          ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
+          ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
+          ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+}

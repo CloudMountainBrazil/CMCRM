@@ -1,0 +1,288 @@
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { PeopleService } from "../people/people.service.js";
+import type { CreateTaskDto } from "./dto/create-task.dto.js";
+import type { UpdateTaskDto } from "./dto/update-task.dto.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "tasks.id",
+  "tasks.title",
+  "tasks.description",
+  "tasks.assignee_user_id as assigneeUserId",
+  "assignee.name as assigneeUserName",
+  "tasks.priority",
+  "tasks.due_at as dueAt",
+  "tasks.status",
+  "tasks.company_id as companyId",
+  "company.name as companyName",
+  "tasks.opportunity_id as opportunityId",
+  "opportunity.name as opportunityName",
+  "tasks.person_id as personId",
+  "person.name as personName",
+  "tasks.origin",
+  "tasks.created_by_user_id as createdByUserId",
+  "tasks.completed_at as completedAt",
+  "tasks.created_at as createdAt",
+  "tasks.updated_at as updatedAt",
+] as const;
+
+const OPEN_STATUSES = ["aberta", "em-andamento", "aguardando"] as const;
+
+/**
+ * Dona de `tasks` (doc 10 §2 item 3). Vínculos com empresa/oportunidade/pessoa validados
+ * chamando o SERVIÇO do módulo dono, nunca SELECT direto na tabela de outro módulo — mesma
+ * disciplina de `ActivitiesService` (regra reforçada nesta fase, doc 10 §2 item 3).
+ */
+@Injectable()
+export class TasksService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(PeopleService) private readonly people: PeopleService,
+  ) {}
+
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  /**
+   * Recorte análogo ao de `opportunities` (doc 01 §13.3/§13.5), aplicado por
+   * `assignee_user_id` — o campo de tasks equivalente a `owner_user_id` em oportunidades.
+   * `gestor-comercial`: tarefas cujo responsável pertence a uma equipe que gerencia.
+   * `pre-vendas`: só as próprias (responsável OU quem criou).
+   */
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
+    }
+    return null;
+  }
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("tasks")
+      .leftJoin("users as assignee", "assignee.id", "tasks.assignee_user_id")
+      .leftJoin("companies as company", "company.id", "tasks.company_id")
+      .leftJoin("opportunities as opportunity", "opportunity.id", "tasks.opportunity_id")
+      .leftJoin("people as person", "person.id", "tasks.person_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("tasks.id", "=", id);
+    return builder;
+  }
+
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: { companyId?: string; opportunityId?: string; personId?: string; status?: string },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filter.companyId) builder = builder.where("tasks.company_id", "=", filter.companyId);
+      if (filter.opportunityId) builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
+      if (filter.personId) builder = builder.where("tasks.person_id", "=", filter.personId);
+      if (filter.status) builder = builder.where("tasks.status", "=", filter.status);
+      return builder.orderBy("tasks.due_at", "asc").limit(500).execute();
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const task = await builder.executeTakeFirst();
+      if (!task) throw new NotFoundException("tarefa não encontrada");
+      return task;
+    });
+  }
+
+  /**
+   * Validação real de posse cross-módulo (doc 10 §2 item 3): chama o serviço DONO em vez de
+   * consultar a tabela direto — mesmo padrão de `ActivitiesService`.
+   */
+  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+    try {
+      await this.companies.findById(tenantContext, companyId);
+    } catch {
+      throw new BadRequestException("empresa inválida");
+    }
+  }
+
+  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new BadRequestException("oportunidade inválida");
+    }
+  }
+
+  private async assertPersonRef(tenantContext: TenantContext, personId: string) {
+    try {
+      await this.people.findById(tenantContext, personId);
+    } catch {
+      throw new BadRequestException("pessoa inválida");
+    }
+  }
+
+  private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
+    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    if (!row) throw new BadRequestException("responsável inválido");
+  }
+
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateTaskDto) {
+    const actorScope = await withTenant(this.db, tenantContext, (trx) => this.resolveViewer(trx, viewerEmail));
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+
+      const inserted = await trx
+        .insertInto("tasks")
+        .values({
+          organization_id: tenantContext.organizationId,
+          title: dto.title,
+          description: dto.description ?? null,
+          assignee_user_id: dto.assigneeUserId ?? null,
+          priority: dto.priority ?? "media",
+          due_at: dto.dueAt ?? null,
+          company_id: dto.companyId ?? null,
+          opportunity_id: dto.opportunityId ?? null,
+          person_id: dto.personId ?? null,
+          origin: dto.origin ?? "manual",
+          created_by_user_id: actorScope.userId,
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
+  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateTaskDto) {
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx.selectFrom("tasks").select(["id"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("tarefa não encontrada");
+
+      if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+
+      const completingNow = dto.status === "concluida";
+      await trx
+        .updateTable("tasks")
+        .set({
+          ...(dto.title !== undefined ? { title: dto.title } : {}),
+          ...(dto.description !== undefined ? { description: dto.description } : {}),
+          ...(dto.assigneeUserId !== undefined ? { assignee_user_id: dto.assigneeUserId } : {}),
+          ...(dto.priority !== undefined ? { priority: dto.priority } : {}),
+          ...(dto.dueAt !== undefined ? { due_at: dto.dueAt } : {}),
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
+          ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
+          ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
+          ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+          ...(completingNow ? { completed_at: new Date().toISOString() } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `PATCH /tasks/:id/complete` — atalho real do botão "Concluir" (`TasksPage`/painel
+   * "Tarefas" de Meu Dia). Mesmo filtro de escopo de `update()` (achado de segurança da Fase
+   * 3, doc 10 §6 v1.5 item 8, reaplicado aqui desde o início).
+   */
+  async complete(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx.selectFrom("tasks").select(["id"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("tarefa não encontrada");
+
+      await trx
+        .updateTable("tasks")
+        .set({ status: "concluida", completed_at: new Date().toISOString() })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `GET /tasks/me/day` — painel "Tarefas" de Meu Dia (doc 10 §3, Fase 4): tarefas
+   * atrasadas e de hoje ATRIBUÍDAS ao próprio viewer (visão pessoal, não o recorte de perfil
+   * de `list()` — Meu Dia é sempre "minhas tarefas", mesmo para quem vê a organização
+   * inteira em `list()`). Comparação contra `new Date()` real (não a data fixa do fixture do
+   * protótipo, `TODAY_START`/`TODAY_END` — convenção só de screenshot determinístico,
+   * doc 10 §6, achado registrado nesta fase).
+   */
+  async listMyDay(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const todayEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+
+      const base = () =>
+        this.selectDetail(trx)
+          .where("tasks.assignee_user_id", "=", viewer.userId)
+          .where("tasks.status", "in", OPEN_STATUSES);
+
+      const overdue = await base().where("tasks.due_at", "is not", null).where("tasks.due_at", "<", todayStart).orderBy("tasks.due_at", "asc").execute();
+      const dueToday = await base()
+        .where("tasks.due_at", "is not", null)
+        .where("tasks.due_at", ">=", todayStart)
+        .where("tasks.due_at", "<", todayEnd)
+        .orderBy("tasks.due_at", "asc")
+        .execute();
+
+      return { overdue, dueToday, generatedAt: now.toISOString() };
+    });
+  }
+}

@@ -219,6 +219,55 @@ export interface SlaEventsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `activities` (doc 10 §2 item 3). Log manual de interação (ligação/e-mail/
+ * reunião/nota) — não existia fixture equivalente no protótipo (a aba "Atividades" da
+ * Oportunidade/Empresa 360 era uma timeline derivada de communications+meetings, ainda não
+ * reais); desenhada do zero na Fase 4.
+ */
+export interface ActivitiesTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'ligacao' | 'email' | 'reuniao' | 'nota'. */
+  kind: string;
+  subject: string;
+  notes: string | null;
+  occurred_at: ColumnType<Date, string | undefined, string>;
+  company_id: string | null;
+  opportunity_id: string | null;
+  person_id: string | null;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `tasks` (doc 10 §2 item 3). Evolui
+ * `prototype/packages/mock-data/src/fixtures/tasks.ts`; `person_id` é campo novo sem
+ * precedente no fixture (doc 10 §3 Fase 4 pede vínculo também a pessoas).
+ */
+export interface TasksTable {
+  id: Generated<string>;
+  organization_id: string;
+  title: string;
+  description: string | null;
+  assignee_user_id: string | null;
+  /** 'alta' | 'media' | 'baixa'. */
+  priority: ColumnType<string, string | undefined, string>;
+  due_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** 'aberta' | 'em-andamento' | 'aguardando' | 'concluida' | 'cancelada'. */
+  status: ColumnType<string, string | undefined, string>;
+  company_id: string | null;
+  opportunity_id: string | null;
+  person_id: string | null;
+  /** 'manual' | 'ia' | 'reuniao'. */
+  origin: ColumnType<string, string | undefined, string>;
+  created_by_user_id: string | null;
+  completed_at: ColumnType<Date, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -233,4 +282,6 @@ export interface Database {
   opportunity_stage_history: OpportunityStageHistoryTable;
   leads: LeadsTable;
   sla_events: SlaEventsTable;
+  activities: ActivitiesTable;
+  tasks: TasksTable;
 }

@@ -4,10 +4,12 @@ import { signOut } from "../auth/oidc.js";
 
 const NAV_ITEMS = [
   { label: "Visão geral", path: "/app" },
+  { label: "Meu Dia", path: "/app/today" },
   { label: "Empresas", path: "/app/companies" },
   { label: "Pessoas", path: "/app/people" },
   { label: "Oportunidades", path: "/app/opportunities" },
   { label: "Leads", path: "/app/leads" },
+  { label: "Tarefas", path: "/app/tasks" },
   { label: "Administração", path: "/app/admin/users" },
 ];
 

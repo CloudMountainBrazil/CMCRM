@@ -1,0 +1,73 @@
+import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { TenantContext } from "db";
+import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { CreateTaskDto } from "./dto/create-task.dto.js";
+import { UpdateTaskDto } from "./dto/update-task.dto.js";
+import { TasksService } from "./tasks.service.js";
+
+/** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
+@ApiTags("tasks")
+@Controller("tasks")
+export class TasksController {
+  constructor(@Inject(TasksService) private readonly tasks: TasksService) {}
+
+  /** Painel "Tarefas" de Meu Dia (doc 10 §3, Fase 4), consumido via polling real pelo frontend. */
+  @Get("me/day")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Tarefas atrasadas e de hoje atribuídas ao usuário autenticado (Meu Dia)" })
+  myDay(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.tasks.listMyDay(tenantContext, viewerEmail);
+  }
+
+  @Get()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Lista tarefas reais visíveis ao perfil do usuário (Gestor: só a equipe; Pré-vendas: só as próprias)" })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("companyId") companyId?: string,
+    @Query("opportunityId") opportunityId?: string,
+    @Query("personId") personId?: string,
+    @Query("status") status?: string,
+  ) {
+    return this.tasks.list(tenantContext, viewerEmail, { companyId, opportunityId, personId, status });
+  }
+
+  @Get(":id")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Tarefa real por id (404 se fora do escopo de visibilidade do perfil)" })
+  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+    return this.tasks.findById(tenantContext, viewerEmail, id);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria tarefa real, opcionalmente vinculada a empresa/oportunidade/pessoa" })
+  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateTaskDto) {
+    return this.tasks.create(tenantContext, viewerEmail, dto);
+  }
+
+  @Patch(":id")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Edita campos da tarefa (inclui status)" })
+  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateTaskDto) {
+    return this.tasks.update(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Patch(":id/complete")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Atalho real do botão 'Concluir' — grava completed_at" })
+  complete(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+    return this.tasks.complete(tenantContext, viewerEmail, id);
+  }
+}

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, EmptyState, SkeletonStack, Tabs } from "design-system";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
+import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
@@ -170,7 +171,7 @@ export function CompanyDetailPage() {
             ),
           },
           { value: "oportunidades", label: "Oportunidades", content: <ModuleNotBuiltYet moduleLabel="Oportunidades" phaseLabel="Fase 3" /> },
-          { value: "atividades", label: "Atividades", content: <ModuleNotBuiltYet moduleLabel="Atividades" phaseLabel="Fase 4" /> },
+          { value: "atividades", label: "Atividades", content: <ActivityTimeline companyId={company.id} /> },
           { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
           { value: "documentos", label: "Documentos", content: <ModuleNotBuiltYet moduleLabel="Documentos" phaseLabel="Fase 6" /> },
           { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },

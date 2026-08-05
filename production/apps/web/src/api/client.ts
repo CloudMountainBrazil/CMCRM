@@ -25,7 +25,12 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit & { auth?: boolean } = {}): Promise<T> {
   const { auth = true, ...rest } = init;
   const headers = new Headers(rest.headers);
-  headers.set("Content-Type", "application/json");
+  // Achado real da Fase 4 (doc 10 §6): `PATCH /tasks/:id/complete` não tem corpo (ação sem
+  // payload, como `moveOpportunityStage` tinha na Fase 3) — declarar `Content-Type:
+  // application/json` sem body faz o parser do Fastify rejeitar com "Body cannot be empty
+  // when content-type is set to 'application/json'", só reproduzível clicando de verdade no
+  // navegador (`page.request` do e2e não passa por este `fetch`, então não pegava o bug).
+  if (rest.body !== undefined) headers.set("Content-Type", "application/json");
   if (auth) {
     const user = await getActiveUser();
     if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
