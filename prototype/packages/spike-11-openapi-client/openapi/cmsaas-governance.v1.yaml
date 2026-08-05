@@ -1,0 +1,481 @@
+openapi: 3.1.0
+info:
+  title: CMSaaS — API de instalação (heartbeat + AI proxy) consumida pelo CMCRM
+  version: "1.0.0"
+  description: >-
+    Spec REVERSE-ENGINEERED de código real e vivo em saasmanager-01:/home/claude/projects/
+    fleet-manager (05/08/2026): server/routes/heartbeat.ts, server/routes/aiProxy.ts,
+    server/middleware/apiKeyAuth.ts. Estes endpoints já existem, já estão em produção e já são
+    consumidos hoje pelo PreSales Compliance Platform (home-comercial-01:
+    server/utils/fleetLicense.ts, server/utils/aiProviders.ts) — é o MESMO contrato que o CMCRM
+    precisa implementar do lado cliente (mesmos hooks) quando for registrado como instalação
+    gerenciada pelo CMSaaS. Não modela os endpoints /installations/:id/ai-billing,
+    /ai-usage, /ai-task-config (também reais) porque esses são STAFF-facing
+    (requirePermission, sessão humana do time CMSaaS) — o CMCRM nunca os chama diretamente,
+    apenas alimenta os dados que eles exibem através do heartbeat abaixo. Ver ADR 0011 §5.
+servers:
+  - url: https://saasmanager-01/api
+    description: CMSaaS real (conectividade confirmada de cmcrm-dev-01 em 05/08/2026, HTTPS)
+security:
+  - installationApiKey: []
+paths:
+  /heartbeat:
+    post:
+      operationId: submitHeartbeat
+      summary: >-
+        Check-in periódico (15-60min, client-initiated - instalações on-prem ficam atrás de
+        NAT/firewall que bloqueia inbound). Envia logs, vulnerabilidades, métricas de sistema e
+        as escolhas atuais de provider/model por task_type; recebe de volta comandos pendentes,
+        status de licença assinado e (se ia_kb habilitado) config de IA que o CMSaaS já decidiu.
+      security:
+        - installationApiKey: []
+          hmacSignature: []
+      parameters:
+        - $ref: "#/components/parameters/XSignature"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeartbeatRequest"
+      responses:
+        "200":
+          description: Heartbeat aceito
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResponse"
+        "400":
+          description: Corpo inválido (zod) ou limites excedidos (max 500 logs / 2000 findings / 200 kb entries por heartbeat)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: >-
+            API key ausente/inválida ("API key required."/"Invalid API key.") ou assinatura
+            HMAC ausente/inválida ("X-Signature header required."/"Invalid request signature.")
+            — confirmado real contra https://saasmanager-01/api/heartbeat/license-status em
+            05/08/2026 (sem key -> {"success":false,"message":"API key required."}, HTTP 401).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /heartbeat/license-status:
+    get:
+      operationId: getLicenseStatus
+      summary: Status de licença assinado (HMAC), válido por 24h de fail-open grace
+      responses:
+        "200":
+          description: Status assinado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LicenseStatusResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /heartbeat/commands/{id}/ack:
+    post:
+      operationId: ackCommand
+      summary: Confirma execução de um comando pendente (não é redelivered no próximo heartbeat)
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Confirmado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessOnly"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /heartbeat/knowledge-base/{id}/ack:
+    post:
+      operationId: ackKnowledgeBaseDelivery
+      summary: Confirma aplicação de uma entrega de Knowledge Base (não é redelivered)
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Confirmado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessOnly"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /heartbeat/releases/{id}:
+    get:
+      operationId: getReleaseNotes
+      summary: Notas de uma release publicada (só published, nunca draft)
+      parameters:
+        - $ref: "#/components/parameters/ResourceId"
+      responses:
+        "200":
+          description: Notas da release
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseNotes"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /ai-proxy/generate-json:
+    post:
+      operationId: aiProxyGenerateJson
+      summary: Geração via IA roteada pelo CMSaaS (governança de custo/token centralizada, add-on ia_kb)
+      requestBody:
+        $ref: "#/components/requestBodies/AiProxyCall"
+      responses:
+        "200":
+          $ref: "#/components/responses/AiProxyOk"
+        "400":
+          $ref: "#/components/responses/AiProxyBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AiProxyForbidden"
+        "502":
+          $ref: "#/components/responses/AiProxyUpstreamError"
+  /ai-proxy/generate-text:
+    post:
+      operationId: aiProxyGenerateText
+      summary: Mesmo contrato de generate-json, modo texto livre (handleProxyCall(..., "text"))
+      requestBody:
+        $ref: "#/components/requestBodies/AiProxyCall"
+      responses:
+        "200":
+          $ref: "#/components/responses/AiProxyOk"
+        "400":
+          $ref: "#/components/responses/AiProxyBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AiProxyForbidden"
+        "502":
+          $ref: "#/components/responses/AiProxyUpstreamError"
+  /ai-proxy/search-web:
+    post:
+      operationId: aiProxySearchWeb
+      summary: Mesmo contrato de generate-json, modo busca web (handleProxyCall(..., "search"))
+      requestBody:
+        $ref: "#/components/requestBodies/AiProxyCall"
+      responses:
+        "200":
+          $ref: "#/components/responses/AiProxyOk"
+        "400":
+          $ref: "#/components/responses/AiProxyBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/AiProxyForbidden"
+        "502":
+          $ref: "#/components/responses/AiProxyUpstreamError"
+components:
+  requestBodies:
+    AiProxyCall:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AiProxyRequest"
+  securitySchemes:
+    installationApiKey:
+      type: http
+      scheme: bearer
+      description: >-
+        Bearer <api key da instalação>. Real: requireInstallationApiKey (apiKeyAuth.ts) faz hash
+        da key recebida (hashApiKey) e busca Installation por apiKeyHash — key nunca comparada
+        em texto puro nem logada.
+    hmacSignature:
+      type: apiKey
+      in: header
+      name: X-Signature
+      description: >-
+        HMAC-SHA256(rawApiKey, rawBody) em hex, comparado em tempo constante (timingSafeEqual).
+        Real: Fase 1.6 do rollout Zero Trust, defesa em profundidade independente do TLS. Só
+        exigida em POST /heartbeat, não nos demais endpoints (Bearer sozinho basta pra eles).
+  parameters:
+    ResourceId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    XSignature:
+      name: X-Signature
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: "^[0-9a-f]{64}$"
+  responses:
+    Unauthorized:
+      description: >-
+        Confirmado real contra https://saasmanager-01/api/heartbeat/license-status sem
+        credencial em 05/08/2026: HTTP 401, {"success":false,"message":"API key required."}
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Recurso não encontrado ou não pertence a esta instalação
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    AiProxyOk:
+      description: Resultado da chamada, já com custo real e custo com markup do plano aplicados
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AiProxyResult"
+    AiProxyBadRequest:
+      description: Corpo inválido (zod)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    AiProxyForbidden:
+      description: >-
+        Add-on ia_kb não habilitado para esta instalação ("O add-on IA/KB não está habilitado
+        para esta instalação.") — requireIaKbEntitlement, checado a cada chamada (defense in
+        depth, nunca confia no cache de licença do lado da instalação).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    AiProxyUpstreamError:
+      description: >-
+        Erro do provedor de IA real (upstream) propagado com um código de erro
+        (aiErr.proxyErrorCode || "provider_error") além da mensagem — union real com o 200, não
+        apenas um texto genérico.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/AiProxyProviderError"
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        message:
+          type: string
+    SuccessOnly:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+    HeartbeatRequest:
+      type: object
+      properties:
+        logs:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: true
+        vulnerabilities:
+          type: object
+          properties:
+            report:
+              type: object
+              additionalProperties: true
+            critical_count:
+              type: integer
+              default: 0
+            high_count:
+              type: integer
+              default: 0
+            medium_count:
+              type: integer
+              default: 0
+            low_count:
+              type: integer
+              default: 0
+            findings:
+              type: array
+              maxItems: 2000
+              items:
+                type: object
+                required: [package_name, severity]
+                properties:
+                  package_name:
+                    type: string
+                  severity:
+                    type: string
+                  title:
+                    type: string
+                  url:
+                    type: string
+                  root_cause:
+                    type: string
+                  fix_available:
+                    type: boolean
+                  fix_is_breaking:
+                    type: boolean
+        system_info:
+          type: object
+          properties:
+            os_platform:
+              type: string
+            cpu_cores:
+              type: integer
+            cpu_load_percent:
+              type: number
+            total_memory_mb:
+              type: number
+            memory_used_mb:
+              type: number
+            node_version:
+              type: string
+            app_version:
+              type: string
+            app_git_sha:
+              type: string
+        config_snapshot:
+          type: object
+          additionalProperties: true
+        knowledge_base_entries:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [id, category, trigger, knowledge]
+            properties:
+              id:
+                type: string
+              category:
+                type: string
+              trigger:
+                type: string
+              knowledge:
+                type: string
+              source_project_name:
+                type: string
+              source_document_name:
+                type: string
+        ai_task_config:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [task_type, provider, model]
+            properties:
+              task_type:
+                type: string
+              provider:
+                type: string
+              model:
+                type: string
+    HeartbeatResponse:
+      type: object
+      description: >-
+        Modelado a partir do handler real (linhas 201-330+ de heartbeat.ts) — inclui comandos
+        pendentes e status de licença assinado; corpo completo tem mais campos não lidos por
+        este spike (fora do escopo do contrato mínimo que o CMCRM precisa consumir agora).
+      required: [success]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        license:
+          $ref: "#/components/schemas/LicensePayload"
+        signature:
+          type: string
+    LicensePayload:
+      type: object
+      properties:
+        valid_until:
+          type: string
+          format: date-time
+    LicenseStatusResponse:
+      type: object
+      required: [success, license, signature]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        license:
+          $ref: "#/components/schemas/LicensePayload"
+        signature:
+          type: string
+    ReleaseNotes:
+      type: object
+      required: [id, version, name]
+      properties:
+        id:
+          type: string
+        version:
+          type: string
+        name:
+          type: string
+        release_notes_md:
+          type: string
+          nullable: true
+        code_ref:
+          type: string
+          nullable: true
+    AiProxyRequest:
+      type: object
+      required: [task_type, provider, model, prompt]
+      properties:
+        task_type:
+          type: string
+          description: >-
+            No PreSales, um dos 7 valores de AI_TASK_TYPES (installations.ts) — o CMCRM define
+            seu próprio conjunto ao ser registrado, formato do campo é o mesmo (string livre
+            validada pelo CMSaaS contra a config da instalação, não um enum fixo no proxy).
+        provider:
+          type: string
+        model:
+          type: string
+        prompt:
+          type: string
+        files:
+          type: array
+          items:
+            type: object
+            required: [mime_type, base64_data]
+            properties:
+              mime_type:
+                type: string
+              base64_data:
+                type: string
+    AiProxyResult:
+      type: object
+      required: [success, text, input_tokens, output_tokens, billed_cost_usd]
+      properties:
+        success:
+          type: boolean
+          enum: [true]
+        text:
+          type: string
+        input_tokens:
+          type: integer
+        output_tokens:
+          type: integer
+        billed_cost_usd:
+          type: number
+    AiProxyProviderError:
+      type: object
+      required: [success, code, message]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        code:
+          type: string
+          description: 'aiErr.proxyErrorCode || "provider_error" — real, server/routes/aiProxy.ts'
+        message:
+          type: string

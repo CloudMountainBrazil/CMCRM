@@ -1,0 +1,360 @@
+openapi: 3.1.0
+info:
+  title: PreSales Compliance Platform — API externa para o CMCRM (Propostas, escopo, POCs)
+  version: "1.0.0"
+  description: >-
+    Spec DESENHADA (não existe ainda no repositório commercial-assistant-ai) para a integração
+    bidirecional obrigatória Propostas <-> PreSales Compliance Platform (doc 07 §1.2.1, decisão
+    #10). Grounded nos objetos e status reais já existentes hoje em home-comercial-01:
+    server/routes/proposals.ts (GET /projects/:projectId/proposals, PUT /proposals/:id,
+    POST /proposals/:id/release), server/utils/proposalTypes.ts (7 PROPOSAL_TYPES reais) e
+    server/routes/pocs.ts (GET /pocs, GET /pocs/:id). Essas rotas hoje são autenticadas por
+    sessão (requireAuth/requirePermission), não por API key de máquina — não existe ainda
+    nenhum endpoint de máquina-a-máquina real para o CMCRM chamar. Este documento propõe o
+    endpoint espelho autenticado por API key (mesmo padrão requireInstallationApiKey já usado
+    pelo CMSaaS em heartbeat.ts/aiProxy.ts) que precisaria ser criado do lado do PreSales para
+    que o contrato abaixo passe a existir de fato. Ver ADR 0011 §4 para o estado real vs.
+    desenhado de cada endpoint.
+servers:
+  - url: https://home-comercial-01/api/external/cmcrm/v1
+    description: Superfície de máquina proposta (NÃO existe ainda — ver descrição acima)
+security:
+  - installationApiKey: []
+paths:
+  /companies:
+    post:
+      operationId: pushCompany
+      summary: "CRM -> PreSales: envia/atualiza uma empresa do CRM para o PreSales consumir"
+      description: >-
+        Direção "PreSales consome do CRM" (doc 07 §1.2.1, primeiro bullet). Payload grounded no
+        objeto Empresa do doc 01 §7.x do CMCRM (ainda não implementado — Spike 2 é quem cria o
+        schema real; campos abaixo são os já fechados nos documentos normativos).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyPush"
+      responses:
+        "200":
+          description: Empresa aceita/atualizada no PreSales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyPushResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /opportunities:
+    post:
+      operationId: pushOpportunity
+      summary: "CRM -> PreSales: envia/atualiza uma oportunidade vinculada a uma empresa"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpportunityPush"
+      responses:
+        "200":
+          description: Oportunidade aceita/atualizada no PreSales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpportunityPushResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/ValidationError"
+  /projects/{projectId}/scope:
+    get:
+      operationId: getTechnicalScope
+      summary: "CRM <- PreSales: escopo técnico de um projeto PreSales vinculado à oportunidade"
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Escopo técnico do projeto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TechnicalScope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /projects/{projectId}/pocs:
+    get:
+      operationId: listPocs
+      summary: "CRM <- PreSales: POCs do projeto (espelho autenticado por API key de GET /pocs)"
+      description: >-
+        Grounded em server/routes/pocs.ts GET / (real, hoje sessão-autenticado, sem paginação —
+        dbStore.getPocs({ archived }) retorna array completo). Este contrato acrescenta
+        paginação por cursor porque o volume de POCs pode crescer sem limite ao longo do tempo
+        de um projeto PreSales de verdade — não existente na rota real hoje, proposto aqui.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Página de POCs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PocPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /projects/{projectId}/proposals:
+    get:
+      operationId: listProposals
+      summary: "CRM <- PreSales: propostas geradas no PreSales para o projeto"
+      description: >-
+        Espelho autenticado por API key de GET /projects/:projectId/proposals (real, hoje
+        sessão-autenticado, server/routes/proposals.ts linha 124) — mesmo shape de resposta
+        (array de Proposal), sem alterar o objeto real.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+      responses:
+        "200":
+          description: Lista de propostas do projeto
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Proposal"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /projects/{projectId}/proposals/{proposalId}/export:
+    get:
+      operationId: exportProposalDocument
+      summary: "CRM <- PreSales: baixa o DOCX/PDF gerado da proposta, para vincular ao registro do CRM"
+      description: >-
+        Espelho de GET /proposals/:id/export/docx e /export/pdf (reais, server/routes/proposals.ts
+        linhas 882/906) — parametrizado por formato em vez de duas rotas separadas, já que o
+        cliente de máquina do CRM sempre sabe de antemão qual formato precisa.
+      parameters:
+        - $ref: "#/components/parameters/ProjectId"
+        - name: proposalId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [docx, pdf]
+      responses:
+        "200":
+          description: Binário do documento
+          content:
+            application/vnd.openxmlformats-officedocument.wordprocessingml.document:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+components:
+  securitySchemes:
+    installationApiKey:
+      type: http
+      scheme: bearer
+      description: >-
+        Mesmo padrão requireInstallationApiKey já usado pelo CMSaaS (fleet-manager
+        server/middleware/apiKeyAuth.ts) — proposto aqui para o PreSales por consistência de
+        ecossistema, não copiado de código real do PreSales (que não tem essa camada hoje).
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    BadRequest:
+      description: Corpo da requisição inválido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Unauthorized:
+      description: >-
+        API key ausente ou inválida. Envelope real confirmado em produção (05/08/2026, chamada
+        sem credencial contra https://home-comercial-01/api/... e https://saasmanager-01/api/...:
+        {"success":false,"message":"..."})  — mesmo formato usado neste contrato por consistência,
+        embora este endpoint específico ainda não exista.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ValidationError:
+      description: Falha de validação (zod) — mesmo padrão de err.issues[0].message já usado em proposals.ts/pocs.ts
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [success, message]
+      properties:
+        success:
+          type: boolean
+          enum: [false]
+        message:
+          type: string
+    CompanyPush:
+      type: object
+      required: [external_id, name]
+      properties:
+        external_id:
+          type: string
+          description: ID da empresa no CMCRM (Spike 2, ainda não implementado)
+        name:
+          type: string
+        cnpj:
+          type: string
+        website:
+          type: string
+    CompanyPushResult:
+      type: object
+      required: [presales_company_id, status]
+      properties:
+        presales_company_id:
+          type: string
+        status:
+          type: string
+          enum: [created, updated, unchanged]
+    OpportunityPush:
+      type: object
+      required: [external_id, company_external_id, title, stage]
+      properties:
+        external_id:
+          type: string
+        company_external_id:
+          type: string
+        title:
+          type: string
+        stage:
+          type: string
+    OpportunityPushResult:
+      type: object
+      required: [presales_project_id, status]
+      properties:
+        presales_project_id:
+          type: string
+        status:
+          type: string
+          enum: [created, updated, unchanged]
+    TechnicalScope:
+      type: object
+      properties:
+        project_id:
+          type: string
+        summary:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              label:
+                type: string
+              status:
+                type: string
+    Poc:
+      type: object
+      description: >-
+        Campos alinhados ao objeto real retornado por dbStore.getPoc/getPocs (pocs.ts) — apenas
+        os campos usados pelo CRM foram listados, o objeto real do PreSales tem mais campos
+        internos (equipamentos, tarefas, critérios de sucesso) não necessários neste contrato.
+      properties:
+        id:
+          type: string
+        project_id:
+          type: string
+        status:
+          type: string
+        archived:
+          type: boolean
+    PocPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Poc"
+        next_cursor:
+          type: string
+          nullable: true
+    Proposal:
+      type: object
+      description: >-
+        Campos alinhados ao objeto real retornado por dbStore.getProposals/getProposal
+        (proposals.ts) — proposal_type usa os 7 valores reais de PROPOSAL_TYPES
+        (server/utils/proposalTypes.ts), status reflete o ciclo real (draft -> ... -> released,
+        ver PUT /proposals/:id e POST /proposals/:id/release).
+      required: [id, project_id, proposal_type, status]
+      properties:
+        id:
+          type: string
+        project_id:
+          type: string
+        proposal_type:
+          type: string
+          enum:
+            - technical
+            - commercial
+            - technical_commercial
+            - executive_summary
+            - risk_report
+            - bom_report
+            - questions_report
+        status:
+          type: string
+          enum: [draft, released]
+        origin:
+          type: string
+          description: >-
+            Campo de proveniência ainda a criar no CMCRM (doc 07 §1.2.1: "gerada no CMCRM" vs.
+            "gerada no PreSales e vinculada") — incluído aqui já com o valor fixo esperado deste
+            lado do contrato.
+          enum: [generated_in_presales]
+        docx_file_path:
+          type: string
+        pdf_file_path:
+          type: string
