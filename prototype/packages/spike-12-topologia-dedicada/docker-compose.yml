@@ -1,0 +1,113 @@
+name: cmcrm-spike-12
+
+# Instalação dedicada (cliente on-premise, doc 09 §3 Grupo 4) — empacota num único compose
+# o que os Spikes 2 (Postgres+RLS, ADR 0002), 3 (Keycloak, ADR 0004) e 4 (Temporal, ADR 0003)
+# já decidiram separadamente. Diferença deliberada de empacotamento em relação aos protótipos
+# de validação desses spikes: aqui os 3 consumidores (app, Keycloak, Temporal) dividem UM único
+# servidor Postgres (3 bancos lógicos), não um Postgres por serviço — reduz o footprint de RAM
+# de uma instalação pequena (doc 06 §17.1) sem mudar o modelo de isolamento lógico (RLS,
+# inalterado). Ver docs/adr/0012-topologia-dedicada.md.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-spike12-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_APP_DB:-cmcrm}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:5548:5432"
+    volumes:
+      - cmcrm_spike12_pg:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_spike12
+
+  keycloak:
+    # Tag parametrizada de propósito: scripts/update.ts e scripts/rollback.ts trocam
+    # KEYCLOAK_IMAGE_TAG na invocação do compose para provar troca de imagem preservando
+    # dados (que vivem só no Postgres acima, nunca no container — ver ADR §"Atualização").
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_IMAGE_TAG:-26.4}
+    container_name: cmcrm-spike12-keycloak
+    restart: unless-stopped
+    command: ["start-dev"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      KC_DB_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8182"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env local}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:8182:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master/.well-known/openid-configuration HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cmcrm_spike12
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    container_name: cmcrm-spike12-temporal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      POSTGRES_PWD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+      POSTGRES_SEEDS: postgres
+      ENABLE_ES: "false"
+    ports:
+      - "127.0.0.1:7235:7233"
+    # Mesmo achado do Spike 4 (ADR 0003): a imagem auto-setup não tem shell utilitário para
+    # healthcheck de aplicação — prontidão é validada via retry do client TypeScript.
+    networks:
+      - cmcrm_spike12
+
+  temporal-ui:
+    image: temporalio/ui:2.40.1
+    container_name: cmcrm-spike12-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "127.0.0.1:8083:8080"
+    networks:
+      - cmcrm_spike12
+
+networks:
+  cmcrm_spike12:
+    name: cmcrm_spike12
+
+volumes:
+  cmcrm_spike12_pg:
+    name: cmcrm_spike12_pg
