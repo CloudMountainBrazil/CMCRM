@@ -4,6 +4,7 @@ import { Badge, EmptyState, SkeletonStack, Tabs } from "design-system";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
+import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
@@ -38,12 +39,12 @@ function ModuleNotBuiltYet({ moduleLabel, phaseLabel }: { moduleLabel: string; p
 /**
  * Empresa 360 (Fase 2, doc 10 §3) — evolução real de `CompanyDetailPage.tsx` do protótipo:
  * mesmas 9 abas (`Tabs`), agora dado real via `GET /companies/:id` + `GET /people?
- * companyId=`. Só "Visão geral" e "Pessoas" têm dado real nesta fase (módulos `companies`/
- * `people`) — as demais 7 abas dependem de módulos que só existem em fases futuras
- * (Oportunidades: Fase 3; Atividades: Fase 4; Comunicações: Fase 5; Documentos/Reuniões:
- * Fase 6; Produtos: Fase 8; Inteligência: Fase 10; Histórico/auditoria: Fase 11) — mostram
- * um vazio real e honesto (`ModuleNotBuiltYet`), nunca dado fabricado (doc 08, decisão 37,
- * doc 10 §2 item 9).
+ * companyId=`. "Visão geral", "Pessoas", "Atividades" (Fase 4) e "Documentos" (Fase 6, real
+ * via `DocumentsPanel`) têm dado real — as demais abas dependem de módulos que só existem em
+ * fases futuras (Oportunidades: Fase 3, gap conhecido não religado nesta tela — doc 10 §6 v1.6;
+ * Comunicações: Fase 5, gap idêntico; Produtos: Fase 8; Inteligência: Fase 10;
+ * Histórico/auditoria: Fase 11) — mostram um vazio real e honesto (`ModuleNotBuiltYet`), nunca
+ * dado fabricado (doc 08, decisão 37, doc 10 §2 item 9).
  */
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
@@ -173,7 +174,7 @@ export function CompanyDetailPage() {
           { value: "oportunidades", label: "Oportunidades", content: <ModuleNotBuiltYet moduleLabel="Oportunidades" phaseLabel="Fase 3" /> },
           { value: "atividades", label: "Atividades", content: <ActivityTimeline companyId={company.id} /> },
           { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
-          { value: "documentos", label: "Documentos", content: <ModuleNotBuiltYet moduleLabel="Documentos" phaseLabel="Fase 6" /> },
+          { value: "documentos", label: "Documentos", content: <DocumentsPanel companyId={company.id} /> },
           { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
           { value: "inteligencia", label: "Inteligência", content: <ModuleNotBuiltYet moduleLabel="Inteligência de conta (IA)" phaseLabel="Fase 10" /> },
           { value: "historico", label: "Histórico", content: <ModuleNotBuiltYet moduleLabel="Trilha de auditoria" phaseLabel="Fase 11" /> },

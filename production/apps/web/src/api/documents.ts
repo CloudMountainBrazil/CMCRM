@@ -1,0 +1,66 @@
+import { apiGet, ApiError } from "./client.js";
+import { getActiveUser } from "../auth/oidc.js";
+
+export type DocumentStatus = "enviado" | "processando" | "infectado" | "processado" | "falha";
+
+export interface DocumentDto {
+  id: string;
+  fileName: string;
+  declaredMimeType: string;
+  detectedMimeType: string | null;
+  sizeBytes: string;
+  checksumSha256: string | null;
+  status: DocumentStatus;
+  scanVerdict: string | null;
+  numPages: number | null;
+  numChunks: number | null;
+  embeddedChunks: number | null;
+  totalEmbeddingCostUsd: string | null;
+  errorMessage: string | null;
+  companyId: string | null;
+  companyName: string | null;
+  opportunityId: string | null;
+  opportunityName: string | null;
+  uploadedByUserId: string | null;
+  uploadedByUserName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function listDocuments(filter: { companyId?: string; opportunityId?: string }): Promise<DocumentDto[]> {
+  const params = new URLSearchParams();
+  if (filter.companyId) params.set("companyId", filter.companyId);
+  if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  const query = params.toString();
+  return apiGet(`/documents${query ? `?${query}` : ""}`);
+}
+
+export function getDocument(id: string): Promise<DocumentDto> {
+  return apiGet(`/documents/${id}`);
+}
+
+/**
+ * Upload real com query string para os vínculos (`companyId`/`opportunityId`) — decisão desta
+ * fase para não iterar `request.parts()` no backend misturando arquivo+campos de texto
+ * (`DocumentsController.upload`, doc 10 §6). `fetch` direto (não `apiUpload()` de `client.ts`,
+ * que não aceita query string extra) — mesmo mecanismo de autenticação/erro de `apiUpload`.
+ */
+export async function uploadDocument(file: File, filter: { companyId?: string; opportunityId?: string }): Promise<DocumentDto> {
+  const params = new URLSearchParams();
+  if (filter.companyId) params.set("companyId", filter.companyId);
+  if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  const query = params.toString();
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const form = new FormData();
+  form.set("file", file);
+  const response = await fetch(`${apiBaseUrl}/documents${query ? `?${query}` : ""}`, { method: "POST", headers, body: form });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `upload -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<DocumentDto>;
+}

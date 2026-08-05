@@ -4,9 +4,11 @@ import { DbModule } from "./db/db.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
+import { DocumentsModule } from "./modules/documents/documents.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
 import { LeadsModule } from "./modules/leads/leads.module.js";
+import { MeetingsModule } from "./modules/meetings/meetings.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
@@ -31,6 +33,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     ActivitiesModule,
     TasksModule,
     CommunicationsModule,
+    DocumentsModule,
+    MeetingsModule,
     HealthModule,
   ],
 })

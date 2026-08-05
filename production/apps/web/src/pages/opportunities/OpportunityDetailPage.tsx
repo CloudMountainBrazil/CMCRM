@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client.js";
 import { getOpportunity, moveOpportunityStage, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
+import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -338,7 +339,7 @@ export function OpportunityDetailPage() {
           },
           { value: "atividades", label: "Atividades", content: <ActivityTimeline opportunityId={opportunityId} /> },
           { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
-          { value: "documentos", label: "Documentos", content: <ModuleNotBuiltYet moduleLabel="Documentos" phaseLabel="Fase 6" /> },
+          { value: "documentos", label: "Documentos", content: <DocumentsPanel opportunityId={opportunityId} /> },
           { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
           {
             value: "propostas",

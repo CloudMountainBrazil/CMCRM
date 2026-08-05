@@ -1,0 +1,213 @@
+import { randomUUID } from "node:crypto";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { putObject, getSignedUrl } from "./storage/filesystem-storage.js";
+import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "documents.id",
+  "documents.file_name as fileName",
+  "documents.declared_mime_type as declaredMimeType",
+  "documents.detected_mime_type as detectedMimeType",
+  "documents.size_bytes as sizeBytes",
+  "documents.checksum_sha256 as checksumSha256",
+  "documents.status",
+  "documents.scan_verdict as scanVerdict",
+  "documents.num_pages as numPages",
+  "documents.num_chunks as numChunks",
+  "documents.embedded_chunks as embeddedChunks",
+  "documents.total_embedding_cost_usd as totalEmbeddingCostUsd",
+  "documents.error_message as errorMessage",
+  "documents.company_id as companyId",
+  "company.name as companyName",
+  "documents.opportunity_id as opportunityId",
+  "opportunity.name as opportunityName",
+  "documents.uploaded_by_user_id as uploadedByUserId",
+  "uploader.name as uploadedByUserName",
+  "documents.created_at as createdAt",
+  "documents.updated_at as updatedAt",
+] as const;
+
+function getStorageRoot(): string {
+  const root = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente (copiar .env.example para .env)");
+  return root;
+}
+
+function getHmacSecret(): string {
+  return process.env.SIGNED_URL_HMAC_SECRET ?? "dev-only-change-me";
+}
+
+/**
+ * Dona de `documents`/`document_chunks` (doc 10 §2 item 3, Fase 6). Storage real (filesystem,
+ * ADR 0010 §4.1) + processamento real (scan/extração/chunking/embeddings) delegado ao
+ * Temporal (`DocumentsTemporalClientService`) — este service só faz a gravação local rápida e
+ * a leitura/escopo, nunca chama ClamAV/OpenAI diretamente (isso é responsabilidade da
+ * activity, doc 10 §3 "backend-first"). Vínculos com empresa/oportunidade validados chamando o
+ * SERVIÇO do módulo dono, nunca SELECT direto (doc 10 §2 item 3).
+ */
+@Injectable()
+export class DocumentsService {
+  private static readonly MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(DocumentsTemporalClientService) private readonly temporal: DocumentsTemporalClientService,
+  ) {}
+
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  /** Recorte por posse DIRETA (`uploaded_by_user_id`) — mesmo padrão de `activities`/`tasks` (Fase 4), sem dado real para escopar por vínculo de equipe ainda. */
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`documents.uploaded_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`documents.uploaded_by_user_id = ${viewer.userId}`;
+    }
+    return null;
+  }
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("documents")
+      .leftJoin("companies as company", "company.id", "documents.company_id")
+      .leftJoin("opportunities as opportunity", "opportunity.id", "documents.opportunity_id")
+      .leftJoin("users as uploader", "uploader.id", "documents.uploaded_by_user_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("documents.id", "=", id);
+    return builder;
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { companyId?: string; opportunityId?: string }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filter.companyId) builder = builder.where("documents.company_id", "=", filter.companyId);
+      if (filter.opportunityId) builder = builder.where("documents.opportunity_id", "=", filter.opportunityId);
+      return builder.orderBy("documents.created_at", "desc").limit(200).execute();
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const document = await builder.executeTakeFirst();
+      if (!document) throw new NotFoundException("documento não encontrado");
+      return document;
+    });
+  }
+
+  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+    try {
+      await this.companies.findById(tenantContext, companyId);
+    } catch {
+      throw new BadRequestException("empresa inválida");
+    }
+  }
+
+  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new BadRequestException("oportunidade inválida");
+    }
+  }
+
+  /**
+   * Upload real: valida FK cross-módulo, grava em disco (checksum/MIME reais calculados na
+   * gravação — nunca confiados do chamador, doc 06 §12.3), insere o registro `enviado` e
+   * inicia o workflow real de processamento (scan → extração → chunking → embeddings). Limite
+   * de tamanho é defesa de borda (mesmo padrão do limite de import de CSV, Fase 2).
+   */
+  async upload(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    input: { fileName: string; declaredMimeType: string; data: Buffer; companyId?: string; opportunityId?: string },
+  ) {
+    if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
+    if (input.data.length > DocumentsService.MAX_UPLOAD_BYTES) throw new BadRequestException(`arquivo excede o limite de ${DocumentsService.MAX_UPLOAD_BYTES} bytes`);
+    if (input.companyId) await this.assertCompanyRef(tenantContext, input.companyId);
+    if (input.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
+
+    const documentId = randomUUID();
+    const storageKey = `documents/${documentId}/${input.fileName}`;
+    const meta = await putObject(getStorageRoot(), {
+      organizationId: tenantContext.organizationId,
+      key: storageKey,
+      data: input.data,
+      declaredMimeType: input.declaredMimeType,
+    });
+
+    const created = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      await trx
+        .insertInto("documents")
+        .values({
+          id: documentId,
+          organization_id: tenantContext.organizationId,
+          company_id: input.companyId ?? null,
+          opportunity_id: input.opportunityId ?? null,
+          file_name: input.fileName,
+          storage_key: storageKey,
+          declared_mime_type: input.declaredMimeType,
+          detected_mime_type: meta.detectedMimeType,
+          size_bytes: meta.sizeBytes,
+          checksum_sha256: meta.checksumSha256,
+          status: "processando",
+          uploaded_by_user_id: viewer.userId,
+        })
+        .execute();
+      return this.selectDetail(trx, documentId).executeTakeFirstOrThrow();
+    });
+
+    await this.temporal.startProcessing({ organizationId: tenantContext.organizationId, documentId, storageKey });
+
+    return created;
+  }
+
+  /** URL assinada com expiração (doc 06 §12.3) — nunca uma URL pública permanente. */
+  async getDownloadUrl(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    // findById aplica o escopo de visibilidade real (404 se fora do escopo do perfil) antes
+    // de gerar a URL assinada — resultado descartado de propósito, só a checagem importa aqui.
+    await this.findById(tenantContext, viewerEmail, id);
+    const storageKey = await withTenant(this.db, tenantContext, (trx) =>
+      trx.selectFrom("documents").select("storage_key as storageKey").where("id", "=", id).executeTakeFirstOrThrow(),
+    );
+    return getSignedUrl(getStorageRoot(), getHmacSecret(), { organizationId: tenantContext.organizationId, key: storageKey.storageKey, expiresInSeconds: 300 });
+  }
+}

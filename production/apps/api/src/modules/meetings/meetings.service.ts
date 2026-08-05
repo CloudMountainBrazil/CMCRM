@@ -1,0 +1,227 @@
+import { randomUUID } from "node:crypto";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { putObject } from "../documents/storage/filesystem-storage.js";
+import type { CreateMeetingDto } from "./dto/create-meeting.dto.js";
+import { MeetingsTemporalClientService } from "./meetings-temporal-client.service.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "meetings.id",
+  "meetings.title",
+  "meetings.kind",
+  "meetings.scheduled_at as scheduledAt",
+  "meetings.attendee_names as attendeeNames",
+  "meetings.status",
+  "meetings.company_id as companyId",
+  "company.name as companyName",
+  "meetings.opportunity_id as opportunityId",
+  "opportunity.name as opportunityName",
+  "meetings.recording_storage_key as recordingStorageKey",
+  "meetings.transcript_text as transcriptText",
+  "meetings.transcript_provider as transcriptProvider",
+  "meetings.briefing_summary as briefingSummary",
+  "meetings.briefing_action_items as briefingActionItems",
+  "meetings.processing_error as processingError",
+  "meetings.created_by_user_id as createdByUserId",
+  "creator.name as createdByUserName",
+  "meetings.created_at as createdAt",
+  "meetings.updated_at as updatedAt",
+] as const;
+
+function getStorageRoot(): string {
+  const root = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente (copiar .env.example para .env)");
+  return root;
+}
+
+/**
+ * Dona de `meetings` (doc 10 §2 item 3, Fase 6). Registro real + upload real de gravação
+ * (storage local, mesmo mecanismo de `documents`) + processamento real (transcrição +
+ * briefing) delegado ao Temporal (`MeetingsTemporalClientService`). Vínculos com
+ * empresa/oportunidade validados via serviço dono. Recorte por posse DIRETA
+ * (`created_by_user_id`), mesmo padrão de `activities`/`tasks`/`documents`.
+ */
+@Injectable()
+export class MeetingsService {
+  private static readonly MAX_RECORDING_BYTES = 10 * 1024 * 1024;
+
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(MeetingsTemporalClientService) private readonly temporal: MeetingsTemporalClientService,
+  ) {}
+
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`meetings.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
+    }
+    return null;
+  }
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("meetings")
+      .leftJoin("companies as company", "company.id", "meetings.company_id")
+      .leftJoin("opportunities as opportunity", "opportunity.id", "meetings.opportunity_id")
+      .leftJoin("users as creator", "creator.id", "meetings.created_by_user_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("meetings.id", "=", id);
+    return builder;
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { companyId?: string; opportunityId?: string }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filter.companyId) builder = builder.where("meetings.company_id", "=", filter.companyId);
+      if (filter.opportunityId) builder = builder.where("meetings.opportunity_id", "=", filter.opportunityId);
+      return builder.orderBy("meetings.scheduled_at", "desc").limit(200).execute();
+    });
+  }
+
+  /**
+   * "Agenda de hoje" real de Meu Dia (TodayPage, Fase 4 deixou o placeholder "Disponível na
+   * Fase 6") — janela do dia corrente em UTC (simplificação registrada: `organizations.
+   * timezone` ainda não é aplicado na conversão, mesmo padrão de "não fabricar recorte sem
+   * caso de uso testável" já usado em fases anteriores; revisitar se o fuso divergente virar
+   * problema real).
+   */
+  async listToday(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx).where(sql<boolean>`meetings.scheduled_at >= date_trunc('day', now()) and meetings.scheduled_at < date_trunc('day', now()) + interval '1 day'`);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      return builder.orderBy("meetings.scheduled_at", "asc").execute();
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const meeting = await builder.executeTakeFirst();
+      if (!meeting) throw new NotFoundException("reunião não encontrada");
+      return meeting;
+    });
+  }
+
+  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+    try {
+      await this.companies.findById(tenantContext, companyId);
+    } catch {
+      throw new BadRequestException("empresa inválida");
+    }
+  }
+
+  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new BadRequestException("oportunidade inválida");
+    }
+  }
+
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateMeetingDto) {
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const id = randomUUID();
+      await trx
+        .insertInto("meetings")
+        .values({
+          id,
+          organization_id: tenantContext.organizationId,
+          title: dto.title,
+          kind: dto.kind,
+          company_id: dto.companyId ?? null,
+          opportunity_id: dto.opportunityId ?? null,
+          scheduled_at: dto.scheduledAt,
+          attendee_names: dto.attendeeNames ?? [],
+          status: "agendada",
+          created_by_user_id: viewer.userId,
+        })
+        .execute();
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Upload real de gravação + início real do processamento (transcrição + briefing) via
+   * Temporal — prova de ponta a ponta do critério backend-first (doc 10 §3 Fase 6): o
+   * `client.start` aqui não espera a pipeline terminar, o worker (processo separado) continua
+   * mesmo se este request/aba morrer logo em seguida.
+   */
+  async uploadRecording(tenantContext: TenantContext, viewerEmail: string, id: string, input: { fileName: string; declaredMimeType: string; data: Buffer }) {
+    if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
+    if (input.data.length > MeetingsService.MAX_RECORDING_BYTES) throw new BadRequestException(`arquivo excede o limite de ${MeetingsService.MAX_RECORDING_BYTES} bytes`);
+
+    const meeting = await this.findById(tenantContext, viewerEmail, id);
+    const storageKey = `meetings/${id}/${input.fileName}`;
+    await putObject(getStorageRoot(), {
+      organizationId: tenantContext.organizationId,
+      key: storageKey,
+      data: input.data,
+      declaredMimeType: input.declaredMimeType,
+    });
+
+    const updated = await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("meetings")
+        .set({ recording_storage_key: storageKey, recording_declared_mime_type: input.declaredMimeType, status: "processando" })
+        .where("id", "=", id)
+        .execute();
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+
+    await this.temporal.startProcessing({
+      organizationId: tenantContext.organizationId,
+      meetingId: id,
+      storageKey,
+      declaredMimeType: input.declaredMimeType,
+      title: meeting.title,
+      attendeeNames: meeting.attendeeNames,
+    });
+
+    return updated;
+  }
+}

@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
+import { readStoredObject } from "./storage/filesystem-storage.js";
+import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
+import { extractPdfText } from "./documents/pdf.js";
+import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
+import { embedTexts } from "./documents/embeddings.js";
+import { generateMeetingBriefing } from "./documents/briefing.js";
+import { transcribeWithOpenAiWhisper } from "./transcription/openai-whisper.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -216,5 +223,212 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       .execute();
 
     return { communicationId, deduplicated: false };
+  });
+}
+
+// =============================================================================================
+// Fase 6 (doc 10 §3): módulos `documents`/`meetings`, cada um dono das próprias tabelas (doc 10
+// §2 item 3). Pipeline real de processamento de documento (storage → scan ClamAV real →
+// extração PDF real → chunking → embeddings reais) e de reunião (transcrição real → briefing
+// real via LLM) — ambos via a MESMA instalação de produção do Temporal já em uso desde a Fase
+// 3, task queue `cmcrm-prod-crm`, nunca um segundo cluster/worker (doc 10 §3 Fase 6).
+//
+// Diferente do scaffold do Spike 10 (ADR 0010), que passava o arquivo inteiro em base64 pelo
+// input do workflow: aqui `apps/api` já grava o arquivo em disco SINCRONAMENTE no handler do
+// upload (gravação local rápida, não é o trabalho "longo") e só então inicia o workflow com a
+// `storage_key` — o worker roda no MESMO host (doc 10 §2 item 2, topologia dedicada de host
+// único, ADR 0012), lendo o mesmo `FILESYSTEM_STORAGE_ROOT` compartilhado. Evita depender do
+// limite de payload de mensagem do Temporal para arquivos maiores — decisão registrada nesta
+// fase (doc 10 §6), não prevista no spike (que não precisou pensar em topologia de deploy).
+// =============================================================================================
+
+function getStorageRoot(): string {
+  const root = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente (worker do Temporal precisa do mesmo .env de apps/api)");
+  return root;
+}
+
+function requireOpenAiKey(): string {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error("OPENAI_API_KEY ausente — reaproveitado do Spike 5, ver ADR 0010 §3");
+  return apiKey;
+}
+
+// --- documents ---------------------------------------------------------------------------
+
+export interface ScanDocumentInput {
+  organizationId: string;
+  storageKey: string;
+}
+
+/**
+ * Scan REAL via ClamAV em Docker (`cmcrm-prod-clamav`, subido nesta fase) — `docker cp` +
+ * `docker exec clamdscan` contra o arquivo já em disco, nunca uma simulação (doc 00 §5 regra
+ * 7). Diferente do atalho do spike (checagem de string EICAR embutida, ADR 0010 §4.3): aqui o
+ * container é um serviço persistente de produção, mesma disciplina de uptime dos demais
+ * `cmcrm-prod-*`.
+ */
+export async function scanDocumentActivity(input: ScanDocumentInput): Promise<ScanResult> {
+  const containerName = process.env.CLAMAV_CONTAINER_NAME ?? "cmcrm-prod-clamav";
+  const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
+  return scanWithClamav(containerName, data);
+}
+
+export interface ExtractAndChunkDocumentResult {
+  numPages: number;
+  chunks: ReturnType<typeof chunkDocument>;
+}
+
+/** Extração real de PDF (`pdfjs-dist`) + chunking com overlap (ADR 0010 §4.4/§4.5). */
+export async function extractAndChunkDocumentActivity(input: ScanDocumentInput): Promise<ExtractAndChunkDocumentResult> {
+  const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
+  const extracted = await extractPdfText(data);
+  const chunks = chunkDocument(extracted, DEFAULT_CHUNKING_OPTIONS);
+  return { numPages: extracted.numPages, chunks };
+}
+
+export interface EmbedDocumentChunksResult {
+  vectors: number[][];
+  totalCostUsd: number;
+}
+
+/** Embeddings reais via OpenAI `text-embedding-3-small` (ADR 0010 §4.6), mesma credencial do Spike 5. */
+export async function embedDocumentChunksActivity(input: { texts: string[] }): Promise<EmbedDocumentChunksResult> {
+  if (input.texts.length === 0) return { vectors: [], totalCostUsd: 0 };
+  const { vectors, usage } = await embedTexts(requireOpenAiKey(), input.texts);
+  return { vectors, totalCostUsd: usage.costUsd };
+}
+
+export interface PersistDocumentResultInput {
+  organizationId: string;
+  documentId: string;
+  status: "processado" | "infectado" | "falha";
+  scanVerdict: ScanResult["verdict"];
+  checksumSha256?: string;
+  detectedMimeType?: string;
+  numPages?: number;
+  embeddedChunks?: number;
+  totalEmbeddingCostUsd?: number;
+  errorMessage?: string;
+  chunks?: Array<{ index: number; page: number; startOffset: number; endOffset: number; text: string }>;
+  vectors?: number[][];
+}
+
+/**
+ * Persiste o resultado real da pipeline (doc 10 §3 "ver o resultado da extração/embeddings
+ * persistido") — `document_chunks.embedding` gravado via cast explícito `::vector` (pgvector
+ * exige o cast explícito para o parâmetro vindo do driver `pg`, mesmo padrão documentado pelo
+ * pgvector para inserção via texto `'[...]'::vector`, HNSW já criado na migration 0008).
+ */
+export async function persistDocumentResultActivity(input: PersistDocumentResultInput): Promise<void> {
+  const db = getDb();
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    await trx
+      .updateTable("documents")
+      .set({
+        status: input.status,
+        scan_verdict: input.scanVerdict,
+        checksum_sha256: input.checksumSha256 ?? null,
+        detected_mime_type: input.detectedMimeType ?? null,
+        num_pages: input.numPages ?? null,
+        num_chunks: input.chunks?.length ?? 0,
+        embedded_chunks: input.embeddedChunks ?? 0,
+        total_embedding_cost_usd: input.totalEmbeddingCostUsd ?? 0,
+        error_message: input.errorMessage ?? null,
+      })
+      .where("id", "=", input.documentId)
+      .execute();
+
+    if (input.chunks && input.vectors) {
+      for (let i = 0; i < input.chunks.length; i++) {
+        const chunk = input.chunks[i]!;
+        const vector = input.vectors[i];
+        if (!vector) continue;
+        const vectorLiteral = `[${vector.join(",")}]`;
+        await trx
+          .insertInto("document_chunks")
+          .values({
+            organization_id: input.organizationId,
+            document_id: input.documentId,
+            chunk_index: chunk.index,
+            page: chunk.page,
+            start_offset: chunk.startOffset,
+            end_offset: chunk.endOffset,
+            text: chunk.text,
+            embedding_model: "text-embedding-3-small",
+            embedding: sql`${vectorLiteral}::vector`,
+          })
+          .execute();
+      }
+    }
+  });
+}
+
+// --- meetings -----------------------------------------------------------------------------
+
+export interface TranscribeMeetingRecordingInput {
+  organizationId: string;
+  storageKey: string;
+  declaredMimeType: string;
+}
+
+export interface TranscribeMeetingRecordingResult {
+  text: string;
+  provider: string;
+  durationSeconds: number;
+  costUsd: number;
+}
+
+/**
+ * Transcrição REAL via OpenAI `whisper-1` — reconfirmado nesta fase que Deepgram Nova-3
+ * (provider default decidido, com diarização) segue sem credencial em todo o ecossistema
+ * (`cmcrm-dev-01`/`home-comercial-01`/`saasmanager-01`, mesmo protocolo das Fases 5/7, ADR
+ * 0010 §5). `provider` gravado explicitamente na tabela `meetings` para nunca confundir com o
+ * default — diarização e o provider default seguem pendentes de credencial Deepgram.
+ */
+export async function transcribeMeetingRecordingActivity(input: TranscribeMeetingRecordingInput): Promise<TranscribeMeetingRecordingResult> {
+  const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
+  const { text, durationSeconds, usage } = await transcribeWithOpenAiWhisper(requireOpenAiKey(), data, input.declaredMimeType);
+  return { text, provider: "openai:whisper-1", durationSeconds, costUsd: usage.costUsd };
+}
+
+export interface GenerateBriefingInput {
+  title: string;
+  attendeeNames: string[];
+  transcript: string;
+}
+
+/** Briefing real via chamada direta à OpenAI Chat Completions (ADR 0010, doc 10 §3 Fase 6). */
+export async function generateMeetingBriefingActivity(input: GenerateBriefingInput): Promise<{ summary: string; actionItems: string[] }> {
+  const { briefing } = await generateMeetingBriefing(requireOpenAiKey(), input);
+  return briefing;
+}
+
+export interface PersistMeetingResultInput {
+  organizationId: string;
+  meetingId: string;
+  status: "processada" | "falha";
+  transcriptText?: string;
+  transcriptProvider?: string;
+  briefingSummary?: string;
+  briefingActionItems?: string[];
+  errorMessage?: string;
+}
+
+export async function persistMeetingResultActivity(input: PersistMeetingResultInput): Promise<void> {
+  const db = getDb();
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    await trx
+      .updateTable("meetings")
+      .set({
+        status: input.status,
+        transcript_text: input.transcriptText ?? null,
+        transcript_provider: input.transcriptProvider ?? null,
+        briefing_summary: input.briefingSummary ?? null,
+        briefing_action_items: input.briefingActionItems ?? null,
+        processing_error: input.errorMessage ?? null,
+      })
+      .where("id", "=", input.meetingId)
+      .execute();
   });
 }

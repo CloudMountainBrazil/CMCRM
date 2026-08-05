@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from "react";
+import { useParams } from "@tanstack/react-router";
+import { Badge, EmptyState, SkeletonStack } from "design-system";
+import { ApiError } from "../../api/client.js";
+import { getMeeting, uploadMeetingRecording, type MeetingDto } from "../../api/meetings.js";
+import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+
+const POLL_INTERVAL_MS = 15_000;
+
+/**
+ * Reunião real (Fase 6, doc 10 §3) — upload de gravação real dispara `meetingProcessingWorkflow`
+ * (transcrição real via OpenAI whisper-1 + briefing real via LLM, ambos via Temporal, ADR
+ * 0010). Polling real (15s) enquanto `status === "processando"` — prova visível do critério
+ * backend-first: esta página pode ser fechada e reaberta (ou o processo que iniciou o upload
+ * pode morrer) que o resultado aparece aqui assim que o worker terminar, sem WebSocket.
+ */
+export function MeetingDetailPage() {
+  const params = useParams({ strict: false }) as { meetingId?: string };
+  const meetingId = params.meetingId;
+  const [meeting, setMeeting] = useState<MeetingDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!meetingId) return;
+    let cancelled = false;
+    getMeeting(meetingId).then((data) => {
+      if (!cancelled) {
+        setMeeting(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [meetingId, generation]);
+
+  useEffect(() => {
+    if (meeting?.status !== "processando") return;
+    const interval = setInterval(() => setGeneration((g) => g + 1), POLL_INTERVAL_MS);
+    return () => clearInterval(interval);
+  }, [meeting?.status]);
+
+  async function handleFileChange() {
+    const file = inputRef.current?.files?.[0];
+    if (!file || !meetingId) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const updated = await uploadMeetingRecording(meetingId, file);
+      setMeeting(updated);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível enviar a gravação.");
+    } finally {
+      setUploading(false);
+      if (inputRef.current) inputRef.current.value = "";
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="px-6 py-8">
+        <SkeletonStack widths={["30%", "60%", "80%"]} />
+      </div>
+    );
+  }
+
+  if (!meeting) {
+    return (
+      <div className="px-6 py-8">
+        <EmptyState title="Reunião não encontrada" description="Verifique se o link está correto." />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-text">{meeting.title}</h1>
+          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+            {formatMeetingDateLabel(meeting.scheduledAt)} · {meeting.companyName ?? "Interna"}
+            {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
+          </p>
+        </div>
+        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>{MEETING_STATUS_LABEL[meeting.status]}</Badge>
+      </div>
+
+      <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Participantes</h4>
+        <p className="mt-1 font-sans text-xs text-text">{meeting.attendeeNames.length > 0 ? meeting.attendeeNames.join(", ") : "Nenhum participante informado."}</p>
+      </div>
+
+      {!meeting.recordingStorageKey ? (
+        <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Gravação</h4>
+          <p className="mt-1 font-sans text-xs text-text-soft">
+            Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via Temporal.
+          </p>
+          <input ref={inputRef} type="file" accept="audio/*" disabled={uploading} onChange={() => void handleFileChange()} className="mt-2 font-sans text-xs text-text" />
+          {uploading ? <p className="mt-1 font-sans text-xs text-text-muted">Enviando e iniciando o processamento real…</p> : null}
+        </div>
+      ) : null}
+
+      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+
+      {meeting.status === "processando" ? (
+        <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
+          <p className="font-sans text-xs text-text-soft">Processando de verdade no Temporal (transcrição + briefing) — esta página pode ser fechada, o worker continua.</p>
+        </div>
+      ) : null}
+
+      {meeting.status === "falha" ? (
+        <div className="rounded-ds border border-danger bg-danger-bg px-3.5 py-3">
+          <p className="font-sans text-xs text-danger">{meeting.processingError ?? "Falha no processamento."}</p>
+        </div>
+      ) : null}
+
+      {meeting.status === "processada" ? (
+        <div className="flex flex-col gap-3">
+          <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
+            <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Briefing real</h4>
+            <p className="mt-1 font-sans text-xs text-text">{meeting.briefingSummary}</p>
+            {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
+              <ul className="mt-2 list-disc pl-4 font-sans text-xs text-text">
+                {meeting.briefingActionItems.map((item, index) => (
+                  <li key={index}>{item}</li>
+                ))}
+              </ul>
+            ) : null}
+            <p className="mt-2 font-sans text-[11px] text-text-muted">Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o provider default Deepgram Nova-3, sem diarização).</p>
+          </div>
+          {meeting.transcriptText ? (
+            <details className="rounded-ds border border-border bg-surface px-3.5 py-3">
+              <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Transcrição completa</summary>
+              <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">{meeting.transcriptText}</p>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}

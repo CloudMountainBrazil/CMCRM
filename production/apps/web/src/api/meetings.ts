@@ -1,0 +1,74 @@
+import { apiGet, apiPost, ApiError } from "./client.js";
+import { getActiveUser } from "../auth/oidc.js";
+
+export type MeetingKind = "interna" | "externa";
+export type MeetingStatus = "agendada" | "processando" | "processada" | "falha";
+
+export interface MeetingDto {
+  id: string;
+  title: string;
+  kind: MeetingKind;
+  scheduledAt: string;
+  attendeeNames: string[];
+  status: MeetingStatus;
+  companyId: string | null;
+  companyName: string | null;
+  opportunityId: string | null;
+  opportunityName: string | null;
+  recordingStorageKey: string | null;
+  transcriptText: string | null;
+  transcriptProvider: string | null;
+  briefingSummary: string | null;
+  briefingActionItems: string[] | null;
+  processingError: string | null;
+  createdByUserId: string | null;
+  createdByUserName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateMeetingPayload {
+  title: string;
+  kind: MeetingKind;
+  scheduledAt: string;
+  attendeeNames?: string[];
+  companyId?: string;
+  opportunityId?: string;
+}
+
+export function listMeetings(filter: { companyId?: string; opportunityId?: string } = {}): Promise<MeetingDto[]> {
+  const params = new URLSearchParams();
+  if (filter.companyId) params.set("companyId", filter.companyId);
+  if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  const query = params.toString();
+  return apiGet(`/meetings${query ? `?${query}` : ""}`);
+}
+
+export function listTodayMeetings(): Promise<MeetingDto[]> {
+  return apiGet("/meetings/today");
+}
+
+export function getMeeting(id: string): Promise<MeetingDto> {
+  return apiGet(`/meetings/${id}`);
+}
+
+export function createMeeting(payload: CreateMeetingPayload): Promise<MeetingDto> {
+  return apiPost("/meetings", payload);
+}
+
+/** Upload real da gravação — dispara transcrição + briefing reais via Temporal (doc 10 §3 Fase 6). */
+export async function uploadMeetingRecording(meetingId: string, file: File): Promise<MeetingDto> {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const form = new FormData();
+  form.set("file", file);
+  const response = await fetch(`${apiBaseUrl}/meetings/${meetingId}/recording`, { method: "POST", headers, body: form });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `upload -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<MeetingDto>;
+}

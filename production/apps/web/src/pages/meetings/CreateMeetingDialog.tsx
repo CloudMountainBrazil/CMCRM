@@ -1,0 +1,142 @@
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Button, Dialog, Field, Input, Select } from "design-system";
+import { ApiError } from "../../api/client.js";
+import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
+import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
+import { createMeeting, type MeetingDto } from "../../api/meetings.js";
+
+const NONE = "";
+
+const KIND_OPTIONS = [
+  { value: "externa", label: "Externa" },
+  { value: "interna", label: "Interna" },
+];
+
+const createMeetingSchema = z.object({
+  title: z.string().min(1, "Informe o título."),
+  kind: z.string().min(1),
+  scheduledAt: z.string().min(1, "Informe data e hora."),
+  attendeeNames: z.string().optional(),
+  companyId: z.string().optional(),
+  opportunityId: z.string().optional(),
+});
+
+type CreateMeetingFormValues = z.infer<typeof createMeetingSchema>;
+
+export interface CreateMeetingDialogProps {
+  onCreated: (meeting: MeetingDto) => void;
+}
+
+/**
+ * "+ Reunião" real (Fase 6, doc 10 §3) — criação real via `POST /meetings`, mesmo padrão de
+ * `CreateTaskDialog` (Fase 4). Participantes como texto livre separado por vírgula (mesmo
+ * shape `attendeeNames: string[]` da tabela, sem FK para `users`/`people` — o protótipo já
+ * usava nomes livres em `Meeting.attendeeNames`, não uma lista de ids).
+ */
+export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [companies, setCompanies] = useState<CompanyListItemDto[]>([]);
+  const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<CreateMeetingFormValues>({
+    resolver: zodResolver(createMeetingSchema),
+    defaultValues: { title: "", kind: "externa", scheduledAt: "", attendeeNames: "", companyId: NONE, opportunityId: NONE },
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    listCompanies().then(setCompanies);
+    listOpportunities().then(setOpportunities);
+  }, [open]);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      reset();
+      setError(null);
+    }
+  }
+
+  async function onSubmit(values: CreateMeetingFormValues) {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const meeting = await createMeeting({
+        title: values.title,
+        kind: values.kind as "interna" | "externa",
+        scheduledAt: new Date(values.scheduledAt).toISOString(),
+        attendeeNames: values.attendeeNames
+          ? values.attendeeNames.split(",").map((name) => name.trim()).filter(Boolean)
+          : undefined,
+        companyId: values.companyId || undefined,
+        opportunityId: values.opportunityId || undefined,
+      });
+      onCreated(meeting);
+      handleOpenChange(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível criar a reunião.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      trigger={
+        <Button type="button" variant="primary">
+          + Reunião
+        </Button>
+      }
+      title="Nova reunião"
+      description="Cria uma reunião real no CMCRM."
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <Field label="Título" htmlFor="meeting-title" error={Boolean(errors.title)} help={errors.title?.message}>
+          <Input id="meeting-title" error={Boolean(errors.title)} {...register("title")} />
+        </Field>
+        <Field label="Tipo" htmlFor="meeting-kind">
+          <Select id="meeting-kind" value={watch("kind")} onValueChange={(value) => setValue("kind", value)} options={KIND_OPTIONS} />
+        </Field>
+        <Field label="Data e hora" htmlFor="meeting-scheduled-at" error={Boolean(errors.scheduledAt)} help={errors.scheduledAt?.message}>
+          <Input id="meeting-scheduled-at" type="datetime-local" error={Boolean(errors.scheduledAt)} {...register("scheduledAt")} />
+        </Field>
+        <Field label="Participantes (opcional, separados por vírgula)" htmlFor="meeting-attendees">
+          <Input id="meeting-attendees" {...register("attendeeNames")} />
+        </Field>
+        <Field label="Empresa (opcional)" htmlFor="meeting-company">
+          <Select
+            id="meeting-company"
+            value={watch("companyId")}
+            onValueChange={(value) => setValue("companyId", value)}
+            options={[{ value: NONE, label: "Nenhuma" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]}
+          />
+        </Field>
+        <Field label="Oportunidade (opcional)" htmlFor="meeting-opportunity">
+          <Select
+            id="meeting-opportunity"
+            value={watch("opportunityId")}
+            onValueChange={(value) => setValue("opportunityId", value)}
+            options={[{ value: NONE, label: "Nenhuma" }, ...opportunities.map((o) => ({ value: o.id, label: o.name }))]}
+          />
+        </Field>
+        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Criando…" : "Criar reunião"}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}

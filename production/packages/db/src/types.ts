@@ -315,6 +315,77 @@ export interface CommunicationMessagesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `documents` (doc 10 §2 item 3, Fase 6). `status`: 'enviado' | 'processando' |
+ * 'infectado' | 'processado' | 'falha'. `scan_verdict` fica null até a activity real do
+ * Temporal rodar o ClamAV (`clamavDockerScan`, `infra/temporal/src/documents-activities.ts`).
+ */
+export interface DocumentsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string | null;
+  opportunity_id: string | null;
+  file_name: string;
+  storage_key: string;
+  declared_mime_type: string;
+  detected_mime_type: string | null;
+  size_bytes: ColumnType<string, string | number, never>;
+  checksum_sha256: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  scan_verdict: string | null;
+  num_pages: number | null;
+  num_chunks: number | null;
+  embedded_chunks: number | null;
+  total_embedding_cost_usd: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  error_message: string | null;
+  uploaded_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `documents`. Extração real (pdfjs-dist) + embeddings reais (OpenAI text-embedding-3-small, 1536 dims). */
+export interface DocumentChunksTable {
+  id: Generated<string>;
+  organization_id: string;
+  document_id: string;
+  chunk_index: number;
+  page: number;
+  start_offset: number;
+  end_offset: number;
+  text: string;
+  embedding_model: string;
+  embedding: ColumnType<string, string, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `meetings` (doc 10 §2 item 3, Fase 6). `transcript_provider` registra o
+ * TranscriptionProvider REAL efetivamente usado (ex. 'openai:whisper-1') — nunca o provider
+ * default decidido (Deepgram Nova-3, ADR 0010 §5), que segue sem credencial. `status`:
+ * 'agendada' | 'processando' | 'processada' | 'falha'.
+ */
+export interface MeetingsTable {
+  id: Generated<string>;
+  organization_id: string;
+  title: string;
+  kind: ColumnType<string, string | undefined, string>;
+  company_id: string | null;
+  opportunity_id: string | null;
+  scheduled_at: ColumnType<Date, string, string>;
+  attendee_names: ColumnType<string[], string[] | undefined, string[]>;
+  status: ColumnType<string, string | undefined, string>;
+  recording_storage_key: string | null;
+  recording_declared_mime_type: string | null;
+  transcript_text: string | null;
+  transcript_provider: string | null;
+  briefing_summary: string | null;
+  briefing_action_items: ColumnType<string[] | null, string[] | null | undefined, string[] | null>;
+  processing_error: string | null;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -333,4 +404,7 @@ export interface Database {
   tasks: TasksTable;
   communications: CommunicationsTable;
   communication_messages: CommunicationMessagesTable;
+  documents: DocumentsTable;
+  document_chunks: DocumentChunksTable;
+  meetings: MeetingsTable;
 }

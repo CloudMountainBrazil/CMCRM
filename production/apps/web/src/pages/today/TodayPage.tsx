@@ -1,22 +1,24 @@
 import { useNavigate } from "@tanstack/react-router";
 import { SkeletonStack } from "design-system";
 import { completeTask } from "../../api/tasks.js";
+import { formatMeetingDateLabel } from "../meetings/format.js";
 import { Panel, PanelEmpty, PanelRow } from "./Panels.js";
 import { useMyDayTasks } from "./useMyDayTasks.js";
+import { useTodayMeetings } from "./useTodayMeetings.js";
 
 /**
- * Meu Dia (Fase 4, doc 10 §3) — evolução do `TodayPage.tsx` do protótipo: só o painel
- * "Tarefas" tem dado real nesta fase (módulo dono, `tasks`, via `GET /tasks/me/day` e
- * polling real, doc 06 §3.2). "Aguardando resposta" (communications, Fase 5) e "Agenda de
- * hoje" (meetings, Fase 6) mostram vazio real nomeando a fase futura dona — mesmo padrão já
- * usado nas abas 360 de Empresa/Oportunidade (doc 10 §2 item 9), nunca dado mockado.
- * Métricas (StatTile/MeterTile), `NowCard` e Recomendações de IA do protótipo pertencem a
- * módulos de fases futuras (Analytics Fase 11, Meetings Fase 6, AI runtime Fase 10) — fora
- * de escopo desta fase, não fabricados aqui (decisão registrada em doc 10 §6).
+ * Meu Dia (Fase 4, doc 10 §3) — evolução do `TodayPage.tsx` do protótipo. Painéis "Tarefas"
+ * (Fase 4, `GET /tasks/me/day`) e "Agenda de hoje" (Fase 6, `GET /meetings/today`) têm dado
+ * real, ambos com polling real (doc 06 §3.2). "Aguardando resposta" (communications, Fase 5)
+ * segue vazio real — gap conhecido não religado nesta tela, mesma disciplina de nunca fabricar
+ * dado (doc 10 §2 item 9). Métricas (StatTile/MeterTile), `NowCard` e Recomendações de IA do
+ * protótipo pertencem a módulos de fases futuras (Analytics Fase 11, AI runtime Fase 10) —
+ * fora de escopo, não fabricados aqui (decisão registrada em doc 10 §6).
  */
 export function TodayPage() {
   const navigate = useNavigate();
   const { data, loading, refetch } = useMyDayTasks();
+  const { meetings: todayMeetings } = useTodayMeetings();
 
   async function handleComplete(taskId: string) {
     await completeTask(taskId);
@@ -47,8 +49,21 @@ export function TodayPage() {
           <Panel title="Aguardando resposta" count={0}>
             <PanelEmpty>Disponível na Fase 5 (Comunicações + WhatsApp Cloud API).</PanelEmpty>
           </Panel>
-          <Panel title="Agenda de hoje" count={0}>
-            <PanelEmpty>Disponível na Fase 6 (Reuniões).</PanelEmpty>
+          <Panel title="Agenda de hoje" count={todayMeetings.length}>
+            {todayMeetings.length === 0 ? (
+              <PanelEmpty>Nenhuma reunião agendada para hoje.</PanelEmpty>
+            ) : (
+              todayMeetings.map((meeting) => (
+                <PanelRow
+                  key={meeting.id}
+                  avatarLabel="•"
+                  name={meeting.title}
+                  meta={`${formatMeetingDateLabel(meeting.scheduledAt)} · ${meeting.companyName ?? "Interna"}`}
+                  actionLabel="Ver"
+                  onAction={() => navigate({ to: `/app/meetings/${meeting.id}` })}
+                />
+              ))
+            )}
           </Panel>
           <Panel title="Tarefas" count={pendingCount}>
             {pendingCount === 0 ? (
