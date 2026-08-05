@@ -1,0 +1,42 @@
+{
+  "name": "spike-09-microsoft-365",
+  "private": true,
+  "type": "module",
+  "description": "Gate E, Spike 9 — validação técnica da integração Microsoft 365 (doc 09 §3, doc 06 §22 \"Spike 06\" — numeração dos dois documentos NÃO bate, mesma situação já registrada para MCP/Spike 6 e Google Workspace/Spike 8): OAuth (Authorization Code flow via Microsoft identity platform), admin consent do tenant, subscriptions (Graph change notifications), renovação (reaproveitando spike-08-google-workspace/src/gmail/watchRenewal.ts), delta query, shared mailbox, calendar e throttling (Retry-After). Reaproveita o motor de retenção/criptografia de e-mail fechado no Spike 8 (ADR 0008 §6), não reabre a decisão. Protótipo de validação, não é o backend de produção do Gate F. BLOQUEADO desde 05/08/2026: nenhuma credencial Microsoft 365/Entra ID provisionada ainda — ver README.md.",
+  "scripts": {
+    "prove:oauth-url": "tsx scripts/prove-oauth-url.ts",
+    "prove:admin-consent-url": "tsx scripts/prove-admin-consent-url.ts",
+    "prove:oauth-token-exchange": "tsx scripts/prove-oauth-token-exchange.ts",
+    "prove:subscription-renewal-timing": "tsx scripts/prove-subscription-renewal-timing.ts",
+    "prove:clientstate-verification": "tsx scripts/prove-clientstate-verification.ts",
+    "prove:delta-resync-decision": "tsx scripts/prove-delta-resync-decision.ts",
+    "prove:shared-mailbox-routing": "tsx scripts/prove-shared-mailbox-routing.ts",
+    "prove:throttling-retry-after": "tsx scripts/prove-throttling-retry-after.ts",
+    "prove:retention-policy-reuse": "tsx scripts/prove-retention-policy-reuse.ts",
+    "prove:subscription-create": "tsx scripts/prove-subscription-create.ts",
+    "prove:delta-sync": "tsx scripts/prove-delta-sync.ts",
+    "notifications:serve": "tsx src/graph/notificationServer.ts",
+    "start:renewal-workflow": "tsx scripts/start-renewal-workflow.ts",
+    "check:renewal-workflow": "tsx scripts/check-renewal-workflow.ts",
+    "worker": "tsx src/workflows/worker.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "spike-08-google-workspace": "workspace:*",
+    "@azure/msal-node": "5.5.0",
+    "@temporalio/activity": "1.21.1",
+    "@temporalio/client": "1.21.1",
+    "@temporalio/worker": "1.21.1",
+    "@temporalio/workflow": "1.21.1",
+    "express": "5.2.1"
+  },
+  "devDependencies": {
+    "@types/express": "5.0.6",
+    "@types/node": "^24.13.2",
+    "dotenv": "17.4.2",
+    "tsx": "4.23.5",
+    "typescript": "6.0.3",
+    "vitest": "4.1.10"
+  }
+}

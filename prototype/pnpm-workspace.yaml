@@ -16,3 +16,5 @@ minimumReleaseAgeExclude:
   - '@ai-sdk/openai@4.0.30'
   - '@ai-sdk/provider-utils@5.0.21'
   - ai@7.0.52
+  - '@azure/msal-common@16.12.0'
+  - '@azure/msal-node@5.5.0'
