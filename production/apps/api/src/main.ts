@@ -7,8 +7,18 @@ import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
 
 async function bootstrap() {
+  // Fase 5 (doc 10 §3, achado real desta fase): `rawBody: true` é a opção NATIVA do NestJS
+  // (Express e Fastify) para preservar o corpo bruto ao lado do corpo já parseado — tentativa
+  // inicial de registrar um `addContentTypeParser("application/json", ...)` manual quebrou o
+  // boot com `FastifyError: Content type parser 'application/json' already present` (o
+  // próprio `FastifyAdapter.registerParserMiddleware()` do Nest já registra o parser padrão
+  // durante `app.init()`/`listen()`; um parser manual adicionado antes colide com ele — só
+  // reproduzível rodando o servidor de verdade, não no `typecheck`). Necessário para validar
+  // a assinatura HMAC do webhook do WhatsApp (`X-Hub-Signature-256`, ADR 0007 §4.1) antes de
+  // qualquer parse — `request.rawBody` fica disponível no app inteiro.
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
     logger: ["error", "warn", "log"],
+    rawBody: true,
   });
 
   // Fase 2 (doc 10 §3): primeiro upload real da API (import de CSV de Empresas) — plugin

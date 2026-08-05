@@ -47,10 +47,47 @@ export class OrganizationsService {
     return withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("organizations")
-        .select(["id", "name", "slug", "legal_name", "tax_id", "country", "timezone", "currency", "created_at"])
+        .select([
+          "id",
+          "name",
+          "slug",
+          "legal_name",
+          "tax_id",
+          "country",
+          "timezone",
+          "currency",
+          "whatsapp_phone_number_id as whatsappPhoneNumberId",
+          "whatsapp_business_account_id as whatsappBusinessAccountId",
+          "created_at",
+        ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow(),
     );
+  }
+
+  /**
+   * Fase 5 (doc 10 §3): único ponto real de wiring do WhatsApp Cloud API por organização
+   * (BYO, ADR 0007 §10.3 Opção A) — `whatsapp_phone_number_id` é o que o webhook usa para
+   * resolver o tenant a partir de um payload real da Meta (migration 0007). Não persiste
+   * credencial nenhuma (App Secret/Access Token continuam em env global, achado registrado
+   * na migration) — só o identificador técnico que liga esta organização a um número real.
+   */
+  async updateWhatsappConfig(tenantContext: TenantContext, dto: { whatsappPhoneNumberId?: string; whatsappBusinessAccountId?: string }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("organizations")
+        .set({
+          ...(dto.whatsappPhoneNumberId !== undefined ? { whatsapp_phone_number_id: dto.whatsappPhoneNumberId } : {}),
+          ...(dto.whatsappBusinessAccountId !== undefined ? { whatsapp_business_account_id: dto.whatsappBusinessAccountId } : {}),
+        })
+        .where("id", "=", tenantContext.organizationId)
+        .execute();
+      return trx
+        .selectFrom("organizations")
+        .select(["id", "whatsapp_phone_number_id as whatsappPhoneNumberId", "whatsapp_business_account_id as whatsappBusinessAccountId"])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
   }
 
   /**

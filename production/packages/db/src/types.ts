@@ -9,6 +9,9 @@ export interface OrganizationsTable {
   country: ColumnType<string, string | undefined, string>;
   timezone: ColumnType<string, string | undefined, string>;
   currency: ColumnType<string, string | undefined, string>;
+  /** Fase 5 (doc 10 §3): wiring técnico BYO do WhatsApp Cloud API (ADR 0007 §10.3, Opção A) — único mecanismo real de resolução de tenant a partir do payload do webhook. */
+  whatsapp_phone_number_id: string | null;
+  whatsapp_business_account_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -268,6 +271,50 @@ export interface TasksTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `communications` (doc 10 §2 item 3). Fila real de conversas (thread por
+ * contato/canal) — substitui `Communication` de fixture do protótipo. `status`:
+ * 'aguardando_humano' | 'em_atendimento' | 'resolvida'. Roteamento automático por IA fica
+ * para quando `ai-agents` (Fase 10) existir de verdade — mensagem inbound entra direto em
+ * 'aguardando_humano' nesta fase (decisão registrada, doc 10 §6 v1.7).
+ */
+export interface CommunicationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'whatsapp' — único canal desta fase. */
+  channel: ColumnType<string, string | undefined, string>;
+  contact_phone: string;
+  contact_name: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  company_id: string | null;
+  opportunity_id: string | null;
+  person_id: string | null;
+  assignee_user_id: string | null;
+  created_by_user_id: string | null;
+  last_message_at: ColumnType<Date, string | undefined, string>;
+  last_message_preview: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `communications`. `wa_message_id` é a chave real de idempotência contra reentrega do webhook da Meta (ADR 0007 §4.4). */
+export interface CommunicationMessagesTable {
+  id: Generated<string>;
+  organization_id: string;
+  communication_id: string;
+  /** 'inbound' | 'outbound'. */
+  direction: string;
+  /** 'text' | 'template' | 'media' | 'note'. */
+  kind: ColumnType<string, string | undefined, string>;
+  body: string | null;
+  wa_message_id: string | null;
+  /** 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null. */
+  delivery_status: string | null;
+  author_user_id: string | null;
+  sent_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -284,4 +331,6 @@ export interface Database {
   sla_events: SlaEventsTable;
   activities: ActivitiesTable;
   tasks: TasksTable;
+  communications: CommunicationsTable;
+  communication_messages: CommunicationMessagesTable;
 }

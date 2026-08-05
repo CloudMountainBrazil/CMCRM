@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { DbModule } from "./db/db.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
+import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
@@ -29,6 +30,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     LeadsModule,
     ActivitiesModule,
     TasksModule,
+    CommunicationsModule,
     HealthModule,
   ],
 })

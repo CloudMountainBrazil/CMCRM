@@ -6,6 +6,11 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
+const { ingestWhatsappMessage } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 seconds",
+  retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
+});
+
 /**
  * Alvo de um Temporal Schedule (`ensure-schedule.ts`), não um loop com `sleep()` — cada
  * disparo do Schedule é uma execução curta e completa deste workflow (mesmo padrão que
@@ -17,4 +22,18 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
  */
 export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
   return runSlaSweep();
+}
+
+/**
+ * Fase 5 (doc 10 §3): alvo de execução ASSÍNCRONA disparada pelo webhook real do WhatsApp
+ * (`CommunicationsWebhookController`, `client.start`, não `client.execute` — o controller
+ * responde 200 ao Meta sem esperar o workflow terminar, doc 10 §3 "webhook deve responder
+ * rápido"). Retry via `proxyActivities` cobre o caso real de o Postgres estar
+ * momentaneamente indisponível quando uma mensagem chega — mesma garantia de durabilidade já
+ * provada em `slaSweepWorkflow` (ADR 0003).
+ */
+export async function ingestWhatsappMessageWorkflow(
+  input: activities.IngestWhatsappMessageInput,
+): Promise<activities.IngestWhatsappMessageResult> {
+  return ingestWhatsappMessage(input);
 }

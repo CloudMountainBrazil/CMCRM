@@ -1,0 +1,289 @@
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { PeopleService } from "../people/people.service.js";
+import type { SendMessageDto } from "./dto/send-message.dto.js";
+import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
+import { loadWhatsappGraphConfig, sendWhatsappTextMessage } from "./whatsapp/graph-client.js";
+
+interface ViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+const DETAIL_COLUMNS = [
+  "communications.id",
+  "communications.channel",
+  "communications.contact_phone as contactPhone",
+  "communications.contact_name as contactName",
+  "communications.status",
+  "communications.company_id as companyId",
+  "company.name as companyName",
+  "communications.opportunity_id as opportunityId",
+  "opportunity.name as opportunityName",
+  "communications.person_id as personId",
+  "person.name as personName",
+  "communications.assignee_user_id as assigneeUserId",
+  "assignee.name as assigneeUserName",
+  "communications.created_by_user_id as createdByUserId",
+  "communications.last_message_at as lastMessageAt",
+  "communications.last_message_preview as lastMessagePreview",
+  "communications.created_at as createdAt",
+  "communications.updated_at as updatedAt",
+] as const;
+
+/**
+ * Dona de `communications`/`communication_messages` (doc 10 §2 item 3). Vínculos com
+ * empresa/oportunidade/pessoa validados chamando o SERVIÇO do módulo dono, nunca SELECT
+ * direto — mesma disciplina de `TasksService`/`ActivitiesService` (Fase 4). Recorte de
+ * visibilidade por posse DIRETA (`assignee_user_id`/`created_by_user_id`), mesmo padrão
+ * reforçado na Fase 4 (`resolveScopeCondition`, sem cruzar com `opportunities`).
+ */
+@Injectable()
+export class CommunicationsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(PeopleService) private readonly people: PeopleService,
+  ) {}
+
+  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
+    const user = await trx
+      .selectFrom("users")
+      .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .where("users.email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+  }
+
+  /** Mesmo padrão de `TasksService.resolveScopeCondition` (Fase 4, doc 10 §3), aplicado por `assignee_user_id`. */
+  private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
+    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+      return null;
+    }
+    if (viewer.profileSlug === "gestor-comercial") {
+      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const teamIds = managedTeams.map((t) => t.id);
+      if (teamIds.length === 0) return sql<boolean>`false`;
+      return sql<boolean>`communications.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+    }
+    if (viewer.profileSlug === "pre-vendas") {
+      return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
+    }
+    return null;
+  }
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("communications")
+      .leftJoin("users as assignee", "assignee.id", "communications.assignee_user_id")
+      .leftJoin("companies as company", "company.id", "communications.company_id")
+      .leftJoin("opportunities as opportunity", "opportunity.id", "communications.opportunity_id")
+      .leftJoin("people as person", "person.id", "communications.person_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("communications.id", "=", id);
+    return builder;
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      if (filter.status) builder = builder.where("communications.status", "=", filter.status);
+      return builder.orderBy("communications.last_message_at", "desc").limit(500).execute();
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const communication = await builder.executeTakeFirst();
+      if (!communication) throw new NotFoundException("comunicação não encontrada");
+      return communication;
+    });
+  }
+
+  async listMessages(tenantContext: TenantContext, viewerEmail: string, communicationId: string) {
+    // Reaproveita `findById` para o mesmo filtro de escopo (404 se fora do recorte de
+    // visibilidade do perfil) antes de expor as mensagens da thread.
+    await this.findById(tenantContext, viewerEmail, communicationId);
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("communication_messages")
+        .leftJoin("users as author", "author.id", "communication_messages.author_user_id")
+        .select([
+          "communication_messages.id",
+          "communication_messages.direction",
+          "communication_messages.kind",
+          "communication_messages.body",
+          "communication_messages.wa_message_id as waMessageId",
+          "communication_messages.delivery_status as deliveryStatus",
+          "communication_messages.author_user_id as authorUserId",
+          "author.name as authorName",
+          "communication_messages.sent_at as sentAt",
+        ])
+        .where("communication_messages.communication_id", "=", communicationId)
+        .orderBy("communication_messages.sent_at", "asc")
+        .execute(),
+    );
+  }
+
+  private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
+    try {
+      await this.companies.findById(tenantContext, companyId);
+    } catch {
+      throw new BadRequestException("empresa inválida");
+    }
+  }
+
+  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new BadRequestException("oportunidade inválida");
+    }
+  }
+
+  private async assertPersonRef(tenantContext: TenantContext, personId: string) {
+    try {
+      await this.people.findById(tenantContext, personId);
+    } catch {
+      throw new BadRequestException("pessoa inválida");
+    }
+  }
+
+  private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
+    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    if (!row) throw new BadRequestException("responsável inválido");
+  }
+
+  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateCommunicationDto) {
+    if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
+    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx.selectFrom("communications").select(["id"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("comunicação não encontrada");
+
+      if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+
+      await trx
+        .updateTable("communications")
+        .set({
+          ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
+          ...(dto.opportunityId !== undefined ? { opportunity_id: dto.opportunityId } : {}),
+          ...(dto.personId !== undefined ? { person_id: dto.personId } : {}),
+          ...(dto.assigneeUserId !== undefined ? { assignee_user_id: dto.assigneeUserId } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * "Assumir conversa" — atribui a comunicação ao viewer autenticado e move de
+   * `aguardando_humano` para `em_atendimento` (mesmo espírito do `claimedByMe` do
+   * protótipo, agora persistido de verdade).
+   */
+  async claim(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx.selectFrom("communications").select(["id", "status"]).where("id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("comunicação não encontrada");
+
+      await trx
+        .updateTable("communications")
+        .set({ assignee_user_id: viewer.userId, status: existing.status === "resolvida" ? existing.status : "em_atendimento" })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Envio real (`kind: "text"`) ou nota interna (`kind: "note"`, nunca sai pro WhatsApp).
+   * Chamada real à Graph API (doc 00 §5 regra 7: nenhuma integração externa conta como
+   * concluída só por mock) — sem `META_ACCESS_TOKEN`/`META_PHONE_NUMBER_ID` reais em env,
+   * falha com erro real e visível (`WhatsappNotConfiguredError` -> 400), NUNCA finge
+   * sucesso. Nenhuma linha é persistida se o envio real falhar — a mensagem nunca saiu do
+   * CMCRM, então não existe registro dela ter saído.
+   */
+  async sendMessage(tenantContext: TenantContext, viewerEmail: string, id: string, dto: SendMessageDto) {
+    const communication = await this.findById(tenantContext, viewerEmail, id);
+
+    let waMessageId: string | null = null;
+    let deliveryStatus: string | null = null;
+    if (dto.kind === "text") {
+      // Achado real desta fase: `WhatsappNotConfiguredError`/erro da Graph API não são
+      // `HttpException` — sem este catch, o filtro global do Nest os transformaria em 500
+      // genérico ("Internal server error"), escondendo do frontend o motivo real (env var
+      // ausente) e violando o critério de "erro real e visível, nunca finge sucesso" (doc 00
+      // §5 regra 7) — só reproduzível chamando o endpoint de verdade, não no typecheck.
+      try {
+        const config = loadWhatsappGraphConfig();
+        const sent = await sendWhatsappTextMessage(config, { to: communication.contactPhone, body: dto.body });
+        waMessageId = sent.waMessageId;
+        deliveryStatus = "sent";
+      } catch (err) {
+        throw new BadRequestException(err instanceof Error ? err.message : "Não foi possível enviar a mensagem via WhatsApp Cloud API.");
+      }
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const nowIso = new Date().toISOString();
+      const preview = dto.body.length > 140 ? `${dto.body.slice(0, 140)}…` : dto.body;
+
+      await trx
+        .insertInto("communication_messages")
+        .values({
+          organization_id: tenantContext.organizationId,
+          communication_id: id,
+          direction: "outbound",
+          kind: dto.kind,
+          body: dto.body,
+          wa_message_id: waMessageId,
+          delivery_status: deliveryStatus,
+          author_user_id: viewer.userId,
+          sent_at: nowIso,
+        })
+        .execute();
+
+      if (dto.kind === "text") {
+        await trx
+          .updateTable("communications")
+          .set({ last_message_at: nowIso, last_message_preview: preview, status: "em_atendimento", assignee_user_id: communication.assigneeUserId ?? viewer.userId })
+          .where("id", "=", id)
+          .execute();
+      }
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+}

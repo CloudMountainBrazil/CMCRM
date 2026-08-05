@@ -1,5 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 import { adminOrganizationRoute, adminTeamsRoute, adminUsersRoute } from "./routes/app/admin/index.js";
+import { communicationsRoute } from "./routes/app/communications/index.js";
 import { companiesListRoute, companyDetailRoute } from "./routes/app/companies/index.js";
 import { appIndexRoute } from "./routes/app/index.js";
 import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
@@ -34,6 +35,7 @@ const routeTree = rootRoute.addChildren([
     leadDetailRoute,
     todayRoute,
     tasksListRoute,
+    communicationsRoute,
   ]),
 ]);
 

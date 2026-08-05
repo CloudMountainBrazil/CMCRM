@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { label: "Oportunidades", path: "/app/opportunities" },
   { label: "Leads", path: "/app/leads" },
   { label: "Tarefas", path: "/app/tasks" },
+  { label: "Comunicações", path: "/app/communications" },
   { label: "Administração", path: "/app/admin/users" },
 ];
 

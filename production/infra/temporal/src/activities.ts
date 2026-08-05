@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 
@@ -117,4 +118,103 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
   }
 
   return { organizationsScanned: organizations.length, reassignments, alerts };
+}
+
+export interface IngestWhatsappMessageInput {
+  organizationId: string;
+  waId: string;
+  contactName: string | null;
+  waMessageId: string;
+  body: string;
+  occurredAt: string;
+}
+
+export interface IngestWhatsappMessageResult {
+  communicationId: string;
+  deduplicated: boolean;
+}
+
+/**
+ * Fase 5 (doc 10 §3): única activity de `communications` — webhook responde rápido ao Meta
+ * (verificação de assinatura + resolução de tenant por `phone_number_id`, síncrono no
+ * controller Nest) e delega o trabalho pesado (upsert de thread + inserção de mensagem) a
+ * esta activity, mesmo padrão backend-first de `runSlaSweep` (doc 09 §1: nenhuma execução
+ * longa pode depender do request HTTP continuar aberto). Idempotência real contra reentrega
+ * do webhook da Meta (ADR 0007 §4.4, retry): checa `wa_message_id` antes de inserir — não
+ * usa `onConflict` porque o índice único de `wa_message_id` é parcial (`where wa_message_id
+ * is not null`), e `ON CONFLICT` do Postgres não casa automaticamente com índice parcial sem
+ * repetir o predicado — checagem explícita evita esse detalhe sutil.
+ */
+export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): Promise<IngestWhatsappMessageResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const existingMessage = await trx
+      .selectFrom("communication_messages")
+      .select(["id", "communication_id as communicationId"])
+      .where("wa_message_id", "=", input.waMessageId)
+      .executeTakeFirst();
+    if (existingMessage) {
+      return { communicationId: existingMessage.communicationId, deduplicated: true };
+    }
+
+    const occurredAtIso = new Date(Number(input.occurredAt) * 1000).toISOString();
+    const preview = input.body.length > 140 ? `${input.body.slice(0, 140)}…` : input.body;
+
+    const existingThread = await trx
+      .selectFrom("communications")
+      .select(["id", "status"])
+      .where("channel", "=", "whatsapp")
+      .where("contact_phone", "=", input.waId)
+      .orderBy("created_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+
+    let communicationId: string;
+    if (existingThread) {
+      communicationId = existingThread.id;
+      await trx
+        .updateTable("communications")
+        .set({
+          // Mensagem inbound nova reabre uma thread resolvida — nunca deixa mensagem real
+          // "perdida" numa conversa marcada como encerrada.
+          status: existingThread.status === "resolvida" ? "aguardando_humano" : existingThread.status,
+          last_message_at: occurredAtIso,
+          last_message_preview: preview,
+          contact_name: input.contactName ?? undefined,
+        })
+        .where("id", "=", communicationId)
+        .execute();
+    } else {
+      communicationId = randomUUID();
+      await trx
+        .insertInto("communications")
+        .values({
+          id: communicationId,
+          organization_id: input.organizationId,
+          channel: "whatsapp",
+          contact_phone: input.waId,
+          contact_name: input.contactName,
+          status: "aguardando_humano",
+          last_message_at: occurredAtIso,
+          last_message_preview: preview,
+        })
+        .execute();
+    }
+
+    await trx
+      .insertInto("communication_messages")
+      .values({
+        organization_id: input.organizationId,
+        communication_id: communicationId,
+        direction: "inbound",
+        kind: "text",
+        body: input.body,
+        wa_message_id: input.waMessageId,
+        delivery_status: null,
+        sent_at: occurredAtIso,
+      })
+      .execute();
+
+    return { communicationId, deduplicated: false };
+  });
 }
