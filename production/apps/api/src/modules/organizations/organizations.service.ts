@@ -58,6 +58,7 @@ export class OrganizationsService {
           "currency",
           "whatsapp_phone_number_id as whatsappPhoneNumberId",
           "whatsapp_business_account_id as whatsappBusinessAccountId",
+          "discount_approval_threshold_percent as discountApprovalThresholdPercent",
           "created_at",
         ])
         .where("id", "=", tenantContext.organizationId)
@@ -85,6 +86,28 @@ export class OrganizationsService {
       return trx
         .selectFrom("organizations")
         .select(["id", "whatsapp_phone_number_id as whatsappPhoneNumberId", "whatsapp_business_account_id as whatsappBusinessAccountId"])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento (acima disto,
+   * `ProposalsService.submitForSending` exige aprovação real do módulo `approvals`) — sem
+   * regra pronta no Spike 5 nem número específico no doc 07 §2.19, decisão desta fase:
+   * configurável por organização (não um valor fixo sem lastro no código), só editável pelo
+   * Administrador da Organização (`OrgAdminGuard`, mesmo padrão de `updateWhatsappConfig`).
+   */
+  async updateApprovalSettings(tenantContext: TenantContext, dto: { discountApprovalThresholdPercent: number }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("organizations")
+        .set({ discount_approval_threshold_percent: dto.discountApprovalThresholdPercent })
+        .where("id", "=", tenantContext.organizationId)
+        .execute();
+      return trx
+        .selectFrom("organizations")
+        .select(["id", "discount_approval_threshold_percent as discountApprovalThresholdPercent"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
     });

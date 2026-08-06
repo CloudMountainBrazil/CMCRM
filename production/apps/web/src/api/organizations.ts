@@ -1,4 +1,4 @@
-import { apiGet, apiPublicGet, apiPublicPost } from "./client.js";
+import { apiGet, apiPatch, apiPublicGet, apiPublicPost } from "./client.js";
 
 export interface OrganizationDto {
   id: string;
@@ -9,6 +9,8 @@ export interface OrganizationDto {
   country: string;
   timezone: string;
   currency: string;
+  /** Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — vem como string do backend (tipo `numeric` do Postgres), converta antes de formatar/comparar. */
+  discountApprovalThresholdPercent: string;
   created_at: string;
 }
 
@@ -28,4 +30,9 @@ export function bootstrapOrganization(payload: BootstrapOrganizationPayload): Pr
 
 export function getMyOrganization(): Promise<OrganizationDto> {
   return apiGet("/organizations/me");
+}
+
+/** Fase 9 (doc 10 §3): só o Administrador da Organização edita (`OrgAdminGuard` no backend). */
+export function updateApprovalSettings(payload: { discountApprovalThresholdPercent: number }): Promise<{ id: string; discountApprovalThresholdPercent: string }> {
+  return apiPatch("/organizations/me/approval-settings", payload);
 }

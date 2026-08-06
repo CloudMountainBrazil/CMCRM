@@ -1,0 +1,64 @@
+import { apiGet, apiPatch, apiPost } from "./client.js";
+import type { ProposalDetailDto } from "./proposals.js";
+
+export type ApprovalCategory = "comerciais" | "dados" | "comunicacao" | "ia";
+export type ApprovalStatus = "pendente" | "aprovada" | "rejeitada" | "parcial";
+export type ApprovalItemStatus = "pendente" | "aprovado" | "rejeitado";
+export type ApprovalItemDecision = "aprovado" | "rejeitado";
+
+export interface ApprovalItemDto {
+  id: string;
+  proposalItemId: string | null;
+  label: string;
+  status: ApprovalItemStatus;
+  decidedByUserId: string | null;
+  decidedAt: string | null;
+}
+
+export interface ApprovalDto {
+  id: string;
+  category: ApprovalCategory;
+  subject: string;
+  requestedByUserId: string | null;
+  requestedByUserName: string | null;
+  relatedOpportunityId: string | null;
+  relatedProposalId: string | null;
+  evidence: string | null;
+  status: ApprovalStatus;
+  createdAt: string;
+  updatedAt: string;
+  items: ApprovalItemDto[];
+}
+
+export interface SubmitProposalResult {
+  requiresApproval: boolean;
+  proposal?: ProposalDetailDto;
+  approval?: ApprovalDto;
+}
+
+/**
+ * Fila real de aprovações (Fase 9, doc 10 §3, módulo `approvals`) — só a categoria
+ * 'comerciais' (desconto de proposta acima do limite da organização) tem dado real nesta
+ * fase; 'dados'/'comunicacao'/'ia' aguardam `ai-agents` (Fase 10).
+ */
+export function listApprovals(): Promise<ApprovalDto[]> {
+  return apiGet("/approvals");
+}
+
+export function getApproval(id: string): Promise<ApprovalDto> {
+  return apiGet(`/approvals/${id}`);
+}
+
+/**
+ * Único caminho real para enviar uma proposta (Fase 9): dentro do limite de desconto,
+ * `requiresApproval:false` e a proposta já vem 'enviada'; acima, `requiresApproval:true` e
+ * a aprovação real criada — a proposta fica 'aguardando_aprovacao' até a decisão.
+ */
+export function submitProposalForApproval(proposalId: string): Promise<SubmitProposalResult> {
+  return apiPost("/approvals/proposal-submissions", { proposalId });
+}
+
+/** Decisão real por item (aprovação parcial real) — restrita a Gestor Comercial/Administrador no backend. */
+export function decideApprovalItem(approvalId: string, itemId: string, decision: ApprovalItemDecision): Promise<ApprovalDto> {
+  return apiPatch(`/approvals/${approvalId}/items/${itemId}`, { decision });
+}

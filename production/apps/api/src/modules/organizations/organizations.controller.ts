@@ -5,6 +5,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
+import { UpdateApprovalSettingsDto } from "./dto/update-approval-settings.dto.js";
 import { UpdateWhatsappConfigDto } from "./dto/update-whatsapp-config.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
 
@@ -46,5 +47,16 @@ export class OrganizationsController {
   })
   updateWhatsappConfig(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateWhatsappConfigDto) {
     return this.organizations.updateWhatsappConfig(tenantContext, dto);
+  }
+
+  @Patch("me/approval-settings")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — acima disto, envio de proposta exige aprovação real (módulo approvals). Só o Administrador da Organização edita.",
+  })
+  updateApprovalSettings(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateApprovalSettingsDto) {
+    return this.organizations.updateApprovalSettings(tenantContext, dto);
   }
 }

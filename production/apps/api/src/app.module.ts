@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { DbModule } from "./db/db.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
+import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
@@ -41,6 +42,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     IntegrationsModule,
     ProductsModule,
     ProposalsModule,
+    ApprovalsModule,
     HealthModule,
   ],
 })

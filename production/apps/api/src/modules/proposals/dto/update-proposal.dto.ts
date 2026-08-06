@@ -1,7 +1,12 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsIn, IsISO8601, IsOptional, IsString, IsUUID } from "class-validator";
 
-export const PROPOSAL_STATUSES = ["rascunho", "enviada", "aceita", "recusada"] as const;
+// 'enviada' deliberadamente fora deste enum desde a Fase 9 (doc 10 §3/§6): só
+// `ProposalsService.submitForSending` (via `POST /approvals/proposal-submissions`) pode
+// mover uma proposta para 'enviada' — respeita o limite de desconto da organização, nunca
+// um PATCH genérico de campo. 'aguardando_aprovacao' (status interno, mesma fase) também
+// nunca é client-settable — não existe neste enum público.
+export const PROPOSAL_STATUSES = ["rascunho", "aceita", "recusada"] as const;
 
 /**
  * Diferente de `UpdateProductDto`/`UpdateOpportunityDto`, esta classe NÃO estende

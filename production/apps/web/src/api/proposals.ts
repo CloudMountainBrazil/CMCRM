@@ -1,6 +1,9 @@
 import { apiGet, apiPatch, apiPost } from "./client.js";
 
-export type ProposalStatus = "rascunho" | "enviada" | "aceita" | "recusada";
+// 'aguardando_aprovacao' (Fase 9, doc 10 §3): estado real entre 'rascunho' e 'enviada' quando
+// algum item excede o limite de desconto da organização — nunca client-settable via
+// `UpdateProposalPayload.status` (só `submitProposalForApproval`, módulo approvals, grava).
+export type ProposalStatus = "rascunho" | "aguardando_aprovacao" | "enviada" | "aceita" | "recusada";
 
 export interface ProposalItemDto {
   id: string;
@@ -12,6 +15,8 @@ export interface ProposalItemDto {
   unitPrice: string;
   discountPercent: string;
   lineTotal: string;
+  /** Fase 9: desconto acima do limite explicitamente aprovado pelo módulo approvals (não relevante para itens dentro do limite). */
+  discountApproved: boolean;
 }
 
 export interface ProposalListItemDto {
@@ -53,7 +58,10 @@ export interface CreateProposalPayload {
 }
 
 export interface UpdateProposalPayload {
-  status?: ProposalStatus;
+  // 'enviada'/'aguardando_aprovacao' fora deste tipo (Fase 9, doc 10 §3): só
+  // `submitProposalForApproval` pode levar uma proposta a esses estados — o backend rejeita
+  // 'enviada' aqui com 409 real mesmo que o tipo fosse contornado.
+  status?: "rascunho" | "aceita" | "recusada";
   conditions?: string;
   validUntil?: string;
   responsibleUserId?: string;

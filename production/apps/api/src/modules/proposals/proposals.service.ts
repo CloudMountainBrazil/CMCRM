@@ -36,6 +36,8 @@ const ITEM_COLUMNS = [
   "proposal_items.unit_price as unitPrice",
   "proposal_items.discount_percent as discountPercent",
   "proposal_items.line_total as lineTotal",
+  // Fase 9 (doc 10 §3): distingue "acima do limite, aprovado de verdade" de "acima do limite, nunca decidido" — ver ProposalsService.submitForSending.
+  "proposal_items.discount_approved as discountApproved",
 ] as const;
 
 /**
@@ -141,7 +143,14 @@ export class ProposalsService {
   }
 
   private buildLatestProposalSummary(version: number, status: string, currency: string, totalValue: number): string {
-    const statusLabel: Record<string, string> = { rascunho: "Rascunho", enviada: "Enviada", aceita: "Aceita", recusada: "Recusada" };
+    // 'aguardando_aprovacao' (Fase 9, doc 10 §3): status interno, nunca client-settable via UpdateProposalDto — só ProposalsService.submitForSending grava.
+    const statusLabel: Record<string, string> = {
+      rascunho: "Rascunho",
+      aguardando_aprovacao: "Aguardando aprovação",
+      enviada: "Enviada",
+      aceita: "Aceita",
+      recusada: "Recusada",
+    };
     return `Proposta v${version} • ${statusLabel[status] ?? status} • ${currency} ${totalValue.toFixed(2)}`;
   }
 
@@ -236,6 +245,15 @@ export class ProposalsService {
     return this.findById(tenantContext, viewerEmail, created.id);
   }
 
+  /**
+   * Achado de segurança desta fase (doc 10 §6, Fase 9): `UpdateProposalDto.status` (Fase 9)
+   * deliberadamente NÃO inclui mais 'enviada' — `class-validator` (`@IsIn`) já rejeita a
+   * transição direta antes deste método rodar, o typechecker confirma a exclusão em tempo de
+   * compilação (`dto.status` nunca é 'enviada' aqui). O único caminho real para 'enviada' é
+   * `ProposalsService.submitForSending` (chamado por `POST /approvals/proposal-submissions`),
+   * síncrono para desconto dentro do limite, condicionado a uma aprovação real do módulo
+   * `approvals` acima dele.
+   */
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateProposalDto) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
 
@@ -245,7 +263,6 @@ export class ProposalsService {
         .updateTable("proposals")
         .set({
           ...(dto.status !== undefined ? { status: dto.status } : {}),
-          ...(dto.status === "enviada" ? { sent_at: new Date().toISOString() } : {}),
           ...(dto.conditions !== undefined ? { conditions: dto.conditions } : {}),
           ...(dto.validUntil !== undefined ? { valid_until: dto.validUntil } : {}),
           ...(dto.responsibleUserId !== undefined ? { responsible_user_id: dto.responsibleUserId } : {}),
@@ -260,5 +277,105 @@ export class ProposalsService {
     });
 
     return this.findById(tenantContext, viewerEmail, id);
+  }
+
+  /**
+   * Fase 9 (doc 10 §3): ÚNICO caminho real para uma proposta chegar a 'enviada' — `update()`
+   * bloqueia essa transição direta desde esta fase (achado de segurança acima). Lê o limite
+   * real da organização (`organizations.discount_approval_threshold_percent`, tabela core,
+   * leitura direta — mesmo racional já usado para `users` na Fase 8: não é violação de module
+   * boundary) e compara contra cada item. Item com `discountApproved=true` (aprovado de
+   * verdade pelo módulo `approvals`, achado registrado nesta fase) NUNCA conta como acima do
+   * limite aqui, mesmo que o desconto armazenado continue tecnicamente acima do valor —
+   * `proposals` não precisa saber QUEM aprovou nem COMO, só que já foi aprovado; não importa
+   * `ApprovalsModule` (unidirecional, `approvals` depende de `proposals`, nunca o contrário).
+   * Dentro do limite: aplica a transição imediatamente (aprovação automática, doc 10 §3).
+   * Acima do limite: marca 'aguardando_aprovacao' (nunca client-settable via UpdateProposalDto)
+   * e devolve os itens excedentes — quem cria a aprovação real (tabela de outro módulo) é
+   * `ApprovalsService`, chamando este método, nunca esta classe escrevendo em `approvals`.
+   */
+  async submitForSending(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const existing = await this.findById(tenantContext, viewerEmail, id);
+    if (existing.status !== "rascunho" && existing.status !== "aguardando_aprovacao") {
+      throw new BadRequestException("só é possível enviar uma proposta em rascunho ou aguardando aprovação");
+    }
+
+    const threshold = await withTenant(this.db, tenantContext, async (trx) => {
+      const org = await trx
+        .selectFrom("organizations")
+        .select("discount_approval_threshold_percent as threshold")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      return Number(org.threshold);
+    });
+
+    const overItems = existing.items.filter((item) => Number(item.discountPercent) > threshold && !item.discountApproved);
+
+    if (overItems.length === 0) {
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx.updateTable("proposals").set({ status: "enviada", sent_at: new Date().toISOString() }).where("id", "=", id).execute(),
+      );
+      await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
+        latestProposalSummary: this.buildLatestProposalSummary(existing.version, "enviada", existing.currency, Number(existing.totalValue)),
+      });
+      return { requiresApproval: false as const, proposal: await this.findById(tenantContext, viewerEmail, id) };
+    }
+
+    if (existing.status !== "aguardando_aprovacao") {
+      await withTenant(this.db, tenantContext, (trx) => trx.updateTable("proposals").set({ status: "aguardando_aprovacao" }).where("id", "=", id).execute());
+      await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
+        latestProposalSummary: this.buildLatestProposalSummary(existing.version, "aguardando_aprovacao", existing.currency, Number(existing.totalValue)),
+      });
+    }
+    return {
+      requiresApproval: true as const,
+      proposal: await this.findById(tenantContext, viewerEmail, id),
+      overItems: overItems.map((item) => ({ id: item.id, description: item.description, discountPercent: Number(item.discountPercent) })),
+      threshold,
+    };
+  }
+
+  /**
+   * Efeito real de uma decisão 'aprovado' (Fase 9, chamado por `ApprovalsService`, nunca por
+   * um controller público direto — sem endpoint HTTP próprio). Mantém o desconto solicitado
+   * tal qual (a aprovação É a autorização), só marca a flag que `submitForSending` consulta.
+   */
+  async markItemDiscountApproved(tenantContext: TenantContext, viewerEmail: string, proposalId: string, itemId: string) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, (await this.findById(tenantContext, viewerEmail, proposalId)).opportunityId);
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx.updateTable("proposal_items").set({ discount_approved: true }).where("id", "=", itemId).where("proposal_id", "=", proposalId).execute(),
+    );
+  }
+
+  /**
+   * Efeito real de uma decisão 'rejeitado' (Fase 9, chamado por `ApprovalsService`): desconto
+   * solicitado não foi autorizado — capa de volta ao limite da organização (nunca a zero,
+   * nunca cancela o item), recalcula `line_total` do item e `total_value` da proposta
+   * inteira. Item capado nunca mais fica "acima do limite" (fica exatamente no limite),
+   * `discount_approved` é irrelevante aqui (não precisa da flag para passar em
+   * `submitForSending` — já está em conformidade pelo próprio valor).
+   */
+  async capItemDiscount(tenantContext: TenantContext, viewerEmail: string, proposalId: string, itemId: string, thresholdPercent: number) {
+    const proposal = await this.findById(tenantContext, viewerEmail, proposalId);
+    const item = proposal.items.find((candidate) => candidate.id === itemId);
+    if (!item) throw new NotFoundException("item da proposta não encontrado");
+
+    const newLineTotal = Math.round(Number(item.quantity) * Number(item.unitPrice) * (1 - thresholdPercent / 100) * 100) / 100;
+
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("proposal_items")
+        .set({ discount_percent: thresholdPercent, line_total: newLineTotal })
+        .where("id", "=", itemId)
+        .where("proposal_id", "=", proposalId)
+        .execute();
+
+      const totals = await trx
+        .selectFrom("proposal_items")
+        .select(sql<string>`coalesce(sum(line_total), 0)`.as("total"))
+        .where("proposal_id", "=", proposalId)
+        .executeTakeFirstOrThrow();
+      await trx.updateTable("proposals").set({ total_value: totals.total }).where("id", "=", proposalId).execute();
+    });
   }
 }

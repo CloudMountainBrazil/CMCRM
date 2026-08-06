@@ -1,4 +1,5 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
@@ -28,4 +29,11 @@ export const adminIntegrationsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/integrations",
   component: AdminIntegrationsPage,
+});
+
+/** Fase 9 (doc 10 §3/§6) — limite real de desconto sem escalonamento, editável só pelo Administrador da Organização. */
+export const adminCommercialRulesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/commercial-rules",
+  component: AdminCommercialRulesPage,
 });

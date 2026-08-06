@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { label: "Tarefas", path: "/app/tasks" },
   { label: "Comunicações", path: "/app/communications" },
   { label: "Reuniões", path: "/app/meetings" },
+  { label: "Aprovações", path: "/app/approvals" },
   { label: "Administração", path: "/app/admin/users" },
 ];
 

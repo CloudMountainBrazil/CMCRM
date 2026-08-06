@@ -12,6 +12,8 @@ export interface OrganizationsTable {
   /** Fase 5 (doc 10 §3): wiring técnico BYO do WhatsApp Cloud API (ADR 0007 §10.3, Opção A) — único mecanismo real de resolução de tenant a partir do payload do webhook. */
   whatsapp_phone_number_id: string | null;
   whatsapp_business_account_id: string | null;
+  /** Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento — acima disto, `ProposalsService.submitForSending` bloqueia o envio direto e exige aprovação real (módulo `approvals`). Editável só por `OrgAdminGuard` (`PATCH /organizations/me/approval-settings`). */
+  discount_approval_threshold_percent: ColumnType<string, string | number | undefined, string | number>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -489,6 +491,38 @@ export interface ProposalItemsTable {
   unit_price: ColumnType<string, string | number | undefined, string | number>;
   discount_percent: ColumnType<string, string | number | undefined, string | number>;
   line_total: ColumnType<string, string | number | undefined, string | number>;
+  /** Fase 9 (doc 10 §3/§6): marca um item cujo desconto acima do limite da organização foi EXPLICITAMENTE aprovado (`approvals`) — distingue "acima do limite, aprovado" de "acima do limite, nunca decidido" sem `proposals` precisar conhecer o módulo `approvals`. Um item capado (rejeitado) volta a ter `discount_percent` dentro do limite e não precisa desta flag. */
+  discount_approved: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `approvals` (doc 10 §2 item 3, Fase 9). Só a categoria 'comerciais' (desconto de proposta) tem dado real nesta fase — 'dados'/'comunicacao'/'ia' aguardam `ai-agents` (Fase 10). */
+export interface ApprovalsTable {
+  id: Generated<string>;
+  organization_id: string;
+  category: ColumnType<string, string | undefined, string>;
+  subject: string;
+  requested_by_user_id: string | null;
+  related_opportunity_id: string | null;
+  related_proposal_id: string | null;
+  evidence: string | null;
+  /** 'pendente' | 'aprovada' | 'rejeitada' | 'parcial'. */
+  status: ColumnType<string, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `approvals`. `proposal_item_id` referencia o item real cujo desconto excedeu o limite. */
+export interface ApprovalItemsTable {
+  id: Generated<string>;
+  organization_id: string;
+  approval_id: string;
+  proposal_item_id: string | null;
+  label: string;
+  /** 'pendente' | 'aprovado' | 'rejeitado'. */
+  status: ColumnType<string, string | undefined, string>;
+  decided_by_user_id: string | null;
+  decided_at: ColumnType<Date, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -518,4 +552,6 @@ export interface Database {
   products: ProductsTable;
   proposals: ProposalsTable;
   proposal_items: ProposalItemsTable;
+  approvals: ApprovalsTable;
+  approval_items: ApprovalItemsTable;
 }

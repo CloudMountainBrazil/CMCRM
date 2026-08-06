@@ -1,12 +1,25 @@
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button } from "design-system";
+import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { listProposalsByOpportunity, updateProposal, type ProposalListItemDto, type ProposalStatus } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
 
-const STATUS_LABEL: Record<ProposalStatus, string> = { rascunho: "Rascunho", enviada: "Enviada", aceita: "Aceita", recusada: "Recusada" };
-const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = { rascunho: "inactive", enviada: "warning", aceita: "success", recusada: "danger" };
+const STATUS_LABEL: Record<ProposalStatus, string> = {
+  rascunho: "Rascunho",
+  aguardando_aprovacao: "Aguardando aprovação",
+  enviada: "Enviada",
+  aceita: "Aceita",
+  recusada: "Recusada",
+};
+const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = {
+  rascunho: "inactive",
+  aguardando_aprovacao: "warning",
+  enviada: "warning",
+  aceita: "success",
+  recusada: "danger",
+};
 
 export function proposalTotalValueNumber(proposal: Pick<ProposalListItemDto, "totalValue">): number {
   const parsed = Number(proposal.totalValue);
@@ -44,6 +57,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
   const [proposals, setProposals] = useState<ProposalListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
 
@@ -77,7 +91,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
     setGeneration((g) => g + 1);
   }
 
-  async function advanceStatus(proposal: ProposalListItemDto, status: ProposalStatus) {
+  async function advanceStatus(proposal: ProposalListItemDto, status: "aceita" | "recusada") {
     setBusyId(proposal.id);
     setError(null);
     try {
@@ -86,6 +100,32 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       onSummaryChanged?.();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a proposta.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  /**
+   * Único caminho real para enviar uma proposta (Fase 9, doc 10 §3) — nunca mais
+   * `updateProposal(id, {status:"enviada"})` direto (o backend rejeita com 409 desde esta
+   * fase). Dentro do limite de desconto da organização: aplica na hora, mesmo resultado
+   * visível de antes. Acima do limite: cria a aprovação real (módulo `approvals`) e a
+   * proposta fica "Aguardando aprovação" até a decisão real na fila `/app/approvals`.
+   */
+  async function submitForSending(proposal: ProposalListItemDto) {
+    setBusyId(proposal.id);
+    setError(null);
+    try {
+      const result = await submitProposalForApproval(proposal.id);
+      refetch();
+      onSummaryChanged?.();
+      if (result.requiresApproval) {
+        setInfo(`"Proposta v${proposal.version}" tem desconto acima do limite da organização — aguardando aprovação em Aprovações.`);
+      } else {
+        setInfo(null);
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível enviar a proposta.");
     } finally {
       setBusyId(null);
     }
@@ -108,6 +148,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
         />
       </div>
       {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {info ? <p className="font-sans text-[12px] text-warning">{info}</p> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : proposals.length === 0 ? (
@@ -127,10 +168,13 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                 {proposal.responsibleUserName ? ` · responsável: ${proposal.responsibleUserName}` : ""}
               </span>
               {proposal.conditions ? <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span> : null}
+              {proposal.status === "aguardando_aprovacao" ? (
+                <p className="font-sans text-[11px] text-text-muted">Desconto acima do limite da organização — acompanhe a decisão real na fila de Aprovações.</p>
+              ) : null}
               {proposal.status === "rascunho" || proposal.status === "enviada" ? (
                 <div className="flex justify-end gap-2 pt-1">
                   {proposal.status === "rascunho" ? (
-                    <Button variant="secondary" className="h-7 px-2 text-xs" disabled={busyId === proposal.id} onClick={() => void advanceStatus(proposal, "enviada")}>
+                    <Button variant="secondary" className="h-7 px-2 text-xs" disabled={busyId === proposal.id} onClick={() => void submitForSending(proposal)}>
                       {busyId === proposal.id ? "Enviando…" : "Marcar como enviada"}
                     </Button>
                   ) : (

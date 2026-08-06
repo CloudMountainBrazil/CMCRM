@@ -1,0 +1,171 @@
+import { useEffect, useState } from "react";
+import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
+import { decideApprovalItem, listApprovals, type ApprovalDto, type ApprovalItemDecision, type ApprovalStatus } from "../../api/approvals.js";
+import { ApiError } from "../../api/client.js";
+import { APPROVAL_TABS, approvalsForTab, formatApprovalDate, requesterLabel, type ApprovalTab } from "./format.js";
+
+const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVariant }> = {
+  pendente: { label: "Pendente", variant: "inactive" },
+  aprovada: { label: "Aprovada", variant: "success" },
+  rejeitada: { label: "Rejeitada", variant: "danger" },
+  parcial: { label: "Aprovada parcialmente", variant: "warning" },
+};
+
+/**
+ * Fila real de aprovações (Fase 9, doc 10 §3) — evolução real de `ApprovalsPage.tsx` do
+ * protótipo (Gate D): lá cobria 4 categorias com dado mockado (diff de campo sugerido por
+ * agente, rascunho de e-mail, merge de duplicatas — território do `ai-agents`, Fase 10, que
+ * ainda não existe em produção); esta fase entrega dado real só para 'comerciais' (desconto
+ * de proposta acima do limite da organização) — mesma disciplina de "não fabricar recorte
+ * sem caso de uso real" já usada nas Fases 1-8. As demais abas mostram um estado vazio real
+ * (nenhum dado fabricado), não um placeholder de "em construção" — a categoria em si já
+ * existe no backend (`approvals.category`), só sem produtor real ainda.
+ *
+ * Decisão por item é IMEDIATA e real (`PATCH /approvals/:id/items/:itemId`) — diferente do
+ * protótipo (que só simulava a decisão em `useState` local), aqui cada clique muda o estado
+ * real da proposta/oportunidade associada (doc 10 §3, critério de validação desta fase) e o
+ * card é recarregado do backend, nunca otimista.
+ */
+export function ApprovalsPage() {
+  const [approvals, setApprovals] = useState<ApprovalDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ApprovalTab>("todas");
+  const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    listApprovals().then(
+      (data) => {
+        if (!cancelled) {
+          setApprovals(data);
+          setLoading(false);
+        }
+      },
+      (err) => {
+        if (!cancelled) {
+          setError(err instanceof ApiError ? err.message : "Não foi possível carregar as aprovações.");
+          setLoading(false);
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [generation]);
+
+  function refetch() {
+    setGeneration((g) => g + 1);
+  }
+
+  async function decide(approval: ApprovalDto, itemId: string, decision: ApprovalItemDecision) {
+    setDecidingItemId(itemId);
+    setError(null);
+    try {
+      await decideApprovalItem(approval.id, itemId, decision);
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
+    } finally {
+      setDecidingItemId(null);
+    }
+  }
+
+  const pendingCount = approvals.filter((approval) => approval.status === "pendente" || approval.status === "parcial").length;
+  const visible = approvalsForTab(approvals, tab);
+
+  if (loading) {
+    return (
+      <div className="px-6 py-8">
+        <SkeletonStack />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3.5 px-6 py-8">
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-text">Aprovações</h1>
+        <span className="font-sans text-xs text-text-muted">{pendingCount} pendentes</span>
+      </div>
+
+      <div className="flex flex-wrap gap-1.5" role="tablist">
+        {APPROVAL_TABS.map((tabOption) => (
+          <button
+            key={tabOption.id}
+            type="button"
+            role="tab"
+            aria-pressed={tab === tabOption.id}
+            className={`rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-colors ${
+              tab === tabOption.id ? "border-accent bg-accent text-accent-contrast" : "border-border bg-surface text-text-muted hover:bg-mist"
+            }`}
+            onClick={() => setTab(tabOption.id)}
+          >
+            {tabOption.label}
+          </button>
+        ))}
+      </div>
+
+      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+
+      {visible.length === 0 ? (
+        <EmptyState
+          title="Nenhuma aprovação nesta fila"
+          description={
+            tab === "todas" || tab === "comerciais"
+              ? "Não há solicitações reais nesta categoria no momento."
+              : "Categoria ainda sem produtor real de aprovações (chega com o AI runtime, Fase 10)."
+          }
+        />
+      ) : (
+        visible.map((approval) => (
+          <div key={approval.id} className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-sans text-[13px] font-semibold text-text">{approval.subject}</div>
+                <div className="font-sans text-[11px] text-text-muted">
+                  {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
+                </div>
+              </div>
+              <Badge variant={STATUS_BADGE[approval.status].variant}>{STATUS_BADGE[approval.status].label}</Badge>
+            </div>
+
+            {approval.evidence ? <p className="rounded-ds bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">{approval.evidence}</p> : null}
+
+            <div className="flex flex-col gap-2">
+              {approval.items.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-2 rounded-ds border border-border px-3 py-2">
+                  <span className="font-sans text-xs text-text">{item.label}</span>
+                  {item.status === "pendente" ? (
+                    <div className="flex gap-1.5">
+                      <Button
+                        variant="danger"
+                        className="h-6 px-2 text-[11px]"
+                        disabled={decidingItemId === item.id}
+                        onClick={() => void decide(approval, item.id, "rejeitado")}
+                      >
+                        Rejeitar
+                      </Button>
+                      <Button
+                        variant="primary"
+                        className="h-6 px-2 text-[11px]"
+                        disabled={decidingItemId === item.id}
+                        onClick={() => void decide(approval, item.id, "aprovado")}
+                      >
+                        Aprovar
+                      </Button>
+                    </div>
+                  ) : (
+                    <Badge variant={item.status === "aprovado" ? "success" : "danger"}>{item.status === "aprovado" ? "Aprovado" : "Rejeitado"}</Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
