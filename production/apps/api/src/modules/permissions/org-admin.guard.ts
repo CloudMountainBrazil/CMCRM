@@ -43,10 +43,19 @@ export class OrgAdminGuard implements CanActivate {
       throw new ForbiddenException("token sem e-mail identificável");
     }
 
-    const isOrgAdmin = await withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx.selectFrom("users").select(["role"]).where("email", "=", email).executeTakeFirst();
-      return user?.role === "org_admin";
-    });
+    let isOrgAdmin: boolean;
+    try {
+      isOrgAdmin = await withTenant(this.db, tenantContext, async (trx) => {
+        const user = await trx.selectFrom("users").select(["role"]).where("email", "=", email).executeTakeFirst();
+        return user?.role === "org_admin";
+      });
+    } catch {
+      // Achado Baixo da revisão de segurança pós-Fase-11: erro de banco na checagem em si
+      // não deve virar 500 genérico nem, pior, permitir a ação por omissão — nega
+      // explicitamente (fail-closed, mesmo padrão fail-safe-não-fail-open já usado em
+      // approvals, Fase 9), sem vazar detalhe de infraestrutura ao cliente.
+      throw new ForbiddenException("não foi possível verificar permissão de administrador");
+    }
 
     if (!isOrgAdmin) {
       throw new ForbiddenException("ação restrita ao Administrador da Organização");

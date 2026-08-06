@@ -5,6 +5,15 @@ export interface TenantContext {
   organizationId: string;
   /** Ausente em jobs de sistema — audit_log grava actor_user_id nulo nesse caso. */
   userId?: string;
+  /**
+   * Fase 11 (doc 10 §3): `users.id` real (Postgres), resolvido por `JwtAuthGuard` a partir do
+   * e-mail do claim — distinto de `userId` acima (que continua sendo o `sub` do Keycloak,
+   * não mude esse significado, é usado em outros pontos do código que esperam o sub).
+   * Ausente quando o e-mail do token não bate com nenhum `users.id` da organização (edge
+   * case raro) ou em jobs de sistema. É este campo, não `userId`, que popula
+   * `audit_log.actor_user_id` via `audit_log_capture()` (migration 0013).
+   */
+  actorUserId?: string;
 }
 
 /**
@@ -22,6 +31,10 @@ export async function withTenant<T>(
   return db.transaction().execute(async (trx) => {
     await sql`select set_config('app.current_org_id', ${context.organizationId}, true)`.execute(trx);
     await sql`select set_config('app.current_user_id', ${context.userId ?? null}, true)`.execute(trx);
+    // Fase 11 (doc 10 §3): GUC separada para `audit_log_capture()` (migration 0013) — nunca
+    // reaproveitar `app.current_user_id` acima para isso (esse carrega o sub do Keycloak, um
+    // espaço de UUID diferente de `users.id`, a FK real de `audit_log.actor_user_id`).
+    await sql`select set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true)`.execute(trx);
     return fn(trx);
   });
 }

@@ -1,0 +1,62 @@
+import { apiGet } from "./client.js";
+
+export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
+
+export interface PipelineOverviewDto {
+  openPipelineValue: number;
+  wonValue: number;
+  riskyOpportunitiesCount: number;
+  overdueTasksCount: number;
+  companiesCount: number;
+  openOpportunitiesCount: number;
+}
+
+export interface PipelineRiskItemDto {
+  id: string;
+  name: string;
+  /** `numeric` do Postgres volta como string — converta antes de formatar (mesmo achado de `opportunities/format.ts`). */
+  value: string;
+  companyId: string;
+  companyName: string;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  riskLevel: OpportunityRiskLevel;
+  reasons: string[];
+}
+
+export interface DataQualityOpportunityRef {
+  id: string;
+  name: string;
+  companyName: string;
+}
+
+export interface DataQualityPersonRef {
+  id: string;
+  name: string;
+}
+
+export interface DataQualityLeadRef {
+  id: string;
+  contactName: string | null;
+  channelHandle: string;
+}
+
+export interface DataQualityDto {
+  opportunitiesWithoutNextAction: DataQualityOpportunityRef[];
+  peopleWithoutPhone: DataQualityPersonRef[];
+  ambiguousLeads: DataQualityLeadRef[];
+}
+
+/** Cliente real do módulo `analytics` (doc 10 §3 Fase 11) — só leitura, 3 agregados calculados ao vivo pelo backend, nunca fixture. */
+export function getPipelineOverview(): Promise<PipelineOverviewDto> {
+  return apiGet("/analytics/pipeline-overview");
+}
+
+export function getPipelineRisk(teamId?: string): Promise<PipelineRiskItemDto[]> {
+  const qs = teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
+  return apiGet(`/analytics/pipeline-risk${qs}`);
+}
+
+export function getDataQuality(): Promise<DataQualityDto> {
+  return apiGet("/analytics/data-quality");
+}

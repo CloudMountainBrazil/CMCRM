@@ -7,7 +7,9 @@ import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
 import { AiKnowledgeModule } from "./modules/ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "./modules/ai-memory/ai-memory.module.js";
 import { AiRunsModule } from "./modules/ai-runs/ai-runs.module.js";
+import { AnalyticsModule } from "./modules/analytics/analytics.module.js";
 import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
+import { AuditModule } from "./modules/audit/audit.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
@@ -58,6 +60,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiKnowledgeModule,
     AiMemoryModule,
     AiAgentsModule,
+    AuditModule,
+    AnalyticsModule,
     HealthModule,
   ],
 })

@@ -6,6 +6,7 @@ import { AdminAiKnowledgePage } from "../../../pages/admin/AdminAiKnowledgePage.
 import { AdminAiRunsPage } from "../../../pages/admin/AdminAiRunsPage.js";
 import { AdminAiSkillsPage } from "../../../pages/admin/AdminAiSkillsPage.js";
 import { AdminAuditPage } from "../../../pages/admin/AdminAuditPage.js";
+import { AdminAuditTrailPage } from "../../../pages/admin/AdminAuditTrailPage.js";
 import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
@@ -90,6 +91,13 @@ export const adminAuditRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/audit",
   component: AdminAuditPage,
+});
+
+/** Fase 11 (doc 10 §3) — trilha de auditoria GERAL (empresas, oportunidades, propostas etc.), distinta de `adminAuditRoute` (Fase 10, auditoria de IA). */
+export const adminAuditTrailRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/audit-trail",
+  component: AdminAuditTrailPage,
 });
 
 export const adminAiAgentCommunicationTestRoute = createRoute({

@@ -7,6 +7,7 @@ import {
   adminAiRunsRoute,
   adminAiSkillsRoute,
   adminAuditRoute,
+  adminAuditTrailRoute,
   adminCommercialRulesRoute,
   adminIntegrationsRoute,
   adminOrganizationRoute,
@@ -23,6 +24,7 @@ import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/ind
 import { opportunitiesListRoute, opportunityDetailRoute } from "./routes/app/opportunities/index.js";
 import { peopleListRoute, personDetailRoute } from "./routes/app/people/index.js";
 import { productsListRoute } from "./routes/app/products/index.js";
+import { reportsListRoute } from "./routes/app/reports/index.js";
 import { appRoute } from "./routes/app/shell.js";
 import { tasksListRoute } from "./routes/app/tasks/index.js";
 import { todayRoute } from "./routes/app/today/index.js";
@@ -51,6 +53,7 @@ const routeTree = rootRoute.addChildren([
     adminAiRunsRoute,
     adminPrivacyRoute,
     adminAuditRoute,
+    adminAuditTrailRoute,
     adminAiAgentCommunicationTestRoute,
     companiesListRoute,
     companyDetailRoute,
@@ -67,6 +70,7 @@ const routeTree = rootRoute.addChildren([
     meetingsListRoute,
     meetingDetailRoute,
     approvalsListRoute,
+    reportsListRoute,
   ]),
 ]);
 

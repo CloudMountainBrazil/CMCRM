@@ -13,7 +13,8 @@ export type AdminSection =
   | "ia-credenciais"
   | "ia-execucoes"
   | "privacidade"
-  | "auditoria";
+  | "auditoria"
+  | "auditoria-geral";
 
 interface AdminNavItem {
   section: AdminSection;
@@ -36,6 +37,7 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
+  { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
 ];
 
 const AI_NAV_ITEMS: AdminNavItem[] = [

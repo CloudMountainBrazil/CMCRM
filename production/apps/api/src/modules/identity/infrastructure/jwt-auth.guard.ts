@@ -1,6 +1,8 @@
 import { CanActivate, ExecutionContext, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import type { TenantContext } from "db";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../../db/db.module.js";
 import { KeycloakJwtService, type CmcrmTokenClaims } from "./keycloak-jwt.service.js";
 
 /**
@@ -12,7 +14,10 @@ import { KeycloakJwtService, type CmcrmTokenClaims } from "./keycloak-jwt.servic
 export class JwtAuthGuard implements CanActivate {
   private readonly logger = new Logger(JwtAuthGuard.name);
 
-  constructor(@Inject(KeycloakJwtService) private readonly keycloakJwt: KeycloakJwtService) {}
+  constructor(
+    @Inject(KeycloakJwtService) private readonly keycloakJwt: KeycloakJwtService,
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+  ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
@@ -24,12 +29,11 @@ export class JwtAuthGuard implements CanActivate {
     }
     const accessToken = header.slice("Bearer ".length);
 
+    let claims: CmcrmTokenClaims;
+    let organizationId: string;
     try {
-      const claims = await this.keycloakJwt.verify(accessToken);
-      const organizationId = this.keycloakJwt.extractOrganizationId(claims);
-      request.tenantContext = { organizationId, userId: claims.sub };
-      request.authClaims = claims;
-      return true;
+      claims = await this.keycloakJwt.verify(accessToken);
+      organizationId = this.keycloakJwt.extractOrganizationId(claims);
     } catch (error) {
       // Log real do motivo (nunca o token em si) — sem isso, todo 401 é indistinguível na
       // borda (expirado? assinatura inválida? issuer errado? sem org_id?), o que dificulta
@@ -37,5 +41,37 @@ export class JwtAuthGuard implements CanActivate {
       this.logger.warn(`token rejeitado: ${error instanceof Error ? error.message : String(error)}`);
       throw new UnauthorizedException(error instanceof Error ? error.message : "token inválido");
     }
+
+    // Fase 11 (doc 10 §3): resolve o `users.id` real (Postgres) por e-mail, mesmo padrão já
+    // usado por `OrgAdminGuard`/`*.Service.resolveViewer()` — `claims.sub` (guardado em
+    // `userId` abaixo, sem mudar seu significado existente) é um espaço de UUID diferente,
+    // nunca uma FK válida para `users.id`. Roda sob `withTenant()` com o único campo que já se
+    // tem (`organizationId`); RLS de `users` já filtra por tenant. Deliberadamente FORA do
+    // try/catch de verificação de token acima (achado Médio da revisão de segurança pós-Fase-
+    // 11: um `catch` único fazia qualquer erro de banco nesta resolução virar 401 com a
+    // mensagem crua do driver Postgres vazada ao cliente e logada como "token rejeitado",
+    // confundindo diagnóstico e derrubando login em massa por instabilidade pontual de banco).
+    // Falha aqui (usuário não encontrado OU erro de infraestrutura) nunca derruba autenticação
+    // — só deixa `actorUserId` indefinido (audit_log grava `actor_user_id` nulo nesse caso);
+    // endpoints que exigem um usuário real continuam sendo o lugar certo de rejeitar isso.
+    const email = claims.email ?? claims.preferred_username;
+    let actorUserId: string | undefined;
+    if (email) {
+      try {
+        actorUserId = await withTenant(this.db, { organizationId }, async (trx) => {
+          const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+          return user?.id;
+        });
+      } catch (error) {
+        this.logger.error(
+          `falha ao resolver actorUserId (organizationId=${organizationId}): ${error instanceof Error ? error.message : String(error)}`,
+        );
+        actorUserId = undefined;
+      }
+    }
+
+    request.tenantContext = { organizationId, userId: claims.sub, actorUserId };
+    request.authClaims = claims;
+    return true;
   }
 }

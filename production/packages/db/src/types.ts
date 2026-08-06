@@ -611,6 +611,18 @@ export interface AiMemoryEntriesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `audit` (doc 10 §3 Fase 11) — ledger imutável de auditoria geral (trigger de banco, migration 0013). Nunca escrito por código de aplicação (só `audit_log_capture()`/`audit_log_capture_company_people()`). */
+export interface AuditLogTable {
+  id: Generated<string>;
+  organization_id: string;
+  actor_user_id: string | null;
+  action: string;
+  entity_table: string;
+  entity_id: string;
+  changes: ColumnType<unknown, string, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -643,4 +655,5 @@ export interface Database {
   ai_runs: AiRunsTable;
   ai_knowledge_entries: AiKnowledgeEntriesTable;
   ai_memory_entries: AiMemoryEntriesTable;
+  audit_log: AuditLogTable;
 }
