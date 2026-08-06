@@ -26,6 +26,7 @@ const DETAIL_COLUMNS = [
   "leads.converted_company_id as convertedCompanyId",
   "leads.converted_opportunity_id as convertedOpportunityId",
   "leads.ambiguous_matches as ambiguousMatches",
+  "leads.ai_suggestion_pending as aiSuggestionPending",
   "leads.created_at as createdAt",
   "leads.updated_at as updatedAt",
 ] as const;
@@ -192,6 +193,19 @@ export class LeadsService {
         .execute();
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Fase 10 (doc 10 §3, padrão de flag neutra do prompt desta fase): único método que escreve
+   * `ai_suggestion_pending` — chamado pelo módulo `ai-agents` (nunca um SELECT/UPDATE direto
+   * na tabela `leads` a partir de lá, mesma disciplina de "validação de posse cross-módulo
+   * chama o serviço do módulo dono"). `leads` não importa `ai-agents` — dependência
+   * unidirecional preservada.
+   */
+  async setAiSuggestionPending(tenantContext: TenantContext, id: string, pending: boolean) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await trx.updateTable("leads").set({ ai_suggestion_pending: pending }).where("id", "=", id).execute();
     });
   }
 }

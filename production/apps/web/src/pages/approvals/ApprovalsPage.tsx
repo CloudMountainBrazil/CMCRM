@@ -13,18 +13,18 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
 
 /**
  * Fila real de aprovações (Fase 9, doc 10 §3) — evolução real de `ApprovalsPage.tsx` do
- * protótipo (Gate D): lá cobria 4 categorias com dado mockado (diff de campo sugerido por
- * agente, rascunho de e-mail, merge de duplicatas — território do `ai-agents`, Fase 10, que
- * ainda não existe em produção); esta fase entrega dado real só para 'comerciais' (desconto
- * de proposta acima do limite da organização) — mesma disciplina de "não fabricar recorte
- * sem caso de uso real" já usada nas Fases 1-8. As demais abas mostram um estado vazio real
- * (nenhum dado fabricado), não um placeholder de "em construção" — a categoria em si já
- * existe no backend (`approvals.category`), só sem produtor real ainda.
+ * protótipo (Gate D): lá cobria 4 categorias com dado mockado. Fase 9 entregou dado real para
+ * 'comerciais' (desconto de proposta acima do limite da organização). Fase 10 (doc 10 §3)
+ * entrega dado real para 'ia' — sugestão real de agente (`ai-agents`) sobre um lead/
+ * oportunidade real, mesmo componente reaproveitado SEM tela paralela (doc 10 prompt desta
+ * fase: "reuse /app/approvals + categoria 'ia'"). 'dados'/'comunicacao' seguem sem produtor
+ * real (mostram um estado vazio real, não fabricado — a categoria já existe no backend,
+ * `approvals.category`, só sem produtor ainda).
  *
  * Decisão por item é IMEDIATA e real (`PATCH /approvals/:id/items/:itemId`) — diferente do
  * protótipo (que só simulava a decisão em `useState` local), aqui cada clique muda o estado
- * real da proposta/oportunidade associada (doc 10 §3, critério de validação desta fase) e o
- * card é recarregado do backend, nunca otimista.
+ * real da entidade associada (proposta/oportunidade para 'comerciais'; lead/tarefa para 'ia')
+ * e o card é recarregado do backend, nunca otimista.
  */
 export function ApprovalsPage() {
   const [approvals, setApprovals] = useState<ApprovalDto[]>([]);
@@ -114,9 +114,9 @@ export function ApprovalsPage() {
         <EmptyState
           title="Nenhuma aprovação nesta fila"
           description={
-            tab === "todas" || tab === "comerciais"
+            tab === "todas" || tab === "comerciais" || tab === "ia"
               ? "Não há solicitações reais nesta categoria no momento."
-              : "Categoria ainda sem produtor real de aprovações (chega com o AI runtime, Fase 10)."
+              : "Categoria ainda sem produtor real de aprovações."
           }
         />
       ) : (

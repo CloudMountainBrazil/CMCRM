@@ -286,3 +286,24 @@ export async function ingestGoogleNotificationWorkflow(input: activities.IngestG
 export async function ingestMicrosoftNotificationWorkflow(input: activities.IngestMicrosoftNotificationInput): Promise<activities.IngestNotificationResult> {
   return ingestMicrosoftNotificationActivity(input);
 }
+
+// =============================================================================================
+// Fase 10 (doc 10 §3): `ai-agents` — execução real de agente. Workflow fino (mesmo padrão de
+// `ingestWhatsappMessageWorkflow`) — toda a lógica real (controles de budget/provedor, loop de
+// tool-calling, persistência de `ai_runs`/`approvals`) mora na Activity (`runAiAgentActivity`,
+// `activities.ts`) porque a chamada ao provider de IA só pode acontecer numa Activity (ADR
+// 0005 §4 item 6). O que este workflow garante de real (doc 10 §6, decisão registrada no
+// relatório desta fase): a execução SOBREVIVE a um restart do worker/API — `client.start`
+// (não `client.execute`) devolve o `runId` ao browser antes da Activity terminar; se o worker
+// cair no meio de uma chamada de IA multi-passo, o Temporal reagenda a Activity (retry real,
+// `proxyActivities` abaixo) quando o worker voltar, sem o usuário precisar disparar de novo.
+// =============================================================================================
+
+const { runAiAgentActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
+  return runAiAgentActivity(input);
+}

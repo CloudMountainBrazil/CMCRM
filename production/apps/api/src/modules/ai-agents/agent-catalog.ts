@@ -1,0 +1,126 @@
+/**
+ * Catálogo estático dos 7 agentes da Release 1 (doc 01 §10.2, Fase 10) — reaproveitado por
+ * `AiAgentsService` (validação/merge com `ai_agent_settings`) e duplicado tal qual em
+ * `infra/temporal/src/ai/agent-catalog.ts` (mesmo motivo de `token-crypto.ts`/
+ * `watch-renewal-timing.ts`: 2 processos independentemente deployáveis, sem pacote de
+ * workspace compartilhado entre `apps/api` e `infra/temporal`) — MANTENHA OS DOIS EM SINCRONIA
+ * se um agente mudar aqui.
+ *
+ * `baselineAutonomy`/`baselineActionLabel` vêm da tabela do doc 01 §11.2 (baseline do MVP),
+ * mapeando a ação característica de cada agente para o padrão já decidido — nenhum nível
+ * novo inventado. `realExecutionSupport` documenta honestamente o que esta fase prova de
+ * ponta a ponta (ver relatório da Fase 10):
+ * - 'full': lê dado real, chama o provider de IA de verdade, e (quando a ação exige
+ *   aprovação) o efeito real da decisão é executado de verdade.
+ * - 'read_only': lê dado real e chama o provider de IA de verdade, mas é só informativo
+ *   (autonomia automática, doc 01 §11.2) — nunca gera uma ação que precise de aprovação.
+ * - 'catalog_only': registrado no runtime (roda se disparado), mas sem prova real de ponta a
+ *   ponta nesta fase — mesma disciplina de "progresso parcial, registrado, não escondido" já
+ *   usada nas Fases 5/6/7 para integrações sem credencial real.
+ */
+export type AgentKey =
+  | "assistente-comercial"
+  | "comunicacao"
+  | "reunioes"
+  | "inteligencia-oportunidade"
+  | "atendimento-inicial-whatsapp"
+  | "qualidade-crm"
+  | "gestor-comercial";
+
+export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
+
+export interface AgentDefinition {
+  key: AgentKey;
+  name: string;
+  description: string;
+  targetTypes: Array<"lead" | "opportunity" | "company" | "none">;
+  skills: string[];
+  tools: string[];
+  baselineAutonomy: AutonomyLevel;
+  baselineActionLabel: string;
+  realExecutionSupport: "full" | "read_only" | "catalog_only";
+}
+
+export const AGENT_CATALOG: AgentDefinition[] = [
+  {
+    key: "assistente-comercial",
+    name: "Assistente Comercial",
+    description: "Meu Dia, prioridades, busca, preparação de reunião, tarefas e próximos passos, consultas em linguagem natural sobre o CRM.",
+    targetTypes: ["none"],
+    skills: ["priorizar-tarefas-do-dia", "resumir-carteira", "responder-consulta-em-linguagem-natural"],
+    tools: ["list_my_open_tasks", "list_my_leads", "list_my_opportunities"],
+    baselineAutonomy: "automatico_informativo",
+    baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
+    realExecutionSupport: "full",
+  },
+  {
+    key: "comunicacao",
+    name: "Comunicação",
+    description: "Gmail/Outlook/WhatsApp: resumo, associação, rascunho de resposta, compromissos, classificação de urgência.",
+    targetTypes: ["lead", "company"],
+    skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
+    tools: ["list_recent_communications"],
+    baselineAutonomy: "aprovacao_antes_envio",
+    baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio (doc 01 §11.2)",
+    realExecutionSupport: "read_only",
+  },
+  {
+    key: "reunioes",
+    name: "Reuniões",
+    description: "Briefing pré-reunião, transcrição, resumo, decisões, tarefas e follow-up, sugestões de atualização do CRM.",
+    targetTypes: ["opportunity"],
+    skills: ["gerar-briefing-pre-reuniao", "extrair-decisoes-e-tarefas"],
+    tools: ["list_recent_meetings"],
+    baselineAutonomy: "pacote_aprovacao",
+    baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
+    realExecutionSupport: "read_only",
+  },
+  {
+    key: "inteligencia-oportunidade",
+    name: "Inteligência de Oportunidade",
+    description: "Saúde da oportunidade, riscos, stakeholders, objeções, dados ausentes, plano de avanço, recomendação de estágio, explicação da probabilidade.",
+    targetTypes: ["opportunity"],
+    skills: ["avaliar-saude-da-oportunidade", "explicar-probabilidade"],
+    tools: ["get_opportunity", "list_opportunity_activities"],
+    baselineAutonomy: "pacote_aprovacao",
+    baselineActionLabel: "Alteração de estágio — pacote de aprovação (doc 01 §11.2)",
+    realExecutionSupport: "read_only",
+  },
+  {
+    key: "atendimento-inicial-whatsapp",
+    name: "Atendimento Inicial WhatsApp",
+    description: "Recepção, qualificação, criação de lead, coleta de dados, transferência, resposta baseada em conhecimento.",
+    targetTypes: ["lead"],
+    skills: ["qualificar-lead-inicial", "responder-com-base-em-conhecimento"],
+    tools: ["get_lead"],
+    baselineAutonomy: "n5_opcional",
+    baselineActionLabel: "Atendimento inicial WhatsApp — N5 opcional (doc 01 §11.2)",
+    realExecutionSupport: "catalog_only",
+  },
+  {
+    key: "qualidade-crm",
+    name: "Qualidade do CRM",
+    description: "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
+    targetTypes: ["lead", "company", "opportunity"],
+    skills: ["detectar-dado-incompleto", "detectar-registro-sem-acao"],
+    tools: ["get_lead"],
+    baselineAutonomy: "pacote_aprovacao",
+    baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
+    realExecutionSupport: "full",
+  },
+  {
+    key: "gestor-comercial",
+    name: "Gestor Comercial",
+    description: "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
+    targetTypes: ["none"],
+    skills: ["resumir-pipeline-em-risco", "gerar-forecast-simples"],
+    tools: ["list_open_opportunities_summary"],
+    baselineAutonomy: "automatico_informativo",
+    baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
+    realExecutionSupport: "full",
+  },
+];
+
+export function getAgentDefinition(key: string): AgentDefinition | undefined {
+  return AGENT_CATALOG.find((agent) => agent.key === key);
+}

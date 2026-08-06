@@ -20,6 +20,8 @@ export interface LeadDto {
   convertedCompanyId: string | null;
   convertedOpportunityId: string | null;
   ambiguousMatches: LeadAmbiguousMatch[];
+  /** Fase 10 (doc 10 §3): true enquanto existe uma sugestão real de agente de IA pendente de decisão na fila de Aprovações (categoria 'ia') para este lead. */
+  aiSuggestionPending: boolean;
   createdAt: string;
   updatedAt: string;
 }

@@ -1,0 +1,147 @@
+import { useEffect, useState } from "react";
+import { Badge, Button, SkeletonStack } from "design-system";
+import { getOrgAiSettings, updateOrgAiSettings, type OrgAiSettingsDto } from "../../api/ai.js";
+import { ApiError } from "../../api/client.js";
+import { AdminLayout } from "./AdminLayout.js";
+
+/**
+ * `/app/admin/ai/credentials` (Fase 10, doc 10 §3) — era `StubPage`. Formulário real de BYO
+ * Key (doc 01 §5.3, ADR 0005 §4 item 7 "BYO é a via primária") — a organização de teste desta
+ * fase usa a chave compartilhada da plataforma (`OPENAI_API_KEY` do `.env` do host) como
+ * fallback real, mas o formulário grava/cifra/mascara uma chave própria de verdade
+ * (`organizations.ai_byo_api_key_ciphertext`, AES-256-GCM, mesma chave de `integrations`).
+ * Orçamento mensal real (doc 01 §11.3) também vive aqui — dial adjacente ao consumo da
+ * própria credencial.
+ */
+export function AdminAiCredentialsPage() {
+  const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [keyInput, setKeyInput] = useState("");
+  const [budgetInput, setBudgetInput] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getOrgAiSettings()
+      .then((data) => {
+        setOrg(data);
+        setBudgetInput(String(data.monthlyBudgetUsd));
+      })
+      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar as credenciais de IA."))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function handleSaveKey() {
+    if (!keyInput.trim()) return;
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const updated = await updateOrgAiSettings({ byoProvider: "openai", byoApiKey: keyInput.trim() });
+      setOrg(updated);
+      setKeyInput("");
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar a chave.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleClearKey() {
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await updateOrgAiSettings({ clearByoKey: true });
+      setOrg(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover a chave.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSaveBudget() {
+    const parsed = Number(budgetInput.replace(",", "."));
+    if (Number.isNaN(parsed) || parsed < 0) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const updated = await updateOrgAiSettings({ monthlyBudgetUsd: parsed });
+      setOrg(updated);
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o orçamento.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading || !org) {
+    return (
+      <AdminLayout active="ia-credenciais" title="Credenciais de IA">
+        <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout active="ia-credenciais" title="Credenciais de IA" description="BYO Key real (doc 01 §5.3) e orçamento mensal — a organização usa a chave da plataforma como fallback quando não há BYO configurada.">
+      <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+        <div className="flex items-center justify-between">
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Fonte ativa</h4>
+          <Badge variant={org.activeSource === "byo" ? "success" : org.activeSource === "plataforma" ? "warning" : "danger"}>
+            {org.activeSource === "byo" ? "Chave própria (BYO)" : org.activeSource === "plataforma" ? "Chave da plataforma (fallback)" : "Nenhuma credencial"}
+          </Badge>
+        </div>
+        {org.byoConfigured ? (
+          <p className="font-sans text-xs text-text-soft">
+            Chave própria cadastrada: <span className="font-mono">{org.byoKeyMasked}</span>
+          </p>
+        ) : (
+          <p className="font-sans text-xs text-text-muted">Nenhuma chave própria cadastrada — {org.platformKeyConfigured ? "usando a chave compartilhada da plataforma." : "e a plataforma também não tem chave configurada."}</p>
+        )}
+
+        <label className="flex flex-col gap-1.5">
+          <span className="font-sans text-xs font-medium text-text">Cadastrar/trocar chave OpenAI própria (BYO)</span>
+          <input
+            id="byo-api-key-input"
+            type="password"
+            placeholder="sk-..."
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+          />
+        </label>
+        <div className="flex gap-2">
+          <Button variant="primary" className="h-8 px-3 text-xs" disabled={saving || !keyInput.trim()} onClick={() => void handleSaveKey()}>
+            Salvar chave
+          </Button>
+          {org.byoConfigured ? (
+            <Button variant="secondary" className="h-8 px-3 text-xs" disabled={saving} onClick={() => void handleClearKey()}>
+              Remover e usar a da plataforma
+            </Button>
+          ) : null}
+        </div>
+
+        <hr className="border-border" />
+
+        <label className="flex flex-col gap-1.5">
+          <span className="font-sans text-xs font-medium text-text">Orçamento mensal de IA (US$)</span>
+          <input id="ai-monthly-budget-input" type="text" inputMode="decimal" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value)} className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
+        </label>
+        <p className="font-sans text-[11px] text-text-muted">
+          Consumo real este mês ({org.currentMonthKey}): US$ {org.currentMonthUsageUsd.toFixed(4)} de US$ {org.monthlyBudgetUsd.toFixed(2)}.
+        </p>
+        <Button variant="secondary" className="h-8 self-start px-3 text-xs" disabled={saving} onClick={() => void handleSaveBudget()}>
+          Salvar orçamento
+        </Button>
+
+        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
+      </div>
+    </AdminLayout>
+  );
+}

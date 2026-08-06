@@ -1,0 +1,32 @@
+import { Module } from "@nestjs/common";
+import { AiKnowledgeModule } from "../ai-knowledge/ai-knowledge.module.js";
+import { AiMemoryModule } from "../ai-memory/ai-memory.module.js";
+import { AiRunsModule } from "../ai-runs/ai-runs.module.js";
+import { CompaniesModule } from "../companies/companies.module.js";
+import { IdentityModule } from "../identity/identity.module.js";
+import { LeadsModule } from "../leads/leads.module.js";
+import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
+import { PermissionsModule } from "../permissions/permissions.module.js";
+import { TasksModule } from "../tasks/tasks.module.js";
+import { AiAgentsController } from "./ai-agents.controller.js";
+import { AiAgentsService } from "./ai-agents.service.js";
+import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
+import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
+
+/**
+ * Dono de `ai_agent_settings` e da configuração `organizations.ai_*` (doc 10 §2 item 3, Fase
+ * 10). Importa `LeadsModule`/`OpportunitiesModule`/`CompaniesModule`/`TasksModule` (mais
+ * antigos, permitido pela regra de módulo) para validar posse de alvo e executar o efeito
+ * real de uma sugestão aprovada — nenhum deles importa `ai-agents` de volta. Note que este
+ * módulo NÃO precisa importar `ApprovalsModule`: a criação da sugestão é um INSERT direto na
+ * Activity do Temporal (processo separado, sem DI), e a reação à decisão é via
+ * `EventEmitter2`/`@OnEvent` (`AiApprovalDecisionListener`), não uma chamada de serviço —
+ * ver nota de arquitetura em `approvals.service.ts`.
+ */
+@Module({
+  imports: [IdentityModule, PermissionsModule, LeadsModule, OpportunitiesModule, CompaniesModule, TasksModule, AiRunsModule, AiKnowledgeModule, AiMemoryModule],
+  controllers: [AiAgentsController],
+  providers: [AiAgentsService, AiAgentsTemporalClientService, AiApprovalDecisionListener],
+  exports: [AiAgentsService],
+})
+export class AiAgentsModule {}

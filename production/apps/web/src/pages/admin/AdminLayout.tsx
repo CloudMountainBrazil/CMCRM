@@ -1,7 +1,19 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-export type AdminSection = "organizacao" | "usuarios" | "equipes" | "integracoes" | "comercial";
+export type AdminSection =
+  | "organizacao"
+  | "usuarios"
+  | "equipes"
+  | "integracoes"
+  | "comercial"
+  | "ia-skills"
+  | "ia-conhecimento"
+  | "ia-autonomia"
+  | "ia-credenciais"
+  | "ia-execucoes"
+  | "privacidade"
+  | "auditoria";
 
 interface AdminNavItem {
   section: AdminSection;
@@ -12,16 +24,28 @@ interface AdminNavItem {
 /**
  * Evolução de `prototype/apps/web/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
  * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato"). "Dados e
- * branding" e "Usuários e equipes" desde a Fase 1; "Integrações" desde a Fase 7 (Google
- * Workspace/Microsoft 365 real); "Regras comerciais" desde a Fase 9 (limite real de desconto
- * sem escalonamento, doc 10 §3/§6 — decisão nova desta fase, diferente de "Dados e branding"
- * que é só-leitura/gerenciado pelo CMSaaS). IA sai do nav até a Fase 10 a construir.
+ * branding" e "Usuários e equipes" desde a Fase 1; "Integrações" desde a Fase 7; "Regras
+ * comerciais" desde a Fase 9. Fase 10 (doc 10 §3) adiciona o segundo grupo "Inteligência
+ * Artificial" — as 8 rotas antes `StubPage` (doc 09 §2) ganham conteúdo real aqui; a 8ª
+ * (`/app/admin/ai/agents/communication/test`) não tem item de nav próprio — é alcançada a
+ * partir de um botão "Testar" na tela de Skills/Agentes (mesmo padrão de navegação
+ * secundária já usado em `AdminUsersPage`/`initialTab`).
  */
 const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
+];
+
+const AI_NAV_ITEMS: AdminNavItem[] = [
+  { section: "ia-skills", label: "Agentes e skills", path: "/app/admin/ai/skills" },
+  { section: "ia-conhecimento", label: "Conhecimento", path: "/app/admin/ai/knowledge" },
+  { section: "ia-autonomia", label: "Autonomia", path: "/app/admin/ai/autonomy" },
+  { section: "ia-credenciais", label: "Credenciais de IA", path: "/app/admin/ai/credentials" },
+  { section: "ia-execucoes", label: "Execuções (trace)", path: "/app/admin/ai/runs" },
+  { section: "privacidade", label: "Privacidade", path: "/app/admin/privacy" },
+  { section: "auditoria", label: "Auditoria de IA", path: "/app/admin/audit" },
 ];
 
 export interface AdminLayoutProps {
@@ -37,8 +61,8 @@ export function AdminLayout({ active, title, description, actions, children }: A
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
-      <nav aria-label="Navegação de Administração" className="flex flex-shrink-0 gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden">
-        {NAV_ITEMS.map((item) => (
+      <nav aria-label="Navegação de Administração" className="flex flex-shrink-0 flex-wrap gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden">
+        {[...NAV_ITEMS, ...AI_NAV_ITEMS].map((item) => (
           <AdminNavPill key={item.section} item={item} active={active === item.section} onNavigate={() => navigate({ to: item.path })} />
         ))}
       </nav>
@@ -46,6 +70,12 @@ export function AdminLayout({ active, title, description, actions, children }: A
         <div className="mb-3 flex flex-col gap-0.5">
           <span className="px-2.5 pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Organização</span>
           {NAV_ITEMS.map((item) => (
+            <AdminNavLink key={item.section} item={item} active={active === item.section} onNavigate={() => navigate({ to: item.path })} />
+          ))}
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <span className="px-2.5 pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Inteligência Artificial</span>
+          {AI_NAV_ITEMS.map((item) => (
             <AdminNavLink key={item.section} item={item} active={active === item.section} onNavigate={() => navigate({ to: item.path })} />
           ))}
         </div>

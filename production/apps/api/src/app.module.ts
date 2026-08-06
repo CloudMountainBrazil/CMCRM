@@ -1,7 +1,12 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { DbModule } from "./db/db.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
+import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
+import { AiKnowledgeModule } from "./modules/ai-knowledge/ai-knowledge.module.js";
+import { AiMemoryModule } from "./modules/ai-memory/ai-memory.module.js";
+import { AiRunsModule } from "./modules/ai-runs/ai-runs.module.js";
 import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
@@ -24,6 +29,12 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // Fase 10 (doc 10 §6): barramento de evento real, único jeito de `ApprovalsService`
+    // (categoria 'ia') notificar `ai-agents` do efeito de uma decisão sem import circular
+    // (`approvals` nunca importa `ai-agents` de volta) — ver nota de arquitetura em
+    // `approvals.service.ts`. Global (`isGlobal` default do `forRoot()`), nenhum outro
+    // módulo precisa reimportar para usar `@OnEvent`/`EventEmitter2`.
+    EventEmitterModule.forRoot(),
     DbModule,
     IdentityModule,
     PermissionsModule,
@@ -43,6 +54,10 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     ProductsModule,
     ProposalsModule,
     ApprovalsModule,
+    AiRunsModule,
+    AiKnowledgeModule,
+    AiMemoryModule,
+    AiAgentsModule,
     HealthModule,
   ],
 })

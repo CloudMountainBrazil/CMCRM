@@ -1,5 +1,19 @@
 import { createRouter } from "@tanstack/react-router";
-import { adminCommercialRulesRoute, adminIntegrationsRoute, adminOrganizationRoute, adminTeamsRoute, adminUsersRoute } from "./routes/app/admin/index.js";
+import {
+  adminAiAgentCommunicationTestRoute,
+  adminAiAutonomyRoute,
+  adminAiCredentialsRoute,
+  adminAiKnowledgeRoute,
+  adminAiRunsRoute,
+  adminAiSkillsRoute,
+  adminAuditRoute,
+  adminCommercialRulesRoute,
+  adminIntegrationsRoute,
+  adminOrganizationRoute,
+  adminPrivacyRoute,
+  adminTeamsRoute,
+  adminUsersRoute,
+} from "./routes/app/admin/index.js";
 import { approvalsListRoute } from "./routes/app/approvals/index.js";
 import { communicationsRoute } from "./routes/app/communications/index.js";
 import { companiesListRoute, companyDetailRoute } from "./routes/app/companies/index.js";
@@ -30,6 +44,14 @@ const routeTree = rootRoute.addChildren([
     adminTeamsRoute,
     adminIntegrationsRoute,
     adminCommercialRulesRoute,
+    adminAiSkillsRoute,
+    adminAiKnowledgeRoute,
+    adminAiAutonomyRoute,
+    adminAiCredentialsRoute,
+    adminAiRunsRoute,
+    adminPrivacyRoute,
+    adminAuditRoute,
+    adminAiAgentCommunicationTestRoute,
     companiesListRoute,
     companyDetailRoute,
     peopleListRoute,

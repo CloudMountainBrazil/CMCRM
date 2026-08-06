@@ -1,0 +1,148 @@
+import { apiGet, apiPatch, apiPost } from "./client.js";
+
+export type AgentKey = "assistente-comercial" | "comunicacao" | "reunioes" | "inteligencia-oportunidade" | "atendimento-inicial-whatsapp" | "qualidade-crm" | "gestor-comercial";
+export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
+export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
+export type AgentRunMode = "real" | "dry_run";
+
+export interface AgentDto {
+  key: AgentKey;
+  name: string;
+  description: string;
+  targetTypes: AgentTargetType[];
+  skills: string[];
+  tools: string[];
+  baselineAutonomy: AutonomyLevel;
+  baselineActionLabel: string;
+  realExecutionSupport: "full" | "read_only" | "catalog_only";
+  enabled: boolean;
+  autonomyLevel: AutonomyLevel;
+  hasOverride: boolean;
+}
+
+export interface OrgAiSettingsDto {
+  aiEnabled: boolean;
+  monthlyBudgetUsd: number;
+  currentMonthUsageUsd: number;
+  currentMonthKey: string;
+  byoProvider: string | null;
+  byoConfigured: boolean;
+  byoKeyMasked: string | null;
+  byoConfiguredAt: string | null;
+  platformKeyConfigured: boolean;
+  activeSource: "byo" | "plataforma" | "nenhuma";
+}
+
+export interface AiRunDto {
+  id: string;
+  agentKey: string;
+  triggerType: string;
+  mode: AgentRunMode;
+  targetType: string | null;
+  targetId: string | null;
+  status: string;
+  inputSnapshot: unknown;
+  output: Record<string, unknown> | null;
+  evidence: string | null;
+  confidence: string | null;
+  tokensInput: number | null;
+  tokensOutput: number | null;
+  costUsd: string | null;
+  relatedApprovalId: string | null;
+  errorMessage: string | null;
+  createdByUserId: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+  createdAt: string;
+}
+
+export interface KnowledgeEntryDto {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  source: string | null;
+  createdByUserId: string | null;
+  archivedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MemoryEntryDto {
+  id: string;
+  scopeType: string;
+  scopeId: string | null;
+  content: string;
+  source: string;
+  evidence: string | null;
+  confidence: string | null;
+  validUntil: string | null;
+  version: number;
+  supersededBy: string | null;
+  archivedAt: string | null;
+  createdByUserId: string | null;
+  createdAt: string;
+}
+
+/**
+ * Cliente real do runtime de IA (Fase 10, doc 10 §3) — as 8 rotas antes `StubPage` (doc 09
+ * §2) consomem este arquivo. `runAgent` dispara a execução real (LLM real via Activity do
+ * Temporal); o chamador faz polling em `getAiRun` até `status` sair de `'em_execucao'`
+ * (mesmo padrão de `documents-and-meetings`, Fase 6).
+ */
+export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
+  return apiGet("/ai/org-settings");
+}
+
+export function updateOrgAiSettings(patch: { aiEnabled?: boolean; monthlyBudgetUsd?: number; byoProvider?: "openai"; byoApiKey?: string; clearByoKey?: boolean }): Promise<OrgAiSettingsDto> {
+  return apiPatch("/ai/org-settings", patch);
+}
+
+export function listAgents(): Promise<AgentDto[]> {
+  return apiGet("/ai/agents");
+}
+
+export function updateAgentSettings(agentKey: string, patch: { enabled?: boolean; autonomyLevel?: AutonomyLevel }): Promise<AgentDto[]> {
+  return apiPatch(`/ai/agents/${agentKey}/settings`, patch);
+}
+
+export function runAgent(agentKey: string, payload: { targetType?: AgentTargetType; targetId?: string; mode?: AgentRunMode }): Promise<{ runId: string }> {
+  return apiPost(`/ai/agents/${agentKey}/run`, payload);
+}
+
+export function listAiRuns(filter: { agentKey?: string; targetType?: string; targetId?: string } = {}): Promise<AiRunDto[]> {
+  const params = new URLSearchParams();
+  if (filter.agentKey) params.set("agentKey", filter.agentKey);
+  if (filter.targetType) params.set("targetType", filter.targetType);
+  if (filter.targetId) params.set("targetId", filter.targetId);
+  const query = params.toString();
+  return apiGet(`/ai-runs${query ? `?${query}` : ""}`);
+}
+
+export function getAiRun(id: string): Promise<AiRunDto> {
+  return apiGet(`/ai-runs/${id}`);
+}
+
+export function listKnowledgeEntries(): Promise<KnowledgeEntryDto[]> {
+  return apiGet("/ai-knowledge");
+}
+
+export function createKnowledgeEntry(payload: { title: string; content: string; tags?: string[]; source?: string }): Promise<KnowledgeEntryDto> {
+  return apiPost("/ai-knowledge", payload);
+}
+
+export function updateKnowledgeEntry(id: string, payload: { title?: string; content?: string; tags?: string[]; source?: string; archived?: boolean }): Promise<KnowledgeEntryDto> {
+  return apiPatch(`/ai-knowledge/${id}`, payload);
+}
+
+export function listMemoryEntries(filter: { scopeType?: string; scopeId?: string } = {}): Promise<MemoryEntryDto[]> {
+  const params = new URLSearchParams();
+  if (filter.scopeType) params.set("scopeType", filter.scopeType);
+  if (filter.scopeId) params.set("scopeId", filter.scopeId);
+  const query = params.toString();
+  return apiGet(`/ai-memory${query ? `?${query}` : ""}`);
+}
+
+export function archiveMemoryEntry(id: string): Promise<MemoryEntryDto> {
+  return apiPatch(`/ai-memory/${id}/archive`, {});
+}

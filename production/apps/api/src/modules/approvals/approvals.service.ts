@@ -1,7 +1,9 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { LeadsService } from "../leads/leads.service.js";
 import { ProposalsService } from "../proposals/proposals.service.js";
 import type { DecideApprovalItemDto } from "./dto/decide-approval-item.dto.js";
 
@@ -13,6 +15,7 @@ const APPROVAL_COLUMNS = [
   "requester.name as requestedByUserName",
   "approvals.related_opportunity_id as relatedOpportunityId",
   "approvals.related_proposal_id as relatedProposalId",
+  "approvals.related_lead_id as relatedLeadId",
   "approvals.evidence",
   "approvals.status",
   "approvals.created_at as createdAt",
@@ -26,25 +29,47 @@ const ITEM_COLUMNS = [
   "approval_items.status",
   "approval_items.decided_by_user_id as decidedByUserId",
   "approval_items.decided_at as decidedAt",
+  "approval_items.payload",
 ] as const;
 
 /**
- * Dona de `approvals`/`approval_items` (doc 10 §2 item 3, Fase 9). Depende de
- * `ProposalsService` numa única direção (nunca o contrário — `proposals` não importa
- * `ApprovalsModule`, mesmo padrão de `proposals` dependendo de `opportunities`/`products`):
- * `submitProposal`/`decideItem` chamam `ProposalsService.submitForSending` /
- * `markItemDiscountApproved` / `capItemDiscount` para todo efeito real em `proposals`/
- * `proposal_items` — este serviço nunca escreve fora das suas próprias 2 tabelas.
+ * Dona de `approvals`/`approval_items` (doc 10 §2 item 3, Fase 9, estendida na Fase 10 para a
+ * categoria 'ia' real). Depende de `ProposalsService`/`LeadsService` numa única direção
+ * (nunca o contrário): `submitProposal`/`decideItem` (categoria 'comerciais') chamam
+ * `ProposalsService.submitForSending`/`markItemDiscountApproved`/`capItemDiscount` para todo
+ * efeito real em `proposals`/`proposal_items`; `list`/`findById` (qualquer categoria) chamam
+ * `ProposalsService.findById`/`LeadsService.findById` só para herdar o recorte de
+ * visibilidade — este serviço nunca escreve fora das suas próprias 2 tabelas.
  *
- * Recorte de visibilidade (doc 10 §3, checagem pedida explicitamente pelo prompt desta
- * fase): não reinventa um recorte próprio — herda o de `proposals` (que já herda o de
- * `opportunities`), chamando `ProposalsService.findById` antes de expor qualquer aprovação.
+ * Recorte de visibilidade (doc 10 §3, checagem pedida explicitamente pelo prompt da Fase 9,
+ * estendida na Fase 10): não reinventa um recorte próprio — herda o de `proposals` (que já
+ * herda o de `opportunities`) para 'comerciais', e o de `leads` para 'ia' (mesmo raciocínio,
+ * "ai-runs/ai-agents herdam da entidade associada").
+ *
+ * Decisão de arquitetura da Fase 10 (doc 10 §6, registrada no relatório desta fase): a
+ * CRIAÇÃO de uma aprovação 'ia' não passa por um método aqui (ex. `submitAiSuggestion`) — o
+ * `ai-agents` grava `approvals`/`approval_items` via INSERT direto (Kysely) dentro da
+ * Activity real do Temporal que gera a sugestão (mesmo padrão de `persistDocumentResultActivity`/
+ * `persistMeetingResultActivity`, Fase 6), porque a chamada ao provider de IA só pode
+ * acontecer numa Activity (ADR 0005 §4 item 6) — processo separado (`infra/temporal`), sem
+ * acesso ao container de DI do NestJS de `apps/api`, logo sem como injetar `ApprovalsService`.
+ * Já a DECISÃO (`decideItem`, abaixo) É servida por `apps/api` via HTTP real — aqui sim há
+ * DI, mas o EFEITO de uma decisão 'ia' (criar tarefa real, etc.) mora em `ai-agents`, não
+ * neste serviço (evitaria a dependência circular `approvals -> ai-agents`, proibida pela
+ * regra de módulo). Resolvido com `EventEmitter2` (`emitAsync`, aguardado antes de responder
+ * — decisão continua SÍNCRONA do ponto de vista do usuário, mesma disciplina "decisão de
+ * aprovação é sempre síncrona" já registrada na Fase 9): `decideItem` só atualiza o estado
+ * real de `approvals`/`approval_items` para 'ia' e emite `ai.approval.decided`; quem ouve e
+ * executa o efeito é um listener dentro de `ai-agents` (que importa `ApprovalsModule`, nunca
+ * o contrário).
  */
 @Injectable()
 export class ApprovalsService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(ProposalsService) private readonly proposals: ProposalsService,
+    @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(EventEmitter2) private readonly events: EventEmitter2,
   ) {}
 
   private async resolveActor(trx: Transaction<Database>, email: string): Promise<{ userId: string }> {
@@ -68,13 +93,36 @@ export class ApprovalsService {
     return "pendente";
   }
 
+  /** Fase 10: cada categoria herda o recorte da entidade que a originou — 'comerciais' de `proposals`, 'ia' de `leads` (opportunity-scoped 'ia' fica para quando um agente propuser sobre oportunidade real ganhar efeito, Fase 10 só prova lead). */
+  private async isRowInScope(tenantContext: TenantContext, viewerEmail: string, row: { relatedProposalId: string | null; relatedLeadId: string | null }): Promise<boolean> {
+    if (row.relatedProposalId) {
+      return this.proposals
+        .findById(tenantContext, viewerEmail, row.relatedProposalId)
+        .then(() => true)
+        .catch(() => false);
+    }
+    if (row.relatedLeadId) {
+      return this.leads
+        .findById(tenantContext, viewerEmail, row.relatedLeadId)
+        .then(() => true)
+        .catch(() => false);
+    }
+    return false;
+  }
+
+  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null }): string | null {
+    if (row.relatedProposalId) return `p:${row.relatedProposalId}`;
+    if (row.relatedLeadId) return `l:${row.relatedLeadId}`;
+    return null;
+  }
+
   /**
-   * Fila real de aprovações (doc 10 §3, "fila de aprovações real"). `proposals` faz N+1
-   * checagens de escopo aqui (uma por `relatedProposalId` único, não por linha) — volume real
-   * de aprovações pendentes é baixo (fila de exceção, não tabela de fato), mesma disciplina de
-   * "3 linhas simples > abstração prematura" já usada no resto do código; uma proposta fora do
-   * escopo do viewer (outra equipe) é OMITIDA da lista, nunca lança erro (é uma listagem, não
-   * uma busca por id — não vazar existência não se aplica aqui do mesmo jeito).
+   * Fila real de aprovações (doc 10 §3, "fila de aprovações real"). Faz N+1 checagens de
+   * escopo aqui (uma por proposta/lead único referenciado, não por linha) — volume real de
+   * aprovações pendentes é baixo (fila de exceção, não tabela de fato), mesma disciplina de
+   * "3 linhas simples > abstração prematura" já usada no resto do código; uma proposta/lead
+   * fora do escopo do viewer (outra equipe) é OMITIDO da lista, nunca lança erro (é uma
+   * listagem, não uma busca por id).
    */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     const rows = await withTenant(this.db, tenantContext, (trx) => this.selectListBuilder(trx).orderBy("approvals.created_at", "desc").execute());
@@ -82,14 +130,12 @@ export class ApprovalsService {
     const scopeCache = new Map<string, boolean>();
     const visible = [];
     for (const row of rows) {
-      if (!row.relatedProposalId) continue;
-      let inScope = scopeCache.get(row.relatedProposalId);
+      const key = this.scopeKey(row);
+      if (!key) continue;
+      let inScope = scopeCache.get(key);
       if (inScope === undefined) {
-        inScope = await this.proposals
-          .findById(tenantContext, viewerEmail, row.relatedProposalId)
-          .then(() => true)
-          .catch(() => false);
-        scopeCache.set(row.relatedProposalId, inScope);
+        inScope = await this.isRowInScope(tenantContext, viewerEmail, row);
+        scopeCache.set(key, inScope);
       }
       if (inScope) visible.push(row);
     }
@@ -105,12 +151,9 @@ export class ApprovalsService {
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const approval = await withTenant(this.db, tenantContext, (trx) => this.selectListBuilder(trx).where("approvals.id", "=", id).executeTakeFirst());
-    if (!approval || !approval.relatedProposalId) throw new NotFoundException("aprovação não encontrada");
-    try {
-      await this.proposals.findById(tenantContext, viewerEmail, approval.relatedProposalId);
-    } catch {
-      throw new NotFoundException("aprovação não encontrada");
-    }
+    if (!approval || !this.scopeKey(approval)) throw new NotFoundException("aprovação não encontrada");
+    const inScope = await this.isRowInScope(tenantContext, viewerEmail, approval);
+    if (!inScope) throw new NotFoundException("aprovação não encontrada");
     const items = await withTenant(this.db, tenantContext, (trx) => this.selectItems(trx, id).execute());
     return { ...approval, items };
   }
@@ -180,63 +223,106 @@ export class ApprovalsService {
   }
 
   /**
-   * Decisão real por item (doc 10 §3, "aprovação parcial real... agora com efeito real no
-   * dado"): cada item decidido aplica efeito IMEDIATO em `proposals`/`proposal_items` (via
-   * `ProposalsService`, nunca escrita direta) — não espera os demais itens da mesma aprovação
-   * serem decididos. Quando o último item pendente é resolvido (aprovado OU capado por
-   * rejeição, os dois deixam o item em conformidade com o limite), finaliza chamando
-   * `submitForSending` de novo — por essa altura nenhum item real segue acima do limite sem
-   * decisão, então a transição para 'enviada' se aplica sozinha, sem caso especial.
+   * Decisão real por item — bifurca por categoria (doc 10 §6, Fase 10):
+   * - 'comerciais' (Fase 9, comportamento INALTERADO): efeito imediato em
+   *   `proposals`/`proposal_items` via `ProposalsService`, nunca escrita direta; ao decidir o
+   *   último item pendente, finaliza chamando `submitForSending` de novo.
+   * - 'ia' (Fase 10, novo): este serviço só atualiza `approval_items`/`approvals` (as próprias
+   *   tabelas) e emite `ai.approval.decided` — o efeito real (criar tarefa, etc.) mora no
+   *   listener de `ai-agents` (ver nota de arquitetura no topo do arquivo). `emitAsync`
+   *   aguarda o listener terminar antes de responder — decisão continua síncrona do ponto de
+   *   vista do usuário.
    */
   async decideItem(tenantContext: TenantContext, viewerEmail: string, approvalId: string, itemId: string, dto: DecideApprovalItemDto) {
     const approval = await this.findById(tenantContext, viewerEmail, approvalId);
     const item = approval.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item de aprovação não encontrado");
     if (item.status !== "pendente") throw new BadRequestException("item já decidido");
-    if (!approval.relatedProposalId || !item.proposalItemId) throw new BadRequestException("aprovação sem proposta associada");
 
-    if (dto.decision === "aprovado") {
-      await this.proposals.markItemDiscountApproved(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId);
-    } else {
-      const orgThreshold = await withTenant(this.db, tenantContext, async (trx) => {
-        const org = await trx
-          .selectFrom("organizations")
-          .select("discount_approval_threshold_percent as threshold")
-          .where("id", "=", tenantContext.organizationId)
-          .executeTakeFirstOrThrow();
-        return Number(org.threshold);
+    if (approval.category === "comerciais") {
+      if (!approval.relatedProposalId || !item.proposalItemId) throw new BadRequestException("aprovação sem proposta associada");
+
+      if (dto.decision === "aprovado") {
+        await this.proposals.markItemDiscountApproved(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId);
+      } else {
+        const orgThreshold = await withTenant(this.db, tenantContext, async (trx) => {
+          const org = await trx
+            .selectFrom("organizations")
+            .select("discount_approval_threshold_percent as threshold")
+            .where("id", "=", tenantContext.organizationId)
+            .executeTakeFirstOrThrow();
+          return Number(org.threshold);
+        });
+        await this.proposals.capItemDiscount(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId, orgThreshold);
+      }
+
+      // Achado da revisão de segurança pós-implementação da Fase 9: `stillPending` NÃO pode
+      // usar o `approval.items` buscado no início da chamada — sob 2 decisões concorrentes de
+      // itens diferentes da mesma aprovação, cada chamada veria o item irmão ainda 'pendente'
+      // (a outra transação ainda não commitou) e nenhuma das duas finalizaria o envio,
+      // deixando a proposta presa em 'aguardando_aprovacao' para sempre. `siblingStatuses` é
+      // lido de novo, DEPOIS do UPDATE deste item, dentro da mesma transação que já o commitou.
+      const siblingStatuses = await withTenant(this.db, tenantContext, async (trx) => {
+        const actor = await this.resolveActor(trx, viewerEmail);
+        await trx
+          .updateTable("approval_items")
+          .set({ status: dto.decision, decided_by_user_id: actor.userId, decided_at: new Date().toISOString() })
+          .where("id", "=", itemId)
+          .execute();
+
+        const rows = await trx.selectFrom("approval_items").select("status").where("approval_id", "=", approvalId).execute();
+        await trx
+          .updateTable("approvals")
+          .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
+          .where("id", "=", approvalId)
+          .execute();
+        return rows.map((row) => row.status);
       });
-      await this.proposals.capItemDiscount(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId, orgThreshold);
+
+      const stillPending = siblingStatuses.some((status) => status === "pendente");
+      if (!stillPending) {
+        await this.proposals.submitForSending(tenantContext, viewerEmail, approval.relatedProposalId);
+      }
+
+      return this.findById(tenantContext, viewerEmail, approvalId);
     }
 
-    // Achado da revisão de segurança pós-implementação desta fase: `stillPending` NÃO pode
-    // usar o `approval.items` buscado no início da chamada — sob 2 decisões concorrentes de
-    // itens diferentes da mesma aprovação, cada chamada veria o item irmão ainda 'pendente'
-    // (a outra transação ainda não commitou) e nenhuma das duas finalizaria o envio,
-    // deixando a proposta presa em 'aguardando_aprovacao' para sempre. `siblingStatuses` é
-    // lido de novo, DEPOIS do UPDATE deste item, dentro da mesma transação que já o commitou.
-    const siblingStatuses = await withTenant(this.db, tenantContext, async (trx) => {
-      const actor = await this.resolveActor(trx, viewerEmail);
-      await trx
-        .updateTable("approval_items")
-        .set({ status: dto.decision, decided_by_user_id: actor.userId, decided_at: new Date().toISOString() })
-        .where("id", "=", itemId)
-        .execute();
+    if (approval.category === "ia") {
+      if (!approval.relatedLeadId && !approval.relatedOpportunityId) throw new BadRequestException("aprovação sem entidade associada");
 
-      const rows = await trx.selectFrom("approval_items").select("status").where("approval_id", "=", approvalId).execute();
-      await trx
-        .updateTable("approvals")
-        .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
-        .where("id", "=", approvalId)
-        .execute();
-      return rows.map((row) => row.status);
-    });
+      await withTenant(this.db, tenantContext, async (trx) => {
+        const actor = await this.resolveActor(trx, viewerEmail);
+        await trx
+          .updateTable("approval_items")
+          .set({ status: dto.decision, decided_by_user_id: actor.userId, decided_at: new Date().toISOString() })
+          .where("id", "=", itemId)
+          .execute();
+        const rows = await trx.selectFrom("approval_items").select("status").where("approval_id", "=", approvalId).execute();
+        await trx
+          .updateTable("approvals")
+          .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
+          .where("id", "=", approvalId)
+          .execute();
+      });
 
-    const stillPending = siblingStatuses.some((status) => status === "pendente");
-    if (!stillPending) {
-      await this.proposals.submitForSending(tenantContext, viewerEmail, approval.relatedProposalId);
+      // Aguardado (emitAsync) — decisão continua síncrona para quem chamou este método
+      // (mesma garantia "decisão de aprovação é sempre síncrona" da Fase 9), mas a EXECUÇÃO
+      // do efeito real (ex. criar tarefa) mora no listener de `ai-agents`, não aqui — ver
+      // nota de arquitetura no topo do arquivo.
+      await this.events.emitAsync("ai.approval.decided", {
+        tenantContext,
+        viewerEmail,
+        approvalId,
+        itemId,
+        decision: dto.decision,
+        payload: item.payload as Record<string, unknown> | null,
+        relatedLeadId: approval.relatedLeadId,
+        relatedOpportunityId: approval.relatedOpportunityId,
+      });
+
+      return this.findById(tenantContext, viewerEmail, approvalId);
     }
 
-    return this.findById(tenantContext, viewerEmail, approvalId);
+    throw new BadRequestException(`decisão real ainda não implementada para a categoria '${approval.category}'`);
   }
 }

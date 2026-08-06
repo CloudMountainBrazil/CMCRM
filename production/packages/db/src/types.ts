@@ -14,6 +14,15 @@ export interface OrganizationsTable {
   whatsapp_business_account_id: string | null;
   /** Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento — acima disto, `ProposalsService.submitForSending` bloqueia o envio direto e exige aprovação real (módulo `approvals`). Editável só por `OrgAdminGuard` (`PATCH /organizations/me/approval-settings`). */
   discount_approval_threshold_percent: ColumnType<string, string | number | undefined, string | number>;
+  /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
+  ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  ai_monthly_budget_usd: ColumnType<string, string | number | undefined, string | number>;
+  ai_current_month_usage_usd: ColumnType<string, string | number | undefined, string | number>;
+  ai_current_month_key: ColumnType<string, string | undefined, string>;
+  /** BYO (doc 01 §5.3, ADR 0005 §4 item 7) — cifrado com a mesma chave AES-256-GCM de `integrations` (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). */
+  ai_byo_provider: string | null;
+  ai_byo_api_key_ciphertext: string | null;
+  ai_byo_configured_at: ColumnType<Date, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -203,6 +212,8 @@ export interface LeadsTable {
   converted_company_id: string | null;
   converted_opportunity_id: string | null;
   ambiguous_matches: ColumnType<unknown, string | undefined, string>;
+  /** Fase 10 (doc 10 §3): flag neutra própria de `leads` (doc 10 prompt desta fase) — setada/limpa por `LeadsService`, nunca escrita direta por `ai-agents`. */
+  ai_suggestion_pending: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -505,6 +516,8 @@ export interface ApprovalsTable {
   requested_by_user_id: string | null;
   related_opportunity_id: string | null;
   related_proposal_id: string | null;
+  /** Fase 10 (doc 10 §3): novo alvo real para a categoria 'ia' — sugestão de agente sobre um LEAD. */
+  related_lead_id: string | null;
   evidence: string | null;
   /** 'pendente' | 'aprovada' | 'rejeitada' | 'parcial'. */
   status: ColumnType<string, string | undefined, string>;
@@ -523,6 +536,78 @@ export interface ApprovalItemsTable {
   status: ColumnType<string, string | undefined, string>;
   decided_by_user_id: string | null;
   decided_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** Fase 10 (doc 10 §3): ação real proposta pelo agente para a categoria 'ia' (ex. `{"actionType":"create_task",...}`) — null para itens de `'comerciais'`. */
+  payload: ColumnType<unknown, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-agents` (doc 10 §3 Fase 10) — override real por organização do catálogo estático dos 7 agentes (doc 01 §10.2). Ausência de linha = baseline do doc 01 §11.2. */
+export interface AiAgentSettingsTable {
+  id: Generated<string>;
+  organization_id: string;
+  agent_key: string;
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  autonomy_level: string | null;
+  updated_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-runs` (doc 10 §3 Fase 10) — trace real de cada execução de agente (doc 01 §10.6). */
+export interface AiRunsTable {
+  id: Generated<string>;
+  organization_id: string;
+  agent_key: string;
+  trigger_type: ColumnType<string, string | undefined, string>;
+  mode: ColumnType<string, string | undefined, string>;
+  target_type: string | null;
+  target_id: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  input_snapshot: ColumnType<unknown, string | undefined | null, string | null>;
+  output: ColumnType<unknown, string | undefined | null, string | null>;
+  evidence: string | null;
+  confidence: string | null;
+  tokens_input: number | null;
+  tokens_output: number | null;
+  cost_usd: string | null;
+  related_approval_id: string | null;
+  error_message: string | null;
+  created_by_user_id: string | null;
+  started_at: ColumnType<Date, string | undefined, never>;
+  finished_at: ColumnType<Date, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-knowledge` (doc 10 §3 Fase 10) — base de conhecimento corporativo curado (doc 01 §10.4). */
+export interface AiKnowledgeEntriesTable {
+  id: Generated<string>;
+  organization_id: string;
+  title: string;
+  content: string;
+  tags: ColumnType<string[], string[] | undefined, string[]>;
+  source: string | null;
+  created_by_user_id: string | null;
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-memory` (doc 10 §3 Fase 10) — memória versionada com fonte/evidência/validade (doc 01 §8.7). */
+export interface AiMemoryEntriesTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'corporativa' | 'empresa' | 'oportunidade' | 'lead' | 'pessoal' (doc 01 §8.7 + extensão desta fase, ver migration 0012). */
+  scope_type: string;
+  scope_id: string | null;
+  content: string;
+  source: string;
+  evidence: string | null;
+  confidence: string | null;
+  valid_until: ColumnType<Date, string | undefined | null, string | null>;
+  version: ColumnType<number, number | undefined, number>;
+  superseded_by: string | null;
+  archived_at: ColumnType<Date, string | undefined | null, string | null>;
+  created_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -554,4 +639,8 @@ export interface Database {
   proposal_items: ProposalItemsTable;
   approvals: ApprovalsTable;
   approval_items: ApprovalItemsTable;
+  ai_agent_settings: AiAgentSettingsTable;
+  ai_runs: AiRunsTable;
+  ai_knowledge_entries: AiKnowledgeEntriesTable;
+  ai_memory_entries: AiMemoryEntriesTable;
 }

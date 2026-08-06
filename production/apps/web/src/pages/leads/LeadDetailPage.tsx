@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
+import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
+import { ApiError } from "../../api/client.js";
 import { getLead, type ConvertLeadResult, type LeadDto, type LeadStatus } from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
 
@@ -36,6 +38,9 @@ export function LeadDetailPage() {
   const [lead, setLead] = useState<LeadDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
+  const [aiRunning, setAiRunning] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!leadId) return;
@@ -64,6 +69,35 @@ export function LeadDetailPage() {
     setLead(result);
     if (result.convertedOpportunityId) {
       void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId: result.convertedOpportunityId } });
+    }
+  }
+
+  /**
+   * Fase 10 (doc 10 §3, critério central da fase): dispara o agente real "Qualidade do CRM"
+   * contra ESTE lead real (`mode: 'real'`) — se ele propuser uma ação, ela vai para a fila
+   * real de Aprovações (categoria "IA"), nunca aplicada direto por este botão. Polling real
+   * em `GET /ai-runs/:id` até a execução (chamada de IA real) terminar.
+   */
+  async function handleAnalyzeWithAi() {
+    if (!leadId) return;
+    setAiRunning(true);
+    setAiError(null);
+    setAiRun(null);
+    try {
+      const { runId } = await runAgent("qualidade-crm", { targetType: "lead", targetId: leadId, mode: "real" });
+      let current = await getAiRun(runId);
+      setAiRun(current);
+      while (current.status === "em_execucao") {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        current = await getAiRun(runId);
+        setAiRun(current);
+      }
+      const refreshed = await getLead(leadId);
+      setLead(refreshed);
+    } catch (err) {
+      setAiError(err instanceof ApiError ? err.message : "Não foi possível analisar este lead com IA.");
+    } finally {
+      setAiRunning(false);
     }
   }
 
@@ -110,10 +144,30 @@ export function LeadDetailPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {lead.aiSuggestionPending ? (
+            <button type="button" className="hover:opacity-80" onClick={() => navigate({ to: "/app/approvals" })} title="Ver na fila de Aprovações">
+              <Badge variant="warning">Sugestão de IA pendente</Badge>
+            </button>
+          ) : null}
           <Badge variant={STATUS_VARIANT[lead.status]}>{STATUS_LABEL[lead.status]}</Badge>
+          <Button id="analyze-with-ai-button" variant="secondary" disabled={aiRunning} onClick={() => void handleAnalyzeWithAi()}>
+            {aiRunning ? "Analisando…" : "Analisar com IA"}
+          </Button>
           {!isConverted ? <ConvertLeadDialog lead={lead} onConverted={handleConverted} /> : null}
         </div>
       </div>
+
+      {aiError ? <p className="font-sans text-[12px] text-danger">{aiError}</p> : null}
+      {aiRun && aiRun.status !== "em_execucao" ? (
+        <div id="ai-analysis-result" className="flex flex-col gap-1.5 rounded-ds border border-accent bg-mist px-3.5 py-3">
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Análise real de IA (Qualidade do CRM)</h4>
+          {aiRun.output?.summary ? <p className="font-sans text-xs text-text">{String(aiRun.output.summary)}</p> : null}
+          {aiRun.status === "aguardando_aprovacao" ? (
+            <p className="font-sans text-[11px] text-warning">Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor Comercial/Administrador.</p>
+          ) : null}
+          {aiRun.status === "sem_provedor" ? <p className="font-sans text-[11px] text-text-muted">Nenhum provedor de IA configurado para esta organização.</p> : null}
+        </div>
+      ) : null}
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
         <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Mensagem original</h4>

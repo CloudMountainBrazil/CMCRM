@@ -20,6 +20,7 @@ import {
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
+import { resolveActorId, runAgentToolLoop, type RunAiAgentInput } from "./ai/agent-runtime.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -667,4 +668,237 @@ export async function ingestMicrosoftNotificationActivity(input: IngestMicrosoft
       return { messagesIngested: 0, error: err instanceof Error ? err.message : "Falha ao sincronizar Microsoft Graph." };
     }
   });
+}
+
+// =============================================================================================
+// Fase 10 (doc 10 §3): `ai-agents` — execução real de agente. A chamada ao provider de IA
+// (`runAgentToolLoop`, `./ai/agent-runtime.ts`) roda INTEIRAMENTE dentro desta Activity (ADR
+// 0005 §4 item 6: "chamada a provider de IA só dentro de Activity do Temporal, nunca na
+// função de workflow"). Owner de `ai_runs`/`approvals`/`approval_items`/`leads.
+// ai_suggestion_pending`/`organizations.ai_current_month_usage_usd` PARA ESTE FLUXO — INSERT/
+// UPDATE direto via Kysely (mesmo padrão de `persistDocumentResultActivity`/
+// `persistMeetingResultActivity`, Fase 6), nunca via NestJS service de `apps/api` (processo
+// separado, sem DI). Ver nota de arquitetura completa em `ai/agent-runtime.ts` e em
+// `apps/api/src/modules/approvals/approvals.service.ts`.
+// =============================================================================================
+
+export interface RunAiAgentActivityInput {
+  runId: string;
+  organizationId: string;
+  agentKey: string;
+  targetType: string | null;
+  targetId: string | null;
+  mode: "real" | "dry_run";
+  requestedByUserEmail: string;
+}
+
+export interface RunAiAgentActivityResult {
+  status: string;
+}
+
+interface FinishRunPatch {
+  status: string;
+  output?: unknown;
+  evidence?: string | null;
+  confidence?: number | null;
+  tokensInput?: number;
+  tokensOutput?: number;
+  costUsd?: number;
+  relatedApprovalId?: string;
+  errorMessage?: string;
+}
+
+async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: string, patch: FinishRunPatch): Promise<void> {
+  await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .updateTable("ai_runs")
+      .set({
+        status: patch.status,
+        ...(patch.output !== undefined ? { output: JSON.stringify(patch.output) } : {}),
+        ...(patch.evidence !== undefined ? { evidence: patch.evidence } : {}),
+        ...(patch.confidence !== undefined ? { confidence: patch.confidence === null ? null : String(patch.confidence) } : {}),
+        ...(patch.tokensInput !== undefined ? { tokens_input: patch.tokensInput } : {}),
+        ...(patch.tokensOutput !== undefined ? { tokens_output: patch.tokensOutput } : {}),
+        ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
+        ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
+        ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
+        finished_at: new Date().toISOString(),
+      })
+      .where("id", "=", runId)
+      .execute(),
+  );
+}
+
+/**
+ * Controles reais ANTES de qualquer chamada de modelo (doc 06 §11.6, ADR 0005 §3.7): (1) IA
+ * desativada pela organização (doc 00 §5 regra 9 — produto funciona sem IA) — `ai_enabled`;
+ * (2) orçamento mensal (`ai_monthly_budget_usd`/`ai_current_month_usage_usd`, reset real por
+ * `ai_current_month_key`); (3) nenhuma credencial resolvida (nem BYO nem chave de
+ * plataforma). Só depois disso o loop real de tool-calling roda (`runAgentToolLoop`).
+ */
+export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promise<RunAiAgentActivityResult> {
+  const db = getDb();
+  const organizationId = input.organizationId;
+
+  // Guarda de idempotência real (doc 10 §6, achado registrado nesta fase): `proxyActivities`
+  // (workflows.ts) tem retry real (até 2 tentativas) — sem esta checagem, um retry depois de
+  // uma execução JÁ terminada (chamada de IA real já cobrada, aprovação já criada) refaria a
+  // chamada e poderia duplicar a aprovação. Curto-circuita se `ai_runs.status` já não é mais
+  // 'em_execucao'.
+  const existingRun = await withTenant(db, { organizationId }, (trx) => trx.selectFrom("ai_runs").select(["status"]).where("id", "=", input.runId).executeTakeFirst());
+  if (existingRun && existingRun.status !== "em_execucao") {
+    return { status: existingRun.status };
+  }
+
+  const org = await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .selectFrom("organizations")
+      .select([
+        "ai_enabled as aiEnabled",
+        "ai_monthly_budget_usd as monthlyBudgetUsd",
+        "ai_current_month_usage_usd as currentMonthUsageUsd",
+        "ai_current_month_key as currentMonthKey",
+        "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
+      ])
+      .where("id", "=", organizationId)
+      .executeTakeFirstOrThrow(),
+  );
+
+  if (!org.aiEnabled) {
+    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "IA desativada pela organização (organizations.ai_enabled=false)" } });
+    return { status: "sem_provedor" };
+  }
+
+  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  let currentUsage = Number(org.currentMonthUsageUsd);
+  if (org.currentMonthKey !== currentMonthKey) {
+    currentUsage = 0;
+    await withTenant(db, { organizationId }, (trx) =>
+      trx.updateTable("organizations").set({ ai_current_month_usage_usd: "0", ai_current_month_key: currentMonthKey }).where("id", "=", organizationId).execute(),
+    );
+  }
+
+  const budget = Number(org.monthlyBudgetUsd);
+  if (currentUsage >= budget) {
+    await finishAiRun(db, organizationId, input.runId, { status: "orcamento_excedido", output: { reason: `orçamento mensal de IA (US$ ${budget.toFixed(2)}) já atingido este mês` } });
+    return { status: "orcamento_excedido" };
+  }
+
+  const apiKey = org.byoApiKeyCiphertext ? decryptSecret(org.byoApiKeyCiphertext) : process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem BYO nem OPENAI_API_KEY de plataforma)" } });
+    return { status: "sem_provedor" };
+  }
+
+  const actorId = await resolveActorId(db, organizationId, input.requestedByUserEmail);
+  const runtimeInput: RunAiAgentInput = {
+    runId: input.runId,
+    organizationId,
+    agentKey: input.agentKey,
+    targetType: input.targetType,
+    targetId: input.targetId,
+    mode: input.mode,
+    requestedByUserEmail: input.requestedByUserEmail,
+  };
+  const outcome = await runAgentToolLoop(apiKey, runtimeInput, actorId, db);
+
+  // Uso mensal real atualizado mesmo em dry_run/no_action — tokens reais foram gastos com o provider.
+  if (outcome.costUsd > 0) {
+    await withTenant(db, { organizationId }, (trx) =>
+      trx
+        .updateTable("organizations")
+        .set({ ai_current_month_usage_usd: sql`ai_current_month_usage_usd + ${outcome.costUsd}` })
+        .where("id", "=", organizationId)
+        .execute(),
+    );
+  }
+
+  const commonPatch = {
+    evidence: outcome.evidence,
+    confidence: outcome.confidence,
+    tokensInput: outcome.tokensInput,
+    tokensOutput: outcome.tokensOutput,
+    costUsd: outcome.costUsd,
+  };
+
+  if (outcome.status === "falha") {
+    await finishAiRun(db, organizationId, input.runId, { status: "falha", output: outcome.output, errorMessage: outcome.errorMessage, ...commonPatch });
+    return { status: "falha" };
+  }
+
+  if (outcome.status === "concluido" || input.mode === "dry_run") {
+    // dry_run nunca cria aprovação/efeito real (doc 10 §3: "trace/dry-run real") mesmo que o modelo tenha proposto uma ação.
+    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outcome.output, ...commonPatch });
+    return { status: "concluido" };
+  }
+
+  // outcome.status === "proposto" && mode === "real" — cria a fila real (categoria 'ia', doc 10 §3).
+  const actionArgs = (outcome.output as { actionArgs?: Record<string, unknown> }).actionArgs;
+  const summary = String((outcome.output as { summary?: unknown }).summary ?? "Sugestão de IA");
+  const actionType = (outcome.output as { actionType?: string }).actionType;
+  const actionTitle = actionArgs?.title ? String(actionArgs.title) : "";
+  const itemLabel = `${summary}${actionTitle ? ` — ${actionTitle}` : ""}`.slice(0, 500);
+
+  try {
+    const approvalId = await withTenant(db, { organizationId }, async (trx) => {
+      const insertedApproval = await trx
+        .insertInto("approvals")
+        .values({
+          organization_id: organizationId,
+          category: "ia",
+          subject: summary.slice(0, 500),
+          requested_by_user_id: null,
+          related_opportunity_id: input.targetType === "opportunity" ? input.targetId : null,
+          related_lead_id: input.targetType === "lead" ? input.targetId : null,
+          evidence: outcome.evidence,
+          status: "pendente",
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+
+      await trx
+        .insertInto("approval_items")
+        .values({
+          organization_id: organizationId,
+          approval_id: insertedApproval.id,
+          proposal_item_id: null,
+          label: itemLabel || "Sugestão de agente de IA",
+          status: "pendente",
+          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs }),
+        })
+        .execute();
+
+      if (input.targetType === "lead" && input.targetId) {
+        await trx.updateTable("leads").set({ ai_suggestion_pending: true }).where("id", "=", input.targetId).execute();
+      }
+
+      return insertedApproval.id;
+    });
+
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "aguardando_aprovacao",
+      output: outcome.output,
+      relatedApprovalId: approvalId,
+      ...commonPatch,
+    });
+
+    return { status: "aguardando_aprovacao" };
+  } catch (error) {
+    // Achado da autorrevisão de segurança desta fase: `approvals_org_lead_pending_ia_unique_idx`
+    // (migration 0012) barra uma 2ª sugestão 'ia' pendente para o MESMO lead (ex. 2 cliques
+    // rápidos em "Analisar com IA") — 23505 real, convertido aqui em 400 real, nunca 500
+    // genérico (mesmo padrão de `ProductsService.isUniqueCodeViolation`/`ApprovalsService.
+    // isUniqueViolation`).
+    const isUniqueViolation = typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+    if (isUniqueViolation) {
+      await finishAiRun(db, organizationId, input.runId, {
+        status: "falha",
+        output: outcome.output,
+        errorMessage: "já existe uma sugestão de IA pendente para este lead",
+        ...commonPatch,
+      });
+      return { status: "falha" };
+    }
+    throw error;
+  }
 }

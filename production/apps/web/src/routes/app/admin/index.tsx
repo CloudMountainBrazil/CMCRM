@@ -1,7 +1,15 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminAiAgentCommunicationTestPage } from "../../../pages/admin/AdminAiAgentCommunicationTestPage.js";
+import { AdminAiAutonomyPage } from "../../../pages/admin/AdminAiAutonomyPage.js";
+import { AdminAiCredentialsPage } from "../../../pages/admin/AdminAiCredentialsPage.js";
+import { AdminAiKnowledgePage } from "../../../pages/admin/AdminAiKnowledgePage.js";
+import { AdminAiRunsPage } from "../../../pages/admin/AdminAiRunsPage.js";
+import { AdminAiSkillsPage } from "../../../pages/admin/AdminAiSkillsPage.js";
+import { AdminAuditPage } from "../../../pages/admin/AdminAuditPage.js";
 import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
+import { AdminPrivacyPage } from "../../../pages/admin/AdminPrivacyPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
 import { appRoute } from "../shell.js";
 
@@ -36,4 +44,56 @@ export const adminCommercialRulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/commercial-rules",
   component: AdminCommercialRulesPage,
+});
+
+// =============================================================================================
+// Fase 10 (doc 10 §3) — as 8 rotas antes `StubPage` (doc 09 §2), agora com conteúdo real.
+// =============================================================================================
+
+export const adminAiSkillsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/skills",
+  component: AdminAiSkillsPage,
+});
+
+export const adminAiKnowledgeRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/knowledge",
+  component: AdminAiKnowledgePage,
+});
+
+export const adminAiAutonomyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/autonomy",
+  component: AdminAiAutonomyPage,
+});
+
+export const adminAiCredentialsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/credentials",
+  component: AdminAiCredentialsPage,
+});
+
+export const adminAiRunsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/runs",
+  component: AdminAiRunsPage,
+});
+
+export const adminPrivacyRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/privacy",
+  component: AdminPrivacyPage,
+});
+
+export const adminAuditRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/audit",
+  component: AdminAuditPage,
+});
+
+export const adminAiAgentCommunicationTestRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/agents/communication/test",
+  component: AdminAiAgentCommunicationTestPage,
 });

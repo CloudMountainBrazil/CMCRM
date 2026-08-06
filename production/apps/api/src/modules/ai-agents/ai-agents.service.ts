@@ -1,0 +1,232 @@
+import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { decryptSecret, encryptSecret } from "../integrations/shared/token-crypto.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { LeadsService } from "../leads/leads.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { AGENT_CATALOG, getAgentDefinition } from "./agent-catalog.js";
+import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
+import { AiRunsService } from "../ai-runs/ai-runs.service.js";
+import type { RunAgentDto } from "./dto/run-agent.dto.js";
+import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
+import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
+
+function maskKey(plaintext: string): string {
+  if (plaintext.length <= 8) return "••••";
+  return `${plaintext.slice(0, 4)}…${plaintext.slice(-4)}`;
+}
+
+/**
+ * Dona da configuração real de IA por organização (`organizations.ai_*`) e do catálogo de
+ * agentes (`ai_agent_settings`) — orquestra o DISPARO real de uma execução (cria o `ai_runs`
+ * e inicia o workflow Temporal, doc 10 §6: "chamada a provider de IA só dentro de Activity",
+ * nunca aqui). Nunca chama a OpenAI diretamente (isso mora só na Activity, `infra/temporal`).
+ */
+@Injectable()
+export class AiAgentsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
+    @Inject(AiAgentsTemporalClientService) private readonly temporalClient: AiAgentsTemporalClientService,
+  ) {}
+
+  private async resolveActor(tenantContext: TenantContext, email: string): Promise<{ userId: string }> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+      if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+      return { userId: user.id };
+    });
+  }
+
+  async getOrgSettings(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const org = await trx
+        .selectFrom("organizations")
+        .select([
+          "ai_enabled as aiEnabled",
+          "ai_monthly_budget_usd as monthlyBudgetUsd",
+          "ai_current_month_usage_usd as currentMonthUsageUsd",
+          "ai_current_month_key as currentMonthKey",
+          "ai_byo_provider as byoProvider",
+          "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
+          "ai_byo_configured_at as byoConfiguredAt",
+        ])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+
+      let byoKeyMasked: string | null = null;
+      if (org.byoApiKeyCiphertext) {
+        try {
+          byoKeyMasked = maskKey(decryptSecret(org.byoApiKeyCiphertext));
+        } catch {
+          byoKeyMasked = "••••(erro ao decifrar)";
+        }
+      }
+
+      const platformKeyConfigured = Boolean(process.env.OPENAI_API_KEY);
+
+      return {
+        aiEnabled: org.aiEnabled,
+        monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
+        currentMonthUsageUsd: Number(org.currentMonthUsageUsd),
+        currentMonthKey: org.currentMonthKey,
+        byoProvider: org.byoProvider,
+        byoConfigured: Boolean(org.byoApiKeyCiphertext),
+        byoKeyMasked,
+        byoConfiguredAt: org.byoConfiguredAt,
+        platformKeyConfigured,
+        activeSource: org.byoApiKeyCiphertext ? "byo" : platformKeyConfigured ? "plataforma" : "nenhuma",
+      };
+    });
+  }
+
+  /** `OrgAdminGuard` no controller — mesmo padrão de `commercial-rules` (Fase 9). */
+  async updateOrgSettings(tenantContext: TenantContext, dto: UpdateOrgAiSettingsDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const patch: Record<string, unknown> = {};
+      if (dto.aiEnabled !== undefined) patch.ai_enabled = dto.aiEnabled;
+      if (dto.monthlyBudgetUsd !== undefined) patch.ai_monthly_budget_usd = dto.monthlyBudgetUsd;
+      if (dto.clearByoKey) {
+        patch.ai_byo_provider = null;
+        patch.ai_byo_api_key_ciphertext = null;
+        patch.ai_byo_configured_at = null;
+      } else if (dto.byoApiKey) {
+        patch.ai_byo_provider = dto.byoProvider ?? "openai";
+        patch.ai_byo_api_key_ciphertext = encryptSecret(dto.byoApiKey);
+        patch.ai_byo_configured_at = new Date().toISOString();
+      }
+      if (Object.keys(patch).length > 0) {
+        await trx.updateTable("organizations").set(patch).where("id", "=", tenantContext.organizationId).execute();
+      }
+      return true;
+    }).then(() => this.getOrgSettings(tenantContext));
+  }
+
+  async listAgents(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const overrides = await trx
+        .selectFrom("ai_agent_settings")
+        .select(["agent_key as agentKey", "enabled", "autonomy_level as autonomyLevel"])
+        .execute();
+      const overrideByKey = new Map(overrides.map((row) => [row.agentKey, row]));
+
+      return AGENT_CATALOG.map((agent) => {
+        const override = overrideByKey.get(agent.key);
+        return {
+          ...agent,
+          enabled: override?.enabled ?? true,
+          autonomyLevel: override?.autonomyLevel ?? agent.baselineAutonomy,
+          hasOverride: Boolean(override),
+        };
+      });
+    });
+  }
+
+  /** `OrgAdminGuard` no controller. */
+  async updateAgentSettings(tenantContext: TenantContext, viewerEmail: string, agentKey: string, dto: UpdateAgentSettingsDto) {
+    if (!getAgentDefinition(agentKey)) throw new NotFoundException("agente desconhecido");
+    const actor = await this.resolveActor(tenantContext, viewerEmail);
+
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx.selectFrom("ai_agent_settings").select(["id"]).where("agent_key", "=", agentKey).executeTakeFirst();
+      if (existing) {
+        await trx
+          .updateTable("ai_agent_settings")
+          .set({
+            ...(dto.enabled !== undefined ? { enabled: dto.enabled } : {}),
+            ...(dto.autonomyLevel !== undefined ? { autonomy_level: dto.autonomyLevel } : {}),
+            updated_by_user_id: actor.userId,
+          })
+          .where("id", "=", existing.id)
+          .execute();
+      } else {
+        await trx
+          .insertInto("ai_agent_settings")
+          .values({
+            organization_id: tenantContext.organizationId,
+            agent_key: agentKey,
+            enabled: dto.enabled ?? true,
+            autonomy_level: dto.autonomyLevel ?? null,
+            updated_by_user_id: actor.userId,
+          })
+          .execute();
+      }
+    });
+
+    return this.listAgents(tenantContext);
+  }
+
+  /**
+   * Disparo real de uma execução (doc 10 §3: "trace/dry-run real na tela de administração de
+   * IA" + critério central "um agente real sugere uma ação sobre um lead real"). Valida
+   * alvo real via o SERVIÇO do módulo dono (nunca SELECT direto) — 404 se não existir/fora do
+   * escopo do viewer, ANTES de gastar uma chamada real de IA. Cria o `ai_runs` aqui (para
+   * poder devolver `runId` já no HTTP síncrono) e só então inicia a Activity real via Temporal
+   * — a chamada à OpenAI em si roda inteiramente na Activity (ADR 0005 §4 item 6), nunca aqui.
+   */
+  async run(tenantContext: TenantContext, viewerEmail: string, agentKey: string, dto: RunAgentDto) {
+    const definition = getAgentDefinition(agentKey);
+    if (!definition) throw new NotFoundException("agente desconhecido");
+
+    const agents = await this.listAgents(tenantContext);
+    const agentSettings = agents.find((a) => a.key === agentKey)!;
+    if (!agentSettings.enabled) throw new BadRequestException("este agente está desabilitado para a organização");
+
+    if (dto.targetType && dto.targetId) {
+      await this.assertTargetInScope(tenantContext, viewerEmail, dto.targetType, dto.targetId);
+    }
+
+    const actor = await this.resolveActor(tenantContext, viewerEmail);
+    const mode = dto.mode ?? "real";
+
+    const run = await this.aiRuns.create(tenantContext, {
+      agentKey,
+      triggerType: mode === "dry_run" ? "teste-admin" : "manual",
+      mode,
+      targetType: dto.targetType ?? null,
+      targetId: dto.targetId ?? null,
+      inputSnapshot: { targetType: dto.targetType ?? null, targetId: dto.targetId ?? null },
+      createdByUserId: actor.userId,
+    });
+
+    try {
+      await this.temporalClient.startRun({
+        runId: run.id,
+        organizationId: tenantContext.organizationId,
+        agentKey,
+        targetType: dto.targetType ?? null,
+        targetId: dto.targetId ?? null,
+        mode,
+        requestedByUserEmail: viewerEmail,
+      });
+    } catch (err) {
+      await this.aiRuns.complete(tenantContext, run.id, {
+        status: "falha",
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+      throw new HttpException(
+        `não foi possível iniciar a execução do agente (Temporal indisponível): ${err instanceof Error ? err.message : String(err)}`,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
+    return { runId: run.id };
+  }
+
+  private async assertTargetInScope(tenantContext: TenantContext, viewerEmail: string, targetType: string, targetId: string): Promise<void> {
+    try {
+      if (targetType === "lead") await this.leads.findById(tenantContext, viewerEmail, targetId);
+      else if (targetType === "opportunity") await this.opportunities.findById(tenantContext, viewerEmail, targetId);
+      else if (targetType === "company") await this.companies.findById(tenantContext, targetId);
+      else throw new BadRequestException("targetType inválido");
+    } catch (err) {
+      if (err instanceof NotFoundException) throw err;
+      throw new BadRequestException("alvo inválido");
+    }
+  }
+}
