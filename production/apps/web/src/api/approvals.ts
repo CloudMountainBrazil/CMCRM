@@ -6,6 +6,28 @@ export type ApprovalStatus = "pendente" | "aprovada" | "rejeitada" | "parcial";
 export type ApprovalItemStatus = "pendente" | "aprovado" | "rejeitado";
 export type ApprovalItemDecision = "aprovado" | "rejeitado";
 
+/**
+ * `actionArgs` real de uma sugestão de agente de IA (categoria "ia", Fase 10) — só
+ * `create_task` tem executor real nesta fase (ver `ai-approval-decision.listener.ts`).
+ */
+export interface AiSuggestionActionArgs {
+  title?: string;
+  description?: string;
+  dueInDays?: number;
+}
+
+/**
+ * Achado da revisão de segurança da Fase 10 (Médio #1): payload completo da sugestão de IA
+ * (`agentKey`/`actionType`/`actionArgs`) — precisa chegar até a UI para o aprovador ver o
+ * texto real que a ação vai gravar, não só o `label` resumido/truncado.
+ */
+export interface ApprovalItemAiPayload {
+  agentKey?: string;
+  aiRunId?: string;
+  actionType?: string;
+  actionArgs?: AiSuggestionActionArgs;
+}
+
 export interface ApprovalItemDto {
   id: string;
   proposalItemId: string | null;
@@ -13,6 +35,7 @@ export interface ApprovalItemDto {
   status: ApprovalItemStatus;
   decidedByUserId: string | null;
   decidedAt: string | null;
+  payload: ApprovalItemAiPayload | null;
 }
 
 export interface ApprovalDto {

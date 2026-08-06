@@ -136,8 +136,28 @@ export function ApprovalsPage() {
 
             <div className="flex flex-col gap-2">
               {approval.items.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-2 rounded-ds border border-border px-3 py-2">
-                  <span className="font-sans text-xs text-text">{item.label}</span>
+                <div key={item.id} className="flex flex-col gap-2 rounded-ds border border-border px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-xs text-text">{item.label}</span>
+                    {item.status !== "pendente" ? (
+                      <Badge variant={item.status === "aprovado" ? "success" : "danger"}>{item.status === "aprovado" ? "Aprovado" : "Rejeitado"}</Badge>
+                    ) : null}
+                  </div>
+
+                  {/* Achado da revisão de segurança da Fase 10 (Médio #1): antes só o `label` (resumo
+                      truncado) chegava até aqui — o aprovador decidia sem ver o texto real que vira a
+                      tarefa. Mostramos o payload completo da ação (não confiável, veio do agente de IA
+                      a partir de dado que pode ter origem externa) sempre que existir, antes da decisão. */}
+                  {item.payload?.actionArgs?.description ? (
+                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">Conteúdo real da ação proposta</p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">{item.payload.actionArgs.description}</p>
+                      {item.payload.actionArgs.dueInDays !== undefined ? (
+                        <p className="mt-1 font-sans text-[11px] text-text-muted">Prazo sugerido: {item.payload.actionArgs.dueInDays} dia(s)</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {item.status === "pendente" ? (
                     <div className="flex gap-1.5">
                       <Button
@@ -157,9 +177,7 @@ export function ApprovalsPage() {
                         Aprovar
                       </Button>
                     </div>
-                  ) : (
-                    <Badge variant={item.status === "aprovado" ? "success" : "danger"}>{item.status === "aprovado" ? "Aprovado" : "Rejeitado"}</Badge>
-                  )}
+                  ) : null}
                 </div>
               ))}
             </div>
