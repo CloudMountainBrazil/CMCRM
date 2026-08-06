@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely } from "kysely";
+import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { readStoredObject } from "./storage/filesystem-storage.js";
 import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
@@ -901,4 +902,157 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     }
     throw error;
   }
+}
+
+// =============================================================================================
+// Fase 12 (doc 10 §3): Billing & Platform Operations — heartbeat real contra o CMSaaS
+// (`saasmanager-01`, ADR 0011 §6). Via Temporal Schedule (`ensure-heartbeat-schedule.ts`),
+// mesmo raciocínio já usado para `runSlaSweep` (Fase 3, doc 10 §2 item 6 — confirmação
+// explícita exigida a cada fase que introduz execução periódica nova): heartbeat client-
+// initiated 15-60min contra um serviço externo real é exatamente o tipo de execução
+// recorrente que não pode depender da aba do navegador nem de um processo `apps/api` de pé o
+// tempo todo — só o worker (processo separado) precisa estar de pé quando o Schedule disparar.
+// =============================================================================================
+
+export interface CmsaasHeartbeatResult {
+  ok: boolean;
+  httpStatus: number;
+  licenseVerified: boolean;
+  error?: string;
+}
+
+/**
+ * Sem GUC de tenant/scheduler (`withTenant`/`withScheduler`) — `platform_installation_status`
+ * (migration 0014) não tem `organization_id` nem RLS, dado da instalação inteira, não de um
+ * tenant (ver comentário da migration). Só 1 linha (`id = 'singleton'`), select-then-write
+ * explícito (nunca `ON CONFLICT`/upsert bruto, mesma disciplina do resto do projeto).
+ *
+ * Falha de rede/TLS (ex. CA interna ausente) propaga (`throw`) para o retry real do
+ * `proxyActivities` (workflows.ts) — falha de negócio esperada (401 sem API key configurada,
+ * 403 add-on desabilitado) NÃO propaga: é resultado de steady-state real, registrado no cache
+ * para a tela de Administração mostrar o status real (nunca uma exceção não tratada vazando
+ * como erro genérico do worker, mesma disciplina de "toda chamada a provedor externo precisa
+ * de try/catch explícito" aplicada aqui na Activity em vez de num controller HTTP).
+ */
+export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
+  const db = getDb();
+  const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+  const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+
+  if (!apiKey) {
+    await upsertPlatformInstallationStatus(db, { last_heartbeat_ok: false, last_heartbeat_error: "CMSAAS_INSTALLATION_API_KEY ausente" });
+    return { ok: false, httpStatus: 0, licenseVerified: false, error: "CMSAAS_INSTALLATION_API_KEY ausente" };
+  }
+
+  const result = await submitHeartbeat(
+    { baseUrl, apiKey },
+    { system_info: { node_version: process.version, app_version: "gate-f-fase12", app_git_sha: process.env.APP_GIT_SHA } },
+  );
+
+  const httpOk = result.status === 200 && result.data.success === true;
+  let licenseVerified = false;
+  if (httpOk && result.data.license && result.data.signature) {
+    licenseVerified = verifyLicenseSignature(result.data.license, result.data.signature);
+  }
+
+  const license = httpOk && licenseVerified ? result.data.license : undefined;
+
+  await upsertPlatformInstallationStatus(db, {
+    installation_id: license?.installation_id,
+    customer_name: license?.customer_name,
+    customer_city: license?.customer_city ?? null,
+    customer_state: license?.customer_state ?? null,
+    customer_logo_base64: license?.customer_logo_base64 ?? null,
+    license_status: license?.status,
+    block_mode: license?.block_mode ?? null,
+    modules: license ? JSON.stringify(license.modules) : undefined,
+    plan_name: license?.plan_name ?? null,
+    contract_start_date: license?.contract_start_date ?? null,
+    contract_end_date: license?.contract_end_date ?? null,
+    license_issued_at: license?.issued_at,
+    license_valid_until: license?.valid_until,
+    license_verified: httpOk ? licenseVerified : undefined,
+    ia_kb_billing: httpOk && result.data.ia_kb_billing ? JSON.stringify(result.data.ia_kb_billing) : undefined,
+    last_heartbeat_ok: httpOk,
+    last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
+  });
+
+  return { ok: httpOk, httpStatus: result.status, licenseVerified, error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`) };
+}
+
+interface PlatformInstallationStatusPatch {
+  installation_id?: string;
+  customer_name?: string;
+  customer_city?: string | null;
+  customer_state?: string | null;
+  customer_logo_base64?: string | null;
+  license_status?: string;
+  block_mode?: string | null;
+  modules?: string;
+  plan_name?: string | null;
+  contract_start_date?: string | null;
+  contract_end_date?: string | null;
+  license_issued_at?: string;
+  license_valid_until?: string;
+  license_verified?: boolean;
+  ia_kb_billing?: string;
+  last_heartbeat_ok: boolean;
+  last_heartbeat_error: string | null;
+}
+
+async function upsertPlatformInstallationStatus(db: Kysely<Database>, patch: PlatformInstallationStatusPatch): Promise<void> {
+  const existing = await db.selectFrom("platform_installation_status").select("id").where("id", "=", "singleton").executeTakeFirst();
+  const row = { ...patch, last_heartbeat_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+  if (existing) {
+    await db.updateTable("platform_installation_status").set(row).where("id", "=", "singleton").execute();
+  } else {
+    await db.insertInto("platform_installation_status").values({ id: "singleton", ...row }).execute();
+  }
+}
+
+export interface CmsaasAiProxyTestInput {
+  taskType: string;
+  provider: string;
+  model: string;
+  prompt: string;
+}
+
+export interface CmsaasAiProxyTestResult {
+  ok: boolean;
+  httpStatus: number;
+  text?: string;
+  billedCostUsd?: number;
+  errorCode?: string;
+  errorMessage?: string;
+}
+
+/**
+ * Fase 12 (doc 10 §3): chamada real de IA GOVERNADA pelo CMSaaS (ADR 0011 §6, `POST
+ * /ai-proxy/generate-text`) — roda em Activity por exigência do ADR 0005 §4 item 6 ("chamada
+ * a provider de IA só dentro de Activity"), mesma regra já aplicada em `runAiAgentActivity`
+ * (Fase 10), mesmo se aqui o "provider" imediato seja o próprio CMSaaS, que por sua vez repassa
+ * a um provider real. Disparada por `client.execute` (não `client.start`) a partir de
+ * `BillingTemporalClientService` — ação administrativa síncrona sob demanda (botão "Testar
+ * chamada de IA governada"), não um job de fundo: o admin espera o resultado na hora, mesma
+ * garantia de durabilidade/retry do Temporal, só que aguardada em vez de consultada depois.
+ */
+export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Promise<CmsaasAiProxyTestResult> {
+  const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+  const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+
+  if (!apiKey) {
+    return { ok: false, httpStatus: 0, errorMessage: "CMSAAS_INSTALLATION_API_KEY ausente" };
+  }
+
+  const result = await callAiProxyGenerateText(
+    { baseUrl, apiKey },
+    { task_type: input.taskType, provider: input.provider, model: input.model, prompt: input.prompt },
+  );
+
+  if (result.status === 200 && "text" in result.data) {
+    return { ok: true, httpStatus: result.status, text: result.data.text, billedCostUsd: result.data.billed_cost_usd };
+  }
+
+  const errorData = result.data as { message?: string; code?: string };
+  return { ok: false, httpStatus: result.status, errorCode: errorData.code, errorMessage: errorData.message ?? `HTTP ${result.status}` };
 }

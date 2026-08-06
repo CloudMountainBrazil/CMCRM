@@ -1,0 +1,167 @@
+name: cmcrm-dedicated
+
+# Fase 12 (doc 10 §3, ADR 0011 §"consequências"/ADR 0012): instalação dedicada REAL — base
+# literal do docker-compose.yml do Spike 12 (Postgres único com 3 bancos lógicos, Keycloak
+# start-dev, Temporal sem Elasticsearch), agora com o backend/frontend de produção real
+# dentro (`apps/api`/`apps/web`, não mais só a infraestrutura vazia validada no Gate E).
+# Projeto Compose isolado (`name: cmcrm-dedicated`, rede/volumes próprios, portas diferentes
+# de `cmcrm-prod-*`) rodando dentro de `cmcrm-dev-01` — mesma decisão de fidelidade de teste
+# já aprovada pelo usuário no Spike 12 (simular "host limpo" como projeto Docker Compose
+# isolado, não uma VM/LXC nova), não refeita aqui por já estar registrada.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-dedicated-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_APP_DB:-cmcrm}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:5648:5432"
+    volumes:
+      - cmcrm_dedicated_pg:/var/lib/postgresql
+      - ./init:/docker-entrypoint-initdb.d:ro
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_dedicated
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    container_name: cmcrm-dedicated-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--features=organization"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      KC_DB_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_PORT: "8380"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      KC_HTTP_ENABLED: "true"
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env local}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
+    ports:
+      - "127.0.0.1:8380:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master/.well-known/openid-configuration HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - cmcrm_dedicated
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    container_name: cmcrm-dedicated-temporal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
+      POSTGRES_PWD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
+      POSTGRES_SEEDS: postgres
+      ENABLE_ES: "false"
+    ports:
+      - "127.0.0.1:7333:7233"
+    networks:
+      - cmcrm_dedicated
+
+  temporal-ui:
+    image: temporalio/ui:2.40.1
+    container_name: cmcrm-dedicated-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:4273
+    ports:
+      - "127.0.0.1:8183:8080"
+    networks:
+      - cmcrm_dedicated
+
+  api:
+    build:
+      # Contexto = raiz do repositório (não `production/`) — `design-system` (workspace
+      # dependency real de `apps/web`) vive fora de `production/`, em
+      # `prototype/packages/design-system` (doc 10 §2 item 2); achado real ao tentar buildar
+      # `web` só com `production/` como contexto ("Cannot find module 'design-system'").
+      context: ../../..
+      dockerfile: production/infra/dedicated/Dockerfile.api
+    container_name: cmcrm-dedicated-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./api.env
+    ports:
+      - "127.0.0.1:3200:3000"
+    networks:
+      - cmcrm_dedicated
+
+  worker:
+    build:
+      context: ../../..
+      dockerfile: production/infra/dedicated/Dockerfile.worker
+    container_name: cmcrm-dedicated-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./worker.env
+    networks:
+      - cmcrm_dedicated
+
+  web:
+    build:
+      context: ../../..
+      dockerfile: production/infra/dedicated/Dockerfile.web
+      args:
+        VITE_KEYCLOAK_URL: http://localhost:8380
+        VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-cmcrm}
+        VITE_KEYCLOAK_CLIENT_ID: cmcrm-web
+        VITE_API_BASE_URL: http://localhost:3200/api
+    container_name: cmcrm-dedicated-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "127.0.0.1:4273:4173"
+    networks:
+      - cmcrm_dedicated
+
+networks:
+  cmcrm_dedicated:
+    name: cmcrm_dedicated
+
+volumes:
+  cmcrm_dedicated_pg:
+    name: cmcrm_dedicated_pg

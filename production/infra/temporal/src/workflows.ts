@@ -307,3 +307,33 @@ const { runAiAgentActivity } = proxyActivities<typeof activities>({
 export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
   return runAiAgentActivity(input);
 }
+
+// =============================================================================================
+// Fase 12 (doc 10 §3): heartbeat real do CMSaaS — mesmo desenho de `slaSweepWorkflow` (alvo de
+// Schedule, não loop com `sleep()`; retry real de rede via `proxyActivities`, não `try/catch`
+// manual).
+// =============================================================================================
+
+const { runCmsaasHeartbeat } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function cmsaasHeartbeatWorkflow(): Promise<activities.CmsaasHeartbeatResult> {
+  return runCmsaasHeartbeat();
+}
+
+/**
+ * Fase 12 (doc 10 §3): chamada de IA governada pelo CMSaaS, disparada por `client.execute`
+ * (ação administrativa síncrona sob demanda) a partir de `BillingTemporalClientService` —
+ * mesmo raciocínio de `aiAgentRunWorkflow` (ADR 0005 §4 item 6: chamada a provider de IA só
+ * dentro de Activity), workflow fino.
+ */
+const { callCmsaasAiProxyTest } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 seconds",
+  retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+export async function cmsaasAiProxyTestWorkflow(input: activities.CmsaasAiProxyTestInput): Promise<activities.CmsaasAiProxyTestResult> {
+  return callCmsaasAiProxyTest(input);
+}

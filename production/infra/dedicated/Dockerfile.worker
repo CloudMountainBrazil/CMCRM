@@ -1,0 +1,17 @@
+# Fase 12 (doc 10 §3, ADR 0012): worker Temporal real da instalação dedicada. Roda via `tsx`
+# (não um `dist/` compilado) porque `infra/temporal` nunca ganhou par build/start — o mesmo
+# padrão já usado em produção em `cmcrm-dev-01` desde a Fase 3 (`pnpm worker` == `tsx src/
+# worker.ts`), não uma escolha nova desta fase.
+FROM node:24-slim
+
+RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
+
+WORKDIR /workspace
+COPY . .
+WORKDIR /workspace/production
+RUN pnpm install --frozen-lockfile
+RUN pnpm --filter db build
+
+WORKDIR /workspace/production/infra/temporal
+ENV NODE_ENV=production
+CMD ["pnpm", "exec", "tsx", "src/worker.ts"]

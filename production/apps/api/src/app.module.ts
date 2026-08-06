@@ -10,6 +10,7 @@ import { AiRunsModule } from "./modules/ai-runs/ai-runs.module.js";
 import { AnalyticsModule } from "./modules/analytics/analytics.module.js";
 import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
+import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
@@ -23,6 +24,7 @@ import { OrganizationsModule } from "./modules/organizations/organizations.modul
 import { PeopleModule } from "./modules/people/people.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
 import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
+import { PlatformOperationsModule } from "./modules/platform-operations/platform-operations.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
@@ -62,6 +64,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiAgentsModule,
     AuditModule,
     AnalyticsModule,
+    PlatformOperationsModule,
+    BillingModule,
     HealthModule,
   ],
 })

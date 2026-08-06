@@ -10,6 +10,8 @@
     "worker": "tsx src/worker.ts",
     "ensure-schedule": "tsx scripts/ensure-schedule.ts",
     "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
+    "ensure-heartbeat-schedule": "tsx scripts/ensure-heartbeat-schedule.ts",
+    "trigger-heartbeat-now": "tsx scripts/trigger-heartbeat-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "typecheck": "tsc --noEmit"
   },

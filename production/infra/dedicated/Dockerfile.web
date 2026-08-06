@@ -1,0 +1,33 @@
+# Fase 12 (doc 10 §3, ADR 0012): imagem real do frontend de produção — build estático real
+# (`tsc -b && vite build`), servido por `vite preview` (suficiente para o footprint de uma
+# instalação dedicada pequena, doc 06 §17.1 — sem Nginx/proxy dedicado nesta fase, decisão
+# registrada, não fabricada: a Fase 14 (hardening/release) é onde TLS/hostname real de
+# produção são endereçados, mesmo racional já usado para o `start-dev` do Keycloak).
+FROM node:24-slim
+
+RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
+
+# Vite embute `import.meta.env.VITE_*` no bundle estático NO MOMENTO DO BUILD (não em
+# runtime) — precisam ser ARG/ENV antes de `vite build` rodar, um `.env` git-ignorado não
+# existe dentro da imagem.
+ARG VITE_KEYCLOAK_URL
+ARG VITE_KEYCLOAK_REALM
+ARG VITE_KEYCLOAK_CLIENT_ID
+ARG VITE_API_BASE_URL
+ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL} \
+    VITE_KEYCLOAK_REALM=${VITE_KEYCLOAK_REALM} \
+    VITE_KEYCLOAK_CLIENT_ID=${VITE_KEYCLOAK_CLIENT_ID} \
+    VITE_API_BASE_URL=${VITE_API_BASE_URL}
+
+WORKDIR /workspace
+COPY . .
+WORKDIR /workspace/production
+RUN pnpm install --frozen-lockfile
+# `packages/contracts/src/generated/api.ts` já vem commitado no repositório (gerado contra
+# uma API real em desenvolvimento, `codegen.ts` precisa de `/api/docs-json` AO VIVO — não
+# existe API rodando durante `docker build`) — reaproveitado tal qual, nunca regerado aqui.
+RUN pnpm --filter web build
+
+WORKDIR /workspace/production/apps/web
+EXPOSE 4173
+CMD ["pnpm", "exec", "vite", "preview", "--host", "0.0.0.0", "--port", "4173"]

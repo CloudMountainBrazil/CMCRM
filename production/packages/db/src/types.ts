@@ -623,6 +623,30 @@ export interface AuditLogTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `platform-operations` (doc 10 §3 Fase 12) — snapshot cacheado do heartbeat real contra o CMSaaS (ADR 0011 §6), sempre 1 única linha (`id = 'singleton'`). Sem `organization_id`/RLS de propósito (migration 0014: dado da instalação, não de um tenant). */
+export interface PlatformInstallationStatusTable {
+  id: Generated<string>;
+  installation_id: string | null;
+  customer_name: string | null;
+  customer_city: string | null;
+  customer_state: string | null;
+  customer_logo_base64: string | null;
+  license_status: string | null;
+  block_mode: string | null;
+  modules: ColumnType<unknown, string, string> | null;
+  plan_name: string | null;
+  contract_start_date: ColumnType<Date, string | undefined | null, string | null> | null;
+  contract_end_date: ColumnType<Date, string | undefined | null, string | null> | null;
+  license_issued_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  license_valid_until: ColumnType<Date, string | undefined | null, string | null> | null;
+  license_verified: ColumnType<boolean, boolean | undefined, boolean>;
+  ia_kb_billing: ColumnType<unknown, string, string> | null;
+  last_heartbeat_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  last_heartbeat_ok: boolean | null;
+  last_heartbeat_error: string | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -656,4 +680,5 @@ export interface Database {
   ai_knowledge_entries: AiKnowledgeEntriesTable;
   ai_memory_entries: AiMemoryEntriesTable;
   audit_log: AuditLogTable;
+  platform_installation_status: PlatformInstallationStatusTable;
 }
