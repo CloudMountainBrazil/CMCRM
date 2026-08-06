@@ -15,6 +15,8 @@ import { OrganizationsModule } from "./modules/organizations/organizations.modul
 import { PeopleModule } from "./modules/people/people.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
 import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
+import { ProductsModule } from "./modules/products/products.module.js";
+import { ProposalsModule } from "./modules/proposals/proposals.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
 
@@ -37,6 +39,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     DocumentsModule,
     MeetingsModule,
     IntegrationsModule,
+    ProductsModule,
+    ProposalsModule,
     HealthModule,
   ],
 })

@@ -441,6 +441,57 @@ export interface IntegrationWatchesTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `products` (doc 10 §2 item 3) — nenhum outro módulo consulta esta tabela direto. */
+export interface ProductsTable {
+  id: Generated<string>;
+  organization_id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  unit: ColumnType<string, string | undefined, string>;
+  reference_price: ColumnType<string, string | number | undefined, string | number>;
+  currency: ColumnType<string, string | undefined, string>;
+  /** 'ativo' | 'inativo'. */
+  status: ColumnType<string, string | undefined, string>;
+  tags: ColumnType<string[], string[] | undefined, string[]>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `proposals` (doc 10 §2 item 3). `opportunity_id` é validado via `OpportunitiesService.findById`, nunca SELECT direto. */
+export interface ProposalsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  version: ColumnType<number, number | undefined, number>;
+  /** 'rascunho' | 'enviada' | 'aceita' | 'recusada'. */
+  status: ColumnType<string, string | undefined, string>;
+  currency: ColumnType<string, string | undefined, string>;
+  total_value: ColumnType<string, string | number | undefined, string | number>;
+  valid_until: ColumnType<Date, string | undefined | null, string | null>;
+  conditions: string | null;
+  responsible_user_id: string | null;
+  created_by_user_id: string | null;
+  sent_at: ColumnType<Date, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `proposals`. `product_id` usa `on delete set null` — cada item guarda sua própria cópia de `description`/`unit_price`. */
+export interface ProposalItemsTable {
+  id: Generated<string>;
+  organization_id: string;
+  proposal_id: string;
+  product_id: string | null;
+  description: string;
+  quantity: ColumnType<string, string | number | undefined, string | number>;
+  unit_price: ColumnType<string, string | number | undefined, string | number>;
+  discount_percent: ColumnType<string, string | number | undefined, string | number>;
+  line_total: ColumnType<string, string | number | undefined, string | number>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -464,4 +515,7 @@ export interface Database {
   meetings: MeetingsTable;
   integration_connections: IntegrationConnectionsTable;
   integration_watches: IntegrationWatchesTable;
+  products: ProductsTable;
+  proposals: ProposalsTable;
+  proposal_items: ProposalItemsTable;
 }

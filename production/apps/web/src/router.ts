@@ -7,6 +7,7 @@ import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
 import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/index.js";
 import { opportunitiesListRoute, opportunityDetailRoute } from "./routes/app/opportunities/index.js";
 import { peopleListRoute, personDetailRoute } from "./routes/app/people/index.js";
+import { productsListRoute } from "./routes/app/products/index.js";
 import { appRoute } from "./routes/app/shell.js";
 import { tasksListRoute } from "./routes/app/tasks/index.js";
 import { todayRoute } from "./routes/app/today/index.js";
@@ -31,6 +32,7 @@ const routeTree = rootRoute.addChildren([
     companyDetailRoute,
     peopleListRoute,
     personDetailRoute,
+    productsListRoute,
     opportunitiesListRoute,
     opportunityDetailRoute,
     leadsListRoute,

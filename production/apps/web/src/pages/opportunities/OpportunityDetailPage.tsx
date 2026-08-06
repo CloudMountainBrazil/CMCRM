@@ -6,6 +6,7 @@ import { getOpportunity, moveOpportunityStage, type OpportunityListItemDto } fro
 import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
+import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -56,10 +57,12 @@ interface PendingAdvance {
 /**
  * Oportunidade 360 (Fase 3, doc 10 §3) — evolução real de `OpportunityDetailPage.tsx` do
  * protótipo: dado real via `GET /opportunities/:id` + `GET /pipelines` (para achar a
- * próxima etapa aberta e seus requisitos). Só as abas "Visão geral" e "Detalhes" têm dado
- * real nesta fase — Stakeholders/Atividades/Comunicações/Documentos/Produtos/Propostas/
- * PreSales/Histórico dependem de módulos que só existem em fases futuras (mesmo raciocínio
- * de `CompanyDetailPage`, doc 10 §2 item 9): mostram um vazio real, nunca dado fabricado.
+ * próxima etapa aberta e seus requisitos). "Visão geral"/"Detalhes" (Fase 3),
+ * "Atividades" (Fase 4), "Documentos" (Fase 6) e, desde esta fase, "Propostas" (Fase 8,
+ * `ProposalsPanel`) têm dado real — Stakeholders/Comunicações/Produtos (vínculo direto,
+ * fora de uma proposta)/PreSales/Histórico seguem dependendo de módulos/decisões que só
+ * existem em fases futuras (mesmo raciocínio de `CompanyDetailPage`, doc 10 §2 item 9):
+ * mostram um vazio real, nunca dado fabricado.
  */
 export function OpportunityDetailPage() {
   const params = useParams({ strict: false }) as { opportunityId?: string };
@@ -340,16 +343,21 @@ export function OpportunityDetailPage() {
           { value: "atividades", label: "Atividades", content: <ActivityTimeline opportunityId={opportunityId} /> },
           { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
           { value: "documentos", label: "Documentos", content: <DocumentsPanel opportunityId={opportunityId} /> },
-          { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
+          {
+            value: "produtos",
+            label: "Produtos",
+            content: <ModuleNotBuiltYet moduleLabel="Produtos vinculados diretamente a esta oportunidade (fora de uma proposta)" phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual — o catálogo real existe desde a Fase 8, mas só é consultado via a aba Propostas)" />,
+          },
           {
             value: "propostas",
             label: "Propostas",
-            content: opportunity.latestProposalSummary ? (
-              <AccountCard title="Proposta">
-                <p className="font-sans text-xs text-text">{opportunity.latestProposalSummary}</p>
-              </AccountCard>
-            ) : (
-              <ModuleNotBuiltYet moduleLabel="Propostas" phaseLabel="Fase 8" />
+            content: (
+              <ProposalsPanel
+                opportunityId={opportunityId}
+                onSummaryChanged={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
+              />
             ),
           },
           { value: "presales", label: "PreSales", content: <ModuleNotBuiltYet moduleLabel="Integração PreSales" phaseLabel="uma fase futura (doc 01 §12.2)" /> },

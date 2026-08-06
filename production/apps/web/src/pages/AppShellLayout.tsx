@@ -8,6 +8,7 @@ const NAV_ITEMS = [
   { label: "Empresas", path: "/app/companies" },
   { label: "Pessoas", path: "/app/people" },
   { label: "Oportunidades", path: "/app/opportunities" },
+  { label: "Produtos", path: "/app/products" },
   { label: "Leads", path: "/app/leads" },
   { label: "Tarefas", path: "/app/tasks" },
   { label: "Comunicações", path: "/app/communications" },
