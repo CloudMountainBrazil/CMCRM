@@ -57,6 +57,11 @@ export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   return request<T>(path, { method: "PATCH", body: body !== undefined ? JSON.stringify(body) : undefined });
 }
 
+/** Fase 7 (doc 10 §3): primeiro `DELETE` real do frontend (desconectar integração) — sem corpo, mesmo cuidado de `Content-Type` do achado da Fase 4 (`PATCH /tasks/:id/complete`). */
+export function apiDelete<T>(path: string): Promise<T> {
+  return request<T>(path, { method: "DELETE" });
+}
+
 /**
  * Upload multipart real (import de CSV, Fase 2, doc 10 §3) — sem `Content-Type` manual: o
  * browser define o boundary do multipart sozinho a partir do `FormData`; setar

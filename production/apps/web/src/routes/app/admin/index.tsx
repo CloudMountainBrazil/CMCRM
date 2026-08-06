@@ -1,4 +1,5 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
 import { appRoute } from "../shell.js";
@@ -20,4 +21,11 @@ export const adminTeamsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/teams",
   component: () => <AdminUsersPage initialTab="equipes" />,
+});
+
+/** Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real. */
+export const adminIntegrationsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/integrations",
+  component: AdminIntegrationsPage,
 });

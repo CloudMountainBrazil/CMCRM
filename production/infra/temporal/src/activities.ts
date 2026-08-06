@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely } from "kysely";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { readStoredObject } from "./storage/filesystem-storage.js";
@@ -8,6 +9,17 @@ import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js
 import { embedTexts } from "./documents/embeddings.js";
 import { generateMeetingBriefing } from "./documents/briefing.js";
 import { transcribeWithOpenAiWhisper } from "./transcription/openai-whisper.js";
+import { createGoogleOAuth2Client, getGmailProfileEmailAddress, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken, watchCalendar, watchGmail } from "./integrations/google-adapter.js";
+import {
+  GraphThrottledError,
+  createGraphSubscription,
+  createMicrosoftConfidentialClient,
+  graphGetDelta,
+  loadMicrosoftOAuthEnvConfig,
+  refreshMicrosoftAccessToken,
+  renewGraphSubscription,
+} from "./integrations/microsoft-adapter.js";
+import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -430,5 +442,229 @@ export async function persistMeetingResultActivity(input: PersistMeetingResultIn
       })
       .where("id", "=", input.meetingId)
       .execute();
+  });
+}
+
+// =============================================================================================
+// Fase 7 (doc 10 §3): renovação real de watch/subscription (Google/Microsoft, ADR 0008/0009) e
+// ingestão real disparada pelo webhook (Pub/Sub/Graph notifications, `integrations-webhook.
+// controller.ts`). Sem credencial real provisionada em nenhum lugar do ecossistema (mesmo
+// protocolo de checagem das Fases 5/6) — cada Activity abaixo faz a chamada real (nunca mock,
+// doc 00 §5 regra 7) e absorve o erro real/visível em `integration_watches.last_renewal_error`
+// (ou no resultado da ingestão), SEM propagar para o workflow — isso é deliberado: o workflow
+// de renovação precisa continuar vivo (`continueAsNew`) mesmo com a credencial ausente, para
+// que o critério de validação "renovação sobrevive a um restart do worker" (doc 10 §3) seja
+// provável de verdade hoje, sem depender de nenhuma das outras duas credenciais.  A ÚNICA
+// exceção que propaga é `GraphThrottledError` (ver `renewGraphSubscriptionActivity`) — sinal
+// real do próprio Temporal (`ApplicationFailure.nextRetryDelay`, ADR 0009 §9), não um erro de
+// configuração ausente.
+// =============================================================================================
+
+export interface GoogleWatchRenewalActivityInput {
+  organizationId: string;
+  connectionId: string;
+}
+
+export interface WatchRenewalActivityResult {
+  expiresAtMs: number | null;
+}
+
+export async function renewGmailWatchActivity(input: GoogleWatchRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const connection = await trx
+      .selectFrom("integration_connections")
+      .select(["refresh_token_encrypted as refreshTokenEncrypted"])
+      .where("id", "=", input.connectionId)
+      .executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted) {
+      await trx
+        .updateTable("integration_watches")
+        .set({ last_renewal_error: "conexão Google sem refresh token (desconectada ou nunca conectada)." })
+        .where("connection_id", "=", input.connectionId)
+        .where("resource", "=", "gmail")
+        .execute();
+      return { expiresAtMs: null };
+    }
+    try {
+      const config = loadGoogleOAuthEnvConfig();
+      const topicName = process.env.GOOGLE_PUBSUB_TOPIC;
+      if (!topicName) throw new Error("GOOGLE_PUBSUB_TOPIC ausente — necessário para o watch real do Gmail (ADR 0008).");
+      const client = createGoogleOAuth2Client(config);
+      await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      const { expirationEpochMs } = await watchGmail(client, topicName);
+      await trx
+        .updateTable("integration_watches")
+        .set({ watch_expires_at: new Date(expirationEpochMs).toISOString(), last_renewed_at: new Date().toISOString(), last_renewal_error: null })
+        .where("connection_id", "=", input.connectionId)
+        .where("resource", "=", "gmail")
+        .execute();
+      return { expiresAtMs: expirationEpochMs };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao renovar watch do Gmail.";
+      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("connection_id", "=", input.connectionId).where("resource", "=", "gmail").execute();
+      return { expiresAtMs: null };
+    }
+  });
+}
+
+export async function renewCalendarWatchActivity(input: GoogleWatchRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const connection = await trx
+      .selectFrom("integration_connections")
+      .select(["refresh_token_encrypted as refreshTokenEncrypted"])
+      .where("id", "=", input.connectionId)
+      .executeTakeFirst();
+    const watch = await trx
+      .selectFrom("integration_watches")
+      .select(["id", "client_state_encrypted as clientStateEncrypted"])
+      .where("connection_id", "=", input.connectionId)
+      .where("resource", "=", "google_calendar")
+      .executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted || !watch) return { expiresAtMs: null };
+    try {
+      const config = loadGoogleOAuthEnvConfig();
+      const webhookUrl = process.env.GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL;
+      if (!webhookUrl) throw new Error("GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL ausente — necessário para o watch real do Calendar (ADR 0008, exige túnel HTTPS público).");
+      const client = createGoogleOAuth2Client(config);
+      await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      const channelToken = watch.clientStateEncrypted ? decryptSecret(watch.clientStateEncrypted) : randomUUID();
+      const { expirationEpochMs } = await watchCalendar(client, { channelId: watch.id, webhookUrl, channelToken });
+      await trx
+        .updateTable("integration_watches")
+        .set({ watch_expires_at: new Date(expirationEpochMs).toISOString(), last_renewed_at: new Date().toISOString(), last_renewal_error: null, client_state_encrypted: encryptSecret(channelToken) })
+        .where("id", "=", watch.id)
+        .execute();
+      return { expiresAtMs: expirationEpochMs };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Falha ao renovar watch do Calendar.";
+      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("id", "=", watch.id).execute();
+      return { expiresAtMs: null };
+    }
+  });
+}
+
+export interface MicrosoftSubscriptionRenewalActivityInput {
+  organizationId: string;
+  connectionId: string;
+  resource: "graph_mail" | "graph_calendar";
+}
+
+export async function renewGraphSubscriptionActivity(input: MicrosoftSubscriptionRenewalActivityInput): Promise<WatchRenewalActivityResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const connection = await trx
+      .selectFrom("integration_connections")
+      .select(["refresh_token_encrypted as refreshTokenEncrypted", "ms_tenant_id as msTenantId"])
+      .where("id", "=", input.connectionId)
+      .executeTakeFirst();
+    const watch = await trx
+      .selectFrom("integration_watches")
+      .select(["id", "external_resource_id as externalResourceId", "client_state_encrypted as clientStateEncrypted"])
+      .where("connection_id", "=", input.connectionId)
+      .where("resource", "=", input.resource)
+      .executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted || !connection.msTenantId || !watch) return { expiresAtMs: null };
+    try {
+      const config = loadMicrosoftOAuthEnvConfig();
+      const notificationUrl = process.env.MS_GRAPH_NOTIFICATION_PUBLIC_URL;
+      if (!notificationUrl) throw new Error("MS_GRAPH_NOTIFICATION_PUBLIC_URL ausente — necessário para a subscription real do Graph (ADR 0009, exige túnel HTTPS público).");
+      const client = createMicrosoftConfidentialClient(config, connection.msTenantId);
+      const { accessToken } = await refreshMicrosoftAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+
+      if (watch.externalResourceId) {
+        const renewed = await renewGraphSubscription(accessToken, watch.externalResourceId);
+        await trx.updateTable("integration_watches").set({ watch_expires_at: renewed.expirationDateTime, last_renewed_at: new Date().toISOString(), last_renewal_error: null }).where("id", "=", watch.id).execute();
+        return { expiresAtMs: Date.parse(renewed.expirationDateTime) };
+      }
+
+      const clientState = watch.clientStateEncrypted ? decryptSecret(watch.clientStateEncrypted) : randomUUID();
+      const resourcePath = input.resource === "graph_mail" ? "/me/messages" : "/me/events";
+      const created = await createGraphSubscription(accessToken, resourcePath, notificationUrl, clientState);
+      await trx
+        .updateTable("integration_watches")
+        .set({
+          external_resource_id: created.id,
+          client_state_encrypted: encryptSecret(clientState),
+          watch_expires_at: created.expirationDateTime,
+          last_renewed_at: new Date().toISOString(),
+          last_renewal_error: null,
+        })
+        .where("id", "=", watch.id)
+        .execute();
+      return { expiresAtMs: Date.parse(created.expirationDateTime) };
+    } catch (err) {
+      if (err instanceof GraphThrottledError) {
+        throw ApplicationFailure.create({ message: err.message, nextRetryDelay: err.retryAfterMs });
+      }
+      const message = err instanceof Error ? err.message : "Falha ao renovar subscription do Graph.";
+      await trx.updateTable("integration_watches").set({ last_renewal_error: message }).where("id", "=", watch.id).execute();
+      return { expiresAtMs: null };
+    }
+  });
+}
+
+export interface IngestGoogleNotificationInput {
+  organizationId: string;
+  connectionId: string;
+}
+
+export interface IngestNotificationResult {
+  messagesIngested: number;
+  error?: string;
+}
+
+/**
+ * PENDENTE de execução real (ADR 0008 §5): `gmail.users.history.list` a partir do `historyId`
+ * da última sincronização, com dedup/reconciliação real (ADR 0008 §4.5/§4.6) persistindo em
+ * `communications`/`communication_messages` (canal 'email', migration 0009) — sem uma
+ * mensagem real chegando nesta instalação, não há `historyId` genuíno contra o qual provar
+ * isso. `getGmailProfileEmailAddress` é a chamada real mínima possível hoje: prova que o
+ * token (se existisse um real) seria de fato usado contra a Gmail API, nunca mockado.
+ */
+export async function ingestGoogleNotificationActivity(input: IngestGoogleNotificationInput): Promise<IngestNotificationResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const connection = await trx.selectFrom("integration_connections").select(["refresh_token_encrypted as refreshTokenEncrypted"]).where("id", "=", input.connectionId).executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted) return { messagesIngested: 0, error: "conexão Google sem refresh token." };
+    try {
+      const config = loadGoogleOAuthEnvConfig();
+      const client = createGoogleOAuth2Client(config);
+      await refreshGoogleAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      await getGmailProfileEmailAddress(client);
+      return { messagesIngested: 0 };
+    } catch (err) {
+      return { messagesIngested: 0, error: err instanceof Error ? err.message : "Falha ao sincronizar Gmail." };
+    }
+  });
+}
+
+export interface IngestMicrosoftNotificationInput {
+  organizationId: string;
+  connectionId: string;
+  resource: "graph_mail" | "graph_calendar";
+}
+
+/** PENDENTE de execução real (ADR 0009 §5): `/delta` real com `@odata.deltaLink` persistido — mesma disciplina do Google acima. */
+export async function ingestMicrosoftNotificationActivity(input: IngestMicrosoftNotificationInput): Promise<IngestNotificationResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const connection = await trx
+      .selectFrom("integration_connections")
+      .select(["refresh_token_encrypted as refreshTokenEncrypted", "ms_tenant_id as msTenantId"])
+      .where("id", "=", input.connectionId)
+      .executeTakeFirst();
+    if (!connection?.refreshTokenEncrypted || !connection.msTenantId) return { messagesIngested: 0, error: "conexão Microsoft sem refresh token." };
+    try {
+      const config = loadMicrosoftOAuthEnvConfig();
+      const client = createMicrosoftConfidentialClient(config, connection.msTenantId);
+      const { accessToken } = await refreshMicrosoftAccessToken(client, decryptSecret(connection.refreshTokenEncrypted));
+      const path = input.resource === "graph_mail" ? "/me/messages/delta" : "/me/events/delta";
+      await graphGetDelta(accessToken, path);
+      return { messagesIngested: 0 };
+    } catch (err) {
+      return { messagesIngested: 0, error: err instanceof Error ? err.message : "Falha ao sincronizar Microsoft Graph." };
+    }
   });
 }

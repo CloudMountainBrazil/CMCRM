@@ -245,6 +245,11 @@ export class CommunicationsService {
       // genérico ("Internal server error"), escondendo do frontend o motivo real (env var
       // ausente) e violando o critério de "erro real e visível, nunca finge sucesso" (doc 00
       // §5 regra 7) — só reproduzível chamando o endpoint de verdade, não no typecheck.
+      // `contact_phone` ficou nullable na Fase 7 (canal 'email' não tem telefone) — envio de
+      // texto via WhatsApp Cloud API continua exigindo um telefone real.
+      if (!communication.contactPhone) {
+        throw new BadRequestException("comunicação sem telefone de contato — envio de texto via WhatsApp exige `contact_phone`.");
+      }
       try {
         const config = loadWhatsappGraphConfig();
         const sent = await sendWhatsappTextMessage(config, { to: communication.contactPhone, body: dto.body });

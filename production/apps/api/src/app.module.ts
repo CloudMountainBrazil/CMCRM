@@ -7,6 +7,7 @@ import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
+import { IntegrationsModule } from "./modules/integrations/integrations.module.js";
 import { LeadsModule } from "./modules/leads/leads.module.js";
 import { MeetingsModule } from "./modules/meetings/meetings.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
@@ -35,6 +36,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     CommunicationsModule,
     DocumentsModule,
     MeetingsModule,
+    IntegrationsModule,
     HealthModule,
   ],
 })

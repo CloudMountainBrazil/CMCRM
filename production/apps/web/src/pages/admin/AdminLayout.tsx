@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
-export type AdminSection = "organizacao" | "usuarios" | "equipes";
+export type AdminSection = "organizacao" | "usuarios" | "equipes" | "integracoes";
 
 interface AdminNavItem {
   section: AdminSection;
@@ -11,14 +11,14 @@ interface AdminNavItem {
 
 /**
  * Evolução de `prototype/apps/web/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
- * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato") aplicada à
- * Fase 1 real — só "Dados e branding" (organizations) e "Usuários e equipes"
- * (users-teams/permissions) existem de verdade aqui. Pipelines/Integrações/IA saem do nav
- * até as fases que os construírem (3/7/10).
+ * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato"). "Dados e
+ * branding" e "Usuários e equipes" desde a Fase 1; "Integrações" desde a Fase 7 (Google
+ * Workspace/Microsoft 365 real). IA sai do nav até a Fase 10 a construir.
  */
 const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
+  { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
 ];
 
 export interface AdminLayoutProps {

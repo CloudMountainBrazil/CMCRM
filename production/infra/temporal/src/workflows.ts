@@ -1,5 +1,6 @@
-import { proxyActivities } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
+import { msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
 const { runSlaSweep } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
@@ -192,4 +193,96 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
     });
     throw err;
   }
+}
+
+// =============================================================================================
+// Fase 7 (doc 10 §3): renovação real de watch (Google, ADR 0008 §7) e subscription (Microsoft,
+// ADR 0009 §7) — workflows de longa duração que dormem (`sleep`, não polling) até o mais
+// próximo dos prazos de renovação e usam `continueAsNew` a cada ciclo (mesmo desenho do
+// `watchRenewalWorkflow`/`subscriptionRenewalWorkflow` dos Spikes 8/9 — prática recomendada do
+// Temporal para workflows "para sempre", evita crescimento sem limite do histórico de eventos).
+// Critério de validação da fase (doc 10 §3): "ver renovação sobreviver a um restart do
+// worker" — mecânica pura do Temporal (o servidor persiste o timer do `sleep`; o worker só
+// precisa estar de pé para EXECUTAR a Activity quando o timer disparar, mesmo raciocínio já
+// provado para o `slaSweepWorkflow`, Fase 3), provável hoje SEM depender de nenhuma credencial
+// real de Google/Microsoft.
+// =============================================================================================
+
+const { renewGmailWatchActivity, renewCalendarWatchActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
+});
+
+const { renewGraphSubscriptionActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
+});
+
+const { ingestGoogleNotificationActivity, ingestMicrosoftNotificationActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+/** Nunca deixa um ciclo com erro (credencial ausente) travado sem nova tentativa — reagenda em 1h em vez de repetir o buffer inteiro de 24h/6h. */
+const RETRY_AFTER_ERROR_MS = 60 * 60 * 1000;
+
+export interface GoogleWatchRenewalWorkflowInput {
+  organizationId: string;
+  connectionId: string;
+  gmailExpiresAtMs: number;
+  calendarExpiresAtMs: number;
+}
+
+export async function googleWatchRenewalWorkflow(input: GoogleWatchRenewalWorkflowInput): Promise<never> {
+  const gmailDelay = msUntilNextRenewal(input.gmailExpiresAtMs);
+  const calendarDelay = msUntilNextRenewal(input.calendarExpiresAtMs);
+  await sleep(Math.min(gmailDelay, calendarDelay));
+
+  const next: GoogleWatchRenewalWorkflowInput = { ...input };
+  if (gmailDelay <= calendarDelay) {
+    const result = await renewGmailWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
+    next.gmailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+  }
+  if (calendarDelay <= gmailDelay) {
+    const result = await renewCalendarWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
+    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+  }
+  return continueAsNew<typeof googleWatchRenewalWorkflow>(next);
+}
+
+/** Buffer recalculado (ADR 0009 §4.3) — não os 24h do Google, o ciclo de vida do Graph é bem mais curto (~2,94 dias). */
+const SUBSCRIPTION_RENEWAL_BUFFER_MS = 6 * 60 * 60 * 1000;
+
+export interface MicrosoftSubscriptionRenewalWorkflowInput {
+  organizationId: string;
+  connectionId: string;
+  mailExpiresAtMs: number;
+  calendarExpiresAtMs: number;
+}
+
+export async function microsoftSubscriptionRenewalWorkflow(input: MicrosoftSubscriptionRenewalWorkflowInput): Promise<never> {
+  const mailDelay = msUntilNextRenewal(input.mailExpiresAtMs, new Date(), SUBSCRIPTION_RENEWAL_BUFFER_MS);
+  const calendarDelay = msUntilNextRenewal(input.calendarExpiresAtMs, new Date(), SUBSCRIPTION_RENEWAL_BUFFER_MS);
+  await sleep(Math.min(mailDelay, calendarDelay));
+
+  const next: MicrosoftSubscriptionRenewalWorkflowInput = { ...input };
+  if (mailDelay <= calendarDelay) {
+    const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_mail" });
+    next.mailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+  }
+  if (calendarDelay <= mailDelay) {
+    const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_calendar" });
+    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+  }
+  return continueAsNew<typeof microsoftSubscriptionRenewalWorkflow>(next);
+}
+
+/** Disparado pelo webhook real do Pub/Sub (`client.start`, nunca `client.execute` — o webhook responde rápido). */
+export async function ingestGoogleNotificationWorkflow(input: activities.IngestGoogleNotificationInput): Promise<activities.IngestNotificationResult> {
+  return ingestGoogleNotificationActivity(input);
+}
+
+/** Disparado pela notificação real do Graph. */
+export async function ingestMicrosoftNotificationWorkflow(input: activities.IngestMicrosoftNotificationInput): Promise<activities.IngestNotificationResult> {
+  return ingestMicrosoftNotificationActivity(input);
 }

@@ -281,10 +281,15 @@ export interface TasksTable {
 export interface CommunicationsTable {
   id: Generated<string>;
   organization_id: string;
-  /** 'whatsapp' — único canal desta fase. */
+  /** 'whatsapp' | 'email' (canal 'email' real desde a Fase 7, alimentado por `integrations`). */
   channel: ColumnType<string, string | undefined, string>;
-  contact_phone: string;
+  /** Nullable desde a Fase 7 (migration 0009) — só obrigatório para `channel: 'whatsapp'`. */
+  contact_phone: string | null;
   contact_name: string | null;
+  /** E-mail do contato — só preenchido para `channel: 'email'` (Fase 7). */
+  contact_email: string | null;
+  /** `threadId` do Gmail / `conversationId` do Graph — agrupa mensagens do mesmo thread real de e-mail (Fase 7). Null para 'whatsapp' (agrupado por `contact_phone`, não por thread do provedor). */
+  external_thread_id: string | null;
   status: ColumnType<string, string | undefined, string>;
   company_id: string | null;
   opportunity_id: string | null;
@@ -297,7 +302,7 @@ export interface CommunicationsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
-/** Dono: módulo `communications`. `wa_message_id` é a chave real de idempotência contra reentrega do webhook da Meta (ADR 0007 §4.4). */
+/** Dono: módulo `communications`. `wa_message_id` é a chave real de idempotência contra reentrega do webhook da Meta (ADR 0007 §4.4); `external_message_id` cumpre o mesmo papel para 'email' (Fase 7, `Message-Id`/`internetMessageId`). */
 export interface CommunicationMessagesTable {
   id: Generated<string>;
   organization_id: string;
@@ -308,6 +313,8 @@ export interface CommunicationMessagesTable {
   kind: ColumnType<string, string | undefined, string>;
   body: string | null;
   wa_message_id: string | null;
+  /** Chave de idempotência real para mensagens de e-mail (Fase 7) — nunca reaproveitar `wa_message_id` para isso. */
+  external_message_id: string | null;
   /** 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null. */
   delivery_status: string | null;
   author_user_id: string | null;
@@ -386,6 +393,54 @@ export interface MeetingsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `integrations` (doc 10 §2 item 3, Fase 7). Uma linha por (organization_id,
+ * provider) — BYO por tenant, mesmo modelo do WhatsApp (Fase 5). Tokens sempre cifrados em
+ * repouso (AES-256-GCM, `shared/token-crypto.ts`) — nunca texto plano, mesmo raciocínio do
+ * motor de retenção/criptografia de e-mail já fechado no ADR 0008 §6.
+ */
+export interface IntegrationConnectionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'google' | 'microsoft'. */
+  provider: string;
+  /** 'desconectado' | 'conectando' | 'conectado' | 'erro'. */
+  status: ColumnType<string, string | undefined, string>;
+  account_email: string | null;
+  ms_tenant_id: string | null;
+  access_token_encrypted: string | null;
+  refresh_token_encrypted: string | null;
+  token_expires_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** Token opaco de uso único, correlaciona o callback OAuth (rota pública) com a organização que iniciou o fluxo. Limpo após o callback consumir. */
+  oauth_state: string | null;
+  error_message: string | null;
+  connected_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `integrations`. Uma linha por (connection_id, resource) — Gmail/Calendar do
+ * Google e Graph da Microsoft usam mecanismos de notificação estruturalmente diferentes (ADR
+ * 0008 §7, ADR 0009 §7), por isso `resource` é uma dimensão própria: 'gmail' |
+ * 'google_calendar' | 'graph_mail' | 'graph_calendar'.
+ */
+export interface IntegrationWatchesTable {
+  id: Generated<string>;
+  organization_id: string;
+  connection_id: string;
+  resource: string;
+  /** Null para 'gmail' (não devolve id de recurso, só `historyId`/`expiration`). */
+  external_resource_id: string | null;
+  /** Segredo compartilhado (channelToken/clientState), cifrado em repouso. Null para 'gmail' (autenticado por JWT OIDC assinado pelo Google, ADR 0008 §7). */
+  client_state_encrypted: string | null;
+  watch_expires_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_renewed_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  last_renewal_error: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -407,4 +462,6 @@ export interface Database {
   documents: DocumentsTable;
   document_chunks: DocumentChunksTable;
   meetings: MeetingsTable;
+  integration_connections: IntegrationConnectionsTable;
+  integration_watches: IntegrationWatchesTable;
 }
