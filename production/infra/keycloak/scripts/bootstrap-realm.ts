@@ -14,6 +14,7 @@ async function main() {
   const realm = requireEnv("KEYCLOAK_REALM");
   const adminUsername = requireEnv("KEYCLOAK_ADMIN_USER");
   const adminPassword = requireEnv("KEYCLOAK_ADMIN_PASSWORD");
+  const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 
   const token = await getAdminToken({ baseUrl, adminUsername, adminPassword });
   const admin = new AdminClient(baseUrl, token);
@@ -39,8 +40,14 @@ async function main() {
     publicClient: true,
     standardFlowEnabled: true,
     directAccessGrantsEnabled: false,
-    redirectUris: ["http://localhost:5173/*"],
-    webOrigins: ["http://localhost:5173"],
+    // Fase 14 (doc 10 §3): achado real ao validar a instalação dedicada do zero — este
+    // script estava hardcoded para o front de dev (`localhost:5173`, porta do Vite dev
+    // server); a instalação dedicada serve `apps/web` buildado noutra porta (`4273`, ver
+    // `infra/dedicated/docker-compose.yml`) e login falhava com "Invalid redirect_uri".
+    // `WEB_ORIGIN` já existe e serve exatamente para isso do lado da API (`main.ts`, CORS)
+    // — mesma variável, mesmo valor, sem introduzir uma segunda fonte de verdade.
+    redirectUris: [`${webOrigin}/*`],
+    webOrigins: [webOrigin],
     attributes: { "pkce.code.challenge.method": "S256" },
   });
   console.log("client público cmcrm-web (PKCE) ok");
@@ -93,36 +100,49 @@ async function main() {
   }
   console.log("client-scope 'organization' + mappers org_id/audience ok");
 
-  const orgId = requireEnv("DEV_ORG_ID");
-  const orgName = requireEnv("DEV_ORG_NAME");
-  const orgDomain = requireEnv("DEV_ORG_DOMAIN");
-  // `alias` é o organizations.id de negócio (UUID) — id INTERNO da Organization no
-  // Keycloak é outro UUID, diferente, gerado pelo próprio Keycloak (ADR 0004 §3.1.1). A
-  // API de membros exige o id interno, nunca o alias.
-  const orgInternalId = await admin.ensureOrganization(realm, {
-    name: orgName,
-    alias: orgId,
-    domains: [{ name: orgDomain, verified: true }],
-  });
-  console.log(`organization alias=${orgId} (${orgName}) ok`);
+  // Fase 14 (doc 10 §3): DEV_ORG_ID/DEV_ORG_NAME/DEV_ORG_DOMAIN/DEV_USER_* criam uma
+  // organization+usuário FALSOS direto no Keycloak, por fora do fluxo real do produto
+  // (`POST /organizations/bootstrap`, que grava Postgres+Keycloak juntos) — conveniência
+  // só para o ambiente de desenvolvimento (cmcrm-dev-01). Numa instalação real (dedicada
+  // ou SaaS) isso criaria uma organization "órfã" no Keycloak sem linha correspondente em
+  // `organizations` no Postgres, e ainda colidiria com o bootstrap single-shot real
+  // (achado crítico de segurança desta fase, `organizations.service.ts`). Passo opcional,
+  // pulado quando `DEV_ORG_ID` não está setado — o runbook de instalação real (doc 11 §2)
+  // nunca define essas variáveis.
+  if (process.env.DEV_ORG_ID) {
+    const orgId = requireEnv("DEV_ORG_ID");
+    const orgName = requireEnv("DEV_ORG_NAME");
+    const orgDomain = requireEnv("DEV_ORG_DOMAIN");
+    // `alias` é o organizations.id de negócio (UUID) — id INTERNO da Organization no
+    // Keycloak é outro UUID, diferente, gerado pelo próprio Keycloak (ADR 0004 §3.1.1). A
+    // API de membros exige o id interno, nunca o alias.
+    const orgInternalId = await admin.ensureOrganization(realm, {
+      name: orgName,
+      alias: orgId,
+      domains: [{ name: orgDomain, verified: true }],
+    });
+    console.log(`organization alias=${orgId} (${orgName}) ok`);
 
-  const userEmail = requireEnv("DEV_USER_EMAIL");
-  const userPassword = requireEnv("DEV_USER_PASSWORD");
-  const userId = await admin.ensureUser(realm, {
-    username: userEmail,
-    email: userEmail,
-    enabled: true,
-    emailVerified: true,
-    firstName: "Admin",
-    lastName: "CMCRM Dev",
-    credentials: [{ type: "password", value: userPassword, temporary: false }],
-  });
-  if (!(await admin.isOrganizationMember(realm, orgInternalId, userId))) {
-    await admin.addOrganizationMember(realm, orgInternalId, userId);
+    const userEmail = requireEnv("DEV_USER_EMAIL");
+    const userPassword = requireEnv("DEV_USER_PASSWORD");
+    const userId = await admin.ensureUser(realm, {
+      username: userEmail,
+      email: userEmail,
+      enabled: true,
+      emailVerified: true,
+      firstName: "Admin",
+      lastName: "CMCRM Dev",
+      credentials: [{ type: "password", value: userPassword, temporary: false }],
+    });
+    if (!(await admin.isOrganizationMember(realm, orgInternalId, userId))) {
+      await admin.addOrganizationMember(realm, orgInternalId, userId);
+    }
+    console.log(`usuário ${userEmail} ok, membro da organization ${orgId}`);
+  } else {
+    console.log("DEV_ORG_ID ausente — pulando seed de organization/usuário de desenvolvimento (esperado numa instalação real).");
   }
-  console.log(`usuário ${userEmail} ok, membro da organization ${orgId}`);
 
-  console.log("\nbootstrap concluído. senha do usuário fica só no .env local (nunca impressa).");
+  console.log("\nbootstrap concluído. senha do usuário (se houver) fica só no .env local (nunca impressa).");
 }
 
 function requireEnv(name: string): string {

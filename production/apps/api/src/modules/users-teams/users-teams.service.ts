@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomUUID } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
@@ -167,6 +167,16 @@ export class UsersTeamsService {
       if (!existing) throw new NotFoundException("usuário não encontrado");
       if (existing.organization_id !== tenantContext.organizationId) {
         throw new ForbiddenException("usuário não pertence a esta organização");
+      }
+      // Achado real da revisão de segurança independente da Fase 14: diferente de
+      // `permissionProfileId` (FK para o catálogo GLOBAL `permission_profiles`, sem
+      // organização própria para validar), `teamId` referencia `teams`, uma tabela COM
+      // `organization_id` — sem esta checagem, a FK do Postgres (que ignora RLS) aceitava
+      // silenciosamente o `team_id` de outra organização, mesmo padrão de
+      // `assertCompanyInOrg`/`assertUserInOrg` já usado em `opportunities.service.ts`.
+      if (dto.teamId !== undefined && dto.teamId !== null) {
+        const team = await trx.selectFrom("teams").select("id").where("id", "=", dto.teamId).executeTakeFirst();
+        if (!team) throw new BadRequestException("equipe inválida");
       }
       return trx
         .updateTable("users")

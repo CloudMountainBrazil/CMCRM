@@ -7,7 +7,7 @@
   "scripts": {
     "temporal:up": "docker compose up -d --wait",
     "temporal:down": "docker compose down",
-    "worker": "tsx src/worker.ts",
+    "worker": "NODE_EXTRA_CA_CERTS=./internal-ca.crt tsx src/worker.ts",
     "ensure-schedule": "tsx scripts/ensure-schedule.ts",
     "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
     "ensure-heartbeat-schedule": "tsx scripts/ensure-heartbeat-schedule.ts",

@@ -124,16 +124,38 @@ export interface AiProxyProviderError {
   message: string;
 }
 
-/** `POST /ai-proxy/generate-text` real — governança de custo/token centralizada no CMSaaS (ADR 0011 §6, add-on `ia_kb`). Sem `X-Signature` (só exigida em `/heartbeat`, ADR 0011 §5). */
+/**
+ * `POST /ai-proxy/generate-text` real — governança de custo/token centralizada no CMSaaS (ADR
+ * 0011 §6, add-on `ia_kb`). Sem `X-Signature` (só exigida em `/heartbeat`, ADR 0011 §5).
+ *
+ * Achado real da Fase 14 (doc 10 §3, revisão de segurança): diferente de `submitHeartbeat`
+ * (roda num Schedule de fundo, deixa a exceção propagar de propósito para o retry do
+ * `proxyActivities` do Temporal cuidar), esta função é chamada via `client.execute` (não
+ * `client.start`) a partir de uma ação SÍNCRONA e interativa — o admin clica "Testar chamada
+ * de IA governada" e espera o resultado na hora (`BillingTemporalClientService`). Uma falha
+ * de rede/TLS crua aqui (ex. o achado real desta fase: worker reiniciado sem
+ * `NODE_EXTRA_CA_CERTS`, já corrigido na origem em `infra/temporal/package.json`) propagava
+ * como exceção não tratada da Activity → Temporal reportava "Workflow execution failed", uma
+ * mensagem genérica sem a causa real, exatamente o que a regra geral desta fase proíbe
+ * (nunca deixar exceção de SDK/rede vazar sem tratamento). Try/catch aqui é defesa em
+ * profundidade: mesmo com a causa raiz já corrigida, qualquer futura instabilidade de rede
+ * até `saasmanager-01` agora vira um resultado estruturado (`success:false` com a mensagem
+ * real), não mais um erro opaco.
+ */
 export async function callAiProxyGenerateText(
   opts: CmsaasClientOptions,
   input: AiProxyCallInput,
 ): Promise<{ status: number; data: AiProxyResult | AiProxyProviderError | { success: false; message: string } }> {
-  const response = await fetch(`${opts.baseUrl}/api/ai-proxy/generate-text`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
-    body: JSON.stringify(input),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${opts.baseUrl}/api/ai-proxy/generate-text`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+      body: JSON.stringify(input),
+    });
+  } catch (error) {
+    return { status: 0, data: { success: false, message: `falha de rede ao chamar o CMSaaS: ${error instanceof Error ? error.message : String(error)}` } };
+  }
   const data = (await response.json()) as AiProxyResult | AiProxyProviderError | { success: false; message: string };
   return { status: response.status, data };
 }

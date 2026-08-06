@@ -131,9 +131,12 @@ export function AdminOrganizationPage() {
           </h4>
           {governance.billing_cycle ? (
             <>
-              <InfoRow name="Chamadas no ciclo" value={String(governance.billing_cycle.call_count)} />
-              <InfoRow name="Custo real" value={`US$ ${Number(governance.billing_cycle.real_cost_usd).toFixed(4)}`} />
-              <InfoRow name="Custo bilhetado (com markup)" value={`US$ ${Number(governance.billing_cycle.billed_cost_usd).toFixed(4)}`} />
+              <InfoRow name="Chamadas no ciclo" value={String(governance.billing_cycle.cycle_call_count)} />
+              <InfoRow
+                name="Custo real (antes do markup)"
+                value={`US$ ${(Number(governance.billing_cycle.cycle_billed_cost_usd) / (1 + Number(governance.billing_cycle.markup_percent) / 100)).toFixed(4)}`}
+              />
+              <InfoRow name="Custo bilhetado (com markup)" value={`US$ ${Number(governance.billing_cycle.cycle_billed_cost_usd).toFixed(4)}`} />
             </>
           ) : (
             <p className="font-sans text-[12px] text-text-muted">Nenhum ciclo de billing real ainda — nenhuma chamada de IA governada foi feita.</p>

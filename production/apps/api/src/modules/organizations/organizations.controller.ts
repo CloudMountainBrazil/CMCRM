@@ -32,7 +32,7 @@ export class OrganizationsController {
   @Post("bootstrap")
   @ApiOperation({
     summary:
-      "Sem guard (não há sessão possível antes do primeiro tenant existir) — cria organização + administrador + equipes reais no Keycloak e no Postgres. Instalação single-shot (doc 10 §6); gating de auto-signup multi-tenant é escopo da Fase 12 (Billing & Platform Operations, CMSaaS).",
+      "Sem guard de sessão (não há sessão possível antes do primeiro tenant existir) — cria organização + administrador + equipes reais no Keycloak e no Postgres. Instalação single-shot, agora reforçado no próprio serviço (achado CRÍTICO da revisão de segurança da Fase 14, doc 10 §6): rejeita com 409 se a instalação já tem uma organização, exceto quando ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE=true (só ambiente de desenvolvimento/e2e).",
   })
   bootstrap(@Body() dto: BootstrapOrganizationDto) {
     return this.organizations.bootstrap(dto);

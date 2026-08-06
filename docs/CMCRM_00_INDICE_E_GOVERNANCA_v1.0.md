@@ -53,6 +53,7 @@ Nenhum agente de desenvolvimento deve interpretar estes documentos como autoriza
 | 08 | `CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md` | Plano de implementação em 16 fases do protótipo navegável (Gate D) |  
 | 09 | `CMCRM_09_PLANO_GATE_E_E_OPERACAO_v1.0.md` | Sequenciamento dos 12 spikes técnicos do Gate E e critério de saída para o PRD executável |  
 | 10 | `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` | Plano de implementação em 15 fases (0-14) do backend/frontend de produção (Gate F), autorizado diretamente pelo proprietário do produto |  
+| 11 | `CMCRM_11_RELEASE_READINESS_E_RUNBOOK_v1.0.md` | Checklist de release-readiness (segurança/e2e/instalação dedicada), runbook de deploy (dedicado + SaaS) e declaração formal de fechamento do Gate F, produzido na Fase 14 |  
   
 ---  
   
@@ -147,7 +148,7 @@ Requer a conclusão dos spikes obrigatórios do documento 06.
   
 Somente após os Gates A a E.  
   
-**Situação:** autorizado diretamente pelo proprietário do produto em 05/08/2026, antes da conclusão formal do Gate E (ver Situação do Gate E acima) — decisão explícita, topo da precedência normativa (§3 item 1). Plano de 15 fases em `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md`; execução em andamento a partir da Fase 0.  
+**Situação:** FECHADO em 06/08/2026 — as 15 fases (0-14) do plano `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` foram executadas; escopo entregue = Gate F inteiro MENOS a Fase 13 (PreSales Bridge, bloqueada por pré-requisito externo ao CMCRM, não reaberta por decisão desta fase) e os recortes parciais já registrados das Fases 5/7 (credencial externa ausente) e 10 (parcial por escopo, não credencial) — ver a declaração formal de fechamento em `CMCRM_11_RELEASE_READINESS_E_RUNBOOK_v1.0.md` §4 para o detalhe completo, incluindo checklist de segurança e resultado da suíte E2E. Autorizado diretamente pelo proprietário do produto em 05/08/2026, antes da conclusão formal do Gate E (ver Situação do Gate E acima) — decisão explícita, topo da precedência normativa (§3 item 1), nunca revisitada durante a execução.  
   
 ---  
   
@@ -193,4 +194,5 @@ O PRD executável poderá ser produzido quando:
 |---|---|---|  
 | 1.0 | 28/07/2026 | Consolidação inicial do novo conceito do CMCRM após reinício do brainstorm |  
 | 1.1 | 04/08/2026 | Adicionada seção 1.1 registrando `https://github.com/ASFKM/CMCRM` como repositório oficial e o modelo de acesso (deploy key dedicada em `cmcrm-dev-01`) |
-| 1.2 | 05/08/2026 | Registrado `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` na tabela de documentos (§2). Corrigida a Situação do Gate D (§4), desatualizada desde 01/08/2026 ("não construído" → concluído tecnicamente, só falta aprovação visual). Atualizada a Situação do Gate E (12/12 spikes concluídos, auditoria formal do critério de saída pendente como trabalho paralelo). Adicionada Situação do Gate F: autorizado diretamente pelo proprietário do produto, antes da conclusão formal do Gate E — decisão explícita registrada em doc 10 §0. |  
+| 1.2 | 05/08/2026 | Registrado `CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md` na tabela de documentos (§2). Corrigida a Situação do Gate D (§4), desatualizada desde 01/08/2026 ("não construído" → concluído tecnicamente, só falta aprovação visual). Atualizada a Situação do Gate E (12/12 spikes concluídos, auditoria formal do critério de saída pendente como trabalho paralelo). Adicionada Situação do Gate F: autorizado diretamente pelo proprietário do produto, antes da conclusão formal do Gate E — decisão explícita registrada em doc 10 §0. |
+| 1.3 | 06/08/2026 | Gate F FECHADO — Fase 14 (última do plano) concluída. Registrado `CMCRM_11_RELEASE_READINESS_E_RUNBOOK_v1.0.md` na tabela de documentos (§2). Atualizada a Situação do Gate F (§3): de "execução em andamento a partir da Fase 0" para fechado, com o escopo entregue explicitado (Gate F menos Fase 13, bloqueada por pré-requisito externo, e menos os recortes parciais já registrados das Fases 5/7/10) — detalhe completo na declaração formal do doc 11 §4. |  

@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
@@ -120,8 +120,31 @@ export class OrganizationsService {
    * existe), Postgres depois, numa única transação no pool `cmcrm_bootstrap`. Sem Temporal:
    * é uma requisição síncrona de instalação única, não um job longo (doc 10 §2 item 6 só
    * exige Temporal para execução longa).
+   *
+   * Achado CRÍTICO da revisão de segurança independente da Fase 14 (doc 10 §6): este
+   * endpoint nunca teve `@UseGuards` (não podia — não existe sessão antes do primeiro
+   * tenant) nem checagem de singleton no BACKEND, só no frontend (`bootstrap-status`,
+   * usado apenas para decidir `/setup` vs `/login`, nunca chamado por este método). Um
+   * cliente sem sessão podia chamar `bootstrap` indefinidamente, e pior: se o e-mail do
+   * admin já existisse como usuário Keycloak de OUTRA organização real, `ensureUser`
+   * (idempotente por design, para o cenário legítimo de retry após falha parcial) devolvia
+   * o id existente e o vinculava à organização nova forjada, sem consentimento nem troca
+   * de senha. A checagem abaixo fecha os dois: com `hasAnyOrganization()` true, nenhum
+   * bootstrap novo passa — logo, depois da primeira organização real da instalação, não
+   * sobra nenhuma janela para o sequestro de usuário Keycloak existente (só é possível
+   * durante o retry legítimo do PRIMEIRO bootstrap, quando ainda não existe organização
+   * nenhuma para sequestrar). `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE` existe só para o
+   * ambiente de desenvolvimento/e2e (`apps/api/.env` em `cmcrm-dev-01`, nunca em
+   * `infra/dedicated/api.env` nem em qualquer env de SaaS real) — a suíte e2e depende de
+   * criar dezenas de organizações na mesma base de dados compartilhada de longa duração;
+   * o checklist de release-readiness (doc 11) verifica explicitamente que esta variável
+   * está ausente em todo ambiente real antes do release.
    */
   async bootstrap(dto: BootstrapOrganizationDto) {
+    if (process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true" && (await this.hasAnyOrganization())) {
+      throw new ConflictException("esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)");
+    }
+
     const organizationId = randomUUID();
     const slug = `${slugify(dto.organization.nomeExibicao)}-${organizationId.slice(0, 8)}`;
     const emailDomain = dto.admin.email.split("@")[1];
@@ -156,6 +179,22 @@ export class OrganizationsService {
     const teamNames = dto.teams.map((t) => t.nome);
 
     return withTenant(this.bootstrapDb, { organizationId }, async (trx) => {
+      // Achado MÉDIO da revisão de segurança independente da Fase 14: a checagem de
+      // `hasAnyOrganization()` acima roda ANTES desta transação — sob concorrência real
+      // (N requisições `POST /organizations/bootstrap` em paralelo, único endpoint público
+      // sem sessão desta API), duas ou mais podiam passar pela checagem antes de qualquer
+      // INSERT commitar (TOCTOU), criando múltiplas organizações reais. `pg_advisory_xact_lock`
+      // serializa toda transação de bootstrap concorrente (libera sozinho no commit/rollback,
+      // sem tabela/linha de lock dedicada) — a segunda requisição fica bloqueada até a
+      // primeira commitar, então a releitura abaixo, agora dentro do lock, sempre vê o
+      // resultado real da primeira antes de decidir se segue. Chave arbitrária fixa (não
+      // depende de nenhuma linha existir ainda, ao contrário de `SELECT ... FOR UPDATE`).
+      await sql`select pg_advisory_xact_lock(727001)`.execute(trx);
+      if (process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true") {
+        const already = await trx.selectFrom("organizations").select("id").limit(1).executeTakeFirst();
+        if (already) throw new ConflictException("esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)");
+      }
+
       await trx
         .insertInto("organizations")
         .values({

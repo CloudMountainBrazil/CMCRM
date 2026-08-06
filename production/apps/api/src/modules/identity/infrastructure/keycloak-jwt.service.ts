@@ -20,11 +20,26 @@ export class KeycloakJwtService {
   private readonly audience: string;
 
   constructor() {
+    // Achado real da Fase 14 ao validar a instalação dedicada do zero (doc 10 §3): em dev
+    // (`apps/api` roda como processo nativo no host, não em container), `KEYCLOAK_BASE_URL`
+    // serve para as DUAS coisas — buscar JWKS e validar o `iss` do token — porque tudo
+    // compartilha o mesmo `127.0.0.1`/`localhost` (achado da Fase 0, doc 10 §6 item 1.1(5)).
+    // Na instalação dedicada (Docker), a API roda DENTRO da rede do compose e só alcança o
+    // Keycloak pelo hostname interno (`http://keycloak:8080`) — mas o navegador do
+    // administrador só alcança o Keycloak pela porta publicada no host (`http://<hostname
+    // público>:8380`), que é também o valor que o Keycloak (via `KC_HOSTNAME`) grava no
+    // `iss` de todo token real que emite. Usar `KEYCLOAK_BASE_URL` (interno) para as DUAS
+    // coisas faz `jwtVerify` rejeitar TODO token real com "unexpected iss claim value" — a
+    // mesma classe de bug já documentada na Fase 0, reaparecendo aqui porque agora existem
+    // DOIS observadores (browser externo + API interna) em vez de um só. `KEYCLOAK_ISSUER_URL`
+    // é opcional e cai para `KEYCLOAK_BASE_URL` quando ausente — não muda nada no ambiente de
+    // dev nem no `.env.example` existente, só precisa ser setada em `infra/dedicated/api.env`.
     const baseUrl = requireEnv("KEYCLOAK_BASE_URL");
+    const issuerBaseUrl = process.env.KEYCLOAK_ISSUER_URL ?? baseUrl;
     const realm = requireEnv("KEYCLOAK_REALM");
     this.audience = requireEnv("KEYCLOAK_AUDIENCE");
-    this.issuer = `${baseUrl}/realms/${realm}`;
-    this.jwks = createRemoteJWKSet(new URL(`${this.issuer}/protocol/openid-connect/certs`));
+    this.issuer = `${issuerBaseUrl}/realms/${realm}`;
+    this.jwks = createRemoteJWKSet(new URL(`${baseUrl}/realms/${realm}/protocol/openid-connect/certs`));
   }
 
   async verify(accessToken: string): Promise<CmcrmTokenClaims> {

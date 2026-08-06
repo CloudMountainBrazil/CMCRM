@@ -1,0 +1,236 @@
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
+ * protótipo (Gate D, `prototype/e2e/tests/{smoke,routes,responsiveness}.spec.ts`) — a única
+ * categoria de teste do protótipo que não tinha equivalente real em `production/e2e` (as
+ * outras 13 specs de lá já cobrem cenário de negócio por módulo real, uma a uma). Não porta
+ * `?scenario=` mockado nem o usuário fixo `fernanda.rocha@...`/MSW do protótipo — login real
+ * via Keycloak, mesmo padrão de bootstrap das demais specs desta pasta.
+ *
+ * Rotas de detalhe (`/companies/:id`, `/opportunities/:id`, …) ficam de fora de propósito:
+ * cada uma já é exercitada com dado real pela spec dona do módulo (`companies-people.spec.ts`,
+ * `opportunities-funnel.spec.ts`, …) — repetir aqui seria o mesmo dado, sem cobertura nova.
+ * A lista abaixo é a rota REAL hoje em `apps/web/src/router.ts` (não a lista maior do
+ * protótipo — `/app/groups/*` e as sub-rotas `/app/admin/integrations/{google,microsoft,
+ * whatsapp}` do protótipo nunca existiram como rota própria em produção; "Administração"
+ * evoluiu para um conjunto diferente de sub-rotas, `/app/admin/commercial-rules` e
+ * `/app/admin/audit-trail` entre elas).
+ */
+const stamp = Date.now();
+const adminPassword = "SenhaForte123!";
+const orgDisplayName = `Fase14 Nav E2E ${stamp}`;
+
+const SETUP_ROUTES = ["/setup/welcome", "/setup/organization"];
+
+const APP_LIST_ROUTES = [
+  "/app",
+  "/app/today",
+  "/app/companies",
+  "/app/people",
+  "/app/opportunities",
+  "/app/products",
+  "/app/leads",
+  "/app/tasks",
+  "/app/communications",
+  "/app/meetings",
+  "/app/approvals",
+  "/app/reports",
+];
+
+const ADMIN_ROUTES = [
+  "/app/admin/organization",
+  "/app/admin/users",
+  "/app/admin/teams",
+  "/app/admin/integrations",
+  "/app/admin/commercial-rules",
+  "/app/admin/ai/skills",
+  "/app/admin/ai/knowledge",
+  "/app/admin/ai/autonomy",
+  "/app/admin/ai/credentials",
+  "/app/admin/ai/runs",
+  "/app/admin/privacy",
+  "/app/admin/audit",
+  "/app/admin/audit-trail",
+];
+
+test.describe("Fase 14 — navegação, guards e responsividade contra API/sessão reais", () => {
+  test("raiz sem sessão redireciona para /login, e /app/* também exige sessão real", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
+
+    await page.goto("/app/today");
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("rotas de Setup carregam sem crash (sem sessão — bootstrap ainda não rodou)", async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
+
+    for (const route of SETUP_ROUTES) {
+      await test.step(route, async () => {
+        await page.goto(route);
+        await expect(page.locator("h1")).toBeVisible();
+      });
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  // Domínio (não só local-part) precisa variar por chamada — Keycloak Organization exige
+  // domínio único por realm (achado real da Fase 1, doc 10 §6 v1.2 item 7).
+  function emailForSuffix(suffix: string): string {
+    return `admin@fase14-nav-e2e-${suffix}-${stamp}.test`;
+  }
+
+  async function bootstrapAndLogin(page: Page, request: import("@playwright/test").APIRequestContext, suffix: string, cnpj: string) {
+    const email = emailForSuffix(suffix);
+    const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+      data: {
+        admin: { nomeCompleto: `Admin Fase14 Nav E2E ${suffix}`, email, senha: adminPassword },
+        organization: {
+          nomeExibicao: `${orgDisplayName} ${suffix}`,
+          razaoSocial: `${orgDisplayName} ${suffix} Ltda`,
+          cnpj,
+          pais: "Brasil",
+          fusoHorario: "America/Sao_Paulo",
+          moeda: "BRL",
+        },
+        teams: [{ nome: "Equipe Nav E2E" }],
+      },
+    });
+    expect(bootstrapResponse.ok()).toBeTruthy();
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await page.locator("#username").fill(email);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#password").fill(adminPassword);
+    await page.locator("#kc-login").click();
+    await page.waitForURL(/\/app$/);
+  }
+
+  test("todas as rotas reais do App Shell e de Administração carregam sem crash", async ({ page, request }) => {
+    await bootstrapAndLogin(page, request, "routes", "44.555.666/0001-77");
+
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => pageErrors.push(String(error)));
+
+    for (const route of [...APP_LIST_ROUTES, ...ADMIN_ROUTES]) {
+      await test.step(route, async () => {
+        await page.goto(route);
+        await expect(page.locator("h1")).toBeVisible();
+      });
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("nav do App Shell mostra exatamente um item ativo, batendo com a seção atual", async ({ page, request }) => {
+    await bootstrapAndLogin(page, request, "nav", "46.555.666/0001-79");
+
+    // Escopado a `header nav` (o cabeçalho do App Shell): `AdminLayout` tem seu próprio
+    // sub-nav de abas com `aria-current` (achado real desta fase) — um seletor `nav
+    // [aria-current]` genérico bateria duas vezes em qualquer rota /app/admin/*.
+    const navChecks: Array<[string, string]> = [
+      ["/app/today", "Meu Dia"],
+      ["/app/companies", "Empresas"],
+      ["/app/opportunities", "Oportunidades"],
+      ["/app/reports", "Relatórios"],
+      ["/app/admin/organization", "Administração"],
+      ["/app/admin/ai/knowledge", "Administração"],
+    ];
+    for (const [path, expectedLabel] of navChecks) {
+      await test.step(`nav ativo em ${path}`, async () => {
+        await page.goto(path);
+        const active = page.locator('header nav [aria-current="page"]');
+        await expect(active).toHaveCount(1);
+        await expect(active).toHaveText(expectedLabel);
+      });
+    }
+  });
+
+  test("sem estouro horizontal em 1366px/390px nas telas principais", async ({ page, request }) => {
+    await bootstrapAndLogin(page, request, "resp", "47.555.666/0001-70");
+
+    const responsivenessRoutes = ["/app/today", "/app/communications", "/app/companies", "/app/opportunities"];
+    for (const width of [1366, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const route of responsivenessRoutes) {
+        await test.step(`${width}px — ${route}`, async () => {
+          await page.goto(route, { waitUntil: "domcontentloaded" });
+          await expect(page.locator("h1")).toBeVisible();
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          expect(overflow).toBeLessThanOrEqual(1);
+        });
+      }
+    }
+  });
+
+  test("perfil Visualizador também vê e navega por Administração (leitura aberta a qualquer membro autenticado — decisão já tomada e testada na Fase 1, doc 10 §6 v1.2 item 8; só escrita é bloqueada)", async ({ page, request }) => {
+    const orgName2 = `${orgDisplayName}-viewer-nav`;
+    const adminEmail2 = `admin@fase14-nav-e2e-viewer-${stamp}.test`;
+    const invitedEmail = `viewer+${stamp}@fase14-nav-e2e.test`;
+
+    const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+      data: {
+        admin: { nomeCompleto: "Admin Fase14 Nav Viewer E2E", email: adminEmail2, senha: adminPassword },
+        organization: {
+          nomeExibicao: orgName2,
+          razaoSocial: `${orgName2} Ltda`,
+          cnpj: "55.666.777/0001-88",
+          pais: "Brasil",
+          fusoHorario: "America/Sao_Paulo",
+          moeda: "BRL",
+        },
+        teams: [{ nome: "Equipe Nav Viewer E2E" }],
+      },
+    });
+    expect(bootstrapResponse.ok()).toBeTruthy();
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await page.locator("#username").fill(adminEmail2);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#password").fill(adminPassword);
+    await page.locator("#kc-login").click();
+    await page.waitForURL(/\/app$/);
+
+    await page.goto("/app/admin/users");
+    await page.getByRole("button", { name: "Convidar usuário" }).click();
+    await page.locator("#invite-name").fill("Visualizador Nav E2E");
+    await page.locator("#invite-email").fill(invitedEmail);
+    await page.locator("#invite-perfil").click();
+    await page.getByRole("option", { name: "Visualizador" }).click();
+    await page.getByRole("button", { name: "Convidar", exact: true }).click();
+    const temporaryPasswordCode = page.locator("code");
+    await expect(temporaryPasswordCode).toBeVisible();
+    const temporaryPassword = (await temporaryPasswordCode.textContent())?.trim();
+    await page.getByRole("button", { name: "Concluir" }).click();
+
+    await page.getByRole("button", { name: "Sair" }).click();
+    await page.waitForURL(/\/login$/);
+    await page.getByRole("button", { name: "Entrar" }).click();
+    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await page.locator("#username").fill(invitedEmail);
+    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#password").fill(temporaryPassword!);
+    await page.locator("#kc-login").click();
+    await page.waitForLoadState("networkidle");
+    if (!page.url().endsWith("/app")) {
+      const newPassword = "NovaSenhaNav789!";
+      const passwordInputs = page.locator('input[type="password"]');
+      await passwordInputs.nth(0).fill(newPassword);
+      await passwordInputs.nth(1).fill(newPassword);
+      await page.locator('input[type="submit"], button[type="submit"]').first().click();
+    }
+    await page.waitForURL(/\/app$/);
+
+    await expect(page.getByRole("link", { name: "Administração" })).toBeVisible();
+    await page.goto("/app/admin/organization");
+    await expect(page).toHaveURL(/\/app\/admin\/organization$/);
+    await expect(page.locator("h1")).toBeVisible();
+  });
+});
