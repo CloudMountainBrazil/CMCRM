@@ -1,0 +1,297 @@
+<title>CMCRM — Enriquecimento Visual · Painel</title>
+<style>
+  :root {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #63717E; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1B7A42; --success-bg: #E5F5EC; --warning: #90610E; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --radius: 8px;
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --chart-1: #1D5FC2; --chart-2: #4C8DE0; --chart-3: #8FBEF0; --chart-4: #90610E; --chart-5: #C3CDD6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+      --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+      --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+      --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+      --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+      --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+      --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+      --chart-1: #5B96EE; --chart-2: #7CAAF2; --chart-3: #A9C8F5; --chart-4: #F0B429; --chart-5: #3B4A59;
+    }
+  }
+  :root[data-theme="dark"] {
+    --accent: #5B96EE; --accent-hover: #7CAAF2; --accent-contrast: #0B1420;
+    --ink: #E7EEF5; --ink-soft: #A9BBCB; --mist: #1E3550; --mist-strong: #274568;
+    --neutral-0: #0F1620; --neutral-50: #16202B; --neutral-100: #1C2733; --neutral-200: #283544;
+    --neutral-300: #3B4A59; --neutral-400: #6B7A88; --neutral-500: #93A1AF; --neutral-700: #C3CDD6; --neutral-900: #EEF1F5;
+    --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
+    --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
+    --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
+    --chart-1: #5B96EE; --chart-2: #7CAAF2; --chart-3: #A9C8F5; --chart-4: #F0B429; --chart-5: #3B4A59;
+  }
+  :root[data-theme="light"] {
+    --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
+    --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
+    --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #63717E; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1B7A42; --success-bg: #E5F5EC; --warning: #90610E; --warning-bg: #FBF0DD;
+    --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
+    --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
+    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+    --chart-1: #1D5FC2; --chart-2: #4C8DE0; --chart-3: #8FBEF0; --chart-4: #90610E; --chart-5: #C3CDD6;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+  p { margin: 0; }
+  code { font-family: var(--font-mono); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  a { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.001ms !important; } }
+
+  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; display: flex; flex-direction: column; gap: 26px; }
+
+  .hero { display: flex; flex-direction: column; gap: 8px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--accent); }
+  .hero h1 { font-size: 24px; font-weight: 700; }
+  .hero p { font-size: 13.5px; color: var(--text-soft); max-width: 74ch; }
+
+  .status-card { border: 1px solid var(--mist-strong); background: var(--mist); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .status-card h2 { font-size: 13.5px; font-weight: 700; color: var(--accent); }
+  .status-card p { font-size: 13px; color: var(--text-soft); }
+
+  .track-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .track-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-soft); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px 5px 10px; }
+  .track-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); flex-shrink: 0; }
+  .track-chip code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+
+  .inventory { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-card); }
+  .inventory-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
+  thead th { text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--neutral-50); padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-soft); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.comp-name { color: var(--text); font-weight: 600; }
+  td code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+  .swatch-row { display: flex; gap: 3px; margin-top: 4px; }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; white-space: nowrap; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-approved { background: var(--success-bg); color: var(--success); } .badge-approved .badge-dot { background: var(--success); }
+  .badge-pending { background: var(--inactive-bg); color: var(--inactive); } .badge-pending .badge-dot { background: var(--inactive); }
+  .badge-decision { background: var(--warning-bg); color: var(--warning); } .badge-decision .badge-dot { background: var(--warning); }
+
+  .phase-list { display: flex; flex-direction: column; gap: 8px; }
+  .phase-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px; box-shadow: var(--shadow-card); }
+  .phase-num { width: 26px; height: 26px; border-radius: 50%; background: var(--neutral-100); color: var(--text-muted); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-variant-numeric: tabular-nums; }
+  .phase-card[data-status="blocked"] .phase-num { background: var(--warning-bg); color: var(--warning); }
+  .phase-main { flex: 1; min-width: 0; }
+  .phase-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .phase-title { font-size: 13.5px; font-weight: 600; }
+  .phase-summary { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+
+  .demo-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 14px; }
+  .demo-card h2 { font-size: 13.5px; font-weight: 700; }
+  .demo-card > p { font-size: 12.5px; color: var(--text-muted); }
+  .demo-row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .demo-tile { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 8px; }
+  .demo-tile .tile-label { font-size: 11px; font-weight: 600; color: var(--text-soft); }
+  .pie-wrap { display: flex; align-items: center; gap: 14px; }
+  .pie-legend { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--text-soft); }
+  .pie-legend .row { display: flex; align-items: center; gap: 6px; }
+  .pie-legend .sw { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; }
+  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+</style>
+
+<main>
+  <div class="hero">
+    <span class="eyebrow">🎨 CMCRM · Enriquecimento Visual</span>
+    <h1>Componentes 21st.dev — painel</h1>
+    <p>Registro vivo da discussão sobre usar componentes do marketplace 21st.dev para telas de visualização de dados do CMCRM que hoje não têm gráfico nenhum. Plano completo com fases e prompts de handoff: <code>docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md</code>.</p>
+  </div>
+
+  <div class="status-card">
+    <h2>Este plano ainda não começou a executar</h2>
+    <p>É separado do <code>doc 12</code> (fidelidade de interface) de propósito: o doc 12 audita produção contra o protótipo já aprovado, e o protótipo não tem nenhum gráfico — então isto é escopo novo, não correção de divergência. Este plano só entra em execução (Fase 0) depois que o <code>doc 12</code> fechar sua Fase 7.</p>
+  </div>
+
+  <div class="track-row">
+    <span class="track-chip"><span class="dot"></span>Bloqueado até <code>doc 12</code> Fase 7 fechar</span>
+    <span class="track-chip"><span class="dot"></span>design-system real não é shadcn/ui — todo componente é adaptado, nunca copy-paste direto</span>
+    <span class="track-chip"><span class="dot"></span>Cada gráfico entra como wrapper trocável do design-system, não direto na tela</span>
+  </div>
+
+  <div class="demo-card">
+    <h2>Como os tokens do gráfico se comportam nos dois temas</h2>
+    <p>Pré-visualização da escala <code>--chart-1..5</code> proposta para a Fase 0 (derivada de <code>--accent</code>/<code>--warning</code>/<code>--neutral</code> já existentes) — alterne o tema do sistema para ver os dois estados.</p>
+    <div class="demo-row">
+      <div class="demo-tile" style="flex: 1.6; min-width: 340px;">
+        <span class="tile-label">Funil — forma real do componente (bklitai/funnel-chart-five), cores trocadas por --chart-*</span>
+        <svg viewBox="0 0 524 140" width="100%" height="140" role="img" aria-label="Funil de conversão: Awareness 4100 (100%), Interest 2957 (72%), Consideration 1084 (26%), Intent 1038 (25%), Purchase 320 (8%)">
+          <defs>
+            <linearGradient id="fg0" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" style="stop-color:var(--chart-1)" /><stop offset="100%" style="stop-color:var(--chart-2)" /></linearGradient>
+            <linearGradient id="fg1" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" style="stop-color:var(--chart-2)" /><stop offset="100%" style="stop-color:var(--chart-3)" /></linearGradient>
+            <linearGradient id="fg2" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" style="stop-color:var(--chart-3)" /><stop offset="100%" style="stop-color:var(--chart-4)" /></linearGradient>
+            <linearGradient id="fg3" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" style="stop-color:var(--chart-4)" /><stop offset="100%" style="stop-color:var(--chart-5)" /></linearGradient>
+          </defs>
+          <g transform="translate(0,0)">
+            <path d="M 0 33.4 C 55.55 33.4, 45.45 44.44, 101 44.44 L 101 101.56 C 45.45 101.56, 55.55 112.6, 0 112.6 Z" style="fill:url(#fg0)" />
+            <text x="50.5" y="20" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--text)">4.100</text>
+            <rect x="26" y="66" width="49" height="16" rx="8" style="fill:var(--ink)" />
+            <text x="50.5" y="77.5" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--surface)">100%</text>
+            <text x="50.5" y="132" text-anchor="middle" font-size="10" style="fill:var(--text-muted)">Awareness</text>
+          </g>
+          <g transform="translate(105,0)">
+            <path d="M 0 44.44 C 55.55 44.44, 45.45 62.53, 101 62.53 L 101 83.47 C 45.45 83.47, 55.55 101.56, 0 101.56 Z" style="fill:url(#fg1)" />
+            <text x="50.5" y="35" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--text)">2.957</text>
+            <rect x="26" y="65" width="49" height="16" rx="8" style="fill:var(--ink)" />
+            <text x="50.5" y="76.5" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--surface)">72%</text>
+            <text x="50.5" y="118" text-anchor="middle" font-size="10" style="fill:var(--text-muted)">Interest</text>
+          </g>
+          <g transform="translate(210,0)">
+            <path d="M 0 62.53 C 55.55 62.53, 45.45 62.97, 101 62.97 L 101 83.03 C 45.45 83.03, 55.55 83.47, 0 83.47 Z" style="fill:url(#fg2)" />
+            <text x="50.5" y="55" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--text)">1.084</text>
+            <rect x="20" y="65" width="61" height="16" rx="8" style="fill:var(--ink)" />
+            <text x="50.5" y="76.5" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--surface)">26%</text>
+            <text x="50.5" y="98" text-anchor="middle" font-size="10" style="fill:var(--text-muted)">Consideration</text>
+          </g>
+          <g transform="translate(315,0)">
+            <path d="M 0 62.97 C 55.55 62.97, 45.45 69.91, 101 69.91 L 101 76.09 C 45.45 76.09, 55.55 83.03, 0 83.03 Z" style="fill:url(#fg3)" />
+            <text x="50.5" y="55" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--text)">1.038</text>
+            <rect x="26" y="65" width="49" height="16" rx="8" style="fill:var(--ink)" />
+            <text x="50.5" y="76.5" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--surface)">25%</text>
+            <text x="50.5" y="98" text-anchor="middle" font-size="10" style="fill:var(--text-muted)">Intent</text>
+          </g>
+          <g transform="translate(420,0)">
+            <path d="M 0 69.91 C 55.55 69.91, 45.45 69.91, 101 69.91 L 101 76.09 C 45.45 76.09, 55.55 76.09, 0 76.09 Z" style="fill:var(--chart-5)" />
+            <text x="50.5" y="62" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--text)">320</text>
+            <rect x="26" y="65" width="49" height="16" rx="8" style="fill:var(--ink)" />
+            <text x="50.5" y="76.5" text-anchor="middle" font-size="9.5" font-weight="700" style="fill:var(--surface)">8%</text>
+            <text x="50.5" y="98" text-anchor="middle" font-size="10" style="fill:var(--text-muted)">Purchase</text>
+          </g>
+        </svg>
+      </div>
+      <div class="demo-tile">
+        <span class="tile-label">Pizza — forma real do componente (LegionWebDev/sized-pie-chart): raio externo cresce com o valor, raio interno fixo</span>
+        <div class="pie-wrap">
+          <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="Distribuição com raio de fatia proporcional ao valor: Estágio A 90 (menor raio), B 173, C 200, D 275 (maior raio)">
+            <path d="M 50.28 34.00 A 16 16 0 0 1 60.87 38.26 L 58.15 41.20 A 12 12 0 0 0 50.21 38.00 Z" style="fill:var(--chart-1)" />
+            <path d="M 65.53 34.42 A 22 22 0 0 1 67.49 63.34 L 59.54 57.28 A 12 12 0 0 0 58.47 41.50 Z" style="fill:var(--chart-2)" />
+            <path d="M 71.67 67.74 A 28 28 0 0 1 30.23 69.83 L 41.53 58.50 A 12 12 0 0 0 59.29 57.60 Z" style="fill:var(--chart-3)" />
+            <path d="M 25.17 73.23 A 34 34 0 0 1 49.41 16.00 L 49.79 38.00 A 12 12 0 0 0 41.24 58.20 Z" style="fill:var(--chart-4)" />
+            <circle r="12" cx="50" cy="50" style="fill:var(--surface)" />
+          </svg>
+          <div class="pie-legend">
+            <span class="row"><span class="sw" style="background:var(--chart-4);"></span>Estágio D — 275 (maior raio)</span>
+            <span class="row"><span class="sw" style="background:var(--chart-3);"></span>Estágio C — 200</span>
+            <span class="row"><span class="sw" style="background:var(--chart-2);"></span>Estágio B — 173</span>
+            <span class="row"><span class="sw" style="background:var(--chart-1);"></span>Estágio A — 90 (menor raio)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label" style="margin-bottom: 10px;">Inventário de componentes</div>
+    <div class="inventory">
+      <div class="inventory-scroll">
+        <table>
+          <thead>
+            <tr><th>Componente</th><th>Fonte 21st.dev</th><th>Uso pretendido</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="comp-name">Gráfico de funil</td>
+              <td><code>@bklitai/funnel-chart-five</code></td>
+              <td>Funil de conversão do pipeline — aba Relatórios (hoje só tabela)</td>
+              <td><span class="badge badge-approved"><span class="badge-dot"></span>Aprovado</span></td>
+            </tr>
+            <tr>
+              <td class="comp-name">Gráfico de pizza</td>
+              <td><code>@LegionWebDev/sized-pie-chart</code></td>
+              <td>Distribuição (estágio/origem/equipe) — tela exata em decisão na Fase 2</td>
+              <td><span class="badge badge-approved"><span class="badge-dot"></span>Aprovado</span></td>
+            </tr>
+            <tr>
+              <td class="comp-name">Gráfico de barras</td>
+              <td><code>@LegionWebDev/glowing-bar-chart</code> (candidato)</td>
+              <td>Ainda não definido</td>
+              <td><span class="badge badge-pending"><span class="badge-dot"></span>Pendente — código não coletado</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label" style="margin-bottom: 10px;">Fases</div>
+    <div class="phase-list">
+      <div class="phase-card" data-status="blocked">
+        <span class="phase-num">0</span>
+        <div class="phase-main">
+          <div class="phase-top">
+            <span class="phase-title">Fundação no design-system</span>
+            <span class="badge badge-decision"><span class="badge-dot"></span>Aguarda doc 12 Fase 7</span>
+          </div>
+          <p class="phase-summary">Escala <code>--chart-1..N</code> em tokens.css (3 mecanismos de tema, contraste WCAG AA), dependências isoladas por capacidade (motion+clsx / recharts+CVA), ChartContainer adaptado aos tokens reais. Nenhuma tela real tocada ainda.</p>
+        </div>
+      </div>
+      <div class="phase-card" data-status="blocked">
+        <span class="phase-num">1</span>
+        <div class="phase-main">
+          <div class="phase-top">
+            <span class="phase-title">Funil de conversão em Relatórios</span>
+            <span class="badge badge-pending"><span class="badge-dot"></span>Aguarda Fase 0</span>
+          </div>
+          <p class="phase-summary"><code>funnel-chart-five</code> adaptado (sem "use client", tokens reais) integrado à aba de pipeline de <code>ReportsPage.tsx</code> com dado real.</p>
+        </div>
+      </div>
+      <div class="phase-card" data-status="blocked">
+        <span class="phase-num">2</span>
+        <div class="phase-main">
+          <div class="phase-top">
+            <span class="phase-title">Gráfico de pizza — tela a decidir</span>
+            <span class="badge badge-decision"><span class="badge-dot"></span>Decisão do dono do produto</span>
+          </div>
+          <p class="phase-summary">Candidatas: distribuição de oportunidades por estágio, origem, equipe/vendedor, ou composição de produtos numa proposta — não decidido sozinho, mesmo padrão da decisão de "Grupos econômicos" no doc 12.</p>
+        </div>
+      </div>
+      <div class="phase-card" data-status="blocked">
+        <span class="phase-num">3+</span>
+        <div class="phase-main">
+          <div class="phase-top">
+            <span class="phase-title">Próximos componentes</span>
+            <span class="badge badge-pending"><span class="badge-dot"></span>Em aberto</span>
+          </div>
+          <p class="phase-summary">Gráfico de barras cotado (código ainda não coletado — página do 21st.dev é client-rendered) + o que mais for escolhido. Cada um vira uma linha nova no inventário e uma fase nova aqui, reaproveitando a Fase 0.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footnote">
+    Plano completo e prompts de handoff: <code>docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md</code> · Pré-requisito: <code>docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md</code> Fase 7 · Design-system real: <code>prototype/packages/design-system</code>
+  </div>
+</main>
