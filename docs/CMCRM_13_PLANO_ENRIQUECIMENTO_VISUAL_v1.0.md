@@ -96,7 +96,39 @@ Validação: screenshot real da aba Relatórios logada (mesma credencial das fas
 Ao concluir: registre o achado (print antes/depois, decisão de nome do componente) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 2.
 ```
 
-*(Prompt da Fase 2 será finalizado quando o proprietário do produto escolher a tela de destino do gráfico de pizza — ver seção 3, Fase 2. Fases 3+ ganham prompt próprio quando um componente novo for aprovado.)*
+### Prompt — Fase 2 (Pizza — decisão de tela + implementação)
+
+```
+Você vai executar a Fase 2 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — gráfico de pizza. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 "Fase 2". Confirme que as Fases 0 e 1 deste plano já estão concluídas (fundação de --chart-*/ChartContainer no design-system, motion+clsx e recharts+class-variance-authority instalados, funil já integrado) antes de começar — se não estiverem, pare e avise.
+
+Esta fase é PRINCIPALMENTE uma decisão do proprietário do produto, mesmo padrão da Fase 1 do doc 12 ("Grupos econômicos"): NÃO escolha a tela sozinho. Apresente as telas candidatas (seção 3, Fase 2, deste plano) — distribuição de oportunidades por estágio, por origem de lead, ou por equipe/vendedor em Relatórios; ou composição de produtos numa proposta — e AGUARDE a resposta antes de implementar.
+
+Componente de origem: 21st.dev @LegionWebDev/components/pie-chart/sized-pie-chart (código completo colado numa conversa anterior — se não tiver em mãos, peça para ser colado de novo, não reconstrua de memória). Assinatura visual real do componente (confirmada por screenshot da página real do 21st.dev, não pelo código sozinho): NÃO é uma pizza comum — cada fatia tem raio interno FIXO e raio externo CRESCENTE proporcional ao valor (efeito "pinwheel" escalonado, ordenado do menor para o maior valor). Ao adaptar, preserve essa mecânica — não simplifique para fatias de raio uniforme (achado real desta sessão: a primeira versão do mockup do painel cometeu exatamente esse erro, corrigido depois de comparar com o screenshot real, ver seção 5).
+
+Objetivo: adaptar o wrapper ChartContainer/ChartTooltip/ChartLegend (já preparado na Fase 0) + o componente de pizza em si para prototype/packages/design-system/src/components/<Nome>/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais (nada de --foreground/--muted-foreground/--background), integrado com dado real da tela escolhida pelo proprietário do produto.
+
+Validação obrigatória: (1) screenshot real da tela escolhida, logada, tema claro E escuro; (2) comparação lado a lado com o screenshot real da página do componente em 21st.dev (Playwright headless contra a URL pública do componente — não confie só no código colado, o preview client-rendered pode divergir do que o código sozinho sugere) para confirmar que a forma (raio variável) foi preservada na adaptação; pnpm test do design-system verde.
+
+Ao concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 3 (use o template da seção 4 deste documento, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt).
+```
+
+### Prompt — Fase 3+ (template para o próximo componente aprovado)
+
+```
+Você vai executar uma nova fase do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — integração de [NOME DO COMPONENTE], fonte 21st.dev [@autor/caminho]. Leia o documento inteiro antes de começar, especialmente as seções 1 (decisões estruturais) e 2 (inventário).
+
+Pré-requisito: Fase 0 (fundação --chart-*/ChartContainer no design-system) já concluída — não refaça, só confirme que existe.
+
+Passo 1 — Compatibilidade real (não pule): antes de tocar em código, tire um screenshot real da página do componente em 21st.dev (Playwright headless — o preview é client-rendered, `WebFetch` não extrai o `.tsx`) e compare com o código colado. Identifique: variáveis/classes shadcn inexistentes no design-system real (--foreground, --muted-foreground, --background, --chart-N sem correspondência), dependências novas (motion, recharts, clsx, class-variance-authority ou outras), resíduo de Next.js ("use client"), e a MECÂNICA visual real do componente (não presuma que é um gráfico "padrão" da categoria — confirme pelo screenshot, mesmo erro cometido com o funil/pizza nesta sessão, ver seção 5). Registre os achados como uma nova linha na tabela da seção 2.
+
+Passo 2 — Se a tela de destino não estiver óbvia ou não tiver sido decidida ainda pelo proprietário do produto: apresente as opções e AGUARDE, mesmo padrão da Fase 2.
+
+Passo 3 — Adaptar para prototype/packages/design-system/src/components/<Nome>/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais, integrado à tela com dado real.
+
+Validação obrigatória: screenshot real da tela integrada (tema claro E escuro) comparado lado a lado com o screenshot real do componente original no 21st.dev, confirmando que a forma/mecânica foi preservada. pnpm test do design-system verde.
+
+Ao concluir: registre o achado (print antes/depois, decisões tomadas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt da próxima fase se houver outro componente já aprovado, ou registre que o plano fica em aberto aguardando novo componente.
+```
 
 ---
 
