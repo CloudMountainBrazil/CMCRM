@@ -121,6 +121,17 @@
 
   .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; }
   .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+  .prompt-toggle { margin-top: 10px; }
+  .prompt-toggle summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--accent); list-style: none; display: inline-flex; align-items: center; gap: 5px; }
+  .prompt-toggle summary::-webkit-details-marker { display: none; }
+  .prompt-toggle summary::before { content: "▸"; font-size: 9px; display: inline-block; transition: transform 0.15s ease; }
+  .prompt-toggle[open] summary::before { transform: rotate(90deg); }
+  .prompt-box { position: relative; margin-top: 10px; }
+  .prompt-box pre { background: var(--neutral-50); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 380px; overflow-y: auto; font-family: var(--font-mono); margin: 0; }
+  .copy-btn { margin-top: 8px; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .copy-btn:hover { background: var(--neutral-100); }
+  .copy-btn[data-copied="true"] { background: var(--success-bg); color: var(--success); border-color: var(--success); }
 </style>
 
 <main>
@@ -256,6 +267,23 @@
             <span class="badge badge-decision"><span class="badge-dot"></span>Aguarda doc 12 Fase 7</span>
           </div>
           <p class="phase-summary">Escala <code>--chart-1..N</code> em tokens.css (3 mecanismos de tema, contraste WCAG AA), dependências isoladas por capacidade (motion+clsx / recharts+CVA), ChartContainer adaptado aos tokens reais. Nenhuma tela real tocada ainda.</p>
+          <details class="prompt-toggle">
+            <summary>Ver prompt de handoff</summary>
+            <div class="prompt-box">
+              <pre id="prompt-fase0">Você vai executar a Fase 0 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — fundação de gráficos no pacote design-system. Leia o documento inteiro antes de começar, especialmente as seções 0, 1 e 2.
+
+Pré-requisito: confirme que docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md Fase 7 está fechada (seção 5 daquele doc) antes de tocar em qualquer coisa. Se não estiver, pare e avise — este plano não deve rodar em paralelo com as auditorias de fidelidade do doc 12.
+
+Contexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. O design-system real do produto (prototype/packages/design-system) NÃO é um projeto shadcn/ui: sem components.json, sem pasta /components/ui, tokens próprios em src/tokens.css (--accent, --ink, --mist, --neutral-0..900, --success/warning/danger/inactive, --surface, --border, --text*) mapeados para --color-* do Tailwind v4 via @theme em src/styles.css. Componentes seguem o padrão &lt;Nome&gt;/&lt;Nome&gt;.tsx + .stories.tsx + .test.tsx, exportados em src/index.ts (ver Sparkline, Kanban, DataTable como referência).
+
+Dois componentes do marketplace 21st.dev já foram aprovados pelo proprietário do produto para entrar (seção 2 do plano): um gráfico de funil (usa motion/react + clsx, variáveis --chart-1..5/--chart-grid/--chart-line-primary inexistentes hoje) e um gráfico de pizza (é o wrapper ChartContainer/ChartTooltip/ChartLegend completo do shadcn, usa recharts + class-variance-authority, também variáveis --chart-* inexistentes).
+
+Objetivo desta fase: (1) adicionar uma escala --chart-1..N a tokens.css nos três mecanismos de tema já usados por todo o resto do arquivo (:root, @media prefers-color-scheme, :root[data-theme]), validando contraste WCAG 2 AA como o arquivo já faz para --warning/--success/--neutral-500 (comentário no topo do arquivo explica o histórico) — não invente cores soltas, derive de uma paleta coerente com --accent/--ink/--mist já existentes. (2) Instalar motion + clsx (dependência do componente de funil) e recharts + class-variance-authority (dependência do componente de pizza) só no package.json do design-system, e criar uma versão adaptada do ChartContainer/ChartStyle/ChartTooltip do shadcn que usa os tokens reais (nada de --foreground/--muted-foreground/--background — troque por --text/--text-muted/--surface reais). (3) Criar UM componente de exemplo mínimo (pode ser um Storybook stub) provando que a fundação funciona nos dois temas antes de sair da fase — sem religar nenhuma tela real ainda, isso é Fase 1/2.
+
+Ao concluir: atualize a seção 5 do plano com o que foi decidido (paleta exata escolhida, valores de contraste medidos), commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 1 (já existe pronto no documento, só confirme que nada mudou).</pre>
+              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase0', this)">Copiar prompt</button>
+            </div>
+          </details>
         </div>
       </div>
       <div class="phase-card" data-status="blocked">
@@ -266,6 +294,21 @@
             <span class="badge badge-pending"><span class="badge-dot"></span>Aguarda Fase 0</span>
           </div>
           <p class="phase-summary"><code>funnel-chart-five</code> adaptado (sem "use client", tokens reais) integrado à aba de pipeline de <code>ReportsPage.tsx</code> com dado real.</p>
+          <details class="prompt-toggle">
+            <summary>Ver prompt de handoff</summary>
+            <div class="prompt-box">
+              <pre id="prompt-fase1">Você vai executar a Fase 1 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — gráfico de funil de conversão em Relatórios. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 "Fase 1". A Fase 0 já deixou pronta a fundação de tokens --chart-* e as dependências motion/clsx no design-system — não refaça essa parte, só confirme que existe antes de começar.
+
+Componente de origem: 21st.dev @bklitai/components/funnel-chart/funnel-chart-five (código completo já foi colado numa conversa anterior — se você não tiver o código-fonte em mãos, peça ao usuário para colar novamente antes de prosseguir, não tente reconstruir de memória).
+
+Objetivo: adaptar o componente para prototype/packages/design-system/src/components/FunnelChart/ (nome final a seu critério, mantendo claro que é um funil de conversão) seguindo o trio .tsx/.stories.tsx/.test.tsx do pacote. Remova "use client" (resíduo de Next.js, sem efeito aqui). Troque toda variável/classe shadcn (var(--chart-1..5), text-foreground, text-muted-foreground, bg-foreground, text-background) pelos tokens reais criados na Fase 0. Integre em production/apps/web/src/pages/reports/ReportsPage.tsx (aba de pipeline), usando o dado de estágio×valor já calculado ali — não crie endpoint novo.
+
+Validação: screenshot real da aba Relatórios logada (mesma credencial das fases do doc 12/doc10: admin@cloudmountain.com / CloudMountain@2026), tema claro E escuro (alternância já existe no Topbar portado pela Fase 0 do doc 12). pnpm test do design-system verde.
+
+Ao concluir: registre o achado (print antes/depois, decisão de nome do componente) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 2.</pre>
+              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase1', this)">Copiar prompt</button>
+            </div>
+          </details>
         </div>
       </div>
       <div class="phase-card" data-status="blocked">
@@ -276,6 +319,23 @@
             <span class="badge badge-decision"><span class="badge-dot"></span>Decisão do dono do produto</span>
           </div>
           <p class="phase-summary">Candidatas: distribuição de oportunidades por estágio, origem, equipe/vendedor, ou composição de produtos numa proposta — não decidido sozinho, mesmo padrão da decisão de "Grupos econômicos" no doc 12.</p>
+          <details class="prompt-toggle">
+            <summary>Ver prompt de handoff</summary>
+            <div class="prompt-box">
+              <pre id="prompt-fase2">Você vai executar a Fase 2 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — gráfico de pizza. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 "Fase 2". Confirme que as Fases 0 e 1 deste plano já estão concluídas (fundação de --chart-*/ChartContainer no design-system, motion+clsx e recharts+class-variance-authority instalados, funil já integrado) antes de começar — se não estiverem, pare e avise.
+
+Esta fase é PRINCIPALMENTE uma decisão do proprietário do produto, mesmo padrão da Fase 1 do doc 12 ("Grupos econômicos"): NÃO escolha a tela sozinho. Apresente as telas candidatas (seção 3, Fase 2, deste plano) — distribuição de oportunidades por estágio, por origem de lead, ou por equipe/vendedor em Relatórios; ou composição de produtos numa proposta — e AGUARDE a resposta antes de implementar.
+
+Componente de origem: 21st.dev @LegionWebDev/components/pie-chart/sized-pie-chart (código completo colado numa conversa anterior — se não tiver em mãos, peça para ser colado de novo, não reconstrua de memória). Assinatura visual real do componente (confirmada por screenshot da página real do 21st.dev, não pelo código sozinho): NÃO é uma pizza comum — cada fatia tem raio interno FIXO e raio externo CRESCENTE proporcional ao valor (efeito "pinwheel" escalonado, ordenado do menor para o maior valor). Ao adaptar, preserve essa mecânica — não simplifique para fatias de raio uniforme (achado real desta sessão: a primeira versão do mockup do painel cometeu exatamente esse erro, corrigido depois de comparar com o screenshot real, ver seção 5).
+
+Objetivo: adaptar o wrapper ChartContainer/ChartTooltip/ChartLegend (já preparado na Fase 0) + o componente de pizza em si para prototype/packages/design-system/src/components/&lt;Nome&gt;/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais (nada de --foreground/--muted-foreground/--background), integrado com dado real da tela escolhida pelo proprietário do produto.
+
+Validação obrigatória: (1) screenshot real da tela escolhida, logada, tema claro E escuro; (2) comparação lado a lado com o screenshot real da página do componente em 21st.dev (Playwright headless contra a URL pública do componente — não confie só no código colado, o preview client-rendered pode divergir do que o código sozinho sugere) para confirmar que a forma (raio variável) foi preservada na adaptação; pnpm test do design-system verde.
+
+Ao concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 3 (use o template da seção 4 deste documento, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt).</pre>
+              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase2', this)">Copiar prompt</button>
+            </div>
+          </details>
         </div>
       </div>
       <div class="phase-card" data-status="blocked">
@@ -286,6 +346,25 @@
             <span class="badge badge-pending"><span class="badge-dot"></span>Em aberto</span>
           </div>
           <p class="phase-summary">Gráfico de barras cotado (código ainda não coletado — página do 21st.dev é client-rendered) + o que mais for escolhido. Cada um vira uma linha nova no inventário e uma fase nova aqui, reaproveitando a Fase 0.</p>
+          <details class="prompt-toggle">
+            <summary>Ver prompt-template de handoff</summary>
+            <div class="prompt-box">
+              <pre id="prompt-fase3">Você vai executar uma nova fase do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — integração de [NOME DO COMPONENTE], fonte 21st.dev [@autor/caminho]. Leia o documento inteiro antes de começar, especialmente as seções 1 (decisões estruturais) e 2 (inventário).
+
+Pré-requisito: Fase 0 (fundação --chart-*/ChartContainer no design-system) já concluída — não refaça, só confirme que existe.
+
+Passo 1 — Compatibilidade real (não pule): antes de tocar em código, tire um screenshot real da página do componente em 21st.dev (Playwright headless — o preview é client-rendered, WebFetch não extrai o .tsx) e compare com o código colado. Identifique: variáveis/classes shadcn inexistentes no design-system real (--foreground, --muted-foreground, --background, --chart-N sem correspondência), dependências novas (motion, recharts, clsx, class-variance-authority ou outras), resíduo de Next.js ("use client"), e a MECÂNICA visual real do componente (não presuma que é um gráfico "padrão" da categoria — confirme pelo screenshot, mesmo erro cometido com o funil/pizza nesta sessão, ver seção 5). Registre os achados como uma nova linha na tabela da seção 2.
+
+Passo 2 — Se a tela de destino não estiver óbvia ou não tiver sido decidida ainda pelo proprietário do produto: apresente as opções e AGUARDE, mesmo padrão da Fase 2.
+
+Passo 3 — Adaptar para prototype/packages/design-system/src/components/&lt;Nome&gt;/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais, integrado à tela com dado real.
+
+Validação obrigatória: screenshot real da tela integrada (tema claro E escuro) comparado lado a lado com o screenshot real do componente original no 21st.dev, confirmando que a forma/mecânica foi preservada. pnpm test do design-system verde.
+
+Ao concluir: registre o achado (print antes/depois, decisões tomadas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt da próxima fase se houver outro componente já aprovado, ou registre que o plano fica em aberto aguardando novo componente.</pre>
+              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase3', this)">Copiar prompt</button>
+            </div>
+          </details>
         </div>
       </div>
     </div>
@@ -295,3 +374,32 @@
     Plano completo e prompts de handoff: <code>docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md</code> · Pré-requisito: <code>docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md</code> Fase 7 · Design-system real: <code>prototype/packages/design-system</code>
   </div>
 </main>
+
+<script>
+  function copyPrompt(id, btn) {
+    var pre = document.getElementById(id);
+    var text = pre.textContent;
+    var done = function () {
+      btn.dataset.copied = "true";
+      var original = btn.textContent;
+      btn.textContent = "Copiado!";
+      setTimeout(function () {
+        btn.textContent = original;
+        btn.dataset.copied = "false";
+      }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, done);
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      done();
+    }
+  }
+</script>
