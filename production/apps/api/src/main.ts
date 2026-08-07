@@ -1,10 +1,24 @@
 import "reflect-metadata";
+import { readFileSync } from "node:fs";
 import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+
+// HTTPS local opcional (API_DEV_HTTPS=true), NUNCA o padrão — mesmo padrão/motivo de
+// `apps/web/vite.config.ts`: testar via IP da rede local em vez de localhost exige que
+// TODO endpoint chamado pela página seja HTTPS (a própria página já precisa ser HTTPS por
+// causa do Web Crypto/PKCE do login; misturar HTTPS+HTTP nessa cadeia é bloqueado como
+// mixed content pelo navegador). Reaproveita o certificado autoassinado de apps/web/.certs.
+const httpsOptions =
+  process.env.API_DEV_HTTPS === "true"
+    ? {
+        cert: readFileSync(new URL("../../web/.certs/dev-cert.pem", import.meta.url)),
+        key: readFileSync(new URL("../../web/.certs/dev-key.pem", import.meta.url)),
+      }
+    : undefined;
 
 async function bootstrap() {
   // Fase 5 (doc 10 §3, achado real desta fase): `rawBody: true` é a opção NATIVA do NestJS
@@ -16,7 +30,7 @@ async function bootstrap() {
   // reproduzível rodando o servidor de verdade, não no `typecheck`). Necessário para validar
   // a assinatura HMAC do webhook do WhatsApp (`X-Hub-Signature-256`, ADR 0007 §4.1) antes de
   // qualquer parse — `request.rawBody` fica disponível no app inteiro.
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(), {
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(httpsOptions ? { https: httpsOptions } : {}), {
     logger: ["error", "warn", "log"],
     rawBody: true,
   });
@@ -27,7 +41,9 @@ async function bootstrap() {
   // do plano", que é aplicado por linha em `CompaniesService.importCsv`).
   await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
 
-  const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+  // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
+  // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.
+  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
   // Achado real da Fase 2 (doc 10 §6): o default de `@fastify/cors` (herdado por
   // `app.enableCors()` no adapter Fastify) NÃO inclui PATCH em `Access-Control-Allow-
   // Methods` — Fases 0/1 nunca chamaram PATCH do browser (só GET/POST), então o bug ficou
@@ -36,7 +52,7 @@ async function bootstrap() {
   // PATCH is not allowed by Access-Control-Allow-Methods in preflight response" — 100%
   // client-side (nem chega a logar no backend), só reproduzível via `fetch()` real no
   // browser, não via `page.request` do Playwright (que não passa pelo CORS do browser).
-  app.enableCors({ origin: [webOrigin], credentials: true, methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"] });
+  app.enableCors({ origin: webOrigins, credentials: true, methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"] });
   app.setGlobalPrefix("api");
 
   // Fase 1 (doc 10 §3): primeiros DTOs reais com corpo de requisição (bootstrap de

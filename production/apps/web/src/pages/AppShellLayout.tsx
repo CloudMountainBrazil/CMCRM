@@ -3,7 +3,6 @@ import { Button } from "design-system";
 import { signOut } from "../auth/oidc.js";
 
 const NAV_ITEMS = [
-  { label: "Visão geral", path: "/app", activeMatch: "/app" },
   { label: "Meu Dia", path: "/app/today", activeMatch: "/app/today" },
   { label: "Empresas", path: "/app/companies", activeMatch: "/app/companies" },
   { label: "Pessoas", path: "/app/people", activeMatch: "/app/people" },
@@ -45,10 +44,9 @@ export function AppShellLayout() {
             `AdminLayout`. */}
         <nav className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto whitespace-nowrap">
           {NAV_ITEMS.map((item) => {
-            // "Visão geral" (/app) só fica ativo na raiz exata — as demais entradas usam
-            // startsWith(activeMatch) para cobrir telas de detalhe/sub-rotas (ex.
+            // startsWith(activeMatch) cobre telas de detalhe/sub-rotas (ex.
             // /app/companies/:id, ou qualquer /app/admin/* sob "Administração").
-            const isActive = item.activeMatch === "/app" ? pathname === "/app" : pathname.startsWith(item.activeMatch);
+            const isActive = pathname.startsWith(item.activeMatch);
             return (
               <a
                 key={item.path}

@@ -14,7 +14,11 @@ async function main() {
   const realm = requireEnv("KEYCLOAK_REALM");
   const adminUsername = requireEnv("KEYCLOAK_ADMIN_USER");
   const adminPassword = requireEnv("KEYCLOAK_ADMIN_PASSWORD");
-  const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+  // WEB_ORIGIN aceita lista separada por vírgula (mesmo padrão de apps/api/src/main.ts) —
+  // achado real: recriar o realm (ex. limpeza de dados de teste) resetava o client
+  // cmcrm-web para só `http://localhost:5173`, derrubando o acesso via IP da rede local
+  // que só existia como ajuste manual via admin API, perdido a cada recriação.
+  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
 
   const token = await getAdminToken({ baseUrl, adminUsername, adminPassword });
   const admin = new AdminClient(baseUrl, token);
@@ -46,8 +50,8 @@ async function main() {
     // `infra/dedicated/docker-compose.yml`) e login falhava com "Invalid redirect_uri".
     // `WEB_ORIGIN` já existe e serve exatamente para isso do lado da API (`main.ts`, CORS)
     // — mesma variável, mesmo valor, sem introduzir uma segunda fonte de verdade.
-    redirectUris: [`${webOrigin}/*`],
-    webOrigins: [webOrigin],
+    redirectUris: webOrigins.map((o) => `${o}/*`),
+    webOrigins,
     attributes: { "pkce.code.challenge.method": "S256" },
   });
   console.log("client público cmcrm-web (PKCE) ok");
