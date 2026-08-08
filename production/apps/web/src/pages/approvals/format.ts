@@ -22,8 +22,19 @@ export function approvalsForTab(approvals: ApprovalDto[], tab: ApprovalTab): App
   return approvals.filter((approval) => approval.category === tab);
 }
 
+/**
+ * Fase 3 (doc 12): auditoria de fidelidade encontrou aprovações originadas por agente de IA
+ * (categoria "ia") mostrando "Solicitação" genérica — o protótipo mostra "Proposto pelo
+ * agente {nome}" (`requestedByAgentName`, mock), e o dado real equivalente (`payload.agentKey`,
+ * já presente em `ApprovalItemAiPayload`, Fase 10 do Gate F) só não estava sendo lido aqui.
+ * Mostra a chave crua do agente (ex. "qualidade-crm"), mesma convenção já usada em produção
+ * para identificar agente ao usuário (`AdminAiRunsPage`, `{run.agentKey}`) — sem buscar o
+ * catálogo (`GET /ai/agents`) só para este rótulo.
+ */
 export function requesterLabel(approval: ApprovalDto): string {
   if (approval.requestedByUserName) return `Solicitado por ${approval.requestedByUserName}`;
+  const agentKey = approval.items.find((item) => item.payload?.agentKey)?.payload?.agentKey;
+  if (agentKey) return `Proposto pelo agente ${agentKey}`;
   return "Solicitação";
 }
 
