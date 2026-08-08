@@ -26,6 +26,7 @@ export class AuditController {
   list(
     @TenantCtx() tenantContext: TenantContext,
     @Query("entityTable") entityTable?: string,
+    @Query("entityId") entityId?: string,
     @Query("action") action?: string,
     @Query("actorUserId") actorUserId?: string,
     @Query("page") page?: string,
@@ -33,6 +34,7 @@ export class AuditController {
   ) {
     return this.audit.list(tenantContext, {
       entityTable,
+      entityId,
       action,
       actorUserId,
       page: page ? Number(page) : undefined,

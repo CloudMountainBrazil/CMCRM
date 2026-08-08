@@ -19,8 +19,13 @@ export class CommunicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Lista a fila de comunicações real visível ao perfil do usuário" })
-  list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Query("status") status?: string) {
-    return this.communications.list(tenantContext, viewerEmail, { status });
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("status") status?: string,
+    @Query("companyId") companyId?: string,
+  ) {
+    return this.communications.list(tenantContext, viewerEmail, { status, companyId });
   }
 
   @Get(":id")

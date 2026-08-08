@@ -3,7 +3,9 @@ import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge, type BadgeVariant, DataTable, EmptyState, FilterBar, SkeletonStack } from "design-system";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
+import { formatLastInteraction } from "../companies/format.js";
 import { CreatePersonDialog } from "./CreatePersonDialog.js";
+import { decisionRoleLabel } from "./format.js";
 
 const INFLUENCE_VARIANT: Record<string, BadgeVariant> = { alta: "success", media: "warning", baixa: "inactive" };
 const INFLUENCE_LABEL: Record<string, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
@@ -41,6 +43,13 @@ export function PeoplePage() {
   const columns: ColumnDef<PersonListItemDto>[] = [
     { id: "nome", header: "Nome", accessorFn: (row) => row.name, cell: ({ row }) => <span className="font-semibold text-text">{row.original.name}</span> },
     { id: "cargo", header: "Cargo", accessorFn: (row) => row.title ?? "—" },
+    {
+      id: "empresa",
+      header: "Empresa",
+      accessorFn: (row) => row.companyName ?? "—",
+      cell: ({ getValue }) => <span className="text-text-muted">{getValue<string>()}</span>,
+    },
+    { id: "papel", header: "Papel de decisão", accessorFn: (row) => decisionRoleLabel(row.decisionRole) },
     { id: "email", header: "E-mail", accessorFn: (row) => row.emails[0] ?? "—" },
     { id: "responsavel", header: "Responsável", accessorFn: (row) => row.ownerName ?? "—" },
     {
@@ -53,6 +62,12 @@ export function PeoplePage() {
         ) : (
           <span className="text-text-muted">—</span>
         ),
+    },
+    {
+      id: "ultima",
+      header: "Última interação",
+      accessorFn: (row) => row.lastInteractionAt ?? "",
+      cell: ({ row }) => <span className="text-text-muted">{formatLastInteraction(row.original.lastInteractionAt)}</span>,
     },
   ];
 

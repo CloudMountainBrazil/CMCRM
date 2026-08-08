@@ -60,6 +60,17 @@ export class PeopleService {
           "people.last_interaction_at as lastInteractionAt",
           "people.status",
           "people.created_at as createdAt",
+          // doc 12 Fase 4: empresa vinculada não aparecia na lista (só no detalhe, via
+          // `companyLinks`) — subquery escalar (não join) porque `company_people` é N:N e a
+          // lista precisa de no máximo 1 nome por linha; vínculo atual primeiro, depois o
+          // mais antigo, mesmo critério de prioridade que `is_current` já expressa no schema.
+          sql<string | null>`(
+            select companies.name from company_people
+            inner join companies on companies.id = company_people.company_id
+            where company_people.person_id = people.id
+            order by company_people.is_current desc, company_people.created_at asc
+            limit 1
+          )`.as("companyName"),
         ])
         .$if(Boolean(companyId), (qb) =>
           qb.where((eb) =>

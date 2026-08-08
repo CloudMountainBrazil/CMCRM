@@ -71,9 +71,12 @@ export interface MoveOpportunityStagePayload {
  * Kanban+tabela+painel lateral, agora dado real via estes endpoints (`JwtAuthGuard` +
  * `BusinessWriteGuard` nas rotas de escrita, 403 real para Visualizador).
  */
-export function listOpportunities(query?: string): Promise<OpportunityListItemDto[]> {
-  const search = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  return apiGet(`/opportunities${search}`);
+export function listOpportunities(query?: string, companyId?: string): Promise<OpportunityListItemDto[]> {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set("q", query.trim());
+  if (companyId) params.set("companyId", companyId);
+  const search = params.toString();
+  return apiGet(`/opportunities${search ? `?${search}` : ""}`);
 }
 
 export function getOpportunity(id: string): Promise<OpportunityDetailDto> {

@@ -94,13 +94,16 @@ export class CommunicationsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string }) {
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string }) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (filter.status) builder = builder.where("communications.status", "=", filter.status);
+      // doc 12 Fase 4: aba "Comunicações" da Empresa 360 nunca foi religada — reusa este
+      // mesmo `list()` filtrado, em vez de um endpoint novo.
+      if (filter.companyId) builder = builder.where("communications.company_id", "=", filter.companyId);
       return builder.orderBy("communications.last_message_at", "desc").limit(500).execute();
     });
   }

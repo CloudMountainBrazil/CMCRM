@@ -1,13 +1,31 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, EmptyState, SkeletonStack, Tabs } from "design-system";
+import { Badge, type BadgeVariant, EmptyState, SkeletonStack, Tabs } from "design-system";
+import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
+import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
+import { ApiError } from "../../api/client.js";
+import { type CommunicationDto, type CommunicationStatus, listCommunications } from "../../api/communications.js";
+import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
+import { formatCurrencyBRL, opportunityValueNumber } from "../opportunities/format.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
+
+const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
+  aguardando_humano: "Aguardando humano",
+  em_atendimento: "Em atendimento",
+  resolvida: "Resolvida",
+};
+
+const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = {
+  aguardando_humano: "warning",
+  em_atendimento: "success",
+  resolvida: "inactive",
+};
 
 function AccountCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -40,17 +58,30 @@ function ModuleNotBuiltYet({ moduleLabel, phaseLabel }: { moduleLabel: string; p
  * Empresa 360 (Fase 2, doc 10 §3) — evolução real de `CompanyDetailPage.tsx` do protótipo:
  * mesmas 9 abas (`Tabs`), agora dado real via `GET /companies/:id` + `GET /people?
  * companyId=`. "Visão geral", "Pessoas", "Atividades" (Fase 4) e "Documentos" (Fase 6, real
- * via `DocumentsPanel`) têm dado real — as demais abas dependem de módulos que só existem em
- * fases futuras (Oportunidades: Fase 3, gap conhecido não religado nesta tela — doc 10 §6 v1.6;
- * Comunicações: Fase 5, gap idêntico; Produtos: Fase 8; Inteligência: Fase 10;
- * Histórico/auditoria: Fase 11) — mostram um vazio real e honesto (`ModuleNotBuiltYet`), nunca
- * dado fabricado (doc 08, decisão 37, doc 10 §2 item 9).
+ * via `DocumentsPanel`) tinham dado real desde as fases originais.
+ *
+ * doc 12 Fase 4 (auditoria de fidelidade): "Oportunidades"/"Comunicações"/"Histórico"
+ * mostravam `ModuleNotBuiltYet` apontando para fases do Gate F que JÁ tinham fechado havia
+ * muito tempo (Fase 3, Fase 5, Fase 11) — o texto nunca foi atualizado quando os módulos
+ * ficaram reais, achado idêntico ao já registrado para o card "Oportunidades" da Visão
+ * Geral (Fase 1 deste plano). As três agora religam para `listOpportunities`/
+ * `listCommunications` (ambos já retornavam `companyId`/`companyName`, só faltava o filtro
+ * de servidor) e `listAuditLog` (Fase 11 do Gate F, restrito a `org_admin` por decisão
+ * original — perfis sem essa permissão veem um aviso, não um erro).
+ *
+ * "Produtos" e "Inteligência" continuam com `ModuleNotBuiltYet`: nenhum dos dois modela
+ * hoje um vínculo real por empresa (nem no protótipo, que já disclaimava os dois como fora
+ * de escopo) — registrado como gap real, não uma fabricação de dado.
  */
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
   const navigate = useNavigate();
   const [company, setCompany] = useState<CompanyDetailDto | null>(null);
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
+  const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
+  const [communications, setCommunications] = useState<CommunicationDto[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
+  const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -61,11 +92,13 @@ export function CompanyDetailPage() {
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
-    Promise.all([getCompany(companyId), listPeople(undefined, companyId)])
-      .then(([companyData, peopleData]) => {
+    Promise.all([getCompany(companyId), listPeople(undefined, companyId), listOpportunities(undefined, companyId), listCommunications({ companyId })])
+      .then(([companyData, peopleData, opportunityData, communicationData]) => {
         if (cancelled) return;
         setCompany(companyData);
         setPeople(peopleData);
+        setOpportunities(opportunityData);
+        setCommunications(communicationData);
         setLoading(false);
       })
       .catch(() => {
@@ -73,6 +106,16 @@ export function CompanyDetailPage() {
           setNotFound(true);
           setLoading(false);
         }
+      });
+    // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
+    // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
+    // página, só a aba "Histórico".
+    listAuditLog({ entityTable: "companies", entityId: companyId })
+      .then((page) => {
+        if (!cancelled) setAuditEntries(page.items);
+      })
+      .catch((err) => {
+        if (!cancelled && err instanceof ApiError && err.status === 403) setAuditForbidden(true);
       });
     return () => {
       cancelled = true;
@@ -149,7 +192,22 @@ export function CompanyDetailPage() {
                   {company.nextAction ? <ListRow name={company.nextAction} meta="Empresa" /> : <CardEmpty>Nenhum próximo passo registrado.</CardEmpty>}
                 </AccountCard>
                 <AccountCard title="Oportunidades">
-                  <CardEmpty>Módulo `opportunities` ainda não existe (Fase 3).</CardEmpty>
+                  {opportunities.length === 0 ? (
+                    <CardEmpty>Nenhuma oportunidade registrada.</CardEmpty>
+                  ) : (
+                    opportunities
+                      .slice(0, 4)
+                      .map((opportunity) => (
+                        <button
+                          key={opportunity.id}
+                          type="button"
+                          className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
+                          onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
+                        >
+                          <ListRow name={opportunity.name} meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
+                        </button>
+                      ))
+                  )}
                 </AccountCard>
               </div>
             ),
@@ -181,13 +239,88 @@ export function CompanyDetailPage() {
               </div>
             ),
           },
-          { value: "oportunidades", label: "Oportunidades", content: <ModuleNotBuiltYet moduleLabel="Oportunidades" phaseLabel="Fase 3" /> },
+          {
+            value: "oportunidades",
+            label: "Oportunidades",
+            content:
+              opportunities.length === 0 ? (
+                <EmptyState title="Nenhuma oportunidade" description="Esta empresa ainda não tem oportunidades registradas." />
+              ) : (
+                <AccountCard title="Oportunidades">
+                  {opportunities.map((opportunity) => (
+                    <button
+                      key={opportunity.id}
+                      type="button"
+                      className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
+                      onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
+                    >
+                      <ListRow name={opportunity.name} meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`} />
+                    </button>
+                  ))}
+                </AccountCard>
+              ),
+          },
           { value: "atividades", label: "Atividades", content: <ActivityTimeline companyId={company.id} /> },
-          { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
+          {
+            value: "comunicacoes",
+            label: "Comunicações",
+            content:
+              communications.length === 0 ? (
+                <EmptyState title="Nenhuma conversa vinculada" description="Comunicações associadas a esta empresa aparecem aqui." />
+              ) : (
+                <AccountCard title="Conversas vinculadas">
+                  {communications.map((communication) => (
+                    // `communications` não tem rota própria por id (a fila em `/app/communications`
+                    // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
+                    // link morto.
+                    <button
+                      key={communication.id}
+                      type="button"
+                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+                      onClick={() => void navigate({ to: "/app/communications" })}
+                    >
+                      <span className="flex-1 font-sans text-xs font-semibold text-text">
+                        {communication.contactName ?? communication.contactPhone} · {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
+                      </span>
+                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>{COMMUNICATION_STATUS_LABEL[communication.status]}</Badge>
+                    </button>
+                  ))}
+                </AccountCard>
+              ),
+          },
           { value: "documentos", label: "Documentos", content: <DocumentsPanel companyId={company.id} /> },
           { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
           { value: "inteligencia", label: "Inteligência", content: <ModuleNotBuiltYet moduleLabel="Inteligência de conta (IA)" phaseLabel="Fase 10" /> },
-          { value: "historico", label: "Histórico", content: <ModuleNotBuiltYet moduleLabel="Trilha de auditoria" phaseLabel="Fase 11" /> },
+          {
+            value: "historico",
+            label: "Histórico",
+            content: auditForbidden ? (
+              <EmptyState
+                title="Restrito ao Administrador da Organização"
+                description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
+              />
+            ) : auditEntries.length === 0 ? (
+              <EmptyState title="Nenhuma alteração registrada" description="O histórico de criação/edição desta empresa aparecerá aqui." />
+            ) : (
+              <AccountCard title="Histórico de alterações">
+                {auditEntries.map((entry) => {
+                  const { summary, title } = summarizeChanges(entry.changes);
+                  return (
+                    <div key={entry.id} className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0" title={title}>
+                      <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+                        <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+                        <span>·</span>
+                        <span>{entry.actorUserName ?? "Sistema"}</span>
+                        <span>·</span>
+                        <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+                      </div>
+                      <span className="font-sans text-xs text-text">{summary}</span>
+                    </div>
+                  );
+                })}
+              </AccountCard>
+            ),
+          },
         ]}
       />
     </div>

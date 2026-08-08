@@ -11,6 +11,8 @@ export interface PersonListItemDto {
   decisionRole: string | null;
   ownerUserId: string | null;
   ownerName: string | null;
+  /** doc 12 Fase 4 — nome da empresa vinculada atual (ou mais antiga, se nenhuma marcada como atual); null se sem vínculo. */
+  companyName: string | null;
   lastInteractionAt: string | null;
   status: string;
   createdAt: string;

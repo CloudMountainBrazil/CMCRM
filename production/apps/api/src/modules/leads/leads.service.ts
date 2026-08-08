@@ -24,6 +24,11 @@ const DETAIL_COLUMNS = [
   "leads.owner_user_id as ownerUserId",
   "owner.name as ownerName",
   "leads.converted_company_id as convertedCompanyId",
+  // doc 12 Fase 4: "Convertido em" nunca apareceu na lista de produção — o dado
+  // (`convertedCompanyId`) já era real desde a Fase 3 do Gate F, só faltava o nome
+  // legível (join com `companies`, mesmo padrão já usado por `CompaniesService` para
+  // `economicGroupName`).
+  "convertedCompany.name as convertedCompanyName",
   "leads.converted_opportunity_id as convertedOpportunityId",
   "leads.ambiguous_matches as ambiguousMatches",
   "leads.ai_suggestion_pending as aiSuggestionPending",
@@ -74,7 +79,11 @@ export class LeadsService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let builder = trx.selectFrom("leads").leftJoin("users as owner", "owner.id", "leads.owner_user_id").select(DETAIL_COLUMNS);
+      let builder = trx
+        .selectFrom("leads")
+        .leftJoin("users as owner", "owner.id", "leads.owner_user_id")
+        .leftJoin("companies as convertedCompany", "convertedCompany.id", "leads.converted_company_id")
+        .select(DETAIL_COLUMNS);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       return builder.orderBy("leads.created_at", "desc").limit(500).execute();
@@ -82,7 +91,12 @@ export class LeadsService {
   }
 
   private selectDetail(trx: Transaction<Database>, id: string) {
-    return trx.selectFrom("leads").leftJoin("users as owner", "owner.id", "leads.owner_user_id").select(DETAIL_COLUMNS).where("leads.id", "=", id);
+    return trx
+      .selectFrom("leads")
+      .leftJoin("users as owner", "owner.id", "leads.owner_user_id")
+      .leftJoin("companies as convertedCompany", "convertedCompany.id", "leads.converted_company_id")
+      .select(DETAIL_COLUMNS)
+      .where("leads.id", "=", id);
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {

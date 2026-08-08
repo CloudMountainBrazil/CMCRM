@@ -25,6 +25,7 @@ export interface AuditLogPageDto {
 
 export interface ListAuditLogFilter {
   entityTable?: string;
+  entityId?: string;
   action?: string;
   actorUserId?: string;
   page?: number;
@@ -39,6 +40,7 @@ export interface ListAuditLogFilter {
 export function listAuditLog(filter: ListAuditLogFilter = {}): Promise<AuditLogPageDto> {
   const params = new URLSearchParams();
   if (filter.entityTable) params.set("entityTable", filter.entityTable);
+  if (filter.entityId) params.set("entityId", filter.entityId);
   if (filter.action) params.set("action", filter.action);
   if (filter.actorUserId) params.set("actorUserId", filter.actorUserId);
   if (filter.page) params.set("page", String(filter.page));

@@ -4,7 +4,7 @@ import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
-const ACTION_LABEL: Record<string, string> = { insert: "Criação", update: "Edição", delete: "Exclusão" };
+export const ACTION_LABEL: Record<string, string> = { insert: "Criação", update: "Edição", delete: "Exclusão" };
 const PAGE_SIZE = 50;
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinelas não vazias, convertidas para `undefined` só na chamada da API (ver `listAuditLog`). */
@@ -39,8 +39,12 @@ const ACTION_OPTIONS = [
   { value: "delete", label: "Exclusão" },
 ];
 
-/** Resumo legível de `{old, new}` sem despejar o JSON cru: lista os campos que mudaram entre `old`/`new` (ou só as chaves presentes em criação/exclusão). */
-function summarizeChanges(changes: AuditLogEntryDto["changes"]): { summary: string; title: string } {
+/**
+ * Resumo legível de `{old, new}` sem despejar o JSON cru: lista os campos que mudaram entre
+ * `old`/`new` (ou só as chaves presentes em criação/exclusão). Exportada (doc 12 Fase 4) para
+ * reuso na aba "Histórico" da Empresa 360 — mesma formatação, sem duplicar a lógica.
+ */
+export function summarizeChanges(changes: AuditLogEntryDto["changes"]): { summary: string; title: string } {
   const { old: before, new: after } = changes;
   if (before && after) {
     const keys = Object.keys(after).filter((key) => key !== "search_vector" && JSON.stringify(after[key]) !== JSON.stringify(before[key]));
@@ -56,7 +60,7 @@ function summarizeChanges(changes: AuditLogEntryDto["changes"]): { summary: stri
   return { summary: "—", title: "" };
 }
 
-function formatFieldValue(value: unknown): string {
+export function formatFieldValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "object") return JSON.stringify(value).slice(0, 40);
   return String(value).slice(0, 40);

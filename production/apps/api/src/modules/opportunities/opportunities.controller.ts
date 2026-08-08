@@ -20,8 +20,13 @@ export class OpportunitiesController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Lista oportunidades reais visíveis ao perfil do usuário (Gestor: só a equipe; Pré-vendas: só vinculadas)" })
-  list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Query("q") q?: string) {
-    return this.opportunities.list(tenantContext, viewerEmail, q);
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("q") q?: string,
+    @Query("companyId") companyId?: string,
+  ) {
+    return this.opportunities.list(tenantContext, viewerEmail, q, companyId);
   }
 
   @Get(":id")

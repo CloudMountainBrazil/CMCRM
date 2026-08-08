@@ -102,6 +102,17 @@ export function LeadsPage() {
       accessorFn: (lead) => lead.ownerName ?? "—",
     },
     {
+      id: "convertido",
+      header: "Convertido em",
+      accessorFn: (lead) => lead.convertedCompanyName ?? "",
+      cell: ({ row }) =>
+        row.original.convertedCompanyName ? (
+          <span className="font-medium text-accent">{row.original.convertedCompanyName}</span>
+        ) : (
+          <span className="text-text-muted">—</span>
+        ),
+    },
+    {
       id: "criado",
       header: "Criado em",
       accessorFn: (lead) => lead.createdAt,

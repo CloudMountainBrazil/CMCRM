@@ -91,7 +91,7 @@ export class OpportunitiesService {
     return null;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, query?: string) {
+  async list(tenantContext: TenantContext, viewerEmail: string, query?: string, companyId?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
@@ -104,6 +104,10 @@ export class OpportunitiesService {
 
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
+
+      // doc 12 Fase 4: aba "Oportunidades" da Empresa 360 nunca foi religada — reusa este
+      // mesmo `list()` filtrado, em vez de um endpoint novo.
+      if (companyId) builder = builder.where("opportunities.company_id", "=", companyId);
 
       const trimmed = query?.trim();
       if (trimmed) {

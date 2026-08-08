@@ -18,6 +18,8 @@ export interface LeadDto {
   ownerUserId: string | null;
   ownerName: string | null;
   convertedCompanyId: string | null;
+  /** doc 12 Fase 4 — nome da empresa gerada pela conversão; null se o lead nunca foi convertido. */
+  convertedCompanyName: string | null;
   convertedOpportunityId: string | null;
   ambiguousMatches: LeadAmbiguousMatch[];
   /** Fase 10 (doc 10 §3): true enquanto existe uma sugestão real de agente de IA pendente de decisão na fila de Aprovações (categoria 'ia') para este lead. */

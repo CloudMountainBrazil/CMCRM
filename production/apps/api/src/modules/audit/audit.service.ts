@@ -5,6 +5,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 
 export interface ListAuditLogFilter {
   entityTable?: string;
+  entityId?: string;
   action?: string;
   actorUserId?: string;
   page?: number;
@@ -50,6 +51,12 @@ export class AuditService {
       if (filter.entityTable) {
         itemsBuilder = itemsBuilder.where("audit_log.entity_table", "=", filter.entityTable);
         countBuilder = countBuilder.where("audit_log.entity_table", "=", filter.entityTable);
+      }
+      // doc 12 Fase 4: aba "Histórico" da Empresa 360 nunca foi religada — reusa a mesma
+      // trilha imutável já provada na Fase 11 do Gate F, filtrada por entidade.
+      if (filter.entityId) {
+        itemsBuilder = itemsBuilder.where("audit_log.entity_id", "=", filter.entityId);
+        countBuilder = countBuilder.where("audit_log.entity_id", "=", filter.entityId);
       }
       if (filter.action) {
         itemsBuilder = itemsBuilder.where("audit_log.action", "=", filter.action);
