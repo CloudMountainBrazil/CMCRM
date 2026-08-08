@@ -39,7 +39,7 @@ async function loginAsAdmin(page: import("@playwright/test").Page) {
 test("tarefa real: criar vinculada a empresa, aparecer em Meu Dia e refletir conclusão via polling sem reload", async ({ page }) => {
   test.setTimeout(90_000);
   // 0. Tenant real via bootstrap (mesmo endpoint das Fases 1-3).
-  const bootstrapResponse = await page.request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await page.request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: adminName, email: adminEmail, senha: adminPassword },
       organization: { nomeExibicao: orgDisplayName, razaoSocial: `${orgDisplayName} Ltda`, cnpj: "44.555.666/0001-77", pais: "Brasil", fusoHorario: "America/Sao_Paulo", moeda: "BRL" },

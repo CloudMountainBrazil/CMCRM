@@ -19,7 +19,7 @@ const productCode = `PRD-F9-E2E-${stamp}`;
 const productName = `Produto Aprovações E2E ${stamp}`;
 
 test("aprovação automática abaixo do limite, escalonamento acima com decisão real e aprovação parcial real com efeito real no dado", async ({ page, request }) => {
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase9 Aprovações E2E", email: adminEmail, senha: adminPassword },
       organization: {

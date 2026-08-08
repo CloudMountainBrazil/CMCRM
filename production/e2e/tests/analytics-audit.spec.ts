@@ -26,7 +26,7 @@ async function loginAsAdmin(page: import("@playwright/test").Page) {
 }
 
 test("edição real de empresa gera linha real de auditoria e Relatórios mostra dado real (não estático)", async ({ page, request }) => {
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase11 Analytics Audit E2E", email: adminEmail, senha: adminPassword },
       organization: {

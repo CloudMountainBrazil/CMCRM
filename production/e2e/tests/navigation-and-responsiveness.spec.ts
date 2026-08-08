@@ -86,7 +86,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
 
   async function bootstrapAndLogin(page: Page, request: import("@playwright/test").APIRequestContext, suffix: string, cnpj: string) {
     const email = emailForSuffix(suffix);
-    const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+    const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
       data: {
         admin: { nomeCompleto: `Admin Fase14 Nav E2E ${suffix}`, email, senha: adminPassword },
         organization: {
@@ -144,7 +144,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     for (const [path, expectedLabel] of navChecks) {
       await test.step(`nav ativo em ${path}`, async () => {
         await page.goto(path);
-        const active = page.locator('header nav [aria-current="page"]');
+        const active = page.locator('aside').first().locator('[aria-current="page"]');
         await expect(active).toHaveCount(1);
         await expect(active).toHaveText(expectedLabel);
       });
@@ -173,7 +173,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     const adminEmail2 = `admin@fase14-nav-e2e-viewer-${stamp}.test`;
     const invitedEmail = `viewer+${stamp}@fase14-nav-e2e.test`;
 
-    const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+    const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
       data: {
         admin: { nomeCompleto: "Admin Fase14 Nav Viewer E2E", email: adminEmail2, senha: adminPassword },
         organization: {
@@ -210,7 +210,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     const temporaryPassword = (await temporaryPasswordCode.textContent())?.trim();
     await page.getByRole("button", { name: "Concluir" }).click();
 
-    await page.getByRole("button", { name: "Sair" }).click();
+    await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);

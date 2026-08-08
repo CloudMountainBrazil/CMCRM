@@ -28,7 +28,7 @@ const orgDisplayName = `Fase12 Billing E2E ${stamp}`;
 test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato, e a chamada de IA governada real funciona ponta a ponta", async ({ page, request }) => {
   execFileSync("pnpm", ["trigger-heartbeat-now"], { cwd: temporalDir, stdio: "inherit" });
 
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase12 Billing E2E", email: adminEmail, senha: adminPassword },
       organization: {

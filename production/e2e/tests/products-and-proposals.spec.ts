@@ -16,7 +16,7 @@ const productCode = `PRD-E2E-${stamp}`;
 const productName = `Produto E2E ${stamp}`;
 
 test("produto real no catálogo + proposta real anexada a uma oportunidade, com valor total calculado pelo backend e persistido", async ({ page, request }) => {
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase8 Produtos E2E", email: adminEmail, senha: adminPassword },
       organization: {

@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { apiGet } from "../api/client.js";
+import { listApprovals } from "../api/approvals.js";
+import { listCommunications } from "../api/communications.js";
+import { listLeads } from "../api/leads.js";
+import { getMyOrganization } from "../api/organizations.js";
+
+export interface ShellUser {
+  id: string;
+  name: string;
+  email: string;
+  role: "org_admin" | "member";
+}
+
+export interface ShellOrganization {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface NavCounts {
+  communications: number;
+  approvals: number;
+  leads: number;
+}
+
+export interface ShellData {
+  organization: ShellOrganization | null;
+  user: ShellUser | null;
+  navCounts: NavCounts;
+  loading: boolean;
+}
+
+interface SessionResponse {
+  organization: { id: string; name: string; slug: string } | null;
+  user: { id: string; email: string; name: string; role: "org_admin" | "member"; status: string } | null;
+}
+
+const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0 };
+
+/**
+ * Dados de sessão/organização/contadores de nav do App Shell real (Fase 0 do plano de
+ * fidelidade de interface, `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`) — adaptado
+ * de `prototype/apps/web/src/shell/useSession.ts`: troca os endpoints mock
+ * (`/api/organization`, `/api/users/me`, `/api/communications`, `/api/approvals`,
+ * `/api/leads`) pelos endpoints reais já existentes (`GET /session`,
+ * `GET /organizations/me`, `listCommunications`/`listApprovals`/`listLeads`), e remove o
+ * conceito de troca de organização simulada — produção não tem multi-org por sessão.
+ *
+ * Contador de comunicações usa o status real `"aguardando_humano"` (equivalente real de
+ * "precisa de atenção humana" do protótipo, que usava o status mock `"novo"`, inexistente
+ * em produção). Contador de leads conta todos os leads, mesmo comportamento do protótipo
+ * (não filtra por status "novo").
+ *
+ * Não existe `session.permissions.canManageTeam` em produção — o `Sidebar` decide exibir
+ * "Administração" a partir de `user.role === "org_admin"` diretamente.
+ */
+export function useShellData(): ShellData {
+  const [data, setData] = useState<Omit<ShellData, "loading">>({
+    organization: null,
+    user: null,
+    navCounts: EMPTY_COUNTS,
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      apiGet<SessionResponse>("/session"),
+      getMyOrganization(),
+      listCommunications({ status: "aguardando_humano" }),
+      listApprovals(),
+      listLeads(),
+    ]).then(([session, organization, communications, approvals, leads]) => {
+      if (cancelled) return;
+      setData({
+        organization: { id: organization.id, name: organization.name, slug: organization.slug },
+        user: session.user
+          ? { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role }
+          : null,
+        navCounts: {
+          communications: communications.length,
+          approvals: approvals.filter((item) => item.status === "pendente").length,
+          leads: leads.length,
+        },
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return { ...data, loading: data.organization === null };
+}

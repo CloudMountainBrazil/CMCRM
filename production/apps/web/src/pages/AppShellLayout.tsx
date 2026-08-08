@@ -1,78 +1,83 @@
-import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Button } from "design-system";
-import { signOut } from "../auth/oidc.js";
-
-const NAV_ITEMS = [
-  { label: "Meu Dia", path: "/app/today", activeMatch: "/app/today" },
-  { label: "Empresas", path: "/app/companies", activeMatch: "/app/companies" },
-  { label: "Pessoas", path: "/app/people", activeMatch: "/app/people" },
-  { label: "Oportunidades", path: "/app/opportunities", activeMatch: "/app/opportunities" },
-  { label: "Produtos", path: "/app/products", activeMatch: "/app/products" },
-  { label: "Leads", path: "/app/leads", activeMatch: "/app/leads" },
-  { label: "Tarefas", path: "/app/tasks", activeMatch: "/app/tasks" },
-  { label: "Comunicações", path: "/app/communications", activeMatch: "/app/communications" },
-  { label: "Reuniões", path: "/app/meetings", activeMatch: "/app/meetings" },
-  { label: "Aprovações", path: "/app/approvals", activeMatch: "/app/approvals" },
-  { label: "Relatórios", path: "/app/reports", activeMatch: "/app/reports" },
-  // "Administração" leva a /app/admin/users, mas fica ativo em QUALQUER sub-rota de
-  // /app/admin (Organização, Equipes, IA, Auditoria, …) — activeMatch separado do path do link.
-  { label: "Administração", path: "/app/admin/users", activeMatch: "/app/admin" },
-];
+import { useEffect, useMemo, useState } from "react";
+import { Outlet, useRouterState } from "@tanstack/react-router";
+import { CommandMenu } from "../shell/CommandMenu.js";
+import { ALL_NAV_ITEMS } from "../shell/nav.js";
+import { Sidebar } from "../shell/Sidebar.js";
+import { Topbar } from "../shell/Topbar.js";
+import { applyTheme, getStoredTheme, getSystemTheme, setTheme, type Theme } from "../shell/theme.js";
+import { useShellData } from "../shell/useSession.js";
 
 /**
- * Chrome persistente do App Shell (Fase 1, doc 10 §3): antes só existia `AppShellPage`
- * sozinho (Fase 0, sem navegação — App Shell "vazio mas real"). Esta fase introduz a
- * primeira navegação interna real (Administração), então o shell precisa de um `<Outlet/>`
- * — mesmo padrão de `SetupLayout`. Evolução mínima: nav de topo, não a sidebar completa do
- * protótipo (`shell/nav.ts`, ainda não portada) — nenhuma outra seção do App Shell além de
- * Administração existia de verdade até aqui (doc 10 §2 item 9). Fase 2 acrescenta
- * Empresas/Pessoas (primeiro dado de negócio real) — as demais seções do protótipo seguem
- * de fora até seus módulos donos existirem.
+ * Chrome persistente do App Shell — Fase 0 do plano de fidelidade de interface
+ * (`docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`): substitui a barra de navegação de
+ * topo simplificada (13 itens numa `<nav>`, Fase 14 do Gate F) pelo shell real portado de
+ * `prototype/apps/web/src/shell/AppShell.tsx` — sidebar com grupos/contadores reais,
+ * topbar com busca/tema, e `CommandMenu` (⌘K/Ctrl+K).
+ *
+ * `pageTitle`: produção não tem `ALL_SHELL_ROUTES` com título por rota como o protótipo —
+ * deriva do item de `nav.ts` cujo `path` bate com o pathname atual (ou o prefixo mais
+ * longo que bate), com fallback para o nome da organização e depois "CMCRM".
+ *
+ * Guards de autenticação/autorização vivem em `beforeLoad` das rotas
+ * (`routes/app/shell.tsx`), não aqui — este componente só compõe o layout e os dados de
+ * sessão já garantidos por esses guards.
  */
 export function AppShellLayout() {
-  const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const { organization, user, navCounts } = useShellData();
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [theme, setThemeState] = useState<Theme>(() => getStoredTheme() ?? getSystemTheme());
+
+  // Aplica o tema resolvido (salvo ou do sistema) no `<html>` já na primeira renderização —
+  // sem isso, o atributo `data-theme` só apareceria depois do primeiro toggle manual.
+  useEffect(() => {
+    applyTheme(theme);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const pageTitle = useMemo(() => {
+    const matches = ALL_NAV_ITEMS.filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+    if (matches.length === 0) return organization?.name ?? "CMCRM";
+    const longest = matches.reduce((best, item) => (item.path.length > best.path.length ? item : best));
+    return longest.label;
+  }, [pathname, organization]);
+
+  function toggleTheme() {
+    const next: Theme = theme === "light" ? "dark" : "light";
+    setThemeState(next);
+    setTheme(next);
+    applyTheme(next);
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-neutral-50">
-      <header className="flex items-center justify-between gap-4 border-b border-border bg-surface px-6 py-3">
-        <span className="flex-shrink-0 font-sans text-[15px] font-semibold text-text">CMCRM</span>
-        {/* Fase 14 (doc 10 §3): achado real de responsividade — 13 itens numa `<nav>` sem
-            wrap/scroll próprio estouravam a largura do documento inteiro em 390px (achado do
-            e2e `navigation-and-responsiveness.spec.ts`). `min-w-0` deixa a nav encolher dentro
-            do header flex; `overflow-x-auto`/`whitespace-nowrap` fazem ela rolar por conta
-            própria em vez de empurrar a página — mesmo padrão já usado pelo sub-nav mobile de
-            `AdminLayout`. */}
-        <nav className="flex min-w-0 flex-1 items-center gap-4 overflow-x-auto whitespace-nowrap">
-          {NAV_ITEMS.map((item) => {
-            // startsWith(activeMatch) cobre telas de detalhe/sub-rotas (ex.
-            // /app/companies/:id, ou qualquer /app/admin/* sob "Administração").
-            const isActive = pathname.startsWith(item.activeMatch);
-            return (
-              <a
-                key={item.path}
-                href={item.path}
-                aria-current={isActive ? "page" : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                  event.preventDefault();
-                  void navigate({ to: item.path });
-                }}
-                className={isActive ? "font-sans text-[13px] font-semibold text-text" : "font-sans text-[13px] text-text-soft hover:text-text"}
-              >
-                {item.label}
-              </a>
-            );
-          })}
-        </nav>
-        <div className="flex-shrink-0">
-          <Button type="button" variant="secondary" onClick={() => void signOut()}>
-            Sair
-          </Button>
-        </div>
-      </header>
-      <main className="min-h-0 flex-1">
-        <Outlet />
-      </main>
+    <div className="flex h-screen w-full overflow-hidden bg-neutral-50">
+      <Sidebar
+        collapsed={collapsed}
+        onToggleCollapse={() => setCollapsed((current) => !current)}
+        organization={organization}
+        user={user}
+        navCounts={navCounts}
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar pageTitle={pageTitle} onOpenSearch={() => setSearchOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
+        <main className="flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+      </div>
+      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

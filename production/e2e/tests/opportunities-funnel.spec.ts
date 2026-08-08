@@ -17,7 +17,7 @@ const companyName = `Empresa Funil E2E ${stamp}`;
 const opportunityName = `Oportunidade Funil E2E ${stamp}`;
 
 test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha — tudo persistido", async ({ page, request }) => {
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase3 Funil E2E", email: adminEmail, senha: adminPassword },
       organization: {

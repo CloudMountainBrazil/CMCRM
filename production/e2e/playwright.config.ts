@@ -11,7 +11,16 @@ export default defineConfig({
   // custar tempo relevante — determinismo vale mais que paralelismo aqui.
   workers: 1,
   use: {
-    baseURL: "http://localhost:5173",
+    // Doc 12, Fase 0 (07/08/2026): produção passou a exigir HTTPS real (Keycloak+API via
+    // 192.168.3.197, certificado autoassinado dev-cert.pem) para permitir acesso via LAN
+    // durante testes manuais — não só localhost. `ignoreHTTPSErrors` é necessário porque
+    // esse certificado é autoassinado (CN=cmcrm-dev) e não está em nenhuma cadeia de
+    // confiança do sistema; aceitável aqui porque é ambiente de dev local, nunca produção
+    // real. Chamadas diretas de API dentro dos specs usam `process.env.CMCRM_API_URL_BASE`
+    // (mesmo padrão já usado por `sla-reassignment.spec.ts` desde a Fase 3) — exporte
+    // CMCRM_API_URL_BASE=https://192.168.3.197:3000/api antes de `pnpm test`.
+    baseURL: "https://192.168.3.197:5173",
+    ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
   },
 });

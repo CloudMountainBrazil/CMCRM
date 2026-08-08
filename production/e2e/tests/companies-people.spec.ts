@@ -30,7 +30,7 @@ async function loginAsAdmin(page: import("@playwright/test").Page) {
 
 test("empresa real: criar, editar, buscar (FTS real) e importar CSV respeitando o limite do plano", async ({ page, request }) => {
   // 0. Tenant real via chamada direta ao endpoint de bootstrap (mesmo endpoint da Fase 1, já provado via UI naquele teste).
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase2 E2E", email: adminEmail, senha: adminPassword },
       organization: { nomeExibicao: orgDisplayName, razaoSocial: `${orgDisplayName} Ltda`, cnpj: "22.333.444/0001-55", pais: "Brasil", fusoHorario: "America/Sao_Paulo", moeda: "BRL" },
@@ -107,7 +107,7 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   // cujos admins usem e-mail do MESMO domínio colidem com "Domain X is already linked to
   // another organization" mesmo com local-part diferente ("admin" vs "admin2").
   const adminEmail2 = `admin@fase2-e2e-perm-${stamp}.test`;
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase2 Perm E2E", email: adminEmail2, senha: adminPassword },
       organization: { nomeExibicao: orgName2, razaoSocial: `${orgName2} Ltda`, cnpj: "33.444.555/0001-66", pais: "Brasil", fusoHorario: "America/Sao_Paulo", moeda: "BRL" },
@@ -137,7 +137,8 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   const temporaryPassword = (await temporaryPasswordCode.textContent())?.trim();
   await page.getByRole("button", { name: "Concluir" }).click();
 
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);

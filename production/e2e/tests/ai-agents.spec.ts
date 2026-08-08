@@ -21,7 +21,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   const orgDisplayName = `Fase10 AiAgents E2E ${stamp}`;
   const channelHandle = `+55 11 9${String(stamp).slice(-8)}`;
 
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase10 AiAgents E2E", email: adminEmail, senha: adminPassword },
       organization: {
@@ -100,7 +100,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   const orgDisplayName = `Fase10 AiOff E2E ${stamp}`;
   const channelHandle = `+55 11 8${String(stamp).slice(-8)}`;
 
-  const bootstrapResponse = await request.post("http://localhost:3000/api/organizations/bootstrap", {
+  const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Fase10 AiOff E2E", email: adminEmail, senha: adminPassword },
       organization: {

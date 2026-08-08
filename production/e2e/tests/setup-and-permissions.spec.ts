@@ -57,7 +57,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.waitForURL(/\/app$/);
 
   // Critério 1: persistiu no Postgres — lido de volta pela API real, sob RLS do novo tenant.
-  await expect(page.locator("dl").getByText(orgDisplayName)).toBeVisible();
+  await expect(page.locator("aside").getByText(orgDisplayName)).toBeVisible();
 
   // 3. Convite real de um segundo usuário, perfil "Visualizador" (sem permissão de administração).
   await page.goto("/app/admin/users");
@@ -78,7 +78,8 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await expect(page.getByText("Convite pendente")).toBeVisible();
 
   // 4. Logout do admin, login real como o usuário convidado (não-admin).
-  await page.getByRole("button", { name: "Sair" }).click();
+  await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
