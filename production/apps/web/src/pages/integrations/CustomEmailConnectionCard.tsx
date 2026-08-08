@@ -1,0 +1,241 @@
+import { useEffect, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
+import { ApiError } from "../../api/client.js";
+import type { CustomEmailConnectionDto, CustomEmailConnectionSummaryDto } from "../../api/integrations.js";
+
+const schema = z.object({
+  imapHost: z.string().min(1, "Informe o host IMAP."),
+  imapPort: z.coerce.number().int().min(1).max(65535),
+  imapUseTls: z.boolean(),
+  smtpHost: z.string().min(1, "Informe o host SMTP."),
+  smtpPort: z.coerce.number().int().min(1).max(65535),
+  smtpUseTls: z.boolean(),
+  username: z.string().min(1, "Informe o usuário."),
+  password: z.string().min(1, "Informe a senha."),
+});
+
+type FormInput = z.input<typeof schema>;
+type FormValues = z.output<typeof schema>;
+
+function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): { label: string; variant: "success" | "inactive" | "danger" | "warning" } {
+  switch (status) {
+    case "conectado":
+      return { label: "Conectado", variant: "success" };
+    case "conectando":
+      return { label: "Conectando…", variant: "warning" };
+    case "erro":
+      return { label: "Erro", variant: "danger" };
+    default:
+      return { label: "Desconectado", variant: "inactive" };
+  }
+}
+
+function formatDateTime(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("pt-BR");
+}
+
+/**
+ * Fase 12 (doc 12): card + diálogo de conexão IMAP/SMTP genérica, reaproveitado em dois
+ * lugares (Administração > Integrações, escopo organização; "Minha conta", escopo pessoal) —
+ * mesmo formulário, funções get/save/disconnect injetadas por quem usa. `PATCH` testa a
+ * conexão de verdade (handshake IMAP+SMTP real, backend) antes de salvar — erro 400 real
+ * aparece no formulário, nunca um "conectado" otimista.
+ */
+export function CustomEmailConnectionCard({
+  title,
+  description,
+  getConnection,
+  saveConnection,
+  disconnectConnection,
+}: {
+  title: string;
+  description: string;
+  getConnection: () => Promise<CustomEmailConnectionSummaryDto>;
+  saveConnection: (dto: CustomEmailConnectionDto) => Promise<CustomEmailConnectionSummaryDto>;
+  disconnectConnection: () => Promise<CustomEmailConnectionSummaryDto>;
+}) {
+  const [connection, setConnection] = useState<CustomEmailConnectionSummaryDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+
+  function refetch() {
+    setLoading(true);
+    getConnection()
+      .then(setConnection)
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função a cada chamada manual
+
+  async function handleDisconnect() {
+    setDisconnecting(true);
+    try {
+      await disconnectConnection();
+      setBanner({ tone: "success", text: "Desconectado." });
+      refetch();
+    } catch (err) {
+      setBanner({ tone: "danger", text: err instanceof ApiError ? err.message : "Não foi possível desconectar." });
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
+  if (loading || !connection) {
+    return (
+      <div className="rounded-ds border border-border bg-surface p-4">
+        <SkeletonStack widths={["40%", "60%"]} />
+      </div>
+    );
+  }
+
+  const badge = statusBadge(connection.status);
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="font-sans text-xs text-text-muted">{description}</span>
+        </div>
+        <Badge variant={badge.variant}>{badge.label}</Badge>
+      </div>
+
+      {connection.username ? (
+        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-[11px] text-text-muted">
+          <span>Usuário: {connection.username}</span>
+          <span>IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}</span>
+          <span>Última sincronização: {formatDateTime(connection.lastSyncedAt)}</span>
+        </div>
+      ) : null}
+
+      {banner ? <p className={`font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
+      {connection.errorMessage ? <p className="font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
+
+      <div className="flex justify-end gap-2 pt-1">
+        {connection.status === "conectado" ? (
+          <Button variant="secondary" disabled={disconnecting} onClick={handleDisconnect}>
+            {disconnecting ? "Desconectando…" : "Desconectar"}
+          </Button>
+        ) : null}
+        <Button variant={connection.status === "conectado" ? "secondary" : "primary"} onClick={() => setDialogOpen(true)}>
+          {connection.status === "conectado" ? "Editar" : connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+        </Button>
+      </div>
+
+      <CustomEmailConnectionDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        saveConnection={saveConnection}
+        onSaved={() => {
+          setBanner({ tone: "success", text: "Conexão testada e salva." });
+          refetch();
+        }}
+      />
+    </div>
+  );
+}
+
+function CustomEmailConnectionDialog({
+  open,
+  onOpenChange,
+  saveConnection,
+  onSaved,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  saveConnection: (dto: CustomEmailConnectionDto) => Promise<CustomEmailConnectionSummaryDto>;
+  onSaved: () => void;
+}) {
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const {
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<FormInput, unknown, FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { imapHost: "", imapPort: 993, imapUseTls: true, smtpHost: "", smtpPort: 465, smtpUseTls: true, username: "", password: "" },
+  });
+
+  function handleOpenChange(next: boolean) {
+    onOpenChange(next);
+    if (!next) {
+      reset();
+      setSubmitError(null);
+    }
+  }
+
+  async function onSubmit(values: FormValues) {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await saveConnection(values);
+      handleOpenChange(false);
+      onSaved();
+    } catch (err) {
+      // Erro 400 real do backend (handshake IMAP/SMTP falhou de verdade) — mostrado no
+      // próprio formulário, nunca um "conectado" otimista (regra explícita da Fase 12).
+      setSubmitError(err instanceof ApiError ? err.message : "Não foi possível testar/salvar a conexão.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      trigger={<span aria-hidden hidden />}
+      title="Conectar e-mail (IMAP/SMTP)"
+      description="A conexão é testada de verdade (handshake real) antes de salvar — se a credencial não autenticar, nada é persistido."
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Host IMAP" htmlFor="ce-imap-host" error={Boolean(errors.imapHost)} help={errors.imapHost?.message}>
+            <Input id="ce-imap-host" placeholder="imap.exemplo.com" error={Boolean(errors.imapHost)} {...register("imapHost")} />
+          </Field>
+          <Field label="Porta IMAP" htmlFor="ce-imap-port" error={Boolean(errors.imapPort)} help={errors.imapPort?.message}>
+            <Input id="ce-imap-port" type="number" error={Boolean(errors.imapPort)} {...register("imapPort")} />
+          </Field>
+        </div>
+        <label htmlFor="ce-imap-tls" className="flex items-center gap-2 font-sans text-xs text-text">
+          <input id="ce-imap-tls" type="checkbox" className="h-3.5 w-3.5 rounded border-border" {...register("imapUseTls")} />
+          IMAP usa TLS/SSL
+        </label>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Host SMTP" htmlFor="ce-smtp-host" error={Boolean(errors.smtpHost)} help={errors.smtpHost?.message}>
+            <Input id="ce-smtp-host" placeholder="smtp.exemplo.com" error={Boolean(errors.smtpHost)} {...register("smtpHost")} />
+          </Field>
+          <Field label="Porta SMTP" htmlFor="ce-smtp-port" error={Boolean(errors.smtpPort)} help={errors.smtpPort?.message}>
+            <Input id="ce-smtp-port" type="number" error={Boolean(errors.smtpPort)} {...register("smtpPort")} />
+          </Field>
+        </div>
+        <label htmlFor="ce-smtp-tls" className="flex items-center gap-2 font-sans text-xs text-text">
+          <input id="ce-smtp-tls" type="checkbox" className="h-3.5 w-3.5 rounded border-border" {...register("smtpUseTls")} />
+          SMTP usa TLS/SSL
+        </label>
+
+        <Field label="Usuário" htmlFor="ce-username" error={Boolean(errors.username)} help={errors.username?.message}>
+          <Input id="ce-username" placeholder="usuario@exemplo.com" error={Boolean(errors.username)} {...register("username")} />
+        </Field>
+        <Field label="Senha" htmlFor="ce-password" error={Boolean(errors.password)} help={errors.password?.message}>
+          <Input id="ce-password" type="password" error={Boolean(errors.password)} {...register("password")} />
+        </Field>
+
+        {submitError ? <p className="font-sans text-[11px] text-danger">{submitError}</p> : null}
+
+        <Button type="submit" disabled={submitting}>
+          {submitting ? "Testando conexão…" : "Testar e salvar"}
+        </Button>
+      </form>
+    </Dialog>
+  );
+}

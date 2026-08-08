@@ -49,6 +49,9 @@ export function AppShellLayout() {
   }, []);
 
   const pageTitle = useMemo(() => {
+    // "/app/my-account" (Fase 12) é item do menu do usuário, não da sidebar — deliberadamente
+    // fora de `ALL_NAV_ITEMS`/`nav.ts` (não é um destino de navegação principal).
+    if (pathname === "/app/my-account") return "Minha conta";
     const matches = ALL_NAV_ITEMS.filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
     if (matches.length === 0) return organization?.name ?? "CMCRM";
     const longest = matches.reduce((best, item) => (item.path.length > best.path.length ? item : best));

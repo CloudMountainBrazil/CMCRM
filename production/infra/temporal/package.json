@@ -12,6 +12,8 @@
     "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
     "ensure-heartbeat-schedule": "tsx scripts/ensure-heartbeat-schedule.ts",
     "trigger-heartbeat-now": "tsx scripts/trigger-heartbeat-now.ts",
+    "ensure-imap-poll-schedule": "tsx scripts/ensure-imap-poll-schedule.ts",
+    "trigger-imap-poll-now": "tsx scripts/trigger-imap-poll-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "typecheck": "tsc --noEmit"
   },
@@ -24,10 +26,13 @@
     "@temporalio/workflow": "1.21.1",
     "db": "workspace:*",
     "googleapis": "174.0.0",
+    "imapflow": "^1.6.6",
     "kysely": "0.29.4",
+    "mailparser": "^3.9.15",
     "pdfjs-dist": "4.9.155"
   },
   "devDependencies": {
+    "@types/mailparser": "^3.4.6",
     "@types/node": "^24.13.2",
     "dotenv": "17.4.2",
     "tsx": "4.23.5",

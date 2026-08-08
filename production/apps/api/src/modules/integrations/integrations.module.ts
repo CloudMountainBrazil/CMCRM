@@ -6,11 +6,13 @@ import { IntegrationsOAuthController } from "./integrations-oauth.controller.js"
 import { IntegrationsWebhookController } from "./integrations-webhook.controller.js";
 import { IntegrationsService } from "./integrations.service.js";
 import { IntegrationsTemporalClientService } from "./integrations-temporal-client.service.js";
+import { CustomEmailIntegrationController } from "./custom-email/custom-email-integration.controller.js";
+import { CustomEmailIntegrationService } from "./custom-email/custom-email-integration.service.js";
 
 @Module({
   imports: [IdentityModule, PermissionsModule],
-  controllers: [IntegrationsController, IntegrationsOAuthController, IntegrationsWebhookController],
-  providers: [IntegrationsService, IntegrationsTemporalClientService],
-  exports: [IntegrationsService],
+  controllers: [IntegrationsController, IntegrationsOAuthController, IntegrationsWebhookController, CustomEmailIntegrationController],
+  providers: [IntegrationsService, IntegrationsTemporalClientService, CustomEmailIntegrationService],
+  exports: [IntegrationsService, CustomEmailIntegrationService],
 })
 export class IntegrationsModule {}

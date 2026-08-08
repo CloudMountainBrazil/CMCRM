@@ -469,6 +469,33 @@ export interface IntegrationConnectionsTable {
 }
 
 /**
+ * Dono: módulo `integrations`. Fase 12 (doc 12) — terceiro provider de e-mail (IMAP/SMTP
+ * manual), tabela própria (não uma linha em `integration_connections`, colunas incompatíveis
+ * com o modelo OAuth). `user_id` null = conexão compartilhada da organização; preenchido =
+ * conexão pessoal deste usuário — os dois escopos coexistem (índices únicos parciais na
+ * migration 0017 garantem no máximo 1 linha de cada tipo).
+ */
+export interface IntegrationCustomEmailConnectionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string | null;
+  imap_host: string;
+  imap_port: number;
+  imap_use_tls: ColumnType<boolean, boolean | undefined, boolean>;
+  smtp_host: string;
+  smtp_port: number;
+  smtp_use_tls: ColumnType<boolean, boolean | undefined, boolean>;
+  username: string;
+  password_encrypted: string;
+  /** 'desconectado' | 'conectando' | 'conectado' | 'erro'. */
+  status: ColumnType<string, string | undefined, string>;
+  error_message: string | null;
+  last_synced_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
  * Dono: módulo `integrations`. Uma linha por (connection_id, resource) — Gmail/Calendar do
  * Google e Graph da Microsoft usam mecanismos de notificação estruturalmente diferentes (ADR
  * 0008 §7, ADR 0009 §7), por isso `resource` é uma dimensão própria: 'gmail' |
@@ -708,6 +735,7 @@ export interface Database {
   meetings: MeetingsTable;
   integration_connections: IntegrationConnectionsTable;
   integration_watches: IntegrationWatchesTable;
+  integration_custom_email_connections: IntegrationCustomEmailConnectionsTable;
   products: ProductsTable;
   proposals: ProposalsTable;
   proposal_items: ProposalItemsTable;

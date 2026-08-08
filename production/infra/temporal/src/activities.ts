@@ -21,6 +21,7 @@ import {
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
+import { syncCustomEmailConnection } from "./integrations/imap-sync.js";
 import { resolveActorId, runAgentToolLoop, type RunAiAgentInput } from "./ai/agent-runtime.js";
 
 /**
@@ -1055,4 +1056,56 @@ export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Prom
 
   const errorData = result.data as { message?: string; code?: string };
   return { ok: false, httpStatus: result.status, errorCode: errorData.code, errorMessage: errorData.message ?? `HTTP ${result.status}` };
+}
+
+// =============================================================================================
+// Fase 12 (doc 12): terceiro provider de e-mail (IMAP/SMTP manual) — polling real, mesmo
+// desenho de `runSlaSweep` (alvo de Schedule, `withScheduler()` enumera todas as organizações,
+// `withTenant()` por organização). Diferente de `runSlaSweep`: dentro de cada organização
+// existem 0-N conexões reais (`integration_custom_email_connections`, `user_id` null =
+// compartilhada da organização, preenchido = pessoal de um usuário — ambos os escopos são
+// varridos pelo mesmo poll, um por um). Trabalho pesado de fato (conectar IMAP, parsear
+// mensagem, escrever em `communications`) vive em `integrations/imap-sync.ts`
+// (`syncCustomEmailConnection`) — esta activity só orquestra a enumeração multi-tenant.
+// =============================================================================================
+
+export interface ImapPollResult {
+  connectionsScanned: number;
+  messagesIngested: number;
+  connectionsWithError: number;
+}
+
+export async function runImapPoll(): Promise<ImapPollResult> {
+  const db = getDb();
+  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+
+  let connectionsScanned = 0;
+  let messagesIngested = 0;
+  let connectionsWithError = 0;
+
+  for (const org of organizations) {
+    const connections = await withTenant(db, { organizationId: org.id }, (trx) =>
+      trx
+        .selectFrom("integration_custom_email_connections")
+        .select(["id", "organization_id", "imap_host", "imap_port", "imap_use_tls", "username", "password_encrypted", "last_synced_at"])
+        .execute(),
+    );
+
+    for (const connection of connections) {
+      connectionsScanned += 1;
+      const result = await syncCustomEmailConnection(db, connection);
+      messagesIngested += result.messagesIngested;
+      if (result.status === "erro") connectionsWithError += 1;
+
+      await withTenant(db, { organizationId: org.id }, (trx) =>
+        trx
+          .updateTable("integration_custom_email_connections")
+          .set({ status: result.status, error_message: result.errorMessage, last_synced_at: new Date().toISOString() })
+          .where("id", "=", connection.id)
+          .execute(),
+      );
+    }
+  }
+
+  return { connectionsScanned, messagesIngested, connectionsWithError };
 }

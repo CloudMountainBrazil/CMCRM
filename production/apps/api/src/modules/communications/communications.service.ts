@@ -1,11 +1,15 @@
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
+import nodemailer from "nodemailer";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
+import { CustomEmailIntegrationService } from "../integrations/custom-email/custom-email-integration.service.js";
+import { describeError } from "../integrations/custom-email/custom-email-client.js";
+import { resolvePublicHost } from "../integrations/custom-email/host-guard.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { loadWhatsappGraphConfig, sendWhatsappTextMessage } from "./whatsapp/graph-client.js";
@@ -21,6 +25,7 @@ const DETAIL_COLUMNS = [
   "communications.id",
   "communications.channel",
   "communications.contact_phone as contactPhone",
+  "communications.contact_email as contactEmail",
   "communications.contact_name as contactName",
   "communications.status",
   "communications.company_id as companyId",
@@ -52,6 +57,7 @@ export class CommunicationsService {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(CustomEmailIntegrationService) private readonly customEmail: CustomEmailIntegrationService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
@@ -291,8 +297,9 @@ export class CommunicationsService {
     const communication = await this.findById(tenantContext, viewerEmail, id);
 
     let waMessageId: string | null = null;
+    let externalMessageId: string | null = null;
     let deliveryStatus: string | null = null;
-    if (dto.kind === "text") {
+    if (dto.kind === "text" && communication.channel === "whatsapp") {
       // Achado real desta fase: `WhatsappNotConfiguredError`/erro da Graph API não são
       // `HttpException` — sem este catch, o filtro global do Nest os transformaria em 500
       // genérico ("Internal server error"), escondendo do frontend o motivo real (env var
@@ -311,6 +318,45 @@ export class CommunicationsService {
       } catch (err) {
         throw new BadRequestException(err instanceof Error ? err.message : "Não foi possível enviar a mensagem via WhatsApp Cloud API.");
       }
+    } else if (dto.kind === "text" && communication.channel === "email") {
+      // Fase 12 (doc 12): envio real via SMTP (IMAP/SMTP genérico) — sem OAuth (Google/
+      // Microsoft), o caminho real hoje é a conexão custom. Prioriza a conexão PESSOAL de
+      // quem está respondendo; sem pessoal, cai para a compartilhada da organização
+      // (`resolveSendableConnection`) — mesma regra "erro real, nunca finge sucesso" do ramo
+      // WhatsApp acima.
+      if (!communication.contactEmail) {
+        throw new BadRequestException("comunicação sem e-mail de contato — envio de texto via e-mail exige `contact_email`.");
+      }
+      const connection = await this.customEmail.resolveSendableConnection(tenantContext, viewerEmail);
+      if (!connection) {
+        throw new BadRequestException("nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).");
+      }
+      // Achados HIGH/LOW da revisão de segurança da Fase 12: (1) revalida o host a cada envio,
+      // mesmo raciocínio anti-DNS-rebinding do polling (`imap-sync.ts`) — a conexão pode ter
+      // sido salva dias atrás apontando para um host público, e o DNS repontado depois; (2)
+      // erro devolvido ao frontend passa pelo mesmo `describeError()` do teste de conexão, não
+      // o `err.message` cru do nodemailer (que pode incluir banner/resposta bruta do servidor).
+      let resolvedIp: string;
+      try {
+        resolvedIp = await resolvePublicHost(connection.smtpHost);
+      } catch (err) {
+        throw new BadRequestException(err instanceof Error ? err.message : "host de envio não permitido.");
+      }
+      try {
+        const transport = nodemailer.createTransport({
+          host: resolvedIp,
+          port: connection.smtpPort,
+          secure: connection.smtpUseTls,
+          tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
+          auth: { user: connection.username, pass: connection.password },
+        });
+        const info = await transport.sendMail({ from: connection.username, to: communication.contactEmail, subject: `Re: ${communication.contactName ?? communication.contactEmail}`, text: dto.body });
+        transport.close();
+        externalMessageId = info.messageId ?? null;
+        deliveryStatus = "sent";
+      } catch (err) {
+        throw new BadRequestException(`Não foi possível enviar o e-mail: ${describeError(err)}`);
+      }
     }
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -327,6 +373,7 @@ export class CommunicationsService {
           kind: dto.kind,
           body: dto.body,
           wa_message_id: waMessageId,
+          external_message_id: externalMessageId,
           delivery_status: deliveryStatus,
           author_user_id: viewer.userId,
           sent_at: nowIso,

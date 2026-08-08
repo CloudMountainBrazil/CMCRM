@@ -85,6 +85,7 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
  * dropdown de troca.
  */
 export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCounts }: SidebarProps) {
+  const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isNarrow = useIsNarrowViewport();
   const effectiveCollapsed = collapsed || isNarrow;
@@ -203,6 +204,14 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCo
                 align="end"
                 className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
               >
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void navigate({ to: "/app/my-account" });
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  Minha conta
+                </DropdownMenu.Item>
                 <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Ajuda
                 </DropdownMenu.Item>

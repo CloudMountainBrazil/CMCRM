@@ -337,3 +337,18 @@ const { callCmsaasAiProxyTest } = proxyActivities<typeof activities>({
 export async function cmsaasAiProxyTestWorkflow(input: activities.CmsaasAiProxyTestInput): Promise<activities.CmsaasAiProxyTestResult> {
   return callCmsaasAiProxyTest(input);
 }
+
+/**
+ * Fase 12 (doc 12): alvo de Schedule (`ensure-imap-poll-schedule.ts`), mesmo desenho de
+ * `slaSweepWorkflow`/`cmsaasHeartbeatWorkflow` — não um loop com `sleep()`. IMAP não tem
+ * push/webhook nativo como Gmail/Graph, por isso polling periódico é o mecanismo real (não
+ * uma simplificação evitável).
+ */
+const { runImapPoll } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "3 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function imapPollWorkflow(): Promise<activities.ImapPollResult> {
+  return runImapPoll();
+}

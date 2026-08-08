@@ -7,11 +7,15 @@ import { ApiError } from "../../api/client.js";
 import {
   connectGoogleIntegration,
   connectMicrosoftIntegration,
+  disconnectCustomEmailOrgConnection,
   disconnectIntegration,
+  getCustomEmailOrgConnection,
   listIntegrations,
+  saveCustomEmailOrgConnection,
   type IntegrationConnectionDto,
   type IntegrationProvider,
 } from "../../api/integrations.js";
+import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
 import { AdminLayout } from "./AdminLayout.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = { google: "Google Workspace", microsoft: "Microsoft 365" };
@@ -194,6 +198,13 @@ export function AdminIntegrationsPage() {
             </div>
           );
         })}
+        <CustomEmailConnectionCard
+          title="E-mail personalizado (IMAP/SMTP)"
+          description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365"
+          getConnection={getCustomEmailOrgConnection}
+          saveConnection={saveCustomEmailOrgConnection}
+          disconnectConnection={disconnectCustomEmailOrgConnection}
+        />
       </div>
 
       <ConnectMicrosoftDialog
