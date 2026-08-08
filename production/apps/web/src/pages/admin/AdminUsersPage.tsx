@@ -62,7 +62,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
     <AdminLayout
       active="usuarios"
       title="Usuários e equipes"
-      description={`${users.length} usuários · ${teams.length} equipes · ${accessProfiles.length} perfis de acesso`}
+      description={`${users.length} usuários ativos · ${teams.length} equipes · ${accessProfiles.length} perfis de acesso`}
       actions={<InviteUserDialog teams={teams} onInvited={data.refetch} />}
     >
       <Tabs

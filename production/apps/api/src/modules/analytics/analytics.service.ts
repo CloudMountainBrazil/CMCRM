@@ -116,17 +116,21 @@ export class AnalyticsService {
   }
 
   /**
-   * Só estes 3 grupos (doc 10 §3 Fase 11, adaptação deliberada registrada no relatório desta
-   * fase): "empresas sem grupo econômico" e "oportunidades sem stakeholder mapeado" do
-   * protótipo não entram aqui — `companies.economic_group_id`/`opportunities.stakeholders`
-   * nunca existiram no schema real de produção (só fixture do protótipo), inventar coluna
-   * nova só para replicar essas 2 colunas violaria a instrução desta fase.
+   * 4 dos 5 grupos do protótipo (doc 10 §3 Fase 11 + doc 12 Fase 6): "oportunidades sem
+   * stakeholder mapeado" continua fora — `opportunities.stakeholders` nunca existiu no schema
+   * real (nem a aba Stakeholders da Oportunidade 360 foi modelada, confirmado na doc 12 Fase
+   * 4/5), inventar coluna nova só para replicar essa 1 métrica violaria a instrução desta
+   * fase. "Empresas sem grupo econômico" ENTROU (achado real doc 12 Fase 6): o comentário
+   * original desta função dizia que `companies.economic_group_id` "nunca existiu no schema
+   * real de produção" — isso ficou desatualizado a partir da doc 12 Fase 1 (mesmo plano),
+   * que criou o módulo `economic-groups` de verdade; a métrica só nunca foi religada aqui.
    */
   async dataQuality(tenantContext: TenantContext, viewerEmail: string) {
-    const [allOpportunities, allPeople, allLeads] = await Promise.all([
+    const [allOpportunities, allPeople, allLeads, allCompanies] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.people.list(tenantContext),
       this.leads.list(tenantContext, viewerEmail),
+      this.companies.list(tenantContext),
     ]);
 
     const opportunitiesWithoutNextAction = allOpportunities
@@ -141,6 +145,10 @@ export class AnalyticsService {
       .filter((l) => Array.isArray(l.ambiguousMatches) && (l.ambiguousMatches as unknown[]).length > 0)
       .map((l) => ({ id: l.id, contactName: l.contactName, channelHandle: l.channelHandle }));
 
-    return { opportunitiesWithoutNextAction, peopleWithoutPhone, ambiguousLeads };
+    const companiesWithoutGroup = allCompanies
+      .filter((c) => !c.economicGroupId)
+      .map((c) => ({ id: c.id, name: c.name }));
+
+    return { opportunitiesWithoutNextAction, peopleWithoutPhone, ambiguousLeads, companiesWithoutGroup };
   }
 }

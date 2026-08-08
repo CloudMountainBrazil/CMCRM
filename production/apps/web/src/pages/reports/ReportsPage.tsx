@@ -218,6 +218,21 @@ export function ReportsPage() {
           ))}
         </ul>
       </IssueGroup>
+      <IssueGroup title="Empresas sem grupo econômico" count={quality.companiesWithoutGroup.length}>
+        <ul className="flex flex-col gap-1">
+          {quality.companiesWithoutGroup.map((company) => (
+            <li key={company.id}>
+              <button
+                type="button"
+                className="font-sans text-xs text-accent hover:underline"
+                onClick={() => void navigate({ to: "/app/companies/$companyId", params: { companyId: company.id } })}
+              >
+                {company.name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </IssueGroup>
       <IssueGroup title="Contatos sem telefone cadastrado" count={quality.peopleWithoutPhone.length}>
         <ul className="flex flex-col gap-1">
           {quality.peopleWithoutPhone.map((person) => (

@@ -41,10 +41,16 @@ export interface DataQualityLeadRef {
   channelHandle: string;
 }
 
+export interface DataQualityCompanyRef {
+  id: string;
+  name: string;
+}
+
 export interface DataQualityDto {
   opportunitiesWithoutNextAction: DataQualityOpportunityRef[];
   peopleWithoutPhone: DataQualityPersonRef[];
   ambiguousLeads: DataQualityLeadRef[];
+  companiesWithoutGroup: DataQualityCompanyRef[];
 }
 
 /** Cliente real do módulo `analytics` (doc 10 §3 Fase 11) — só leitura, 3 agregados calculados ao vivo pelo backend, nunca fixture. */
