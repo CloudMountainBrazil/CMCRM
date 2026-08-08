@@ -42,10 +42,11 @@ export interface SendMessagePayload {
   kind: MessageKind;
 }
 
-export function listCommunications(params?: { status?: CommunicationStatus; companyId?: string }): Promise<CommunicationDto[]> {
+export function listCommunications(params?: { status?: CommunicationStatus; companyId?: string; opportunityId?: string }): Promise<CommunicationDto[]> {
   const query = new URLSearchParams();
   if (params?.status) query.set("status", params.status);
   if (params?.companyId) query.set("companyId", params.companyId);
+  if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   const qs = query.toString();
   return apiGet(`/communications${qs ? `?${qs}` : ""}`);
 }

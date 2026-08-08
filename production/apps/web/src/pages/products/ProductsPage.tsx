@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, DataTable, EmptyState, SkeletonStack } from "design-system";
+import { Badge, type BadgeVariant, Button, DataTable, EmptyState, FilterBar, Select, SkeletonStack } from "design-system";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { CreateProductDialog } from "./CreateProductDialog.js";
@@ -8,6 +8,7 @@ import { EditProductDialog } from "./EditProductDialog.js";
 
 const STATUS_VARIANT: Record<ProductDto["status"], BadgeVariant> = { ativo: "success", inativo: "inactive" };
 const STATUS_LABEL: Record<ProductDto["status"], string> = { ativo: "Ativo", inativo: "Inativo" };
+const ALL_FILTER = "todas";
 
 export function productReferencePriceNumber(product: Pick<ProductDto, "referencePrice">): number {
   const parsed = Number(product.referencePrice);
@@ -19,11 +20,19 @@ export function productReferencePriceNumber(product: Pick<ProductDto, "reference
  * `ProductsPage.tsx` do protótipo (Gate D, `prototype/apps/web/src/pages/products`): mesma
  * tabela/colunas, agora dado real via `GET /products` e CRUD real ("+ Produto"/editar/
  * remover eram só leitura no protótipo, sem criação/edição — aqui são ações reais).
+ *
+ * doc 12 Fase 5 (auditoria de fidelidade): protótipo tem um filtro "Categoria: todas" que
+ * nunca foi portado — adicionado aqui em memória sobre a página já buscada (mesmo padrão já
+ * usado para Segmento/Responsável em `CompaniesPage.tsx`, Fase 4 deste plano; não é o filtro
+ * de BUSCA por texto que o doc 10 §3 proíbe fazer em memória — `/products` não tem busca por
+ * texto no backend hoje, por isso a caixa "Buscar produto ou código..." do protótipo não foi
+ * replicada, registrado como gap real na seção 6).
  */
 export function ProductsPage() {
   const [products, setProducts] = useState<ProductDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [generation, setGeneration] = useState(0);
+  const [categoryFilter, setCategoryFilter] = useState(ALL_FILTER);
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +51,12 @@ export function ProductsPage() {
   function refetch() {
     setGeneration((g) => g + 1);
   }
+
+  const categoryOptions = useMemo(
+    () => Array.from(new Set(products.map((product) => product.category).filter((category): category is string => Boolean(category)))).sort(),
+    [products],
+  );
+  const filteredProducts = products.filter((product) => categoryFilter === ALL_FILTER || product.category === categoryFilter);
 
   const columns: ColumnDef<ProductDto>[] = [
     { id: "codigo", header: "Código", accessorFn: (product) => product.code, cell: ({ getValue }) => <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span> },
@@ -90,6 +105,23 @@ export function ProductsPage() {
         <CreateProductDialog onCreated={refetch} />
       </div>
 
+      {!loading && products.length > 0 ? (
+        <FilterBar>
+          <Select
+            aria-label="Filtrar por categoria"
+            value={categoryFilter}
+            onValueChange={setCategoryFilter}
+            options={[{ value: ALL_FILTER, label: "Categoria: todas" }, ...categoryOptions.map((category) => ({ value: category, label: category }))]}
+            className="w-52"
+          />
+          {categoryFilter !== ALL_FILTER ? (
+            <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={() => setCategoryFilter(ALL_FILTER)}>
+              Limpar filtros
+            </Button>
+          ) : null}
+        </FilterBar>
+      ) : null}
+
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
@@ -97,7 +129,7 @@ export function ProductsPage() {
       ) : products.length === 0 ? (
         <EmptyState title="Nenhum produto cadastrado ainda" description="Crie o primeiro item do catálogo para poder usá-lo em propostas." />
       ) : (
-        <DataTable columns={columns} data={products} getRowId={(product) => product.id} pageSize={20} caption="Produtos" />
+        <DataTable columns={columns} data={filteredProducts} getRowId={(product) => product.id} pageSize={20} caption="Produtos" />
       )}
     </div>
   );

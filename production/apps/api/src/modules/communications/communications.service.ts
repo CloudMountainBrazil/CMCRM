@@ -94,7 +94,7 @@ export class CommunicationsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string }) {
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string; opportunityId?: string }) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
@@ -104,6 +104,8 @@ export class CommunicationsService {
       // doc 12 Fase 4: aba "Comunicações" da Empresa 360 nunca foi religada — reusa este
       // mesmo `list()` filtrado, em vez de um endpoint novo.
       if (filter.companyId) builder = builder.where("communications.company_id", "=", filter.companyId);
+      // doc 12 Fase 5: mesmo padrão, agora para a aba "Comunicações" da Oportunidade 360.
+      if (filter.opportunityId) builder = builder.where("communications.opportunity_id", "=", filter.opportunityId);
       return builder.orderBy("communications.last_message_at", "desc").limit(500).execute();
     });
   }

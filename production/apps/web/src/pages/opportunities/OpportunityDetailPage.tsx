@@ -1,11 +1,16 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import { Badge, type BadgeVariant, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
+import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
+import { type CommunicationDto, type CommunicationStatus, listCommunications } from "../../api/communications.js";
+import { type MeetingDto, listMeetings } from "../../api/meetings.js";
 import { getOpportunity, moveOpportunityStage, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
+import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
@@ -19,6 +24,18 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+
+const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
+  aguardando_humano: "Aguardando humano",
+  em_atendimento: "Em atendimento",
+  resolvida: "Resolvida",
+};
+
+const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = {
+  aguardando_humano: "warning",
+  em_atendimento: "success",
+  resolvida: "inactive",
+};
 
 function AccountCard({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -59,10 +76,20 @@ interface PendingAdvance {
  * protótipo: dado real via `GET /opportunities/:id` + `GET /pipelines` (para achar a
  * próxima etapa aberta e seus requisitos). "Visão geral"/"Detalhes" (Fase 3),
  * "Atividades" (Fase 4), "Documentos" (Fase 6) e, desde esta fase, "Propostas" (Fase 8,
- * `ProposalsPanel`) têm dado real — Stakeholders/Comunicações/Produtos (vínculo direto,
- * fora de uma proposta)/PreSales/Histórico seguem dependendo de módulos/decisões que só
- * existem em fases futuras (mesmo raciocínio de `CompanyDetailPage`, doc 10 §2 item 9):
- * mostram um vazio real, nunca dado fabricado.
+ * `ProposalsPanel`) têm dado real — Stakeholders/Produtos (vínculo direto, fora de uma
+ * proposta)/PreSales seguem dependendo de módulos/decisões que só existem em fases futuras
+ * (mesmo raciocínio de `CompanyDetailPage`, doc 10 §2 item 9): mostram um vazio real, nunca
+ * dado fabricado.
+ *
+ * doc 12 Fase 5 (auditoria de fidelidade): "Comunicações" e "Histórico" mostravam
+ * `ModuleNotBuiltYet` apontando para fases do Gate F que já tinham fechado havia muito tempo
+ * (Fase 5, Fase 11) — mesmo achado já registrado para a Empresa 360 na Fase 4 deste plano.
+ * Religadas para `listCommunications({opportunityId})` (endpoint ganhou o filtro nesta fase,
+ * mesmo padrão do `companyId` já existente) e `listAuditLog({entityTable:"opportunities"})`
+ * (Fase 11 do Gate F, trigger genérico, mesmo componente reaproveitado de
+ * `AdminAuditTrailPage`/`CompanyDetailPage`). A aba "Reuniões" nem existia no array de abas
+ * (divergência real contra o protótipo, que sempre teve essa aba) — adicionada usando
+ * `listMeetings({opportunityId})`, já real desde o Gate F, só nunca consumida aqui.
  */
 export function OpportunityDetailPage() {
   const params = useParams({ strict: false }) as { opportunityId?: string };
@@ -71,6 +98,10 @@ export function OpportunityDetailPage() {
 
   const [opportunity, setOpportunity] = useState<OpportunityListItemDto | null>(null);
   const [stages, setStages] = useState<PipelineStageDto[]>([]);
+  const [meetings, setMeetings] = useState<MeetingDto[]>([]);
+  const [communications, setCommunications] = useState<CommunicationDto[]>([]);
+  const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
+  const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
@@ -81,11 +112,13 @@ export function OpportunityDetailPage() {
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
-    Promise.all([getOpportunity(opportunityId), listPipelines()])
-      .then(([opportunityData, pipelines]) => {
+    Promise.all([getOpportunity(opportunityId), listPipelines(), listMeetings({ opportunityId }), listCommunications({ opportunityId })])
+      .then(([opportunityData, pipelines, meetingsData, communicationsData]) => {
         if (cancelled) return;
         setOpportunity(opportunityData);
         setStages(pipelines.flatMap((pipeline) => pipeline.stages));
+        setMeetings(meetingsData);
+        setCommunications(communicationsData);
         setLoading(false);
       })
       .catch(() => {
@@ -93,6 +126,16 @@ export function OpportunityDetailPage() {
           setNotFound(true);
           setLoading(false);
         }
+      });
+    // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
+    // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
+    // página, só a aba "Histórico" (mesmo padrão de `CompanyDetailPage`).
+    listAuditLog({ entityTable: "opportunities", entityId: opportunityId })
+      .then((page) => {
+        if (!cancelled) setAuditEntries(page.items);
+      })
+      .catch((err) => {
+        if (!cancelled && err instanceof ApiError && err.status === 403) setAuditForbidden(true);
       });
     return () => {
       cancelled = true;
@@ -341,8 +384,57 @@ export function OpportunityDetailPage() {
             content: <ModuleNotBuiltYet moduleLabel="Stakeholders" phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual)" />,
           },
           { value: "atividades", label: "Atividades", content: <ActivityTimeline opportunityId={opportunityId} /> },
-          { value: "comunicacoes", label: "Comunicações", content: <ModuleNotBuiltYet moduleLabel="Comunicações" phaseLabel="Fase 5" /> },
-          { value: "documentos", label: "Documentos", content: <DocumentsPanel opportunityId={opportunityId} /> },
+          {
+            value: "comunicacoes",
+            label: "Comunicações",
+            content:
+              communications.length === 0 ? (
+                <EmptyState title="Nenhuma conversa vinculada" description="Comunicações associadas a esta oportunidade aparecem aqui." />
+              ) : (
+                <AccountCard title="Conversas vinculadas">
+                  {communications.map((communication) => (
+                    // `communications` não tem rota própria por id (a fila em `/app/communications`
+                    // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
+                    // link morto (mesmo padrão de `CompanyDetailPage`).
+                    <button
+                      key={communication.id}
+                      type="button"
+                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+                      onClick={() => void navigate({ to: "/app/communications" })}
+                    >
+                      <span className="flex-1 font-sans text-xs font-semibold text-text">
+                        {communication.contactName ?? communication.contactPhone} · {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
+                      </span>
+                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>{COMMUNICATION_STATUS_LABEL[communication.status]}</Badge>
+                    </button>
+                  ))}
+                </AccountCard>
+              ),
+          },
+          {
+            value: "reunioes",
+            label: "Reuniões",
+            content:
+              meetings.length === 0 ? (
+                <EmptyState title="Nenhuma reunião vinculada" description="Reuniões associadas a esta oportunidade aparecem aqui." />
+              ) : (
+                <AccountCard title="Reuniões">
+                  {meetings.map((meeting) => (
+                    <button
+                      key={meeting.id}
+                      type="button"
+                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+                      onClick={() => void navigate({ to: `/app/meetings/${meeting.id}` })}
+                    >
+                      <span className="flex-1 font-sans text-xs font-semibold text-text">
+                        {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
+                      </span>
+                      <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>{MEETING_STATUS_LABEL[meeting.status]}</Badge>
+                    </button>
+                  ))}
+                </AccountCard>
+              ),
+          },
           {
             value: "produtos",
             label: "Produtos",
@@ -360,8 +452,38 @@ export function OpportunityDetailPage() {
               />
             ),
           },
+          { value: "documentos", label: "Documentos", content: <DocumentsPanel opportunityId={opportunityId} /> },
           { value: "presales", label: "PreSales", content: <ModuleNotBuiltYet moduleLabel="Integração PreSales" phaseLabel="uma fase futura (doc 01 §12.2)" /> },
-          { value: "historico", label: "Histórico", content: <ModuleNotBuiltYet moduleLabel="Trilha de auditoria" phaseLabel="Fase 11" /> },
+          {
+            value: "historico",
+            label: "Histórico",
+            content: auditForbidden ? (
+              <EmptyState
+                title="Restrito ao Administrador da Organização"
+                description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
+              />
+            ) : auditEntries.length === 0 ? (
+              <EmptyState title="Nenhuma alteração registrada" description="O histórico de criação/edição desta oportunidade aparecerá aqui." />
+            ) : (
+              <AccountCard title="Histórico de alterações">
+                {auditEntries.map((entry) => {
+                  const { summary, title } = summarizeChanges(entry.changes);
+                  return (
+                    <div key={entry.id} className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0" title={title}>
+                      <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+                        <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+                        <span>·</span>
+                        <span>{entry.actorUserName ?? "Sistema"}</span>
+                        <span>·</span>
+                        <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+                      </div>
+                      <span className="font-sans text-xs text-text">{summary}</span>
+                    </div>
+                  );
+                })}
+              </AccountCard>
+            ),
+          },
         ]}
       />
     </div>

@@ -24,8 +24,9 @@ export class CommunicationsController {
     @ViewerEmail() viewerEmail: string,
     @Query("status") status?: string,
     @Query("companyId") companyId?: string,
+    @Query("opportunityId") opportunityId?: string,
   ) {
-    return this.communications.list(tenantContext, viewerEmail, { status, companyId });
+    return this.communications.list(tenantContext, viewerEmail, { status, companyId, opportunityId });
   }
 
   @Get(":id")

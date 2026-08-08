@@ -2,7 +2,21 @@ import type { BadgeVariant } from "design-system";
 import type { PipelineStageDto } from "../../api/pipelines.js";
 import type { OpportunityListItemDto } from "../../api/opportunities.js";
 
+/**
+ * doc 12 Fase 5: reimplementação própria desta função (Fase 3 do Gate F) nunca abreviou
+ * valores grandes (`mil`/`M`), diferente do protótipo (`today/format.ts` do protótipo) e da
+ * própria versão real já portada para `today/format.ts` de produção na Fase 2 deste plano —
+ * mesma lógica agora replicada aqui para o módulo de Oportunidades (Kanban/tabela/360/side
+ * panel), que é onde a divergência era mais visível (valores como "R$ 850.000,00" lotando o
+ * cartão do Kanban).
+ */
 export function formatCurrencyBRL(value: number): string {
+  if (value >= 1_000_000) {
+    return `R$ ${(value / 1_000_000).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}M`;
+  }
+  if (value >= 1_000) {
+    return `R$ ${(value / 1_000).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}mil`;
+  }
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
