@@ -2,6 +2,18 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
+overrides:
+  # Achado real ao investigar 2 vulnerabilidades HIGH sinalizadas pelo Dependabot no
+  # branch default (08/08/2026), mesmo padrão já aplicado em production/pnpm-workspace.yaml
+  # (doc 12 Fase 1 do Gate F).
+  # ">=4.3.1" sem teto resolvia para js-yaml 5.2.3 (major) e quebrava @redocly/openapi-core@1.34.18
+  # (`codegen` do spike-11 falhava: "Cannot read properties of undefined (reading 'merge')",
+  # a lib interna deles só é compatível com a série 4.x) — achado real, corrigido travando o range.
+  "js-yaml": ">=4.3.1 <5.0.0" # CVE-2026-59870 (quadratic CPU em !!omap) — via spike-11-openapi-client>openapi-typescript>@redocly/openapi-core.
+  # Mesmo cuidado do js-yaml acima — "nanoid" nas versões 4+ é ESM-only, pode quebrar
+  # consumidores CJS na cadeia webpack/postcss/storybook; a versão corrigida já existe
+  # dentro da própria série 3.x (3.3.17), não precisa de major novo.
+  "nanoid": ">=3.3.17 <4.0.0" # GHSA-2v37-7h3g-55p8 (loop infinito com size:0) — via vite>postcss (toolchain de dev, 61 caminhos).
 allowBuilds:
   '@swc/core': true
   '@temporalio/core-bridge': true
