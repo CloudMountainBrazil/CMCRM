@@ -16,6 +16,9 @@ export interface CompanyListItemDto {
   lastInteractionAt: string | null;
   nextAction: string | null;
   tags: string[];
+  /** doc 12 Fase 1 — grupo econômico ao qual a empresa pertence, opcional. */
+  economicGroupId: string | null;
+  economicGroupName: string | null;
   createdAt: string;
 }
 
@@ -40,9 +43,10 @@ export interface CreateCompanyPayload {
   nextAction?: string;
   origin?: string;
   tags?: string[];
+  economicGroupId?: string;
 }
 
-export type UpdateCompanyPayload = Partial<CreateCompanyPayload>;
+export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & { economicGroupId?: string | null };
 
 export interface ImportCompaniesResult {
   imported: number;

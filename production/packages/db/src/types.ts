@@ -87,8 +87,44 @@ export interface CompaniesTable {
   tags: ColumnType<string[], string[] | undefined, string[]>;
   /** Mantido por trigger (`companies_search_vector_update`) — nunca escrito pela aplicação. */
   search_vector: ColumnType<unknown, never, never>;
+  /** doc 12 Fase 1 (migration 0016) — grupo econômico ao qual a empresa pertence, opcional. Escrito só por `CompaniesService` (dono da tabela). */
+  economic_group_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `economic-groups` (doc 12 Fase 1, migration 0016) — objeto de primeira classe do doc 01 §7.4. */
+export interface EconomicGroupsTable {
+  id: Generated<string>;
+  organization_id: string;
+  name: string;
+  controlling_company_id: string | null;
+  sector: ColumnType<string, string | undefined, string>;
+  regions: ColumnType<string[], string[] | undefined, string[]>;
+  estimated_revenue: string | null;
+  /** 'alto' | 'medio' | 'baixo', opcional. */
+  potential: string | null;
+  classification: string | null;
+  responsible_user_id: string | null;
+  summary: string | null;
+  risks: ColumnType<string[], string[] | undefined, string[]>;
+  notes: string | null;
+  tags: ColumnType<string[], string[] | undefined, string[]>;
+  last_reviewed_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** Mantido por trigger (`economic_groups_search_vector_update`) — nunca escrito pela aplicação. */
+  search_vector: ColumnType<unknown, never, never>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `economic-groups` — curadoria explícita de pessoas estratégicas por grupo (doc 01 §7.4). */
+export interface EconomicGroupKeyPeopleTable {
+  id: Generated<string>;
+  organization_id: string;
+  economic_group_id: string;
+  person_id: string;
+  note: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
 }
 
 /** Dono: módulo `people` (doc 10 §2 item 3). */
@@ -655,6 +691,8 @@ export interface Database {
   companies: CompaniesTable;
   people: PeopleTable;
   company_people: CompanyPeopleTable;
+  economic_groups: EconomicGroupsTable;
+  economic_group_key_people: EconomicGroupKeyPeopleTable;
   pipelines: PipelinesTable;
   stages: StagesTable;
   opportunities: OpportunitiesTable;

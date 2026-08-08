@@ -1,0 +1,286 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { ActivitiesService } from "../activities/activities.service.js";
+import { CompaniesService } from "../companies/companies.service.js";
+import { DocumentsService } from "../documents/documents.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { PeopleService } from "../people/people.service.js";
+import { UsersTeamsService } from "../users-teams/users-teams.service.js";
+import type { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js";
+import type { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
+import type { UpdateEconomicGroupDto } from "./dto/update-economic-group.dto.js";
+
+const DETAIL_COLUMNS = [
+  "economic_groups.id",
+  "economic_groups.name",
+  "economic_groups.controlling_company_id as controllingCompanyId",
+  "controlling.name as controllingCompanyName",
+  "economic_groups.sector",
+  "economic_groups.regions",
+  "economic_groups.estimated_revenue as estimatedRevenue",
+  "economic_groups.potential",
+  "economic_groups.classification",
+  "economic_groups.responsible_user_id as responsibleUserId",
+  "economic_groups.summary",
+  "economic_groups.risks",
+  "economic_groups.notes",
+  "economic_groups.tags",
+  "economic_groups.last_reviewed_at as lastReviewedAt",
+  "economic_groups.created_at as createdAt",
+  "economic_groups.updated_at as updatedAt",
+] as const;
+
+/**
+ * Dono de `economic_groups`/`economic_group_key_people` (doc 12 Fase 1, migration 0016).
+ * Compõe dado de módulos alheios (empresas do grupo, oportunidades, atividades, documentos)
+ * chamando o `list()` público de cada módulo dono e filtrando em memória pelas empresas do
+ * grupo — mesmo padrão de `AnalyticsService` (Fase 11 do Gate F), nunca um SELECT direto
+ * numa tabela de outro módulo (doc 10 §2 item 3, regra absoluta). Escrita em `companies` (ao
+ * vincular/desvincular uma empresa do grupo) sempre via `CompaniesService.update()`, nunca
+ * UPDATE direto aqui.
+ */
+@Injectable()
+export class EconomicGroupsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(ActivitiesService) private readonly activities: ActivitiesService,
+    @Inject(DocumentsService) private readonly documents: DocumentsService,
+    @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
+  ) {}
+
+  private selectDetail(trx: Transaction<Database>, id?: string) {
+    let builder = trx
+      .selectFrom("economic_groups")
+      .leftJoin("companies as controlling", "controlling.id", "economic_groups.controlling_company_id")
+      .select(DETAIL_COLUMNS);
+    if (id) builder = builder.where("economic_groups.id", "=", id);
+    return builder;
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, query?: string) {
+    const [groups, allCompanies, allOpportunities, users] = await Promise.all([
+      withTenant(this.db, tenantContext, async (trx) => {
+        let builder = trx.selectFrom("economic_groups").leftJoin("companies as controlling", "controlling.id", "economic_groups.controlling_company_id").select(DETAIL_COLUMNS);
+        const trimmed = query?.trim();
+        if (trimmed) {
+          builder = builder.where(
+            sql<boolean>`(economic_groups.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(economic_groups.name) % f_unaccent(${trimmed}))`,
+          );
+        } else {
+          builder = builder.orderBy("economic_groups.created_at", "desc");
+        }
+        return builder.limit(500).execute();
+      }),
+      this.companies.list(tenantContext),
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.usersTeams.listUsers(tenantContext),
+    ]);
+
+    return groups.map((group) => {
+      const memberCompanies = allCompanies.filter((company) => company.economicGroupId === group.id);
+      const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
+      const openPipelineValue = allOpportunities
+        .filter((opportunity) => opportunity.status === "aberta" && memberCompanyIds.has(opportunity.companyId))
+        .reduce((total, opportunity) => total + Number(opportunity.value), 0);
+      return {
+        ...group,
+        responsibleName: users.find((user) => user.id === group.responsibleUserId)?.name ?? null,
+        companyCount: memberCompanies.length,
+        openPipelineValue,
+      };
+    });
+  }
+
+  async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const group = await withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, id).executeTakeFirst());
+    if (!group) throw new NotFoundException("grupo econômico não encontrado");
+
+    const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] = await Promise.all([
+      this.companies.list(tenantContext),
+      withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("economic_group_key_people")
+          .innerJoin("people", "people.id", "economic_group_key_people.person_id")
+          .select([
+            "economic_group_key_people.id",
+            "economic_group_key_people.person_id as personId",
+            "people.name as personName",
+            "people.title as personTitle",
+            "economic_group_key_people.note",
+            "economic_group_key_people.created_at as createdAt",
+          ])
+          .where("economic_group_key_people.economic_group_id", "=", id)
+          .orderBy("economic_group_key_people.created_at", "asc")
+          .execute(),
+      ),
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.activities.list(tenantContext, viewerEmail, {}),
+      this.documents.list(tenantContext, viewerEmail, {}),
+      this.usersTeams.listUsers(tenantContext),
+    ]);
+
+    const memberCompanies = allCompanies.filter((company) => company.economicGroupId === id);
+    const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
+
+    const groupOpportunities = allOpportunities
+      .filter((opportunity) => memberCompanyIds.has(opportunity.companyId))
+      .sort((a, b) => (a.status === b.status ? Number(b.value) - Number(a.value) : a.status === "aberta" ? -1 : 1))
+      .slice(0, 50);
+    const groupActivities = allActivities
+      .filter((activity) => activity.companyId && memberCompanyIds.has(activity.companyId))
+      .slice(0, 30);
+    const groupDocuments = allDocuments
+      .filter((document) => document.companyId && memberCompanyIds.has(document.companyId))
+      .slice(0, 30);
+
+    const openOpportunities = groupOpportunities.filter((opportunity) => opportunity.status === "aberta");
+    const openPipelineValue = openOpportunities.reduce((total, opportunity) => total + Number(opportunity.value), 0);
+    const wonPipelineValue = groupOpportunities
+      .filter((opportunity) => opportunity.status === "ganha")
+      .reduce((total, opportunity) => total + Number(opportunity.value), 0);
+    const riskyOpportunitiesCount = openOpportunities.filter((opportunity) => (opportunity.risks?.length ?? 0) > 0 || !opportunity.nextAction).length;
+    const lastActivityAt = groupActivities[0]?.occurredAt ?? null;
+
+    return {
+      ...group,
+      responsibleName: users.find((user) => user.id === group.responsibleUserId)?.name ?? null,
+      companies: memberCompanies.map((company) => ({
+        id: company.id,
+        name: company.name,
+        segment: company.segment,
+        sector: company.sector,
+        type: company.type,
+        relationshipStatus: company.relationshipStatus,
+        openPipelineValue: openOpportunities.filter((opportunity) => opportunity.companyId === company.id).reduce((total, opportunity) => total + Number(opportunity.value), 0),
+      })),
+      keyPeople: keyPeopleLinks,
+      opportunities: groupOpportunities,
+      recentActivities: groupActivities,
+      recentDocuments: groupDocuments,
+      intelligence: {
+        companiesCount: memberCompanies.length,
+        keyPeopleCount: keyPeopleLinks.length,
+        openPipelineValue,
+        wonPipelineValue,
+        riskyOpportunitiesCount,
+        lastActivityAt,
+      },
+    };
+  }
+
+  async create(tenantContext: TenantContext, dto: CreateEconomicGroupDto) {
+    const inserted = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .insertInto("economic_groups")
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: dto.name,
+          controlling_company_id: dto.controllingCompanyId ?? null,
+          sector: dto.sector ?? "",
+          regions: dto.regions ?? [],
+          estimated_revenue: dto.estimatedRevenue ?? null,
+          potential: dto.potential ?? null,
+          classification: dto.classification ?? null,
+          responsible_user_id: dto.responsibleUserId ?? null,
+          summary: dto.summary ?? null,
+          risks: dto.risks ?? [],
+          notes: dto.notes ?? null,
+          tags: dto.tags ?? [],
+          last_reviewed_at: dto.lastReviewedAt ?? null,
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow(),
+    );
+    return withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow());
+  }
+
+  async update(tenantContext: TenantContext, id: string, dto: UpdateEconomicGroupDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx.selectFrom("economic_groups").select(["id"]).where("id", "=", id).executeTakeFirst();
+      if (!existing) throw new NotFoundException("grupo econômico não encontrado");
+
+      await trx
+        .updateTable("economic_groups")
+        .set({
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.controllingCompanyId !== undefined ? { controlling_company_id: dto.controllingCompanyId } : {}),
+          ...(dto.sector !== undefined ? { sector: dto.sector } : {}),
+          ...(dto.regions !== undefined ? { regions: dto.regions } : {}),
+          ...(dto.estimatedRevenue !== undefined ? { estimated_revenue: dto.estimatedRevenue } : {}),
+          ...(dto.potential !== undefined ? { potential: dto.potential } : {}),
+          ...(dto.classification !== undefined ? { classification: dto.classification } : {}),
+          ...(dto.responsibleUserId !== undefined ? { responsible_user_id: dto.responsibleUserId } : {}),
+          ...(dto.summary !== undefined ? { summary: dto.summary } : {}),
+          ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+          ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
+          ...(dto.lastReviewedAt !== undefined ? { last_reviewed_at: dto.lastReviewedAt } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /** Vincula empresa ao grupo — escrita real em `companies` só via `CompaniesService` (dono da tabela). */
+  async linkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
+    const group = await withTenant(this.db, tenantContext, (trx) => trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst());
+    if (!group) throw new NotFoundException("grupo econômico não encontrado");
+    await this.companies.findById(tenantContext, companyId); // 404 real se a empresa não existir/for de outro tenant
+    return this.companies.update(tenantContext, companyId, { economicGroupId: groupId });
+  }
+
+  /** Remove a empresa do grupo (não apaga a empresa) — mesma regra de escrita via `CompaniesService`. */
+  async unlinkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
+    const company = await this.companies.findById(tenantContext, companyId);
+    if (company.economicGroupId !== groupId) throw new NotFoundException("empresa não pertence a este grupo econômico");
+    return this.companies.update(tenantContext, companyId, { economicGroupId: null });
+  }
+
+  async addKeyPerson(tenantContext: TenantContext, groupId: string, dto: LinkKeyPersonDto) {
+    const group = await withTenant(this.db, tenantContext, (trx) => trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst());
+    if (!group) throw new NotFoundException("grupo econômico não encontrado");
+    await this.people.findById(tenantContext, dto.personId); // 404 real se a pessoa não existir/for de outro tenant
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existingLink = await trx
+        .selectFrom("economic_group_key_people")
+        .select(["id"])
+        .where("economic_group_id", "=", groupId)
+        .where("person_id", "=", dto.personId)
+        .executeTakeFirst();
+      if (existingLink) throw new BadRequestException("esta pessoa já é estratégica neste grupo");
+
+      return trx
+        .insertInto("economic_group_key_people")
+        .values({
+          organization_id: tenantContext.organizationId,
+          economic_group_id: groupId,
+          person_id: dto.personId,
+          note: dto.note ?? null,
+        })
+        .returning(["id", "person_id as personId", "note", "created_at as createdAt"])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  async removeKeyPerson(tenantContext: TenantContext, groupId: string, personId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const deleted = await trx
+        .deleteFrom("economic_group_key_people")
+        .where("economic_group_id", "=", groupId)
+        .where("person_id", "=", personId)
+        .returning(["id"])
+        .executeTakeFirst();
+      if (!deleted) throw new NotFoundException("pessoa estratégica não encontrada neste grupo");
+      return { removed: true };
+    });
+  }
+}

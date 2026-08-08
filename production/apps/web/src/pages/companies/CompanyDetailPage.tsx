@@ -127,6 +127,16 @@ export function CompanyDetailPage() {
                   <ListRow name="Domínio" meta={company.domain ?? "—"} />
                   <ListRow name="Origem" meta={company.origin ?? "—"} />
                   <ListRow name="Última interação" meta={formatLastInteraction(company.lastInteractionAt)} />
+                  {company.economicGroupName ? (
+                    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
+                      <span className="flex-1 font-semibold text-text">Grupo econômico</span>
+                      <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}>
+                        {company.economicGroupName}
+                      </button>
+                    </div>
+                  ) : (
+                    <ListRow name="Grupo econômico" meta="—" />
+                  )}
                 </AccountCard>
                 <AccountCard title="Pessoas-chave">
                   {people.length === 0 ? (

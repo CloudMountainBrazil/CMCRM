@@ -14,6 +14,7 @@ import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
+import { EconomicGroupsModule } from "./modules/economic-groups/economic-groups.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
 import { IntegrationsModule } from "./modules/integrations/integrations.module.js";
@@ -46,6 +47,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     OrganizationsModule,
     CompaniesModule,
     PeopleModule,
+    EconomicGroupsModule,
     PipelinesModule,
     OpportunitiesModule,
     LeadsModule,

@@ -46,6 +46,7 @@ export class CompaniesService {
       let builder = trx
         .selectFrom("companies")
         .leftJoin("users", "users.id", "companies.owner_user_id")
+        .leftJoin("economic_groups", "economic_groups.id", "companies.economic_group_id")
         .select([
           "companies.id",
           "companies.name",
@@ -62,6 +63,8 @@ export class CompaniesService {
           "companies.last_interaction_at as lastInteractionAt",
           "companies.next_action as nextAction",
           "companies.tags",
+          "companies.economic_group_id as economicGroupId",
+          "economic_groups.name as economicGroupName",
           "companies.created_at as createdAt",
         ]);
 
@@ -97,6 +100,7 @@ export class CompaniesService {
     return trx
       .selectFrom("companies")
       .leftJoin("users", "users.id", "companies.owner_user_id")
+      .leftJoin("economic_groups", "economic_groups.id", "companies.economic_group_id")
       .select([
         "companies.id",
         "companies.name",
@@ -115,6 +119,8 @@ export class CompaniesService {
         "companies.next_action as nextAction",
         "companies.origin",
         "companies.tags",
+        "companies.economic_group_id as economicGroupId",
+        "economic_groups.name as economicGroupName",
         "companies.created_at as createdAt",
         "companies.updated_at as updatedAt",
       ])
@@ -127,8 +133,23 @@ export class CompaniesService {
     return company;
   }
 
+  /**
+   * Confirma que `economicGroupId` (se informado) é um grupo real do MESMO tenant antes de
+   * gravar em `companies.economic_group_id` — achado real de revisão de segurança (doc 12
+   * Fase 1): a FK do banco (`economic_groups.id`) não é composta com `organization_id`, e o
+   * check de integridade referencial do Postgres roda como dono da tabela, sem RLS — sem
+   * esta validação, um id de grupo de OUTRO tenant seria aceito (oráculo de existência
+   * cross-tenant + referência pendurada), mesmo a leitura de volta já sendo RLS-scoped.
+   * Mesmo padrão de checagem já usado em `EconomicGroupsService.linkCompany`.
+   */
+  private async assertEconomicGroupInTenant(trx: Transaction<Database>, economicGroupId: string) {
+    const group = await trx.selectFrom("economic_groups").select(["id"]).where("id", "=", economicGroupId).executeTakeFirst();
+    if (!group) throw new BadRequestException("grupo econômico não encontrado");
+  }
+
   async create(tenantContext: TenantContext, dto: CreateCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       const inserted = await trx
         .insertInto("companies")
         .values({
@@ -148,6 +169,7 @@ export class CompaniesService {
           next_action: dto.nextAction ?? null,
           origin: dto.origin ?? null,
           tags: dto.tags ?? [],
+          economic_group_id: dto.economicGroupId ?? null,
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
@@ -159,6 +181,7 @@ export class CompaniesService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx.selectFrom("companies").select(["id"]).where("id", "=", id).executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
+      if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
       await trx
         .updateTable("companies")
@@ -178,6 +201,7 @@ export class CompaniesService {
           ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
           ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
+          ...(dto.economicGroupId !== undefined ? { economic_group_id: dto.economicGroupId } : {}),
         })
         .where("id", "=", id)
         .execute();
