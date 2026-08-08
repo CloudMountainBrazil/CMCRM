@@ -119,7 +119,7 @@ Cada novo componente que o proprietário do produto aprovar (gráfico de barras 
 
 ## 4. Protocolo de execução por fase
 
-Mesmo protocolo do Gate F (doc 10 §5) para todas as fases deste plano (0 a 11+): uma conversa nova por fase, prompt de handoff colado no início, agente executa só a fase indicada. Ao concluir: atualiza este documento (seção 6) com o achado real e o print antes/depois (tema claro e escuro quando aplicável), commita, dá push para `origin/master`, checa vulnerabilidade (`pnpm audit --prod`, `gh` CLI seguindo indisponível), revisão de segurança independente quando a fase alterar autorização/dado sensível, e entrega o prompt da próxima fase.
+Mesmo protocolo do Gate F (doc 10 §5) para todas as fases deste plano (0 a 11+): uma conversa nova por fase, prompt de handoff colado no início, agente executa só a fase indicada. Ao concluir: atualiza este documento (seção 6) com o achado real e o print antes/depois (tema claro e escuro quando aplicável), atualiza o painel (Artifact, link no topo da seção 6) com o resultado real da fase — nunca deixa o card em "pending" depois da fase fechada, commita, dá push para `origin/master`, checa vulnerabilidade (`pnpm audit --prod`, `gh` CLI seguindo indisponível), revisão de segurança independente quando a fase alterar autorização/dado sensível, e entrega o prompt da próxima fase.
 
 ---
 
@@ -194,7 +194,7 @@ Você vai executar a Fase 4 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1
 
 Rotas desta fase: /app/companies (+ detalhe, 9 abas — algumas ainda vazias por fase futura do Gate F não chegada, isso é esperado, não é divergência), /app/people, /app/leads. Compare contra o protótipo nas mesmas rotas.
 
-Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, prompt da Fase 5).
+Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 5).
 ```
 
 ### Prompt — Fase 5 (Auditoria: Vendas)
@@ -204,7 +204,7 @@ Você vai executar a Fase 5 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1
 
 Rotas desta fase: /app/opportunities (+ detalhe), /app/products, e a aba Propostas dentro da Oportunidade 360.
 
-Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, prompt da Fase 6).
+Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 6).
 ```
 
 ### Prompt — Fase 6 (Auditoria: Inteligência e Administração)
@@ -216,7 +216,7 @@ Rotas desta fase: /app/reports, /app/admin/organization, /app/admin/users, /app/
 
 Nota importante: esta fase audita ReportsPage.tsx, a mesma tela onde as Fases 9-10 deste mesmo plano (gráfico de funil e possivelmente pizza) vão entrar depois — feche esta auditoria por completo antes de qualquer trabalho de gráfico começar (não rode em paralelo).
 
-Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, prompt da Fase 7).
+Ao concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 7).
 ```
 
 ### Prompt — Fase 7 (Fechamento da fidelidade)
@@ -226,7 +226,7 @@ Você vai executar a Fase 7 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1
 
 Tarefas: (1) adicione uma entrada de correção em docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md §6 deixando explícito que o "Gate F fechado"/"produto pronto" da Fase 14 cobria backend/segurança/E2E, não fidelidade visual, e que este plano fechou essa lacuna real — cite os achados reais mais importantes das Fases 0-6. (2) Se docs/CMCRM_00_INDICE_E_GOVERNANCA_v1.0.md tiver alguma menção à Situação do Gate F que precise refletir isso, corrija. (3) Atualize o painel (Artifact) deste plano com as Fases 0-7 marcadas como concluídas — as Fases 8-11 (gráficos) continuam no mesmo painel, agora liberadas para começar. (4) Rode a suíte e2e completa uma última vez para confirmar que nada quebrou ao longo das Fases 0-6, esperando ela terminar de verdade antes de reportar.
 
-IMPORTANTE: este NÃO é o fechamento definitivo do documento — as Fases 8-11 (enriquecimento visual, gráficos 21st.dev) continuam neste mesmo plano e ficam liberadas para começar assim que esta fase fechar. Ao concluir: commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 8 (já existe pronto neste documento).
+IMPORTANTE: este NÃO é o fechamento definitivo do documento — as Fases 8-11 (enriquecimento visual, gráficos 21st.dev) continuam neste mesmo plano e ficam liberadas para começar assim que esta fase fechar. Ao concluir: commit, push, pnpm audit --prod, atualize o painel/Artifact com as Fases 0-7 concluídas, gere o prompt de handoff da Fase 8 (já existe pronto neste documento).
 ```
 
 ### Prompt — Fase 8 (Fundação de gráficos)
@@ -242,7 +242,7 @@ Dois componentes do marketplace 21st.dev já foram aprovados pelo proprietário 
 
 Objetivo desta fase: (1) adicionar uma escala --chart-1..N a tokens.css nos três mecanismos de tema já usados por todo o resto do arquivo (:root, @media prefers-color-scheme, :root[data-theme]), validando contraste WCAG 2 AA como o arquivo já faz para --warning/--success/--neutral-500 (comentário no topo do arquivo explica o histórico) — não invente cores soltas, derive de uma paleta coerente com --accent/--ink/--mist já existentes. (2) Instalar motion + clsx (dependência do componente de funil) e recharts + class-variance-authority (dependência do componente de pizza) só no package.json do design-system, e criar uma versão adaptada do ChartContainer/ChartStyle/ChartTooltip do shadcn que usa os tokens reais (nada de --foreground/--muted-foreground/--background — troque por --text/--text-muted/--surface reais). (3) Criar UM componente de exemplo mínimo (pode ser um Storybook stub) provando que a fundação funciona nos dois temas antes de sair da fase — sem religar nenhuma tela real ainda, isso é Fase 9/10.
 
-Ao concluir: atualize a seção 6 do plano com o que foi decidido (paleta exata escolhida, valores de contraste medidos), commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 9 (já existe pronto no documento, só confirme que nada mudou).
+Ao concluir: atualize a seção 6 do plano com o que foi decidido (paleta exata escolhida, valores de contraste medidos), commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 9 (já existe pronto no documento, só confirme que nada mudou).
 ```
 
 ### Prompt — Fase 9 (Funil no pipeline)
@@ -256,7 +256,7 @@ Objetivo: adaptar o componente para prototype/packages/design-system/src/compone
 
 Validação: screenshot real da aba Relatórios logada (mesma credencial das fases anteriores: admin@cloudmountain.com / CloudMountain@2026), tema claro E escuro (alternância já existe no Topbar portado pela Fase 0). pnpm test do design-system verde.
 
-Ao concluir: registre o achado (print antes/depois, decisão de nome do componente) na seção 6 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 10.
+Ao concluir: registre o achado (print antes/depois, decisão de nome do componente) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 10.
 ```
 
 ### Prompt — Fase 10 (Pizza — decisão de tela + implementação)
@@ -272,7 +272,7 @@ Objetivo: adaptar o wrapper ChartContainer/ChartTooltip/ChartLegend (já prepara
 
 Validação obrigatória: (1) screenshot real da tela escolhida, logada, tema claro E escuro; (2) comparação lado a lado com o screenshot real da página do componente em 21st.dev (Playwright headless contra a URL pública do componente — não confie só no código colado, o preview client-rendered pode divergir do que o código sozinho sugere) para confirmar que a forma (raio variável) foi preservada na adaptação; pnpm test do design-system verde.
 
-Ao concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 6 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 11 (use o template abaixo, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt).
+Ao concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 11 (use o template abaixo, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt).
 ```
 
 ### Prompt — Fase 11+ (template para o próximo componente aprovado)
@@ -290,12 +290,14 @@ Passo 3 — Adaptar para prototype/packages/design-system/src/components/<Nome>/
 
 Validação obrigatória: screenshot real da tela integrada (tema claro E escuro) comparado lado a lado com o screenshot real do componente original no 21st.dev, confirmando que a forma/mecânica foi preservada. pnpm test do design-system verde.
 
-Ao concluir: registre o achado (print antes/depois, decisões tomadas) na seção 6 do plano, commit, push, pnpm audit --prod, gere o prompt da próxima fase se houver outro componente já aprovado, ou registre que o plano fica em aberto aguardando novo componente.
+Ao concluir: registre o achado (print antes/depois, decisões tomadas) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt da próxima fase se houver outro componente já aprovado, ou registre que o plano fica em aberto aguardando novo componente.
 ```
 
 ---
 
 ## 6. Registro de alterações (execução das fases)
+
+**Painel (Artifact) deste plano:** https://claude.ai/code/artifact/9e1f3588-e6cf-4417-a191-6b636c46ecac — atualize-o (status da fase, entregas, validação) ao fechar CADA fase, junto com esta tabela. Não deixe o card em "pending" depois da fase fechada de verdade.
 
 | Versão | Data | Alteração |
 |---|---|---|
