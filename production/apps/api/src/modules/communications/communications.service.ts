@@ -142,6 +142,54 @@ export class CommunicationsService {
     );
   }
 
+  /**
+   * KPI "Tempo médio de resposta" de Meu Dia (doc 12 §3 Fase 2) — para cada comunicação no
+   * escopo do viewer, pareia a primeira mensagem `inbound` pendente com a próxima `outbound`
+   * que vem depois dela (primeira resposta humana real a um contato) e mede a distância em
+   * horas. Retorna as amostras cruas (não agregadas) — quem decide a janela/bucket por dia é
+   * `TodayService` (dona da apresentação do KPI, não desta tabela). Sem tabela de snapshot:
+   * recomputado a partir de `communication_messages.sent_at` real a cada chamada (volume real
+   * de teste é baixo, mesma disciplina de "3 linhas simples > abstração prematura" já usada
+   * no resto do código).
+   */
+  async getResponseTimeSamples(tenantContext: TenantContext, viewerEmail: string): Promise<Array<{ communicationId: string; respondedAt: Date; hours: number }>> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let scopedBuilder = trx.selectFrom("communications").select(["id"]);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) scopedBuilder = scopedBuilder.where(scopeCondition);
+      const scopedIds = (await scopedBuilder.execute()).map((row) => row.id);
+      if (scopedIds.length === 0) return [];
+
+      const messages = await trx
+        .selectFrom("communication_messages")
+        .select(["communication_id as communicationId", "direction", "sent_at as sentAt"])
+        .where("communication_id", "in", scopedIds)
+        .orderBy("communication_id", "asc")
+        .orderBy("sent_at", "asc")
+        .execute();
+
+      const samples: Array<{ communicationId: string; respondedAt: Date; hours: number }> = [];
+      let pendingInboundAt: Date | null = null;
+      let currentCommunicationId: string | null = null;
+      for (const message of messages) {
+        if (message.communicationId !== currentCommunicationId) {
+          currentCommunicationId = message.communicationId;
+          pendingInboundAt = null;
+        }
+        if (message.direction === "inbound") {
+          if (pendingInboundAt === null) pendingInboundAt = new Date(message.sentAt);
+        } else if (message.direction === "outbound" && pendingInboundAt !== null) {
+          const respondedAt = new Date(message.sentAt);
+          const hours = (respondedAt.getTime() - pendingInboundAt.getTime()) / 3_600_000;
+          samples.push({ communicationId: message.communicationId, respondedAt, hours });
+          pendingInboundAt = null;
+        }
+      }
+      return samples;
+    });
+  }
+
   private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
     try {
       await this.companies.findById(tenantContext, companyId);

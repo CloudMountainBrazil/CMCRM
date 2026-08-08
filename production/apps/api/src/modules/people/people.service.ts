@@ -198,6 +198,26 @@ export class PeopleService {
     });
   }
 
+  /**
+   * KPI "Cobertura de stakeholders" de Meu Dia (doc 12 §3 Fase 2) — único ponto real de
+   * leitura deste agregado, reaproveitado por `TodayService`, nunca um SELECT direto em
+   * `company_people`/`people` fora deste módulo. "Decisor mapeado" = pelo menos uma pessoa
+   * vinculada à empresa com `decision_role` preenchido (mesmo campo real já usado em
+   * `people.decisionRole`, não uma coluna nova inventada para este KPI).
+   */
+  async listCompanyIdsWithDecisionMaker(tenantContext: TenantContext): Promise<Set<string>> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
+        .selectFrom("company_people")
+        .innerJoin("people", "people.id", "company_people.person_id")
+        .select("company_people.company_id as companyId")
+        .where("people.decision_role", "is not", null)
+        .distinct()
+        .execute();
+      return new Set(rows.map((row) => row.companyId));
+    });
+  }
+
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const person = await trx.selectFrom("people").select(["id"]).where("id", "=", personId).executeTakeFirst();
