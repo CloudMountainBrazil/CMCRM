@@ -19,6 +19,26 @@
  * contra branco e contra os próprios fundos tintados de Badge
  * (--warning-bg/--success-bg). Tema escuro já era conforme em todos os
  * três casos (>=6:1), não alterado.
+ *
+ * --chart-1..6 (Fase 8 do plano de enriquecimento visual, docs/
+ * CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §1.2): paleta categórica nova
+ * para gráficos com várias séries (funil, pizza), inexistente até aqui —
+ * telas que só precisam de 1-2 cores continuam usando --accent/--mist/
+ * --neutral-* diretamente, como já indicado no plano. 6 matizes derivados
+ * de --accent (h=215, o próprio --chart-1) espaçados por matiz (215/265/
+ * 190/320/80/350) para distinguibilidade, evitando as faixas de matiz já
+ * ocupadas por --danger (~4°) e --success (~145°) para não confundir status
+ * semântico com série de gráfico. Contraste medido (fórmula WCAG 2, luminância
+ * relativa) contra --surface E --page-bg de cada tema, mesmo padrão de rigor
+ * AA (>=4.5:1) já usado acima para --warning/--success/--neutral-500 — todas
+ * as 6 cores medem >=4.5:1 nos dois fundos, nos dois temas (ver registro
+ * completo com valores exatos na seção 6 do plano). Luminosidade sobe do
+ * tema claro para o escuro em todas as 6 (mesmo padrão já usado por --accent:
+ * claro é mais escuro/saturado sobre fundo branco, escuro é mais claro/vívido
+ * sobre fundo escuro — não é a mesma cor "escurecida", é recalculada por tema).
+ * --chart-grid (linha de grade) e --chart-line-primary (linha/eixo de
+ * referência, neutro, não é uma série) reaproveitam tokens neutros já
+ * existentes em vez de inventar cor nova.
  */
 
 :root {
@@ -48,6 +68,15 @@
   --danger-bg: #FBEAE8;
   --inactive: #8592A0;
   --inactive-bg: #EEF1F4;
+
+  --chart-1: #136BE7;
+  --chart-2: #8D47F0;
+  --chart-3: #1E7C8F;
+  --chart-4: #CA2B95;
+  --chart-5: #5A7A1A;
+  --chart-6: #D3314C;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
 
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
@@ -91,6 +120,15 @@
     --inactive: #93A1AF;
     --inactive-bg: #1C2733;
 
+    --chart-1: #3985EF;
+    --chart-2: #9F70E1;
+    --chart-3: #0E94AF;
+    --chart-4: #EF34B0;
+    --chart-5: #69970C;
+    --chart-6: #F04763;
+    --chart-grid: var(--neutral-200);
+    --chart-line-primary: var(--neutral-400);
+
     --page-bg: #0B1017;
     --surface: var(--neutral-50);
     --border: var(--neutral-200);
@@ -127,6 +165,14 @@
   --danger-bg: #391613;
   --inactive: #93A1AF;
   --inactive-bg: #1C2733;
+  --chart-1: #3985EF;
+  --chart-2: #9F70E1;
+  --chart-3: #0E94AF;
+  --chart-4: #EF34B0;
+  --chart-5: #69970C;
+  --chart-6: #F04763;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
   --page-bg: #0B1017;
   --surface: var(--neutral-50);
   --border: var(--neutral-200);
@@ -162,6 +208,14 @@
   --danger-bg: #FBEAE8;
   --inactive: #8592A0;
   --inactive-bg: #EEF1F4;
+  --chart-1: #136BE7;
+  --chart-2: #8D47F0;
+  --chart-3: #1E7C8F;
+  --chart-4: #CA2B95;
+  --chart-5: #5A7A1A;
+  --chart-6: #D3314C;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
   --border: var(--neutral-200);

@@ -13,3 +13,4 @@ export * from "./components/DataTable/DataTable";
 export * from "./components/FilterBar/FilterBar";
 export * from "./components/Kanban/Kanban";
 export * from "./components/Sparkline/Sparkline";
+export * from "./components/ChartContainer/ChartContainer";
