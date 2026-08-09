@@ -2,6 +2,7 @@ import type { ComponentType, SVGProps } from "react";
 import {
   AdminIcon,
   ApprovalsIcon,
+  CalendarIcon,
   CommunicationsIcon,
   CompaniesIcon,
   DataQualityIcon,
@@ -44,6 +45,7 @@ export interface NavGroup {
  */
 export const NAV_TOP: NavItem[] = [
   { label: "Meu Dia", path: "/app/today", icon: TodayIcon },
+  { label: "Calendário", path: "/app/calendar", icon: CalendarIcon },
   { label: "Comunicações", path: "/app/communications", icon: CommunicationsIcon, countKey: "communications" },
 ];
 

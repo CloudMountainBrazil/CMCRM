@@ -1,0 +1,134 @@
+import { useCallback, useEffect, useState } from "react";
+import { EventManager, SkeletonStack, type CalendarEvent } from "design-system";
+import { ApiError } from "../../api/client.js";
+import {
+  createCalendarEvent,
+  deleteCalendarEvent,
+  listCalendarEvents,
+  updateCalendarEvent,
+  type CalendarEventDto,
+  type CalendarEventSource,
+} from "../../api/calendar-events.js";
+
+/**
+ * Calendário (Fase 11.2, doc 12) — religa o `EventManager` (Fase 11, dado mockado até aqui)
+ * ao backend real de `calendar_events` (Fase 11.1). Month/Week/Day/List mostram eventos
+ * reais da organização (manuais + já sincronizados de Google/Microsoft, quando uma conexão
+ * real existir — nenhuma existe neste ambiente ainda, Fase 11.1 segue PARCIAL/bloqueada
+ * aguardando credencial+conta reais).
+ *
+ * `EventManager` mantém estado próprio (semeado uma única vez de `events` no mount, sem
+ * `useEffect` de sincronização) e devolve o evento inteiro com um id fake (`Math.random()`)
+ * em `onEventCreate` — não dá para confiar nesse id nem no estado interno após uma mutação
+ * real. Por isso o remount é forçado via `key={reloadKey}` a cada create/update/delete
+ * (sucesso OU falha), sempre a partir de uma releitura real do backend — nunca mistura o
+ * estado otimista do componente com o dado real, mesma disciplina de "nunca fingir
+ * sincronizado" já usada no resto do módulo de integrações.
+ *
+ * Gap real registrado (doc 12 §6): `category`/`tags`/`attendees`/`color` do formulário do
+ * `EventManager` não têm coluna equivalente em `calendar_events` (schema da Fase 11.1) — não
+ * são persistidos, revertem ao valor derivado do backend no próximo reload. `color` é
+ * recalculado a partir do `source` real (manual/google/microsoft) a cada carga, não da
+ * escolha do usuário no formulário — evita fingir uma personalização que não sobrevive a um
+ * refresh real.
+ */
+const SOURCE_COLOR: Record<CalendarEventSource, string> = { manual: "ciano", google: "azul", microsoft: "roxo" };
+const SOURCE_LABEL: Record<CalendarEventSource, string> = { manual: "Manual", google: "Google Calendar", microsoft: "Microsoft Calendar" };
+
+function toCalendarEvent(dto: CalendarEventDto): CalendarEvent {
+  return {
+    id: dto.id,
+    title: dto.title,
+    description: dto.description ?? undefined,
+    startTime: new Date(dto.startsAt),
+    endTime: new Date(dto.endsAt),
+    color: SOURCE_COLOR[dto.source],
+    category: SOURCE_LABEL[dto.source],
+  };
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.message : fallback;
+}
+
+export function CalendarPage() {
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const reload = useCallback(async () => {
+    const rows = await listCalendarEvents();
+    setEvents(rows.map(toCalendarEvent));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    reload()
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, "Não foi possível carregar os eventos de calendário."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reload]);
+
+  async function handleCreate(event: Omit<CalendarEvent, "id">): Promise<void> {
+    setError(null);
+    try {
+      await createCalendarEvent({ title: event.title, description: event.description, startsAt: event.startTime.toISOString(), endsAt: event.endTime.toISOString() });
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível criar o evento."));
+    } finally {
+      await reload();
+      setReloadKey((key) => key + 1);
+    }
+  }
+
+  async function handleUpdate(id: string, patch: Partial<CalendarEvent>): Promise<void> {
+    setError(null);
+    try {
+      await updateCalendarEvent(id, {
+        title: patch.title,
+        description: patch.description,
+        startsAt: patch.startTime ? patch.startTime.toISOString() : undefined,
+        endsAt: patch.endTime ? patch.endTime.toISOString() : undefined,
+      });
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível atualizar o evento."));
+    } finally {
+      await reload();
+      setReloadKey((key) => key + 1);
+    }
+  }
+
+  async function handleDelete(id: string): Promise<void> {
+    setError(null);
+    try {
+      await deleteCalendarEvent(id);
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível excluir o evento."));
+    } finally {
+      await reload();
+      setReloadKey((key) => key + 1);
+    }
+  }
+
+  return (
+    <div className="px-6 py-8">
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-text">Calendário</h1>
+      </div>
+      {error ? <p className="mb-4 font-sans text-[12px] text-danger">{error}</p> : null}
+      {loading ? (
+        <SkeletonStack widths={["100%", "100%", "100%"]} />
+      ) : (
+        <EventManager key={reloadKey} events={events} onEventCreate={handleCreate} onEventUpdate={handleUpdate} onEventDelete={handleDelete} />
+      )}
+    </div>
+  );
+}

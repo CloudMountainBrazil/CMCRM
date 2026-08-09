@@ -44,6 +44,17 @@ export function MeetingsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Item novo (Fase 11.2, doc 12) — não existia no wireframe original (Gate C), mesma família visual dos demais (grade de calendário do `MeetingsIcon`, com um dia marcado para diferenciar de "Reuniões"). */
+export function CalendarIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="3" width="11" height="10.5" rx="1.5" />
+      <path d="M2.5 6.2h11M5.3 2v2.4M10.7 2v2.4" />
+      <rect x="9.4" y="8.1" width="2.6" height="2.6" rx="0.5" />
+    </Icon>
+  );
+}
+
 export function ApprovalsIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
