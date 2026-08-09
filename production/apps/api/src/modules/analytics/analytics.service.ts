@@ -4,6 +4,8 @@ import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
+import { buildPipelineFunnel, type PipelineFunnelStageDto } from "../pipelines/pipeline-funnel.util.js";
+import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 
@@ -53,14 +55,18 @@ export class AnalyticsService {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
+    @Inject(PipelinesService) private readonly pipelines: PipelinesService,
   ) {}
 
   async pipelineOverview(tenantContext: TenantContext, viewerEmail: string) {
-    const [allOpportunities, allTasks, allCompanies] = await Promise.all([
+    const [allOpportunities, allTasks, allCompanies, allPipelines] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.tasks.list(tenantContext, viewerEmail, {}),
       this.companies.list(tenantContext),
+      this.pipelines.list(tenantContext),
     ]);
+    const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
+    const funnel: PipelineFunnelStageDto[] = defaultPipeline ? buildPipelineFunnel(allOpportunities, defaultPipeline.stages) : [];
 
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
     const openPipelineValue = openOpportunities.reduce((total, o) => total + Number(o.value), 0);
@@ -83,6 +89,7 @@ export class AnalyticsService {
       overdueTasksCount,
       companiesCount: allCompanies.length,
       openOpportunitiesCount: openOpportunities.length,
+      funnel,
     };
   }
 

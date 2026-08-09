@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { EmptyState, MeterTile, SkeletonStack, StatTile } from "design-system";
+import { EmptyState, MeterTile, PipelineFunnelChart, SkeletonStack, StatTile } from "design-system";
 import { claimCommunication } from "../../api/communications.js";
 import { completeTask } from "../../api/tasks.js";
 import type { TodayRecommendationDto } from "../../api/today.js";
@@ -82,39 +82,51 @@ export function TodayPage() {
       ) : (
         <>
           {metrics ? (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-              <StatTile
-                label="Pipeline sob sua responsabilidade"
-                value={formatCurrencyBRL(metrics.pipelineOwned.value)}
-                delta={metrics.pipelineOwned.deltaPct !== undefined ? { text: formatDeltaPct(metrics.pipelineOwned.deltaPct), trend: metrics.pipelineOwned.trend } : undefined}
-                sparklinePoints={metrics.pipelineOwned.sparkline}
-              />
-              <StatTile
-                label="Tempo médio de resposta"
-                value={`${metrics.avgResponseTimeHours.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
-                delta={
-                  metrics.avgResponseTimeHours.deltaPct !== undefined
-                    ? { text: formatDeltaPct(metrics.avgResponseTimeHours.deltaPct), trend: metrics.avgResponseTimeHours.trend }
-                    : undefined
-                }
-                sparklinePoints={metrics.avgResponseTimeHours.sparkline}
-              />
-              <StatTile
-                label="Aprovação das recomendações de IA"
-                value={`${metrics.aiRecommendationApprovalRate.value}%`}
-                delta={
-                  metrics.aiRecommendationApprovalRate.deltaPts !== undefined
-                    ? { text: formatDeltaPts(metrics.aiRecommendationApprovalRate.deltaPts), trend: metrics.aiRecommendationApprovalRate.trend }
-                    : undefined
-                }
-                sparklinePoints={metrics.aiRecommendationApprovalRate.sparkline}
-              />
-              <MeterTile
-                label="Cobertura de stakeholders"
-                valueLabel={`${Math.round((metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100)}%`}
-                pct={(metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100}
-                caption={`${metrics.stakeholderCoverage.coveredCount} de ${metrics.stakeholderCoverage.totalCount} oportunidades com decisor mapeado`}
-              />
+            <div className="flex flex-col gap-2.5">
+              {metrics.pipelineOwned.funnel.length > 0 ? (
+                <div className="rounded-ds border border-border bg-surface px-4 py-3.5">
+                  <div className="mb-2 flex items-baseline justify-between">
+                    <span className="font-sans text-[10.5px] font-medium text-text-muted">Pipeline sob sua responsabilidade</span>
+                    <span className="font-sans text-[15px] font-semibold text-text">{formatCurrencyBRL(metrics.pipelineOwned.value)}</span>
+                  </div>
+                  <PipelineFunnelChart stages={metrics.pipelineOwned.funnel} />
+                </div>
+              ) : (
+                <StatTile
+                  label="Pipeline sob sua responsabilidade"
+                  value={formatCurrencyBRL(metrics.pipelineOwned.value)}
+                  delta={metrics.pipelineOwned.deltaPct !== undefined ? { text: formatDeltaPct(metrics.pipelineOwned.deltaPct), trend: metrics.pipelineOwned.trend } : undefined}
+                  sparklinePoints={metrics.pipelineOwned.sparkline}
+                />
+              )}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <StatTile
+                  label="Tempo médio de resposta"
+                  value={`${metrics.avgResponseTimeHours.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
+                  delta={
+                    metrics.avgResponseTimeHours.deltaPct !== undefined
+                      ? { text: formatDeltaPct(metrics.avgResponseTimeHours.deltaPct), trend: metrics.avgResponseTimeHours.trend }
+                      : undefined
+                  }
+                  sparklinePoints={metrics.avgResponseTimeHours.sparkline}
+                />
+                <StatTile
+                  label="Aprovação das recomendações de IA"
+                  value={`${metrics.aiRecommendationApprovalRate.value}%`}
+                  delta={
+                    metrics.aiRecommendationApprovalRate.deltaPts !== undefined
+                      ? { text: formatDeltaPts(metrics.aiRecommendationApprovalRate.deltaPts), trend: metrics.aiRecommendationApprovalRate.trend }
+                      : undefined
+                  }
+                  sparklinePoints={metrics.aiRecommendationApprovalRate.sparkline}
+                />
+                <MeterTile
+                  label="Cobertura de stakeholders"
+                  valueLabel={`${Math.round((metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100)}%`}
+                  pct={(metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100}
+                  caption={`${metrics.stakeholderCoverage.coveredCount} de ${metrics.stakeholderCoverage.totalCount} oportunidades com decisor mapeado`}
+                />
+              </div>
             </div>
           ) : null}
 

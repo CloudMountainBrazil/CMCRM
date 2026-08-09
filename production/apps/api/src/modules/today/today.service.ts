@@ -8,6 +8,8 @@ import { CommunicationsService } from "../communications/communications.service.
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
+import { buildPipelineFunnel, type PipelineFunnelStageDto } from "../pipelines/pipeline-funnel.util.js";
+import { PipelinesService } from "../pipelines/pipelines.service.js";
 
 export interface TodayTrendMetric {
   value: number;
@@ -18,7 +20,7 @@ export interface TodayTrendMetric {
 }
 
 export interface TodayMetricsDto {
-  pipelineOwned: TodayTrendMetric & { currency: "BRL" };
+  pipelineOwned: TodayTrendMetric & { currency: "BRL"; funnel: PipelineFunnelStageDto[] };
   avgResponseTimeHours: TodayTrendMetric;
   aiRecommendationApprovalRate: TodayTrendMetric;
   stakeholderCoverage: { coveredCount: number; totalCount: number };
@@ -86,6 +88,7 @@ export class TodayService {
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(PipelinesService) private readonly pipelines: PipelinesService,
   ) {}
 
   /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (`tenantContext.userId` é o `sub` do Keycloak, não `users.id`). */
@@ -102,16 +105,24 @@ export class TodayService {
     const cutoffStart = new Date(`${dayKeys[0]}T00:00:00.000Z`);
     const previousWindowStart = new Date(cutoffStart.getTime() - SPARK_DAYS * 86_400_000);
 
-    const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds] = await Promise.all([
+    const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds, allPipelines] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
       this.approvals.list(tenantContext, viewerEmail),
       this.people.listCompanyIdsWithDecisionMaker(tenantContext),
+      this.pipelines.list(tenantContext),
     ]);
 
     // --- Pipeline sob sua responsabilidade ---
     const ownedOpen = allOpportunities.filter((o) => o.status === "aberta" && o.ownerUserId === userId);
     const pipelineValue = ownedOpen.reduce((sum, o) => sum + Number(o.value), 0);
+    // Funil de conversão (doc 12 §3 Fase 9) — mesmo escopo "dono" de `ownedOpen`, mas inclui
+    // `ganha` também (não só `aberta`) para que o estágio final do funil reflita fechamento
+    // real, mesma decisão já tomada em `buildPipelineFunnel` para o funil de organização
+    // inteira do `AnalyticsService`.
+    const ownedAll = allOpportunities.filter((o) => o.ownerUserId === userId);
+    const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
+    const pipelineFunnel: PipelineFunnelStageDto[] = defaultPipeline ? buildPipelineFunnel(ownedAll, defaultPipeline.stages) : [];
     const pipelineSparkline = dayKeys.map((key) => {
       const cutoff = new Date(`${key}T23:59:59.999Z`);
       return ownedOpen.filter((o) => new Date(o.createdAt) <= cutoff).reduce((sum, o) => sum + Number(o.value), 0);
@@ -156,6 +167,7 @@ export class TodayService {
         deltaPct: pipelineDeltaPct,
         trend: (pipelineDeltaPct ?? 0) >= 0 ? "positivo" : "negativo",
         sparkline: pipelineSparkline,
+        funnel: pipelineFunnel,
       },
       avgResponseTimeHours: {
         value: Math.round(avgResponseHours * 10) / 10,

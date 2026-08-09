@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, Button, DataTable, EmptyState, Select, SkeletonStack, StatTile, Tabs } from "design-system";
+import { Badge, type BadgeVariant, Button, DataTable, EmptyState, PipelineFunnelChart, Select, SkeletonStack, StatTile, Tabs } from "design-system";
 import {
   getDataQuality,
   getPipelineOverview,
@@ -124,6 +124,12 @@ export function ReportsPage() {
       <p className="font-sans text-xs text-text-muted">
         {overview.openOpportunitiesCount} oportunidades abertas em {overview.companiesCount} empresas cadastradas.
       </p>
+      {overview.funnel.length > 0 ? (
+        <div className="rounded-ds border border-border bg-surface px-4 py-4">
+          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Funil de conversão</h3>
+          <PipelineFunnelChart stages={overview.funnel} />
+        </div>
+      ) : null}
     </div>
   );
 

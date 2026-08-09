@@ -2,6 +2,13 @@ import { apiGet } from "./client.js";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
+export interface PipelineFunnelStageDto {
+  key: string;
+  label: string;
+  count: number;
+  value: number;
+}
+
 export interface PipelineOverviewDto {
   openPipelineValue: number;
   wonValue: number;
@@ -9,6 +16,8 @@ export interface PipelineOverviewDto {
   overdueTasksCount: number;
   companiesCount: number;
   openOpportunitiesCount: number;
+  /** Funil de conversão do pipeline, cumulativo por estágio (doc 12 §3 Fase 9). */
+  funnel: PipelineFunnelStageDto[];
 }
 
 export interface PipelineRiskItemDto {
