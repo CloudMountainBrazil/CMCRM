@@ -22,12 +22,15 @@ export interface NavCounts {
   communications: number;
   approvals: number;
   leads: number;
+  messages: number;
 }
 
 export interface ShellData {
   organization: ShellOrganization | null;
   user: ShellUser | null;
   navCounts: NavCounts;
+  /** Fase 11.4 Parte C: sinal real (não mock) de que a organização tem WhatsApp Cloud API wireado — `organization.whatsappPhoneNumberId` já existe no backend desde a Fase 5, só não estava exposto no frontend. Gate condicional do item de nav "Mensagens" (mesmo padrão de `requiresManageTeam` já usado para "Administração"). */
+  whatsappConfigured: boolean;
   loading: boolean;
 }
 
@@ -36,7 +39,7 @@ interface SessionResponse {
   user: { id: string; email: string; name: string; role: "org_admin" | "member"; status: string } | null;
 }
 
-const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0 };
+const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
 
 /**
  * Dados de sessão/organização/contadores de nav do App Shell real (Fase 0 do plano de
@@ -60,6 +63,7 @@ export function useShellData(): ShellData {
     organization: null,
     user: null,
     navCounts: EMPTY_COUNTS,
+    whatsappConfigured: false,
   });
 
   useEffect(() => {
@@ -81,7 +85,9 @@ export function useShellData(): ShellData {
           communications: communications.length,
           approvals: approvals.filter((item) => item.status === "pendente").length,
           leads: leads.length,
+          messages: communications.filter((item) => item.channel === "whatsapp").length,
         },
+        whatsappConfigured: Boolean(organization.whatsappPhoneNumberId),
       });
     });
     return () => {

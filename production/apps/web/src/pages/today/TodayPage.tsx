@@ -6,11 +6,13 @@ import { completeTask } from "../../api/tasks.js";
 import type { TodayRecommendationDto } from "../../api/today.js";
 import { formatMeetingDateLabel } from "../meetings/format.js";
 import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
+import { MiniCalendarWidget } from "./MiniCalendarWidget.js";
 import { NowCard } from "./NowCard.js";
 import { Panel, PanelEmpty, PanelRow } from "./Panels.js";
 import { RecommendationDetailPanel } from "./RecommendationDetailPanel.js";
 import { RecommendationRow } from "./RecommendationRow.js";
 import { useMyDayTasks } from "./useMyDayTasks.js";
+import { useTodayCalendarEvents } from "./useTodayCalendarEvents.js";
 import { useTodayMeetings } from "./useTodayMeetings.js";
 import { useTodayMetrics } from "./useTodayMetrics.js";
 import { useTodayRecommendations } from "./useTodayRecommendations.js";
@@ -30,6 +32,7 @@ export function TodayPage() {
   const navigate = useNavigate();
   const { data: myDay, loading: tasksLoading, refetch: refetchTasks } = useMyDayTasks();
   const { meetings: todayMeetings } = useTodayMeetings();
+  const { events: todayCalendarEvents, loading: calendarEventsLoading } = useTodayCalendarEvents();
   const { data: metrics, loading: metricsLoading } = useTodayMetrics();
   const { recommendations, decide } = useTodayRecommendations();
   const { ambiguousLeads } = useTodayReviews();
@@ -130,18 +133,27 @@ export function TodayPage() {
             </div>
           ) : null}
 
-          {nextMeeting ? (
-            <div>
-              <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Agora</div>
-              <NowCard
-                time={nextMeeting.scheduledAt}
-                title={nextMeeting.title}
-                subtitle={`${nextMeeting.briefingSummary ? "Briefing pronto" : "Sem briefing"} · ${nextMeeting.companyName ?? nextMeeting.opportunityName ?? "Interna"}`}
-                onOpenBriefing={() => navigate({ to: `/app/meetings/${nextMeeting.id}` })}
-                onViewOpportunity={nextMeeting.opportunityId ? () => navigate({ to: `/app/opportunities/${nextMeeting.opportunityId}` }) : undefined}
-              />
-            </div>
-          ) : null}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start">
+            {nextMeeting ? (
+              <div className="min-w-0 flex-1">
+                <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Agora</div>
+                <NowCard
+                  time={nextMeeting.scheduledAt}
+                  title={nextMeeting.title}
+                  subtitle={`${nextMeeting.briefingSummary ? "Briefing pronto" : "Sem briefing"} · ${nextMeeting.companyName ?? nextMeeting.opportunityName ?? "Interna"}`}
+                  onOpenBriefing={() => navigate({ to: `/app/meetings/${nextMeeting.id}` })}
+                  onViewOpportunity={nextMeeting.opportunityId ? () => navigate({ to: `/app/opportunities/${nextMeeting.opportunityId}` }) : undefined}
+                />
+              </div>
+            ) : null}
+            <MiniCalendarWidget
+              meetings={todayMeetings}
+              events={todayCalendarEvents}
+              loading={calendarEventsLoading}
+              onOpenMeeting={(meetingId) => navigate({ to: `/app/meetings/${meetingId}` })}
+              onOpenCalendar={() => navigate({ to: "/app/calendar" })}
+            />
+          </div>
 
           {recommendations.length > 0 ? (
             <div>

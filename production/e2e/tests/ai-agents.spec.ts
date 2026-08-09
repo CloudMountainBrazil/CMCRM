@@ -41,7 +41,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(adminEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -120,7 +120,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(adminEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

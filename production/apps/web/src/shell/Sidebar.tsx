@@ -12,6 +12,8 @@ export interface SidebarProps {
   organization: ShellOrganization | null;
   user: ShellUser | null;
   navCounts: NavCounts;
+  /** Fase 11.4 Parte C: gate real de `NavItem.requiresWhatsapp` ("Mensagens"), mesmo padrão de `requiresManageTeam`. */
+  whatsappConfigured: boolean;
 }
 
 /**
@@ -84,11 +86,16 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
  * multi-org por sessão, então mostra só o nome real da organização, sem
  * dropdown de troca.
  */
-export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCounts }: SidebarProps) {
+export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCounts, whatsappConfigured }: SidebarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isNarrow = useIsNarrowViewport();
   const effectiveCollapsed = collapsed || isNarrow;
+
+  const visibleNavTop = useMemo(
+    () => NAV_TOP.filter((item) => !item.requiresWhatsapp || whatsappConfigured),
+    [whatsappConfigured],
+  );
 
   const canonicalLabelForPath = useMemo(() => {
     const map = new Map<string, string>();
@@ -147,7 +154,7 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCo
         ) : null}
 
         <div className="mb-1 flex flex-col gap-0.5">
-          {NAV_TOP.map((item) => (
+          {visibleNavTop.map((item) => (
             <NavLink key={item.label} item={item} count={countFor(item)} isActive={isActive(item)} />
           ))}
         </div>

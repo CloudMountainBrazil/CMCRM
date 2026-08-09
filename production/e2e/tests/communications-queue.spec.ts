@@ -53,7 +53,7 @@ async function loginAsAdmin(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(adminEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -76,8 +76,11 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
   await loginAsAdmin(page);
 
   // 1. Fila real começa vazia (sem fixture) — critério "nenhum mock em nenhum lugar do fluxo".
-  await page.goto("/app/communications");
-  await expect(page.getByText("Nenhuma comunicação ainda")).toBeVisible();
+  // Fase 11.4 Parte C, correção pós-fechamento 09/08/2026: WhatsApp agora tem tela própria
+  // ("Mensagens", /app/messages) — "Comunicações" foi renomeado para "E-Mail" e filtrado a
+  // channel==="email", então uma mensagem WhatsApp não aparece mais lá.
+  await page.goto("/app/messages");
+  await expect(page.getByText("Nenhuma mensagem ainda")).toBeVisible();
 
   // 2. Wiring técnico real BYO (doc 10 §3, migration 0007): liga esta organização ao
   // phone_number_id que o payload do webhook vai usar para resolver o tenant.

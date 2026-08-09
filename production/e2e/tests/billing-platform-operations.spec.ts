@@ -48,7 +48,7 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(adminEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

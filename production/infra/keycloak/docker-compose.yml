@@ -57,6 +57,10 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
     volumes:
       - ../../apps/web/.certs:/opt/keycloak/dev-certs:ro
+      # Tema CMCRM (Fase 11.4 Parte B, doc12) — rebrandeia o tema padrão keycloak.v2 sem
+      # tocar no fluxo OIDC. start-dev já desliga cache de tema por padrão, então edições
+      # em themes/cmcrm/ aparecem num refresh, sem precisar recriar o container.
+      - ./themes/cmcrm:/opt/keycloak/themes/cmcrm:ro
     ports:
       - "0.0.0.0:8280:8080"
       - "0.0.0.0:8443:8443"

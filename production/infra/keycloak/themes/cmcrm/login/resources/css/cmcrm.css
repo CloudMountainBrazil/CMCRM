@@ -1,0 +1,208 @@
+/* Tema CMCRM — sobrepoe o keycloak.v2 (parent). Fundo preto/branco por tema real do CMCRM
+ * (html.pf-v5-theme-dark, mecanismo ja existente no template.ftl do keycloak.v2, reage a
+ * prefers-color-scheme ao vivo), particulas na cor --accent real (tokens.css), logo CMCRM
+ * no lugar do texto do realm (kcSanitize ja escapa o texto original -- so escondido
+ * visualmente via text-indent, continua legivel a leitor de tela).
+ *
+ * Correcao pos-fechamento 09/08/2026 (feedback real do proprietario do produto, "o
+ * formulario esta feio, coisa amadora"): estilo PatternFly padrao (boxy, Helvetica default,
+ * botao azul generico) trocado por tokens reais do design-system CMCRM (--font-ui, --accent,
+ * --radius, --border) para o formulario nao parecer um tema Keycloak sem trabalho.
+ */
+:root {
+  --cmcrm-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; /* --font-ui real, tokens.css */
+  --cmcrm-bg: #ffffff;
+  --cmcrm-accent: #1D5FC2; /* --accent tema claro, tokens.css */
+  --cmcrm-accent-hover: #164a99;
+  --cmcrm-particle-rgb: 29, 95, 194;
+  --cmcrm-particle-highlight-rgb: 22, 50, 79; /* --ink tema claro -- destaque mais escuro que o fundo claro */
+  --cmcrm-card-bg-rgb: 255, 255, 255;
+  --cmcrm-ink: #16324F;
+  --cmcrm-ink-soft: #3E5872;
+  --cmcrm-border: #D7DEE5;
+  --keycloak-bg-logo-url: none;
+}
+
+html.pf-v5-theme-dark {
+  --cmcrm-bg: #000000;
+  --cmcrm-accent: #5B96EE; /* --accent tema escuro, tokens.css */
+  --cmcrm-accent-hover: #7CACF2;
+  --cmcrm-particle-rgb: 91, 150, 238;
+  --cmcrm-particle-highlight-rgb: 255, 255, 255;
+  --cmcrm-card-bg-rgb: 20, 22, 27;
+  --cmcrm-ink: #E7EEF5;
+  --cmcrm-ink-soft: #A9BBCB;
+  --cmcrm-border: #2C333B;
+}
+
+.login-pf body,
+body#keycloak-bg {
+  background-color: var(--cmcrm-bg) !important;
+  font-family: var(--cmcrm-font) !important;
+}
+
+/* Achado real 09/08/2026 (feedback do proprietario do produto: "sem padrao"): font-family no
+ * body NAO e herdada por input/button/select/textarea/label -- e o comportamento padrao do
+ * stylesheet nativo do navegador (form controls usam a fonte do sistema/UI, nao a do body),
+ * entao PatternFly tambem define a propria fonte nesses elementos por baixo. Forcar
+ * explicitamente nos proprios elementos de formulario, nao so no body. */
+input,
+button,
+select,
+textarea,
+label,
+.pf-v5-c-form-control,
+.pf-v5-c-button,
+.pf-v5-c-title,
+.pf-v5-c-form__label-text,
+.pf-v5-c-form__helper-text {
+  font-family: var(--cmcrm-font) !important;
+}
+
+#cmcrm-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  pointer-events: none; /* nunca bloqueia clique no formulário */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #cmcrm-particles {
+    display: block; /* mantém 1 frame estático desenhado pelo JS, sem RAF contínuo */
+  }
+}
+
+.pf-v5-c-login {
+  position: relative;
+  z-index: 1;
+}
+
+/* Card único (achado real 09/08/2026, feedback do proprietario do produto: a logo deve
+ * ficar DENTRO do card, não solta acima dele) — o card translúcido/com blur agora envolve
+ * `.pf-v5-c-login__container` inteiro (header com a logo + main com o formulário), não só
+ * o `.pf-v5-c-login__main`. O header perde seu próprio espaçamento de topo/bottom (herdado
+ * do tema base, pensado para logo solta) para virar só mais uma linha dentro do card. */
+/* Achado real 09/08/2026 (medido via computed style, nao adivinhado -- getBoundingClientRect
+ * + getComputedStyle via Playwright, nao so olhando print): `.pf-v5-c-login__container` do
+ * tema base e display:GRID com `grid-template-columns: 34rem minmax(auto,34rem)` (layout de
+ * DUAS colunas lado a lado, pensado para logo+form nao empilhados) -- e por isso
+ * `.pf-v5-c-login__header`/`.pf-v5-c-login__main` vinham FIXOS em 544px cada,
+ * independente da largura real do card, vazando pros dois lados e sendo cortados pelo
+ * overflow:hidden. Forcar display:flex (coluna) no container joga fora o grid-template-columns
+ * de uma vez, sem precisar zerar variavel por variavel. */
+.pf-v5-c-login__container {
+  display: flex !important;
+  flex-direction: column !important;
+  background-color: rgba(var(--cmcrm-card-bg-rgb), 0.86) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-radius: 12px;
+  border: 1px solid var(--cmcrm-border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  padding: 2rem 2rem 1.5rem;
+  max-width: 28rem; /* container herda largura total do .pf-v5-c-login (flex) por padrão do
+                        tema base -- sem isso o card translúcido esticava a tela inteira */
+  margin-inline: auto;
+  width: 100%;
+  overflow: hidden;
+}
+
+.pf-v5-c-login__header,
+.pf-v5-c-login__main {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: none !important;
+}
+
+.pf-v5-c-login__header {
+  margin: 0 0 1.25rem !important;
+  padding: 0 !important;
+}
+
+.pf-v5-c-login__main {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Removido a pedido do proprietario do produto (09/08/2026): o titulo "Entrar na sua conta"
+ * duplicava a intencao ja clara pelo logo/formulario logo abaixo. */
+.pf-v5-c-login__main-header {
+  display: none !important;
+}
+
+/* Esconde o seletor de idioma -- realm tem só pt-BR (decisão: CRM interno, sem necessidade
+ * de troca de idioma no login), evita um dropdown solto com estilo default do PatternFly. */
+#kc-locale {
+  display: none !important;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--cmcrm-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pf-v5-c-form-control,
+.pf-v5-c-form-control input,
+input#username,
+input#password {
+  border-radius: 6px !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  background-color: transparent !important;
+  color: var(--cmcrm-ink) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-v5-c-form-control:focus-within,
+input#username:focus,
+input#password:focus {
+  border-color: var(--cmcrm-accent) !important;
+  box-shadow: 0 0 0 3px rgba(var(--cmcrm-particle-rgb), 0.22) !important;
+  outline: none !important;
+}
+
+#kc-login {
+  background-color: var(--cmcrm-accent) !important;
+  border-color: var(--cmcrm-accent) !important;
+  border-radius: 6px !important;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+#kc-login:hover {
+  background-color: var(--cmcrm-accent-hover) !important;
+  border-color: var(--cmcrm-accent-hover) !important;
+}
+
+#password-show-password {
+  border-radius: 0 6px 6px 0 !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  color: var(--cmcrm-ink-soft) !important;
+}
+
+#kc-header-wrapper {
+  background-image: url('../img/logo-lockup.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  width: 220px;
+  height: 64px;
+  margin: 0 auto;
+  text-indent: -9999px;
+  overflow: hidden;
+}
+
+html.pf-v5-theme-dark #kc-header-wrapper {
+  background-image: url('../img/logo-lockup-dark.png');
+}

@@ -23,6 +23,7 @@ import { economicGroupDetailRoute, economicGroupsListRoute } from "./routes/app/
 import { appIndexRoute } from "./routes/app/index.js";
 import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
 import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/index.js";
+import { messagesRoute } from "./routes/app/messages/index.js";
 import { myAccountRoute } from "./routes/app/my-account/index.js";
 import { opportunitiesListRoute, opportunityDetailRoute } from "./routes/app/opportunities/index.js";
 import { peopleListRoute, personDetailRoute } from "./routes/app/people/index.js";
@@ -74,6 +75,7 @@ const routeTree = rootRoute.addChildren([
     tasksListRoute,
     calendarRoute,
     communicationsRoute,
+    messagesRoute,
     meetingsListRoute,
     meetingDetailRoute,
     approvalsListRoute,

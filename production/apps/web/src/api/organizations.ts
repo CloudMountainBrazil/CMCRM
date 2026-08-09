@@ -11,6 +11,9 @@ export interface OrganizationDto {
   currency: string;
   /** Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — vem como string do backend (tipo `numeric` do Postgres), converta antes de formatar/comparar. */
   discountApprovalThresholdPercent: string;
+  /** Fase 5 (doc 10 §3): wiring real BYO do WhatsApp Cloud API — presença (não null/vazio) é o sinal real já existente de "organização configurou WhatsApp", reaproveitado pela Fase 11.4 Parte C para o gate do item de nav "Mensagens" (o backend já retornava este campo em `GET /organizations/me`, só não estava tipado no frontend). */
+  whatsappPhoneNumberId: string | null;
+  whatsappBusinessAccountId: string | null;
   created_at: string;
 }
 

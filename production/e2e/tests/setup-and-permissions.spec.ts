@@ -51,7 +51,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(adminEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -84,7 +84,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("button", { name: "Entrar" }).click();
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(invitedEmail);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
 

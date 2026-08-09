@@ -8,8 +8,12 @@ import logoLockupDark from "../assets/logo-lockup-dark.png";
  * `/login` — evolução real da tela do protótipo (mesmo layout, mesmos componentes
  * design-system, doc 10 §2 item 7): diferente do Gate D, não há formulário de
  * e-mail/senha local — a coleta de credencial acontece na tela hospedada do Keycloak
- * (Authorization Code + PKCE), nunca dentro do app. Clicar em "Entrar" redireciona de
- * verdade para o Keycloak real.
+ * (Authorization Code + PKCE), nunca dentro do app. Redirect fica atrás de um clique
+ * explícito no botão "Entrar" (decisão revertida na Fase 11.4 Parte B: um redirect
+ * automático no mount desabilita o botão rápido demais para a suíte e2e — que depende
+ * de clicar "Entrar" antes de esperar a navegação para o Keycloak — quebrando ~20
+ * specs; o tema do Keycloak agora rebrandeado, Fase 11.4 Parte B, já elimina a maior
+ * parte da fricção visual sem precisar remover este clique).
  */
 export function LoginPage() {
   const [redirecting, setRedirecting] = useState(false);

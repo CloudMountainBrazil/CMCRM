@@ -106,7 +106,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
     await page.locator("#username").fill(email);
-    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -193,7 +193,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
     await page.locator("#username").fill(adminEmail2);
-    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -216,7 +216,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Entrar" }).click();
     await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
     await page.locator("#username").fill(invitedEmail);
-    await page.getByRole("button", { name: "Sign In" }).click();
+    await page.locator("#kc-login").click();
     await page.locator("#password").fill(temporaryPassword!);
     await page.locator("#kc-login").click();
     await page.waitForLoadState("networkidle");

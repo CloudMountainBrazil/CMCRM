@@ -24,9 +24,11 @@ export interface NavItem {
   label: string;
   path: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
-  countKey?: "communications" | "approvals" | "leads";
+  countKey?: "communications" | "approvals" | "leads" | "messages";
   /** Item requer `session.permissions.canManageTeam` (decisão 17 do doc 08). */
   requiresManageTeam?: boolean;
+  /** Fase 11.4 Parte C: item só aparece com WhatsApp Cloud API real configurado na organização (`whatsappConfigured`, `useSession.ts`) — mesmo padrão de gate condicional de `requiresManageTeam`. */
+  requiresWhatsapp?: boolean;
 }
 
 export interface NavGroup {
@@ -46,7 +48,16 @@ export interface NavGroup {
 export const NAV_TOP: NavItem[] = [
   { label: "Meu Dia", path: "/app/today", icon: TodayIcon },
   { label: "Calendário", path: "/app/calendar", icon: CalendarIcon },
-  { label: "Comunicações", path: "/app/communications", icon: CommunicationsIcon, countKey: "communications" },
+  { label: "E-Mail", path: "/app/communications", icon: CommunicationsIcon, countKey: "communications" },
+  // Fase 11.4 Parte C (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md), correção pós-fechamento
+  // 09/08/2026 (pedido explícito do proprietário do produto ao validar a fase): "Comunicações"
+  // renomeado para "E-Mail" e filtrado a channel==="email" (CommunicationsPage.tsx) — decisão
+  // consciente de UX rápida, NÃO a tela Outlook completa da Fase 12 ampliada (ainda bloqueada:
+  // sem assunto persistido/threading real/CC-BCC/anexo no envio/busca). A visualização
+  // continua em formato de bolha de chat por enquanto (reaproveita CommunicationsQueueView,
+  // mesmo componente de "Mensagens") — gap explícito registrado na seção 6, não resolve
+  // sozinho a expectativa de "parecer um cliente de e-mail".
+  { label: "Mensagens", path: "/app/messages", icon: CommunicationsIcon, countKey: "messages", requiresWhatsapp: true },
 ];
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -64,12 +75,12 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Grupos econômicos", path: "/app/groups", icon: GroupsIcon },
       { label: "Empresas", path: "/app/companies", icon: CompaniesIcon },
       { label: "Pessoas", path: "/app/people", icon: PeopleIcon },
-      { label: "Leads", path: "/app/leads", icon: LeadsIcon, countKey: "leads" },
     ],
   },
   {
     title: "Vendas",
     items: [
+      { label: "Leads", path: "/app/leads", icon: LeadsIcon, countKey: "leads" },
       { label: "Oportunidades", path: "/app/opportunities", icon: OpportunitiesIcon },
       { label: "Pipeline", path: "/app/opportunities", icon: PipelineIcon },
       { label: "Produtos", path: "/app/products", icon: ProductsIcon },

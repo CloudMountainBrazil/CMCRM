@@ -27,7 +27,7 @@ test("login real via Keycloak chega ao App Shell com sessão/tenant reais", asyn
   // §3.3) — usuário e senha ficam em duas telas separadas, não um único formulário.
   await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
   await page.locator("#username").fill(email!);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password!);
   await page.locator("#kc-login").click();
 
