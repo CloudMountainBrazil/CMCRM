@@ -352,3 +352,18 @@ const { runImapPoll } = proxyActivities<typeof activities>({
 export async function imapPollWorkflow(): Promise<activities.ImapPollResult> {
   return runImapPoll();
 }
+
+/**
+ * Fase 11.1 (doc 12): alvo de Schedule (`ensure-calendar-poll-schedule.ts`), mesmo desenho de
+ * `imapPollWorkflow` — decisão real desta fase (não simplificação evitável): o watch/webhook do
+ * Google Calendar/Graph já existe (Fase 7) mas exige túnel HTTPS público inexistente neste
+ * ambiente, então polling periódico é o caminho validável ponta a ponta hoje.
+ */
+const { runCalendarPoll } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "3 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export async function calendarPollWorkflow(): Promise<activities.CalendarPollResult> {
+  return runCalendarPoll();
+}

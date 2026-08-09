@@ -44,11 +44,11 @@ export function createGoogleOAuth2Client(config: GoogleOAuthEnvConfig): GoogleOA
  * mesmo fora do primeiro consentimento do usuário (integração de fundo precisa renovar token
  * sozinha, sem o usuário logado).
  */
-export function buildGoogleAuthUrl(client: GoogleOAuth2Client, options: { state: string; loginHint?: string }): string {
+export function buildGoogleAuthUrl(client: GoogleOAuth2Client, options: { state: string; loginHint?: string; scope?: readonly string[] }): string {
   return client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
-    scope: [...ALL_GOOGLE_SCOPES],
+    scope: [...(options.scope ?? ALL_GOOGLE_SCOPES)],
     state: options.state,
     login_hint: options.loginHint,
   });

@@ -8,11 +8,13 @@ import { IntegrationsService } from "./integrations.service.js";
 import { IntegrationsTemporalClientService } from "./integrations-temporal-client.service.js";
 import { CustomEmailIntegrationController } from "./custom-email/custom-email-integration.controller.js";
 import { CustomEmailIntegrationService } from "./custom-email/custom-email-integration.service.js";
+import { CalendarConnectionsController } from "./calendar-connections/calendar-connections.controller.js";
+import { CalendarConnectionsService } from "./calendar-connections/calendar-connections.service.js";
 
 @Module({
   imports: [IdentityModule, PermissionsModule],
-  controllers: [IntegrationsController, IntegrationsOAuthController, IntegrationsWebhookController, CustomEmailIntegrationController],
-  providers: [IntegrationsService, IntegrationsTemporalClientService, CustomEmailIntegrationService],
-  exports: [IntegrationsService, CustomEmailIntegrationService],
+  controllers: [IntegrationsController, IntegrationsOAuthController, IntegrationsWebhookController, CustomEmailIntegrationController, CalendarConnectionsController],
+  providers: [IntegrationsService, IntegrationsTemporalClientService, CustomEmailIntegrationService, CalendarConnectionsService],
+  exports: [IntegrationsService, CustomEmailIntegrationService, CalendarConnectionsService],
 })
 export class IntegrationsModule {}

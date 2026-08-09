@@ -484,6 +484,68 @@ export interface IntegrationConnectionsTable {
   oauth_state: string | null;
   error_message: string | null;
   connected_by_user_id: string | null;
+  /** Fase 11.1 (doc 12) — `nextSyncToken` (Google, `events.list`) ou `@odata.deltaLink` (Microsoft Graph, `/me/events/delta`), sincronização incremental real. Null até o primeiro poll bem-sucedido. */
+  calendar_sync_cursor: string | null;
+  calendar_last_synced_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  /** Migration 0021 — erro específico do poll de calendário, separado de `error_message` (OAuth/e-mail) para não marcar a conexão inteira como quebrada por uma falha só do lado do calendário. */
+  calendar_sync_error_message: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `calendar-events` (doc 12 Fase 11.1). Terceiro provider de calendário — "Google
+ * Calendar" standalone (empresa sem Google Workspace/Microsoft 365) — reaproveita o MESMO OAuth
+ * client/scopes de `integration_connections` (provider `google`), mas escopado só a
+ * `calendar.events` e com granularidade que `integration_connections` não tem: `user_id` null =
+ * conexão compartilhada da organização, preenchido = conexão pessoal deste usuário (mesmo padrão
+ * dual de `IntegrationCustomEmailConnectionsTable`, migration 0017).
+ */
+export interface IntegrationCalendarConnectionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string | null;
+  account_email: string | null;
+  access_token_encrypted: string | null;
+  refresh_token_encrypted: string | null;
+  token_expires_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  oauth_state: string | null;
+  connected_by_user_id: string | null;
+  /** 'desconectado' | 'conectando' | 'conectado' | 'erro'. */
+  status: ColumnType<string, string | undefined, string>;
+  error_message: string | null;
+  sync_cursor: string | null;
+  last_synced_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `calendar-events` (doc 12 Fase 11.1, doc 10 §2 item 3). Separada de `meetings`
+ * (decisão do proprietário do produto, doc 12 §1.3 item 13) — permite importar qualquer coisa da
+ * agenda externa, não só reunião de negócio real. `source = 'manual'` nunca tem
+ * `integration_connection_id`/`calendar_connection_id` (evento local puro, sem push); `'google'`/
+ * `'microsoft'` sempre tem EXATAMENTE uma das duas FKs (constraints reais na migration 0020).
+ */
+export interface CalendarEventsTable {
+  id: Generated<string>;
+  organization_id: string;
+  owner_user_id: string;
+  /** 'manual' | 'google' | 'microsoft'. */
+  source: string;
+  integration_connection_id: string | null;
+  calendar_connection_id: string | null;
+  external_id: string | null;
+  external_updated_at: ColumnType<Date | null, string | null | undefined, string | null>;
+  title: string;
+  description: string | null;
+  location: string | null;
+  starts_at: ColumnType<Date, string, string>;
+  ends_at: ColumnType<Date, string, string>;
+  all_day: ColumnType<boolean, boolean | undefined, boolean>;
+  timezone: string;
+  /** 'confirmado' | 'cancelado'. */
+  status: ColumnType<string, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -757,6 +819,8 @@ export interface Database {
   integration_connections: IntegrationConnectionsTable;
   integration_watches: IntegrationWatchesTable;
   integration_custom_email_connections: IntegrationCustomEmailConnectionsTable;
+  integration_calendar_connections: IntegrationCalendarConnectionsTable;
+  calendar_events: CalendarEventsTable;
   products: ProductsTable;
   proposals: ProposalsTable;
   proposal_items: ProposalItemsTable;

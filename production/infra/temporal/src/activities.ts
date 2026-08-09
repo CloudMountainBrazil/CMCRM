@@ -22,6 +22,7 @@ import {
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
 import { syncCustomEmailConnection } from "./integrations/imap-sync.js";
+import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource } from "./integrations/calendar-sync.js";
 import { resolveActorId, runAgentToolLoop, type AiProvider, type RunAiAgentInput } from "./ai/agent-runtime.js";
 
 /**
@@ -1114,4 +1115,105 @@ export async function runImapPoll(): Promise<ImapPollResult> {
   }
 
   return { connectionsScanned, messagesIngested, connectionsWithError };
+}
+
+// =============================================================================================
+// Fase 11.1 (doc 12): sincronização real de calendário (Google Calendar API + Microsoft Graph
+// Calendar API), bidirecional — a LEITURA (poll) mora aqui, mesmo desenho de `runImapPoll`
+// (`withScheduler()` enumera organizações, `withTenant()` por organização). Três fontes reais
+// por organização (não uma): as conexões `google`/`microsoft` já existentes de
+// `integration_connections` (Google Workspace/Microsoft 365, escopo de calendário já pedido
+// desde o Gate F) E a conexão `integration_calendar_connections` (Google Calendar standalone,
+// Fase 11.1, até 2 linhas por organização — compartilhada + pessoal por usuário). A ESCRITA
+// (criar/editar/excluir a partir do CMCRM) é síncrona dentro do request HTTP
+// (`apps/api/.../calendar-events.service.ts`), não uma activity — mesmo padrão já usado pelo
+// envio SMTP da Fase 12.
+// =============================================================================================
+
+export interface CalendarPollResult {
+  connectionsScanned: number;
+  eventsUpserted: number;
+  eventsRemoved: number;
+  connectionsWithError: number;
+}
+
+export async function runCalendarPoll(): Promise<CalendarPollResult> {
+  const db = getDb();
+  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+
+  let connectionsScanned = 0;
+  let eventsUpserted = 0;
+  let eventsRemoved = 0;
+  let connectionsWithError = 0;
+
+  for (const org of organizations) {
+    const workspaceConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
+      trx
+        .selectFrom("integration_connections")
+        .select(["id", "provider", "ms_tenant_id as msTenantId", "refresh_token_encrypted as refreshTokenEncrypted", "connected_by_user_id as connectedByUserId", "calendar_sync_cursor as calendarSyncCursor"])
+        .where("status", "=", "conectado")
+        .execute(),
+    );
+
+    for (const connection of workspaceConnections) {
+      if (!connection.refreshTokenEncrypted || !connection.connectedByUserId) continue;
+      if (connection.provider !== "google" && connection.provider !== "microsoft") continue;
+      connectionsScanned += 1;
+      const source: CalendarSyncSource = {
+        provider: connection.provider,
+        organizationId: org.id,
+        ownerUserId: connection.connectedByUserId,
+        refreshTokenEncrypted: connection.refreshTokenEncrypted,
+        syncCursor: connection.calendarSyncCursor,
+        msTenantId: connection.msTenantId,
+        connectionRef: { integrationConnectionId: connection.id, calendarConnectionId: null },
+      };
+      const result = connection.provider === "google" ? await syncGoogleCalendarSource(db, source) : await syncMicrosoftCalendarSource(db, source);
+      eventsUpserted += result.eventsUpserted;
+      eventsRemoved += result.eventsRemoved;
+      if (result.status === "erro") connectionsWithError += 1;
+      await withTenant(db, { organizationId: org.id }, (trx) =>
+        trx
+          .updateTable("integration_connections")
+          .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: result.errorMessage })
+          .where("id", "=", connection.id)
+          .execute(),
+      );
+    }
+
+    const standaloneConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
+      trx
+        .selectFrom("integration_calendar_connections")
+        .select(["id", "user_id as userId", "connected_by_user_id as connectedByUserId", "refresh_token_encrypted as refreshTokenEncrypted", "sync_cursor as syncCursor"])
+        .where("status", "=", "conectado")
+        .execute(),
+    );
+
+    for (const connection of standaloneConnections) {
+      const ownerUserId = connection.userId ?? connection.connectedByUserId;
+      if (!connection.refreshTokenEncrypted || !ownerUserId) continue;
+      connectionsScanned += 1;
+      const source: CalendarSyncSource = {
+        provider: "google",
+        organizationId: org.id,
+        ownerUserId,
+        refreshTokenEncrypted: connection.refreshTokenEncrypted,
+        syncCursor: connection.syncCursor,
+        connectionRef: { integrationConnectionId: null, calendarConnectionId: connection.id },
+      };
+      const result = await syncGoogleCalendarSource(db, source);
+      eventsUpserted += result.eventsUpserted;
+      eventsRemoved += result.eventsRemoved;
+      if (result.status === "erro") connectionsWithError += 1;
+      await withTenant(db, { organizationId: org.id }, (trx) =>
+        trx
+          .updateTable("integration_calendar_connections")
+          .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: result.errorMessage })
+          .where("id", "=", connection.id)
+          .execute(),
+      );
+    }
+  }
+
+  return { connectionsScanned, eventsUpserted, eventsRemoved, connectionsWithError };
 }

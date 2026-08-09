@@ -14,6 +14,8 @@
     "trigger-heartbeat-now": "tsx scripts/trigger-heartbeat-now.ts",
     "ensure-imap-poll-schedule": "tsx scripts/ensure-imap-poll-schedule.ts",
     "trigger-imap-poll-now": "tsx scripts/trigger-imap-poll-now.ts",
+    "ensure-calendar-poll-schedule": "tsx scripts/ensure-calendar-poll-schedule.ts",
+    "trigger-calendar-poll-now": "tsx scripts/trigger-calendar-poll-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "typecheck": "tsc --noEmit"
   },
