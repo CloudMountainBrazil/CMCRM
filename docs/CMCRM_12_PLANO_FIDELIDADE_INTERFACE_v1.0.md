@@ -588,6 +588,6 @@ Ao concluir: registre as 3 decisões do proprietário do produto (com justificat
 
 **Achado operacional do host `cmcrm-dev-01` (não é bug de código):** processo da API (`tsx watch`) precisou de restart durante a fase (mesmo padrão já registrado na Fase 9 — `API_DEV_HTTPS=true` reexportado ao reiniciar).
 
-**Incidente de segurança registrado (não é código de produto):** um filtro `grep -iv` mal desenhado ao inspecionar `.env` da API vazou 2 credenciais de Postgres de dev (local, não exposto à internet) no output do terminal — usuário optou por não rotacionar agora (baixo risco, ambiente isolado). Memória `feedback_redact_before_cat_env_files` reforçada com a regra definitiva: nunca fazer pipe de um `.env` para stdout, nem com filtro de inclusão nem exclusão.
+**Incidente de segurança registrado (não é código de produto):** um filtro `grep -iv` mal desenhado ao inspecionar `.env` da API vazou 2 credenciais de Postgres de dev (local, não exposto à internet) no output do terminal — usuário optou por não rotacionar agora (baixo risco, ambiente isolado) — **rotação adiada deliberadamente para a última fase deste plano**, não esquecer. Memória `feedback_redact_before_cat_env_files` reforçada com a regra definitiva: nunca fazer pipe de um `.env` para stdout, nem com filtro de inclusão nem exclusão.
 
 Painel/Artifact republicado. Fase 11 (Fundação de Calendário) já tinha prompt pronto e independente escrito na Fase 7.5 — confirmado sem mudanças, handoff é esse mesmo prompt já existente no documento.
