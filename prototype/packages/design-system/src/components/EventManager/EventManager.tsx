@@ -522,20 +522,22 @@ export function EventManager({
         className="max-w-[420px] max-h-[85vh] overflow-y-auto"
       >
         <div className="space-y-4">
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="event-title">Título</Label>
             <Input
               id="event-title"
+              className="w-full"
               value={draft?.title ?? ""}
               onChange={(e) => setDraft({ title: e.target.value })}
               placeholder="Título do evento"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="event-description">Descrição</Label>
             <Textarea
               id="event-description"
+              className="w-full"
               value={draft?.description ?? ""}
               onChange={(e) => setDraft({ description: e.target.value })}
               placeholder="Descrição do evento"
@@ -544,20 +546,22 @@ export function EventManager({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-start">Início</Label>
               <Input
                 id="event-start"
                 type="datetime-local"
+                className="w-full"
                 value={draft?.startTime ? toLocalInputValue(draft.startTime) : ""}
                 onChange={(e) => setDraft({ startTime: new Date(e.target.value) })}
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-end">Fim</Label>
               <Input
                 id="event-end"
                 type="datetime-local"
+                className="w-full"
                 value={draft?.endTime ? toLocalInputValue(draft.endTime) : ""}
                 onChange={(e) => setDraft({ endTime: new Date(e.target.value) })}
               />
@@ -565,7 +569,7 @@ export function EventManager({
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-category">Categoria</Label>
               <Select
                 id="event-category"
@@ -575,7 +579,7 @@ export function EventManager({
                 placeholder="Selecionar categoria"
               />
             </div>
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="event-color">Cor</Label>
               <Select
                 id="event-color"
@@ -587,7 +591,7 @@ export function EventManager({
             </div>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label>Tags</Label>
             <div className="flex flex-wrap gap-1.5">
               {availableTags.map((tag) => {
