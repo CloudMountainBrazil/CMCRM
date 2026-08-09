@@ -132,7 +132,17 @@ export class CalendarEventsService {
     });
   }
 
-  private async resolvePushTarget(trx: Transaction<Database>, target: { kind: "integration_connection" | "calendar_connection"; id: string }): Promise<PushTarget> {
+  /**
+   * `options.requireOwnerUserId` só é passado por `create()` — onde `target` vem livre do
+   * corpo da requisição (achado de segurança real, revisão independente Fase 11.1: sem essa
+   * checagem, um usuário podia apontar `target.id` para a conexão pessoal de OUTRO usuário e
+   * escrever na conta Google dele). `update()`/`remove()` resolvem `target` a partir da
+   * conexão já gravada no evento existente (não escolhida pelo chamador) e continuam sem essa
+   * checagem de propósito — o design já aceito (controller, doc 10 §6 v1.4 achado 5) é
+   * qualquer usuário da organização poder editar/excluir qualquer evento, inclusive os
+   * sincronizados via conexão pessoal de outro usuário.
+   */
+  private async resolvePushTarget(trx: Transaction<Database>, target: { kind: "integration_connection" | "calendar_connection"; id: string }, options?: { requireOwnerUserId?: string }): Promise<PushTarget> {
     if (target.kind === "integration_connection") {
       const row = await trx
         .selectFrom("integration_connections")
@@ -152,6 +162,7 @@ export class CalendarEventsService {
       .executeTakeFirst();
     if (!row) throw new NotFoundException("conexão Google Calendar não encontrada");
     if (row.status !== "conectado" || !row.refreshTokenEncrypted) throw new BadRequestException("conexão Google Calendar não está conectada");
+    if (options?.requireOwnerUserId && row.userId && row.userId !== options.requireOwnerUserId) throw new ForbiddenException("conexão Google Calendar pessoal pertence a outro usuário.");
     const ownerUserId = row.userId ?? row.connectedByUserId;
     if (!ownerUserId) throw new BadRequestException("conexão sem usuário responsável");
     return { provider: "google", integrationConnectionId: null, calendarConnectionId: row.id, ownerUserId, refreshTokenEncrypted: row.refreshTokenEncrypted, msTenantId: null };
@@ -223,7 +234,7 @@ export class CalendarEventsService {
     const { viewerId, timezone, pushTarget } = await withTenant(this.db, tenantContext, async (trx) => {
       const viewerId = await this.resolveViewerId(trx, viewerEmail);
       const timezone = dto.timezone ?? (await this.resolveOrgTimezone(trx, tenantContext.organizationId));
-      const pushTarget = dto.target ? await this.resolvePushTarget(trx, dto.target) : null;
+      const pushTarget = dto.target ? await this.resolvePushTarget(trx, dto.target, { requireOwnerUserId: viewerId }) : null;
       return { viewerId, timezone, pushTarget };
     });
 
