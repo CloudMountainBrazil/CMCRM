@@ -51,8 +51,17 @@ export class IntegrationsService {
     @Inject(IntegrationsTemporalClientService) private readonly temporalClient: IntegrationsTemporalClientService,
   ) {}
 
+  /**
+   * Achado real (09/08/2026, ao provisionar credencial OAuth de verdade pela primeira vez):
+   * `WEB_ORIGIN` aceita lista separada por vírgula (`main.ts`, CORS) mas esta função devolvia
+   * a string inteira sem separar — `new URL(webOrigin() + path)` quebraria (vírgula não é
+   * caractere válido de host/porta) assim que este redirect fosse exercitado de verdade.
+   * Corrigido: separa e prefere a primeira origem NÃO-localhost (a acessível de fora do
+   * próprio host de dev, mesmo motivo por trás de `WEB_ORIGIN` ter mais de um valor).
+   */
   private webOrigin(): string {
-    return process.env.WEB_ORIGIN ?? "http://localhost:5173";
+    const origins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim()).filter(Boolean);
+    return origins.find((o) => !o.includes("localhost") && !o.includes("127.0.0.1")) ?? origins[0] ?? "http://localhost:5173";
   }
 
   buildCallbackRedirectUrl(provider: IntegrationProvider, status: "conectado" | "erro", message?: string): string {

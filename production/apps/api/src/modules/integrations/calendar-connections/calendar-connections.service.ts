@@ -33,8 +33,14 @@ const EMPTY_SUMMARY: CalendarConnectionSummary = { status: "desconectado", accou
 export class CalendarConnectionsService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
+  /**
+   * Mesmo achado/fix de `integrations.service.ts::webOrigin` (09/08/2026): `WEB_ORIGIN` aceita
+   * lista separada por vírgula (`main.ts`, CORS), mas esta função devolvia a string inteira
+   * sem separar — quebraria `new URL()` assim que o redirect fosse exercitado de verdade.
+   */
   private webOrigin(): string {
-    return process.env.WEB_ORIGIN ?? "http://localhost:5173";
+    const origins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim()).filter(Boolean);
+    return origins.find((o) => !o.includes("localhost") && !o.includes("127.0.0.1")) ?? origins[0] ?? "http://localhost:5173";
   }
 
   private buildRedirectUrl(destination: "org" | "personal", status: "conectado" | "erro", message?: string): string {
