@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiDownload, apiGet, apiPatch, apiPost } from "./client.js";
 
 export type CommunicationStatus = "aguardando_humano" | "em_atendimento" | "resolvida";
 export type MessageDirection = "inbound" | "outbound";
@@ -25,16 +25,30 @@ export interface CommunicationDto {
   updatedAt: string;
 }
 
+/** Fase 12 (doc 12): 'pendente' (scan real ainda não rodou) | 'limpo' | 'infectado' | 'erro' — só 'limpo' pode ser baixado. */
+export type AttachmentScanStatus = "pendente" | "limpo" | "infectado" | "erro";
+
+export interface CommunicationMessageAttachmentDto {
+  id: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: string;
+  scanStatus: AttachmentScanStatus;
+}
+
 export interface CommunicationMessageDto {
   id: string;
   direction: MessageDirection;
   kind: MessageKind;
   body: string | null;
+  /** HTML real já sanitizado no servidor (Fase 12) — null quando a mensagem só tinha texto puro. */
+  bodyHtml: string | null;
   waMessageId: string | null;
   deliveryStatus: string | null;
   authorUserId: string | null;
   authorName: string | null;
   sentAt: string;
+  attachments: CommunicationMessageAttachmentDto[];
 }
 
 export interface SendMessagePayload {
@@ -65,4 +79,8 @@ export function claimCommunication(id: string): Promise<CommunicationDto> {
 
 export function sendCommunicationMessage(id: string, payload: SendMessagePayload): Promise<CommunicationDto> {
   return apiPost(`/communications/${id}/messages`, payload);
+}
+
+export function downloadCommunicationAttachment(messageId: string, attachmentId: string): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/communications/messages/${messageId}/attachments/${attachmentId}`);
 }

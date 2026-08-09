@@ -1,14 +1,77 @@
 import { useEffect, useState } from "react";
+import DOMPurify from "dompurify";
 import { Badge, Button, EmptyState, SkeletonStack, type BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
+  downloadCommunicationAttachment,
   listCommunicationMessages,
   sendCommunicationMessage,
+  type CommunicationMessageAttachmentDto,
   type CommunicationMessageDto,
   type CommunicationStatus,
 } from "../../api/communications.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
+
+function formatBytes(sizeBytesStr: string): string {
+  const bytes = Number(sizeBytesStr);
+  if (!Number.isFinite(bytes)) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+const ATTACHMENT_SCAN_LABEL: Record<CommunicationMessageAttachmentDto["scanStatus"], string> = {
+  pendente: "verificando…",
+  limpo: "",
+  infectado: "bloqueado (infectado)",
+  erro: "bloqueado (falha no scan)",
+};
+
+/**
+ * Fase 12 (doc 12), "interface de leitura" — download real via `fetch` autenticado (não um
+ * `<a href>` direto: o endpoint exige Bearer token, `apiDownload` já cuida disso) +
+ * `URL.createObjectURL` para disparar o download do navegador de verdade.
+ */
+async function handleDownloadAttachment(messageId: string, attachment: CommunicationMessageAttachmentDto): Promise<void> {
+  try {
+    const { blob, fileName } = await downloadCommunicationAttachment(messageId, attachment.id);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.");
+  }
+}
+
+function MessageAttachments({ messageId, attachments }: { messageId: string; attachments: CommunicationMessageAttachmentDto[] }) {
+  if (attachments.length === 0) return null;
+  return (
+    <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2">
+      {attachments.map((attachment) => {
+        const downloadable = attachment.scanStatus === "limpo";
+        return (
+          <button
+            key={attachment.id}
+            type="button"
+            disabled={!downloadable}
+            onClick={() => void handleDownloadAttachment(messageId, attachment)}
+            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-[11.5px] ${
+              downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
+            }`}
+            title={downloadable ? "Baixar anexo" : ATTACHMENT_SCAN_LABEL[attachment.scanStatus]}
+          >
+            <span className="truncate">📎 {attachment.fileName}</span>
+            <span className="flex-shrink-0 opacity-70">{ATTACHMENT_SCAN_LABEL[attachment.scanStatus] || formatBytes(attachment.sizeBytes)}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -180,7 +243,21 @@ export function CommunicationsPage() {
                               : "self-end bg-accent text-accent-contrast"
                         }`}
                       >
-                        <p>{message.body}</p>
+                        {message.bodyHtml ? (
+                          // Fase 12 (doc 12): defesa em profundidade real, duas camadas —
+                          // `bodyHtml` já vem sanitizado do SERVIDOR (email-sanitize.ts,
+                          // allowlist estrita) antes de ser persistido; `DOMPurify.sanitize()`
+                          // aqui é a SEGUNDA sanitização, no CLIENTE, logo antes da renderização
+                          // — protege mesmo se a sanitização do servidor tiver um bug, ou se o
+                          // dado for alterado em trânsito.
+                          <div
+                            className="email-html-body max-w-full overflow-x-auto break-words"
+                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(message.bodyHtml, { ADD_ATTR: ["target"] }) }}
+                          />
+                        ) : (
+                          <p className="whitespace-pre-wrap break-words">{message.body}</p>
+                        )}
+                        <MessageAttachments messageId={message.id} attachments={message.attachments} />
                         <span className="mt-1 block font-sans text-[10.5px] opacity-70">
                           {formatTimestamp(message.sentAt)}
                           {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}

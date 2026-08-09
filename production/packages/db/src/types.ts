@@ -361,6 +361,8 @@ export interface CommunicationMessagesTable {
   /** 'text' | 'template' | 'media' | 'note'. */
   kind: ColumnType<string, string | undefined, string>;
   body: string | null;
+  /** HTML já sanitizado no servidor (Fase 12, "interface de leitura" — nunca o HTML bruto do provedor). Null quando a mensagem só tinha texto puro. */
+  body_html: string | null;
   wa_message_id: string | null;
   /** Chave de idempotência real para mensagens de e-mail (Fase 7) — nunca reaproveitar `wa_message_id` para isso. */
   external_message_id: string | null;
@@ -368,6 +370,22 @@ export interface CommunicationMessagesTable {
   delivery_status: string | null;
   author_user_id: string | null;
   sent_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `communications`. Anexo real de mensagem (Fase 12) — conteúdo de origem externa não confiável, mesmo raciocínio de scan real já aplicado a `documents` (Fase 6 do Gate F). */
+export interface CommunicationMessageAttachmentsTable {
+  id: Generated<string>;
+  organization_id: string;
+  communication_message_id: string;
+  file_name: string;
+  content_type: string;
+  size_bytes: ColumnType<string, string | number, never>;
+  storage_key: string;
+  checksum_sha256: string | null;
+  /** 'pendente' | 'limpo' | 'infectado' | 'erro'. */
+  scan_status: ColumnType<string, string | undefined, string>;
+  scan_error: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -730,6 +748,7 @@ export interface Database {
   tasks: TasksTable;
   communications: CommunicationsTable;
   communication_messages: CommunicationMessagesTable;
+  communication_message_attachments: CommunicationMessageAttachmentsTable;
   documents: DocumentsTable;
   document_chunks: DocumentChunksTable;
   meetings: MeetingsTable;

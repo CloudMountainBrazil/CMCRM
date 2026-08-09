@@ -83,6 +83,27 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+/**
+ * Fase 12 (doc 12), "interface de leitura" — download real de anexo de e-mail: diferente de
+ * `request()`, a resposta não é JSON (é o conteúdo binário do arquivo), e o nome do arquivo
+ * real vem do header `Content-Disposition` que o backend já monta (não do path/query).
+ */
+export async function apiDownload(path: string): Promise<{ blob: Blob; fileName: string }> {
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `GET ${path} -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = /filename="?([^";]+)"?/.exec(disposition);
+  const fileName = match?.[1] ? decodeURIComponent(match[1]) : "anexo";
+  return { blob: await response.blob(), fileName };
+}
+
 /** Sem token — só os 2 endpoints que precisam existir antes de qualquer sessão (bootstrap-status/bootstrap). */
 export function apiPublicGet<T>(path: string): Promise<T> {
   return request<T>(path, { auth: false });

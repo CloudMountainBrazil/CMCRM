@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -43,6 +44,28 @@ export class CommunicationsController {
   @ApiOperation({ summary: "Mensagens reais da thread, em ordem cronológica" })
   listMessages(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
     return this.communications.listMessages(tenantContext, viewerEmail, id);
+  }
+
+  @Get("messages/:messageId/attachments/:attachmentId")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Baixa o conteúdo real do anexo — bloqueado (400) se ainda não escaneado, infectado, ou falha no scan" })
+  async getAttachmentContent(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("messageId") messageId: string,
+    @Param("attachmentId") attachmentId: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { fileName, contentType, data } = await this.communications.getAttachmentContent(tenantContext, viewerEmail, messageId, attachmentId);
+    reply.header("Content-Type", contentType);
+    reply.header("Content-Disposition", `attachment; filename="${encodeURIComponent(fileName)}"`);
+    // Achado LOW da revisão de segurança: `contentType` vem declarado pelo remetente externo
+    // (nunca revalidado por magic-bytes) — `nosniff` impede o navegador de tentar reinterpretar
+    // o conteúdo como algo diferente do declarado (defesa em profundidade; `Content-Disposition:
+    // attachment` já força download em vez de renderização inline).
+    reply.header("X-Content-Type-Options", "nosniff");
+    return data;
   }
 
   @Patch(":id")

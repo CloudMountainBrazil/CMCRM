@@ -10,9 +10,19 @@ import { PeopleService } from "../people/people.service.js";
 import { CustomEmailIntegrationService } from "../integrations/custom-email/custom-email-integration.service.js";
 import { describeError } from "../integrations/custom-email/custom-email-client.js";
 import { resolvePublicHost } from "../integrations/custom-email/host-guard.js";
+// Reaproveitado do módulo `documents` (Fase 6 do Gate F) — utilitário de storage sem estado,
+// não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
+// tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
+import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { loadWhatsappGraphConfig, sendWhatsappTextMessage } from "./whatsapp/graph-client.js";
+
+function getStorageRoot(): string {
+  const root = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente.");
+  return root;
+}
 
 interface ViewerScope {
   userId: string;
@@ -128,12 +138,18 @@ export class CommunicationsService {
     });
   }
 
+  /**
+   * Fase 12 (doc 12), "interface de leitura": `bodyHtml` (já sanitizado no servidor,
+   * `email-sanitize.ts`, infra/temporal) e `attachments` (metadata real — nunca o conteúdo do
+   * arquivo aqui, isso é `getAttachmentContent`, endpoint próprio) entram na mesma resposta,
+   * uma query de anexos em lote por `communication_message_id in (...)` (não N+1 por mensagem).
+   */
   async listMessages(tenantContext: TenantContext, viewerEmail: string, communicationId: string) {
     // Reaproveita `findById` para o mesmo filtro de escopo (404 se fora do recorte de
     // visibilidade do perfil) antes de expor as mensagens da thread.
     await this.findById(tenantContext, viewerEmail, communicationId);
-    return withTenant(this.db, tenantContext, (trx) =>
-      trx
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const messages = await trx
         .selectFrom("communication_messages")
         .leftJoin("users as author", "author.id", "communication_messages.author_user_id")
         .select([
@@ -141,6 +157,7 @@ export class CommunicationsService {
           "communication_messages.direction",
           "communication_messages.kind",
           "communication_messages.body",
+          "communication_messages.body_html as bodyHtml",
           "communication_messages.wa_message_id as waMessageId",
           "communication_messages.delivery_status as deliveryStatus",
           "communication_messages.author_user_id as authorUserId",
@@ -149,8 +166,61 @@ export class CommunicationsService {
         ])
         .where("communication_messages.communication_id", "=", communicationId)
         .orderBy("communication_messages.sent_at", "asc")
-        .execute(),
-    );
+        .execute();
+
+      if (messages.length === 0) return [];
+      const attachments = await trx
+        .selectFrom("communication_message_attachments")
+        .select([
+          "id",
+          "communication_message_id as communicationMessageId",
+          "file_name as fileName",
+          "content_type as contentType",
+          "size_bytes as sizeBytes",
+          "scan_status as scanStatus",
+        ])
+        .where(
+          "communication_message_id",
+          "in",
+          messages.map((m) => m.id),
+        )
+        .execute();
+
+      return messages.map((message) => ({
+        ...message,
+        attachments: attachments.filter((a) => a.communicationMessageId === message.id).map(({ communicationMessageId: _communicationMessageId, ...rest }) => rest),
+      }));
+    });
+  }
+
+  /**
+   * Fase 12 (doc 12), "interface de leitura": conteúdo binário real do anexo. NUNCA serve
+   * arquivo com `scan_status` diferente de 'limpo' — 'pendente' (scan ainda não rodou),
+   * 'infectado' e 'erro' (falha ao escanear, não é o mesmo que "escaneado e limpo") todos
+   * bloqueiam o download com erro real, mesma disciplina de segurança de `documents`.
+   */
+  async getAttachmentContent(tenantContext: TenantContext, viewerEmail: string, messageId: string, attachmentId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const message = await trx.selectFrom("communication_messages").select(["id", "communication_id as communicationId"]).where("id", "=", messageId).executeTakeFirst();
+      if (!message) throw new NotFoundException("mensagem não encontrada");
+      // Mesmo filtro de escopo de visibilidade de `findById` (404 se fora do recorte do perfil).
+      await this.findById(tenantContext, viewerEmail, message.communicationId);
+
+      const attachment = await trx
+        .selectFrom("communication_message_attachments")
+        .select(["file_name as fileName", "content_type as contentType", "storage_key as storageKey", "scan_status as scanStatus", "scan_error as scanError"])
+        .where("id", "=", attachmentId)
+        .where("communication_message_id", "=", messageId)
+        .executeTakeFirst();
+      if (!attachment) throw new NotFoundException("anexo não encontrado");
+
+      if (attachment.scanStatus === "infectado") throw new BadRequestException(`anexo bloqueado — ${attachment.scanError ?? "arquivo infectado"}.`);
+      if (attachment.scanStatus === "erro") throw new BadRequestException(`anexo bloqueado — falha ao escanear (${attachment.scanError ?? "motivo desconhecido"}), tente novamente mais tarde.`);
+      if (attachment.scanStatus !== "limpo") throw new BadRequestException("anexo ainda em verificação de segurança — tente novamente em instantes.");
+
+      const data = await readStoredObject(getStorageRoot(), tenantContext.organizationId, attachment.storageKey);
+      return { fileName: attachment.fileName, contentType: attachment.contentType, data };
+    });
   }
 
   /**
