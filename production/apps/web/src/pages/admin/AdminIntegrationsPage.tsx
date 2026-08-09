@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
+import { clearCalendarCallbackFlags, connectOrgCalendar, disconnectOrgCalendar, getOrgCalendarConnection, readCalendarCallbackFlags } from "../../api/calendar-connections.js";
 import {
   connectGoogleIntegration,
   connectMicrosoftIntegration,
@@ -16,6 +17,7 @@ import {
   type IntegrationProvider,
 } from "../../api/integrations.js";
 import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
+import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 import { AdminLayout } from "./AdminLayout.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = { google: "Google Workspace", microsoft: "Microsoft 365" };
@@ -89,9 +91,22 @@ function formatDateTime(iso: string | null): string {
 export function AdminIntegrationsPage() {
   const data = useIntegrationsData();
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [calendarBanner, setCalendarBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [connectingProvider, setConnectingProvider] = useState<IntegrationProvider | null>(null);
   const [connectError, setConnectError] = useState<Record<string, string>>({});
   const [microsoftDialogOpen, setMicrosoftDialogOpen] = useState(false);
+
+  useEffect(() => {
+    const calendarFlags = readCalendarCallbackFlags();
+    if (calendarFlags) {
+      setCalendarBanner({
+        tone: calendarFlags.status === "conectado" ? "success" : "danger",
+        text: calendarFlags.status === "conectado" ? "Google Calendar conectado." : (calendarFlags.message ?? "Falha ao conectar o Google Calendar."),
+      });
+      clearCalendarCallbackFlags();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const flags = readCallbackFlags();
@@ -178,7 +193,7 @@ export function AdminIntegrationsPage() {
                 </div>
               ) : null}
 
-              {error ? <p className="font-sans text-[11px] text-danger">{error}</p> : null}
+              {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
 
               <div className="flex justify-end gap-2 pt-1">
                 {connection.status === "conectado" ? (
@@ -204,6 +219,14 @@ export function AdminIntegrationsPage() {
           getConnection={getCustomEmailOrgConnection}
           saveConnection={saveCustomEmailOrgConnection}
           disconnectConnection={disconnectCustomEmailOrgConnection}
+        />
+        <GoogleCalendarConnectionCard
+          title="Google Calendar (sem Workspace)"
+          description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365 (o Google Workspace acima já cobre calendário)"
+          getConnection={getOrgCalendarConnection}
+          connect={connectOrgCalendar}
+          disconnect={disconnectOrgCalendar}
+          banner={calendarBanner}
         />
       </div>
 

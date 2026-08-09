@@ -114,8 +114,8 @@ export function CustomEmailConnectionCard({
         </div>
       ) : null}
 
-      {banner ? <p className={`font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
-      {connection.errorMessage ? <p className="font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
+      {banner ? <p className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
+      {connection.errorMessage ? <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
 
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
@@ -233,7 +233,7 @@ function CustomEmailConnectionDialog({
           </Field>
         </div>
 
-        {submitError ? <p className="font-sans text-[11px] text-danger">{submitError}</p> : null}
+        {submitError ? <p className="break-words font-sans text-[11px] text-danger">{submitError}</p> : null}
 
         <Button type="submit" disabled={submitting}>
           {submitting ? "Testando conexão…" : "Testar e salvar"}

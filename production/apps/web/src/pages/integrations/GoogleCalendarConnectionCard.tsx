@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { Badge, Button, SkeletonStack } from "design-system";
+import { ApiError } from "../../api/client.js";
+import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
+
+function statusBadge(status: CalendarConnectionSummaryDto["status"]): { label: string; variant: "success" | "inactive" | "danger" | "warning" } {
+  switch (status) {
+    case "conectado":
+      return { label: "Conectado", variant: "success" };
+    case "conectando":
+      return { label: "Conectando…", variant: "warning" };
+    case "erro":
+      return { label: "Erro", variant: "danger" };
+    default:
+      return { label: "Desconectado", variant: "inactive" };
+  }
+}
+
+/**
+ * Fase 11.2 (doc 12): "Google Calendar" standalone (Fase 11.1) — terceiro provider de
+ * calendário para quem não tem Google Workspace nem Microsoft 365. Fluxo OAuth por redirect
+ * (sem formulário, mesmo padrão do card "Google Workspace" em `AdminIntegrationsPage.tsx`) —
+ * diferente do `CustomEmailConnectionCard` (IMAP/SMTP), que precisa de um diálogo com
+ * host/porta/credencial porque não existe handshake de consentimento ali.
+ */
+export function GoogleCalendarConnectionCard({
+  title,
+  description,
+  getConnection,
+  connect,
+  disconnect,
+  banner,
+}: {
+  title: string;
+  description: string;
+  getConnection: () => Promise<CalendarConnectionSummaryDto>;
+  connect: () => Promise<{ authUrl: string }>;
+  disconnect: () => Promise<CalendarConnectionSummaryDto>;
+  /** Vem do redirect de callback OAuth (mensagem de sucesso/erro), controlado por quem usa o card. */
+  banner?: { tone: "success" | "danger"; text: string } | null;
+}) {
+  const [connection, setConnection] = useState<CalendarConnectionSummaryDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connecting, setConnecting] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function refetch() {
+    setLoading(true);
+    getConnection()
+      .then(setConnection)
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função
+
+  async function handleConnect() {
+    setConnecting(true);
+    setError(null);
+    try {
+      const { authUrl } = await connect();
+      window.location.href = authUrl;
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível iniciar a conexão com o Google Calendar.");
+      setConnecting(false);
+    }
+  }
+
+  async function handleDisconnect() {
+    setDisconnecting(true);
+    try {
+      await disconnect();
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível desconectar o Google Calendar.");
+    } finally {
+      setDisconnecting(false);
+    }
+  }
+
+  if (loading || !connection) {
+    return (
+      <div className="rounded-ds border border-border bg-surface p-4">
+        <SkeletonStack widths={["40%", "60%"]} />
+      </div>
+    );
+  }
+
+  const badge = statusBadge(connection.status);
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="font-sans text-xs text-text-muted">{description}</span>
+        </div>
+        <Badge variant={badge.variant}>{badge.label}</Badge>
+      </div>
+
+      {connection.accountEmail ? <p className="font-sans text-xs text-text-muted">Conta: {connection.accountEmail}</p> : null}
+
+      {banner ? <p className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
+      {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
+      {connection.errorMessage ? <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
+
+      <div className="flex justify-end gap-2 pt-1">
+        {connection.status === "conectado" ? (
+          <Button variant="secondary" disabled={disconnecting} onClick={handleDisconnect}>
+            {disconnecting ? "Desconectando…" : "Desconectar"}
+          </Button>
+        ) : (
+          <Button variant="primary" disabled={connecting} onClick={handleConnect}>
+            {connecting ? "Conectando…" : connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

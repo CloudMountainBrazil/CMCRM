@@ -123,7 +123,7 @@ export function CalendarPage() {
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Calendário</h1>
       </div>
-      {error ? <p className="mb-4 font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <p className="mb-4 break-words font-sans text-[12px] text-danger">{error}</p> : null}
       {loading ? (
         <SkeletonStack widths={["100%", "100%", "100%"]} />
       ) : (
