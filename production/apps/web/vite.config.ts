@@ -32,16 +32,22 @@ export default defineConfig({
   // (comportamento documentado do Vite para deps de pacotes linkados de monorepo:
   // https://vite.dev/guide/dep-pre-bundling, "linked dependency ... not discovered"). Listar
   // aqui força o pré-empacotamento no MESMO scan inicial (cold start), evitando o segundo
-  // pass. `recharts`/`class-variance-authority` (pizza, Fase 10) ainda não entram aqui —
-  // `ChartContainer` só existe em Storybook hoje, decisão 9 do plano (§1.2, "isolado por
-  // capacidade, nunca preventivo") — adicionar quando a Fase 10 religar a pizza numa tela real.
+  // pass. `recharts`/`class-variance-authority` (pizza, Fase 10) entraram junto ao religar
+  // `PieChart`/`ChartContainer` numa tela real (`/app/reports`, `ProposalsPanel`) — achado
+  // real reproduzido ao validar esta fase: sem isto o `<Pie>` media largura correta mas
+  // altura 0 (o `ResponsiveContainer` do recharts nunca terminava de montar sua lógica de
+  // medição por ResizeObserver na 2ª instância de React duplicada), gráfico nunca aparecia,
+  // só a legenda estática abaixo dele.
   optimizeDeps: {
-    // `motion` não é dependência direta de `apps/web` (só de `design-system`, pacote
-    // workspace linkado) — a sintaxe `"pkgA > pkgB"` é o mecanismo real do Vite para declarar
-    // uma dependência profunda de um pacote linkado (https://vite.dev/guide/dep-pre-bundling,
-    // "Missing Dependencies"); `include: ["motion/react"]` sozinho falha a resolver
-    // ("Failed to resolve dependency", confirmado ao testar) porque não existe em
-    // apps/web/node_modules.
-    include: ["design-system > motion/react"],
+    // `motion`/`recharts` não são dependências diretas de `apps/web` (só de `design-system`,
+    // pacote workspace linkado) — a sintaxe `"pkgA > pkgB"` é o mecanismo real do Vite para
+    // declarar uma dependência profunda de um pacote linkado
+    // (https://vite.dev/guide/dep-pre-bundling, "Missing Dependencies"); `include:
+    // ["motion/react"]`/`include: ["recharts"]` sozinhos falham a resolver ("Failed to
+    // resolve dependency", confirmado ao testar) porque não existem em
+    // apps/web/node_modules. `class-variance-authority` não precisa entrar aqui — não usa
+    // hooks/contexto de React (é só uma função pura de composição de classes), não sofre a
+    // duplicação de instância que afeta `motion`/`recharts`.
+    include: ["design-system > motion/react", "design-system > recharts"],
   },
 });

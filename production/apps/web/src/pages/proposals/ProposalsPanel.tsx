@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
-import { Badge, type BadgeVariant, Button } from "design-system";
+import { Badge, type BadgeVariant, Button, DistributionPieChart } from "design-system";
 import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
-import { listProposalsByOpportunity, updateProposal, type ProposalListItemDto, type ProposalStatus } from "../../api/proposals.js";
+import {
+  getProposal,
+  listProposalsByOpportunity,
+  updateProposal,
+  type ProposalDetailDto,
+  type ProposalListItemDto,
+  type ProposalStatus,
+} from "../../api/proposals.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { CreateProposalDialog } from "./CreateProposalDialog.js";
 
@@ -61,6 +68,15 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
   const [busyId, setBusyId] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
 
+  // Fase 10 (doc 12 §3) — composição de produtos por proposta (`DistributionPieChart`,
+  // design-system): lista de propostas (`ProposalListItemDto`) não carrega os itens, só
+  // `itemCount`/`totalValue` — os itens (produto/lineTotal) só existem no detalhe
+  // (`GET /proposals/:id`, já existente, sem endpoint novo), carregado sob demanda ao expandir.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [detailById, setDetailById] = useState<Record<string, ProposalDetailDto>>({});
+  const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!opportunityId) {
       setLoading(false);
@@ -89,6 +105,25 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
 
   function refetch() {
     setGeneration((g) => g + 1);
+  }
+
+  async function toggleComposition(proposal: ProposalListItemDto) {
+    if (expandedId === proposal.id) {
+      setExpandedId(null);
+      return;
+    }
+    setExpandedId(proposal.id);
+    if (detailById[proposal.id]) return;
+    setDetailError(null);
+    setDetailLoadingId(proposal.id);
+    try {
+      const detail = await getProposal(proposal.id);
+      setDetailById((current) => ({ ...current, [proposal.id]: detail }));
+    } catch (err) {
+      setDetailError(err instanceof ApiError ? err.message : "Não foi possível carregar a composição da proposta.");
+    } finally {
+      setDetailLoadingId(null);
+    }
   }
 
   async function advanceStatus(proposal: ProposalListItemDto, status: "aceita" | "recusada") {
@@ -170,6 +205,30 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
               {proposal.conditions ? <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span> : null}
               {proposal.status === "aguardando_aprovacao" ? (
                 <p className="font-sans text-[11px] text-text-muted">Desconto acima do limite da organização — acompanhe a decisão real na fila de Aprovações.</p>
+              ) : null}
+              {proposal.itemCount > 1 ? (
+                <div className="pt-1">
+                  <Button variant="secondary" className="h-7 px-2 text-xs" onClick={() => void toggleComposition(proposal)}>
+                    {expandedId === proposal.id ? "Ocultar composição" : "Ver composição de produtos"}
+                  </Button>
+                  {expandedId === proposal.id ? (
+                    <div className="mt-2 rounded-ds border border-border bg-neutral-50 px-3 py-3">
+                      {detailLoadingId === proposal.id ? (
+                        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+                      ) : detailError ? (
+                        <p className="font-sans text-[12px] text-danger">{detailError}</p>
+                      ) : detailById[proposal.id] ? (
+                        <DistributionPieChart
+                          slices={detailById[proposal.id]!.items.map((item) => ({
+                            key: item.id,
+                            label: item.productName ?? item.description,
+                            value: Number(item.lineTotal),
+                          }))}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
               ) : null}
               {proposal.status === "rascunho" || proposal.status === "enviada" ? (
                 <div className="flex justify-end gap-2 pt-1">

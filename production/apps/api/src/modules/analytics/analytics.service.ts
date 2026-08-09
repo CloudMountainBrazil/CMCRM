@@ -16,6 +16,12 @@ interface OpportunityLike {
   nextAction: string | null;
 }
 
+export interface DistributionSliceDto {
+  key: string;
+  label: string;
+  value: number;
+}
+
 /**
  * Mesma heurística de `prototype/apps/web/src/pages/reports/ReportsPage.tsx`
  * (`opportunityRiskLevel`), portada tal qual (doc 10 §3 Fase 11): `risks` explícito
@@ -33,6 +39,36 @@ export function opportunityRiskReasons(opportunity: OpportunityLike): string[] {
   const reasons = [...(opportunity.risks ?? [])];
   if (!opportunity.nextAction) reasons.push("Sem próxima ação definida");
   return reasons;
+}
+
+/**
+ * Agrega valor (soma de `value`) de oportunidades abertas por uma dimensão qualquer
+ * (estágio/origem/equipe/vendedor, Fase 10 doc 12 §3) — usado por `pipelineOverview()` para
+ * alimentar `DistributionPieChart` (design-system) em várias telas sem endpoint novo por
+ * dimensão. `keyOf`/`labelOf` recebem a MESMA oportunidade; quando `keyOf` retorna `null`
+ * (dado real ausente, ex. `origin` nunca preenchido), tudo cai no bucket `fallbackLabel`
+ * (chave fixa `"__sem_dado__"`) em vez de virar uma fatia "null" sem rótulo.
+ */
+function groupOpenValueBy<T extends { value: number | string }>(
+  openOpportunities: T[],
+  keyOf: (o: T) => string | null,
+  labelOf: (o: T) => string,
+  fallbackLabel: string,
+): DistributionSliceDto[] {
+  const buckets = new Map<string, DistributionSliceDto>();
+  for (const opportunity of openOpportunities) {
+    const rawKey = keyOf(opportunity);
+    const key = rawKey ?? "__sem_dado__";
+    const label = rawKey !== null ? labelOf(opportunity) : fallbackLabel;
+    const existing = buckets.get(key);
+    const value = Number(opportunity.value);
+    if (existing) {
+      existing.value += value;
+    } else {
+      buckets.set(key, { key, label, value });
+    }
+  }
+  return [...buckets.values()].filter((slice) => slice.value > 0);
 }
 
 /**
@@ -59,11 +95,12 @@ export class AnalyticsService {
   ) {}
 
   async pipelineOverview(tenantContext: TenantContext, viewerEmail: string) {
-    const [allOpportunities, allTasks, allCompanies, allPipelines] = await Promise.all([
+    const [allOpportunities, allTasks, allCompanies, allPipelines, allUsers] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.tasks.list(tenantContext, viewerEmail, {}),
       this.companies.list(tenantContext),
       this.pipelines.list(tenantContext),
+      this.usersTeams.listUsers(tenantContext),
     ]);
     const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
     const funnel: PipelineFunnelStageDto[] = defaultPipeline ? buildPipelineFunnel(allOpportunities, defaultPipeline.stages) : [];
@@ -82,6 +119,38 @@ export class AnalyticsService {
       (t) => t.status !== "concluida" && t.status !== "cancelada" && t.dueAt !== null && new Date(t.dueAt) < now,
     ).length;
 
+    // Fase 10 (doc 12 §3): 4 distribuições reais para `DistributionPieChart` (design-system),
+    // todas derivadas do MESMO `openOpportunities` já calculado acima (nenhum SELECT novo) —
+    // decisão do proprietário do produto: as 4 telas candidatas (por estágio/origem/equipe/
+    // vendedor) entram como dimensões selecionáveis de um único componente reaproveitável, não
+    // 4 gráficos fixos separados.
+    const teamNameByUserId = new Map(allUsers.map((u) => [u.id, u.teamName]));
+
+    const distributionByStage = groupOpenValueBy(
+      openOpportunities,
+      (o) => o.stageId,
+      (o) => o.stageName,
+      "Sem estágio",
+    );
+    const distributionByOrigin = groupOpenValueBy(
+      openOpportunities,
+      (o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null),
+      (o) => o.origin!.trim(),
+      "Não informado",
+    );
+    const distributionBySeller = groupOpenValueBy(
+      openOpportunities,
+      (o) => o.ownerUserId,
+      (o) => o.ownerName ?? "—",
+      "Sem responsável",
+    );
+    const distributionByTeam = groupOpenValueBy(
+      openOpportunities,
+      (o) => (o.ownerUserId ? (teamNameByUserId.get(o.ownerUserId) ?? null) : null),
+      (o) => teamNameByUserId.get(o.ownerUserId!) ?? "Sem equipe",
+      "Sem equipe",
+    );
+
     return {
       openPipelineValue,
       wonValue,
@@ -90,6 +159,10 @@ export class AnalyticsService {
       companiesCount: allCompanies.length,
       openOpportunitiesCount: openOpportunities.length,
       funnel,
+      distributionByStage,
+      distributionByOrigin,
+      distributionBySeller,
+      distributionByTeam,
     };
   }
 

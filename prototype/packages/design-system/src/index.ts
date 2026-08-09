@@ -15,3 +15,4 @@ export * from "./components/Kanban/Kanban";
 export * from "./components/Sparkline/Sparkline";
 export * from "./components/ChartContainer/ChartContainer";
 export * from "./components/FunnelChart/FunnelChart";
+export * from "./components/PieChart/PieChart";

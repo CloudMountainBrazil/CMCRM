@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, Button, DataTable, EmptyState, PipelineFunnelChart, Select, SkeletonStack, StatTile, Tabs } from "design-system";
+import { Badge, type BadgeVariant, Button, DataTable, DistributionPieChart, EmptyState, PipelineFunnelChart, Select, SkeletonStack, StatTile, Tabs } from "design-system";
 import {
   getDataQuality,
   getPipelineOverview,
@@ -20,6 +20,20 @@ const ALL_TEAMS_FILTER = "todas";
 
 const RISK_VARIANT: Record<OpportunityRiskLevel, BadgeVariant> = { alto: "danger", atencao: "warning", baixo: "inactive" };
 const RISK_LABEL: Record<OpportunityRiskLevel, string> = { alto: "Alto", atencao: "Atenção", baixo: "Baixo" };
+
+/**
+ * Fase 10 (doc 12 §3) — decisão do proprietário do produto ("todos", ao ser apresentadas as
+ * 4 telas candidatas): as 4 dimensões viram um seletor sobre UM `DistributionPieChart`
+ * reaproveitável, não 4 gráficos fixos lado a lado — evita repetir quase o mesmo card 4x e
+ * usa o componente exatamente como pensado ("pode ser usado em vários relatórios").
+ */
+const DISTRIBUTION_DIMENSIONS = [
+  { value: "estagio", label: "Por estágio" },
+  { value: "origem", label: "Por origem do lead" },
+  { value: "equipe", label: "Por equipe" },
+  { value: "vendedor", label: "Por vendedor" },
+] as const;
+type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
 
 function IssueGroup({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
   return (
@@ -51,6 +65,7 @@ export function ReportsPage() {
   const [teamFilter, setTeamFilter] = useState(ALL_TEAMS_FILTER);
   const [createdTaskFor, setCreatedTaskFor] = useState<Set<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
+  const [distributionDimension, setDistributionDimension] = useState<DistributionDimension>("estagio");
 
   useEffect(() => {
     Promise.all([getPipelineOverview(), getPipelineRisk(), getDataQuality(), listTeams()])
@@ -113,6 +128,14 @@ export function ReportsPage() {
     }
   }
 
+  const distributionSlicesByDimension: Record<DistributionDimension, PipelineOverviewDto["distributionByStage"]> = {
+    estagio: overview.distributionByStage,
+    origem: overview.distributionByOrigin,
+    equipe: overview.distributionByTeam,
+    vendedor: overview.distributionBySeller,
+  };
+  const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some((d) => distributionSlicesByDimension[d.value].length > 0);
+
   const overviewTab = (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -128,6 +151,25 @@ export function ReportsPage() {
         <div className="rounded-ds border border-border bg-surface px-4 py-4">
           <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Funil de conversão</h3>
           <PipelineFunnelChart stages={overview.funnel} />
+        </div>
+      ) : null}
+      {hasAnyDistribution ? (
+        <div className="rounded-ds border border-border bg-surface px-4 py-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Distribuição do pipeline aberto</h3>
+            <Select
+              aria-label="Dimensão da distribuição"
+              value={distributionDimension}
+              onValueChange={(v) => setDistributionDimension(v as DistributionDimension)}
+              options={DISTRIBUTION_DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))}
+              className="w-48"
+            />
+          </div>
+          {distributionSlicesByDimension[distributionDimension].length > 0 ? (
+            <DistributionPieChart slices={distributionSlicesByDimension[distributionDimension]} />
+          ) : (
+            <p className="font-sans text-xs text-text-muted">Sem oportunidades abertas com dado suficiente nesta dimensão.</p>
+          )}
         </div>
       ) : null}
     </div>

@@ -9,6 +9,12 @@ export interface PipelineFunnelStageDto {
   value: number;
 }
 
+export interface DistributionSliceDto {
+  key: string;
+  label: string;
+  value: number;
+}
+
 export interface PipelineOverviewDto {
   openPipelineValue: number;
   wonValue: number;
@@ -18,6 +24,16 @@ export interface PipelineOverviewDto {
   openOpportunitiesCount: number;
   /** Funil de conversão do pipeline, cumulativo por estágio (doc 12 §3 Fase 9). */
   funnel: PipelineFunnelStageDto[];
+  /**
+   * 4 distribuições reais do pipeline aberto para `DistributionPieChart` (design-system,
+   * doc 12 §3 Fase 10) — mesmo `openOpportunities` do backend, sem endpoint novo. Buckets sem
+   * dado real (ex. `origin` nunca preenchido) caem em "Não informado"/"Sem equipe"/"Sem
+   * responsável"/"Sem estágio", nunca somem silenciosamente.
+   */
+  distributionByStage: DistributionSliceDto[];
+  distributionByOrigin: DistributionSliceDto[];
+  distributionBySeller: DistributionSliceDto[];
+  distributionByTeam: DistributionSliceDto[];
 }
 
 export interface PipelineRiskItemDto {

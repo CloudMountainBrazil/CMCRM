@@ -1,1 +1,19 @@
 @import "design-system/styles.css";
+
+/*
+ * Fase 10 (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §3) — achado real ao religar
+ * `PieChart`/`ChartContainer` (recharts) numa tela real deste app: o `@import
+ * "tailwindcss"` real vive em `design-system/src/styles.css` (pacote workspace linkado,
+ * fora desta árvore) — a detecção automática de conteúdo do Tailwind v4 nunca escaneou o
+ * SOURCE do `design-system` a partir daqui (só funciona hoje porque quase toda classe usada
+ * por outros componentes do pacote — Button/Badge/DataTable/FunnelChart etc. — também
+ * aparece, coincidentemente, em algum arquivo deste app, o que já gera a mesma regra
+ * independente disso). `ChartContainer`/`PieChart` foram os primeiros componentes com
+ * classes GENUINAMENTE novas (`aspect-square`, `max-w-[260px]`, seletores `[&_.recharts-*]`)
+ * — sem essa regra, nenhuma delas tinha CSS gerado (`getComputedStyle` confirmava
+ * `aspect-ratio: auto`/`max-height: none`), o `ResponsiveContainer` do recharts nunca
+ * conseguia uma altura real e o gráfico não aparecia (só a legenda, renderizada por div
+ * simples). `@source` é o mecanismo real do Tailwind v4 para declarar uma raiz de scan
+ * adicional fora da detecção automática.
+ */
+@source "../../../../prototype/packages/design-system/src";
