@@ -4,6 +4,7 @@ export type AgentKey = "assistente-comercial" | "comunicacao" | "reunioes" | "in
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";
+export type AiByoProvider = "openai" | "anthropic" | "gemini";
 
 export interface AgentDto {
   key: AgentKey;
@@ -25,7 +26,7 @@ export interface OrgAiSettingsDto {
   monthlyBudgetUsd: number;
   currentMonthUsageUsd: number;
   currentMonthKey: string;
-  byoProvider: string | null;
+  byoProvider: AiByoProvider | null;
   byoConfigured: boolean;
   byoKeyMasked: string | null;
   byoConfiguredAt: string | null;
@@ -94,7 +95,7 @@ export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
   return apiGet("/ai/org-settings");
 }
 
-export function updateOrgAiSettings(patch: { aiEnabled?: boolean; monthlyBudgetUsd?: number; byoProvider?: "openai"; byoApiKey?: string; clearByoKey?: boolean }): Promise<OrgAiSettingsDto> {
+export function updateOrgAiSettings(patch: { aiEnabled?: boolean; monthlyBudgetUsd?: number; byoProvider?: AiByoProvider; byoApiKey?: string; clearByoKey?: boolean }): Promise<OrgAiSettingsDto> {
   return apiPatch("/ai/org-settings", patch);
 }
 

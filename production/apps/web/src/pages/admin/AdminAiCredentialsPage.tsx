@@ -1,8 +1,22 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
-import { getOrgAiSettings, updateOrgAiSettings, type OrgAiSettingsDto } from "../../api/ai.js";
+import { Badge, Button, Select, SkeletonStack } from "design-system";
+import { getOrgAiSettings, updateOrgAiSettings, type AiByoProvider, type OrgAiSettingsDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+
+const PROVIDER_OPTIONS: { value: AiByoProvider; label: string }[] = [
+  { value: "openai", label: "OpenAI" },
+  { value: "anthropic", label: "Anthropic" },
+  { value: "gemini", label: "Google Gemini" },
+];
+
+const PROVIDER_LABEL: Record<AiByoProvider, string> = { openai: "OpenAI", anthropic: "Anthropic", gemini: "Google Gemini" };
+
+const PROVIDER_KEY_PLACEHOLDER: Record<AiByoProvider, string> = {
+  openai: "sk-...",
+  anthropic: "sk-ant-...",
+  gemini: "AIza...",
+};
 
 /**
  * `/app/admin/ai/credentials` (Fase 10, doc 10 §3) — era `StubPage`. Formulário real de BYO
@@ -19,6 +33,7 @@ export function AdminAiCredentialsPage() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [keyInput, setKeyInput] = useState("");
+  const [providerInput, setProviderInput] = useState<AiByoProvider>("openai");
   const [budgetInput, setBudgetInput] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -38,7 +53,7 @@ export function AdminAiCredentialsPage() {
     setError(null);
     setSaved(false);
     try {
-      const updated = await updateOrgAiSettings({ byoProvider: "openai", byoApiKey: keyInput.trim() });
+      const updated = await updateOrgAiSettings({ byoProvider: providerInput, byoApiKey: keyInput.trim() });
       setOrg(updated);
       setKeyInput("");
       setSaved(true);
@@ -98,18 +113,27 @@ export function AdminAiCredentialsPage() {
         </div>
         {org.byoConfigured ? (
           <p className="font-sans text-xs text-text-soft">
-            Chave própria cadastrada: <span className="font-mono">{org.byoKeyMasked}</span>
+            Chave própria cadastrada ({org.byoProvider ? PROVIDER_LABEL[org.byoProvider] : "—"}): <span className="font-mono">{org.byoKeyMasked}</span>
           </p>
         ) : (
-          <p className="font-sans text-xs text-text-muted">Nenhuma chave própria cadastrada — {org.platformKeyConfigured ? "usando a chave compartilhada da plataforma." : "e a plataforma também não tem chave configurada."}</p>
+          <p className="font-sans text-xs text-text-muted">Nenhuma chave própria cadastrada — {org.platformKeyConfigured ? "usando a chave compartilhada da plataforma (OpenAI)." : "e a plataforma também não tem chave configurada."}</p>
         )}
 
         <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">Cadastrar/trocar chave OpenAI própria (BYO)</span>
+          <span className="font-sans text-xs font-medium text-text">Provedor</span>
+          <Select
+            id="byo-provider-select"
+            value={providerInput}
+            onValueChange={(v) => setProviderInput(v as AiByoProvider)}
+            options={PROVIDER_OPTIONS}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="font-sans text-xs font-medium text-text">Cadastrar/trocar chave própria (BYO) da {PROVIDER_LABEL[providerInput]}</span>
           <input
             id="byo-api-key-input"
             type="password"
-            placeholder="sk-..."
+            placeholder={PROVIDER_KEY_PLACEHOLDER[providerInput]}
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"

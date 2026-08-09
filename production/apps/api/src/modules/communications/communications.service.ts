@@ -178,6 +178,7 @@ export class CommunicationsService {
           "content_type as contentType",
           "size_bytes as sizeBytes",
           "scan_status as scanStatus",
+          "content_id as contentId",
         ])
         .where(
           "communication_message_id",

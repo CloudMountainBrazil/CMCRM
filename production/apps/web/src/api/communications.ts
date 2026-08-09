@@ -34,6 +34,8 @@ export interface CommunicationMessageAttachmentDto {
   contentType: string;
   sizeBytes: string;
   scanStatus: AttachmentScanStatus;
+  /** `Content-ID` do anexo (sem `<>`) quando referenciado via `cid:` no HTML do e-mail — ex. logo de assinatura embutido. Null para anexo comum. */
+  contentId: string | null;
 }
 
 export interface CommunicationMessageDto {

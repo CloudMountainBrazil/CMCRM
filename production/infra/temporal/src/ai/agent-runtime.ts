@@ -19,9 +19,26 @@ import { getAgentRuntimeDefinition } from "./agent-catalog.js";
  * `AiRunsService`/`ApprovalsService` diretamente.
  */
 
-const MODEL = "gpt-4o-mini";
-// Mesmo preço/modelo já usado por `briefing.ts` (ADR 0005, `spike-05-ai-runtime/src/providers/pricing.ts`).
-const PRICING_PER_1M = { input: 0.15, output: 0.6 };
+export type AiProvider = "openai" | "anthropic" | "gemini";
+
+// Fix 3 (painel de fidelidade, achado real do proprietário do produto: "Credenciais de IA só
+// aceita OpenAI, está incompleto") — modelo barato/rápido de cada provedor, mesmo critério já
+// usado para escolher gpt-4o-mini (ADR 0005). Preços em USD por 1M tokens: OpenAI confirmado
+// (mesmo valor já usado por `briefing.ts`); Anthropic/Gemini são os preços públicos vigentes
+// dos respectivos modelos "mini/flash" no momento desta implementação — SEM chamada real
+// verificando-os (nenhuma credencial Anthropic/Gemini disponível nesta sessão para provar
+// ponta a ponta, mesmo padrão já registrado para as integrações Google/Microsoft na Fase 7)
+// — revisar contra a fatura real na primeira execução real de cada provedor.
+const MODEL_BY_PROVIDER: Record<AiProvider, string> = {
+  openai: "gpt-4o-mini",
+  anthropic: "claude-haiku-4-5-20251001",
+  gemini: "gemini-2.5-flash",
+};
+const PRICING_PER_1M: Record<AiProvider, { input: number; output: number }> = {
+  openai: { input: 0.15, output: 0.6 },
+  anthropic: { input: 0.8, output: 4.0 },
+  gemini: { input: 0.3, output: 2.5 },
+};
 // Controles reais (doc 06 §11.6, ADR 0005 §3.7 "checkBeforeStep roda antes de qualquer chamada de modelo"):
 // nenhum número pronto em doc/ADR para o limite de passos/timeout de execução de agente de produção —
 // decisão desta fase, registrada no relatório: 4 passos (1 chamada inicial + até 3 tool calls de
@@ -94,8 +111,9 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
   },
 };
 
-function costUsd(inputTokens: number, outputTokens: number): number {
-  return Math.round(((inputTokens / 1_000_000) * PRICING_PER_1M.input + (outputTokens / 1_000_000) * PRICING_PER_1M.output) * 1_000_000) / 1_000_000;
+function costUsd(provider: AiProvider, inputTokens: number, outputTokens: number): number {
+  const pricing = PRICING_PER_1M[provider];
+  return Math.round(((inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output) * 1_000_000) / 1_000_000;
 }
 
 interface ChatMessage {
@@ -105,15 +123,30 @@ interface ChatMessage {
   tool_call_id?: string;
 }
 
+type ModelCallResult = { message: ChatMessage; usage: { inputTokens: number; outputTokens: number } };
+
+/**
+ * Fix 3 (painel de fidelidade) — despacha para o adaptador real do provedor configurado
+ * (BYO ou plataforma, sempre "openai" no fallback de plataforma — só `OPENAI_API_KEY` existe
+ * como chave compartilhada). O restante do loop (`runAgentToolLoop`) só conhece o formato
+ * canônico `ChatMessage` (moldado na Chat Completions API da OpenAI); cada adaptador traduz
+ * para/do formato de fio real do seu provedor — o loop em si nunca muda por provedor.
+ */
+async function callModel(provider: AiProvider, apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+  if (provider === "anthropic") return callAnthropic(apiKey, messages, tools);
+  if (provider === "gemini") return callGemini(apiKey, messages, tools);
+  return callOpenAi(apiKey, messages, tools);
+}
+
 /** Chamada real e direta à API de Chat Completions da OpenAI com function-calling — `fetch` puro, sem SDK (mesma decisão de `briefing.ts`). Tools NUNCA levam `execute` embutido (ADR 0005 §4 item 3) — a execução real acontece aqui, no runtime, nunca dentro do provider. */
-async function callModel(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<{ message: ChatMessage; usage: { inputTokens: number; outputTokens: number } }> {
+async function callOpenAi(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL, messages, tools, tool_choice: "auto" }),
+      body: JSON.stringify({ model: MODEL_BY_PROVIDER.openai, messages, tools, tool_choice: "auto" }),
       signal: controller.signal,
     });
     if (!response.ok) {
@@ -125,6 +158,170 @@ async function callModel(apiKey: string, messages: ChatMessage[], tools: ToolSch
     };
     const message = body.choices[0]?.message ?? { role: "assistant", content: "" };
     return { message, usage: { inputTokens: body.usage.prompt_tokens, outputTokens: body.usage.completion_tokens } };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+interface AnthropicContentBlock {
+  type: "text" | "tool_use" | "tool_result";
+  text?: string;
+  id?: string;
+  name?: string;
+  input?: Record<string, unknown>;
+  tool_use_id?: string;
+  content?: string;
+}
+
+/**
+ * Anthropic Messages API — formato de fio real bem diferente da OpenAI: `system` é campo
+ * próprio (não uma mensagem de role "system" dentro de `messages`), não existe role "tool"
+ * (resultado de tool vira mensagem role "user" com um bloco `tool_result`), e chamadas de tool
+ * do modelo vêm como blocos `tool_use` dentro do `content` da mensagem assistant (não um campo
+ * `tool_calls` separado). Convertido aqui, nas duas pontas, para o `ChatMessage` canônico —
+ * SEM chamada real contra uma credencial Anthropic verdadeira nesta sessão (nenhuma disponível
+ * para testar; mesma limitação registrada para as integrações Fase 7), então este adaptador
+ * segue o contrato documentado da API mas ainda não foi provado ponta a ponta.
+ */
+async function callAnthropic(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
+  try {
+    const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
+    const wireMessages: Array<{ role: "user" | "assistant"; content: string | AnthropicContentBlock[] }> = [];
+    for (const m of messages) {
+      if (m.role === "system") continue;
+      if (m.role === "tool") {
+        wireMessages.push({ role: "user", content: [{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content ?? "" }] });
+        continue;
+      }
+      if (m.role === "assistant" && m.tool_calls?.length) {
+        const blocks: AnthropicContentBlock[] = [];
+        if (m.content) blocks.push({ type: "text", text: m.content });
+        for (const tc of m.tool_calls) {
+          let input: Record<string, unknown> = {};
+          try {
+            input = JSON.parse(tc.function.arguments || "{}");
+          } catch {
+            input = {};
+          }
+          blocks.push({ type: "tool_use", id: tc.id, name: tc.function.name, input });
+        }
+        wireMessages.push({ role: "assistant", content: blocks });
+        continue;
+      }
+      wireMessages.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content ?? "" });
+    }
+
+    const anthropicTools = tools.map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
+
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      body: JSON.stringify({ model: MODEL_BY_PROVIDER.anthropic, max_tokens: 1024, system: systemText, messages: wireMessages, tools: anthropicTools }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Anthropic messages (ai-agents) falhou: ${response.status} ${await response.text()}`);
+    }
+    const body = (await response.json()) as {
+      content: AnthropicContentBlock[];
+      usage: { input_tokens: number; output_tokens: number };
+    };
+    const textParts = body.content.filter((b) => b.type === "text").map((b) => b.text ?? "");
+    const toolUseBlocks = body.content.filter((b) => b.type === "tool_use");
+    const message: ChatMessage = {
+      role: "assistant",
+      content: textParts.length > 0 ? textParts.join("\n") : null,
+      tool_calls: toolUseBlocks.length > 0 ? toolUseBlocks.map((b) => ({ id: b.id ?? "", type: "function", function: { name: b.name ?? "", arguments: JSON.stringify(b.input ?? {}) } })) : undefined,
+    };
+    return { message, usage: { inputTokens: body.usage.input_tokens, outputTokens: body.usage.output_tokens } };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+interface GeminiPart {
+  text?: string;
+  functionCall?: { name: string; args: Record<string, unknown> };
+  functionResponse?: { name: string; response: Record<string, unknown> };
+}
+
+/**
+ * Google Gemini `generateContent` — outro formato de fio próprio: roles "user"/"model" (não
+ * "assistant"), `system` vira `systemInstruction` fora de `contents`, e resultado de tool
+ * volta como role "function" com uma parte `functionResponse` (não role "tool"). Mesma
+ * ressalva do adaptador Anthropic: implementado contra o contrato documentado da API, sem
+ * credencial Gemini real disponível nesta sessão para provar ponta a ponta.
+ */
+async function callGemini(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
+  try {
+    const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
+    const toolNameByCallId = new Map<string, string>();
+    for (const m of messages) {
+      for (const tc of m.tool_calls ?? []) toolNameByCallId.set(tc.id, tc.function.name);
+    }
+
+    const contents: Array<{ role: "user" | "model" | "function"; parts: GeminiPart[] }> = [];
+    for (const m of messages) {
+      if (m.role === "system") continue;
+      if (m.role === "tool") {
+        let response: Record<string, unknown> = {};
+        try {
+          response = JSON.parse(m.content || "{}");
+        } catch {
+          response = { raw: m.content ?? "" };
+        }
+        contents.push({ role: "function", parts: [{ functionResponse: { name: toolNameByCallId.get(m.tool_call_id ?? "") ?? "", response } }] });
+        continue;
+      }
+      if (m.role === "assistant" && m.tool_calls?.length) {
+        const parts: GeminiPart[] = [];
+        if (m.content) parts.push({ text: m.content });
+        for (const tc of m.tool_calls) {
+          let args: Record<string, unknown> = {};
+          try {
+            args = JSON.parse(tc.function.arguments || "{}");
+          } catch {
+            args = {};
+          }
+          parts.push({ functionCall: { name: tc.function.name, args } });
+        }
+        contents.push({ role: "model", parts });
+        continue;
+      }
+      contents.push({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content ?? "" }] });
+    }
+
+    const geminiTools = [{ functionDeclarations: tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters })) }];
+
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL_BY_PROVIDER.gemini}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemText }] }, contents, tools: geminiTools }),
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      throw new Error(`Gemini generateContent (ai-agents) falhou: ${response.status} ${await response.text()}`);
+    }
+    const body = (await response.json()) as {
+      candidates: Array<{ content: { parts: GeminiPart[] } }>;
+      usageMetadata: { promptTokenCount: number; candidatesTokenCount: number };
+    };
+    const parts = body.candidates[0]?.content?.parts ?? [];
+    const textParts = parts.filter((p) => p.text).map((p) => p.text as string);
+    const functionCalls = parts.filter((p) => p.functionCall);
+    const message: ChatMessage = {
+      role: "assistant",
+      content: textParts.length > 0 ? textParts.join("\n") : null,
+      tool_calls:
+        functionCalls.length > 0
+          ? functionCalls.map((p, i) => ({ id: `gemini-call-${i}`, type: "function", function: { name: p.functionCall?.name ?? "", arguments: JSON.stringify(p.functionCall?.args ?? {}) } }))
+          : undefined,
+    };
+    return { message, usage: { inputTokens: body.usageMetadata.promptTokenCount, outputTokens: body.usageMetadata.candidatesTokenCount } };
   } finally {
     clearTimeout(timeout);
   }
@@ -266,7 +463,7 @@ const PROMPT_INJECTION_GUARDRAIL =
  * `no_action` ou `propose_suggestion` (ou, se esgotar os passos, encerra com um resumo real
  * de "limite de passos atingido" — controle real, não decorativo, ADR 0005 §3.7).
  */
-export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>): Promise<RunAiAgentOutcome> {
+export async function runAgentToolLoop(provider: AiProvider, apiKey: string, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>): Promise<RunAiAgentOutcome> {
   const definition = getAgentRuntimeDefinition(input.agentKey);
   if (!definition) {
     return { status: "falha", output: {}, evidence: null, confidence: null, tokensInput: 0, tokensOutput: 0, costUsd: 0, errorMessage: `agente desconhecido: ${input.agentKey}` };
@@ -286,7 +483,7 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
   for (let step = 0; step < MAX_STEPS; step += 1) {
     let result: { message: ChatMessage; usage: { inputTokens: number; outputTokens: number } };
     try {
-      result = await callModel(apiKey, messages, tools);
+      result = await callModel(provider, apiKey, messages, tools);
     } catch (err) {
       return {
         status: "falha",
@@ -295,7 +492,7 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
         confidence: null,
         tokensInput: totalInputTokens,
         tokensOutput: totalOutputTokens,
-        costUsd: costUsd(totalInputTokens, totalOutputTokens),
+        costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
         errorMessage: err instanceof Error ? err.message : String(err),
       };
     }
@@ -313,7 +510,7 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
         confidence: null,
         tokensInput: totalInputTokens,
         tokensOutput: totalOutputTokens,
-        costUsd: costUsd(totalInputTokens, totalOutputTokens),
+        costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
       };
     }
 
@@ -337,7 +534,7 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
           confidence: null,
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
-          costUsd: costUsd(totalInputTokens, totalOutputTokens),
+          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
         };
         break;
       }
@@ -350,7 +547,7 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
           confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
-          costUsd: costUsd(totalInputTokens, totalOutputTokens),
+          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
         };
         break;
       }
@@ -370,6 +567,6 @@ export async function runAgentToolLoop(apiKey: string, input: RunAiAgentInput, a
     confidence: null,
     tokensInput: totalInputTokens,
     tokensOutput: totalOutputTokens,
-    costUsd: costUsd(totalInputTokens, totalOutputTokens),
+    costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
   };
 }

@@ -386,6 +386,8 @@ export interface CommunicationMessageAttachmentsTable {
   /** 'pendente' | 'limpo' | 'infectado' | 'erro'. */
   scan_status: ColumnType<string, string | undefined, string>;
   scan_error: string | null;
+  /** `Content-ID` do anexo (sem `<>`), quando o e-mail o referencia via `cid:` no HTML — Fase 12. */
+  content_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 

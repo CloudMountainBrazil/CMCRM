@@ -22,7 +22,7 @@ import {
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
 import { syncCustomEmailConnection } from "./integrations/imap-sync.js";
-import { resolveActorId, runAgentToolLoop, type RunAiAgentInput } from "./ai/agent-runtime.js";
+import { resolveActorId, runAgentToolLoop, type AiProvider, type RunAiAgentInput } from "./ai/agent-runtime.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -760,6 +760,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
         "ai_monthly_budget_usd as monthlyBudgetUsd",
         "ai_current_month_usage_usd as currentMonthUsageUsd",
         "ai_current_month_key as currentMonthKey",
+        "ai_byo_provider as byoProvider",
         "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
       ])
       .where("id", "=", organizationId)
@@ -791,6 +792,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem BYO nem OPENAI_API_KEY de plataforma)" } });
     return { status: "sem_provedor" };
   }
+  // Fix 3 (painel de fidelidade) — a chave de plataforma (`OPENAI_API_KEY`) só existe para
+  // OpenAI, então o fallback de plataforma é sempre "openai"; o provedor só varia quando a
+  // organização configurou uma BYO key própria.
+  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
+  const provider: AiProvider = org.byoApiKeyCiphertext && org.byoProvider && (AI_PROVIDERS as string[]).includes(org.byoProvider) ? (org.byoProvider as AiProvider) : "openai";
 
   const actorId = await resolveActorId(db, organizationId, input.requestedByUserEmail);
   const runtimeInput: RunAiAgentInput = {
@@ -802,7 +808,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     mode: input.mode,
     requestedByUserEmail: input.requestedByUserEmail,
   };
-  const outcome = await runAgentToolLoop(apiKey, runtimeInput, actorId, db);
+  const outcome = await runAgentToolLoop(provider, apiKey, runtimeInput, actorId, db);
 
   // Uso mensal real atualizado mesmo em dry_run/no_action — tokens reais foram gastos com o provider.
   if (outcome.costUsd > 0) {

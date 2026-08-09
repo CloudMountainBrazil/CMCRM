@@ -47,6 +47,56 @@ async function handleDownloadAttachment(messageId: string, attachment: Communica
   }
 }
 
+/**
+ * Fase 12 (doc 12), achado real reportado pelo proprietário do produto testando um e-mail
+ * real: imagens embutidas na assinatura (`<img src="cid:...">`, referenciadas pelo
+ * `Content-ID` do anexo) apareciam como ícone de imagem quebrada + texto alternativo cru —
+ * nenhum navegador sabe resolver um `cid:` sozinho. O anexo já é gravado/escaneado real
+ * (`content_id` exposto no DTO desde esta correção); aqui a gente troca `cid:<id>` pelo blob
+ * real do anexo (buscado autenticado, mesmo `downloadCommunicationAttachment` do botão de
+ * download) ANTES de sanitizar/renderizar — só depois disso o HTML fica pronto pra tela.
+ * Enquanto resolve, mostra um esqueleto — nunca a imagem quebrada.
+ */
+function EmailBodyHtml({ messageId, html, attachments }: { messageId: string; html: string; attachments: CommunicationMessageAttachmentDto[] }) {
+  const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const blobUrls: string[] = [];
+
+    async function resolve() {
+      let working = html;
+      const cidAttachments = attachments.filter((a) => a.contentId && a.scanStatus === "limpo");
+      for (const attachment of cidAttachments) {
+        const cidPattern = new RegExp(`cid:${attachment.contentId}`, "gi");
+        if (!cidPattern.test(working)) continue;
+        try {
+          const { blob } = await downloadCommunicationAttachment(messageId, attachment.id);
+          const blobUrl = URL.createObjectURL(blob);
+          blobUrls.push(blobUrl);
+          working = working.replace(new RegExp(`cid:${attachment.contentId}`, "gi"), blobUrl);
+        } catch {
+          // Anexo não resolvido — a referência `cid:` fica como está; o navegador mostra
+          // imagem quebrada só para ESSA imagem específica, nunca trava o resto da mensagem.
+        }
+      }
+      if (!cancelled) setResolvedHtml(DOMPurify.sanitize(working, { ADD_ATTR: ["target"] }));
+    }
+
+    void resolve();
+    return () => {
+      cancelled = true;
+      for (const url of blobUrls) URL.revokeObjectURL(url);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `attachments` é um array novo a cada render do pai; reagir só a messageId/html evita loop
+  }, [messageId, html]);
+
+  if (resolvedHtml === null) {
+    return <SkeletonStack widths={["70%", "50%"]} />;
+  }
+  return <div className="email-html-body max-w-full overflow-x-auto break-words" dangerouslySetInnerHTML={{ __html: resolvedHtml }} />;
+}
+
 function MessageAttachments({ messageId, attachments }: { messageId: string; attachments: CommunicationMessageAttachmentDto[] }) {
   if (attachments.length === 0) return null;
   return (
@@ -244,16 +294,7 @@ export function CommunicationsPage() {
                         }`}
                       >
                         {message.bodyHtml ? (
-                          // Fase 12 (doc 12): defesa em profundidade real, duas camadas —
-                          // `bodyHtml` já vem sanitizado do SERVIDOR (email-sanitize.ts,
-                          // allowlist estrita) antes de ser persistido; `DOMPurify.sanitize()`
-                          // aqui é a SEGUNDA sanitização, no CLIENTE, logo antes da renderização
-                          // — protege mesmo se a sanitização do servidor tiver um bug, ou se o
-                          // dado for alterado em trânsito.
-                          <div
-                            className="email-html-body max-w-full overflow-x-auto break-words"
-                            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(message.bodyHtml, { ADD_ATTR: ["target"] }) }}
-                          />
+                          <EmailBodyHtml messageId={message.id} html={message.bodyHtml} attachments={message.attachments} />
                         ) : (
                           <p className="whitespace-pre-wrap break-words">{message.body}</p>
                         )}

@@ -23,6 +23,8 @@ interface StoredAttachment {
   checksumSha256: string;
   scanStatus: "limpo" | "infectado" | "erro";
   scanError: string | null;
+  /** `Content-ID` (sem `<>`) quando o e-mail referencia este anexo via `cid:` no HTML — ex. logo de assinatura embutido. Null para anexo "solto" comum. */
+  contentId: string | null;
 }
 
 /**
@@ -52,6 +54,7 @@ async function storeAndScanAttachment(organizationId: string, attachment: Attach
       checksumSha256,
       scanStatus: scan.verdict === "clean" ? "limpo" : scan.verdict === "infected" ? "infectado" : "erro",
       scanError: scan.verdict === "infected" ? `arquivo infectado (${scan.signature ?? "assinatura desconhecida"})` : scan.verdict === "error" ? (scan.raw ?? "falha no scan") : null,
+      contentId: attachment.cid ?? null,
     };
   } catch (err) {
     // Falha ao ESCANEAR (ClamAV indisponível) não é o mesmo que "escaneado e limpo" — nunca
@@ -63,6 +66,7 @@ async function storeAndScanAttachment(organizationId: string, attachment: Attach
       storageKey,
       checksumSha256,
       scanStatus: "erro",
+      contentId: attachment.cid ?? null,
       scanError: err instanceof Error ? err.message : "falha ao executar o scan de antivírus.",
     };
   }
@@ -232,6 +236,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
                 checksum_sha256: attachment.checksumSha256,
                 scan_status: attachment.scanStatus,
                 scan_error: attachment.scanError,
+                content_id: attachment.contentId,
               })
               .execute();
           }

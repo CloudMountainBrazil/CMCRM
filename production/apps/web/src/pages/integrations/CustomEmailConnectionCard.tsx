@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { forwardRef, useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
 import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -196,39 +196,42 @@ function CustomEmailConnectionDialog({
       open={open}
       onOpenChange={handleOpenChange}
     >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Host IMAP" htmlFor="ce-imap-host" error={Boolean(errors.imapHost)} help={errors.imapHost?.message}>
-            <Input id="ce-imap-host" placeholder="imap.exemplo.com" error={Boolean(errors.imapHost)} {...register("imapHost")} />
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
+        <div className="flex flex-col gap-2.5">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">IMAP (recebimento)</span>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Host" htmlFor="ce-imap-host" error={Boolean(errors.imapHost)} help={errors.imapHost?.message}>
+              <Input id="ce-imap-host" placeholder="imap.exemplo.com" error={Boolean(errors.imapHost)} {...register("imapHost")} />
+            </Field>
+            <Field label="Porta" htmlFor="ce-imap-port" error={Boolean(errors.imapPort)} help={errors.imapPort?.message}>
+              <Input id="ce-imap-port" type="number" error={Boolean(errors.imapPort)} {...register("imapPort")} />
+            </Field>
+          </div>
+          <TlsSwitch id="ce-imap-tls" label="Usa TLS/SSL" {...register("imapUseTls")} />
+        </div>
+
+        <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">SMTP (envio)</span>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Host" htmlFor="ce-smtp-host" error={Boolean(errors.smtpHost)} help={errors.smtpHost?.message}>
+              <Input id="ce-smtp-host" placeholder="smtp.exemplo.com" error={Boolean(errors.smtpHost)} {...register("smtpHost")} />
+            </Field>
+            <Field label="Porta" htmlFor="ce-smtp-port" error={Boolean(errors.smtpPort)} help={errors.smtpPort?.message}>
+              <Input id="ce-smtp-port" type="number" error={Boolean(errors.smtpPort)} {...register("smtpPort")} />
+            </Field>
+          </div>
+          <TlsSwitch id="ce-smtp-tls" label="Usa TLS/SSL" {...register("smtpUseTls")} />
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-border pt-3">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Credenciais</span>
+          <Field label="Usuário" htmlFor="ce-username" error={Boolean(errors.username)} help={errors.username?.message}>
+            <Input id="ce-username" placeholder="usuario@exemplo.com" error={Boolean(errors.username)} {...register("username")} />
           </Field>
-          <Field label="Porta IMAP" htmlFor="ce-imap-port" error={Boolean(errors.imapPort)} help={errors.imapPort?.message}>
-            <Input id="ce-imap-port" type="number" error={Boolean(errors.imapPort)} {...register("imapPort")} />
+          <Field label="Senha" htmlFor="ce-password" error={Boolean(errors.password)} help={errors.password?.message}>
+            <Input id="ce-password" type="password" error={Boolean(errors.password)} {...register("password")} />
           </Field>
         </div>
-        <label htmlFor="ce-imap-tls" className="flex items-center gap-2 font-sans text-xs text-text">
-          <input id="ce-imap-tls" type="checkbox" className="h-3.5 w-3.5 rounded border-border" {...register("imapUseTls")} />
-          IMAP usa TLS/SSL
-        </label>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Host SMTP" htmlFor="ce-smtp-host" error={Boolean(errors.smtpHost)} help={errors.smtpHost?.message}>
-            <Input id="ce-smtp-host" placeholder="smtp.exemplo.com" error={Boolean(errors.smtpHost)} {...register("smtpHost")} />
-          </Field>
-          <Field label="Porta SMTP" htmlFor="ce-smtp-port" error={Boolean(errors.smtpPort)} help={errors.smtpPort?.message}>
-            <Input id="ce-smtp-port" type="number" error={Boolean(errors.smtpPort)} {...register("smtpPort")} />
-          </Field>
-        </div>
-        <label htmlFor="ce-smtp-tls" className="flex items-center gap-2 font-sans text-xs text-text">
-          <input id="ce-smtp-tls" type="checkbox" className="h-3.5 w-3.5 rounded border-border" {...register("smtpUseTls")} />
-          SMTP usa TLS/SSL
-        </label>
-
-        <Field label="Usuário" htmlFor="ce-username" error={Boolean(errors.username)} help={errors.username?.message}>
-          <Input id="ce-username" placeholder="usuario@exemplo.com" error={Boolean(errors.username)} {...register("username")} />
-        </Field>
-        <Field label="Senha" htmlFor="ce-password" error={Boolean(errors.password)} help={errors.password?.message}>
-          <Input id="ce-password" type="password" error={Boolean(errors.password)} {...register("password")} />
-        </Field>
 
         {submitError ? <p className="font-sans text-[11px] text-danger">{submitError}</p> : null}
 
@@ -239,3 +242,27 @@ function CustomEmailConnectionDialog({
     </Dialog>
   );
 }
+
+/**
+ * design-system ainda não tem Switch/Checkbox (achado real, Fix 2 do painel de fidelidade) —
+ * em vez de esperar por essa decisão de produto ou de introduzir um componente novo no pacote
+ * compartilhado sem aprovação, o toggle é montado aqui com o checkbox nativo real (mantém
+ * `register()` do react-hook-form funcionando sem `Controller`) visualmente oculto via
+ * `peer sr-only`, e a trilha/thumb são só `<span>`s decorativos nos tokens já existentes
+ * (--border, --accent, --surface) — mesmo padrão "peer-checked" usado em bibliotecas Tailwind
+ * comuns, sem dependência nova.
+ */
+const TlsSwitch = forwardRef<HTMLInputElement, { id: string; label: string } & Omit<UseFormRegisterReturn, "ref">>(
+  function TlsSwitch({ id, label, ...registerProps }, ref) {
+    return (
+      <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5">
+        <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+          <input id={id} type="checkbox" ref={ref} className="peer sr-only" {...registerProps} />
+          <span className="absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" />
+          <span className="absolute left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-4" />
+        </span>
+        <span className="font-sans text-xs text-text">{label}</span>
+      </label>
+    );
+  },
+);
