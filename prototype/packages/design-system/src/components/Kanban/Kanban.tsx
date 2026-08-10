@@ -3,6 +3,7 @@ import { DndContext, PointerSensor, useDroppable, useDraggable, useSensor, useSe
 import type { DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { cx } from "../../utils/cx";
+import { ShineBorder } from "../ShineBorder/ShineBorder";
 
 export type KanbanColumnTone = "default" | "success" | "danger";
 
@@ -47,6 +48,19 @@ const toneHeadClasses: Record<KanbanColumnTone, string> = {
   default: "",
   success: "border-t-2 border-t-success",
   danger: "border-t-2 border-t-danger",
+};
+
+/*
+ * Cor do ShineBorder por tom de coluna (magicui.design/docs/components/shine-border,
+ * código real colado pelo proprietário do produto) — "default" usa os 3 tons exatos
+ * do exemplo "colorful" real do componente (magicui.design/r/shine-border.json), não
+ * inventados aqui; success/danger usam os tokens semânticos reais do design-system
+ * (--success/--danger), que já se adaptam sozinhos aos dois temas.
+ */
+const toneShineColor: Record<KanbanColumnTone, string | string[]> = {
+  default: ["#A07CFE", "#FE8FB5", "#FFBE7B"],
+  success: "var(--success)",
+  danger: "var(--danger)",
 };
 
 /*
@@ -133,7 +147,8 @@ function KanbanColumnView<TCard extends KanbanCardData>({
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-col rounded-ds border border-border bg-neutral-50">
+    <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-ds border border-border bg-neutral-50">
+      <ShineBorder shineColor={toneShineColor[column.tone ?? "default"]} />
       <div className={cx("flex flex-col gap-0.5 rounded-t-ds px-2.5 py-2", toneHeadClasses[column.tone ?? "default"])}>
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
         <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
@@ -162,6 +177,12 @@ interface KanbanCardViewProps<TCard extends KanbanCardData> {
   children: ReactNode;
 }
 
+/*
+ * `relative overflow-hidden` no wrapper (Fase 11++, ShineBorder) — permite
+ * que `renderCard` retorne um `<ShineBorder />` como irmão do conteúdo real
+ * (ex. Oportunidades, cor por `tone` da etapa) sem precisar de um wrapper
+ * extra por consumidor; não muda nada visualmente para quem não usa isso.
+ */
 function KanbanCardView<TCard extends KanbanCardData>({ card, label, onMove, children }: KanbanCardViewProps<TCard>) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: card.id });
 
@@ -186,7 +207,7 @@ function KanbanCardView<TCard extends KanbanCardData>({ card, label, onMove, chi
       aria-label={label}
       onKeyDown={handleKeyDown}
       className={cx(
-        "cursor-grab rounded-md border border-border bg-surface p-2.5 shadow-ds-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
+        "relative cursor-grab overflow-hidden rounded-md border border-border bg-surface p-2.5 shadow-ds-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent",
         isDragging && "cursor-grabbing opacity-60",
       )}
       style={{ transform: transform ? CSS.Translate.toString(transform) : undefined }}

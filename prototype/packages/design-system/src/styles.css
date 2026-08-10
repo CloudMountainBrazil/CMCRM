@@ -96,6 +96,24 @@
   }
 }
 
+/* utilitário custom para o ShineBorder (magicui.design/r/shine-border.json — keyframes reais do registry, não presentes no .tsx colado) */
+@utility ds-shine {
+  animation: ds-shine var(--duration, 14s) infinite linear;
+  will-change: background-position;
+}
+
+@keyframes ds-shine {
+  0% {
+    background-position: 0% 0%;
+  }
+  50% {
+    background-position: 100% 100%;
+  }
+  100% {
+    background-position: 0% 0%;
+  }
+}
+
 @layer base {
   * {
     box-sizing: border-box;

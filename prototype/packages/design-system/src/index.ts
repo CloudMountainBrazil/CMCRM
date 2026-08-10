@@ -19,4 +19,5 @@ export * from "./components/PieChart/PieChart";
 export * from "./components/Label/Label";
 export * from "./components/Textarea/Textarea";
 export * from "./components/Checkbox/Checkbox";
+export * from "./components/ShineBorder/ShineBorder";
 export * from "./components/EventManager/EventManager";

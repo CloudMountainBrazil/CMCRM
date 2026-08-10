@@ -10,13 +10,14 @@ import {
   Input,
   KanbanBoard,
   Select,
+  ShineBorder,
   SkeletonStack,
   type KanbanCardData,
   type KanbanColumn,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { listOpportunities, moveOpportunityStage, type OpportunityListItemDto } from "../../api/opportunities.js";
-import { listPipelines, type PipelineDto, type PipelineStageDto } from "../../api/pipelines.js";
+import { listPipelines, type PipelineDto, type PipelineStageDto, type PipelineStageTone } from "../../api/pipelines.js";
 import { CreateOpportunityDialog } from "./CreateOpportunityDialog.js";
 import { InfoPopover, InfoPopoverField } from "./InfoPopover.js";
 import { OpportunityCardContent } from "./OpportunityCard.js";
@@ -73,6 +74,23 @@ function readViewFromUrl(): OpportunityView {
  * desta fase só tem um pipeline seedado; múltiplos pipelines simultâneos (CRUD ainda mock
  * em `AdminPipelinesPage`) ficam para quando esse módulo virar real.
  */
+
+/*
+ * Shine Border (magicui.design/docs/components/shine-border, código real colado
+ * pelo proprietário do produto) — cor por `tone` REAL da etapa (mesmo campo que já
+ * decide o `tone` da coluna do Kanban), não por nome da etapa (frágil a rename).
+ * "Colorida" nas etapas abertas usa os 3 tons exatos do exemplo "colorful" real do
+ * componente (`magicui.design/r/shine-border.json`), não inventados aqui — só
+ * Ganha/Perdida usam os tokens semânticos reais do design-system (--success/--danger),
+ * que já se adaptam sozinhos aos dois temas.
+ */
+const SHINE_COLORFUL = ["#A07CFE", "#FE8FB5", "#FFBE7B"];
+function shineColorForTone(tone: PipelineStageTone): string | string[] {
+  if (tone === "success") return "var(--success)";
+  if (tone === "danger") return "var(--danger)";
+  return SHINE_COLORFUL;
+}
+
 export function OpportunitiesPage() {
   const navigate = useNavigate();
 
@@ -468,9 +486,12 @@ export function OpportunitiesPage() {
               onCardMove={handleCardMove}
               cardAriaLabel={(card) => `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`}
               renderCard={(card) => (
-                <div onClick={() => setSidePanelOpportunityId(card.opportunity.id)} className="cursor-pointer">
-                  <OpportunityCardContent opportunity={card.opportunity} riskLevel={opportunityRiskLevel(card.opportunity)} />
-                </div>
+                <>
+                  <ShineBorder shineColor={shineColorForTone(stageById(card.columnId)?.tone ?? null)} />
+                  <div onClick={() => setSidePanelOpportunityId(card.opportunity.id)} className="cursor-pointer">
+                    <OpportunityCardContent opportunity={card.opportunity} riskLevel={opportunityRiskLevel(card.opportunity)} />
+                  </div>
+                </>
               )}
             />
           ) : (
