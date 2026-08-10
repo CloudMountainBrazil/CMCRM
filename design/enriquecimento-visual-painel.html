@@ -368,6 +368,9 @@
   <div class="group-label"><span>Fases 12-13 · E-mail genérico (IMAP/SMTP) + agente de IA reativo — independentes das Fases 8-11</span><span class="line"></span></div>
   <div class="phase-list" id="phaseListC"></div>
 
+  <div class="group-label"><span>Fase 14 · Entendimento de fluxos, dinâmicas e conceitos do CMCRM — brainstorm + replanejamento</span><span class="line"></span></div>
+  <div class="phase-list" id="phaseListD"></div>
+
   <div class="footnote">
     <span>Referências: protótipo real (<code>prototype/apps/web</code>, porta 5180 em cmcrm-dev-01) · shell a portar (<code>prototype/apps/web/src/shell/</code>) · mockup de alta fidelidade (<code>design/app-shell-meu-dia-v1.html</code>) · wireframes funcionais (<code>docs/CMCRM_04_WIREFRAMES_FUNCIONAIS_v1.0.md</code>) · Gate F (<code>docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md</code>) · design-system real (<code>prototype/packages/design-system</code>)</span>
     <span id="lastUpdated">Última atualização: 09 de agosto de 2026 — <strong>Fase 11+++ FECHADA</strong> (Dock, magicui.design, nas abas da Empresa 360). Terceiro e último componente sinalizado pelo proprietário do produto nesta sessão. <strong>Achado real:</strong> o Dock original é ícone-somente (texto só como tooltip no hover, confirmado passando o mouse de verdade no preview real) — decisão do proprietário do produto: ícone+texto sempre visíveis, tamanho pequeno/proporcional. <strong>Achado arquitetural real:</strong> o <code>Dock</code>/<code>DockIcon</code> original é pensado pra uma barra flutuante de botões-ícone isolados (sem <code>role="tab"</code>, sem gerência de conteúdo) — copiar como está trocaria a semântica de navegação das abas já existentes. Decisão: a mecânica de magnificação (distância do cursor → spring) foi adaptada como uma nova variante <code>variant="dock"</code> do componente <code>Tabs</code> já existente no design-system, preservando Radix Tabs (acessibilidade/teclado) por baixo — variante <code>"underline"</code> padrão intacta pros outros consumidores do <code>Tabs</code> no produto. <strong>Bug real corrigido antes de integrar:</strong> a primeira versão calculava a distância a partir de um objeto solto em vez de <code>useRef</code> de verdade — o ref nunca era anexado a nenhum elemento, a magnificação nunca acontecia. <code>lucide-react</code> é dependência nova real (instalada via <code>pnpm add</code>, não editada à mão), 9 ícones confirmados existentes na versão <code>1.30.0</code> realmente instalada, não presumidos de memória. Integrado nas 9 abas reais da Empresa 360 (<code>CompanyDetailPage.tsx</code>). <code>pnpm test</code> (design-system): 69/69 (3 testes novos da variante dock). <code>tsc</code> limpo. <code>pnpm audit --prod</code> sem vulnerabilidades. <code>companies-people.spec.ts</code>: 2 passed, sem regressão. Commit <code>f6e8d39</code> pushado. Com Checkbox (Fase 11+), Shine Border (Fase 11++) e Dock (Fase 11+++) entregues, todos os componentes trazidos pelo proprietário do produto nesta sessão estão implementados — o plano fica aberto aguardando novo componente aprovado.</span>
@@ -725,6 +728,21 @@
     }
   ];
 
+  var phasesUnderstanding = [
+    {
+      n: 14, status: "pending", title: "Entendimento de fluxos, dinâmicas e conceitos do CMCRM (brainstorm + replanejamento)",
+      summary: "CRIADA 09/08/2026, a pedido do proprietário do produto ao fechar os componentes visuais das Fases 11+/11++/11+++. Antes de continuar a Fase 12 (bloqueada) ou a Fase 13 (não iniciada), uma sessão dedicada para revisitar como o CMCRM deve funcionar de verdade — fluxos entre módulos, dinâmicas de uso, conceitos que hoje podem estar incompletos ou diferentes do que o produto precisa. Sem tarefa técnica fixa de antemão, mesmo espírito da Fase 7.5 (replanejamento do enriquecimento visual) — mas sobre fluxos/produto, não sobre componentes visuais.",
+      entrega: [
+        "Levantamento real do funcionamento atual de cada fluxo/conceito discutido, direto no código (nunca de memória)",
+        "Registro de cada decisão real tomada pelo proprietário do produto sobre o que deve mudar",
+        "Impacto real identificado sobre módulos/fases já entregues (Gate F, Fases 0-13) — o que precisa de rework, o que é aditivo, o que fica para depois",
+        "Replanejamento real do que vier a seguir — pode reescopar a Fase 12/13, criar fases novas, ou concluir que nada muda"
+      ],
+      valida: "Decisões registradas na seção 6 do plano, documento/painel atualizados, prompt de handoff da próxima fase gerado (ou registro explícito de que fica em aberto até a próxima sessão trazer mais clareza).",
+      prompt: "Você vai executar a Fase 14 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — uma sessão de entendimento de fluxos, dinâmicas e conceitos de como o CMCRM deve funcionar, criada a pedido explícito do proprietário do produto depois de fechar os componentes visuais das Fases 11+/11++/11+++ (Checkbox, Shine Border, Dock). Leia o documento inteiro antes de fazer qualquer coisa, especialmente a seção 6 completa (histórico real de todas as fases já fechadas — não resuma de memória) e o estado real do código em production/ e prototype/.\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm (raiz do git; o doc fica em docs/, o código real em production/). O Gate F (backend/segurança/e2e) e as Fases 0-11+++ deste plano (fidelidade de interface + enriquecimento visual) estão fechados. Fase 12 (e-mail IMAP/SMTP genérico) segue PARCIAL/bloqueada aguardando credencial de teste real; Fase 13 (agente de IA reativo a mensagem inbound) ainda não começou.\n\nEsta fase É DIFERENTE das anteriores: não tem uma tarefa técnica fixa de antemão, é brainstorm/decisão (mesmo espírito da Fase 7.5, mas sobre fluxos/dinâmicas/conceitos de produto, não sobre componentes visuais). Objetivo: (1) pergunte ao proprietário do produto quais fluxos, dinâmicas ou conceitos ele quer revisitar — não presuma, não codifique nada antes de ouvir; (2) para cada fluxo/conceito discutido, confirme o funcionamento REAL atual direto no código (nunca de memória ou suposição); (3) registre cada decisão real tomada; (4) identifique o impacto real sobre o que já foi entregue; (5) replaneje o que vier depois — pode reescopar a Fase 12/13, criar fases novas, ou concluir que nada muda; o resultado real depende do que for discutido.\n\nNão implemente nenhuma mudança de fluxo/dinâmica nesta fase — é só entendimento + decisão + replanejamento.\n\nAo concluir: registre o resultado real desta sessão na seção 6 do plano, commit, push, atualize o painel/Artifact com o resultado real, gere o(s) prompt(s) de handoff da(s) próxima(s) fase(s) resultante(s) (ou registre explicitamente que fica em aberto)."
+    }
+  ];
+
   function renderList(containerId, phases) {
     var list = document.getElementById(containerId);
     list.innerHTML = "";
@@ -766,7 +784,8 @@
     renderList("phaseListA", phasesFidelidade);
     renderList("phaseListB", phasesEnriquecimento);
     renderList("phaseListC", phasesEmail);
-    var all = phasesFidelidade.concat(phasesEnriquecimento).concat(phasesEmail);
+    renderList("phaseListD", phasesUnderstanding);
+    var all = phasesFidelidade.concat(phasesEnriquecimento).concat(phasesEmail).concat(phasesUnderstanding);
     var done = all.filter(function (p) { return p.status === "done"; }).length;
     var pct = Math.round((done / all.length) * 100);
     document.getElementById("overallFill").style.width = pct + "%";
