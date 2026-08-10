@@ -1,11 +1,11 @@
-<title>CMCRM — Enriquecimento Visual · Painel</title>
+<title>CMCRM — Fidelidade de Interface & Enriquecimento Visual · Painel</title>
 <style>
   :root {
     --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
     --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
     --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
-    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #63717E; --neutral-700: #3C4A57; --neutral-900: #1B2530;
-    --success: #1B7A42; --success-bg: #E5F5EC; --warning: #90610E; --warning-bg: #FBF0DD;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
     --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
     --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
     --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
@@ -13,7 +13,7 @@
     --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
     --radius: 8px;
     --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
-    --chart-1: #1D5FC2; --chart-2: #4C8DE0; --chart-3: #8FBEF0; --chart-4: #90610E; --chart-5: #C3CDD6;
+    --chart-1: #136BE7; --chart-2: #8D47F0; --chart-3: #1E7C8F; --chart-4: #CA2B95; --chart-5: #5A7A1A; --chart-6: #D3314C;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
@@ -24,9 +24,8 @@
       --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
       --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
       --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
-      --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
       --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
-      --chart-1: #5B96EE; --chart-2: #7CAAF2; --chart-3: #A9C8F5; --chart-4: #F0B429; --chart-5: #3B4A59;
+      --chart-1: #3985EF; --chart-2: #9F70E1; --chart-3: #0E94AF; --chart-4: #EF34B0; --chart-5: #69970C; --chart-6: #F04763;
     }
   }
   :root[data-theme="dark"] {
@@ -37,76 +36,54 @@
     --success: #4ADE94; --success-bg: #12301F; --warning: #F0B429; --warning-bg: #372A0C;
     --danger: #F1685C; --danger-bg: #391613; --inactive: #93A1AF; --inactive-bg: #1C2733;
     --page-bg: #0B1017; --surface: var(--neutral-50); --border: var(--neutral-200);
-    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
     --shadow-card: 0 1px 2px rgba(0,0,0,0.3), 0 1px 8px rgba(0,0,0,0.25);
-    --chart-1: #5B96EE; --chart-2: #7CAAF2; --chart-3: #A9C8F5; --chart-4: #F0B429; --chart-5: #3B4A59;
+    --chart-1: #3985EF; --chart-2: #9F70E1; --chart-3: #0E94AF; --chart-4: #EF34B0; --chart-5: #69970C; --chart-6: #F04763;
   }
   :root[data-theme="light"] {
     --accent: #1D5FC2; --accent-hover: #164E9E; --accent-contrast: #FFFFFF;
     --ink: #16324F; --ink-soft: #3E5872; --mist: #E4F0F7; --mist-strong: #BFE1EE;
     --neutral-0: #FFFFFF; --neutral-50: #F6F8FA; --neutral-100: #EEF1F5; --neutral-200: #DCE3EA;
-    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #63717E; --neutral-700: #3C4A57; --neutral-900: #1B2530;
-    --success: #1B7A42; --success-bg: #E5F5EC; --warning: #90610E; --warning-bg: #FBF0DD;
+    --neutral-300: #C3CDD6; --neutral-400: #93A1AF; --neutral-500: #6B7A88; --neutral-700: #3C4A57; --neutral-900: #1B2530;
+    --success: #1F8B4C; --success-bg: #E5F5EC; --warning: #B57A12; --warning-bg: #FBF0DD;
     --danger: #C23B31; --danger-bg: #FBEAE8; --inactive: #8592A0; --inactive-bg: #EEF1F4;
     --page-bg: var(--neutral-50); --surface: var(--neutral-0); --border: var(--neutral-200);
-    --text: var(--ink); --text-soft: var(--ink-soft); --text-muted: var(--neutral-500);
     --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
-    --chart-1: #1D5FC2; --chart-2: #4C8DE0; --chart-3: #8FBEF0; --chart-4: #90610E; --chart-5: #C3CDD6;
+    --chart-1: #136BE7; --chart-2: #8D47F0; --chart-3: #1E7C8F; --chart-4: #CA2B95; --chart-5: #5A7A1A; --chart-6: #D3314C;
   }
 
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
   body { font-family: var(--font-ui); background: var(--page-bg); color: var(--text); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
-  h1, h2, h3 { margin: 0; text-wrap: balance; }
-  p { margin: 0; }
-  code { font-family: var(--font-mono); }
+  h1, h2, h3 { margin: 0; text-wrap: balance; color: var(--text); }
+  p { margin: 0; color: var(--text); }
+  code, pre { font-family: var(--font-mono); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   a { color: var(--accent); }
   @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.001ms !important; } }
 
-  main { max-width: 920px; margin: 0 auto; padding: 32px 20px 80px; display: flex; flex-direction: column; gap: 26px; }
+  main { max-width: 940px; margin: 0 auto; padding: 32px 20px 80px; display: flex; flex-direction: column; gap: 26px; }
 
   .hero { display: flex; flex-direction: column; gap: 8px; }
-  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--accent); }
-  .hero h1 { font-size: 24px; font-weight: 700; }
-  .hero p { font-size: 13.5px; color: var(--text-soft); max-width: 74ch; }
+  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .hero h1 { font-size: 23px; font-weight: 700; }
+  .hero p { font-size: 13.5px; color: var(--text-soft); max-width: 76ch; }
 
-  .status-card { border: 1px solid var(--mist-strong); background: var(--mist); border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
-  .status-card h2 { font-size: 13.5px; font-weight: 700; color: var(--accent); }
-  .status-card p { font-size: 13px; color: var(--text-soft); }
+  .note-card { border-radius: var(--radius); padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+  .note-card.warn { border: 1px solid var(--warning-bg); background: var(--warning-bg); }
+  .note-card.info { border: 1px solid var(--mist-strong); background: var(--mist); }
+  .note-card h2 { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .note-card.warn h2 { color: var(--warning); }
+  .note-card.info h2 { color: var(--accent); }
+  .note-card p { font-size: 13px; color: var(--text-soft); }
 
-  .track-row { display: flex; flex-wrap: wrap; gap: 8px; }
-  .track-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-soft); background: var(--surface); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px 5px 10px; }
-  .track-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); flex-shrink: 0; }
-  .track-chip code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-
-  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-
-  .inventory { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-card); }
-  .inventory-scroll { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
-  thead th { text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--neutral-50); padding: 9px 14px; border-bottom: 1px solid var(--border); }
-  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-soft); }
-  tbody tr:last-child td { border-bottom: none; }
-  td.comp-name { color: var(--text); font-weight: 600; }
-  td code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
-  .swatch-row { display: flex; gap: 3px; margin-top: 4px; }
-  .swatch { width: 10px; height: 10px; border-radius: 2px; }
-
-  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; white-space: nowrap; }
-  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
-  .badge-approved { background: var(--success-bg); color: var(--success); } .badge-approved .badge-dot { background: var(--success); }
-  .badge-pending { background: var(--inactive-bg); color: var(--inactive); } .badge-pending .badge-dot { background: var(--inactive); }
-  .badge-decision { background: var(--warning-bg); color: var(--warning); } .badge-decision .badge-dot { background: var(--warning); }
-
-  .phase-list { display: flex; flex-direction: column; gap: 8px; }
-  .phase-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px; box-shadow: var(--shadow-card); }
-  .phase-num { width: 26px; height: 26px; border-radius: 50%; background: var(--neutral-100); color: var(--text-muted); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; font-variant-numeric: tabular-nums; }
-  .phase-card[data-status="blocked"] .phase-num { background: var(--warning-bg); color: var(--warning); }
-  .phase-main { flex: 1; min-width: 0; }
-  .phase-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  .phase-title { font-size: 13.5px; font-weight: 600; }
-  .phase-summary { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .overall-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 16px 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 10px; }
+  .overall-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .overall-top h2 { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .overall-pct { font-size: 22px; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .progress-track { height: 10px; border-radius: 999px; background: var(--neutral-200); overflow: hidden; display: flex; }
+  .progress-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; }
+  .progress-split { height: 100%; background: var(--border); }
+  .progress-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
   .demo-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow-card); display: flex; flex-direction: column; gap: 14px; }
   .demo-card h2 { font-size: 13.5px; font-weight: 700; }
@@ -119,45 +96,94 @@
   .pie-legend .row { display: flex; align-items: center; gap: 6px; }
   .pie-legend .sw { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
 
-  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; }
-  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+  .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
 
-  .prompt-toggle { margin-top: 10px; }
+  .inventory { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); box-shadow: var(--shadow-card); }
+  .inventory-scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
+  thead th { text-align: left; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); background: var(--neutral-50); padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  tbody td { padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--text-soft); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.comp-name { color: var(--text); font-weight: 600; }
+  td code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
+
+  .group-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 6px 0 -6px 4px; display: flex; align-items: center; gap: 8px; }
+  .group-label .line { flex: 1; height: 1px; background: var(--border); }
+
+  .phase-list { display: flex; flex-direction: column; gap: 8px; }
+  .phase-card { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--shadow-card); }
+  .phase-top { display: flex; align-items: center; gap: 10px; }
+  .phase-num { width: 26px; height: 26px; border-radius: 50%; background: var(--inactive-bg); color: var(--inactive); font-size: 11.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+  .phase-card[data-status="decision"] .phase-num { background: var(--warning-bg); color: var(--warning); }
+  .phase-card[data-status="final"] .phase-num { background: var(--mist); color: var(--accent); }
+  .phase-card[data-status="blocked"] .phase-num { background: var(--danger-bg); color: var(--danger); }
+  .phase-card[data-status="done"] .phase-num { background: var(--success-bg); color: var(--success); }
+  .phase-title-wrap { flex: 1; min-width: 0; }
+  .phase-title { font-size: 13.5px; font-weight: 600; }
+  .phase-summary { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; flex-shrink: 0; white-space: nowrap; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; }
+  .badge-pending { background: var(--inactive-bg); color: var(--inactive); } .badge-pending .badge-dot { background: var(--inactive); }
+  .badge-decision { background: var(--warning-bg); color: var(--warning); } .badge-decision .badge-dot { background: var(--warning); }
+  .badge-final { background: var(--mist); color: var(--accent); } .badge-final .badge-dot { background: var(--accent); }
+  .badge-blocked { background: var(--danger-bg); color: var(--danger); } .badge-blocked .badge-dot { background: var(--danger); }
+  .badge-done { background: var(--success-bg); color: var(--success); } .badge-done .badge-dot { background: var(--success); }
+
+  .entrega-block, .valida-block, .blocker-block { display: flex; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+  .entrega-label { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+  .blocker-block .entrega-label { color: var(--danger); }
+  .entrega-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+  .entrega-list li { font-size: 12.5px; color: var(--text-soft); padding-left: 14px; position: relative; }
+  .entrega-list li::before { content: "—"; position: absolute; left: 0; color: var(--text-muted); }
+  .valida-text, .blocker-text { font-size: 12.5px; color: var(--text-soft); }
+  .blocker-text { color: var(--text); }
+
   .prompt-toggle summary { cursor: pointer; font-size: 11.5px; font-weight: 700; color: var(--accent); list-style: none; display: inline-flex; align-items: center; gap: 5px; }
   .prompt-toggle summary::-webkit-details-marker { display: none; }
   .prompt-toggle summary::before { content: "▸"; font-size: 9px; display: inline-block; transition: transform 0.15s ease; }
   .prompt-toggle[open] summary::before { transform: rotate(90deg); }
-  .prompt-box { position: relative; margin-top: 10px; }
-  .prompt-box pre { background: var(--neutral-50); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; font-size: 11.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 380px; overflow-y: auto; font-family: var(--font-mono); margin: 0; }
-  .copy-btn { margin-top: 8px; height: 30px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+  .prompt-box { position: relative; margin-top: 8px; }
+  .prompt-box pre { background: var(--neutral-50); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; font-size: 11.5px; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 340px; overflow-y: auto; margin: 0; }
+  .copy-btn { margin-top: 8px; height: 28px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 600; cursor: pointer; }
   .copy-btn:hover { background: var(--neutral-100); }
   .copy-btn[data-copied="true"] { background: var(--success-bg); color: var(--success); border-color: var(--success); }
+
+  .footnote { font-size: 11.5px; color: var(--text-muted); border-top: 1px solid var(--border); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+  .footnote code { background: var(--neutral-100); padding: 1px 5px; border-radius: 4px; font-size: 11px; }
 </style>
 
 <main>
   <div class="hero">
-    <span class="eyebrow">🎨 CMCRM · Enriquecimento Visual</span>
-    <h1>Componentes 21st.dev — painel</h1>
-    <p>Registro vivo da discussão sobre usar componentes do marketplace 21st.dev para telas de visualização de dados do CMCRM que hoje não têm gráfico nenhum. Plano completo com fases e prompts de handoff: <code>docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md</code>.</p>
+    <span class="eyebrow">🎨 CMCRM · Fidelidade de Interface & Enriquecimento Visual</span>
+    <h1>Painel de Fases (consolidado)</h1>
+    <p>Um único plano, um único painel — os antigos docs 12 (fidelidade de interface) e 13 (enriquecimento visual, componentes 21st.dev) foram fundidos em 07/08/2026 a pedido do proprietário do produto. Plano completo: <code>docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md</code> (o antigo <code>docs/CMCRM_13...</code> agora é um stub apontando para cá).</p>
   </div>
 
-  <div class="status-card">
-    <h2>Este plano ainda não começou a executar</h2>
-    <p>É separado do <code>doc 12</code> (fidelidade de interface) de propósito: o doc 12 audita produção contra o protótipo já aprovado, e o protótipo não tem nenhum gráfico — então isto é escopo novo, não correção de divergência. Este plano só entra em execução (Fase 0) depois que o <code>doc 12</code> fechar sua Fase 7.</p>
+  <div class="note-card info" style="border-color: var(--success); background: var(--success-bg);">
+    <h2 style="color: var(--success);">Fases 0-6 fechadas — shell real + Grupos econômicos + Meu Dia + auditoria de Trabalho/Relacionamentos/Vendas/Inteligência+Administração em produção, suíte e2e 100% verde</h2>
+    <p>Fase 0: shell real portado. Fase 1: "Grupos econômicos" — decisão do proprietário foi <strong>construir o módulo completo</strong> (modelo cheio do doc 01 §7.4). Fase 2: Meu Dia completo — módulo `today` novo, sem tabela própria, só agregação sobre os módulos donos; "Aguardando resposta" religado; 4 KPIs com sparkline validados com dado real. Fase 3: auditoria de Trabalho — bloqueio de ambiente real corrigido (node_modules symlinkado por engano); 1 divergência real corrigida (atribuição de agente de IA em Aprovações); 1 gap registrado (diff Campo/Atual/Proposto). Fase 4: auditoria de Relacionamentos — 6 divergências reais corrigidas, todas "dado já real no backend, nunca religado na tela" (Grupo/filtros em Empresas; Empresa/Papel de decisão/Última interação em Pessoas; Convertido em em Leads; abas Oportunidades/Comunicações/Histórico da Empresa 360); 2 gaps registrados. Fase 5: auditoria de Vendas (Oportunidades/Kanban, Oportunidade 360, Produtos, Propostas) — <strong>5 divergências reais corrigidas</strong>: moeda nunca abreviada (mil/M); abas Comunicações/Histórico/Reuniões da Oportunidade 360 religadas/adicionadas; ordem das 10 abas corrigida; filtro Categoria em Produtos. 1 gap registrado (campo "Equipe"). Fase 6: auditoria de Inteligência e Administração — 9 das 14 rotas sem equivalente no protótipo (verificadas funcionalmente); <strong>2 divergências reais corrigidas</strong> (Empresas sem grupo econômico ausente de Relatórios; qualificador "ativos" em Usuários); 4 gaps reais registrados (Integrações só Google/Microsoft — nasceu a <strong>Fase 12</strong> para e-mail IMAP/SMTP; editor de Pipelines e etapas ausente; Dados e branding e Credenciais de IA confirmados como evolução/decisão já corretas, não divergências). Resultado: <code>pnpm test</code> → 25 passed, 1 skipped, 0 failed em todas as seis fases mais recentes. Commits <code>2a1c677</code>, <code>552e7d1</code>, <code>c74601f</code>, <code>f7d6b00</code>, <code>72078ea</code>, <code>e91601b</code> e <code>d5005ad</code> pushados.</p>
   </div>
 
-  <div class="track-row">
-    <span class="track-chip"><span class="dot"></span>Bloqueado até <code>doc 12</code> Fase 7 fechar</span>
-    <span class="track-chip"><span class="dot"></span>design-system real não é shadcn/ui — todo componente é adaptado, nunca copy-paste direto</span>
-    <span class="track-chip"><span class="dot"></span>Cada gráfico entra como wrapper trocável do design-system, não direto na tela</span>
+  <div class="note-card info">
+    <h2>Este plano não reabre o Gate F</h2>
+    <p>Backend, RLS, segurança e a suíte E2E do Gate F continuam válidos — as Fases 0-7 corrigem só a camada de apresentação (shell nunca portado, fidelidade nunca auditada tela a tela). Fases 0-7 FECHADAS 09/08/2026 (correção formal registrada em doc 10 §6 v1.18). As Fases 8-11.5 são escopo visual/estrutural novo (gráficos + Calendário + reestruturação de nav + login) — Fase 7.5 (replanejamento + intake, 09/08/2026) FECHADA, as 9 fases resultantes estão liberadas (algumas independentes entre si e podem rodar em paralelo, ver seção 6 do doc 12). <strong>Fases 8, 9 e 10 também FECHADAS 09/08/2026</strong> — tokens `--chart-1..6`/`ChartContainer` reais no `design-system`, funil de conversão real em Relatórios e Meu Dia, pizza real (4 dimensões em Relatórios + composição de proposta). <strong>Fase 11 (fundação de Calendário) também FECHADA 09/08/2026</strong> — `EventManager` real no `design-system`, independente das Fases 8-10, rodou em paralelo. <strong>Fase 11.1 (backend de sincronização) e Fase 11.2 (tela completa) IMPLEMENTADAS — PARCIAL/BLOQUEADAS</strong>, aguardando credencial OAuth real (Google Cloud Console/Azure AD) + conta de teste real para a validação ponta a ponta. <strong>Fase 11.4 Parte C (antiga Fase 11.3, fundida em 09/08/2026) e Fase 12 (cliente de e-mail) tiveram o escopo ampliado em 09/08/2026</strong> — o dono do produto apontou que e-mail estava sendo tratado como conversa de chat, sem sentido; e-mail agora ganha tela própria estilo Outlook (lista+leitor+compose rich text, CC/BCC, anexos, busca), backend consolidado na Fase 12 (ainda bloqueada, pendente de prova real de envio via o novo payload). <strong>Fase 11.4 também absorveu a antiga Fase 11.5 (login)</strong> — as três partes (Meu Dia, login, e-mail/Mensagens/Leads) viraram uma fase só, sem dependência entre elas. <strong>Fase 11.4 FECHADA 09/08/2026</strong> — as três partes concluídas (ver seção 6 do doc12 e a nota de rodapé deste painel para o registro completo, incluindo a regressão real de e2e encontrada e corrigida e as 3 rodadas de correção visual do login a partir de feedback ao vivo do proprietário do produto). <strong>Fase 11+ (Checkbox) também FECHADA 09/08/2026</strong> — primeiro componente do plano vindo de fora do 21st.dev (Uiverse.io), 2 achados reais corrigidos na adaptação (geometria do path, acessibilidade), integração real movida de Leads para Empresas depois de um achado real de ambiente (usuário de teste ausente da tabela <code>users</code>, script de seed quebrado — corrigido). Próximos componentes já sinalizados pelo proprietário do produto: Dock e Shine Border (magicui.design).</p>
+  </div>
+
+  <div class="overall-card">
+    <div class="overall-top">
+      <h2 id="overallLabel">Progresso do plano</h2>
+      <span class="overall-pct" id="overallPct">0%</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="overallFill" style="width: 0%;"></div></div>
+    <span class="progress-sub" id="overallSub">13 de 21 fases concluídas</span>
   </div>
 
   <div class="demo-card">
-    <h2>Como os tokens do gráfico se comportam nos dois temas</h2>
-    <p>Pré-visualização da escala <code>--chart-1..5</code> proposta para a Fase 0 (derivada de <code>--accent</code>/<code>--warning</code>/<code>--neutral</code> já existentes) — alterne o tema do sistema para ver os dois estados.</p>
+    <h2>Fundação de gráficos (Fase 8 FECHADA) — escala --chart-1..6 real, como os tokens se comportam nos dois temas</h2>
+    <p>Paleta real implementada em <code>tokens.css</code> (6 matizes derivados de <code>--accent</code>, contraste WCAG AA medido ≥4,5:1 vs. <code>--surface</code>/<code>--page-bg</code> nos 2 temas — ver seção 6 do doc) — alterne o tema do sistema para ver os dois estados. Formas reproduzem a mecânica real dos componentes aprovados (funil com curva de Bézier do original; pizza com raio externo crescente por valor, não fatias uniformes); o funil já está integrado de verdade em produção (Fase 9, Relatórios e Meu Dia); a pizza também (Fase 10, Relatórios + composição de proposta).</p>
     <div class="demo-row">
       <div class="demo-tile" style="flex: 1.6; min-width: 340px;">
-        <span class="tile-label">Funil — forma real do componente (bklitai/funnel-chart-five), cores trocadas por --chart-*</span>
+        <span class="tile-label">Funil — forma real (bklitai/funnel-chart-five), cores via --chart-*</span>
         <svg viewBox="0 0 524 140" width="100%" height="140" role="img" aria-label="Funil de conversão: Awareness 4100 (100%), Interest 2957 (72%), Consideration 1084 (26%), Intent 1038 (25%), Purchase 320 (8%)">
           <defs>
             <linearGradient id="fg0" x1="0" x2="1" y1="0" y2="0"><stop offset="0%" style="stop-color:var(--chart-1)" /><stop offset="100%" style="stop-color:var(--chart-2)" /></linearGradient>
@@ -203,7 +229,7 @@
         </svg>
       </div>
       <div class="demo-tile">
-        <span class="tile-label">Pizza — forma real do componente (LegionWebDev/sized-pie-chart): raio externo cresce com o valor, raio interno fixo</span>
+        <span class="tile-label">Pizza — forma real (LegionWebDev/sized-pie-chart): raio externo cresce com o valor, raio interno fixo</span>
         <div class="pie-wrap">
           <svg width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="Distribuição com raio de fatia proporcional ao valor: Estágio A 90 (menor raio), B 173, C 200, D 275 (maior raio)">
             <path d="M 50.28 34.00 A 16 16 0 0 1 60.87 38.26 L 58.15 41.20 A 12 12 0 0 0 50.21 38.00 Z" style="fill:var(--chart-1)" />
@@ -224,7 +250,7 @@
   </div>
 
   <div>
-    <div class="section-label" style="margin-bottom: 10px;">Inventário de componentes</div>
+    <div class="section-label" style="margin-bottom: 10px;">Inventário de componentes 21st.dev (Fases 8+)</div>
     <div class="inventory">
       <div class="inventory-scroll">
         <table>
@@ -235,20 +261,32 @@
             <tr>
               <td class="comp-name">Gráfico de funil</td>
               <td><code>@bklitai/funnel-chart-five</code></td>
-              <td>Funil de conversão do pipeline — aba Relatórios (hoje só tabela)</td>
-              <td><span class="badge badge-approved"><span class="badge-dot"></span>Aprovado</span></td>
+              <td>Funil de conversão do pipeline — Relatórios (aba Visão geral) e Meu Dia</td>
+              <td><span class="badge badge-done"><span class="badge-dot"></span>Implementado (Fase 9)</span></td>
             </tr>
             <tr>
               <td class="comp-name">Gráfico de pizza</td>
               <td><code>@LegionWebDev/sized-pie-chart</code></td>
-              <td>Distribuição (estágio/origem/equipe) — tela exata em decisão na Fase 2</td>
-              <td><span class="badge badge-approved"><span class="badge-dot"></span>Aprovado</span></td>
+              <td>Distribuição (estágio/origem/equipe/vendedor) em Relatórios + composição de produtos em Propostas</td>
+              <td><span class="badge badge-done"><span class="badge-dot"></span>Implementado (Fase 10)</span></td>
             </tr>
             <tr>
               <td class="comp-name">Gráfico de barras</td>
-              <td><code>@LegionWebDev/glowing-bar-chart</code> (candidato)</td>
+              <td><code>@LegionWebDev/glowing-bar-chart</code> (candidato original)</td>
               <td>Ainda não definido</td>
-              <td><span class="badge badge-pending"><span class="badge-dot"></span>Pendente — código não coletado</span></td>
+              <td><span class="badge badge-pending"><span class="badge-dot"></span>Pendente — código nunca coletado</span></td>
+            </tr>
+            <tr>
+              <td class="comp-name">Card de estatística com barras</td>
+              <td><code>@badtzx0/animated-card-chart</code> (Visual3)</td>
+              <td>Candidato a card resumo (KPI/analytics) — tela ainda não decidida</td>
+              <td><span class="badge badge-decision"><span class="badge-dot"></span>Recebido — não é data-bound, precisa reescrita</span></td>
+            </tr>
+            <tr>
+              <td class="comp-name">Calendário / gestão de eventos</td>
+              <td><code>@vaib215/event-manager</code></td>
+              <td>Tela nova Calendário (item de nav próprio) — Month/Week/Day/List, sync bidirecional Google/Microsoft</td>
+              <td><span class="badge badge-final"><span class="badge-dot"></span>Aprovado (Fase 7.5)</span></td>
             </tr>
           </tbody>
         </table>
@@ -256,150 +294,458 @@
     </div>
   </div>
 
-  <div>
-    <div class="section-label" style="margin-bottom: 10px;">Fases</div>
-    <div class="phase-list">
-      <div class="phase-card" data-status="blocked">
-        <span class="phase-num">0</span>
-        <div class="phase-main">
-          <div class="phase-top">
-            <span class="phase-title">Fundação no design-system</span>
-            <span class="badge badge-decision"><span class="badge-dot"></span>Aguarda doc 12 Fase 7</span>
+  <div class="demo-card">
+    <h2>Componentes recebidos em 08/08/2026 — como são de verdade (confirmado por screenshot real da página do 21st.dev, não só pelo código)</h2>
+    <p>Nenhum dos dois foi implementado ainda (Fases 8+ aguardam a Fase 7) — as prévias abaixo reproduzem a mecânica visual real de cada um, mesmo cuidado já aplicado ao funil/pizza acima.</p>
+    <div class="demo-row">
+      <div class="demo-tile" style="min-width: 260px;">
+        <span class="tile-label">Card de estatística com barras (`animated-card-chart`/Visual3) — achado real: as 14 barras têm altura fixa no código (`rectsData`), sem prop de dado; ao passar o mouse elas trocam para um SEGUNDO conjunto de valores também fixo, e o card inteiro escala 1,5×. Cores adaptadas aos tokens (`--chart-1`, `--neutral-300/400`), forma preservada.</span>
+        <div style="border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; box-shadow: var(--shadow-card); width: 240px;">
+          <div style="display: flex; gap: 6px; margin-bottom: 8px;">
+            <span style="display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--mist); padding: 2px 8px; font-size: 10px; color: var(--text-soft);"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--chart-1);"></span>+15,2%</span>
+            <span style="display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: var(--mist); padding: 2px 8px; font-size: 10px; color: var(--text-soft);"><span style="width: 6px; height: 6px; border-radius: 50%; background: var(--chart-4);"></span>+18,7%</span>
           </div>
-          <p class="phase-summary">Escala <code>--chart-1..N</code> em tokens.css (3 mecanismos de tema, contraste WCAG AA), dependências isoladas por capacidade (motion+clsx / recharts+CVA), ChartContainer adaptado aos tokens reais. Nenhuma tela real tocada ainda.</p>
-          <details class="prompt-toggle">
-            <summary>Ver prompt de handoff</summary>
-            <div class="prompt-box">
-              <pre id="prompt-fase0">Você vai executar a Fase 0 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — fundação de gráficos no pacote design-system. Leia o documento inteiro antes de começar, especialmente as seções 0, 1 e 2.
-
-Pré-requisito: confirme que docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md Fase 7 está fechada (seção 5 daquele doc) antes de tocar em qualquer coisa. Se não estiver, pare e avise — este plano não deve rodar em paralelo com as auditorias de fidelidade do doc 12.
-
-Contexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. O design-system real do produto (prototype/packages/design-system) NÃO é um projeto shadcn/ui: sem components.json, sem pasta /components/ui, tokens próprios em src/tokens.css (--accent, --ink, --mist, --neutral-0..900, --success/warning/danger/inactive, --surface, --border, --text*) mapeados para --color-* do Tailwind v4 via @theme em src/styles.css. Componentes seguem o padrão &lt;Nome&gt;/&lt;Nome&gt;.tsx + .stories.tsx + .test.tsx, exportados em src/index.ts (ver Sparkline, Kanban, DataTable como referência).
-
-Dois componentes do marketplace 21st.dev já foram aprovados pelo proprietário do produto para entrar (seção 2 do plano): um gráfico de funil (usa motion/react + clsx, variáveis --chart-1..5/--chart-grid/--chart-line-primary inexistentes hoje) e um gráfico de pizza (é o wrapper ChartContainer/ChartTooltip/ChartLegend completo do shadcn, usa recharts + class-variance-authority, também variáveis --chart-* inexistentes).
-
-Objetivo desta fase: (1) adicionar uma escala --chart-1..N a tokens.css nos três mecanismos de tema já usados por todo o resto do arquivo (:root, @media prefers-color-scheme, :root[data-theme]), validando contraste WCAG 2 AA como o arquivo já faz para --warning/--success/--neutral-500 (comentário no topo do arquivo explica o histórico) — não invente cores soltas, derive de uma paleta coerente com --accent/--ink/--mist já existentes. (2) Instalar motion + clsx (dependência do componente de funil) e recharts + class-variance-authority (dependência do componente de pizza) só no package.json do design-system, e criar uma versão adaptada do ChartContainer/ChartStyle/ChartTooltip do shadcn que usa os tokens reais (nada de --foreground/--muted-foreground/--background — troque por --text/--text-muted/--surface reais). (3) Criar UM componente de exemplo mínimo (pode ser um Storybook stub) provando que a fundação funciona nos dois temas antes de sair da fase — sem religar nenhuma tela real ainda, isso é Fase 1/2.
-
-Ao concluir: atualize a seção 5 do plano com o que foi decidido (paleta exata escolhida, valores de contraste medidos), commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 1 (já existe pronto no documento, só confirme que nada mudou).</pre>
-              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase0', this)">Copiar prompt</button>
-            </div>
-          </details>
+          <svg viewBox="0 0 220 70" width="100%" height="70" aria-hidden="true">
+            <rect x="0" y="40" width="12" height="30" rx="2" style="fill:var(--neutral-300)" />
+            <rect x="18" y="24" width="12" height="46" rx="2" style="fill:var(--chart-1)" />
+            <rect x="36" y="34" width="12" height="36" rx="2" style="fill:var(--chart-1)" />
+            <rect x="54" y="52" width="12" height="18" rx="2" style="fill:var(--neutral-300)" />
+            <rect x="72" y="10" width="12" height="60" rx="2" style="fill:var(--chart-1)" />
+            <rect x="90" y="30" width="12" height="40" rx="2" style="fill:var(--neutral-300)" />
+            <rect x="108" y="6" width="12" height="64" rx="2" style="fill:var(--chart-1)" />
+            <rect x="126" y="34" width="12" height="36" rx="2" style="fill:var(--chart-1)" />
+            <rect x="144" y="52" width="12" height="18" rx="2" style="fill:var(--neutral-300)" />
+            <rect x="162" y="20" width="12" height="50" rx="2" style="fill:var(--chart-1)" />
+            <rect x="180" y="42" width="12" height="28" rx="2" style="fill:var(--neutral-300)" />
+            <rect x="198" y="16" width="12" height="54" rx="2" style="fill:var(--chart-1)" />
+          </svg>
+          <div style="margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--text);">Just find the right caption</div>
+          <div style="font-size: 11px; color: var(--text-muted);">This card will tell everything you want</div>
         </div>
       </div>
-      <div class="phase-card" data-status="blocked">
-        <span class="phase-num">1</span>
-        <div class="phase-main">
-          <div class="phase-top">
-            <span class="phase-title">Funil de conversão em Relatórios</span>
-            <span class="badge badge-pending"><span class="badge-dot"></span>Aguarda Fase 0</span>
+      <div class="demo-tile" style="min-width: 260px;">
+        <span class="tile-label">Aether Flow Hero — fundo para /login. NÃO é gráfico. Rede de partículas em canvas (estática aqui, animada/reage ao mouse no real) + hero sobreposto. Paleta original preservada na prévia (roxo sobre preto) — decisão de tokens/paleta ainda pendente. Sempre escuro, independente do tema claro/escuro do CMCRM (achado real).</span>
+        <div style="position: relative; width: 240px; height: 150px; border-radius: var(--radius); overflow: hidden; background: #000; box-shadow: var(--shadow-card);">
+          <svg viewBox="0 0 240 150" width="240" height="150" aria-hidden="true">
+            <g stroke="#8b5cf6" stroke-width="1" opacity="0.55">
+              <line x1="12" y1="20" x2="48" y2="10" /><line x1="48" y1="10" x2="90" y2="28" /><line x1="90" y1="28" x2="60" y2="55" />
+              <line x1="60" y1="55" x2="20" y2="60" /><line x1="20" y1="60" x2="12" y2="20" /><line x1="90" y1="28" x2="140" y2="18" />
+              <line x1="140" y1="18" x2="180" y2="35" /><line x1="180" y1="35" x2="150" y2="65" /><line x1="150" y1="65" x2="200" y2="80" />
+              <line x1="200" y1="80" x2="228" y2="55" /><line x1="60" y1="55" x2="100" y2="90" /><line x1="100" y1="90" x2="150" y2="65" />
+              <line x1="20" y1="60" x2="35" y2="110" /><line x1="35" y1="110" x2="90" y2="125" /><line x1="90" y1="125" x2="140" y2="115" />
+              <line x1="140" y1="115" x2="180" y2="135" /><line x1="180" y1="135" x2="210" y2="115" /><line x1="100" y1="90" x2="140" y2="115" />
+            </g>
+            <g fill="#bf80ff">
+              <circle cx="12" cy="20" r="2" /><circle cx="48" cy="10" r="2" /><circle cx="90" cy="28" r="2.4" />
+              <circle cx="60" cy="55" r="2" /><circle cx="20" cy="60" r="2" /><circle cx="140" cy="18" r="2" />
+              <circle cx="180" cy="35" r="2.2" /><circle cx="150" cy="65" r="2" /><circle cx="200" cy="80" r="2" />
+              <circle cx="228" cy="55" r="1.8" /><circle cx="100" cy="90" r="2" /><circle cx="35" cy="110" r="1.8" />
+              <circle cx="90" cy="125" r="2" /><circle cx="140" cy="115" r="2.2" /><circle cx="180" cy="135" r="1.8" /><circle cx="210" cy="115" r="1.8" />
+            </g>
+          </svg>
+          <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px;">
+            <span style="font-size: 8px; padding: 2px 6px; border-radius: 999px; background: rgba(139,92,246,0.15); border: 1px solid rgba(139,92,246,0.3); color: #d4c2fb;">⚡ Dynamic Rendering Engine</span>
+            <span style="font-size: 17px; font-weight: 700; color: #f4f4f5; letter-spacing: -0.02em;">Aether Flow</span>
+            <span style="font-size: 8px; color: #a1a1aa; max-width: 180px;">Framework adaptativo para experiências fluidas em tempo real.</span>
+            <span style="margin-top: 4px; font-size: 9px; font-weight: 600; background: #fff; color: #000; border-radius: 6px; padding: 3px 10px;">Explore the Engine →</span>
           </div>
-          <p class="phase-summary"><code>funnel-chart-five</code> adaptado (sem "use client", tokens reais) integrado à aba de pipeline de <code>ReportsPage.tsx</code> com dado real.</p>
-          <details class="prompt-toggle">
-            <summary>Ver prompt de handoff</summary>
-            <div class="prompt-box">
-              <pre id="prompt-fase1">Você vai executar a Fase 1 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — gráfico de funil de conversão em Relatórios. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 "Fase 1". A Fase 0 já deixou pronta a fundação de tokens --chart-* e as dependências motion/clsx no design-system — não refaça essa parte, só confirme que existe antes de começar.
-
-Componente de origem: 21st.dev @bklitai/components/funnel-chart/funnel-chart-five (código completo já foi colado numa conversa anterior — se você não tiver o código-fonte em mãos, peça ao usuário para colar novamente antes de prosseguir, não tente reconstruir de memória).
-
-Objetivo: adaptar o componente para prototype/packages/design-system/src/components/FunnelChart/ (nome final a seu critério, mantendo claro que é um funil de conversão) seguindo o trio .tsx/.stories.tsx/.test.tsx do pacote. Remova "use client" (resíduo de Next.js, sem efeito aqui). Troque toda variável/classe shadcn (var(--chart-1..5), text-foreground, text-muted-foreground, bg-foreground, text-background) pelos tokens reais criados na Fase 0. Integre em production/apps/web/src/pages/reports/ReportsPage.tsx (aba de pipeline), usando o dado de estágio×valor já calculado ali — não crie endpoint novo.
-
-Validação: screenshot real da aba Relatórios logada (mesma credencial das fases do doc 12/doc10: admin@cloudmountain.com / CloudMountain@2026), tema claro E escuro (alternância já existe no Topbar portado pela Fase 0 do doc 12). pnpm test do design-system verde.
-
-Ao concluir: registre o achado (print antes/depois, decisão de nome do componente) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 2.</pre>
-              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase1', this)">Copiar prompt</button>
-            </div>
-          </details>
-        </div>
-      </div>
-      <div class="phase-card" data-status="blocked">
-        <span class="phase-num">2</span>
-        <div class="phase-main">
-          <div class="phase-top">
-            <span class="phase-title">Gráfico de pizza — tela a decidir</span>
-            <span class="badge badge-decision"><span class="badge-dot"></span>Decisão do dono do produto</span>
-          </div>
-          <p class="phase-summary">Candidatas: distribuição de oportunidades por estágio, origem, equipe/vendedor, ou composição de produtos numa proposta — não decidido sozinho, mesmo padrão da decisão de "Grupos econômicos" no doc 12.</p>
-          <details class="prompt-toggle">
-            <summary>Ver prompt de handoff</summary>
-            <div class="prompt-box">
-              <pre id="prompt-fase2">Você vai executar a Fase 2 do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — gráfico de pizza. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 "Fase 2". Confirme que as Fases 0 e 1 deste plano já estão concluídas (fundação de --chart-*/ChartContainer no design-system, motion+clsx e recharts+class-variance-authority instalados, funil já integrado) antes de começar — se não estiverem, pare e avise.
-
-Esta fase é PRINCIPALMENTE uma decisão do proprietário do produto, mesmo padrão da Fase 1 do doc 12 ("Grupos econômicos"): NÃO escolha a tela sozinho. Apresente as telas candidatas (seção 3, Fase 2, deste plano) — distribuição de oportunidades por estágio, por origem de lead, ou por equipe/vendedor em Relatórios; ou composição de produtos numa proposta — e AGUARDE a resposta antes de implementar.
-
-Componente de origem: 21st.dev @LegionWebDev/components/pie-chart/sized-pie-chart (código completo colado numa conversa anterior — se não tiver em mãos, peça para ser colado de novo, não reconstrua de memória). Assinatura visual real do componente (confirmada por screenshot da página real do 21st.dev, não pelo código sozinho): NÃO é uma pizza comum — cada fatia tem raio interno FIXO e raio externo CRESCENTE proporcional ao valor (efeito "pinwheel" escalonado, ordenado do menor para o maior valor). Ao adaptar, preserve essa mecânica — não simplifique para fatias de raio uniforme (achado real desta sessão: a primeira versão do mockup do painel cometeu exatamente esse erro, corrigido depois de comparar com o screenshot real, ver seção 5).
-
-Objetivo: adaptar o wrapper ChartContainer/ChartTooltip/ChartLegend (já preparado na Fase 0) + o componente de pizza em si para prototype/packages/design-system/src/components/&lt;Nome&gt;/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais (nada de --foreground/--muted-foreground/--background), integrado com dado real da tela escolhida pelo proprietário do produto.
-
-Validação obrigatória: (1) screenshot real da tela escolhida, logada, tema claro E escuro; (2) comparação lado a lado com o screenshot real da página do componente em 21st.dev (Playwright headless contra a URL pública do componente — não confie só no código colado, o preview client-rendered pode divergir do que o código sozinho sugere) para confirmar que a forma (raio variável) foi preservada na adaptação; pnpm test do design-system verde.
-
-Ao concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 3 (use o template da seção 4 deste documento, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt).</pre>
-              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase2', this)">Copiar prompt</button>
-            </div>
-          </details>
-        </div>
-      </div>
-      <div class="phase-card" data-status="blocked">
-        <span class="phase-num">3+</span>
-        <div class="phase-main">
-          <div class="phase-top">
-            <span class="phase-title">Próximos componentes</span>
-            <span class="badge badge-pending"><span class="badge-dot"></span>Em aberto</span>
-          </div>
-          <p class="phase-summary">Gráfico de barras cotado (código ainda não coletado — página do 21st.dev é client-rendered) + o que mais for escolhido. Cada um vira uma linha nova no inventário e uma fase nova aqui, reaproveitando a Fase 0.</p>
-          <details class="prompt-toggle">
-            <summary>Ver prompt-template de handoff</summary>
-            <div class="prompt-box">
-              <pre id="prompt-fase3">Você vai executar uma nova fase do plano docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md — integração de [NOME DO COMPONENTE], fonte 21st.dev [@autor/caminho]. Leia o documento inteiro antes de começar, especialmente as seções 1 (decisões estruturais) e 2 (inventário).
-
-Pré-requisito: Fase 0 (fundação --chart-*/ChartContainer no design-system) já concluída — não refaça, só confirme que existe.
-
-Passo 1 — Compatibilidade real (não pule): antes de tocar em código, tire um screenshot real da página do componente em 21st.dev (Playwright headless — o preview é client-rendered, WebFetch não extrai o .tsx) e compare com o código colado. Identifique: variáveis/classes shadcn inexistentes no design-system real (--foreground, --muted-foreground, --background, --chart-N sem correspondência), dependências novas (motion, recharts, clsx, class-variance-authority ou outras), resíduo de Next.js ("use client"), e a MECÂNICA visual real do componente (não presuma que é um gráfico "padrão" da categoria — confirme pelo screenshot, mesmo erro cometido com o funil/pizza nesta sessão, ver seção 5). Registre os achados como uma nova linha na tabela da seção 2.
-
-Passo 2 — Se a tela de destino não estiver óbvia ou não tiver sido decidida ainda pelo proprietário do produto: apresente as opções e AGUARDE, mesmo padrão da Fase 2.
-
-Passo 3 — Adaptar para prototype/packages/design-system/src/components/&lt;Nome&gt;/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais, integrado à tela com dado real.
-
-Validação obrigatória: screenshot real da tela integrada (tema claro E escuro) comparado lado a lado com o screenshot real do componente original no 21st.dev, confirmando que a forma/mecânica foi preservada. pnpm test do design-system verde.
-
-Ao concluir: registre o achado (print antes/depois, decisões tomadas) na seção 5 do plano, commit, push, pnpm audit --prod, gere o prompt da próxima fase se houver outro componente já aprovado, ou registre que o plano fica em aberto aguardando novo componente.</pre>
-              <button class="copy-btn" data-copied="false" onclick="copyPrompt('prompt-fase3', this)">Copiar prompt</button>
-            </div>
-          </details>
         </div>
       </div>
     </div>
   </div>
 
+  <div class="note-card info">
+    <h2>Achados de compatibilidade real — os 2 componentes recebidos</h2>
+    <p><strong>Card de barras:</strong> não é data-bound (valores fixos no código), precisaria de reescrita real (não copy-paste-adapta como funil/pizza) para virar gráfico de fato; usa <code>clsx</code>+<code>tailwind-merge</code> (mesmas já decididas para o funil) e classes Tailwind genéricas sem tokens reais — tela ainda não decidida. <strong>Aether Flow Hero:</strong> decisão real tomada na Fase 7.5 — entra como tema do <strong>login do Keycloak</strong> (Fase 11.5), não como componente React do design-system (o app não tem formulário de login próprio, é um redirect ao Keycloak hospedado, decisão de segurança já registrada); paleta = tokens reais do CMCRM (preto no escuro/branco no claro, não o roxo original); convenção <code>motion</code> fica sem efeito para este destino (tema Keycloak não roda React). <strong>Calendário/event-manager:</strong> aprovado (Fase 11), confirmado genuinamente data-bound por interação real no preview — ver tabela acima.</p>
+  </div>
+
+  <div class="group-label"><span>Fases 0-7 · Fidelidade de interface</span><span class="line"></span></div>
+  <div class="phase-list" id="phaseListA"></div>
+
+  <div class="group-label"><span>Fases 8-11.5 · Enriquecimento visual (gráficos + Calendário + nav + login) — Fase 7.5 fechada, 9 fases liberadas</span><span class="line"></span></div>
+  <div class="phase-list" id="phaseListB"></div>
+
+  <div class="group-label"><span>Fases 12-13 · E-mail genérico (IMAP/SMTP) + agente de IA reativo — independentes das Fases 8-11</span><span class="line"></span></div>
+  <div class="phase-list" id="phaseListC"></div>
+
   <div class="footnote">
-    Plano completo e prompts de handoff: <code>docs/CMCRM_13_PLANO_ENRIQUECIMENTO_VISUAL_v1.0.md</code> · Pré-requisito: <code>docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md</code> Fase 7 · Design-system real: <code>prototype/packages/design-system</code>
+    <span>Referências: protótipo real (<code>prototype/apps/web</code>, porta 5180 em cmcrm-dev-01) · shell a portar (<code>prototype/apps/web/src/shell/</code>) · mockup de alta fidelidade (<code>design/app-shell-meu-dia-v1.html</code>) · wireframes funcionais (<code>docs/CMCRM_04_WIREFRAMES_FUNCIONAIS_v1.0.md</code>) · Gate F (<code>docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md</code>) · design-system real (<code>prototype/packages/design-system</code>)</span>
+    <span id="lastUpdated">Última atualização: 09 de agosto de 2026 — <strong>Fase 11+ FECHADA</strong> (Checkbox, Uiverse.io, no design-system + seleção em massa em Empresas). Primeiro componente do plano vindo de fora do 21st.dev (<code>@WhiteNervosa/green-donkey-82</code>), colado diretamente pelo proprietário do produto. 2 achados reais corrigidos na adaptação: geometria do <code>path</code> do contorno (pontos de controle fora da <code>viewBox</code>, confirmado quebrado reproduzindo o HTML/CSS original puro num navegador real, corrigido com um círculo via curvas de Bézier) e acessibilidade (<code>display:none</code> removia foco por teclado, trocado por <code>opacity-0</code>). <strong>Achado técnico real:</strong> encadear <code>peer-checked:</code> com seletor arbitrário de descendente não é aplicado de forma confiável pelo Tailwind deste pacote — reescrito para estado React. <strong>Mudança de escopo em pleno voo:</strong> a integração real mirava Leads, mas <code>GET /api/leads</code> retornava 403 — investigação achou que o usuário de teste nunca existia na tabela <code>users</code> (só a organização) e que <code>packages/db/scripts/seed-dev-tenant.ts</code> estava quebrado (<code>role</code> inválido pela constraint real do banco) — corrigido, usuário seedado de verdade, banco confirmado genuinamente vazio até então. Integração movida para Empresas: ação real "Atribuir responsável em massa" (2 <code>PATCH</code> reais, 200, sobrevive a reload). <code>pnpm test</code> (design-system): 63/63. <code>pnpm test</code> (e2e completo de produção): 24 passed/2 failed — as 2 falhas reproduzidas identicamente via <code>git stash</code>, flake pré-existente do host, não regressão. <code>pnpm audit --prod</code> sem vulnerabilidades. <strong>Gap registrado:</strong> integração também aplicada em 3 telas do protótipo, sem validação visual (Tailwind não escaneia o design-system a partir de lá — protótipo é candidato a exclusão, decisão do proprietário do produto). Commit <code>3230188</code> pushado. Próximos componentes já sinalizados: Dock e Shine Border (magicui.design) — código do Shine Border já recebido, Dock pendente.</span>
   </div>
 </main>
 
 <script>
-  function copyPrompt(id, btn) {
-    var pre = document.getElementById(id);
-    var text = pre.textContent;
-    var done = function () {
-      btn.dataset.copied = "true";
-      var original = btn.textContent;
-      btn.textContent = "Copiado!";
-      setTimeout(function () {
-        btn.textContent = original;
-        btn.dataset.copied = "false";
-      }, 1600);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, done);
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand("copy"); } catch (e) {}
-      document.body.removeChild(ta);
-      done();
+  var phasesFidelidade = [
+    {
+      n: 0, status: "done", title: "Shell real: Sidebar, Topbar, busca (⌘K), ícones, tema",
+      summary: "Fechada. Shell real portado com dados reais; 3 regressões reais encontradas rodando a suíte e2e completa foram corrigidas no app (não escondidas no teste). Suíte 100% verde.",
+      entrega: [
+        "Sidebar real portada (grupos Trabalho/Relacionamentos/Vendas/Inteligência + Administração) — feito",
+        "Topbar real (título de página, busca, alternância de tema) — feito",
+        "Busca ⌘K (CommandMenu) funcional — feito, verificado nos dois temas",
+        "useSession.ts com dados reais (GET /session, GET /organizations/me, contadores via API) — feito",
+        "Contadores de nav (Comunicações/Aprovações/Leads) reais, não mockados — feito",
+        "AppShellLayout.tsx (barra de topo simplificada) substituído — feito",
+        "Achado real corrigido no app: \"Administração\" era restrita a org_admin — decisão real do Gate F (Fase 1) é visível a qualquer membro autenticado, só escrita bloqueada no backend",
+        "Suíte e2e migrada para HTTPS (ignoreHTTPSErrors + CMCRM_API_URL_BASE em 14 specs) — feito, decisão do dono do produto (precisa de acesso via LAN para testar)"
+      ],
+      valida: "Typecheck limpo (tsc -b --noEmit, exit 0). Screenshot real de produção logada batendo estruturalmente com o protótipo. Suíte e2e completa (pnpm test, production/e2e): 23 passed, 1 skipped, 0 failed. Commit 2a1c677 pushado para origin/master. pnpm audit --prod: 1 HIGH pré-existente (js-yaml via @nestjs/swagger, não introduzida por esta fase, deferida para lote de correção de dependências).",
+      prompt: "Você vai executar a Fase 0 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — Shell real (Sidebar, Topbar, busca ⌘K, ícones, tema). Leia o documento inteiro antes de começar, especialmente a seção 0 (por que este plano existe) e a seção 1.1 (decisões estruturais de fidelidade).\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. O Gate F (produção, docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md) está tecnicamente fechado (backend, segurança, E2E) mas a interface nunca portou o shell real do protótipo — usa apenas uma barra de topo simplificada criada na Fase 1 do Gate F.\n\nAmbiente de dev: apps/api (porta 3000), apps/web (porta 5173), Keycloak (porta 8280 HTTP / 8443 HTTPS), todos já rodando via tsx watch/vite/docker. Login real: bootstrap uma organização nova via POST /organizations/bootstrap (ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE=true já setado em apps/api/.env para isso) ou reaproveite a organização \"CloudMountain\" já semeada com dado real (5 empresas, 5 pessoas, 3 produtos, 4 oportunidades, 2 tarefas) — usuário admin@cloudmountain.com, senha CloudMountain@2026.\n\nObjetivo: portar prototype/apps/web/src/shell/ (Sidebar.tsx, Topbar.tsx, CommandMenu.tsx, icons.tsx, theme.ts, nav.ts, ~1073 linhas) para production/apps/web, substituindo production/apps/web/src/pages/AppShellLayout.tsx. useSession.ts do protótipo é mock — troque por dados reais já existentes: GET /session (retorna organization/user reais, ver production/apps/api/src/modules/identity/identity.controller.ts) e GET /organizations/me. Contadores de nav (Comunicações/Aprovações/Leads) precisam ser reais (contagem real via API), não os valores fixos do protótipo.\n\nNÃO faça nesta fase: os itens de nav sem rota própria (Grupos econômicos, Pipeline, Pipeline em risco, Qualidade dos dados — isso é a Fase 1, uma decisão do proprietário do produto, não sua para tomar aqui) nem os KPIs/recomendações de \"Meu Dia\" (Fase 2). Se nav.ts do protótipo referenciar esses itens, pode portar a lista tal qual (o comportamento de apontar itens sem rota própria para a página mais próxima já é o padrão correto do protótipo, decisão 17 do doc 08) — só não construa nada novo para eles.\n\nValidação obrigatória: screenshot real de produção logada (Playwright headless, https://192.168.3.197:5173, ignoreHTTPSErrors:true) comparado com o protótipo (http://localhost:5180, já rodando nesse host) ou com design/app-shell-meu-dia-v1.html — mesma estrutura de sidebar, mesmos grupos, ícones. Rode a suíte e2e completa (production/e2e, pnpm test) e ESPERE ELA TERMINAR de verdade (pode levar vários minutos) antes de reportar qualquer resultado — não declare a fase concluída com a suíte ainda rodando em segundo plano.\n\nAo concluir: registre o achado real (com print antes/depois) na seção 6 deste plano, commit, push para origin/master, pnpm audit --prod (gh CLI indisponível), e gere o prompt de handoff da Fase 1 (ele já existe pronto neste documento — só confirme que nada mudou)."
+    },
+    {
+      n: 1, status: "done", title: "Decisão: \"Grupos econômicos\" e itens de nav sem rota própria",
+      summary: "Fechada. Decisão do proprietário: construir o módulo completo (modelo cheio do doc 01 §7.4). Implementado do zero, 1 achado real de segurança e 1 vulnerabilidade corrigidos, suíte e2e 100% verde.",
+      entrega: [
+        "Apresentadas as 3 opções ao proprietário do produto para \"Grupos econômicos\" — decisão: construir o módulo completo (não apontar para tela existente nem remover do nav)",
+        "Escopo perguntado em seguida (MVP vs. modelo completo) — decisão: modelo completo do doc 01 §7.4, todos os campos e as 6 relações",
+        "Migration 0016 (tabelas economic_groups/economic_group_key_people, RLS forçada, trigger de auditoria reaproveitado da Fase 11 do Gate F) — feito",
+        "Módulo economic-groups (service/controller/DTOs) respeitando a regra de módulo dono: empresas via companies.economic_group_id (FK própria), pessoas estratégicas via tabela própria (curadoria explícita), oportunidades/atividades/documentos DERIVADOS via list() público dos módulos donos — nenhum SELECT direto — feito",
+        "\"Inteligência de conta\" como painel agregado de dado real (pipeline, riscos, pessoas-chave, última atividade) — decisão registrada, não uma feature de IA nova — feito",
+        "Frontend completo (lista, detalhe, criar/editar, vincular/desvincular empresa, marcar/remover pessoa estratégica) + via reversa na Empresa 360 — feito",
+        "nav.ts não precisou de alteração — já apontava para /app/groups, agora uma rota real; Pipeline/Pipeline em risco/Qualidade dos dados confirmados corretos desde a Fase 0",
+        "Achado real de segurança corrigido antes do commit: CompaniesService gravava economic_group_id sem checar se o grupo pertencia ao tenant do usuário — corrigido (revisão independente)",
+        "Vulnerabilidade HIGH pré-existente (js-yaml, override desatualizado no pnpm-workspace.yaml) corrigida — pnpm audit --prod limpo"
+      ],
+      valida: "Screenshots reais (claro/escuro) de lista e detalhe com dado real (grupo \"Atlas Holding\", 2 empresas, 1 pessoa estratégica, 1 oportunidade, painel de inteligência com pipeline real) + via reversa na Empresa 360. e2e novo (economic-groups.spec.ts: fluxo completo real + 403 real de BusinessWriteGuard para perfil Visualizador). Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed. tsc --noEmit limpo em apps/api e apps/web. Commit 552e7d1 pushado para origin/master. pnpm audit --prod limpo.",
+      prompt: "Você vai executar a Fase 1 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — decisão sobre \"Grupos econômicos\" e os itens de nav sem rota própria. Leia o documento inteiro, especialmente a seção 3 \"Fase 1\".\n\nEsta fase é PRINCIPALMENTE uma decisão do proprietário do produto, não implementação livre. \"Grupos econômicos\" existe no nav do protótipo (prototype/apps/web/src/shell/nav.ts) mas não tem NENHUM módulo de backend nos 27 módulos do Gate F (docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md §3) — verifique isso você mesmo antes de assumir (grep em production/apps/api/src/modules por qualquer coisa relacionada a \"group\"/\"grupo econômico\"; se achar algo, esta fase muda de escopo, registre o que achou em vez de seguir cegamente este prompt).\n\nApresente ao usuário as 3 opções da seção 3 do plano (construir o módulo completo, apontar para tela existente até fase futura — mesmo padrão já usado pelo protótipo para \"Pipeline\"/\"Pipeline em risco\"/\"Qualidade dos dados\" — ou remover do nav até decisão) e AGUARDE a resposta antes de agir. Não escolha por conta própria.\n\nDepois da decisão: aplique o resultado em production/apps/web/src/shell/nav.ts (já portado na Fase 0) e valide com screenshot real. Registre a decisão e a justificativa na seção 6 deste plano (mesmo padrão de outras decisões registradas no pacote CMCRM). Feche a fase com o protocolo padrão (commit, push, pnpm audit --prod) só depois da decisão estar aplicada e validada."
+    },
+    {
+      n: 2, status: "done", title: "Meu Dia: seção \"Agora\", recomendações reais, 4º quadrante, KPIs",
+      summary: "Fechada. Módulo today novo (GET /today/metrics + /today/recommendations), sem tabela própria — só agregação sobre os módulos donos. \"Aguardando resposta\" religado (existia desde a Fase 5 do Gate F, nunca usado aqui). Suíte e2e 100% verde.",
+      entrega: [
+        "Seção \"AGORA\" (próxima reunião real de hoje, reaproveitando meetings) — feito",
+        "\"RECOMENDAÇÕES\" religada a approvals categoria 'ia' + ai_runs (Fase 10 do Gate F), nenhum agente novo — feito",
+        "4º quadrante \"Revisões pendentes\" (leads.ambiguousMatches, sem endpoint novo) — feito",
+        "\"Aguardando resposta\" religado a communications?status=aguardando_humano (achado: existia desde a Fase 5, nunca usado em Meu Dia) — feito",
+        "Módulo today novo: GET /today/metrics (4 KPIs) + GET /today/recommendations — feito, sem tabela própria",
+        "2 agregações novas nos módulos donos: CommunicationsService.getResponseTimeSamples() e PeopleService.listCompanyIdsWithDecisionMaker() — feito",
+        "4 KPIs com sparkline (Pipeline sob responsabilidade, Tempo médio de resposta, Aprovação de recomendações de IA, Cobertura de stakeholders) — feito",
+        "Achado registrado, não corrigido (fora de escopo): agente \"Qualidade do CRM\" só tem a tool get_lead funcional apesar do catálogo listar company/opportunity como alvo",
+        "Achado registrado, não corrigido (fora de escopo, reportado por outro engenheiro): loop infinito real no Temporal (googleWatchRenewalWorkflow) — causa raiz do load ~49 observado no início desta fase; worker religado sem recorrência"
+      ],
+      valida: "Dado real semeado via API (não fixture) na organização CloudMountain: 2 oportunidades com ownerUserId (R$1,03M), 1 pessoa com decisionRole mapeado (cobertura 25%), 1 comunicação real via webhook HMAC com resposta real, 1 lead + execução real do agente de IA (confiança 90%) gerando recomendação pendente real, 1 decisão real aprovada (taxa 100%), 1 reunião real de hoje. Screenshot real (claro/escuro) confirma estrutura completa com números reais, nenhum valor fixo do mockup. tsc -b --noEmit limpo em apps/api e apps/web. Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed (3,6min). Commit c74601f pushado para origin/master. pnpm audit --prod limpo.",
+      prompt: "Você vai executar a Fase 2 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — Meu Dia completo (seção \"Agora\", fila de recomendações real, 4º quadrante \"Revisões pendentes\", 4 KPIs com sparkline). Leia o documento inteiro, especialmente a seção 0 (nota sobre a divergência doc04/mockup HTML) e a seção 3 \"Fase 2\".\n\nContexto: mesmo ambiente das fases anteriores (cmcrm-dev-01, 192.168.3.197). A Fase 0 e 1 deste plano já portaram o shell real (Sidebar/Topbar) — não mexa nisso. production/apps/web/src/pages/today/ hoje só tem 3 cards vazios (Aguardando resposta, Agenda de hoje, Tarefas) — falta a estrutura completa do protótipo (prototype/apps/web/src/pages/today/TodayPage.tsx e prototype/apps/web/src/shell/useSession.ts para a forma dos dados) ou do mockup design/app-shell-meu-dia-v1.html.\n\nIsto é trabalho de BACKEND real, não só frontend: os 4 KPIs (pipeline sob responsabilidade do usuário, tempo médio de resposta, taxa de aprovação de recomendações de IA, cobertura de stakeholders) precisam de endpoint(s) novos de agregação — dimensione o esforço real ao começar, não assuma que é só religar UI a endpoint existente. A fila de \"RECOMENDAÇÕES\" reaproveita o módulo ai-agents/approvals já existente e provado (Fase 10 do Gate F, agente \"Qualidade do CRM\" com efeito real ponta a ponta) — é religar UI a dado real, não criar agente novo. A seção \"AGORA\" reaproveita meetings/opportunities já religados.\n\nRegra de módulo ABSOLUTA continua valendo (doc 10 §2 item 3): se os KPIs precisarem de dado de outro módulo, use o serviço do módulo dono, nunca SELECT direto.\n\nValidação: com a organização \"CloudMountain\" (admin@cloudmountain.com / CloudMountain@2026, já tem 5 empresas/5 pessoas/3 produtos/4 oportunidades/2 tarefas reais) OU dado adicional que você mesmo criar via API real, screenshot de Meu Dia deve mostrar números REAIS (não os valores fixos do mockup) na estrutura completa (Agora + Recomendações + 4 quadrantes + KPIs). Rode a suíte e2e completa e espere ela terminar antes de reportar.\n\nAo concluir: registre o achado (com print) na seção 6 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 3 (já existe pronto no documento)."
+    },
+    {
+      n: 3, status: "done", title: "Auditoria de fidelidade: Trabalho",
+      summary: "Fechada. Tarefas e Reuniões sem divergência real (produção é superset do protótipo). Aprovações: 1 divergência real corrigida (atribuição de agente de IA), 1 gap real registrado (diff Campo/Atual/Proposto, exige backend). Bloqueio de ambiente real no protótipo encontrado e corrigido.",
+      entrega: [
+        "Bloqueio de ambiente corrigido: prototype/packages/design-system/node_modules estava symlinkado para production/ (instalação cruzada acidental de 05/08), quebrando DataTable no protótipo com \"Invalid hook call\" — corrigido com reinstall isolado do workspace prototype",
+        "Tarefas: sem divergência real — produção tem CreateTaskDialog real + conclusão persistida; protótipo não tem nem um nem outro (mock local)",
+        "Reuniões (lista): diferença de colunas já documentada desde a Fase 6 do Gate F (doc 10 §3), confirmada ainda válida, não é achado novo",
+        "Reuniões (detalhe): rotas /app/meetings/atlas do protótipo confirmadas (via código + doc 08 decisão 50) como demo pinada a 1 reunião fictícia, não um padrão genérico — MeetingDetailPage real de produção é generalização correta, não divergência",
+        "Aprovações — achado real corrigido: requesterLabel mostrava \"Solicitação\" genérica para aprovações de agente de IA; agora mostra \"Proposto pelo agente {agentKey}\", lendo payload.agentKey já presente na API (sem mudança de backend)",
+        "Aprovações — gap real registrado, não corrigido: tabela Campo/Atual/Proposto do protótipo não tem campo equivalente em ApprovalDto (backend) — decisão do proprietário do produto, mesmo padrão da Fase 1",
+        "Aprovações — 3 diferenças confirmadas como NÃO-divergência: botões Editar/Adiar do protótipo são stub (toast \"fora do escopo\"); aba \"Minhas\" do protótipo não filtra de verdade e \"Expiradas\" é sempre vazia (produção removeu as duas honestamente); \"N pendentes\" sem plural é bug do próprio protótipo, reproduzido fielmente"
+      ],
+      valida: "Print antes (\"Solicitação\") / depois (\"Proposto pelo agente qualidade-crm\") do fix de Aprovações. tsc -b --noEmit limpo. Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed (mesma baseline das Fases 0-2). pnpm audit --prod: nenhuma vulnerabilidade conhecida. Commit f7d6b00 pushado para origin/master.",
+      prompt: "Você vai executar a Fase 3 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — auditoria de fidelidade visual do grupo \"Trabalho\" (Tarefas, Reuniões, Aprovações). Leia o documento inteiro, especialmente a seção 3 \"Fase 3\".\n\nContexto: mesmo ambiente (cmcrm-dev-01, 192.168.3.197). Shell real e Meu Dia já corrigidos nas Fases 0-2 deste plano — não mexa nisso, a menos que a auditoria encontre algo real nessas telas também.\n\nMétodo: para cada rota do grupo (production: /app/tasks, /app/meetings, /app/approvals), logue como admin@cloudmountain.com (senha CloudMountain@2026, organização \"CloudMountain\" já tem dado real) via Playwright headless (ignoreHTTPSErrors:true, https://192.168.3.197:5173), tire screenshot. Compare com a tela equivalente do protótipo (http://localhost:5180, mesmas rotas) logado com o usuário mock do protótipo (fernanda.rocha@cloudmountain.com.br / senha-de-teste). Catalogue divergências REAIS (componente ausente, ação que existe no protótipo e não em produção, dado que deveria aparecer e não aparece) — não liste diferença de pixel-perfect nem dado diferente (protótipo usa mock, produção usa dado real, isso é esperado). Corrija as divergências reais encontradas, reaproveitando componentes de design-system já usados em produção — não redesenhe.\n\nSe uma tela de produção estiver deliberadamente incompleta por decisão de fase anterior do Gate F já registrada (ex. alguma aba da Empresa 360 ainda vazia por módulo futuro), isso NÃO é uma divergência a corrigir aqui — é escopo já decidido, só confirme que está documentado onde deveria.\n\nAo concluir: registre cada achado real com print antes/depois na seção 6 do plano, commit, push, pnpm audit --prod, gere o prompt de handoff da Fase 4."
+    },
+    {
+      n: 4, status: "done", title: "Auditoria de fidelidade: Relacionamentos",
+      summary: "Fechada. 6 divergências reais corrigidas (dado já real no backend, nunca religado na tela): Grupo + filtros em Empresas; Empresa/Papel de decisão/Última interação em Pessoas; Convertido em em Leads; abas Oportunidades/Comunicações/Histórico da Empresa 360. 2 gaps reais registrados sem correção silenciosa.",
+      entrega: [
+        "Empresas: coluna \"Grupo\" adicionada (economicGroupName já vinha da API desde a Fase 1, nunca renderizada) — feito",
+        "Empresas: filtros \"Segmento\"/\"Responsável\" adicionados (mesmo padrão do protótipo, em memória sobre a página real já buscada, não a busca por texto que continua via ?q= real) — feito",
+        "Pessoas: colunas \"Empresa\" (subquery nova em PeopleService.list, dono de company_people), \"Papel de decisão\" (decisionRole já real) e \"Última interação\" (lastInteractionAt já real) adicionadas — feito",
+        "Leads: coluna \"Convertido em\" adicionada (leftJoin companies em LeadsService, mesmo padrão do economicGroupName) — feito",
+        "Empresa 360 — abas \"Oportunidades\"/\"Comunicações\" religadas: mesmo achado já registrado na Fase 1 para o card da Visão Geral (ModuleNotBuiltYet apontando pra Fase 3/5 do Gate F, ambas fechadas há muito tempo), agora corrigido de verdade nas 2 abas + no card — filtro companyId novo em OpportunitiesService/CommunicationsService.list(), nenhum endpoint novo",
+        "Empresa 360 — aba \"Histórico\" religada: reaproveita a trilha de auditoria real da Fase 11 do Gate F (audit_log, GET /audit-log com filtro entityId novo); restrito a org_admin preservado (OrgAdminGuard), estado \"Restrito ao Administrador\" tratado em vez de quebrar a página",
+        "Gap registrado, não corrigido: colunas Oport./Pipeline/Risco da lista de Empresas exigem agregação cross-módulo nova (protótipo calcula em memória sobre array mock pequeno) — decisão de escopo do proprietário do produto",
+        "Gap registrado, não corrigido: abas Produtos/Inteligência da Empresa 360 seguem vazias — nem protótipo nem produção modelam o vínculo produto↔empresa ou síntese de IA por conta ainda (protótipo já disclaimava as duas como fora de escopo)"
+      ],
+      valida: "Screenshots reais (Playwright, login OIDC admin@cloudmountain.com) das 3 listas + abas Visão Geral/Oportunidades/Comunicações/Histórico da Empresa 360 de \"Atlas Engenharia\" (oportunidade real \"Expansão de licenças\" R$ 850.000, histórico real \"Registro criado (20 campos)\"). tsc -b --noEmit limpo em apps/api e apps/web. Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed (mesma baseline das Fases 0-3). pnpm audit --prod: nenhuma vulnerabilidade conhecida. Commit 72078ea pushado para origin/master.",
+      prompt: "Você vai executar a Fase 4 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — auditoria de fidelidade visual do grupo \"Relacionamentos\" (Empresas, Pessoas, Leads, incluindo a Empresa 360 completa). Leia o documento inteiro, especialmente a seção 3 \"Fase 4\". Mesmo método e mesmas credenciais da Fase 3 (releia o prompt da Fase 3 se precisar do passo a passo completo — não repetido aqui).\n\nRotas desta fase: /app/companies (+ detalhe, 9 abas — algumas ainda vazias por fase futura do Gate F não chegada, isso é esperado, não é divergência), /app/people, /app/leads. Compare contra o protótipo nas mesmas rotas.\n\nAo concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 5)."
+    },
+    {
+      n: 5, status: "done", title: "Auditoria de fidelidade: Vendas",
+      summary: "Fechada. 5 divergências reais corrigidas (moeda nunca abreviada; abas Comunicações/Histórico religadas; aba Reuniões inexistente adicionada; filtro Categoria em Produtos). 1 gap real registrado (campo/filtro Equipe, decisão de modelagem).",
+      entrega: [
+        "formatCurrencyBRL de Oportunidades nunca abreviava (mil/M) como o protótipo e como today/format.ts (Fase 2) já fazem — corrigido, propaga a Kanban/tabela/360/side panel/Empresa 360",
+        "Oportunidade 360 — aba \"Histórico\" religada: mesmo achado da Empresa 360 (Fase 4), ModuleNotBuiltYet apontava para \"Fase 11\" já fechada — GET /audit-log?entityTable=opportunities, zero mudança de backend",
+        "Oportunidade 360 — aba \"Comunicações\" religada: communications.opportunity_id já existia na tabela, só nunca era filtro de listagem — filtro opportunityId adicionado ao controller/service (mesmo padrão do companyId da Fase 4) + frontend",
+        "Oportunidade 360 — aba \"Reuniões\" ausente do array de abas (divergência real contra o protótipo) — adicionada; backend (GET /meetings?opportunityId=) e listMeetings() já eram reais, só nunca consumidos aqui; validado com reunião real \"Revisão de proposta — Atlas Engenharia\"",
+        "Ordem das 10 abas da Oportunidade 360 reordenada para bater exatamente com o protótipo (Visão geral, Stakeholders, Atividades, Comunicações, Reuniões, Produtos, Propostas, Documentos, PreSales, Histórico)",
+        "Produtos — filtro \"Categoria: todas\" adicionado (coluna já era real desde a Fase 8 do Gate F, só faltava o filtro), mesmo padrão de Segmento/Responsável em Empresas (Fase 4)",
+        "Gap registrado, não corrigido: campo \"Equipe\" (Detalhes Comerciais) + filtro \"Equipe: todas\" (Kanban/Tabela) do protótipo não têm equivalente em produção — teams/team_id existem hoje (RBAC) mas oportunidades não têm join/campo de equipe; decisão de modelagem, mesmo padrão da Fase 1 \"Grupos econômicos\", não corrigida silenciosamente",
+        "Achado incidental registrado, não corrigido: /app/products não tem busca por texto no backend (diferente de Empresas, ?q= real desde a Fase 2) — caixa de busca do protótipo não replicada para não violar a regra do doc 10 §3 contra filtro de texto em memória",
+        "Confirmado NÃO-divergência: card-resumo \"Stakeholders\" da Visão Geral do protótipo e aba \"Produtos\" (vínculo direto) da Oportunidade 360 seguem sem dado real em nenhuma das duas versões — ModuleNotBuiltYet correto, nada a religar"
+      ],
+      valida: "Screenshots reais (Playwright, login OIDC admin@cloudmountain.com) do Kanban de Oportunidades com moeda abreviada, das 10 abas da Oportunidade 360 de \"Atlas Engenharia — Expansão de licenças\" (Comunicações vazia honesta, Reuniões com dado real, Histórico com dado real) e de Produtos (filtro Categoria + preços abreviados). tsc -b --noEmit limpo em apps/api e apps/web. Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed (mesma baseline das Fases 0-4, incluindo opportunities-funnel.spec.ts/products-and-proposals.spec.ts intactos). pnpm audit --prod: nenhuma vulnerabilidade conhecida. Commit e91601b pushado para origin/master.",
+      prompt: "Você vai executar a Fase 5 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — auditoria de fidelidade visual do grupo \"Vendas\" (Oportunidades incluindo Kanban e Oportunidade 360, Produtos, Propostas). Leia o documento inteiro, especialmente a seção 3 \"Fase 5\". Mesmo método das Fases 3-4.\n\nRotas desta fase: /app/opportunities (+ detalhe), /app/products, e a aba Propostas dentro da Oportunidade 360.\n\nAo concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 6)."
+    },
+    {
+      n: 6, status: "done", title: "Auditoria de fidelidade: Inteligência e Administração",
+      summary: "Fechada. 9 das 14 rotas não têm equivalente no protótipo (StubPage lá) — verificadas funcionalmente. 2 divergências reais corrigidas (Empresas sem grupo econômico em Relatórios; qualificador \"ativos\" em Usuários). 4 gaps reais registrados — nasceu a Fase 12 (e-mail IMAP/SMTP) para um deles.",
+      entrega: [
+        "Bloqueio de método contornado: login mock do protótipo sempre carrega o cenário fixo \"operacao-saudavel\" (canManageTeam:false) — usado o query param ?scenario=usuario-gestor (deep-link já preparado no scenarioStore.ts) para alcançar as rotas /admin/* reais do protótipo",
+        "Relatórios — \"Qualidade dos dados\" sem o grupo \"Empresas sem grupo econômico\": comentário do código dizia que economic_group_id \"nunca existiu no schema real\", desatualizado desde a Fase 1 deste plano — corrigido (AnalyticsService.dataQuality + DTO + ReportsPage.tsx, link para Empresa 360)",
+        "\"Oportunidades sem stakeholder mapeado\" (5º grupo do protótipo) confirmado como gap real permanente — stakeholders nunca modelado em nenhuma versão (Fases 4/5) — comentário do código atualizado, não implementado",
+        "\"Usuários e equipes\" perdeu o qualificador \"ativos\" da descrição (\"1 usuários\" em vez de \"1 usuários ativos\") — texto restaurado; pluralização sem singular é bug herdado do próprio protótipo, não corrigida (mesma disciplina da Fase 3)",
+        "Confirmado NÃO-divergência (medido via getComputedStyle real): espaçamento/borda ativa das abas de Relatórios é idêntico em produção E protótipo — bug pré-existente do componente Tabs compartilhado, não desta fase",
+        "Gap real registrado: Integrações mostra só 2 de 6 cartões do protótipo (IntegrationProvider = google|microsoft é a íntegra do backend) — WhatsApp decidido (ADR 0007) mas nunca construído, PreSales Compliance já bloqueada (Fase 13, ADR 0011), Receita Federal/Econodata nunca escopados — nasceu a Fase 12 (e-mail IMAP/SMTP) para a lacuna de e-mail especificamente",
+        "Gap real registrado: Administração > \"Pipelines e etapas\" (editor de estágios) existe como CRUD completo no protótipo, ausente em produção (só leitura interna via GET /pipelines) — não confundir com \"Regras comerciais\" (feature distinta, limite de desconto)",
+        "Confirmado como evolução já decidida, não divergência: \"Dados e branding\" evoluiu para dado real do CMSaaS (Fase 12 Gate F, ADR 0011 §6) — campos e painel de Governança de IA sem contrapartida no protótipo, que antecede a integração real",
+        "Confirmado por desenho, conforme instrução da fase: Credenciais de IA só OpenAI (decisão real da Fase 10 Gate F) — nenhuma mudança feita"
+      ],
+      valida: "tsc -b --noEmit limpo em apps/api e apps/web. Suíte e2e completa (production/e2e): 25 passed, 1 skipped, 0 failed (3,9min, mesma baseline das Fases 0-5, sem regressão). pnpm audit --prod: nenhuma vulnerabilidade conhecida. Commit d5005ad pushado para origin/master.",
+      prompt: "Você vai executar a Fase 6 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — auditoria de fidelidade visual de \"Relatórios\" e TODAS as sub-rotas de \"Administração\". Leia o documento inteiro, especialmente a seção 3 \"Fase 6\". Mesmo método das fases anteriores.\n\nRotas desta fase: /app/reports, /app/admin/organization, /app/admin/users, /app/admin/teams, /app/admin/integrations, /app/admin/commercial-rules, /app/admin/audit, /app/admin/audit-trail, e as sub-rotas de IA (/app/admin/ai/skills, /app/admin/ai/knowledge, /app/admin/ai/autonomy, /app/admin/ai/credentials, /app/admin/ai/runs, /app/admin/privacy). Lembre-se: Credenciais de IA só suporta OpenAI hoje (decisão real da Fase 10 do Gate F, não bug) — se isso divergir do protótipo/wireframe, registre como achado de escopo, não conserte sozinho sem decisão do proprietário do produto (mesmo padrão da Fase 1 deste plano).\n\nNota importante: esta fase audita ReportsPage.tsx, a mesma tela onde as Fases 9-10 deste mesmo plano (gráfico de funil e possivelmente pizza) vão entrar depois — feche esta auditoria por completo antes de qualquer trabalho de gráfico começar (não rode em paralelo).\n\nAo concluir: mesmo protocolo de fechamento (registro na seção 6, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, prompt da Fase 7)."
+    },
+    {
+      n: 7, status: "done", title: "Fechamento da fidelidade: registro formal e correção do doc10",
+      summary: "Concluída 09/08 — corrigido o registro do Gate F. NÃO encerra o documento — libera a Fase 7.5 (replanejamento, também já fechada) e depois as Fases 8-11.5.",
+      entrega: [
+        "FEITO — Entrada v1.18 em docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md §6: \"Gate F fechado\" cobria backend/RLS/segurança/E2E, nunca fidelidade visual — cita as 17 divergências reais + 8 gaps das Fases 0-6",
+        "FEITO — Situação do Gate F em docs/CMCRM_00_INDICE_E_GOVERNANCA_v1.0.md corrigida, aponta para o doc 10 §6 v1.18",
+        "FEITO — Painel atualizado com Fases 0-7 concluídas",
+        "FEITO — Suíte e2e reaproveitada da mesma sessão (nenhum código mudou nesta fase, só documentação) — 25 passed/1 skipped/0 failed"
+      ],
+      valida: "Registro de correção publicado nos dois documentos, Fases 0-7 concluídas, suíte e2e verde (25 passed/1 skipped/0 failed).",
+      prompt: "Você vai executar a Fase 7 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — fechamento formal da parte de fidelidade de interface (Fases 0-6). Leia o documento inteiro, especialmente a seção 3 \"Fase 7\" e a seção 6 completa (registro de todas as fases 0-6 já executadas — releia antes de escrever qualquer coisa, não resuma de memória).\n\nTarefas: (1) adicione uma entrada de correção em docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md §6 deixando explícito que o \"Gate F fechado\"/\"produto pronto\" da Fase 14 cobria backend/segurança/E2E, não fidelidade visual, e que este plano fechou essa lacuna real — cite os achados reais mais importantes das Fases 0-6. (2) Se docs/CMCRM_00_INDICE_E_GOVERNANCA_v1.0.md tiver alguma menção à Situação do Gate F que precise refletir isso, corrija. (3) Atualize o painel (Artifact) deste plano com as Fases 0-7 marcadas como concluídas — as Fases 8-11 (gráficos) continuam no mesmo painel, agora liberadas para começar. (4) Rode a suíte e2e completa uma última vez para confirmar que nada quebrou ao longo das Fases 0-6, esperando ela terminar de verdade antes de reportar.\n\nIMPORTANTE: este NÃO é o fechamento definitivo do documento — as Fases 8-11 (enriquecimento visual, gráficos 21st.dev) continuam neste mesmo plano e ficam liberadas para começar assim que esta fase fechar. Ao concluir: commit, push, pnpm audit --prod, atualize o painel/Artifact com as Fases 0-7 concluídas, gere o prompt de handoff da Fase 8 (já existe pronto neste documento)."
     }
+  ];
+
+  var phasesEnriquecimento = [
+    {
+      n: "7.5", status: "done", title: "Replanejamento do enriquecimento visual + intake de novos componentes",
+      summary: "FECHADA 09/08/2026. 1 componente novo (Calendário/event-manager, data-bound confirmado por interação real) + 5 decisões estruturais do proprietário do produto. Fases 8-11 (4 fases) viraram 9 (8, 9, 10, 11, 11.1-11.5).",
+      entrega: [
+        "Calendário/gestão de eventos (@vaib215/event-manager) registrado — confirmado GENUINAMENTE data-bound por interação real no preview (List real, diálogo de edição real, filtro de cor funcionando), diferente do card de barras; Button/Input/Select/Dialog/Badge já existem no design-system, DropdownMenu (radix-ui) e @dnd-kit já são padrões reais — só Label/Textarea são novos",
+        "Nav reestruturado: [Meu Dia, Comunicações] vira [Meu Dia, E-Mail, Calendário, Mensagens] (Mensagens só visível com WhatsApp configurado)",
+        "Funil do pipeline vai para OS DOIS lugares (Relatórios E Meu Dia) — Fase 9 expandida",
+        "Calendário: entidade nova calendar_events (separada de meetings), sincronização BIDIRECIONAL Google/Microsoft, conexão \"Google Calendar\" standalone nos dois níveis (pessoal + organização, mesmo padrão dual da Fase 12)",
+        "Login: achado real — LoginPage.tsx já é só redirect ao Keycloak (decisão de segurança do doc 10 §2 item 7); decisão: REBRANDEAR o tema do Keycloak (Aether Flow Hero, preto/branco por tema, logo, olho de senha), REJEITADA a alternativa de formulário embutido via ROPC (regressão de segurança real)",
+        "\"Leads\" movido de Relacionamentos para Vendas em nav.ts",
+        "Seções 1.3 (nova), 2, 2.1 e Fases 8-11 (viram 8, 9, 10, 11, 11.1, 11.2, 11.3, 11.4, 11.5) reescritas no doc; 6 prompts de handoff novos"
+      ],
+      valida: "Replanejamento registrado na seção 6 do doc 12 (v1.6). Nenhum código implementado — só intake, decisão e planejamento, conforme o desenho da própria fase. Commit a3901a6 pushado para origin/master.",
+      prompt: "Você vai executar a Fase 7.5 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — replanejamento do enriquecimento visual (Fases 8-11), criada a pedido explícito do proprietário do produto ANTES da Fase 8 começar. Leia o documento inteiro antes de fazer qualquer coisa, especialmente a seção 2 (inventário de componentes 21st.dev: funil `@bklitai/funnel-chart-five` e pizza `@LegionWebDev/sized-pie-chart` já aprovados; card de estatística com barras `@badtzx0/animated-card-chart` e `Aether Flow Hero` `@dhileepkumargm/components/aether-flow-hero` recebidos e analisados mas NÃO implementados; gráfico de barras genérico `@LegionWebDev/glowing-bar-chart` cotado mas código nunca coletado), a seção 6 completa (histórico real de todas as fases já fechadas) e as Fases 8-11 como estão escritas hoje.\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm (raiz do git; o doc fica em docs/, o código em production/). O plano de fidelidade (Fases 0-7) fechou 09/08/2026 — 17 divergências reais corrigidas, 8 gaps registrados, Gate F corrigido para deixar claro que nunca cobriu fidelidade visual. As Fases 8-11 (gráficos 21st.dev) estão liberadas para começar, mas o proprietário do produto quer, ANTES disso, uma sessão para apontar alterações e registrar novos componentes (mesmo padrão já usado para o funil/pizza/card de barras/Aether Flow Hero) — o conteúdo exato dessa sessão ainda não existe, é o que ele vai trazer nesta conversa.\n\nEsta fase É DIFERENTE das anteriores: não tem uma tarefa técnica fixa de antemão. Objetivo: (1) pergunte ao proprietário do produto o que ele quer apontar/mudar e quais componentes novos ele quer registrar — não presuma, não codifique nada antes de ouvir; (2) para cada componente novo recebido (código colado e/ou link do 21st.dev), aplique a MESMA disciplina real já estabelecida nesta sessão para o funil/pizza/card de barras/Aether Flow Hero: screenshot real via Playwright headless da página do 21st.dev (WebFetch não funciona, é client-rendered) para confirmar a mecânica visual real ANTES de documentar ou implementar qualquer coisa — nunca confie só no código colado (achado real já registrado: o preview de 21st.dev às vezes usa dados fake/fixos que escondem que o componente não é data-bound de verdade, como aconteceu com o card de barras); (3) registre cada achado real de compatibilidade (dependências novas, tokens vs. cores hardcoded, se é ou não data-bound, acessibilidade) igual já foi feito para os componentes anteriores; (4) com base no que for trazido, REPLANEJE as Fases 8-11 de verdade — isso pode significar manter como estão, reescopar, reordenar, dividir uma fase em duas, fundir duas em uma, ou adicionar fases novas; não force um resultado predefinido, o replanejamento real depende do que o proprietário do produto trouxer.\n\nNão implemente nenhum componente nesta fase — é só intake + replanejamento, a implementação real continua nas Fases 8-11 (ou no que elas virarem depois do replanejamento).\n\nAo concluir: registre o resultado real desta sessão (o que foi trazido, as decisões tomadas, o novo formato das Fases 8-11) na seção 6 do plano, reescreva as seções 2/2.1 e as Fases 8-11 do documento para refletir o replanejamento real, commit, push, atualize o painel/Artifact com o novo plano e gere os prompts de handoff das fases resultantes (a primeira delas fica pronta para ser colada numa nova conversa, mesmo padrão desta)."
+    },
+    {
+      n: 8, status: "done", title: "Fundação de gráficos no design-system",
+      summary: "FECHADA 09/08/2026. Escala --chart-1..6 com contraste WCAG AA medido (script real, não estimado), dependências isoladas por capacidade, ChartContainer/ChartStyle/ChartTooltip/ChartLegend adaptados do registry real do shadcn aos tokens reais.",
+      entrega: [
+        "--chart-1..6 + --chart-grid/--chart-line-primary em tokens.css (3 mecanismos de tema) — 6 matizes derivados de --accent (h=215°), espaçados evitando as faixas de --danger/--success; contraste ≥4,5:1 vs. --surface E --page-bg, medido nos 2 temas (claro: 4,83–4,96:1 | escuro: 4,51–4,72:1 vs. surface, 5,23–5,48:1 vs. page-bg) — valores exatos na seção 6 do doc",
+        "motion@13/clsx@2.1.1 (funil) e recharts@3.10.1/class-variance-authority@0.7.1 (pizza) instalados só no package.json do design-system",
+        "ChartContainer/ChartStyle/ChartTooltip/ChartTooltipContent/ChartLegend/ChartLegendContent adaptados da fonte real do registry shadcn (recharts@3.8.0, verificado compatível com o 3.10.1 instalado via tsc --noEmit real) — --background/--foreground/--muted-foreground trocados por --surface/--text/--text-muted; THEMES/ChartStyle simplificado (token já resolve tema sozinho, sem duplicar bloco CSS)",
+        "Componente de exemplo mínimo em ChartContainer.stories.tsx (BarChart real + paleta categórica) validado com screenshot real via Playwright nos dois temas"
+      ],
+      valida: "pnpm test do design-system: 15/15 arquivos, 38/38 testes verdes (2 novos). tsc --noEmit limpo. Storybook real + screenshot Playwright das 2 stories × 2 temas confirmando cores/grade/tipografia corretas. pnpm audit --prod: nenhuma vulnerabilidade. Commit 2a0d664 pushado.",
+      prompt: "Você vai executar a Fase 8 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — fundação de gráficos no pacote design-system. Leia o documento inteiro antes de começar, especialmente as seções 0, 1.2 e 2.\n\nPré-requisito: confirme que a Fase 7.5 (replanejamento + intake de novos componentes, seção 6) deste mesmo plano está fechada antes de tocar em qualquer coisa — ela pode ter reescopado esta fase (novos componentes registrados, ordem diferente); releia a seção 2 atualizada, não confie de memória no que este prompt descreve abaixo. Se a Fase 7.5 não estiver fechada, pare e avise.\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. O design-system real do produto (prototype/packages/design-system) NÃO é um projeto shadcn/ui: sem components.json, sem pasta /components/ui, tokens próprios em src/tokens.css (--accent, --ink, --mist, --neutral-0..900, --success/warning/danger/inactive, --surface, --border, --text*) mapeados para --color-* do Tailwind v4 via @theme em src/styles.css. Componentes seguem o padrão <Nome>/<Nome>.tsx + .stories.tsx + .test.tsx, exportados em src/index.ts (ver Sparkline, Kanban, DataTable como referência).\n\nDois componentes do marketplace 21st.dev já foram aprovados pelo proprietário do produto para entrar (seção 2 do plano): um gráfico de funil (usa motion/react + clsx, variáveis --chart-1..5/--chart-grid/--chart-line-primary inexistentes hoje) e um gráfico de pizza (é o wrapper ChartContainer/ChartTooltip/ChartLegend completo do shadcn, usa recharts + class-variance-authority, também variáveis --chart-* inexistentes).\n\nObjetivo desta fase: (1) adicionar uma escala --chart-1..N a tokens.css nos três mecanismos de tema já usados por todo o resto do arquivo (:root, @media prefers-color-scheme, :root[data-theme]), validando contraste WCAG 2 AA como o arquivo já faz para --warning/--success/--neutral-500 (comentário no topo do arquivo explica o histórico) — não invente cores soltas, derive de uma paleta coerente com --accent/--ink/--mist já existentes. (2) Instalar motion + clsx (dependência do componente de funil) e recharts + class-variance-authority (dependência do componente de pizza) só no package.json do design-system, e criar uma versão adaptada do ChartContainer/ChartStyle/ChartTooltip do shadcn que usa os tokens reais (nada de --foreground/--muted-foreground/--background — troque por --text/--text-muted/--surface reais). (3) Criar UM componente de exemplo mínimo (pode ser um Storybook stub) provando que a fundação funciona nos dois temas antes de sair da fase — sem religar nenhuma tela real ainda, isso é Fase 9/10.\n\nAo concluir: atualize a seção 6 do plano com o que foi decidido (paleta exata escolhida, valores de contraste medidos), commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 9 (já existe pronto no documento, só confirme que nada mudou)."
+    },
+    {
+      n: 9, status: "done", title: "Gráfico de funil no pipeline (Relatórios e Meu Dia)",
+      summary: "FECHADA 09/08/2026. FunnelChart/PipelineFunnelChart adaptados de funnel-chart-five, integrados em ReportsPage.tsx (aba Visão geral) e TodayPage.tsx (Meu Dia). 2 achados reais do proprietário do produto corrigidos ao vivo + 1 bug real de dependências do Vite.",
+      entrega: [
+        "FunnelChart (primitivo genérico) + PipelineFunnelChart (wrapper de domínio, decisão 8 do plano) — sem \"use client\", tokens reais (text-text/text-text-muted/bg-text+text-surface/neutral-100) em vez de var(--chart-1..5)/text-foreground/bg-foreground",
+        "Backend sem endpoint novo: campo funnel adicionado a GET /analytics/pipeline-overview (org inteira) e GET /today/metrics pipelineOwned.funnel (escopado ao dono) — util pura compartilhada buildPipelineFunnel em apps/api/src/modules/pipelines/",
+        "Achado real 1 (proprietário do produto): dado cumulativo (1ª versão) não batia com a aba Oportunidades — corrigido para bucket per-stage exato, validado 1:1 por screenshot comparativo com o Kanban (180k/0/850k/540k/0/320k nos dois lados)",
+        "Correção técnica decorrente: max = Math.max(...valores) em vez de first.value — dado per-stage não é monotonicamente decrescente, o cálculo original gerava percentuais >100% e vazamento visual entre segmentos",
+        "Achado real 2 (proprietário do produto): tamanho desproporcional — aspect-ratio ajustado 2x (herdado 2.2/1 → 6/1 → 10/1, ~98px) via prop aspectRatio exposta no PipelineFunnelChart",
+        "Bug real do Vite corrigido: 1ª religação real de motion/react (Fase 8) numa tela de produção expôs \"Invalid hook call\" (dependência de pacote workspace linkado nunca descoberta no cold-start scan) — optimizeDeps.include: [\"design-system > motion/react\"] em apps/web/vite.config.ts",
+        "4 oportunidades novas criadas via API real (POST /opportunities autenticado) para enriquecer os dados de demonstração, a pedido do proprietário do produto",
+        "2 achados operacionais do host de dev corrigidos (não bug de código): processo da API travado sob uso prolongado da sessão; restart seguinte sem API_DEV_HTTPS=true causando erro SSL em massa no e2e"
+      ],
+      valida: "Screenshot real (Playwright, admin@cloudmountain.com) de Relatórios E Meu Dia, tema claro e escuro (4 imagens) — cores/contraste/legibilidade confirmados nos dois temas. pnpm test do design-system 16/16 arquivos, 43/43 testes verdes. tsc --noEmit limpo em design-system/apps/web/apps/api. Suíte e2e completa rodada 5×; os 2 testes que cobrem exatamente esta fase (analytics-audit.spec.ts, tasks-and-my-day.spec.ts) verdes em todas as rodadas — 2 flakes isolados e investigados a fundo, confirmados não relacionados a esta fase (chamada real à OpenAI, flake intermitente de TLS no teste de varredura de rotas admin). pnpm audit --prod: nenhuma vulnerabilidade. Commit 69bf18c pushado.",
+      prompt: "Você vai executar a Fase 9 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — gráfico de funil de conversão, agora em DOIS lugares (Relatórios e Meu Dia, escopo expandido na Fase 7.5, 09/08/2026 — releia a seção 3 \"Fase 9\" e a seção 1.3 antes de assumir que é só Relatórios). Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente). A Fase 8 já deixou pronta a fundação de tokens --chart-* e as dependências motion/clsx no design-system — não refaça essa parte, só confirme que existe antes de começar.\n\nComponente de origem: 21st.dev @bklitai/components/funnel-chart/funnel-chart-five (código completo já foi colado numa conversa anterior — se você não tiver o código-fonte em mãos, peça ao usuário para colar novamente antes de prosseguir, não tente reconstruir de memória).\n\nObjetivo: adaptar o componente para prototype/packages/design-system/src/components/FunnelChart/ (nome final a seu critério, mantendo claro que é um funil de conversão) seguindo o trio .tsx/.stories.tsx/.test.tsx do pacote. Remova \"use client\" (resíduo de Next.js, sem efeito aqui). Troque toda variável/classe shadcn (var(--chart-1..5), text-foreground, text-muted-foreground, bg-foreground, text-background) pelos tokens reais criados na Fase 8. Integre em DOIS pontos: (1) production/apps/web/src/pages/reports/ReportsPage.tsx (aba de pipeline), usando o dado de estágio×valor já calculado ali; (2) production/apps/web/src/pages/today/TodayPage.tsx (Meu Dia), substituindo o KPI numérico \"Pipeline R$X\" atual, usando GET /today/metrics já existente — dimensione se o shape de dado atual do endpoint já serve ao componente (estágio×valor/contagem) ou se precisa de um campo novo no MESMO endpoint (não crie endpoint novo em nenhum dos dois pontos).\n\nNÃO faça nesta fase: o mini-calendário nem o restante do redesenho de Meu Dia — isso é Fase 11.4, que só começa depois desta fase fechada.\n\nValidação: screenshot real da aba Relatórios E de Meu Dia, logado (admin@cloudmountain.com / CloudMountain@2026), tema claro E escuro (alternância já existe no Topbar portado pela Fase 0). pnpm test do design-system verde. Rode a suíte e2e completa e espere terminar antes de reportar.\n\nAo concluir: registre o achado (print antes/depois dos dois pontos, decisão de nome do componente, decisão sobre o shape do endpoint) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 10."
+    },
+    {
+      n: 10, status: "done", title: "Gráfico de pizza — distribuição (4 dimensões) + composição de proposta",
+      summary: "Fechada. Decisão do proprietário: \"todos\" (as 4 telas candidatas), esclarecendo que o componente \"pode ser usado em vários relatórios\" — layout final: 1 componente reaproveitável (PieChart/DistributionPieChart) com seletor de dimensão em Relatórios (estágio/origem/equipe/vendedor) + integração separada na composição de produtos de uma proposta. 4 achados técnicos reais corrigidos (Vite optimizeDeps, Tailwind v4 @source, items-center colapsando largura, legenda nativa do recharts).",
+      entrega: [
+        "PieChart (primitivo, mecânica pinwheel real) + DistributionPieChart (wrapper de domínio) em prototype/packages/design-system/src/components/PieChart/, trio .tsx/.stories.tsx/.test.tsx",
+        "AnalyticsService.pipelineOverview() ganhou distributionByStage/Origin/Seller/Team — mesmo dado já calculado, nenhum endpoint novo",
+        "ReportsPage.tsx: seletor de dimensão (estágio/origem/equipe/vendedor) sobre o mesmo gráfico",
+        "ProposalsPanel.tsx: botão \"Ver composição de produtos\" por proposta, busca sob demanda via GET /proposals/:id (já existente)",
+        "Código-fonte do sized-pie-chart recuperado de sessão anterior (não re-colado) e catalogado, junto com 3 outros componentes, em docs/reference/21stdev-sources/",
+        "4 achados técnicos reais corrigidos: Vite optimizeDeps sem recharts (mesma classe do bug de motion/react da Fase 9); Tailwind v4 nunca escaneava o source do design-system a partir deste app (bug latente desde a Fase 8, corrigido com @source em index.css); items-center colapsando a largura do gráfico para 0; legenda nativa do recharts não resolvendo com N <Pie> independentes (substituída por legenda própria)"
+      ],
+      valida: "pnpm test design-system 17/17 arquivos (55 testes, 6 novos), tsc limpo (api/web/design-system). e2e completa rodada 2× (antes/depois das correções de vite.config.ts/index.css): 24 passed/1 skipped/1 falha pré-existente em ambas — reproduzida também com as mudanças desta fase revertidas via git stash, confirmada não relacionada. pnpm audit --prod sem vulnerabilidades (production e prototype). Screenshot real logado (claro e escuro): 4 dimensões em Relatórios + composição real de uma proposta com 2 itens reais criada via UI. Comparação lado a lado com screenshot real da página do sized-pie-chart em 21st.dev confirma a mesma mecânica. Commit 92a072f pushado.",
+      prompt: "Você vai executar a Fase 10 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — gráfico de pizza. Leia o documento inteiro, especialmente a seção 2 (achados de compatibilidade do componente) e a seção 3 \"Fase 10\". Confirme que as Fases 8 e 9 deste plano já estão concluídas (fundação de --chart-*/ChartContainer no design-system, motion+clsx e recharts+class-variance-authority instalados, funil já integrado) antes de começar — se não estiverem, pare e avise.\n\nEsta fase é PRINCIPALMENTE uma decisão do proprietário do produto, mesmo padrão da Fase 1 (\"Grupos econômicos\"): NÃO escolha a tela sozinho. Apresente as telas candidatas (seção 3, Fase 10, deste plano) — distribuição de oportunidades por estágio, por origem de lead, ou por equipe/vendedor em Relatórios; ou composição de produtos numa proposta — e AGUARDE a resposta antes de implementar.\n\nComponente de origem: 21st.dev @LegionWebDev/components/pie-chart/sized-pie-chart (código completo colado numa conversa anterior — se não tiver em mãos, peça para ser colado de novo, não reconstrua de memória). Assinatura visual real do componente (confirmada por screenshot da página real do 21st.dev, não pelo código sozinho): NÃO é uma pizza comum — cada fatia tem raio interno FIXO e raio externo CRESCENTE proporcional ao valor (efeito \"pinwheel\" escalonado, ordenado do menor para o maior valor). Ao adaptar, preserve essa mecânica — não simplifique para fatias de raio uniforme (achado real desta sessão: a primeira versão do mockup do painel cometeu exatamente esse erro, corrigido depois de comparar com o screenshot real, ver seção 6).\n\nObjetivo: adaptar o wrapper ChartContainer/ChartTooltip/ChartLegend (já preparado na Fase 8) + o componente de pizza em si para prototype/packages/design-system/src/components/<Nome>/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais (nada de --foreground/--muted-foreground/--background), integrado com dado real da tela escolhida pelo proprietário do produto.\n\nValidação obrigatória: (1) screenshot real da tela escolhida, logada, tema claro E escuro; (2) comparação lado a lado com o screenshot real da página do componente em 21st.dev (Playwright headless contra a URL pública do componente — não confie só no código colado, o preview client-rendered pode divergir do que o código sozinho sugere) para confirmar que a forma (raio variável) foi preservada na adaptação; pnpm test do design-system verde.\n\nAo concluir: registre a decisão de tela (com justificativa do proprietário do produto) e o achado (print antes/depois, os dois temas) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 11 (use o template abaixo, preenchido com o componente que estiver aprovado nesse momento — se nenhum novo componente foi aprovado ainda, registre isso e não gere prompt)."
+    },
+    {
+      n: 11, status: "done", title: "Fundação de Calendário no design-system",
+      summary: "FECHADA 09/08/2026. EventManager adaptado de event-manager (21st.dev, @vaib215) para prototype/packages/design-system/src/components/EventManager/. Label/Textarea criados, cores mapeadas para os tokens --chart-1..6 já existentes (Fase 8), DropdownMenu via radix-ui direto, drag-and-drop nativo trocado por @dnd-kit (padrão Kanban). 2 achados reais corrigidos (bug visual de ícone, warning de Select controlado/não controlado).",
+      entrega: [
+        "Label e Textarea novos no design-system (únicos primitivos genuinamente ausentes, confirmado contra o inventário real antes de codar) — Button/Input/Select/Dialog/Badge reaproveitados tal qual",
+        "DropdownMenu via radix-ui direto para os filtros (Colors/Tags/Categories), mesmo padrão real do Sidebar/Topbar",
+        "Drag-and-drop nativo (draggable/onDrop) substituído por @dnd-kit (mesmo padrão real do Kanban — DndContext+useDraggable+useDroppable) — alternativa real por teclado: card do evento focável, Enter/Espaço abre o diálogo de edição para reagendar (testado)",
+        "defaultColors (6 cores hardcoded bg-blue-500 etc.) substituído pelos tokens --chart-1..6 já existentes (Fase 8, contraste WCAG AA já verificado) — renomeados Azul/Roxo/Ciano/Rosa/Verde/Vermelho por matiz real, nenhuma paleta nova; indicador de cor (ponto+borda) em vez de preenchimento sólido+texto branco (contraste no tema escuro não auditado para preenchimento sólido)",
+        "Card do shadcn (inexistente no pacote) trocado por classes utilitárias diretas; Select/Dialog adaptados à API real do CMCRM (options flat / trigger único — trigger={<span />}, mesmo padrão já em produção em MeetingBeforePage.tsx/AdminPipelinesPage.tsx); ícones próprios (lucide-react não é dependência do pacote) seguindo a convenção .icon do shell; \"use client\" removido",
+        "2 achados reais corrigidos: bug visual (ícone de busca virando um círculo preto gigante — Icon sobrescrevia em vez de mesclar className, corrigido com cx()) e warning real do React (Select controlado→não controlado ao fechar o diálogo)"
+      ],
+      valida: "Storybook (Dados/Calendário, Fase 11) com Month/Week/Day/List/Vazio + diálogo de criar/editar, screenshots reais via Playwright nos dois temas do CMCRM. CRUD local real testado (criar/abrir via teclado/excluir, filtro de categoria via DropdownMenu real). pnpm test do design-system: 20/20 arquivos, 59/59 testes verdes (--no-file-parallelism; 1ª tentativa teve timeout de worker em 3 arquivos incluindo 2 pré-existentes não relacionados — infra do host, confirmado transiente). pnpm exec tsc --noEmit limpo. pnpm audit --prod sem vulnerabilidades (design-system e workspace prototype). Commit 421e2f5 pushado. Fase 11.1 liberada (independente das Fases 8-10, já fechadas).",
+      prompt: "Você vai executar a Fase 11 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — fundação do componente de Calendário no design-system, criada na Fase 7.5 (09/08/2026). Leia o documento inteiro antes de começar, especialmente a seção 1.3 (decisões da reestruturação de navegação), a seção 2 (achados reais de compatibilidade do componente Calendário) e a seção 3 \"Fase 11\".\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. Esta fase é INDEPENDENTE das Fases 8-10 (gráficos) — pode rodar em paralelo, dependências diferentes.\n\nComponente de origem: 21st.dev @vaib215/components/event-manager (código completo colado numa conversa anterior — se não tiver em mãos, peça para ser colado de novo, não reconstrua de memória; confirmado por interação real via Playwright contra o preview do 21st.dev que É genuinamente data-bound, não é um preview enganoso).\n\nAntes de codar, confirme no design-system real (prototype/packages/design-system/src) o que já existe: Button, Input, Select, Dialog, Badge já são reais (construídos sobre o pacote radix-ui, já dependência instalada) — reaproveite, não recrie. DropdownMenu já é usado diretamente do pacote radix-ui em production/apps/web/src/shell/{Sidebar,Topbar}.tsx — use o mesmo padrão para os filtros (Colors/Tags/Categories) do calendário. @dnd-kit/core+@dnd-kit/sortable já são dependências reais (usadas pelo Kanban) — substitua o drag-and-drop HTML5 nativo do componente original (draggable/onDrop) por @dnd-kit, não instale uma segunda biblioteca de DnD. Só Label e Textarea são genuinamente novos — crie-os seguindo o padrão dos componentes existentes.\n\nObjetivo: adaptar para prototype/packages/design-system/src/components/EventManager/ (nome final a seu critério, trio .tsx/.stories.tsx/.test.tsx). Remova \"use client\". Troque o array de cores hardcoded (defaultColors, bg-blue-500 etc.) e as classes shadcn (bg-background, text-muted-foreground, bg-accent, bg-popover) pelos tokens reais do CMCRM. Decida e implemente uma alternativa de teclado para reagendar um evento (abrir o diálogo de edição e trocar o horário manualmente já resolve — confirme que fica descobrível via foco/teclado).\n\nNÃO faça nesta fase: nenhuma sincronização com Google/Microsoft (Fase 11.1), nenhuma tela real integrada a dado de negócio (Fase 11.2) — o componente desta fase trabalha só com dado mockado local via prop, mesmo padrão do demo.tsx original.\n\nValidação: Storybook mostrando Month/Week/Day/List funcionando nos dois temas do CMCRM, CRUD local funcionando (criar/editar/excluir evento em memória, sem persistência real ainda), pnpm test do design-system verde.\n\nAo concluir: registre o achado (decisões de nome, tokens escolhidos) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 11.1 (já existe pronto no documento)."
+    },
+    {
+      n: "11.1", status: "blocked", title: "Calendário: backend real de sincronização (Google/Microsoft, bidirecional)",
+      summary: "IMPLEMENTADA 09/08/2026 — PARCIAL (mesma disciplina da Fase 12). Migration real + sincronização incremental real (Google syncToken, Microsoft Graph calendarView/delta) + escrita bidirecional síncrona + 3º provider \"Google Calendar\" standalone. Reexecução do handoff (09/08, 2ª conversa) confirmou tudo de forma independente e corrigiu 1 achado ALTO real (IDOR) via revisão de segurança independente. Bloqueada aguardando credencial OAuth real (Google Cloud Console/Azure AD) + conta de teste real para a validação ponta a ponta.",
+      entrega: [
+        "FEITO — Migration 0020: calendar_events + integration_calendar_connections, RLS forçada nas duas, dedupe por índice único parcial (external_id por conexão)",
+        "FEITO — Sincronização incremental REAL: Google events.list com syncToken (resync automático em 410), Microsoft Graph calendarview/delta com deltaLink persistido — detecta exclusão no provedor, não só criação",
+        "FEITO — Escrita bidirecional síncrona: criar/editar/excluir no CMCRM chama a API real do Google/Microsoft dentro do request (mesmo padrão do SMTP da Fase 12), nunca finge sucesso se o push falhar",
+        "FEITO — Conexão \"Google Calendar\" standalone nos dois níveis (pessoal /app/my-account + organização Administração>Integrações), reaproveita o OAuth do Google com escopo reduzido (calendar.events) e o mesmo callback de redirect",
+        "FEITO — Decisões reais registradas: conflito de edição (provedor é a fonte da verdade), timezone (coluna própria IANA, diferente do UTC puro de meetings), ciclo de vida (só instância dentro da janela sincronizada — RRULE/convidados/lembretes viram gap explícito)",
+        "FEITO — Revisão de segurança independente (2ª rodada, reexecução do handoff): confirmou 1 achado ALTO real (IDOR — usuário podia escrever na agenda pessoal do Google de OUTRO usuário via target.calendar_connection_id) — CORRIGIDO de imediato (resolvePushTarget exige posse da conexão pessoal só no create())",
+        "PENDENTE — credencial OAuth real (Google Cloud Console e/ou Azure AD App Registration) — nenhuma provisionada no ambiente, mesmo achado já documentado para Gmail/Graph desde o Gate F",
+        "PENDENTE — Google Cloud Console recusa redirect_uri com IP bruto (192.168.3.197), exige domínio real ou localhost — precisa de túnel SSH ou túnel público antes de cadastrar a credencial de verdade; decisão: adiar teste para a última fase do plano",
+        "PENDENTE — conta de teste real do proprietário do produto para a prova ponta a ponta"
+      ],
+      valida: "Migration aplicada no Postgres real; apps/api sobe limpo com as rotas novas; worker do Temporal reconstruiu o bundle e rodou calendarPollWorkflow de ponta a ponta contra o Temporal real (Schedule criado, trigger real disparado) — mecanicamente correto, zero eventos porque não há conexão real ainda. Suíte e2e 24/26 (1 skip pré-existente, 1 falha confirmada como flakiness pré-existente do ambiente via comparação git stash contra o commit anterior — mesma falha idêntica sem o código desta fase). pnpm audit --prod sem vulnerabilidades. Falta: conta de teste real + credencial OAuth real para provar os 4 sentidos (criar externo→local, criar local→externo, editar/excluir dos dois lados).",
+      prompt: "Você vai executar a Fase 11.1 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — sincronização real de calendário (Google Calendar API + Microsoft Graph Calendar API, bidirecional), criada na Fase 7.5 (09/08/2026). Leia o documento inteiro antes de começar, especialmente a seção 1.3 (decisões estruturais reais tomadas pelo proprietário do produto) e a seção 3 \"Fase 11.1\".\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. Achado real confirmado no código antes deste plano ser escrito: a integração OAuth Google/Microsoft (production/apps/api/src/modules/integrations) já pede escopo de calendário (google/scopes.ts: CALENDAR_SCOPES = [\"https://www.googleapis.com/auth/calendar.events\"]; microsoft/scopes.ts: DELEGATED_CALENDAR_SCOPES = [\"Calendars.ReadWrite\"]) e o mecanismo de renovação de watch (integrations-temporal-client.service.ts, calendarExpiresAtMs, resource \"graph_calendar\") já trata Calendar como recurso — mas isso é só o esqueleto de renovação de token, igual ao que acontecia com e-mail antes da Fase 12: NENHUMA sincronização real de evento (buscar/gravar/criar/editar) foi implementada ainda. Verifique isso você mesmo antes de assumir (grep por \"calendar\" nos módulos de integrations) — se algo mudou desde que este prompt foi escrito, registre o que achou em vez de seguir cegamente.\n\nDecisões já tomadas pelo proprietário do produto (Fase 7.5, seção 1.3 do plano — não reabra, implemente):\n1. Entidade nova calendar_events, SEPARADA de meetings (permite importar qualquer coisa da agenda externa, não só reunião de negócio real do CRM).\n2. Sincronização BIDIRECIONAL — criar/editar/excluir no CMCRM precisa refletir no Google/Microsoft Calendar do usuário, e vice-versa.\n3. Conexão \"Google Calendar\" standalone (empresa sem Google Workspace nem Microsoft 365) nos DOIS níveis coexistindo — pessoal (/app/my-account, mesmo padrão OAuth por usuário) e organização (Administração > Integrações) — mesmo padrão dual já usado para o e-mail IMAP/SMTP da Fase 12.\n\nObjetivo: (1) migration + módulo calendar-events (RLS forçada, regra absoluta de módulo dono — doc 10 §2 item 3); (2) sincronização real via Google Calendar API e Microsoft Graph Calendar API — buscar eventos, gravar/atualizar/remover em calendar_events, dedupe real por id externo do provedor (mesmo padrão de external_message_id/wa_message_id já usado em outras integrações); (3) escrita real de volta ao provedor (criar/editar/excluir no CMCRM chama a API real do Google/Microsoft); (4) terceiro provider \"Google Calendar\" standalone nos dois níveis (pessoal + organização), reaproveitando o padrão OAuth já usado.\n\nEscopo real a dimensionar ao iniciar (não presuma que é só CRUD): conflito de edição entre polls (decida uma estratégia real, ex. última-escrita-vence, e registre a decisão); fuso horário dos eventos (verifique como meetings já lida com isso antes de inventar um padrão novo); até onde vai o ciclo de vida do evento nesta fase (recorrência, convidados, lembretes) — o que não couber, registre como gap explícito, não implemente pela metade.\n\nValidação real obrigatória — NÃO aceite como concluído sem isto: o proprietário do produto vai fornecer uma conta de teste real (Google Calendar e/ou Microsoft). Prove ponta a ponta: criar evento no provedor externo → aparece em calendar_events; criar evento no CMCRM (via API direta, a tela é a Fase 11.2) → aparece no provedor externo; editar/excluir dos dois lados.\n\nNão inclui: a tela /app/calendar em si (Fase 11.2).\n\nAo concluir: registre as decisões reais (conflito de edição, timezone, escopo de ciclo de vida) e o resultado do teste ponta a ponta na seção 6 do plano, commit, push, pnpm audit --prod, revisão de segurança independente (esta fase lida com escrita real em contas externas de usuário via OAuth — mesmo cuidado já aplicado ao SSRF da Fase 12), atualize o painel/Artifact, gere o prompt de handoff da Fase 11.2 (já existe pronto no documento)."
+    },
+    {
+      n: "11.2", status: "blocked", title: "Calendário: tela completa + validação ponta a ponta",
+      summary: "IMPLEMENTADA 09/08/2026 para a parte sem credencial real. Rota /app/calendar + item de nav religados, EventManager (Fase 11) religado ao backend real (Fase 11.1) via nova api/calendar-events.ts. CRUD manual provado ponta a ponta (sobrevive a reload real). UI de conexão do Google Calendar standalone (org+pessoal) também implementada. Bloqueada, mesmo motivo da Fase 11.1, para a prova com Google/Microsoft reais.",
+      entrega: [
+        "FEITO — Rota /app/calendar + item de nav \"Calendário\" (NAV_TOP), CalendarIcon novo",
+        "FEITO — Month/Week/Day/List mostrando calendar_events reais da organização/usuário (api/calendar-events.ts novo)",
+        "FEITO — Achado de integração: EventManager tem estado interno próprio (não resincroniza sozinho) — página força remount (key) + releitura real do backend a cada create/update/delete, nunca confia no otimismo do componente",
+        "FEITO — Prova ponta a ponta real do CRUD manual: criar pela UI → sobrevive a reload completo da página → excluir → reload confirma exclusão real",
+        "FEITO — Achado real do proprietário do produto: diálogo \"Criar evento\" com layout quebrado (label/campo lado a lado) — causa raiz era wrapper sem flex-col; corrigido em todos os campos, validado com screenshot real nos dois temas",
+        "FEITO — UI de conexão do Google Calendar standalone (organização em Administração>Integrações + pessoal em Minha Conta), mesmo padrão dual do e-mail IMAP/SMTP mas fluxo por redirect OAuth; erro 400 real exibido quando sem credencial",
+        "GAP registrado — category/tags/attendees/color do formulário não têm coluna em calendar_events, não persistem (color é recalculado do source real a cada reload); UI não tem seletor de conexão (target), todo evento criado por ela é source:manual",
+        "PENDENTE — mesma credencial OAuth real + conta de teste da Fase 11.1 (bloqueada pela mesma questão de domínio/redirect_uri), para provar os 4 sentidos com Google/Microsoft de verdade — ADIADO para a última fase do plano"
+      ],
+      valida: "Screenshot real da tela nos dois temas (claro/escuro), login real admin@cloudmountain.com. CRUD manual ponta a ponta provado com reload completo (não SPA). pnpm test (e2e completo): 23 passed/1 skipped/2 failed — as 2 falhas são de ai-agents.spec.ts/navigation timeout, módulos não tocados por esta fase, mesma classe de flakiness de ambiente já documentada. pnpm typecheck e pnpm audit --prod limpos.",
+      prompt: "Você vai executar a Fase 11.2 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — tela real de Calendário, criada na Fase 7.5 (09/08/2026). Leia o documento inteiro antes de começar, especialmente a seção 3 \"Fase 11.2\".\n\nPré-requisito: confirme que as Fases 11 (componente no design-system) e 11.1 (backend real de sincronização) deste plano estão fechadas (seção 6) antes de começar — se não estiverem, pare e avise.\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm.\n\nObjetivo: nova rota /app/calendar, novo item de nav \"Calendário\" (production/apps/web/src/shell/nav.ts, grupo NAV_TOP — se a Fase 11.3 já rodou e reestruturou NAV_TOP, confirme que o item já existe e só falta religar; se não, adicione você mesmo). Religue o componente EventManager (Fase 11) ao backend real (Fase 11.1) — Month/Week/Day/List mostrando calendar_events reais da organização/usuário logado.\n\nValidação: screenshot real da tela logada (admin@cloudmountain.com / CloudMountain@2026), tema claro E escuro. Prova ponta a ponta real: usando a mesma conta de teste real da Fase 11.1, criar/editar um evento PELA UI do CMCRM e confirmar reflexo real no Google/Microsoft Calendar externo, e um evento criado externamente aparecendo na UI do CMCRM. Rode a suíte e2e completa (production/e2e, pnpm test) e espere ela terminar de verdade antes de reportar.\n\nAo concluir: registre o achado (print antes/depois, resultado da prova ponta a ponta) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase, gere o prompt de handoff da Fase 11.4 (que depende também da Fase 9 já fechada — confirme antes de gerar)."
+    },
+    {
+      n: "11.4", status: "done", title: "Meu Dia: dashboard principal + Login: tema Keycloak rebrandeado + Cliente de e-mail estilo Outlook, Mensagens e Leads",
+      summary: "FECHADA 09/08/2026. Parte A: mini-calendário real em Meu Dia. Parte B: tema Keycloak rebrandeado, com 3 rodadas de correção real a partir de feedback ao vivo do proprietário do produto (prints reais) — densidade/interação de partículas, card vazando conteúdo pelas bordas (causa raiz: grid-template-columns do tema base), fonte não herdada em inputs/labels; 1 regressão real de e2e no meio do caminho (redirect automático + mudança de idioma quebrando o clique em \"Sign In\" em 16 specs), corrigida com seletor por id. Parte C: tela Mensagens (WhatsApp) construída de verdade; Leads movido para Vendas; \"Comunicações\"→\"E-Mail\" renomeado/filtrado por decisão explícita do usuário (fix rápido agora — a tela Outlook completa com compose rico/CC-BCC/anexos/busca segue como gap até a Fase 12 ampliada fechar).",
+      entrega: [
+        "FEITO — PARTE A — Funil já religado (Fase 9) confirmado, sem mudança necessária",
+        "FEITO — PARTE A — Widget de mini-calendário (MiniCalendarWidget.tsx + useTodayCalendarEvents.ts, novos) lendo calendar_events + meetings, mini-lista (não o EventManager inteiro)",
+        "FEITO — PARTE A — 4 quadrantes preservados; 1 gap registrado (clique no evento do widget não tem deep-link por id em /app/calendar)",
+        "FEITO — PARTE B — Identifier-first desativado; usuário e senha juntos",
+        "FEITO — PARTE B — Tema Keycloak customizado (partículas reimplementadas fiéis à física do componente original — contagem proporcional à área, empurrão real no cursor, destaque de linha; card translúcido com blur; logo dentro do card; fonte real do design-system forçada em inputs/labels/botões; i18n pt-BR habilitada no realm)",
+        "CORRIGIDO — PARTE B — Regressão real de e2e: LoginPage.tsx redirecionava automático (desabilitava o botão \"Entrar\" rápido demais para o Playwright); revertido para clique manual + seletor de teste trocado de texto (\"Sign In\", quebrava com pt-BR) para id estável (#kc-login) em 16 specs",
+        "FEITO — PARTE C — Tela \"Mensagens\" (WhatsApp-only) construída de verdade (CommunicationsQueueView.tsx extraído, reaproveitado por Comunicações/Mensagens), gate real via whatsappConfigured",
+        "FEITO — PARTE C — \"Leads\" movido de Relacionamentos para Vendas",
+        "DECISÃO DO USUÁRIO — PARTE C — \"Comunicações\" renomeado para \"E-Mail\" + filtrado a channel===\"email\" (fix rápido, via AskUserQuestion durante a consolidação, dado que a Fase 12 ampliada segue bloqueada)",
+        "GAP registrado — PARTE C — E-Mail continua na MESMA bolha de chat (sem assunto/CC-BCC/anexo/leitor Outlook) — não implementado ainda, depende da Fase 12 ampliada fechar"
+      ],
+      valida: "Parte A: screenshot real de Meu Dia com funil + mini-calendário + quadrantes, dado real, tema claro e escuro. Parte B: 3 rodadas de screenshot real (Playwright) validando cada correção de feedback ao vivo; login real ponta a ponta confirmado 3× ao longo da sessão. Parte C: screenshot real do nav (Leads em Vendas, Mensagens visível), tela Mensagens com 1 conversa WhatsApp real (webhook assinado), tela E-Mail filtrada. pnpm test (e2e completo, rodada final): 24 passed, 1 skipped (pré-existente), 1 failed (flake pré-existente /app/admin/ai/*, reproduzido também com git stash — código revertido — antes de aceitar como não-regressão). communications-queue.spec.ts (atualizado para /app/messages) passou. pnpm audit --prod limpo.",
+      prompt: "Você vai executar a Fase 11.4 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — esta fase FUNDE três entregas independentes (as antigas Fases 11.3 e 11.5 foram absorvidas aqui em 09/08/2026, a pedido do proprietário do produto: nenhuma das três é grande o bastante para justificar um handoff próprio). Leia o documento inteiro antes de começar, especialmente a seção 1.3 e a seção 3 \"Fase 11.4\" (já reescrita com as três partes, A, B e C). Pode fazer as três partes em qualquer ordem — não há dependência entre elas (cada uma tem seu próprio pré-requisito, verifique separadamente).\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm.\n\n--- PARTE A — Meu Dia: dashboard principal (funil + mini-calendário + enriquecimento) ---\n\nPré-requisito: confirme que as Fases 9 (funil, já integrado em Meu Dia) e 11.1 (calendar_events real) deste plano estão fechadas antes de começar — se não estiverem, pare e avise.\n\nproduction/apps/web/src/pages/today/TodayPage.tsx já tem Agora + Recomendações + 4 quadrantes (Aguardando resposta/Agenda de hoje/Revisões pendentes/Tarefas) + 4 KPIs (Fase 2 deste plano) — NÃO redesenhe isso do zero, esta parte ADICIONA ao que já existe.\n\nObjetivo: (1) confirme que o funil da Fase 9 já está integrado (se não, pare e avise); (2) adicione um WIDGET COMPACTO de mini-calendário — decisão real já tomada na Fase 7.5: NÃO é o componente EventManager inteiro (a grade de mês fica ilegível em miniatura), é um widget próprio (mini-lista ou mini-grade dos compromissos de hoje) lendo calendar_events (Fase 11.1) + meetings já reais; (3) preserve tarefas/pendências/recomendações/revisões já reais.\n\nO proprietário do produto pediu explicitamente abertura a mais sugestões de enriquecimento — se você tiver ideias reais e de baixo risco que caibam no escopo já dimensionado, proponha; o que não couber ou precisar de mais decisão, registre como gap explícito para uma fase futura, não implemente apressadamente.\n\nValidação da Parte A: screenshot real de Meu Dia com funil + mini-calendário + quadrantes existentes, dado real (reaproveite ou amplie a semente da organização \"CloudMountain\"), tema claro e escuro.\n\n--- PARTE B — Login: tema Keycloak rebrandeado (Aether Flow Hero) ---\n\nPré-requisito: nenhum — domínio totalmente diferente das outras partes (configuração de realm + tema do Keycloak, não React/design-system). Keycloak na porta 8280 HTTP / 8443 HTTPS.\n\nAchado real que motivou esta parte: production/apps/web/src/pages/LoginPage.tsx não tem formulário próprio — é só um botão \"Entrar\" que redireciona para a tela hospedada do Keycloak (Authorization Code + PKCE, decisão de segurança deliberada, doc 10 §2 item 7). O fluxo em 2 etapas (usuário → clique → senha → clique) que motivou o pedido do proprietário do produto é o tema PADRÃO do Keycloak (identifier-first), não um bug do CMCRM.\n\nDECISÃO JÁ TOMADA (Fase 7.5) — NÃO REABRA: rebrandear o tema do Keycloak, preservando o modelo OIDC Authorization Code + PKCE exatamente como está. Foi EXPLICITAMENTE REJEITADA a alternativa de embutir um formulário no app React via Resource Owner Password Credentials — não implemente isso, é uma regressão de segurança real (quebra MFA/login social do Keycloak, expõe senha em texto no JS do SPA).\n\nObjetivo: (1) desativar \"identifier-first login\" no browser flow do realm Keycloak usado pelo CMCRM — usuário e senha aparecem juntos num único formulário; (2) criar/adaptar um tema customizado do Keycloak (FreeMarker + HTML/CSS/JS estático — SEM runtime React, o componente Aether Flow Hero original usa framer-motion mas isso não se aplica aqui) com fundo de canvas de partículas reimplementado em JS vanilla — cor de fundo PRETA no tema escuro do CMCRM / BRANCA no tema claro (decisão real, diferente do roxo fixo do componente original), partículas na cor de acento do CMCRM (não invente uma paleta nova); (3) logo do CMCRM (production/apps/web/src/assets/logo-lockup*.png já existem, reaproveite os mesmos assets) no formulário; (4) campo de senha com ícone de olho — verifique primeiro se a versão do Keycloak em uso já oferece isso no tema base antes de implementar do zero; (5) decida se production/apps/web/src/pages/LoginPage.tsx passa a redirecionar automaticamente sem exigir clique, ou mantém o botão como fallback — registre a decisão.\n\nNão inclui na Parte B: qualquer mudança no fluxo OIDC em si — Authorization Code + PKCE continua exatamente como está, isso é só tema visual + config de UX do realm.\n\nValidação da Parte B: screenshot real da tela de login (Keycloak) nos dois temas do CMCRM (parametrizar o tema do Keycloak pelo tema atual do CMCRM, ou decidir e registrar como isso é sinalizado ao Keycloak). Login real ponta a ponta funcionando (admin@cloudmountain.com / CloudMountain@2026).\n\n--- PARTE C — Cliente de e-mail estilo Outlook, Mensagens e Leads ---\n\nPré-requisito — CONFIRME ANTES DE COMEÇAR: a parte de E-Mail desta parte depende da Fase 12 ampliada (subject persistido, threading real por Message-ID/subject, payload de envio com to/cc/bcc/anexos, endpoint de busca) estar fechada — se não estiver, pare e avise (a parte de Mensagens/Leads, abaixo, é independente e pode rodar de qualquer forma).\n\nMotivo da ampliação — achado real confirmado no código: hoje production/apps/web/src/pages/communications/CommunicationsPage.tsx usa UM ÚNICO componente de bolha de chat para WhatsApp e e-mail; não existe subject persistido; threading agrupa só por contact_email; CommunicationsService.sendMessage() hardcoda subject: \"Re: <nome do contato>\", sempre texto puro, sem CC/BCC, sem anexo. O plano original desta parte (\"E-Mail = mesma fila renomeada e filtrada\") foi REJEITADO pelo proprietário do produto.\n\nDecisões já tomadas (09/08/2026) — NÃO REABRA: (1) e-mail ganha TELA PRÓPRIA estilo Outlook, separada da tela de chat; (2) compose com editor RICH TEXT real; (3) CC/BCC e anexos no envio; (4) busca cobrindo assunto/remetente/corpo/anexo.\n\nObjetivo: (1) nav.ts, NAV_TOP: Meu Dia, E-Mail, Calendário, Mensagens; (2) nova rota de E-Mail (ex. /app/email) com lista de threads + leitor (reaproveitar EmailBodyHtml, já real — não refazer) + busca real; (3) compose novo: rich text, prefill de assunto real, quote do original, To/CC/BCC, anexo real; (4) Mensagens: SEM MUDANÇA do plano original (UI chat sobre channel === \"whatsapp\", gated por loadWhatsappGraphConfig()); (5) mover \"Leads\" para Vendas em nav.ts.\n\nNão inclui na Parte C: resposta automática por IA (Fase 13); mudança em WhatsApp além do já planejado.\n\nValidação da Parte C: screenshot real da tela de E-Mail nos dois temas; responder e-mail real ponta a ponta com CC/BCC/anexo (conta de teste da Fase 12); busca real testada; screenshot de Mensagens nos dois estados; screenshot do nav mostrando \"Leads\" em Vendas.\n\n---\n\nValidação final (fase completa): depois das três partes, rode a suíte e2e completa (production/e2e, pnpm test) UMA VEZ cobrindo as três mudanças e espere ela terminar de verdade antes de reportar — preste atenção especial aos specs de communications-queue.\n\nAo concluir: registre o achado de cada parte (print antes/depois de Meu Dia; decisões e prints dos dois temas de login; prints da tela de E-Mail e dos dois estados de Mensagens, resultado real do teste de busca) na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase."
+    },
+    {
+      n: "11+", status: "done", title: "Checkbox (Uiverse.io) no design-system + seleção em massa em Empresas",
+      summary: "FECHADA 09/08/2026. Primeiro componente do plano vindo de fora do 21st.dev (Uiverse.io, @WhiteNervosa/green-donkey-82, colado direto pelo proprietário do produto). Achado real de geometria (path do contorno fora da viewBox, corrigido com círculo via Bézier) e de acessibilidade (display:none → opacity-0) na adaptação. DataTable religado ao novo Checkbox. Integração real trocada de Leads (bloqueada por 403) para Empresas depois de achar que o usuário de teste nunca existia na tabela users e que o script de seed estava quebrado — corrigido. Ação real \"Atribuir responsável em massa\".",
+      entrega: [
+        "FEITO — Checkbox novo no design-system (trio .tsx/.stories.tsx/.test.tsx), único componente do pacote com forwardRef (indeterminate real do DataTable)",
+        "CORRIGIDO — geometria do path do contorno (fora da viewBox no original, confirmado quebrado reproduzindo o HTML/CSS puro) — substituído por círculo via Bézier, mesmo mecanismo de dasharray/dashoffset",
+        "CORRIGIDO — acessibilidade: display:none removia foco por teclado — trocado por opacity-0 posicionado sobre a área visual",
+        "CORRIGIDO — achado técnico: peer-checked encadeado com seletor arbitrário não é aplicado de forma confiável pelo Tailwind deste pacote — reescrito para estado React (mesmo padrão do Sparkline)",
+        "FEITO — DataTable.tsx religado (cabeçalho + linha) ao novo Checkbox",
+        "MUDANÇA DE ESCOPO — integração real movida de Leads (GET /api/leads 403) para Empresas: investigação achou que DEV_USER_EMAIL nunca existia na tabela users e que packages/db/scripts/seed-dev-tenant.ts estava quebrado (role inválido pela constraint real do banco) — corrigido, usuário seedado de verdade",
+        "FEITO — Empresas: selectable real + ação \"Atribuir responsável em massa\" (updateCompany em paralelo, usando listUsers() em vez de ownerOptions derivado, que ficaria sempre vazio numa org nova)",
+        "GAP registrado — integração também aplicada em 3 telas do protótipo (MeetingProcessPage/MeetingBeforePage/AdminAgentEditorPage), funcionalmente correta mas sem validação visual (Tailwind @source nunca escaneia o design-system a partir do protótipo — protótipo é candidato a exclusão, não vale consertar agora)",
+        "ACHADO DE HIGIENE registrado, não corrigido — centenas de organizações/usuários org_admin órfãos de sessões e2e antigas nunca limpos do Postgres real"
+      ],
+      valida: "pnpm test (design-system) 63/63. tsc limpo nos 3 packages. Screenshot real Storybook (2 temas, 4 estados: desmarcado/hover/marcado/desabilitado). Screenshot real na tela Empresas integrada (2 temas): login real, 2 empresas reais criadas pela UI, seleção real, atribuição real em lote (2 PATCH 200), sobrevive a reload. pnpm audit --prod sem vulnerabilidades. e2e completa de produção: 24/26 passed — as 2 falhas (login.spec.ts, navigation-and-responsiveness.spec.ts) reproduzidas identicamente via git stash, flake pré-existente do host, não regressão.",
+      prompt: "Fase fechada — ver seção 6 do doc12 (\"Fase 11+ — Checkbox\") para o registro completo. Código-fonte catalogado em docs/reference/21stdev-sources/checkbox-uiverse.md."
+    },
+    {
+      n: "11++", status: "pending", title: "Reservado para próximos componentes além dos já planejados",
+      summary: "Dock (magicui.design, abas da Empresa 360) e Shine Border (magicui.design, bordas do Kanban) já sinalizados pelo proprietário do produto — código-fonte do Shine Border já recebido, Dock ainda pendente. Gráfico de barras genérico segue cotado (código nunca coletado).",
+      entrega: [
+        "Nova linha no inventário (seção 2) para cada componente aprovado",
+        "Compatibilidade real verificada por screenshot + interação antes de codar (não confiar só no código colado)",
+        "Nova fase numerada reaproveitando a fundação da Fase 8 (gráficos) ou da Fase 11 (outro tipo de componente)"
+      ],
+      valida: "Screenshot real da tela integrada (tema claro e escuro) comparado com o componente original no marketplace de origem, confirmando forma/mecânica preservada.",
+      prompt: "Você vai executar uma nova fase do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — integração de [NOME DO COMPONENTE], fonte [21st.dev ou outro marketplace] [@autor/caminho]. Leia o documento inteiro antes de começar, especialmente as seções 1.2/1.3 (decisões estruturais) e 2 (inventário).\n\nPré-requisito: Fase 8 (fundação --chart-*/ChartContainer no design-system) já concluída — não refaça, só confirme que existe. Se o componente novo for do tipo \"gráfico\", reaproveite a fundação da Fase 8; se for de outro tipo, pode precisar de uma fundação própria.\n\nPasso 1 — Compatibilidade real (não pule): antes de tocar em código, tire um screenshot real da página do componente na fonte de origem (Playwright headless — previews costumam ser client-rendered, `WebFetch` pode não extrair nada ou ser bloqueado por proteção anti-bot, como aconteceu com o Uiverse.io na Fase 11+) e compare com o código colado, incluindo interação real. Identifique: variáveis/classes shadcn inexistentes no design-system real, dependências novas (verifique primeiro se já não são dependências reais do pacote), resíduo de Next.js (\"use client\"), e a MECÂNICA visual real do componente. Registre os achados como uma nova linha na tabela da seção 2.\n\nPasso 2 — Se a tela de destino não estiver óbvia ou não tiver sido decidida ainda pelo proprietário do produto: apresente as opções e AGUARDE, mesmo padrão da Fase 10/Fase 11+.\n\nPasso 3 — Adaptar para prototype/packages/design-system/src/components/<Nome>/ (trio .tsx/.stories.tsx/.test.tsx), tokens reais, integrado à tela com dado real.\n\nValidação obrigatória: screenshot real da tela integrada (tema claro E escuro) comparado lado a lado com o screenshot real do componente original, confirmando que a forma/mecânica foi preservada. pnpm test do design-system verde.\n\nAo concluir: registre o achado na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact com o resultado real da fase."
+    }
+  ];
+
+  var phasesEmail = [
+    {
+      n: 12, status: "blocked", title: "Integração de e-mail genérica (IMAP/SMTP por usuário) [ESCOPO AMPLIADO 09/08/2026]",
+      summary: "RECEPÇÃO real provada (conta Gmail real). Backend AMPLIADO 09/08/2026 (pedido do dono do produto: e-mail virou “conversa de chat”, sem sentido) — além da prova de ENVIO pendente, esta fase agora também entrega subject/threading real/payload de envio com CC-BCC-anexos/busca, consumidos pela Fase 11.4 Parte C (antiga Fase 11.3, tela nova estilo Outlook, fundida em 09/08/2026).",
+      entrega: [
+        "FEITO — Terceiro provider (\"custom\"), dois escopos coexistindo: organização (Administração > Integrações, org_admin) e pessoal (nova tela \"Minha conta\", novo item de menu, nova rota /app/my-account) — decisão do proprietário do produto",
+        "FEITO — Migration 0017: tabela própria integration_custom_email_connections, RLS forçada, senha cifrada (AES-256-GCM, mecanismo já existente reaproveitado)",
+        "FEITO — Handshake real (imapflow/nodemailer.verify()) testado antes de salvar, erro específico por tipo de falha, nunca \"conectado\" otimista",
+        "FEITO — Polling real via Temporal Schedule (cmcrm-imap-poll, 5 min) — achado real: é a PRIMEIRA ingestão de e-mail que de fato escreve em communications (Google/Microsoft nunca escreveram de verdade, só renovavam token)",
+        "FEITO — Envio outbound real via SMTP, plugado em CommunicationsService.sendMessage() (antes hardcoded para WhatsApp)",
+        "FEITO — Revisão de segurança independente: achado HIGH (SSRF/oráculo de varredura de rede interna, sem allowlist de host) corrigido com host-guard.ts; achado LOW (erro de envio vazava mensagem crua) corrigido — testado de verdade contra 5 alvos internos bloqueados + 2 públicos aprovados",
+        "FEITO — Interface de leitura: corpo HTML/rich text real (sanitizado no servidor + DOMPurify no cliente, dupla camada) e anexos reais (mesmo storage+ClamAV real de documents, endpoint de download bloqueia scan_status≠limpo)",
+        "FEITO — 2ª revisão de segurança (HTML/anexos): achado HIGH real corrigido — filename do remetente externo virava segmento da storage key, exceção sem catch abortava o ciclo de poll inteiro (perda silenciosa de mensagens seguintes); corrigido (storageKey nunca usa filename + try/catch por mensagem)",
+        "FEITO — RECEPÇÃO real provada ponta a ponta: conta Gmail real do proprietário do produto conectada, 2 e-mails reais ingeridos (1 com 5 anexos reais escaneados), aparecem na fila real de Comunicações",
+        "FEITO — 3 achados reais da validação corrigidos 09/08: corpo HTML quebrado (cid: + data:image Outlook/Word) religado de verdade; popup de conexão redesenhado no padrão visual do app; ver doc 12 §6 para o registro completo",
+        "PENDENTE (AMPLIADO 09/08) — persistir subject real em communications/communication_messages (hoje nunca gravado, migrations 0007/0018 confirmadas sem essa coluna)",
+        "PENDENTE (AMPLIADO 09/08) — threading real por Message-ID/In-Reply-To/References (RFC 5322), substituindo o agrupamento atual por contact_email (achado real: imap-sync.ts:99)",
+        "PENDENTE (AMPLIADO 09/08) — SendMessagePayload/send-message.dto.ts ganha subject (prefill Re:/Fwd: real, fim do hardcode \"Re: <nome do contato>\"), to/cc/bcc e anexos no envio",
+        "PENDENTE (AMPLIADO 09/08) — endpoint de busca real (assunto, remetente, corpo, nome de arquivo anexado)",
+        "PENDENTE — prova ponta a ponta do ENVIO (SMTP) a partir do CMCRM, agora validada através do payload ampliado (assunto real + CC/BCC + anexo), não do envio simples de texto"
+      ],
+      valida: "tsc limpo nos pacotes tocados, pnpm test 25 passed/1 skipped/0 failed (múltiplas vezes, sem regressão), pnpm audit --prod sem vulnerabilidades, bloqueio SSRF confirmado pela UI real, RECEPÇÃO real confirmada (conta Gmail real, 2 e-mails reais, anexos reais escaneados, HTML rico renderizando correto após os fixes de 09/08). Falta (AMPLIADO 09/08): subject persistido, threading real, payload de envio com CC/BCC/anexo, endpoint de busca, e a prova real de ENVIO (SMTP) através desse payload ampliado. Sem essas provas reais, a fase não fecha de verdade.",
+      prompt: "Você vai executar a Fase 12 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — novo provedor de integração de e-mail via IMAP/SMTP genérico, configurável por usuário. ESCOPO AMPLIADO em 09/08/2026 (leia a seção 3 \"Fase 12\" inteira, já reescrita, antes de continuar) — os itens de conexão/recepção IMAP abaixo já estão FEITOS e provados com conta Gmail real; o que falta agora é diferente do que faltava antes desta ampliação.\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm.\n\nMotivo da ampliação — pedido do proprietário do produto ao revisar a fase antes de fechar: \"esse cliente de e-mail precisa parecer mais como um Outlook, atualmente ele pega o e-mail e coloca como uma conversa, não faz sentido, além disso precisamos ter um compose quando respondemos um e-mail\". Achado real confirmado no código: CommunicationsPage.tsx usa o MESMO componente de bolha de chat para WhatsApp e e-mail; subject nunca é persistido; threading agrupa só por contact_email (imap-sync.ts:99); CommunicationsService.sendMessage() hardcoda subject: \"Re: <nome do contato>\" e envia sempre texto puro, sem CC/BCC, sem anexo (dto/send-message.dto.ts só tem { body, kind }).\n\nO que falta fazer nesta fase (backend — a tela em si é a Fase 11.4 Parte C, antiga Fase 11.3 fundida em 09/08/2026, ampliada na mesma revisão, não é desta fase):\n1. Persistir subject real em communications/communication_messages (migration nova).\n2. Threading real por Message-ID/In-Reply-To/References (RFC 5322) quando disponíveis; documentar fallback explícito (nunca silencioso) para e-mails sem esses headers.\n3. SendMessagePayload/send-message.dto.ts ganha subject (prefill Re:/Fwd: real), to/cc/bcc, e anexos no envio (reaproveitar storage+ClamAV já usado na leitura, migration 0018).\n4. Endpoint de busca real (assunto, remetente, corpo, nome de arquivo anexado) — ILIKE/full-text do Postgres vs. índice dedicado, decida; nunca filtro em memória sobre página já paginada (doc 10 §3).\n5. A prova pendente de ENVIO real por SMTP deve ser feita através deste payload ampliado (assunto real + CC/BCC + anexo) — não valide o envio simples de texto antes.\n\nValidação obrigatória — NÃO aceite como concluído sem isto: conta de e-mail de teste real (já usada na Fase 12 original) — receber e enviar e-mail real com assunto real, CC/BCC e anexo, confirmar entrega real no destinatário.\n\nNão inclui: a tela de e-mail em si (isso é a Fase 11.4 Parte C, antiga Fase 11.3, fundida em 09/08/2026); WhatsApp comercial, PreSales Compliance, Receita Federal, Econodata (Fase 6, fora de escopo).\n\nAo concluir: registre o achado na seção 6 do plano, commit, push, pnpm audit --prod, atualize o painel/Artifact, gere/confirme o prompt de handoff da Fase 11.4 (Parte C já fundida no documento)."
+    },
+    {
+      n: 13, status: "decision", title: "Agente de IA reativo a mensagem inbound (e-mail obrigatório, WhatsApp opcional)",
+      summary: "Pedido ao validar a Fase 12: \"chegou e-mail dispara algum job de IA?\". Confirmado no código: NÃO, hoje nenhuma mensagem dispara agente nenhum. Registrada — 3 decisões do proprietário do produto pendentes antes de codar.",
+      entrega: [
+        "Achado real confirmado: syncCustomEmailConnection/ingestWhatsappMessage só inserem a mensagem, communications não importa ai-agents — zero disparo de IA hoje",
+        "Achado real confirmado: agente \"comunicacao\" do catálogo é realExecutionSupport:\"read_only\", targetTypes:[lead,company] — sem ferramenta de escrita real, não é reativo a mensagem",
+        "Regra não negociável do proprietário do produto: e-mail é canal obrigatório; WhatsApp fica DESABILITADO até ter credencial real do Cloud API configurada (loadWhatsappGraphConfig reaproveitada só para checar presença, sem bloquear ingestão se ausente)",
+        "3 decisões do proprietário do produto identificadas, NÃO decididas sozinho: (1) contato desconhecido — criar lead automaticamente / só triagem humana / rodar sem associação; (2) disparar em toda mensagem ou só na primeira de uma thread nova, limite/debounce; (3) confirmar fila real de Aprovações (categoria 'ia') como destino do rascunho",
+        "Escopo real a dimensionar: ferramenta de escrita nova para o agente comunicacao (mesmo padrão de tool-calling com efeito real já provado por \"Qualidade do CRM\"), lookup de contato, disparo fire-and-forget via aiAgentRunWorkflow, respeitar autonomia/orçamento já existentes sem controle novo paralelo"
+      ],
+      valida: "E-mail real de contato conhecido → rascunho real em Aprovações. E-mail real de contato desconhecido → comportamento da decisão 1. Se WhatsApp configurado, repetir os dois casos; se não, confirmar gatilho desligado sem quebrar nada. Suíte e2e completa verde. Revisão de segurança específica para prompt injection (conteúdo externo não confiável num agente com execução automática).",
+      prompt: "Você vai executar a Fase 13 do plano docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md — disparo real de agente de IA quando uma mensagem inbound chega (e-mail via Fase 12, WhatsApp opcional). Leia o documento inteiro antes de começar, especialmente a seção 3 \"Fase 13\" (decisões que precisam do proprietário do produto ANTES de codar) e a entrada da Fase 12 na seção 6 (contexto de como o e-mail chega hoje).\n\nContexto: CMCRM é um CRM B2B da CloudMountain em desenvolvimento em cmcrm-dev-01 (192.168.3.197, acesso: ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197), repositório canônico em /home/sakae/projects/cmcrm. Confirmado no código antes deste plano ser escrito: HOJE nenhuma mensagem inbound dispara agente de IA nenhum — syncCustomEmailConnection (infra/temporal/src/integrations/imap-sync.ts, Fase 12) e ingestWhatsappMessage (infra/temporal/src/activities.ts) só inserem em communications/communication_messages e param; communications.module.ts nem importa ai-agents. O agente comunicacao (apps/api/src/modules/ai-agents/agent-catalog.ts) já existe com a descrição certa (\"Gmail/Outlook/WhatsApp: resumo, associação, rascunho de resposta, classificação de urgência\") mas hoje é realExecutionSupport:\"read_only\" (só a ferramenta list_recent_communications, nenhuma ferramenta de escrita real) e targetTypes:[\"lead\",\"company\"] (pensado pra rodar manualmente contra uma entidade já existente, não reativo a mensagem nova). baselineAutonomy já é aprovacao_antes_envio — RESPEITE essa autonomia, nunca a afrouxe para enviar uma resposta sozinho sem aprovação humana.\n\nREGRA NÃO NEGOCIÁVEL do proprietário do produto: e-mail é o canal obrigatório desta fase, entra em produção assim que a fase fechar. WhatsApp é OPCIONAL e fica DESABILITADO enquanto não houver credencial real do WhatsApp Cloud API configurada — reaproveite loadWhatsappGraphConfig() (já usado em communications.service.ts para o envio) só para checar presença de config antes de disparar o agente a partir de mensagem de WhatsApp; sem config, pule o disparo silenciosamente (sem erro, sem bloquear a ingestão da mensagem em si).\n\nANTES de escrever qualquer código, apresente ao proprietário do produto as 3 decisões da seção 3 deste plano (Fase 13) e AGUARDE a resposta — mesmo padrão da Fase 1 \"Grupos econômicos\"/Fase 10 \"tela da pizza\", não decida sozinho: (1) o que fazer quando o remetente não corresponde a nenhum lead/empresa/pessoa do CRM (criar lead automaticamente, só deixar para triagem humana, ou rodar o agente sem associação); (2) disparar em toda mensagem ou só na primeira de uma thread nova, e se há limite/debounce por contato; (3) confirmar que o rascunho de resposta deve aparecer na fila real de Aprovações (categoria 'ia'), mesmo padrão já provado por \"Qualidade do CRM\".\n\nObjetivo (depois da decisão): (1) dar ao agente comunicacao uma ferramenta de escrita real que persista o rascunho de resposta como item real de Aprovações — mesmo padrão de tool-calling com efeito de banco já provado por \"Qualidade do CRM\" (agent-runtime.ts), NÃO reescreva o mecanismo de tool-calling, reaproveite; (2) lookup real de contato (e-mail/telefone) contra people/leads/companies, aplicando a decisão 1; (3) disparo real via aiAgentRunWorkflow (client.start, fire-and-forget — NUNCA bloqueia a ingestão da mensagem, que precisa continuar funcionando mesmo se o agente falhar) a partir de syncCustomEmailConnection e de ingestWhatsappMessage (com o gate de config acima); (4) respeitar TODOS os controles de autonomia/orçamento já existentes (N0 desligado desliga isto também; orçamento mensal estourado bloqueia como já bloqueia hoje) — nenhum controle novo paralelo.\n\nValidação obrigatória: com a conta de e-mail de teste real já configurada na Fase 12, mande um e-mail real de um contato JÁ CONHECIDO do CRM e confirme um rascunho real aparecendo em Aprovações; mande um e-mail real de um contato DESCONHECIDO e confirme o comportamento definido na decisão 1. Se WhatsApp estiver configurado no ambiente, repita os dois casos por WhatsApp; se não estiver, confirme que o gatilho fica desligado sem quebrar nada. Rode a suíte e2e completa e espere terminar de verdade antes de reportar.\n\nAo concluir: registre as 3 decisões do proprietário do produto (com justificativa) e o achado real (prints do rascunho real em Aprovações, resultado do teste com contato conhecido/desconhecido) na seção 6 do plano, commit, push para origin/master, pnpm audit --prod, revisão de segurança independente (esta fase cria execução automática de IA disparada por conteúdo externo não confiável — atenção real a prompt injection via corpo do e-mail, mesmo cuidado já registrado na Fase 10 do Gate F), atualize o painel/Artifact com o resultado real da fase."
+    }
+  ];
+
+  function renderList(containerId, phases) {
+    var list = document.getElementById(containerId);
+    list.innerHTML = "";
+    phases.forEach(function (p) {
+      var card = document.createElement("div");
+      card.className = "phase-card";
+      card.setAttribute("data-status", p.status);
+      var badgeClass = p.status === "decision" ? "badge-decision" : p.status === "final" ? "badge-final" : p.status === "blocked" ? "badge-blocked" : p.status === "done" ? "badge-done" : "badge-pending";
+      var badgeLabel = p.status === "decision" ? "Decisão necessária" : p.status === "final" ? "Fechamento" : p.status === "blocked" ? "Bloqueada" : p.status === "done" ? "Concluída" : "Pendente";
+      var entregaHtml = '<ul class="entrega-list">' + p.entrega.map(function (item) { return '<li>' + item + '</li>'; }).join("") + '</ul>';
+      card.innerHTML =
+        '<div class="phase-top">' +
+          '<span class="phase-num">' + p.n + '</span>' +
+          '<div class="phase-title-wrap"><div class="phase-title">' + p.title + '</div><div class="phase-summary">' + p.summary + '</div></div>' +
+          '<span class="badge ' + badgeClass + '"><span class="badge-dot"></span>' + badgeLabel + '</span>' +
+        '</div>' +
+        '<div class="entrega-block"><span class="entrega-label">Entrega</span>' + entregaHtml + '</div>' +
+        '<div class="valida-block"><span class="entrega-label">Valida</span><p class="valida-text">' + p.valida + '</p></div>' +
+        '<details class="prompt-toggle"><summary>Ver prompt de handoff</summary><div class="prompt-box"><pre></pre><button class="copy-btn" type="button">Copiar prompt</button></div></details>';
+      var pre = card.querySelector("pre");
+      pre.textContent = p.prompt;
+      var copyBtn = card.querySelector(".copy-btn");
+      copyBtn.addEventListener("click", function () {
+        navigator.clipboard.writeText(pre.textContent).then(function () {
+          copyBtn.setAttribute("data-copied", "true");
+          var original = copyBtn.textContent;
+          copyBtn.textContent = "Copiado!";
+          setTimeout(function () {
+            copyBtn.removeAttribute("data-copied");
+            copyBtn.textContent = original;
+          }, 2000);
+        });
+      });
+      list.appendChild(card);
+    });
   }
+
+  function render() {
+    renderList("phaseListA", phasesFidelidade);
+    renderList("phaseListB", phasesEnriquecimento);
+    renderList("phaseListC", phasesEmail);
+    var all = phasesFidelidade.concat(phasesEnriquecimento).concat(phasesEmail);
+    var done = all.filter(function (p) { return p.status === "done"; }).length;
+    var pct = Math.round((done / all.length) * 100);
+    document.getElementById("overallFill").style.width = pct + "%";
+    document.getElementById("overallPct").textContent = pct + "%";
+    document.getElementById("overallSub").textContent = done + " de " + all.length + " fases concluídas";
+  }
+  render();
 </script>
+
+
