@@ -21,3 +21,29 @@ describe("Tabs", () => {
     expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
   });
 });
+
+describe("Tabs (variant dock)", () => {
+  const dockItems = [
+    { value: "geral", label: "Visão geral", icon: <span data-testid="icon-geral" />, content: <p>Conteúdo geral</p> },
+    { value: "pessoas", label: "Pessoas", icon: <span data-testid="icon-pessoas" />, content: <p>Conteúdo de pessoas</p> },
+  ];
+
+  it("continua com role=tab real (acessibilidade preservada por trás da magnificação)", () => {
+    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+    expect(screen.getByRole("tab", { name: /Visão geral/ })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: /Pessoas/ })).toBeTruthy();
+  });
+
+  it("mostra ícone e texto juntos, não só um dos dois", () => {
+    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+    expect(screen.getByTestId("icon-geral")).toBeTruthy();
+    expect(screen.getByText("Visão geral")).toBeTruthy();
+  });
+
+  it("troca o conteúdo ao clicar em outra aba, igual à variante underline", async () => {
+    const user = userEvent.setup();
+    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+    await user.click(screen.getByRole("tab", { name: /Pessoas/ }));
+    expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
+  });
+});

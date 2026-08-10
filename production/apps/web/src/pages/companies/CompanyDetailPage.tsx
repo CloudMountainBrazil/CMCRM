@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { Activity, FileText, History, LayoutDashboard, MessageSquare, Package, Sparkles, Target, Users } from "lucide-react";
 import { Badge, type BadgeVariant, EmptyState, SkeletonStack, Tabs } from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
@@ -159,10 +160,12 @@ export function CompanyDetailPage() {
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}
+        variant="dock"
         items={[
           {
             value: "visao",
             label: "Visão geral",
+            icon: <LayoutDashboard />,
             content: (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <AccountCard title="Dados da empresa">
@@ -215,6 +218,7 @@ export function CompanyDetailPage() {
           {
             value: "pessoas",
             label: "Pessoas",
+            icon: <Users />,
             content: (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-end">
@@ -242,6 +246,7 @@ export function CompanyDetailPage() {
           {
             value: "oportunidades",
             label: "Oportunidades",
+            icon: <Target />,
             content:
               opportunities.length === 0 ? (
                 <EmptyState title="Nenhuma oportunidade" description="Esta empresa ainda não tem oportunidades registradas." />
@@ -260,10 +265,11 @@ export function CompanyDetailPage() {
                 </AccountCard>
               ),
           },
-          { value: "atividades", label: "Atividades", content: <ActivityTimeline companyId={company.id} /> },
+          { value: "atividades", label: "Atividades", icon: <Activity />, content: <ActivityTimeline companyId={company.id} /> },
           {
             value: "comunicacoes",
             label: "Comunicações",
+            icon: <MessageSquare />,
             content:
               communications.length === 0 ? (
                 <EmptyState title="Nenhuma conversa vinculada" description="Comunicações associadas a esta empresa aparecem aqui." />
@@ -288,12 +294,13 @@ export function CompanyDetailPage() {
                 </AccountCard>
               ),
           },
-          { value: "documentos", label: "Documentos", content: <DocumentsPanel companyId={company.id} /> },
-          { value: "produtos", label: "Produtos", content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
-          { value: "inteligencia", label: "Inteligência", content: <ModuleNotBuiltYet moduleLabel="Inteligência de conta (IA)" phaseLabel="Fase 10" /> },
+          { value: "documentos", label: "Documentos", icon: <FileText />, content: <DocumentsPanel companyId={company.id} /> },
+          { value: "produtos", label: "Produtos", icon: <Package />, content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
+          { value: "inteligencia", label: "Inteligência", icon: <Sparkles />, content: <ModuleNotBuiltYet moduleLabel="Inteligência de conta (IA)" phaseLabel="Fase 10" /> },
           {
             value: "historico",
             label: "Histórico",
+            icon: <History />,
             content: auditForbidden ? (
               <EmptyState
                 title="Restrito ao Administrador da Organização"

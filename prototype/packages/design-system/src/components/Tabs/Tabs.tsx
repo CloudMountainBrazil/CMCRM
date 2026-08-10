@@ -1,21 +1,51 @@
-import type { ReactNode } from "react";
+import { useRef, type ReactNode, type RefObject } from "react";
 import { Tabs as RadixTabs } from "radix-ui";
+import { motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
 import { cx } from "../../utils/cx";
 
 export interface TabItem {
   value: string;
   label: string;
   content: ReactNode;
+  /** Ícone opcional — só usado quando `variant="dock"`. */
+  icon?: ReactNode;
 }
+
+export type TabsVariant = "underline" | "dock";
 
 export interface TabsProps {
   items: TabItem[];
   defaultValue?: string;
   ariaLabel: string;
   className?: string;
+  /**
+   * `"underline"` (padrão, todo o resto do produto) preserva o visual atual.
+   * `"dock"` (Fase 11+++, Empresa 360) usa ícone+texto em pílulas pequenas
+   * com magnificação real por distância do cursor — mesma mecânica do
+   * `Dock`/`DockIcon` do magicui.design (código real colado pelo
+   * proprietário do produto), escala reduzida (spring/distância iguais ao
+   * original, magnificação bem mais sutil: pílula inteira ganha `scale`,
+   * não redimensiona ícone/texto em px como o Dock original faz — aqui o
+   * conteúdo tem largura variável por causa do texto, escalar tudo junto é
+   * o que preserva a mecânica sem quebrar o layout).
+   */
+  variant?: TabsVariant;
 }
 
-export function Tabs({ items, defaultValue, ariaLabel, className }: TabsProps) {
+export function Tabs({ items, defaultValue, ariaLabel, className, variant = "underline" }: TabsProps) {
+  if (variant === "dock") {
+    return (
+      <RadixTabs.Root defaultValue={defaultValue ?? items[0]?.value} className={className}>
+        <DockTabList items={items} ariaLabel={ariaLabel} />
+        {items.map((item) => (
+          <RadixTabs.Content key={item.value} value={item.value} className="pt-4 font-sans text-xs text-text">
+            {item.content}
+          </RadixTabs.Content>
+        ))}
+      </RadixTabs.Root>
+    );
+  }
+
   return (
     <RadixTabs.Root defaultValue={defaultValue ?? items[0]?.value} className={className}>
       <RadixTabs.List aria-label={ariaLabel} className="flex gap-1 overflow-x-auto border-b border-border">
@@ -40,4 +70,65 @@ export function Tabs({ items, defaultValue, ariaLabel, className }: TabsProps) {
       ))}
     </RadixTabs.Root>
   );
+}
+
+const DOCK_MAGNIFY_DISTANCE = 100;
+const DOCK_MAGNIFY_SCALE = 1.18;
+
+function DockTabList({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
+  const mouseX = useMotionValue(Infinity);
+
+  return (
+    <RadixTabs.List
+      aria-label={ariaLabel}
+      onMouseMove={(event) => mouseX.set(event.pageX)}
+      onMouseLeave={() => mouseX.set(Infinity)}
+      className="flex items-end gap-1 border-b border-border pb-2"
+    >
+      {items.map((item) => (
+        <DockTabTrigger key={item.value} item={item} mouseX={mouseX} />
+      ))}
+    </RadixTabs.List>
+  );
+}
+
+function DockTabTrigger({ item, mouseX }: { item: TabItem; mouseX: MotionValue<number> }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const scale = useDockScale(mouseX, ref);
+
+  return (
+    <RadixTabs.Trigger value={item.value} asChild>
+      <motion.button
+        ref={ref}
+        type="button"
+        style={{ scale }}
+        className={cx(
+          "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 font-sans text-[11px] font-medium text-text-soft",
+          "[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0",
+          "hover:bg-mist hover:text-text",
+          "data-[state=active]:bg-mist data-[state=active]:font-semibold data-[state=active]:text-accent",
+        )}
+      >
+        {item.icon}
+        <span>{item.label}</span>
+      </motion.button>
+    </RadixTabs.Trigger>
+  );
+}
+
+/*
+ * Mesma mecânica do `DockIcon` original (distância do cursor até o centro do
+ * elemento, via `getBoundingClientRect`, mapeada para uma curva suavizada por
+ * spring) — só troca redimensionar largura/altura em px (fixo, ícone
+ * quadrado) por `scale` (a pílula tem largura variável por causa do texto,
+ * escalar o elemento inteiro preserva a proporção sem recalcular layout).
+ */
+function useDockScale(mouseX: MotionValue<number>, ref: RefObject<HTMLButtonElement | null>) {
+  const distance = useTransform(mouseX, (value) => {
+    const bounds = ref.current?.getBoundingClientRect();
+    if (!bounds) return DOCK_MAGNIFY_DISTANCE + 1;
+    return value - bounds.x - bounds.width / 2;
+  });
+  const scaleTransform = useTransform(distance, [-DOCK_MAGNIFY_DISTANCE, 0, DOCK_MAGNIFY_DISTANCE], [1, DOCK_MAGNIFY_SCALE, 1]);
+  return useSpring(scaleTransform, { mass: 0.1, stiffness: 150, damping: 12 });
 }
