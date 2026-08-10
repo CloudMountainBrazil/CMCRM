@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
+import { Badge, Button, Checkbox, Dialog, Field, Input, SkeletonStack } from "design-system";
 import { useToast } from "../../shell/ToastContext";
 import { formatMeetingTime } from "../today/format";
 import { meetingProcessRoute } from "./format";
@@ -124,10 +124,14 @@ export function MeetingBeforePage() {
             <Card title="Pendências">
               <div className="flex flex-col gap-2">
                 {(meeting.pendingItems ?? []).map((item, index) => (
-                  <label key={item} className="flex items-center gap-2 font-sans text-xs text-text">
-                    <input type="checkbox" checked={Boolean(checkedPending[index])} onChange={() => toggleFollowUp(index)} />
-                    <span>{item}</span>
-                  </label>
+                  <div key={item} className="flex items-center gap-2 font-sans text-xs text-text">
+                    <Checkbox
+                      id={`pendencia-${index}`}
+                      checked={Boolean(checkedPending[index])}
+                      onChange={() => toggleFollowUp(index)}
+                    />
+                    <label htmlFor={`pendencia-${index}`} className="cursor-pointer">{item}</label>
+                  </div>
                 ))}
               </div>
             </Card>

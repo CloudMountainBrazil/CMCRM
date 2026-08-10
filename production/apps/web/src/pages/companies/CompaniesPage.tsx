@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge, Button, DataTable, EmptyState, FilterBar, Select, SkeletonStack } from "design-system";
-import { listCompanies, type CompanyDetailDto, type CompanyListItemDto } from "../../api/companies.js";
+import { ApiError } from "../../api/client.js";
+import { listCompanies, updateCompany, type CompanyDetailDto, type CompanyListItemDto } from "../../api/companies.js";
+import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { ImportCompaniesDialog } from "./ImportCompaniesDialog.js";
@@ -25,6 +27,15 @@ export function CompaniesPage() {
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [generation, setGeneration] = useState(0);
+  const [selectedCompanies, setSelectedCompanies] = useState<CompanyListItemDto[]>([]);
+  const [bulkOwnerId, setBulkOwnerId] = useState("");
+  const [assigning, setAssigning] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const [orgUsers, setOrgUsers] = useState<UserDto[]>([]);
+
+  useEffect(() => {
+    listUsers().then(setOrgUsers).catch(() => setOrgUsers([]));
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +56,32 @@ export function CompaniesPage() {
 
   function refetch() {
     setGeneration((g) => g + 1);
+  }
+
+  /*
+   * Atribuição de responsável em massa (integração real do Checkbox do design-system,
+   * doc12 §2) — sem endpoint de lote no contrato desta fase (`api/companies.ts` só tem
+   * `updateCompany` por id), então N chamadas reais em paralelo, mesmo padrão de
+   * tratamento de erro do `ConvertLeadDialog`/`LeadsPage` (sem toast em produção,
+   * mensagem inline). Usa `listUsers()` (org toda) em vez do `ownerOptions` derivado da
+   * própria listagem — achado real: `ownerOptions` só existe para quem JÁ tem uma empresa
+   * atribuída (nenhuma tela de produção seta `ownerUserId` hoje), então numa organização
+   * sem nenhum dono ainda atribuído o dropdown de atribuição ficaria sempre vazio.
+   */
+  async function handleBulkAssignOwner() {
+    if (!bulkOwnerId) return;
+    setAssigning(true);
+    setBulkError(null);
+    try {
+      await Promise.all(selectedCompanies.map((company) => updateCompany(company.id, { ownerUserId: bulkOwnerId })));
+      setSelectedCompanies([]);
+      setBulkOwnerId("");
+      refetch();
+    } catch (err) {
+      setBulkError(err instanceof ApiError ? err.message : "Não foi possível atribuir o responsável às empresas selecionadas.");
+    } finally {
+      setAssigning(false);
+    }
   }
 
   function handleCreated(company: CompanyDetailDto) {
@@ -161,6 +198,31 @@ export function CompaniesPage() {
         ) : null}
       </FilterBar>
 
+      {selectedCompanies.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-ds border border-border bg-surface px-4 py-2.5">
+          <span className="font-sans text-xs text-text">
+            {selectedCompanies.length} {selectedCompanies.length === 1 ? "empresa selecionada" : "empresas selecionadas"}
+          </span>
+          <Select
+            aria-label="Atribuir responsável às empresas selecionadas"
+            value={bulkOwnerId}
+            onValueChange={setBulkOwnerId}
+            options={[{ value: "", label: "Escolher responsável…" }, ...orgUsers.map((user) => ({ value: user.id, label: user.name }))]}
+            className="w-48"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-7 px-2.5 text-[12px]"
+            onClick={handleBulkAssignOwner}
+            disabled={assigning || !bulkOwnerId}
+          >
+            {assigning ? "Atribuindo…" : "Atribuir responsável"}
+          </Button>
+          {bulkError ? <span className="font-sans text-xs text-danger">{bulkError}</span> : null}
+        </div>
+      ) : null}
+
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
@@ -190,6 +252,8 @@ export function CompaniesPage() {
           onRowClick={(row) => navigate({ to: `/app/companies/${row.id}` })}
           pageSize={20}
           caption="Empresas"
+          selectable
+          onSelectionChange={setSelectedCompanies}
         />
       )}
     </div>

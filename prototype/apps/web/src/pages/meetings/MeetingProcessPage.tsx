@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Button } from "design-system";
+import { Button, Checkbox } from "design-system";
 import type { MeetingProposedAction } from "mock-data";
 import { useToast } from "../../shell/ToastContext";
 import { useMeetingsData } from "./useMeetingsData";
@@ -240,9 +240,9 @@ function ActionRow({
   onShowEvidence: () => void;
 }) {
   return (
-    <label className="flex items-center gap-2 font-sans text-xs text-text">
-      <input type="checkbox" checked={checked} onChange={onToggle} />
-      <span className="flex-1">
+    <div className="flex items-center gap-2 font-sans text-xs text-text">
+      <Checkbox id={`action-${action.id}`} checked={checked} onChange={onToggle} />
+      <label htmlFor={`action-${action.id}`} className="flex-1 cursor-pointer">
         {action.label}
         {action.diffBefore || action.diffAfter ? (
           <>
@@ -254,7 +254,7 @@ function ActionRow({
         ) : null}
         {action.assignee ? <span className="text-text-muted"> · {action.assignee} · {action.due}</span> : null}
         {action.requiresApproval ? <span className="text-warning"> · exige aprovação do gestor</span> : null}
-      </span>
+      </label>
       {action.evidence ? (
         <Button
           variant="ghost"
@@ -268,6 +268,6 @@ function ActionRow({
           Ver evidência
         </Button>
       ) : null}
-    </label>
+    </div>
   );
 }

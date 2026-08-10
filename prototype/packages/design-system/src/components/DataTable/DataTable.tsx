@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-table";
 import { cx } from "../../utils/cx";
 import { Button } from "../Button/Button";
+import { Checkbox } from "../Checkbox/Checkbox";
 
 /*
  * Alinhamento de coluna via module augmentation do TanStack (padrão da
@@ -59,9 +60,7 @@ export function DataTable<TData>({
           id: SELECT_COLUMN_ID,
           size: 32,
           header: ({ table }) => (
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5"
+            <Checkbox
               aria-label="Selecionar todas as linhas"
               checked={table.getIsAllRowsSelected()}
               ref={(el) => {
@@ -72,9 +71,7 @@ export function DataTable<TData>({
             />
           ),
           cell: ({ row }) => (
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5"
+            <Checkbox
               aria-label={`Selecionar linha ${row.index + 1}`}
               checked={row.getIsSelected()}
               onChange={row.getToggleSelectedHandler()}

@@ -28,7 +28,7 @@ async function main() {
 
     await db
       .insertInto("users")
-      .values({ organization_id: orgId, email: userEmail, name: "Admin CMCRM Dev", role: "admin" })
+      .values({ organization_id: orgId, email: userEmail, name: "Admin CMCRM Dev", role: "org_admin" })
       .onConflict((oc) => oc.columns(["organization_id", "email"]).doNothing())
       .execute();
     console.log(`user ${userEmail} ok`);

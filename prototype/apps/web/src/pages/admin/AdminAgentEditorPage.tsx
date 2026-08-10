@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Badge, Button, Select, SidePanel, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, Checkbox, Select, SidePanel, SkeletonStack, Tabs } from "design-system";
 import type { AgentAutonomyMode, AgentDetail, AgentDryRunResult, AgentVersion } from "mock-data";
 import { useToast } from "../../shell/ToastContext";
 import { AdminLayout } from "./AdminLayout";
@@ -180,13 +180,18 @@ export function AdminAgentEditorPage() {
               content: (
                 <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
                   {detail.tools.map((tool) => (
-                    <label key={tool.name} className="flex items-center justify-between gap-3 border-b border-border pb-2.5 last:border-b-0 last:pb-0">
+                    <div key={tool.name} className="flex items-center justify-between gap-3 border-b border-border pb-2.5 last:border-b-0 last:pb-0">
                       <span className="font-sans text-xs font-medium text-text">{tool.name}</span>
                       <span className={`flex-1 font-sans text-[11px] ${tool.riskLabel.includes("Alto risco") ? "text-danger" : "text-text-muted"}`}>
                         {tool.riskLabel}
                       </span>
-                      <input type="checkbox" checked={tool.enabled} onChange={() => toggleTool(tool.name)} aria-label={`Habilitar ${tool.name}`} />
-                    </label>
+                      <Checkbox
+                        id={`tool-${tool.name.toLowerCase().replace(/\s+/g, "-")}`}
+                        checked={tool.enabled}
+                        onChange={() => toggleTool(tool.name)}
+                        aria-label={`Habilitar ${tool.name}`}
+                      />
+                    </div>
                   ))}
                   <div className="grid grid-cols-1 gap-3 border-t border-border pt-3 sm:grid-cols-2">
                     <KeyValueRow label="Orçamento por execução" value={formatCurrencyBRLPrecise(detail.budgetPerRunBRL)} />
