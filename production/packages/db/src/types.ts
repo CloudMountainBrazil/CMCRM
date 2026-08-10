@@ -838,6 +838,21 @@ export interface PlatformInstallationStatusTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** Dono: módulo `sales-targets` (doc 12 §3 Fase 18). */
+export interface SalesTargetsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string | null;
+  team_id: string | null;
+  period_start: ColumnType<Date, string, string>;
+  period_end: ColumnType<Date, string, string>;
+  amount: ColumnType<string, string | number, string | number>;
+  currency: ColumnType<string, string | undefined, string>;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -878,4 +893,5 @@ export interface Database {
   ai_memory_entries: AiMemoryEntriesTable;
   audit_log: AuditLogTable;
   platform_installation_status: PlatformInstallationStatusTable;
+  sales_targets: SalesTargetsTable;
 }

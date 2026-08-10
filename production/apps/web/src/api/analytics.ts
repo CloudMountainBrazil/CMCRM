@@ -91,3 +91,87 @@ export function getPipelineRisk(teamId?: string): Promise<PipelineRiskItemDto[]>
 export function getDataQuality(): Promise<DataQualityDto> {
   return apiGet("/analytics/data-quality");
 }
+
+/** Fase 18 (doc 12 §3), Grupo 1 "Métricas de fechamento". */
+export interface WinRateBucketDto {
+  key: string;
+  label: string;
+  won: number;
+  lost: number;
+  winRate: number;
+}
+
+export interface LossReasonDto {
+  reason: string;
+  count: number;
+}
+
+export interface ClosingMetricsDto {
+  wonCount: number;
+  lostCount: number;
+  winRate: number | null;
+  avgCycleDaysWon: number | null;
+  avgCycleDaysLost: number | null;
+  winRateBySeller: WinRateBucketDto[];
+  winRateByOrigin: WinRateBucketDto[];
+  lossReasons: LossReasonDto[];
+}
+
+export function getClosingMetrics(periodStart?: string, periodEnd?: string): Promise<ClosingMetricsDto> {
+  const params = new URLSearchParams();
+  if (periodStart) params.set("periodStart", periodStart);
+  if (periodEnd) params.set("periodEnd", periodEnd);
+  const qs = params.toString();
+  return apiGet(`/analytics/closing-metrics${qs ? `?${qs}` : ""}`);
+}
+
+/** Fase 18 (doc 12 §3), Grupo 3 "Atividade por vendedor". */
+export interface SellerActivityDto {
+  sellerId: string;
+  sellerName: string;
+  meetingsCount: number;
+  tasksCompletedCount: number;
+  communicationsCount: number;
+}
+
+export function getSellerActivity(periodStart?: string, periodEnd?: string): Promise<SellerActivityDto[]> {
+  const params = new URLSearchParams();
+  if (periodStart) params.set("periodStart", periodStart);
+  if (periodEnd) params.set("periodEnd", periodEnd);
+  const qs = params.toString();
+  return apiGet(`/analytics/seller-activity${qs ? `?${qs}` : ""}`);
+}
+
+/** Fase 18 (doc 12 §3), Grupo 4 "Origem de lead → performance". */
+export interface LeadOriginPerformanceDto {
+  origin: string;
+  leadsCount: number;
+  convertedCount: number;
+  wonCount: number;
+  wonValue: number;
+  conversionRate: number;
+}
+
+export function getLeadOriginPerformance(): Promise<LeadOriginPerformanceDto[]> {
+  return apiGet("/analytics/lead-origin-performance");
+}
+
+/** Fase 18 (doc 12 §3), Grupo 2 "Metas e forecast". */
+export interface ForecastDto {
+  id: string;
+  targetType: "vendedor" | "equipe";
+  targetName: string;
+  periodStart: string;
+  periodEnd: string;
+  amount: number;
+  currency: string;
+  openPipelineValue: number;
+  weightedForecastValue: number;
+  wonValue: number;
+  coverageRatio: number | null;
+  achievementRatio: number | null;
+}
+
+export function getForecast(): Promise<ForecastDto[]> {
+  return apiGet("/analytics/forecast");
+}

@@ -5,11 +5,12 @@ import { BusinessWriteGuard } from "./business-write.guard.js";
 import { OrgAdminGuard } from "./org-admin.guard.js";
 import { PermissionProfilesController } from "./permission-profiles.controller.js";
 import { PermissionProfilesService } from "./permission-profiles.service.js";
+import { SalesTargetWriteGuard } from "./sales-target-write.guard.js";
 
 @Module({
   imports: [IdentityModule],
   controllers: [PermissionProfilesController],
-  providers: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard],
-  exports: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard],
+  providers: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard, SalesTargetWriteGuard],
+  exports: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard, SalesTargetWriteGuard],
 })
 export class PermissionsModule {}

@@ -120,6 +120,63 @@ export class OpportunitiesService {
     });
   }
 
+  /**
+   * Oportunidades fechadas (ganhas/perdidas) reais, mesmo recorte de visibilidade de
+   * `list()` — usado por `AnalyticsService.closingMetrics()` (win rate, ciclo de vendas,
+   * motivo de perda, doc 12 §3 Fase 18). `closedAt` vem da primeira transição real em
+   * `opportunity_stage_history` para uma etapa `ganha`/`perdida` (nunca
+   * `opportunities.updated_at`, que muda em qualquer edição posterior ao fechamento, não só
+   * nele) — `create()` sempre grava uma linha de histórico na criação, então toda
+   * oportunidade tem ao menos uma transição.
+   */
+  async listClosed(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunities")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+        .select([
+          "opportunities.id",
+          "opportunities.name",
+          "opportunities.owner_user_id as ownerUserId",
+          "owner.name as ownerName",
+          "opportunities.origin",
+          "stages.type as stageType",
+          "opportunities.outcome_reason as outcomeReason",
+          "opportunities.value",
+          "opportunities.created_at as createdAt",
+        ])
+        .where("opportunities.status", "in", ["ganha", "perdida"]);
+
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+
+      const closed = await builder.execute();
+      if (closed.length === 0) return [];
+
+      const transitions = await trx
+        .selectFrom("opportunity_stage_history as osh")
+        .innerJoin("stages as closing_stage", "closing_stage.id", "osh.to_stage_id")
+        .select(["osh.opportunity_id as opportunityId", "osh.changed_at as changedAt"])
+        .where(
+          "osh.opportunity_id",
+          "in",
+          closed.map((o) => o.id),
+        )
+        .where("closing_stage.type", "in", ["ganha", "perdida"])
+        .execute();
+
+      const closedAtByOpportunity = new Map<string, Date>();
+      for (const t of transitions) {
+        const current = closedAtByOpportunity.get(t.opportunityId);
+        if (!current || t.changedAt < current) closedAtByOpportunity.set(t.opportunityId, t.changedAt);
+      }
+
+      return closed.map((o) => ({ ...o, closedAt: closedAtByOpportunity.get(o.id)! }));
+    });
+  }
+
   private selectDetail(trx: Transaction<Database>, id: string) {
     return trx
       .selectFrom("opportunities")

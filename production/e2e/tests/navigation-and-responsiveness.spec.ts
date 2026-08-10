@@ -113,6 +113,13 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
   }
 
   test("todas as rotas reais do App Shell e de Administração carregam sem crash", async ({ page, request }) => {
+    // Fase 18 (doc 12 §3): `/app/reports` ganhou 4 endpoints novos carregados em paralelo no
+    // mount (métricas de fechamento/metas/atividade por vendedor/origem de lead), empurrando
+    // esta suíte de 25 rotas sequenciais para além do timeout global de 30s (doc 10 §6,
+    // achado real: teste sem `test.setTimeout` próprio já estava no limite antes desta fase).
+    // Override local, não o global — a folga é só desta rota-varredura, não de todo o resto
+    // da suíte.
+    test.setTimeout(60_000);
     await bootstrapAndLogin(page, request, "routes", "44.555.666/0001-77");
 
     const pageErrors: string[] = [];

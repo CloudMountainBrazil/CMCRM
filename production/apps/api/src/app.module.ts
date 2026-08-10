@@ -30,6 +30,7 @@ import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
 import { PlatformOperationsModule } from "./modules/platform-operations/platform-operations.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
+import { SalesTargetsModule } from "./modules/sales-targets/sales-targets.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
 import { TodayModule } from "./modules/today/today.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
@@ -70,6 +71,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiMemoryModule,
     AiAgentsModule,
     AuditModule,
+    SalesTargetsModule,
     AnalyticsModule,
     TodayModule,
     PlatformOperationsModule,

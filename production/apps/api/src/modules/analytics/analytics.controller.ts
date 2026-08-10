@@ -41,4 +41,46 @@ export class AnalyticsController {
   dataQuality(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.analytics.dataQuality(tenantContext, viewerEmail);
   }
+
+  @Get("closing-metrics")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Win rate, ciclo de vendas médio e motivo de perda agregado (geral ou filtrado por período)" })
+  closingMetrics(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("periodStart") periodStart?: string,
+    @Query("periodEnd") periodEnd?: string,
+  ) {
+    return this.analytics.closingMetrics(tenantContext, viewerEmail, periodStart, periodEnd);
+  }
+
+  @Get("seller-activity")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Reuniões/tarefas concluídas/comunicações por vendedor num período (default: mês corrente)" })
+  sellerActivity(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("periodStart") periodStart?: string,
+    @Query("periodEnd") periodEnd?: string,
+  ) {
+    return this.analytics.sellerActivity(tenantContext, viewerEmail, periodStart, periodEnd);
+  }
+
+  @Get("lead-origin-performance")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Taxa de conversão e receita ganha por origem de lead" })
+  leadOriginPerformance(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.analytics.leadOriginPerformance(tenantContext, viewerEmail);
+  }
+
+  @Get("forecast")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cobertura de pipeline, forecast ponderado e atingimento real, por meta de vendas cadastrada" })
+  forecast(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.analytics.forecast(tenantContext, viewerEmail);
+  }
 }
