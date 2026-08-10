@@ -17,4 +17,6 @@ export type {
   OpportunityStageHistoryTable,
   LeadsTable,
   SlaEventsTable,
+  CnaeSecondaryEntry,
+  EnrichedAddress,
 } from "./types.js";

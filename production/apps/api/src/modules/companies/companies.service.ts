@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
 
@@ -39,7 +40,10 @@ export interface ImportResult {
  */
 @Injectable()
 export class CompaniesService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
+  ) {}
 
   async list(tenantContext: TenantContext, query?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -121,6 +125,15 @@ export class CompaniesService {
         "companies.tags",
         "companies.economic_group_id as economicGroupId",
         "economic_groups.name as economicGroupName",
+        "companies.cnae_code as cnaeCode",
+        "companies.cnae_description as cnaeDescription",
+        "companies.cnae_secondary as cnaeSecondary",
+        "companies.registration_status as registrationStatus",
+        "companies.legal_nature as legalNature",
+        "companies.company_size as companySize",
+        "companies.address",
+        "companies.enrichment_source as enrichmentSource",
+        "companies.enriched_at as enrichedAt",
         "companies.created_at as createdAt",
         "companies.updated_at as updatedAt",
       ])
@@ -147,7 +160,13 @@ export class CompaniesService {
     if (!group) throw new BadRequestException("grupo econômico não encontrado");
   }
 
+  /**
+   * Fase 15 (doc 12 §3): enriquecimento real por CNPJ ANTES do insert (não numa segunda
+   * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
+   * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
+   */
   async create(tenantContext: TenantContext, dto: CreateCompanyDto) {
+    const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId);
     return withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       const inserted = await trx
@@ -155,7 +174,7 @@ export class CompaniesService {
         .values({
           organization_id: tenantContext.organizationId,
           name: dto.name,
-          legal_name: dto.legalName ?? null,
+          legal_name: dto.legalName ?? enrichment?.legalName ?? null,
           tax_id: dto.taxId ?? null,
           domain: dto.domain ?? null,
           sector: dto.sector ?? "",
@@ -170,6 +189,15 @@ export class CompaniesService {
           origin: dto.origin ?? null,
           tags: dto.tags ?? [],
           economic_group_id: dto.economicGroupId ?? null,
+          cnae_code: enrichment?.cnaeCode ?? null,
+          cnae_description: enrichment?.cnaeDescription ?? null,
+          cnae_secondary: JSON.stringify(enrichment?.cnaeSecondary ?? []),
+          registration_status: enrichment?.registrationStatus ?? null,
+          legal_nature: enrichment?.legalNature ?? null,
+          company_size: enrichment?.companySize ?? null,
+          address: enrichment?.address ? JSON.stringify(enrichment.address) : null,
+          enrichment_source: enrichment?.source ?? null,
+          enriched_at: enrichment ? new Date().toISOString() : null,
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();

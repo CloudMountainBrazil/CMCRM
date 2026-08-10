@@ -1,5 +1,22 @@
 import type { ColumnType, Generated } from "kysely";
 
+/** Item real de `cnaes_secundarios` (BrasilAPI) — mesmo shape em `organizations.cnae_secondary`/`companies.cnae_secondary` (migration 0022, doc 12 Fase 15). */
+export interface CnaeSecondaryEntry {
+  code: string;
+  description: string;
+}
+
+/** Endereço real devolvido pela fonte de enriquecimento (BrasilAPI) — mesmo shape em `organizations.address`/`companies.address` (migration 0022, doc 12 Fase 15). */
+export interface EnrichedAddress {
+  street: string | null;
+  number: string | null;
+  complement: string | null;
+  neighborhood: string | null;
+  city: string | null;
+  state: string | null;
+  zipCode: string | null;
+}
+
 export interface OrganizationsTable {
   id: Generated<string>;
   name: string;
@@ -23,6 +40,17 @@ export interface OrganizationsTable {
   ai_byo_provider: string | null;
   ai_byo_api_key_ciphertext: string | null;
   ai_byo_configured_at: ColumnType<Date, string | undefined | null, string | null>;
+  /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado no bootstrap. Null até uma chamada real bem-sucedida (nunca dado inventado). */
+  cnae_code: string | null;
+  cnae_description: string | null;
+  cnae_secondary: ColumnType<CnaeSecondaryEntry[], string | undefined, string>;
+  registration_status: string | null;
+  legal_nature: string | null;
+  company_size: string | null;
+  address: ColumnType<EnrichedAddress | null, string | undefined | null, string | null>;
+  /** 'brasilapi' | null. */
+  enrichment_source: string | null;
+  enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -89,6 +117,17 @@ export interface CompaniesTable {
   search_vector: ColumnType<unknown, never, never>;
   /** doc 12 Fase 1 (migration 0016) — grupo econômico ao qual a empresa pertence, opcional. Escrito só por `CompaniesService` (dono da tabela). */
   economic_group_id: string | null;
+  /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado na criação. Null até uma chamada real bem-sucedida (nunca dado inventado). */
+  cnae_code: string | null;
+  cnae_description: string | null;
+  cnae_secondary: ColumnType<CnaeSecondaryEntry[], string | undefined, string>;
+  registration_status: string | null;
+  legal_nature: string | null;
+  company_size: string | null;
+  address: ColumnType<EnrichedAddress | null, string | undefined | null, string | null>;
+  /** 'brasilapi' | null. */
+  enrichment_source: string | null;
+  enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }

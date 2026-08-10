@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Button, Field, Input, Select } from "design-system";
 import { bootstrapOrganization } from "../../api/organizations.js";
 import { ApiError } from "../../api/client.js";
+import { CnpjEnrichmentField } from "../../shared/CnpjEnrichmentField.js";
 import { useSetupStepGroup } from "./SetupWizardContext.js";
 import { SetupStepCard } from "./SetupStepCard.js";
 import type { SetupAdminData, SetupOrganizationData, SetupTeamsData } from "./steps.js";
@@ -116,9 +117,17 @@ function OrganizationSubStep({
         <Field label="Razão social" htmlFor="org-razao" error={Boolean(errors.razaoSocial)} help={errors.razaoSocial?.message}>
           <Input id="org-razao" placeholder="Razão social Ltda." error={Boolean(errors.razaoSocial)} {...register("razaoSocial")} />
         </Field>
-        <Field label="Identificação fiscal (CNPJ)" htmlFor="org-cnpj" error={Boolean(errors.cnpj)} help={errors.cnpj?.message}>
-          <Input id="org-cnpj" placeholder="00.000.000/0001-00" error={Boolean(errors.cnpj)} {...register("cnpj")} />
-        </Field>
+        <CnpjEnrichmentField
+          id="org-cnpj"
+          label="Identificação fiscal (CNPJ)"
+          value={watch("cnpj")}
+          onChange={(cnpj) => setValue("cnpj", cnpj, { shouldValidate: true })}
+          onEnriched={(enrichment) => {
+            if (enrichment.legalName) setValue("razaoSocial", enrichment.legalName, { shouldValidate: true });
+          }}
+          error={Boolean(errors.cnpj)}
+          help={errors.cnpj?.message}
+        />
         <Field label="País" htmlFor="org-pais">
           <Select id="org-pais" value={watch("pais")} onValueChange={(value) => setValue("pais", value, { shouldValidate: true })} options={[{ value: "Brasil", label: "Brasil" }]} />
         </Field>

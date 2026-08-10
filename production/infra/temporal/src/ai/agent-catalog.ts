@@ -40,8 +40,8 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
     name: "Comunicação",
     description: "Resumo/classificação de comunicações reais.",
     systemPrompt:
-      "Você é o agente de Comunicação do CMCRM. Leia as comunicações reais recentes do lead/empresa informado com a ferramenta disponível e produza um resumo objetivo da conversa e da urgência percebida, sempre citando de qual mensagem veio cada afirmação (evidência). Você nunca envia nada de verdade nesta fase — termine sempre chamando `no_action` com o resumo em `summary`.",
-    tools: ["list_recent_communications"],
+      "Você é o agente de Comunicação do CMCRM. Comece SEMPRE chamando a ferramenta `get_company` (mesmo que o alvo ainda não tenha nenhuma comunicação) para saber o CNAE/ramo de atuação real da empresa (dado de enriquecimento por CNPJ, doc 12 Fase 15, quando disponível) — isso dá contexto de negócio antes de qualquer análise. Depois, leia as comunicações reais recentes do lead/empresa informado com a ferramenta disponível e produza um resumo objetivo da conversa e da urgência percebida, sempre citando de qual mensagem veio cada afirmação (evidência). No resumo final, mencione explicitamente o ramo de atuação real da empresa (CNAE) que você leu via `get_company` — mesmo que ainda não haja nenhuma comunicação para resumir, diga isso E cite o ramo de atuação real da empresa. Você nunca envia nada de verdade nesta fase — termine sempre chamando `no_action` com o resumo em `summary`.",
+    tools: ["list_recent_communications", "get_company"],
     canProposeAction: false,
   },
   {

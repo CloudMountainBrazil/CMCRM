@@ -1,0 +1,90 @@
+import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
+
+/**
+ * BrasilAPI `GET /api/cnpj/v1/{cnpj}` — fonte real escolhida para a Fase 15 (doc 12 §3,
+ * comparação registrada na migration 0022): gratuita, sem chave, sem CAPTCHA, agrega o
+ * mesmo dado público da Receita Federal (CNAE principal+secundários, situação cadastral,
+ * natureza jurídica, porte, endereço). `fetch` puro — mesma decisão já usada por
+ * `openai-whisper.ts`/`briefing.ts` (doc 10 §6 item 1 espírito: nenhuma SDK nova para uma
+ * chamada HTTP simples).
+ */
+
+interface BrasilApiCnaeSecondary {
+  codigo: number | string;
+  descricao: string;
+}
+
+interface BrasilApiResponse {
+  razao_social: string | null;
+  nome_fantasia: string | null;
+  cnae_fiscal: number | string | null;
+  cnae_fiscal_descricao: string | null;
+  cnaes_secundarios: BrasilApiCnaeSecondary[] | null;
+  descricao_situacao_cadastral: string | null;
+  natureza_juridica: string | null;
+  porte: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  municipio: string | null;
+  uf: string | null;
+  cep: string | null;
+}
+
+export class CnpjLookupNotFoundError extends Error {}
+export class CnpjLookupUpstreamError extends Error {}
+
+const BRASILAPI_TIMEOUT_MS = 10_000;
+
+/**
+ * Achado real desta fase: o WAF (Fastly) da BrasilAPI devolve 403 Forbidden para o
+ * User-Agent default do `fetch` do Node (undici) — confirmado reproduzindo com/sem header
+ * a partir do próprio host de produção; `curl` (UA próprio) passa normalmente. Um
+ * User-Agent identificável resolve, sem precisar de nenhuma chave/token (a API segue sem
+ * autenticação).
+ */
+const USER_AGENT = "CMCRM/1.0 (+cnpj-enrichment; doc12 Fase 15)";
+
+export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEnrichmentResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), BRASILAPI_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`, { signal: controller.signal, headers: { "User-Agent": USER_AGENT } });
+  } catch (err) {
+    throw new CnpjLookupUpstreamError(`falha ao consultar BrasilAPI: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  if (response.status === 404) throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
+  if (!response.ok) throw new CnpjLookupUpstreamError(`BrasilAPI respondeu ${response.status}: ${await response.text()}`);
+
+  const body = (await response.json()) as BrasilApiResponse;
+
+  return {
+    cnpj: cnpjDigits,
+    legalName: body.razao_social,
+    tradeName: body.nome_fantasia,
+    cnaeCode: body.cnae_fiscal !== null && body.cnae_fiscal !== undefined ? String(body.cnae_fiscal) : null,
+    cnaeDescription: body.cnae_fiscal_descricao,
+    cnaeSecondary: (body.cnaes_secundarios ?? []).map((item) => ({ code: String(item.codigo), description: item.descricao })),
+    registrationStatus: body.descricao_situacao_cadastral,
+    legalNature: body.natureza_juridica,
+    companySize: body.porte,
+    address:
+      body.logradouro || body.municipio
+        ? {
+            street: body.logradouro,
+            number: body.numero,
+            complement: body.complemento,
+            neighborhood: body.bairro,
+            city: body.municipio,
+            state: body.uf,
+            zipCode: body.cep,
+          }
+        : null,
+    source: "brasilapi",
+  };
+}

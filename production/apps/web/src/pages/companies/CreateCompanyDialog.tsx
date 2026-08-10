@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { createCompany, type CompanyDetailDto } from "../../api/companies.js";
+import { CnpjEnrichmentField } from "../../shared/CnpjEnrichmentField.js";
 
 const TYPE_OPTIONS = [
   { value: "prospect", label: "Prospect" },
@@ -19,6 +20,7 @@ const TYPE_OPTIONS = [
 
 const createCompanySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
+  legalName: z.string().optional(),
   sector: z.string().optional(),
   segment: z.string().optional(),
   type: z.string().optional(),
@@ -51,7 +53,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     formState: { errors },
   } = useForm<CreateCompanyFormValues>({
     resolver: zodResolver(createCompanySchema),
-    defaultValues: { name: "", sector: "", segment: "", type: "prospect", taxId: "", domain: "", relationshipStatus: "" },
+    defaultValues: { name: "", legalName: "", sector: "", segment: "", type: "prospect", taxId: "", domain: "", relationshipStatus: "" },
   });
 
   function handleOpenChange(next: boolean) {
@@ -68,6 +70,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     try {
       const company = await createCompany({
         name: values.name,
+        legalName: values.legalName || undefined,
         sector: values.sector || undefined,
         segment: values.segment || undefined,
         type: values.type || undefined,
@@ -109,8 +112,17 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
         <Field label="Segmento (opcional)" htmlFor="company-segment">
           <Input id="company-segment" {...register("segment")} />
         </Field>
-        <Field label="CNPJ (opcional)" htmlFor="company-taxid">
-          <Input id="company-taxid" {...register("taxId")} />
+        <CnpjEnrichmentField
+          id="company-taxid"
+          label="CNPJ (opcional)"
+          value={watch("taxId") ?? ""}
+          onChange={(value) => setValue("taxId", value)}
+          onEnriched={(enrichment) => {
+            if (enrichment.legalName) setValue("legalName", enrichment.legalName);
+          }}
+        />
+        <Field label="Razão social (opcional)" htmlFor="company-legalname">
+          <Input id="company-legalname" {...register("legalName")} />
         </Field>
         <Field label="Domínio (opcional)" htmlFor="company-domain">
           <Input id="company-domain" placeholder="empresa.com.br" {...register("domain")} />

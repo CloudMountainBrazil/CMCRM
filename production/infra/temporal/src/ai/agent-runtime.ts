@@ -69,6 +69,15 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
   list_my_leads: { type: "function", function: { name: "list_my_leads", description: "Lista leads reais do usuário que disparou a execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   list_my_opportunities: { type: "function", function: { name: "list_my_opportunities", description: "Lista oportunidades reais abertas do usuário que disparou a execução.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   list_recent_communications: { type: "function", function: { name: "list_recent_communications", description: "Lista as comunicações reais mais recentes ligadas ao alvo (lead/empresa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  get_company: {
+    type: "function",
+    function: {
+      name: "get_company",
+      description:
+        "Lê os dados reais da empresa ligada ao alvo (a própria empresa, se o alvo for uma empresa; a empresa convertida, se o alvo for um lead já convertido) — inclui o enriquecimento real por CNPJ (CNAE/ramo de atuação, situação cadastral, porte), quando disponível (doc 12 Fase 15).",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
   list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização (valor total, paradas há mais de 7 dias, por etapa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
 };
@@ -372,6 +381,41 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
       if (!opp) return { error: "oportunidade não encontrada" };
       const daysSinceLastContact = Math.floor((Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000);
       return { ...opp, daysSinceLastContact };
+    });
+  }
+
+  if (toolName === "get_company") {
+    return withTenant(db, { organizationId }, async (trx) => {
+      let companyId: string | null = null;
+      if (input.targetType === "company") companyId = input.targetId;
+      else if (input.targetType === "lead" && input.targetId) {
+        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+        companyId = lead?.convertedCompanyId ?? null;
+      }
+      if (!companyId) return { error: "alvo não tem uma empresa real associada" };
+
+      const company = await trx
+        .selectFrom("companies")
+        .select([
+          "id",
+          "name",
+          "legal_name as legalName",
+          "tax_id as taxId",
+          "sector",
+          "segment",
+          "type",
+          "cnae_code as cnaeCode",
+          "cnae_description as cnaeDescription",
+          "registration_status as registrationStatus",
+          "legal_nature as legalNature",
+          "company_size as companySize",
+          "address",
+          "enrichment_source as enrichmentSource",
+        ])
+        .where("id", "=", companyId)
+        .executeTakeFirst();
+      if (!company) return { error: "empresa não encontrada" };
+      return company;
     });
   }
 

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
+import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
@@ -35,6 +36,7 @@ export class OrganizationsService {
     @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
+    @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
   ) {}
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
@@ -59,6 +61,15 @@ export class OrganizationsService {
           "whatsapp_phone_number_id as whatsappPhoneNumberId",
           "whatsapp_business_account_id as whatsappBusinessAccountId",
           "discount_approval_threshold_percent as discountApprovalThresholdPercent",
+          "cnae_code as cnaeCode",
+          "cnae_description as cnaeDescription",
+          "cnae_secondary as cnaeSecondary",
+          "registration_status as registrationStatus",
+          "legal_nature as legalNature",
+          "company_size as companySize",
+          "address",
+          "enrichment_source as enrichmentSource",
+          "enriched_at as enrichedAt",
           "created_at",
         ])
         .where("id", "=", tenantContext.organizationId)
@@ -150,11 +161,17 @@ export class OrganizationsService {
     const emailDomain = dto.admin.email.split("@")[1];
     if (!emailDomain) throw new ConflictException("e-mail do administrador inválido");
 
-    const keycloakInternalOrgId = await this.keycloakAdmin.ensureOrganization({
-      name: dto.organization.nomeExibicao,
-      alias: organizationId,
-      domains: [{ name: emailDomain, verified: false }],
-    });
+    // Fase 15 (doc 12 §3): enriquecimento real por CNPJ, em paralelo com o Keycloak (chamada
+    // externa independente) — "melhor esforço" (`tryEnrich` nunca lança), nunca bloqueia a
+    // instalação do tenant se a fonte externa estiver indisponível.
+    const [keycloakInternalOrgId, enrichment] = await Promise.all([
+      this.keycloakAdmin.ensureOrganization({
+        name: dto.organization.nomeExibicao,
+        alias: organizationId,
+        domains: [{ name: emailDomain, verified: false }],
+      }),
+      this.cnpjEnrichment.tryEnrich(dto.organization.cnpj),
+    ]);
 
     // Achado real desta fase (doc 10 §6): o perfil de usuário deste realm exige `lastName`
     // — mandar só `firstName` com o nome completo inteiro faz o Keycloak disparar o
@@ -206,6 +223,15 @@ export class OrganizationsService {
           country: dto.organization.pais,
           timezone: dto.organization.fusoHorario,
           currency: dto.organization.moeda,
+          cnae_code: enrichment?.cnaeCode ?? null,
+          cnae_description: enrichment?.cnaeDescription ?? null,
+          cnae_secondary: JSON.stringify(enrichment?.cnaeSecondary ?? []),
+          registration_status: enrichment?.registrationStatus ?? null,
+          legal_nature: enrichment?.legalNature ?? null,
+          company_size: enrichment?.companySize ?? null,
+          address: enrichment?.address ? JSON.stringify(enrichment.address) : null,
+          enrichment_source: enrichment?.source ?? null,
+          enriched_at: enrichment ? new Date().toISOString() : null,
         })
         .execute();
 
