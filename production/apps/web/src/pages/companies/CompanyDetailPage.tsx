@@ -13,6 +13,7 @@ import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import { formatCurrencyBRL, opportunityValueNumber } from "../opportunities/format.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
+import { AccountIntelligencePanel } from "./AccountIntelligencePanel.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 
@@ -70,9 +71,11 @@ function ModuleNotBuiltYet({ moduleLabel, phaseLabel }: { moduleLabel: string; p
  * de servidor) e `listAuditLog` (Fase 11 do Gate F, restrito a `org_admin` por decisão
  * original — perfis sem essa permissão veem um aviso, não um erro).
  *
- * "Produtos" e "Inteligência" continuam com `ModuleNotBuiltYet`: nenhum dos dois modela
- * hoje um vínculo real por empresa (nem no protótipo, que já disclaimava os dois como fora
- * de escopo) — registrado como gap real, não uma fabricação de dado.
+ * "Produtos" continua com `ModuleNotBuiltYet`: não modela hoje um vínculo real por empresa
+ * (nem no protótipo, que já disclaimava como fora de escopo) — gap real registrado, não uma
+ * fabricação de dado. "Inteligência" religou para `AccountIntelligencePanel` real (doc 12 §3
+ * Fase 16) — mapa de influência/SOW/poder de compra sintetizados por IA a partir de contato
+ * real (Econodata) + histórico real do CRM.
  */
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
@@ -296,7 +299,7 @@ export function CompanyDetailPage() {
           },
           { value: "documentos", label: "Documentos", icon: <FileText />, content: <DocumentsPanel companyId={company.id} /> },
           { value: "produtos", label: "Produtos", icon: <Package />, content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
-          { value: "inteligencia", label: "Inteligência", icon: <Sparkles />, content: <ModuleNotBuiltYet moduleLabel="Inteligência de conta (IA)" phaseLabel="Fase 10" /> },
+          { value: "inteligencia", label: "Inteligência", icon: <Sparkles />, content: <AccountIntelligencePanel company={company} /> },
           {
             value: "historico",
             label: "Histórico",

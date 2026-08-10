@@ -128,6 +128,8 @@ export interface CompaniesTable {
   /** 'brasilapi' | null. */
   enrichment_source: string | null;
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  /** doc 12 Fase 16 (migration 0023) — gatilho real do enriquecimento automático de inteligência de conta (`CompaniesService`, transição false→true). */
+  is_strategic: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -185,6 +187,9 @@ export interface PeopleTable {
   /** 'ativo' | 'inativo'. */
   status: ColumnType<string, string | undefined, string>;
   search_vector: ColumnType<unknown, never, never>;
+  /** doc 12 Fase 16 (migration 0023) — proveniência real de contato trazido por enriquecimento externo. 'econodata' | null. */
+  enrichment_source: string | null;
+  enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }

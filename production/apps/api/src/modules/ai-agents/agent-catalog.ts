@@ -1,5 +1,7 @@
 /**
- * Catálogo estático dos 7 agentes da Release 1 (doc 01 §10.2, Fase 10) — reaproveitado por
+ * Catálogo estático dos 7 agentes da Release 1 (doc 01 §10.2, Fase 10) + "Inteligência de
+ * Conta" (8º agente, doc 12 §3 Fase 16, aditivo — não faz parte do doc 01 original) —
+ * reaproveitado por
  * `AiAgentsService` (validação/merge com `ai_agent_settings`) e duplicado tal qual em
  * `infra/temporal/src/ai/agent-catalog.ts` (mesmo motivo de `token-crypto.ts`/
  * `watch-renewal-timing.ts`: 2 processos independentemente deployáveis, sem pacote de
@@ -25,7 +27,8 @@ export type AgentKey =
   | "inteligencia-oportunidade"
   | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
-  | "gestor-comercial";
+  | "gestor-comercial"
+  | "inteligencia-conta";
 
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 
@@ -117,6 +120,17 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["list_open_opportunities_summary"],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
+    realExecutionSupport: "full",
+  },
+  {
+    key: "inteligencia-conta",
+    name: "Inteligência de Conta",
+    description: "Mapa de influência, estimativa de Share of Wallet e poder de compra da empresa alvo, sintetizados a partir de contatos reais + histórico real do CRM (doc 12 Fase 16).",
+    targetTypes: ["company"],
+    skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
+    tools: ["get_company", "get_account_contacts", "list_company_opportunities", "list_recent_communications"],
+    baselineAutonomy: "automatico_informativo",
+    baselineActionLabel: "Análise de inteligência de conta — automática e informativa (doc 12 §3 Fase 16)",
     realExecutionSupport: "full",
   },
 ];

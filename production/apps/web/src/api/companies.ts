@@ -26,6 +26,8 @@ export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteract
   lastInteractionAt: string | null;
   lastInteractionSummary: string | null;
   origin: string | null;
+  /** doc 12 Fase 16 — marcar true dispara enriquecimento automático real de inteligência de conta (contatos + análise de IA). */
+  isStrategic: boolean;
   updatedAt: string;
 }
 
@@ -44,6 +46,7 @@ export interface CreateCompanyPayload {
   origin?: string;
   tags?: string[];
   economicGroupId?: string;
+  isStrategic?: boolean;
 }
 
 export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & { economicGroupId?: string | null };

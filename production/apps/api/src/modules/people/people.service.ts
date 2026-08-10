@@ -229,6 +229,67 @@ export class PeopleService {
     });
   }
 
+  /**
+   * Upsert real de contato trazido por enriquecimento externo (doc 12 §3 Fase 16,
+   * `AccountIntelligenceService.refreshContacts`) — não passa pela `CreatePersonDto`/
+   * `UpdatePersonDto` públicas (HTTP) porque `enrichmentSource`/`enrichedAt` são campos
+   * internos, nunca preenchidos por um usuário via formulário. Dedup por e-mail (dentro da
+   * mesma empresa): contato já vinculado com o mesmo e-mail é atualizado (título/telefones
+   * atualizados de verdade, mesmo padrão "melhor esforço"), nunca duplicado; sem e-mail para
+   * casar, sempre cria um contato novo.
+   */
+  async upsertEnrichedContact(
+    tenantContext: TenantContext,
+    companyId: string,
+    contact: { name: string; title: string | null; emails: string[]; phones: string[]; source: string },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const email = contact.emails[0]?.toLowerCase() ?? null;
+      let matchId: string | null = null;
+      if (email) {
+        const linked = await trx
+          .selectFrom("company_people")
+          .innerJoin("people", "people.id", "company_people.person_id")
+          .select(["people.id", "people.emails"])
+          .where("company_people.company_id", "=", companyId)
+          .execute();
+        matchId = linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email))?.id ?? null;
+      }
+
+      const now = new Date().toISOString();
+      if (matchId) {
+        await trx
+          .updateTable("people")
+          .set({ title: contact.title, emails: contact.emails, phones: contact.phones, enrichment_source: contact.source, enriched_at: now })
+          .where("id", "=", matchId)
+          .execute();
+        return this.selectListRow(trx, matchId).executeTakeFirstOrThrow();
+      }
+
+      const inserted = await trx
+        .insertInto("people")
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: contact.name,
+          title: contact.title,
+          emails: contact.emails,
+          phones: contact.phones,
+          status: "ativo",
+          enrichment_source: contact.source,
+          enriched_at: now,
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+
+      await trx
+        .insertInto("company_people")
+        .values({ organization_id: tenantContext.organizationId, company_id: companyId, person_id: inserted.id, is_current: true, link_type: "funcionario" })
+        .execute();
+
+      return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const person = await trx.selectFrom("people").select(["id"]).where("id", "=", personId).executeTakeFirst();

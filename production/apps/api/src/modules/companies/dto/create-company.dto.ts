@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsArray, IsIn, IsISO8601, IsOptional, IsString, IsUUID, MinLength, ValidateIf } from "class-validator";
+import { IsArray, IsBoolean, IsIn, IsISO8601, IsOptional, IsString, IsUUID, MinLength, ValidateIf } from "class-validator";
 
 export const COMPANY_TYPES = [
   "prospect",
@@ -98,4 +98,10 @@ export class CreateCompanyDto {
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
   economicGroupId?: string | null;
+
+  /** doc 12 Fase 16 — gatilho real do enriquecimento automático de inteligência de conta (transição false→true em `CompaniesService`). */
+  @ApiProperty({ required: false, description: "Conta estratégica (doc 12 Fase 16) — marcar como true dispara enriquecimento automático real de contatos + análise de IA." })
+  @IsOptional()
+  @IsBoolean()
+  isStrategic?: boolean;
 }

@@ -1,6 +1,14 @@
 import { apiGet, apiPatch, apiPost } from "./client.js";
 
-export type AgentKey = "assistente-comercial" | "comunicacao" | "reunioes" | "inteligencia-oportunidade" | "atendimento-inicial-whatsapp" | "qualidade-crm" | "gestor-comercial";
+export type AgentKey =
+  | "assistente-comercial"
+  | "comunicacao"
+  | "reunioes"
+  | "inteligencia-oportunidade"
+  | "atendimento-inicial-whatsapp"
+  | "qualidade-crm"
+  | "gestor-comercial"
+  | "inteligencia-conta";
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";

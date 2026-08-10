@@ -80,6 +80,23 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
   },
   list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização (valor total, paradas há mais de 7 dias, por etapa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  get_account_contacts: {
+    type: "function",
+    function: {
+      name: "get_account_contacts",
+      description:
+        "Lista os contatos/decisores reais já cadastrados para a empresa alvo (nome, cargo, e-mail, telefone, influência/papel de decisão/força de relacionamento já conhecidos, fonte do dado — doc 12 Fase 16). Nunca inventa um contato que não está aqui.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  list_company_opportunities: {
+    type: "function",
+    function: {
+      name: "list_company_opportunities",
+      description: "Lista as oportunidades reais (abertas e fechadas) da empresa alvo — histórico comercial real para embasar a estimativa de SOW (doc 12 Fase 16).",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
 };
 
 const NO_ACTION_SCHEMA: ToolSchema = {
@@ -115,6 +132,42 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
         },
       },
       required: ["summary", "evidence", "confidence", "actionType", "actionArgs"],
+      additionalProperties: false,
+    },
+  },
+};
+
+/** doc 12 §3 Fase 16 — terminal exclusivo do agente `inteligencia-conta` (`canSubmitAnalysis`). Encerra como status "concluido" (mesmo caminho de `no_action`, activities.ts inalterado), com `output` estruturado em vez de só um resumo em texto. */
+const SUBMIT_ACCOUNT_ANALYSIS_SCHEMA: ToolSchema = {
+  type: "function",
+  function: {
+    name: "submit_account_analysis",
+    description: "Encerra a execução entregando a análise real de inteligência de conta — mapa de influência, estimativa de SOW e poder de compra, sempre com evidência real citada (doc 12 §3 Fase 16).",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "Visão geral real da conta." },
+        influenceMap: {
+          type: "array",
+          description: "Contatos reais avaliados — pode ser uma lista vazia se não houver contato cadastrado.",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              role: { type: "string", description: "Cargo/papel real, se conhecido." },
+              influenceLevel: { type: "string", enum: ["alto", "medio", "baixo"] },
+              evidence: { type: "string", description: "De onde veio esta avaliação (cargo/histórico/comunicação real)." },
+            },
+            required: ["name", "influenceLevel", "evidence"],
+            additionalProperties: false,
+          },
+        },
+        sowEstimate: { type: "string", description: "Estimativa textual real de Share of Wallet, com racional." },
+        purchasingPower: { type: "string", enum: ["alto", "medio", "baixo"] },
+        evidence: { type: "string", description: "Evidência agregada real que embasa a análise." },
+        confidence: { type: "number", description: "Confiança real de 0 a 1." },
+      },
+      required: ["summary", "influenceMap", "sowEstimate", "purchasingPower", "evidence", "confidence"],
       additionalProperties: false,
     },
   },
@@ -467,6 +520,43 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     });
   }
 
+  if (toolName === "get_account_contacts") {
+    if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
+    return withTenant(db, { organizationId }, (trx) =>
+      trx
+        .selectFrom("company_people")
+        .innerJoin("people", "people.id", "company_people.person_id")
+        .select([
+          "people.id",
+          "people.name",
+          "company_people.title",
+          "company_people.department",
+          "people.emails",
+          "people.phones",
+          "people.influence",
+          "people.decision_role as decisionRole",
+          "people.relationship_strength as relationshipStrength",
+          "people.enrichment_source as enrichmentSource",
+        ])
+        .where("company_people.company_id", "=", input.targetId as string)
+        .execute(),
+    );
+  }
+
+  if (toolName === "list_company_opportunities") {
+    if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
+    return withTenant(db, { organizationId }, (trx) =>
+      trx
+        .selectFrom("opportunities")
+        .leftJoin("stages", "stages.id", "opportunities.stage_id")
+        .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
+        .where("opportunities.company_id", "=", input.targetId as string)
+        .orderBy("opportunities.created_at", "desc")
+        .limit(10)
+        .execute(),
+    );
+  }
+
   return { error: `ferramenta desconhecida: ${toolName}` };
 }
 
@@ -515,6 +605,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
 
   const tools: ToolSchema[] = [...definition.tools.map((name) => READ_TOOL_SCHEMAS[name]).filter((schema): schema is ToolSchema => Boolean(schema)), NO_ACTION_SCHEMA];
   if (definition.canProposeAction) tools.push(PROPOSE_SUGGESTION_SCHEMA);
+  if (definition.canSubmitAnalysis) tools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA);
 
   const messages: ChatMessage[] = [
     { role: "system", content: PROMPT_INJECTION_GUARDRAIL + definition.systemPrompt },
@@ -587,6 +678,19 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         terminalOutcome = {
           status: "proposto",
           output: { summary: args.summary, actionType: args.actionType, actionArgs: args.actionArgs },
+          evidence: typeof args.evidence === "string" ? args.evidence : null,
+          confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
+          tokensInput: totalInputTokens,
+          tokensOutput: totalOutputTokens,
+          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+        };
+        break;
+      }
+
+      if (name === "submit_account_analysis") {
+        terminalOutcome = {
+          status: "concluido",
+          output: { summary: args.summary, influenceMap: args.influenceMap ?? [], sowEstimate: args.sowEstimate, purchasingPower: args.purchasingPower },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
           confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
           tokensInput: totalInputTokens,

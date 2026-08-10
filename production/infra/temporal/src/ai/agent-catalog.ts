@@ -12,7 +12,8 @@ export type AgentKey =
   | "inteligencia-oportunidade"
   | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
-  | "gestor-comercial";
+  | "gestor-comercial"
+  | "inteligencia-conta";
 
 export interface AgentRuntimeDefinition {
   key: AgentKey;
@@ -23,6 +24,8 @@ export interface AgentRuntimeDefinition {
   tools: string[];
   /** Se o agente pode terminar propondo uma ação que precisa de aprovação (doc 01 §11.2) — 'informativo' nunca propõe, só responde. */
   canProposeAction: boolean;
+  /** doc 12 §3 Fase 16 — se o agente pode terminar entregando uma análise estruturada real (`submit_account_analysis`, `agent-runtime.ts`) em vez de só um resumo em texto. Default false (7 agentes originais). */
+  canSubmitAnalysis?: boolean;
 }
 
 export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
@@ -87,6 +90,16 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
       "Você é o agente Gestor Comercial do CMCRM. Consulte o resumo real das oportunidades abertas da organização e produza um resumo objetivo de risco/concentração/forecast simples, com evidência real (números vindos da ferramenta). Termine sempre chamando `no_action` com o resumo em `summary`.",
     tools: ["list_open_opportunities_summary"],
     canProposeAction: false,
+  },
+  {
+    key: "inteligencia-conta",
+    name: "Inteligência de Conta",
+    description: "Mapa de influência, SOW e poder de compra real da empresa alvo (doc 12 §3 Fase 16).",
+    systemPrompt:
+      "Você é o agente de Inteligência de Conta do CMCRM. Seu objetivo é sintetizar, SEMPRE a partir de dado real (nunca invenção), um mapa de influência, uma estimativa de Share of Wallet (SOW) e uma avaliação de poder de compra para a empresa alvo. Passos: (1) chame `get_company` para entender o ramo de atuação/porte/situação cadastral real da empresa; (2) chame `get_account_contacts` para ler os contatos/decisores REAIS já cadastrados (podem vir de um serviço externo de enriquecimento ou de cadastro manual — se não houver nenhum contato, diga isso explicitamente, nunca invente um decisor); (3) chame `list_company_opportunities` e `list_recent_communications` para entender o histórico comercial real. Depois de consultar o necessário, termine SEMPRE chamando `submit_account_analysis` com: summary (visão geral real da conta), influenceMap (lista dos contatos reais avaliados, cada item com evidence citando de onde veio a avaliação — cargo, histórico, comunicação real; pode ser uma lista vazia se não houver contato nenhum), sowEstimate (estimativa textual de SOW com racional real baseado em oportunidades/porte, nunca um número sem base), purchasingPower ('alto'|'medio'|'baixo' com base real em porte/CNAE/faturamento conhecidos), evidence (evidência agregada real) e confidence (0 a 1, mais baixa quando o dado disponível for escasso). Se faltar dado real para alguma dimensão da análise, diga isso explicitamente em vez de inventar.",
+    tools: ["get_company", "get_account_contacts", "list_company_opportunities", "list_recent_communications"],
+    canProposeAction: false,
+    canSubmitAnalysis: true,
   },
 ];
 

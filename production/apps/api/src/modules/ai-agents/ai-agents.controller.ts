@@ -37,7 +37,7 @@ export class AiAgentsController {
   @Get("agents")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Catálogo real dos 7 agentes (doc 01 §10.2) + configuração por organização (doc 10 §3, '/app/admin/ai/autonomy'/'/app/admin/ai/skills')" })
+  @ApiOperation({ summary: "Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) + configuração por organização (doc 10 §3, '/app/admin/ai/autonomy'/'/app/admin/ai/skills')" })
   listAgents(@TenantCtx() tenantContext: TenantContext) {
     return this.aiAgents.listAgents(tenantContext);
   }

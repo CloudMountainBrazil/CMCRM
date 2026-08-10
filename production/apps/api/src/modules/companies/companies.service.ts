@@ -1,8 +1,9 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
@@ -40,10 +41,22 @@ export interface ImportResult {
  */
 @Injectable()
 export class CompaniesService {
+  private readonly logger = new Logger(CompaniesService.name);
+
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
+    @Inject(AccountIntelligenceService) private readonly accountIntelligence: AccountIntelligenceService,
   ) {}
+
+  /** "Melhor esforço" real (doc 12 §3 Fase 16) — uma falha aqui NUNCA impede a empresa de ser criada/editada, só fica registrada em log. */
+  private async triggerAccountIntelligence(tenantContext: TenantContext, viewerEmail: string, company: { id: string; taxId: string | null; domain: string | null; name: string }) {
+    try {
+      await this.accountIntelligence.enrich(tenantContext, viewerEmail, company, "automatico");
+    } catch (err) {
+      this.logger.warn(`enriquecimento automático de inteligência de conta falhou para empresa ${company.id} (melhor esforço, doc 12 Fase 16): ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   async list(tenantContext: TenantContext, query?: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -134,6 +147,7 @@ export class CompaniesService {
         "companies.address",
         "companies.enrichment_source as enrichmentSource",
         "companies.enriched_at as enrichedAt",
+        "companies.is_strategic as isStrategic",
         "companies.created_at as createdAt",
         "companies.updated_at as updatedAt",
       ])
@@ -165,9 +179,9 @@ export class CompaniesService {
    * escrita) — mesma disciplina "melhor esforço" do bootstrap de organização (`tryEnrich`
    * nunca lança, uma falha na fonte externa nunca bloqueia a criação da empresa).
    */
-  async create(tenantContext: TenantContext, dto: CreateCompanyDto) {
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
     const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId);
-    return withTenant(this.db, tenantContext, async (trx) => {
+    const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       const inserted = await trx
         .insertInto("companies")
@@ -198,16 +212,29 @@ export class CompaniesService {
           address: enrichment?.address ? JSON.stringify(enrichment.address) : null,
           enrichment_source: enrichment?.source ?? null,
           enriched_at: enrichment ? new Date().toISOString() : null,
+          is_strategic: dto.isStrategic ?? false,
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
+
+    if (dto.isStrategic === true) {
+      await this.triggerAccountIntelligence(tenantContext, viewerEmail, { id: created.id, taxId: created.taxId, domain: created.domain, name: created.name ?? "" });
+    }
+
+    return created;
   }
 
-  async update(tenantContext: TenantContext, id: string, dto: UpdateCompanyDto) {
-    return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("companies").select(["id"]).where("id", "=", id).executeTakeFirst();
+  /**
+   * `viewerEmail` opcional (doc 12 §3 Fase 16): só quem chama via HTTP autenticado
+   * (`CompaniesController`) precisa disparar o gatilho automático de inteligência de conta;
+   * chamadores internos sem contexto de viewer real (ex. `EconomicGroupsService.linkCompany`,
+   * que nunca muda `isStrategic`) seguem funcionando sem passar o parâmetro.
+   */
+  async update(tenantContext: TenantContext, id: string, dto: UpdateCompanyDto, viewerEmail?: string) {
+    const result = await withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx.selectFrom("companies").select(["id", "is_strategic as isStrategic"]).where("id", "=", id).executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
@@ -230,12 +257,20 @@ export class CompaniesService {
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
           ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
           ...(dto.economicGroupId !== undefined ? { economic_group_id: dto.economicGroupId } : {}),
+          ...(dto.isStrategic !== undefined ? { is_strategic: dto.isStrategic } : {}),
         })
         .where("id", "=", id)
         .execute();
 
-      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      const updated = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
+      return { updated, becameStrategic: dto.isStrategic === true && !existing.isStrategic };
     });
+
+    if (result.becameStrategic && viewerEmail) {
+      await this.triggerAccountIntelligence(tenantContext, viewerEmail, { id: result.updated.id, taxId: result.updated.taxId, domain: result.updated.domain, name: result.updated.name ?? "" });
+    }
+
+    return result.updated;
   }
 
   /**

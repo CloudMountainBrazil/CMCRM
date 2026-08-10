@@ -12,9 +12,10 @@ const SUPPORT_BADGE: Record<AgentDto["realExecutionSupport"], { label: string; v
 
 /**
  * `/app/admin/ai/skills` (Fase 10, doc 10 §3) — era `StubPage` (doc 09 §2). Catálogo real dos
- * 7 agentes (doc 01 §10.2), skills/ferramentas reais e o que cada um prova de ponta a ponta
- * nesta fase (`realExecutionSupport`, honesto — nem todos têm efeito real provado). "Testar"
- * leva para `/app/admin/ai/runs` já filtrado pelo agente (mesma tela dispara execução real).
+ * 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16),
+ * skills/ferramentas reais e o que cada um prova de ponta a ponta nesta fase
+ * (`realExecutionSupport`, honesto — nem todos têm efeito real provado). "Testar" leva para
+ * `/app/admin/ai/runs` já filtrado pelo agente (mesma tela dispara execução real).
  */
 export function AdminAiSkillsPage() {
   const [agents, setAgents] = useState<AgentDto[]>([]);
@@ -37,7 +38,7 @@ export function AdminAiSkillsPage() {
   }
 
   return (
-    <AdminLayout active="ia-skills" title="Agentes e skills" description="Catálogo real dos 7 agentes (doc 01 §10.2) — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.">
+    <AdminLayout active="ia-skills" title="Agentes e skills" description="Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) — responsabilidades, skills, ferramentas autorizadas e autonomia baseline.">
       {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
       <div className="flex flex-col gap-3">
         {agents.map((agent) => (
