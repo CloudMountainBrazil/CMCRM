@@ -1,6 +1,6 @@
 import { proxyActivities, sleep, continueAsNew } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
-import { msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
+import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
 const { runSlaSweep } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
@@ -223,7 +223,23 @@ const { ingestGoogleNotificationActivity, ingestMicrosoftNotificationActivity } 
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
-/** Nunca deixa um ciclo com erro (credencial ausente) travado sem nova tentativa — reagenda em 1h em vez de repetir o buffer inteiro de 24h/6h. */
+/**
+ * Nunca deixa um ciclo com erro (credencial ausente) travado sem nova tentativa — reagenda em
+ * 1h em vez de repetir o buffer inteiro de 24h/6h.
+ *
+ * Achado real (bug de causa raiz da tempestade de retry que sobrecarregou `cmcrm-dev-01` em
+ * 10/08/2026, doc 12 Fase 16 — confirmado ao vivo via `temporal workflow list`: dezenas de
+ * `googleWatchRenewalWorkflow` em `ContinuedAsNew` a cada poucos segundos, load average de
+ * pico 69): o valor abaixo é um DELTA (1h a partir de agora), mas era somado direto a
+ * `Date.now()` e guardado como se fosse um `expiresAtMs` cru — `msUntilNextRenewal` sempre
+ * SUBTRAI o buffer (24h para Google, 6h para Microsoft) desse valor antes de calcular o
+ * delay. `Date.now() + 1h - 24h` cai ~23h no passado → delay vira 0 → o workflow disparava de
+ * novo IMEDIATAMENTE, falhava noutra vez (sem credencial real), recalculava outro `+1h`
+ * igualmente inválido — loop apertado para sempre, nunca um erro visível (o workflow nunca
+ * lança, só gira). Cada chamador soma o MESMO buffer que `msUntilNextRenewal` vai subtrair
+ * depois (`+ DEFAULT_RENEWAL_BUFFER_MS` no Google, `+ SUBSCRIPTION_RENEWAL_BUFFER_MS` no
+ * Microsoft) — assim o delay real após uma falha volta a ser os 1h pretendidos, nunca 0.
+ */
 const RETRY_AFTER_ERROR_MS = 60 * 60 * 1000;
 
 export interface GoogleWatchRenewalWorkflowInput {
@@ -241,11 +257,11 @@ export async function googleWatchRenewalWorkflow(input: GoogleWatchRenewalWorkfl
   const next: GoogleWatchRenewalWorkflowInput = { ...input };
   if (gmailDelay <= calendarDelay) {
     const result = await renewGmailWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
-    next.gmailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+    next.gmailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
   }
   if (calendarDelay <= gmailDelay) {
     const result = await renewCalendarWatchActivity({ organizationId: input.organizationId, connectionId: input.connectionId });
-    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + DEFAULT_RENEWAL_BUFFER_MS;
   }
   return continueAsNew<typeof googleWatchRenewalWorkflow>(next);
 }
@@ -268,11 +284,11 @@ export async function microsoftSubscriptionRenewalWorkflow(input: MicrosoftSubsc
   const next: MicrosoftSubscriptionRenewalWorkflowInput = { ...input };
   if (mailDelay <= calendarDelay) {
     const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_mail" });
-    next.mailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+    next.mailExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
   }
   if (calendarDelay <= mailDelay) {
     const result = await renewGraphSubscriptionActivity({ organizationId: input.organizationId, connectionId: input.connectionId, resource: "graph_calendar" });
-    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS;
+    next.calendarExpiresAtMs = result.expiresAtMs ?? Date.now() + RETRY_AFTER_ERROR_MS + SUBSCRIPTION_RENEWAL_BUFFER_MS;
   }
   return continueAsNew<typeof microsoftSubscriptionRenewalWorkflow>(next);
 }

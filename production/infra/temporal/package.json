@@ -17,6 +17,7 @@
     "ensure-calendar-poll-schedule": "tsx scripts/ensure-calendar-poll-schedule.ts",
     "trigger-calendar-poll-now": "tsx scripts/trigger-calendar-poll-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
+    "terminate-workflow": "tsx scripts/terminate-workflow.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

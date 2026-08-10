@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
+import { Connection, WorkflowClient } from "@temporalio/client";
 import { createDb, createPool, withTenant } from "db";
 
 /**
@@ -155,4 +156,16 @@ test("renovação real de watch do Google sobrevive a um restart real do worker 
   expect(pidsAfter.some((pid) => pidsBefore.includes(pid)), "PID do worker depois do restart é o MESMO de antes — o processo antigo não morreu de verdade").toBe(false);
 
   await db.destroy();
+
+  // Limpeza real de higiene (doc 12 Fase 16, achado real): este teste inicia um workflow de
+  // "renovação para sempre" (`googleWatchRenewalWorkflow`) e, sem isto, ele ficava rodando
+  // órfão indefinidamente contra uma conexão de teste sem credencial real — dezenas
+  // acumuladas de execuções passadas, combinadas com um bug real de backoff (corrigido na
+  // mesma fase), sobrecarregaram o host. Melhor esforço: não falha o teste se a limpeza
+  // falhar, já que não faz parte do critério real de validação da renovação em si.
+  try {
+    execFileSync("pnpm", ["terminate-workflow", `google-watch-renewal-${connectionId}`], { cwd: temporalDir, stdio: "inherit" });
+  } catch (err) {
+    console.warn(`[integrations.spec.ts] não foi possível encerrar o workflow de teste (melhor esforço): ${err instanceof Error ? err.message : String(err)}`);
+  }
 });
