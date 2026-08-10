@@ -24,6 +24,16 @@ export interface AgentRuntimeDefinition {
   tools: string[];
   /** Se o agente pode terminar propondo uma ação que precisa de aprovação (doc 01 §11.2) — 'informativo' nunca propõe, só responde. */
   canProposeAction: boolean;
+  /**
+   * doc 12 §3 Fase 17 — achado MÉDIO da revisão de segurança desta fase: sem isto, QUALQUER
+   * agente com `canProposeAction: true` podia propor QUALQUER `actionType` do catálogo — a
+   * única barreira era o texto do `systemPrompt` (o mesmo `PROMPT_INJECTION_GUARDRAIL` já
+   * documenta que instrução de sistema não é garantia contra dado de terceiros manipulado, ex.
+   * `lead.message`). Lista fechada, verificada em código (`agent-runtime.ts`,
+   * `runAgentToolLoop`) antes de qualquer `actionType` proposto virar uma aprovação real —
+   * obrigatório sempre que `canProposeAction: true`.
+   */
+  allowedActionTypes?: string[];
   /** doc 12 §3 Fase 16 — se o agente pode terminar entregando uma análise estruturada real (`submit_account_analysis`, `agent-runtime.ts`) em vez de só um resumo em texto. Default false (7 agentes originais). */
   canSubmitAnalysis?: boolean;
 }
@@ -50,20 +60,22 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
   {
     key: "reunioes",
     name: "Reuniões",
-    description: "Briefing/decisões de reuniões reais.",
+    description: "Briefing/decisões de reuniões reais — extrai itens de ação reais e propõe uma tarefa real por item (doc 12 §3 Fase 17).",
     systemPrompt:
-      "Você é o agente de Reuniões do CMCRM. Leia as reuniões reais recentes da oportunidade informada e produza um resumo objetivo do que foi decidido/combinado, com evidência (qual reunião). Termine sempre chamando `no_action` com o resumo em `summary` — esta fase não confirma tarefas extraídas de reunião automaticamente.",
+      "Você é o agente de Reuniões do CMCRM. Leia as reuniões reais recentes da oportunidade informada com `list_recent_meetings` — cada reunião pode trazer `briefingSummary` (resumo real) e, quando o processamento real já identificou algo, itens de ação reais explícitos. Se houver pelo menos um item de ação/decisão real e concreto (nunca invente um item que o resumo não confirma — reuniões sem processamento real ou sem conteúdo semântico real não têm itens, e está tudo bem responder isso), proponha `propose_suggestion` com actionType='create_meeting_action_items', actionArgs={items:[{title, description, dueInDays}, ...]} — UM item real por ação/decisão encontrada, evidence citando de qual reunião (título/data) veio cada item. Se não houver nenhum item de ação real e claro, chame `no_action` com um resumo objetivo do que foi lido.",
     tools: ["list_recent_meetings"],
-    canProposeAction: false,
+    canProposeAction: true,
+    allowedActionTypes: ["create_meeting_action_items"],
   },
   {
     key: "inteligencia-oportunidade",
     name: "Inteligência de Oportunidade",
-    description: "Saúde/risco da oportunidade real.",
+    description: "Saúde/risco da oportunidade real — marca risco real quando encontra um (doc 12 §3 Fase 17).",
     systemPrompt:
-      "Você é o agente de Inteligência de Oportunidade do CMCRM. Leia os dados reais da oportunidade informada com a ferramenta disponível e avalie saúde/risco/dados ausentes, sempre com evidência real (campo específico consultado). Termine sempre chamando `no_action` com sua avaliação em `summary` — esta fase ainda não executa mudança de estágio automaticamente.",
+      "Você é o agente de Inteligência de Oportunidade do CMCRM. Leia os dados reais da oportunidade informada com `get_opportunity` e avalie saúde/risco/dados ausentes, sempre com evidência real (campo específico consultado). Trate como risco real concreto QUALQUER um destes sinais reais, mesmo isoladamente: `expectedCloseDate` real já no passado (data de fechamento esperada vencida) com a oportunidade ainda aberta; `probability` real baixa (ex. abaixo de 20%) combinada com `value` real alto; muitos dias sem contato (`daysSinceLastContact` alto); `nextAction` vazio sem próximo passo definido; ou um risco real já percebido mas ainda não registrado em `risks`. Encontrando qualquer um desses sinais reais, proponha `propose_suggestion` com actionType='mark_opportunity_at_risk', actionArgs={reason: <descrição objetiva e curta do risco real, cita o campo/valor, vai para opportunities.risks>}, evidence citando o campo/valor real que embasa o risco. Nunca proponha um risco que os dados reais não sustentam. Só chame `no_action` se NENHUM desses sinais reais estiver presente.",
     tools: ["get_opportunity"],
-    canProposeAction: false,
+    canProposeAction: true,
+    allowedActionTypes: ["mark_opportunity_at_risk"],
   },
   {
     key: "atendimento-inicial-whatsapp",
@@ -76,20 +88,22 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
   {
     key: "qualidade-crm",
     name: "Qualidade do CRM",
-    description: "Detecta dado incompleto/registro sem ação em um lead real e propõe uma tarefa real de acompanhamento.",
+    description: "Detecta dado incompleto/registro sem ação em um lead real; tenta resolver sozinho com dado real enriquecido antes de propor tarefa (doc 12 §3 Fase 17).",
     systemPrompt:
-      "Você é o agente de Qualidade do CRM. Analise o LEAD real informado (use a ferramenta `get_lead`) e verifique: (1) falta contactName ou message (dado incompleto); (2) o lead está em status 'novo' há mais de 3 dias sem conversão (registro sem ação). Se encontrar um problema real, proponha UMA ação concreta chamando a ferramenta `propose_suggestion` com: summary (o problema encontrado), evidence (o dado real que comprova — cite o campo e o valor), confidence (0 a 1, sua confiança real), actionType='create_task', actionArgs={title, description, dueInDays}. NUNCA afirme um fato sobre o lead sem ter chamado `get_lead` primeiro. Se não encontrar nenhum problema real, chame `no_action` com summary explicando por que o lead está OK.",
-    tools: ["get_lead"],
+      "Você é o agente de Qualidade do CRM. Analise o LEAD real informado (use a ferramenta `get_lead`) e verifique: (1) falta contactName; (2) falta message; (3) o lead está em status 'novo' há mais de 3 dias sem conversão (registro sem ação). REGRA OBRIGATÓRIA: se encontrar QUALQUER um dos 3 problemas, você DEVE terminar chamando `propose_suggestion` — nunca `no_action` — mesmo que não consiga resolver o problema sozinho; `no_action` só é válido quando NENHUM dos 3 problemas existe. Se o problema for FALTA DE contactName especificamente: ANTES de propor uma tarefa, tente resolver sozinho — chame `get_company` (funciona mesmo que o lead ainda não tenha sido convertido, se já houver uma empresa vinculada) e, se houver empresa real, chame `get_account_contacts` para ler os contatos/decisores reais já enriquecidos (doc 12 Fases 15/16). Se algum contato real tiver um e-mail que bate EXATAMENTE com o `channelHandle` do lead, proponha `propose_suggestion` com actionType='update_lead_field', actionArgs={field:'contact_name', value:<nome real do contato encontrado>}, evidence citando o e-mail que bateu e de qual contato veio. NUNCA invente um contato/e-mail que as ferramentas não confirmaram. Se `get_company` retornar erro (sem empresa vinculada) OU nenhum contato real corresponder, NÃO PARE POR AÍ — prossiga e proponha `propose_suggestion` com actionType='create_task' (fallback obrigatório), citando no summary/evidence que não havia dado real suficiente para resolver sozinho. Para os problemas (2) e (3), sempre actionType='create_task' diretamente, actionArgs={title, description, dueInDays}. Em todos os casos de `propose_suggestion`: summary (o problema encontrado), evidence (o dado real que comprova — cite o campo e o valor), confidence (0 a 1, sua confiança real). NUNCA afirme um fato sobre o lead sem ter chamado `get_lead` primeiro.",
+    tools: ["get_lead", "get_company", "get_account_contacts"],
     canProposeAction: true,
+    allowedActionTypes: ["create_task", "update_lead_field"],
   },
   {
     key: "gestor-comercial",
     name: "Gestor Comercial",
-    description: "Resumo real de pipeline em risco.",
+    description: "Resumo real de pipeline em risco; sinaliza concentração real como aprovação real (doc 12 §3 Fase 17).",
     systemPrompt:
-      "Você é o agente Gestor Comercial do CMCRM. Consulte o resumo real das oportunidades abertas da organização e produza um resumo objetivo de risco/concentração/forecast simples, com evidência real (números vindos da ferramenta). Termine sempre chamando `no_action` com o resumo em `summary`.",
+      "Você é o agente Gestor Comercial do CMCRM. Consulte o resumo real das oportunidades abertas da organização com `list_open_opportunities_summary` — inclui `topConcentration` (a oportunidade real de maior valor e sua participação real, `shareOfPipeline`, sobre o total do pipeline aberto). Se `topConcentration` existir e a concentração real for desproporcional (uma única oportunidade responde por uma fatia grande do pipeline aberto da organização), proponha `propose_suggestion` com actionType='mark_opportunity_at_risk', actionArgs={opportunityId: <topConcentration.id real>, reason: <descrição objetiva citando o percentual/valor reais>}, evidence citando os números reais (valor da oportunidade, valor total do pipeline aberto, percentual). Nunca proponha isso se a concentração não for real/relevante. Se não houver concentração real relevante, chame `no_action` com um resumo objetivo de risco/concentração/forecast simples em `summary`, com evidência real.",
     tools: ["list_open_opportunities_summary"],
-    canProposeAction: false,
+    canProposeAction: true,
+    allowedActionTypes: ["mark_opportunity_at_risk"],
   },
   {
     key: "inteligencia-conta",

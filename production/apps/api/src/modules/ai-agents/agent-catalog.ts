@@ -76,7 +76,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["list_recent_meetings"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
-    realExecutionSupport: "read_only",
+    realExecutionSupport: "full",
   },
   {
     key: "inteligencia-oportunidade",
@@ -87,7 +87,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["get_opportunity", "list_opportunity_activities"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel: "Alteração de estágio — pacote de aprovação (doc 01 §11.2)",
-    realExecutionSupport: "read_only",
+    realExecutionSupport: "full",
   },
   {
     key: "atendimento-inicial-whatsapp",
@@ -106,9 +106,9 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     description: "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
     targetTypes: ["lead", "company", "opportunity"],
     skills: ["detectar-dado-incompleto", "detectar-registro-sem-acao"],
-    tools: ["get_lead"],
+    tools: ["get_lead", "get_company", "get_account_contacts"],
     baselineAutonomy: "pacote_aprovacao",
-    baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
+    baselineActionLabel: "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
     realExecutionSupport: "full",
   },
   {

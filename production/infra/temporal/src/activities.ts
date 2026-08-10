@@ -847,6 +847,14 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   const actionType = (outcome.output as { actionType?: string }).actionType;
   const actionTitle = actionArgs?.title ? String(actionArgs.title) : "";
   const itemLabel = `${summary}${actionTitle ? ` — ${actionTitle}` : ""}`.slice(0, 500);
+  // doc 12 §3 Fase 17 — achado real (não hipotético, encontrado rodando o e2e da fase): um
+  // agente sem oportunidade como alvo direto da execução (ex. Gestor Comercial, org-wide) pode
+  // propor uma ação real sobre uma oportunidade ESPECÍFICA via `actionArgs.opportunityId`
+  // (`mark_opportunity_at_risk`). Sem isto, `related_opportunity_id` ficava sempre null para
+  // esse caso — a aprovação era criada de verdade, mas ficava INVISÍVEL em `ApprovalsService.
+  // list()`/`findById()` (recorte de visibilidade herda de `relatedOpportunityId`, doc 12 §3
+  // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
+  const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
 
   try {
     const approvalId = await withTenant(db, { organizationId }, async (trx) => {
@@ -857,7 +865,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           category: "ia",
           subject: summary.slice(0, 500),
           requested_by_user_id: null,
-          related_opportunity_id: input.targetType === "opportunity" ? input.targetId : null,
+          related_opportunity_id: relatedOpportunityId,
           related_lead_id: input.targetType === "lead" ? input.targetId : null,
           evidence: outcome.evidence,
           status: "pendente",
@@ -898,12 +906,28 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     // rápidos em "Analisar com IA") — 23505 real, convertido aqui em 400 real, nunca 500
     // genérico (mesmo padrão de `ProductsService.isUniqueCodeViolation`/`ApprovalsService.
     // isUniqueViolation`).
-    const isUniqueViolation = typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
-    if (isUniqueViolation) {
+    const errorCode = typeof error === "object" && error !== null && "code" in error ? (error as { code?: string }).code : undefined;
+    if (errorCode === "23505") {
       await finishAiRun(db, organizationId, input.runId, {
         status: "falha",
         output: outcome.output,
         errorMessage: "já existe uma sugestão de IA pendente para este lead",
+        ...commonPatch,
+      });
+      return { status: "falha" };
+    }
+    // Achado MÉDIO da revisão de segurança da Fase 17 (doc 12 §3): desde esta fase,
+    // `related_opportunity_id` pode vir de `actionArgs.opportunityId` — controlado pelo LLM
+    // (agente Gestor Comercial, sem oportunidade como alvo direto) — não mais só de
+    // `input.targetId` (sempre um id real do workflow). Uma alucinação plausível do modelo
+    // (id que não existe) violava a FK (23503) e subia como exceção não tratada da Activity,
+    // deixando o `ai_run` sem status final coerente. Mesmo padrão do 23505 acima — nunca 500
+    // genérico nem estado pendente indefinido.
+    if (errorCode === "23503") {
+      await finishAiRun(db, organizationId, input.runId, {
+        status: "falha",
+        output: outcome.output,
+        errorMessage: "actionArgs.opportunityId proposto pelo agente não corresponde a uma oportunidade real",
         ...commonPatch,
       });
       return { status: "falha" };

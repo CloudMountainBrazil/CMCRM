@@ -108,6 +108,20 @@ const NO_ACTION_SCHEMA: ToolSchema = {
   },
 };
 
+/**
+ * doc 12 §3 Fase 17 — catálogo de `actionType` expandido incrementalmente (cada tipo real de
+ * problema ganha seu próprio executor real no listener, `ai-approval-decision.listener.ts`):
+ * - 'create_task': original (Fase 10) — tarefa real de acompanhamento, fallback padrão quando
+ *   nenhum dado real está disponível para resolver o problema sozinho.
+ * - 'update_lead_field': agente resolveu o dado sozinho (ex. `contact_name` via enriquecimento
+ *   real das Fases 15/16) — `actionArgs.field`/`actionArgs.value`.
+ * - 'create_meeting_action_items': UM item de ação real por decisão extraída de uma reunião
+ *   real (agente Reuniões) — `actionArgs.items[]`, cada item vira uma tarefa real própria.
+ * - 'mark_opportunity_at_risk': risco real detectado (Inteligência de Oportunidade, direto na
+ *   oportunidade alvo; ou Gestor Comercial, concentração real de pipeline, `actionArgs.
+ *   opportunityId` explícito por não ter uma oportunidade como alvo direto da execução) —
+ *   registra o motivo real em `opportunities.risks` (campo já existente, nunca fabricado).
+ */
 const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
   type: "function",
   function: {
@@ -119,15 +133,38 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
         summary: { type: "string", description: "O problema/oportunidade real encontrado." },
         evidence: { type: "string", description: "O dado real que comprova a sugestão — cite o campo e valor exatos vindos de uma ferramenta." },
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
-        actionType: { type: "string", enum: ["create_task"], description: "Tipo de ação proposta." },
+        actionType: {
+          type: "string",
+          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk"],
+          description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fase 17). O formato de actionArgs depende do tipo escolhido.",
+        },
         actionArgs: {
           type: "object",
+          description:
+            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada. mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto.",
           properties: {
             title: { type: "string" },
             description: { type: "string" },
             dueInDays: { type: "number" },
+            field: { type: "string", enum: ["contact_name"] },
+            value: { type: "string" },
+            items: {
+              type: "array",
+              maxItems: 20,
+              items: {
+                type: "object",
+                properties: {
+                  title: { type: "string" },
+                  description: { type: "string" },
+                  dueInDays: { type: "number" },
+                },
+                required: ["title"],
+                additionalProperties: false,
+              },
+            },
+            reason: { type: "string" },
+            opportunityId: { type: "string" },
           },
-          required: ["title"],
           additionalProperties: false,
         },
       },
@@ -513,17 +550,34 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
 
   if (toolName === "list_open_opportunities_summary") {
     return withTenant(db, { organizationId }, async (trx) => {
-      const rows = await trx.selectFrom("opportunities").select(["id", "value", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").execute();
+      const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").execute();
       const totalValue = rows.reduce((sum, row) => sum + Number(row.value), 0);
       const staleCount = rows.filter((row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000).length;
-      return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount };
+      // doc 12 §3 Fase 17 — a oportunidade real de maior valor e sua participação real sobre o
+      // pipeline aberto, para o agente Gestor Comercial poder citar uma oportunidade real
+      // concreta ao propor `mark_opportunity_at_risk` (antes só existiam números agregados,
+      // sem nenhum id individual — nunca dava pra agir sobre nada específico).
+      const top = rows.reduce<(typeof rows)[number] | null>((max, row) => (!max || Number(row.value) > Number(max.value) ? row : max), null);
+      const topConcentration =
+        top && totalValue > 0 ? { id: top.id, name: top.name, value: Number(top.value), ownerUserId: top.ownerUserId, shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000 } : null;
+      return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount, topConcentration };
     });
   }
 
   if (toolName === "get_account_contacts") {
-    if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
-    return withTenant(db, { organizationId }, (trx) =>
-      trx
+    // doc 12 §3 Fase 17 — generalizado para também resolver via lead convertido (mesmo padrão
+    // já usado por `get_company`/`list_recent_communications`), não só empresa direta: permite
+    // ao agente "Qualidade do CRM" (alvo é sempre um lead) consultar contatos/decisores reais
+    // já enriquecidos (Fases 15/16) da empresa ligada ao lead, quando houver.
+    return withTenant(db, { organizationId }, async (trx) => {
+      let companyId: string | null = null;
+      if (input.targetType === "company") companyId = input.targetId;
+      else if (input.targetType === "lead" && input.targetId) {
+        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+        companyId = lead?.convertedCompanyId ?? null;
+      }
+      if (!companyId) return { note: "alvo ainda não tem empresa real associada — nenhum contato real para ler" };
+      return trx
         .selectFrom("company_people")
         .innerJoin("people", "people.id", "company_people.person_id")
         .select([
@@ -538,9 +592,9 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
           "people.relationship_strength as relationshipStrength",
           "people.enrichment_source as enrichmentSource",
         ])
-        .where("company_people.company_id", "=", input.targetId as string)
-        .execute(),
-    );
+        .where("company_people.company_id", "=", companyId)
+        .execute();
+    });
   }
 
   if (toolName === "list_company_opportunities") {
@@ -675,6 +729,27 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       }
 
       if (name === "propose_suggestion") {
+        const proposedActionType = typeof args.actionType === "string" ? args.actionType : undefined;
+        // Achado MÉDIO da revisão de segurança desta fase: antes desta checagem, QUALQUER
+        // agente com `canProposeAction: true` podia propor QUALQUER `actionType` do catálogo —
+        // a única barreira era o texto do `systemPrompt`, que o próprio `PROMPT_INJECTION_
+        // GUARDRAIL` já documenta não ser garantia contra dado de terceiros manipulado (ex.
+        // `lead.message`). Verificação real em código, lista fechada por agente
+        // (`allowedActionTypes`, `agent-catalog.ts`) — nunca cria uma aprovação para um
+        // `actionType` fora do que aquele agente está autorizado a propor.
+        if (!proposedActionType || !(definition.allowedActionTypes ?? []).includes(proposedActionType)) {
+          terminalOutcome = {
+            status: "falha",
+            output: {},
+            evidence: null,
+            confidence: null,
+            tokensInput: totalInputTokens,
+            tokensOutput: totalOutputTokens,
+            costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+            errorMessage: `agente '${definition.key}' propôs actionType não permitido: '${String(args.actionType)}'`,
+          };
+          break;
+        }
         terminalOutcome = {
           status: "proposto",
           output: { summary: args.summary, actionType: args.actionType, actionArgs: args.actionArgs },

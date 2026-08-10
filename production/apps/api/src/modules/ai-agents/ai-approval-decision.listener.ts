@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 import type { TenantContext } from "db";
 import { LeadsService } from "../leads/leads.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 
@@ -24,12 +25,21 @@ interface AiApprovalDecidedEvent {
  * `TasksModule`/`LeadsModule`/`AiRunsModule`) exatamente para preservar a regra de módulo:
  * `approvals` nunca importa `ai-agents` de volta.
  *
- * Catálogo de `actionType` suportado nesta fase (doc 10 §3, "a decisão tem efeito real"):
- * - 'create_task': único tipo com efeito real provado de ponta a ponta (agente Qualidade do
- *   CRM sugerindo tarefa de acompanhamento sobre um lead real) — chama `TasksService.create`
- *   (nunca INSERT direto na tabela de outro módulo), `origin:'ia'`.
- * Qualquer outro `actionType` (reservado para agentes futuros, ex. `update_opportunity_stage`
- * da Inteligência de Oportunidade) cai no `default` abaixo — marca a execução como
+ * Catálogo de `actionType` suportado (doc 10 §3 + doc 12 §3 Fase 17, "a decisão tem efeito
+ * real"), cada um com executor real próprio, nunca INSERT/UPDATE direto na tabela de outro
+ * módulo — sempre via serviço do módulo dono:
+ * - 'create_task' (Fase 10): agente Qualidade do CRM (fallback quando não resolve sozinho) —
+ *   `TasksService.create`, `origin:'ia'`.
+ * - 'update_lead_field' (Fase 17): agente Qualidade do CRM resolveu `contact_name` sozinho com
+ *   dado real já enriquecido (Fases 15/16) — `LeadsService.update`.
+ * - 'create_meeting_action_items' (Fase 17): agente Reuniões, um item de ação real de uma
+ *   reunião real vira UMA tarefa real cada — `TasksService.create` por item, `origin:'reuniao'`
+ *   (valor já existia em `TASK_ORIGINS` desde a Fase 10, nunca usado de verdade até agora).
+ * - 'mark_opportunity_at_risk' (Fase 17): agente Inteligência de Oportunidade (risco real na
+ *   própria oportunidade alvo) ou Gestor Comercial (concentração real de pipeline, oportunidade
+ *   explícita em `actionArgs.opportunityId`) — `OpportunitiesService.update`, acrescenta o
+ *   motivo real a `opportunities.risks` (campo já existente desde o Gate F, nunca sobrescreve).
+ * Qualquer outro `actionType` cai no `default` no final — marca a execução como
  * `falha_execucao` com uma mensagem real, nunca falha silenciosa.
  */
 @Injectable()
@@ -40,6 +50,7 @@ export class AiApprovalDecisionListener {
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
   ) {}
 
   @OnEvent("ai.approval.decided")
@@ -89,6 +100,78 @@ export class AiApprovalDecisionListener {
       return;
     }
 
-    await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: `actionType real não implementado nesta fase: '${actionType}'` });
+    if (actionType === "update_lead_field") {
+      const field = actionArgs.field;
+      const value = typeof actionArgs.value === "string" ? actionArgs.value.trim() : "";
+      if (field !== "contact_name" || !value) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: `update_lead_field: field/value real inválido (field=${String(field)})` });
+        return;
+      }
+      const leadId = event.relatedLeadId;
+      if (!leadId) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "update_lead_field: aprovação sem lead relacionado" });
+        return;
+      }
+      const updated = await this.leads.update(event.tenantContext, event.viewerEmail, leadId, { contactName: value });
+      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { updatedField: "contact_name", value, leadId: updated.id } });
+      return;
+    }
+
+    if (actionType === "create_meeting_action_items") {
+      // Achado BAIXO da revisão de segurança desta fase: sem teto, uma lista anormalmente
+      // grande vinda do LLM criaria N tarefas reais sequenciais dentro do handler síncrono de
+      // `ai.approval.decided` (aguardado antes da resposta HTTP da decisão) — cap real, mesmo
+      // espírito de "um item real por ação de reunião real", nunca centenas.
+      const MAX_MEETING_ACTION_ITEMS = 20;
+      const rawItems = (Array.isArray(actionArgs.items) ? actionArgs.items : []).slice(0, MAX_MEETING_ACTION_ITEMS);
+      const createdTaskIds: string[] = [];
+      for (const rawItem of rawItems) {
+        const item = (rawItem ?? {}) as Record<string, unknown>;
+        const title = typeof item.title === "string" ? item.title.trim() : "";
+        if (!title) continue;
+        const description = typeof item.description === "string" ? item.description : undefined;
+        const dueInDays = typeof item.dueInDays === "number" ? item.dueInDays : undefined;
+        const dueAt = dueInDays ? new Date(Date.now() + dueInDays * 86_400_000).toISOString() : undefined;
+        const task = await this.tasks.create(event.tenantContext, event.viewerEmail, {
+          title,
+          description,
+          dueAt,
+          opportunityId: event.relatedOpportunityId ?? undefined,
+          origin: "reuniao",
+        });
+        createdTaskIds.push(task.id);
+      }
+      if (createdTaskIds.length === 0) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "create_meeting_action_items: nenhum item real válido para criar tarefa" });
+        return;
+      }
+      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { createdTaskIds } });
+      return;
+    }
+
+    if (actionType === "mark_opportunity_at_risk") {
+      const reason = typeof actionArgs.reason === "string" ? actionArgs.reason.trim() : "";
+      // Achado ALTO da revisão de segurança desta fase: a precedência aqui estava invertida em
+      // relação a `activities.ts` (que, ao CRIAR a aprovação, sempre prioriza o alvo real da
+      // execução — `input.targetId` — sobre `actionArgs.opportunityId`, controlado pelo LLM).
+      // Como o card de aprovação mostrado ao humano herda `event.relatedOpportunityId` (dado
+      // confiável, já escopado), executar com `actionArgs.opportunityId` tinha prioridade podia
+      // gravar risco em uma oportunidade DIFERENTE da que foi de fato revisada/aprovada (mesmo
+      // tenant, mas card ≠ efeito real) — nunca ler nada não confiável primeiro.
+      const opportunityId = event.relatedOpportunityId ?? (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined);
+      if (!reason || !opportunityId) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "mark_opportunity_at_risk: reason/opportunityId real ausente" });
+        return;
+      }
+      const opportunity = await this.opportunities.findById(event.tenantContext, event.viewerEmail, opportunityId);
+      const risks = Array.isArray(opportunity.risks) ? (opportunity.risks as string[]) : [];
+      if (!risks.includes(reason)) {
+        await this.opportunities.update(event.tenantContext, event.viewerEmail, opportunityId, { risks: [...risks, reason] });
+      }
+      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { markedAtRiskOpportunityId: opportunityId, reason } });
+      return;
+    }
+
+    await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: `actionType real não implementado: '${actionType}'` });
   }
 }

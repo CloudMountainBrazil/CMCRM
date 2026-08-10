@@ -4,6 +4,7 @@ import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProposalsService } from "../proposals/proposals.service.js";
 import type { DecideApprovalItemDto } from "./dto/decide-approval-item.dto.js";
 
@@ -69,6 +70,7 @@ export class ApprovalsService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(ProposalsService) private readonly proposals: ProposalsService,
     @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(EventEmitter2) private readonly events: EventEmitter2,
   ) {}
 
@@ -93,8 +95,18 @@ export class ApprovalsService {
     return "pendente";
   }
 
-  /** Fase 10: cada categoria herda o recorte da entidade que a originou — 'comerciais' de `proposals`, 'ia' de `leads` (opportunity-scoped 'ia' fica para quando um agente propuser sobre oportunidade real ganhar efeito, Fase 10 só prova lead). */
-  private async isRowInScope(tenantContext: TenantContext, viewerEmail: string, row: { relatedProposalId: string | null; relatedLeadId: string | null }): Promise<boolean> {
+  /**
+   * Fase 10: cada categoria herda o recorte da entidade que a originou — 'comerciais' de
+   * `proposals`, 'ia' de `leads` OU `opportunities` (doc 12 §3 Fase 17: achado real, não
+   * hipotético — os 3 novos agentes com efeito real sobre oportunidade, `Inteligência de
+   * Oportunidade`/`Gestor Comercial`, criavam a aprovação normalmente via
+   * `runAiAgentActivity`/`related_opportunity_id`, mas ficavam INVISÍVEIS em `list()`/
+   * `findById()` — nem apareciam na fila, nem podiam ser decididas via `PATCH`, 404 real —
+   * porque este método/`scopeKey()` só conheciam `relatedProposalId`/`relatedLeadId`,
+   * comportamento aqui documentado como deliberado até o momento em que um agente propusesse
+   * de verdade sobre uma oportunidade, o que só passou a acontecer nesta fase).
+   */
+  private async isRowInScope(tenantContext: TenantContext, viewerEmail: string, row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null }): Promise<boolean> {
     if (row.relatedProposalId) {
       return this.proposals
         .findById(tenantContext, viewerEmail, row.relatedProposalId)
@@ -107,12 +119,19 @@ export class ApprovalsService {
         .then(() => true)
         .catch(() => false);
     }
+    if (row.relatedOpportunityId) {
+      return this.opportunities
+        .findById(tenantContext, viewerEmail, row.relatedOpportunityId)
+        .then(() => true)
+        .catch(() => false);
+    }
     return false;
   }
 
-  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null }): string | null {
+  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null }): string | null {
     if (row.relatedProposalId) return `p:${row.relatedProposalId}`;
     if (row.relatedLeadId) return `l:${row.relatedLeadId}`;
+    if (row.relatedOpportunityId) return `o:${row.relatedOpportunityId}`;
     return null;
   }
 
