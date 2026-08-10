@@ -21,6 +21,7 @@ import { communicationsRoute } from "./routes/app/communications/index.js";
 import { companiesListRoute, companyDetailRoute } from "./routes/app/companies/index.js";
 import { economicGroupDetailRoute, economicGroupsListRoute } from "./routes/app/economic-groups/index.js";
 import { appIndexRoute } from "./routes/app/index.js";
+import { aiAnalysisRoute } from "./routes/app/intelligence/index.js";
 import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
 import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/index.js";
 import { messagesRoute } from "./routes/app/messages/index.js";
@@ -80,6 +81,7 @@ const routeTree = rootRoute.addChildren([
     meetingDetailRoute,
     approvalsListRoute,
     reportsListRoute,
+    aiAnalysisRoute,
   ]),
 ]);
 

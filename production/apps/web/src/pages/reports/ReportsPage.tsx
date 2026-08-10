@@ -39,6 +39,7 @@ import {
   type WinRateBucketDto,
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
+import { ManualReportsPanel } from "./ManualReportsPanel.js";
 import { createSalesTarget, deleteSalesTarget } from "../../api/sales-targets.js";
 import { dateInputValueToIso, formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
@@ -768,6 +769,7 @@ export function ReportsPage() {
           { value: "metas-forecast", label: "Metas e forecast", content: forecastTab },
           { value: "atividade-vendedor", label: "Atividade por vendedor", content: sellerActivityTab },
           { value: "origem-lead", label: "Origem de leads", content: leadOriginTab },
+          { value: "relatorio-manual", label: "Relatório manual", content: <ManualReportsPanel /> },
         ]}
       />
     </div>

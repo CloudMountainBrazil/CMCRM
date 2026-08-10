@@ -190,7 +190,7 @@ export class AiAgentsService {
       mode,
       targetType: dto.targetType ?? null,
       targetId: dto.targetId ?? null,
-      inputSnapshot: { targetType: dto.targetType ?? null, targetId: dto.targetId ?? null },
+      inputSnapshot: { targetType: dto.targetType ?? null, targetId: dto.targetId ?? null, prompt: dto.prompt ?? null },
       createdByUserId: actor.userId,
     });
 
@@ -203,6 +203,7 @@ export class AiAgentsService {
         targetId: dto.targetId ?? null,
         mode,
         requestedByUserEmail: viewerEmail,
+        prompt: dto.prompt ?? null,
       });
     } catch (err) {
       await this.aiRuns.complete(tenantContext, run.id, {

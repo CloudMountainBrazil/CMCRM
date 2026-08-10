@@ -142,6 +142,15 @@ export function ReportsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Fase 19 (doc 12 §3, Parte B) — "Inteligência - Análise de IA": estrela/faísca simples, mesmo desenho de traço fino já usado pelos outros ícones desta paleta. */
+export function AiAnalysisIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M8 1.5l1.4 4.1L13.5 7l-4.1 1.4L8 12.5l-1.4-4.1L2.5 7l4.1-1.4L8 1.5z" />
+    </Icon>
+  );
+}
+
 export function PipelineRiskIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>

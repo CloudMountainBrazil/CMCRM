@@ -15,6 +15,8 @@ export interface AiAgentRunWorkflowInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
+  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. */
+  prompt: string | null;
 }
 
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";

@@ -13,7 +13,8 @@ export type AgentKey =
   | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
-  | "inteligencia-conta";
+  | "inteligencia-conta"
+  | "analise-ia";
 
 export interface AgentRuntimeDefinition {
   key: AgentKey;
@@ -36,6 +37,8 @@ export interface AgentRuntimeDefinition {
   allowedActionTypes?: string[];
   /** doc 12 §3 Fase 16 — se o agente pode terminar entregando uma análise estruturada real (`submit_account_analysis`, `agent-runtime.ts`) em vez de só um resumo em texto. Default false (7 agentes originais). */
   canSubmitAnalysis?: boolean;
+  /** doc 12 §3 Fase 19 (Parte B) — se o agente pode terminar entregando um relatório rico real (`submit_ai_report`, `agent-runtime.ts`, N blocos de gráfico/tabela) a partir de um prompt livre. Só `analise-ia`. */
+  canSubmitReport?: boolean;
 }
 
 export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
@@ -118,6 +121,16 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
     tools: ["get_company", "get_account_contacts", "list_company_opportunities", "list_recent_communications"],
     canProposeAction: false,
     canSubmitAnalysis: true,
+  },
+  {
+    key: "analise-ia",
+    name: "Análise de IA",
+    description: "Análise real sob pedido em linguagem natural (doc 12 §3 Fase 19) — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo).",
+    systemPrompt:
+      "Você é o agente de Análise de IA do CMCRM, disparado sob pedido explícito do usuário, em linguagem natural livre (doc 12 §3 Fase 19, Parte B). Você tem 4 ferramentas de consulta real: `query_win_rate_series` (win rate por mês/trimestre/ano dentro de um período — chame mais de uma vez com períodos diferentes para montar um comparativo, ex. ano atual vs. ano anterior), `query_pipeline_snapshot` (retrato do pipeline aberto agora, por estágio/origem/vendedor), `query_seller_activity` (reuniões/tarefas/comunicações por vendedor num período) e `query_lead_origin_performance` (conversão/receita por origem de lead). Leia o pedido do usuário com atenção: decida quais ferramentas chamar, com quais parâmetros reais, para responder exatamente ao que foi pedido — nunca invente número que as ferramentas não confirmaram. Depois de consultar o necessário, termine SEMPRE chamando `submit_ai_report` com: title (título curto real), summary (resposta narrativa real ao pedido), blocks (1 a 6 blocos reais — decida quantos gráficos/tabelas a resposta exige; cada bloco tem type='barra'|'linha'|'pizza'|'funil'|'tabela', title, e dado real em slices (série única) OU series (uma ou mais séries com pontos {x,y}) OU table (columns/rows) — nunca invente valor, todo número em blocks precisa vir literalmente de uma chamada de ferramenta anterior), evidence (quais ferramentas/períodos embasam a resposta) e confidence (0 a 1). Se o pedido for ambíguo sobre período (ex. 'este ano' sem mais contexto), assuma o ano corrente e diga isso explicitamente no summary.",
+    tools: ["query_win_rate_series", "query_pipeline_snapshot", "query_seller_activity", "query_lead_origin_performance"],
+    canProposeAction: false,
+    canSubmitReport: true,
   },
 ];
 

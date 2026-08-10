@@ -8,7 +8,8 @@ export type AgentKey =
   | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
-  | "inteligencia-conta";
+  | "inteligencia-conta"
+  | "analise-ia";
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";

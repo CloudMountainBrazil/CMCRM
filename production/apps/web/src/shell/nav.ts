@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import {
   AdminIcon,
+  AiAnalysisIcon,
   ApprovalsIcon,
   CalendarIcon,
   CommunicationsIcon,
@@ -93,6 +94,9 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Relatórios", path: "/app/reports", icon: ReportsIcon },
       { label: "Pipeline em risco", path: "/app/reports", icon: PipelineRiskIcon },
       { label: "Qualidade dos dados", path: "/app/reports", icon: DataQualityIcon },
+      // Fase 19 (doc 12 §3, Parte B) — "Inteligência - Análise de IA": prompt livre, sistema
+      // separado do motor de relatórios manual (decisão real da Fase 14, Tema 6).
+      { label: "Análise de IA", path: "/app/intelligence/ai-analysis", icon: AiAnalysisIcon },
     ],
   },
 ];

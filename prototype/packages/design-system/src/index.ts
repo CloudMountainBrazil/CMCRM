@@ -16,6 +16,8 @@ export * from "./components/Sparkline/Sparkline";
 export * from "./components/ChartContainer/ChartContainer";
 export * from "./components/FunnelChart/FunnelChart";
 export * from "./components/PieChart/PieChart";
+export * from "./components/BarChart/BarChart";
+export * from "./components/LineChart/LineChart";
 export * from "./components/Label/Label";
 export * from "./components/Textarea/Textarea";
 export * from "./components/Checkbox/Checkbox";

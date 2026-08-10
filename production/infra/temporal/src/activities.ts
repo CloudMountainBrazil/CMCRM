@@ -728,6 +728,8 @@ export interface RunAiAgentActivityInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
+  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. */
+  prompt: string | null;
 }
 
 export interface RunAiAgentActivityResult {
@@ -843,6 +845,7 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     targetId: input.targetId,
     mode: input.mode,
     requestedByUserEmail: input.requestedByUserEmail,
+    prompt: input.prompt,
   };
   const outcome = await runAgentToolLoop(provider, apiKey, runtimeInput, actorId, db);
 

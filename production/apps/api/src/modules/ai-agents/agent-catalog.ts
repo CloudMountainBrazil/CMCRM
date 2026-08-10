@@ -28,7 +28,8 @@ export type AgentKey =
   | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
-  | "inteligencia-conta";
+  | "inteligencia-conta"
+  | "analise-ia";
 
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 
@@ -131,6 +132,17 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["get_company", "get_account_contacts", "list_company_opportunities", "list_recent_communications"],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Análise de inteligência de conta — automática e informativa (doc 12 §3 Fase 16)",
+    realExecutionSupport: "full",
+  },
+  {
+    key: "analise-ia",
+    name: "Análise de IA",
+    description: "Análise real sob pedido em linguagem natural (\"Inteligência - Análise de IA\") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).",
+    targetTypes: ["none"],
+    skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
+    tools: ["query_win_rate_series", "query_pipeline_snapshot", "query_seller_activity", "query_lead_origin_performance"],
+    baselineAutonomy: "automatico_informativo",
+    baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",
     realExecutionSupport: "full",
   },
 ];

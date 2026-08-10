@@ -853,6 +853,36 @@ export interface SalesTargetsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `report-definitions` (doc 12 §3 Fase 19, Parte A — motor de relatórios manual). `metric`/`dimension`/`chart_type` validados na aplicação, não no banco (ver migration 0026). */
+export interface ReportDefinitionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  created_by_user_id: string | null;
+  name: string;
+  metric: string;
+  dimension: string | null;
+  chart_type: string;
+  period_start: ColumnType<Date, string | undefined | null, string | null> | null;
+  period_end: ColumnType<Date, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-analysis` (doc 12 §3 Fase 19, Parte B — "Inteligência - Análise de IA"). `blocks` guarda a saída rica já pronta (gráficos/tabelas), ver migration 0027. */
+export interface AiSavedAnalysesTable {
+  id: Generated<string>;
+  organization_id: string;
+  created_by_user_id: string | null;
+  ai_run_id: string | null;
+  name: string;
+  prompt: string;
+  summary: string;
+  blocks: ColumnType<unknown, string, string>;
+  evidence: string | null;
+  confidence: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -894,4 +924,6 @@ export interface Database {
   audit_log: AuditLogTable;
   platform_installation_status: PlatformInstallationStatusTable;
   sales_targets: SalesTargetsTable;
+  report_definitions: ReportDefinitionsTable;
+  ai_saved_analyses: AiSavedAnalysesTable;
 }
