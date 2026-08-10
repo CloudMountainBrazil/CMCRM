@@ -24,6 +24,7 @@ import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
 import { syncCustomEmailConnection } from "./integrations/imap-sync.js";
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource } from "./integrations/calendar-sync.js";
 import { resolveActorId, runAgentToolLoop, type AiProvider, type RunAiAgentInput } from "./ai/agent-runtime.js";
+import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -168,16 +169,30 @@ export interface IngestWhatsappMessageResult {
  * is not null`), e `ON CONFLICT` do Postgres não casa automaticamente com índice parcial sem
  * repetir o predicado — checagem explícita evita esse detalhe sutil.
  */
+/**
+ * doc 12 §3 Fase 13 — check mínimo, duplicado de propósito de `loadWhatsappGraphConfig()`
+ * (`apps/api/src/modules/communications/whatsapp/graph-client.ts`, mesmas 2 env vars): este
+ * processo (`infra/temporal`) não importa código de `apps/api` (2 deployáveis independentes,
+ * mesmo motivo de `agent-catalog.ts`/`token-crypto.ts`) — usado só para decidir se dispara o
+ * agente de IA a partir de uma mensagem de WhatsApp, NUNCA para enviar nada (envio real
+ * continua morando só em `apps/api`). Sem credencial real configurada, o gatilho é pulado em
+ * silêncio (regra não-negociável da Fase 13: WhatsApp fica desabilitado sem quebrar a
+ * ingestão da mensagem em si).
+ */
+function isWhatsappConfiguredForAgentTrigger(): boolean {
+  return Boolean(process.env.META_ACCESS_TOKEN && process.env.META_PHONE_NUMBER_ID);
+}
+
 export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): Promise<IngestWhatsappMessageResult> {
   const db = getDb();
-  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+  const result = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const existingMessage = await trx
       .selectFrom("communication_messages")
       .select(["id", "communication_id as communicationId"])
       .where("wa_message_id", "=", input.waMessageId)
       .executeTakeFirst();
     if (existingMessage) {
-      return { communicationId: existingMessage.communicationId, deduplicated: true };
+      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null };
     }
 
     const occurredAtIso = new Date(Number(input.occurredAt) * 1000).toISOString();
@@ -193,6 +208,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       .executeTakeFirst();
 
     let communicationId: string;
+    let newThreadCompanyId: string | null = null;
     if (existingThread) {
       communicationId = existingThread.id;
       await trx
@@ -209,6 +225,13 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
         .execute();
     } else {
       communicationId = randomUUID();
+      // doc 12 §3 Fase 13 — decisão 1 é uma heurística de DOMÍNIO DE E-MAIL (Fase 14 Tema 3);
+      // não existe equivalente real para telefone (WhatsApp), então uma thread nova de
+      // WhatsApp nunca resolve empresa sozinha aqui — só herda um vínculo real se já existir
+      // um `company_id` de uma triagem manual anterior para o mesmo `contact_phone` (achado
+      // real registrado, não uma heurística nova inventada).
+      const priorLink = await trx.selectFrom("communications").select(["company_id as companyId"]).where("contact_phone", "=", input.waId).where("company_id", "is not", null).orderBy("created_at", "desc").limit(1).executeTakeFirst();
+      newThreadCompanyId = priorLink?.companyId ?? null;
       await trx
         .insertInto("communications")
         .values({
@@ -217,6 +240,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
           channel: "whatsapp",
           contact_phone: input.waId,
           contact_name: input.contactName,
+          company_id: newThreadCompanyId,
           status: "aguardando_humano",
           last_message_at: occurredAtIso,
           last_message_preview: preview,
@@ -238,8 +262,19 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       })
       .execute();
 
-    return { communicationId, deduplicated: false };
+    return { communicationId, deduplicated: false, newThreadCompanyId };
   });
+
+  // Disparo real DEPOIS do commit, melhor esforço (ver `ai/ai-agent-trigger.ts`) — só quando
+  // (a) não é reentrega deduplicada, (b) é a 1ª mensagem real de uma thread nova (decisão 2 da
+  // Fase 13: sem debounce adicional além disso) e (c) o WhatsApp Cloud API tem credencial real
+  // configurada (regra não-negociável: WhatsApp fica desabilitado sem credencial real, sem
+  // quebrar a ingestão em si, que já terminou normalmente acima).
+  if (!result.deduplicated && result.newThreadCompanyId && isWhatsappConfiguredForAgentTrigger()) {
+    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId);
+  }
+
+  return { communicationId: result.communicationId, deduplicated: result.deduplicated };
 }
 
 // =============================================================================================
@@ -867,6 +902,13 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           requested_by_user_id: null,
           related_opportunity_id: relatedOpportunityId,
           related_lead_id: input.targetType === "lead" ? input.targetId : null,
+          // doc 12 §3 Fase 13 — SEMPRE o alvo real da própria execução (`input.targetType`),
+          // nunca um id vindo de `actionArgs` controlado pelo LLM (diferente de
+          // `relatedOpportunityId` acima, que precisa desse fallback porque Gestor Comercial
+          // não tem oportunidade como alvo direto) — o agente Comunicação SEMPRE roda com uma
+          // empresa real como alvo direto (`ai-agent-trigger.ts`), então não há caso real que
+          // precise confiar num companyId vindo do modelo.
+          related_company_id: input.targetType === "company" ? input.targetId : null,
           evidence: outcome.evidence,
           status: "pendente",
         })

@@ -290,6 +290,65 @@ export class PeopleService {
     });
   }
 
+  /**
+   * doc 12 §3 Fase 13 (Tema 3 da Fase 14) — telefone/cargo real extraído da assinatura de um
+   * e-mail, aprovado por um humano via a fila de Aprovações (`AiApprovalDecisionListener`,
+   * mesma disciplina "gravação nunca direta" já usada por `update_lead_field`). Dedup por
+   * e-mail dentro da empresa (mesmo padrão de `upsertEnrichedContact`, Fase 16) — contato já
+   * vinculado é atualizado só no campo aprovado (nunca sobrescreve o outro campo/telefones
+   * adicionais que já existiam); sem contato correspondente, cria um novo, mínimo, com o
+   * campo aprovado preenchido.
+   */
+  async applyApprovedContactField(
+    tenantContext: TenantContext,
+    companyId: string,
+    contact: { email: string; name: string | null; field: "phone" | "title"; value: string },
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const email = contact.email.toLowerCase();
+      const linked = await trx
+        .selectFrom("company_people")
+        .innerJoin("people", "people.id", "company_people.person_id")
+        .select(["people.id", "people.emails", "people.phones"])
+        .where("company_people.company_id", "=", companyId)
+        .execute();
+      const match = linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email));
+
+      if (match) {
+        if (contact.field === "phone") {
+          // Achado MÉDIO da revisão de segurança desta fase: substituir o array inteiro
+          // descartava telefones reais já cadastrados (ex. de outra fonte/enriquecimento
+          // anterior) — merge com dedup real, nunca perde dado já existente.
+          const mergedPhones = Array.from(new Set([...match.phones, contact.value]));
+          await trx.updateTable("people").set({ phones: mergedPhones }).where("id", "=", match.id).execute();
+        } else {
+          await trx.updateTable("people").set({ title: contact.value }).where("id", "=", match.id).execute();
+        }
+        return this.selectListRow(trx, match.id).executeTakeFirstOrThrow();
+      }
+
+      const inserted = await trx
+        .insertInto("people")
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: contact.name ?? contact.email,
+          title: contact.field === "title" ? contact.value : null,
+          emails: [contact.email],
+          phones: contact.field === "phone" ? [contact.value] : [],
+          status: "ativo",
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+
+      await trx
+        .insertInto("company_people")
+        .values({ organization_id: tenantContext.organizationId, company_id: companyId, person_id: inserted.id, is_current: true, link_type: "funcionario" })
+        .execute();
+
+      return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
+    });
+  }
+
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const person = await trx.selectFrom("people").select(["id"]).where("id", "=", personId).executeTakeFirst();

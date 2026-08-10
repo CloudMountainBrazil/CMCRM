@@ -158,6 +158,23 @@ export function ApprovalsPage() {
                     </div>
                   ) : null}
 
+                  {/* Achado ALTO da revisão de segurança da Fase 13: `draft_communication_reply`
+                      não mostrava o rascunho real (nem a atualização de contato proposta) — o
+                      aprovador decidia sem ver o texto que vira nota permanente na thread nem o
+                      telefone/cargo que vai sobrescrever o cadastro do contato. */}
+                  {item.payload?.actionType === "draft_communication_reply" && item.payload.actionArgs?.body ? (
+                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)</p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">{item.payload.actionArgs.body}</p>
+                      {item.payload.actionArgs.contactUpdate ? (
+                        <p className="mt-2 font-sans text-[11px] text-text-muted">
+                          Também atualiza o contato <strong>{item.payload.actionArgs.contactUpdate.email}</strong>:{" "}
+                          {item.payload.actionArgs.contactUpdate.field === "phone" ? "telefone" : "cargo"} → “{item.payload.actionArgs.contactUpdate.value}”
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {item.status === "pendente" ? (
                     <div className="flex gap-1.5">
                       <Button

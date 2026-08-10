@@ -1,8 +1,10 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { OnEvent } from "@nestjs/event-emitter";
 import type { TenantContext } from "db";
+import { CommunicationsService } from "../communications/communications.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { PeopleService } from "../people/people.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 
@@ -15,6 +17,8 @@ interface AiApprovalDecidedEvent {
   payload: Record<string, unknown> | null;
   relatedLeadId: string | null;
   relatedOpportunityId: string | null;
+  /** doc 12 §3 Fase 13 — alvo real do agente Comunicação (communications não liga a lead/oportunidade). */
+  relatedCompanyId: string | null;
 }
 
 /**
@@ -39,6 +43,14 @@ interface AiApprovalDecidedEvent {
  *   própria oportunidade alvo) ou Gestor Comercial (concentração real de pipeline, oportunidade
  *   explícita em `actionArgs.opportunityId`) — `OpportunitiesService.update`, acrescenta o
  *   motivo real a `opportunities.risks` (campo já existente desde o Gate F, nunca sobrescreve).
+ * - 'draft_communication_reply' (Fase 13): agente Comunicação, reação real à 1ª mensagem de
+ *   uma thread nova — persiste o rascunho aprovado como NOTA INTERNA real na comunicação mais
+ *   recente da empresa (`CommunicationsService.sendMessage(..., {kind:'note'})`, nunca envia
+ *   de verdade — "aprovação antes do envio" continua íntegra, o envio real segue sendo uma
+ *   ação humana separada via a tela de Comunicações). Pode trazer também `actionArgs.
+ *   contactUpdate` (telefone/cargo real extraído da assinatura) — `PeopleService.
+ *   applyApprovedContactField`, só quando o e-mail bate com o REMETENTE REAL confirmado
+ *   (nunca confia cegamente num e-mail vindo do modelo).
  * Qualquer outro `actionType` cai no `default` no final — marca a execução como
  * `falha_execucao` com uma mensagem real, nunca falha silenciosa.
  */
@@ -51,6 +63,8 @@ export class AiApprovalDecisionListener {
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(CommunicationsService) private readonly communications: CommunicationsService,
+    @Inject(PeopleService) private readonly people: PeopleService,
   ) {}
 
   @OnEvent("ai.approval.decided")
@@ -169,6 +183,54 @@ export class AiApprovalDecisionListener {
         await this.opportunities.update(event.tenantContext, event.viewerEmail, opportunityId, { risks: [...risks, reason] });
       }
       await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { markedAtRiskOpportunityId: opportunityId, reason } });
+      return;
+    }
+
+    if (actionType === "draft_communication_reply") {
+      const body = typeof actionArgs.body === "string" ? actionArgs.body.trim() : "";
+      const companyId = event.relatedCompanyId;
+      if (!body || !companyId) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "draft_communication_reply: body/empresa real ausente" });
+        return;
+      }
+
+      const communication = await this.communications.findLatestByCompany(event.tenantContext, companyId);
+      if (!communication) {
+        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "draft_communication_reply: nenhuma comunicação real encontrada para a empresa" });
+        return;
+      }
+
+      // Nunca envia de verdade — `kind: 'note'` (mesmo mecanismo já usado para nota interna,
+      // `CommunicationsService.sendMessage`) só persiste a mensagem, sem chamar WhatsApp/SMTP.
+      // "Aprovação antes do envio" (doc 01 §11.2) continua íntegra: o rascunho fica visível na
+      // thread, o ENVIO real segue sendo uma ação humana separada pela tela de Comunicações.
+      await this.communications.sendMessage(event.tenantContext, event.viewerEmail, communication.id, { body, kind: "note" });
+
+      const output: Record<string, unknown> = { draftedNoteOnCommunicationId: communication.id };
+
+      const contactUpdate = actionArgs.contactUpdate as { email?: unknown; name?: unknown; field?: unknown; value?: unknown } | undefined;
+      if (contactUpdate && typeof contactUpdate.email === "string" && typeof contactUpdate.field === "string" && typeof contactUpdate.value === "string") {
+        // Achado de segurança desta fase (mesmo raciocínio ALTO já corrigido na Fase 17 para
+        // `actionArgs.opportunityId`): `contactUpdate.email` vem do MODELO — nunca aplicar sem
+        // conferir contra o remetente REAL confirmado no banco (`communication.contactEmail`).
+        // Um e-mail alucinado/manipulado que não bate com o remetente real da mensagem lida
+        // nunca grava nada — falha real e visível, não um 500 nem uma gravação silenciosa.
+        if (communication.contactEmail && communication.contactEmail.toLowerCase() === contactUpdate.email.toLowerCase() && (contactUpdate.field === "phone" || contactUpdate.field === "title")) {
+          const updatedPerson = await this.people.applyApprovedContactField(event.tenantContext, companyId, {
+            email: contactUpdate.email,
+            name: typeof contactUpdate.name === "string" ? contactUpdate.name : null,
+            field: contactUpdate.field,
+            value: contactUpdate.value,
+          });
+          output.updatedContactId = updatedPerson.id;
+          output.updatedContactField = contactUpdate.field;
+        } else {
+          this.logger.warn(`draft_communication_reply: contactUpdate.email ('${contactUpdate.email}') não bate com o remetente real da comunicação (aiRunId=${aiRunId}) — ignorado, só o rascunho foi aplicado`);
+          output.contactUpdateIgnored = true;
+        }
+      }
+
+      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output });
       return;
     }
 

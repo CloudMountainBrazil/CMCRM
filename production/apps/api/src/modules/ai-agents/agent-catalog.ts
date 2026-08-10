@@ -59,13 +59,13 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "comunicacao",
     name: "Comunicação",
-    description: "Gmail/Outlook/WhatsApp: resumo, associação, rascunho de resposta, compromissos, classificação de urgência.",
+    description: "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio) e extrai telefone/cargo da assinatura quando divergem do já cadastrado (doc 12 §3 Fase 13).",
     targetTypes: ["lead", "company"],
     skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
-    tools: ["list_recent_communications", "get_company"],
+    tools: ["get_company", "get_latest_inbound_message", "get_account_contacts", "list_recent_communications"],
     baselineAutonomy: "aprovacao_antes_envio",
     baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio (doc 01 §11.2)",
-    realExecutionSupport: "read_only",
+    realExecutionSupport: "full",
   },
   {
     key: "reunioes",

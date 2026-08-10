@@ -139,6 +139,21 @@ export class CommunicationsService {
   }
 
   /**
+   * doc 12 §3 Fase 13 — usado só por `AiApprovalDecisionListener` (`ai-agents`) para resolver,
+   * de forma real e sem confiar em nada vindo do modelo, a comunicação em que o rascunho de
+   * resposta aprovado (`draft_communication_reply`) deve ser registrado como nota interna.
+   * Sem checagem de escopo por usuário (diferente de `findById`) — o autor real da decisão já
+   * foi confirmado como podendo ver a APROVAÇÃO (que herda o recorte org-wide de `companies`,
+   * `ApprovalsService.isRowInScope`); esta consulta só resolve qual é a thread mais recente
+   * real da empresa, nunca decide permissão.
+   */
+  async findLatestByCompany(tenantContext: TenantContext, companyId: string): Promise<{ id: string; contactEmail: string | null } | null> {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx.selectFrom("communications").select(["id", "contact_email as contactEmail"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(1).executeTakeFirst(),
+    ).then((row) => row ?? null);
+  }
+
+  /**
    * Fase 12 (doc 12), "interface de leitura": `bodyHtml` (já sanitizado no servidor,
    * `email-sanitize.ts`, infra/temporal) e `attachments` (metadata real — nunca o conteúdo do
    * arquivo aqui, isso é `getAttachmentContent`, endpoint próprio) entram na mesma resposta,

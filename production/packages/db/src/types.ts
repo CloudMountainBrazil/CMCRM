@@ -707,6 +707,8 @@ export interface ApprovalsTable {
   related_proposal_id: string | null;
   /** Fase 10 (doc 10 §3): novo alvo real para a categoria 'ia' — sugestão de agente sobre um LEAD. */
   related_lead_id: string | null;
+  /** doc 12 §3 Fase 13 (migration 0024) — novo alvo real para a categoria 'ia' — sugestão do agente Comunicação sobre uma EMPRESA (communications não liga a lead/oportunidade). */
+  related_company_id: string | null;
   evidence: string | null;
   /** 'pendente' | 'aprovada' | 'rejeitada' | 'parcial'. */
   status: ColumnType<string, string | undefined, string>;

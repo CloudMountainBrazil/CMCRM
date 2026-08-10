@@ -3,6 +3,7 @@ import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProposalsService } from "../proposals/proposals.service.js";
@@ -17,6 +18,7 @@ const APPROVAL_COLUMNS = [
   "approvals.related_opportunity_id as relatedOpportunityId",
   "approvals.related_proposal_id as relatedProposalId",
   "approvals.related_lead_id as relatedLeadId",
+  "approvals.related_company_id as relatedCompanyId",
   "approvals.evidence",
   "approvals.status",
   "approvals.created_at as createdAt",
@@ -71,6 +73,7 @@ export class ApprovalsService {
     @Inject(ProposalsService) private readonly proposals: ProposalsService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(EventEmitter2) private readonly events: EventEmitter2,
   ) {}
 
@@ -106,7 +109,11 @@ export class ApprovalsService {
    * comportamento aqui documentado como deliberado até o momento em que um agente propusesse
    * de verdade sobre uma oportunidade, o que só passou a acontecer nesta fase).
    */
-  private async isRowInScope(tenantContext: TenantContext, viewerEmail: string, row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null }): Promise<boolean> {
+  private async isRowInScope(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null; relatedCompanyId: string | null },
+  ): Promise<boolean> {
     if (row.relatedProposalId) {
       return this.proposals
         .findById(tenantContext, viewerEmail, row.relatedProposalId)
@@ -125,13 +132,23 @@ export class ApprovalsService {
         .then(() => true)
         .catch(() => false);
     }
+    // doc 12 §3 Fase 13 — companies não tem recorte por usuário/equipe (`CompaniesService.
+    // findById` já não recebe `viewerEmail`, mesmo padrão de acesso org-wide já usado pelo
+    // resto do módulo `companies`); só confirma que a empresa é real e do mesmo tenant.
+    if (row.relatedCompanyId) {
+      return this.companies
+        .findById(tenantContext, row.relatedCompanyId)
+        .then(() => true)
+        .catch(() => false);
+    }
     return false;
   }
 
-  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null }): string | null {
+  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null; relatedCompanyId: string | null }): string | null {
     if (row.relatedProposalId) return `p:${row.relatedProposalId}`;
     if (row.relatedLeadId) return `l:${row.relatedLeadId}`;
     if (row.relatedOpportunityId) return `o:${row.relatedOpportunityId}`;
+    if (row.relatedCompanyId) return `c:${row.relatedCompanyId}`;
     return null;
   }
 
@@ -307,7 +324,7 @@ export class ApprovalsService {
     }
 
     if (approval.category === "ia") {
-      if (!approval.relatedLeadId && !approval.relatedOpportunityId) throw new BadRequestException("aprovação sem entidade associada");
+      if (!approval.relatedLeadId && !approval.relatedOpportunityId && !approval.relatedCompanyId) throw new BadRequestException("aprovação sem entidade associada");
 
       await withTenant(this.db, tenantContext, async (trx) => {
         const actor = await this.resolveActor(trx, viewerEmail);
@@ -337,6 +354,7 @@ export class ApprovalsService {
         payload: item.payload as Record<string, unknown> | null,
         relatedLeadId: approval.relatedLeadId,
         relatedOpportunityId: approval.relatedOpportunityId,
+        relatedCompanyId: approval.relatedCompanyId,
       });
 
       return this.findById(tenantContext, viewerEmail, approvalId);

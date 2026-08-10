@@ -18,7 +18,8 @@
     "trigger-calendar-poll-now": "tsx scripts/trigger-calendar-poll-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "terminate-workflow": "tsx scripts/terminate-workflow.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "append-test-email": "tsx scripts/append-test-email.ts"
   },
   "dependencies": {
     "@azure/msal-node": "5.5.0",

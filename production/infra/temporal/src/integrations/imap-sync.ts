@@ -1,13 +1,129 @@
 import { randomUUID, createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
 import { simpleParser, type Attachment } from "mailparser";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database } from "db";
 import { decryptSecret } from "./token-crypto.js";
 import { resolvePublicHost } from "./host-guard.js";
 import { sanitizeEmailHtml } from "./email-sanitize.js";
 import { putObject } from "../storage/filesystem-storage.js";
 import { scanWithClamav } from "../scan/clamav-docker-scan.js";
+import { triggerCommunicationAgentRun } from "../ai/ai-agent-trigger.js";
+
+/**
+ * doc 12 §3 Fase 13 (Tema 3 da Fase 14) — domínios de webmail público NUNCA viram "empresa":
+ * um remetente pessoa física em `alguem@gmail.com` não é uma empresa real, e resolver por
+ * domínio literal juntaria remetentes de organizações totalmente diferentes sob a MESMA linha
+ * de `companies` (colisão real, não hipotética — `gmail.com` sozinho cobre milhões de contas).
+ * Lista fechada dos provedores mais comuns no mercado BR/global — e-mail desses domínios não
+ * dispara resolução por domínio nem o agente de IA (sem empresa real para servir de alvo).
+ */
+const PUBLIC_WEBMAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "hotmail.com",
+  "outlook.com",
+  "live.com",
+  "msn.com",
+  "yahoo.com",
+  "yahoo.com.br",
+  "icloud.com",
+  "me.com",
+  "aol.com",
+  "protonmail.com",
+  "proton.me",
+  "uol.com.br",
+  "bol.com.br",
+  "terra.com.br",
+  "ig.com.br",
+]);
+
+/**
+ * Achado ALTO da revisão de segurança desta fase: `From:` de um e-mail IMAP não é autenticado
+ * pelo CMCRM em nenhum ponto do pipeline — um remetente pode forjar `From: alguem@dominio-
+ * real.com` para tentar ser auto-linkado a uma empresa REAL já cadastrada e fazer o agente de
+ * IA responder com contexto de negócio real (CNAE, contatos) a um remetente não verificado.
+ * O servidor de e-mail recebedor (aqui, Gmail) já faz essa verificação e grava o resultado no
+ * cabeçalho `Authentication-Results` de cada mensagem antes de entregá-la — reaproveitado
+ * aqui (não uma verificação nova de SPF/DKIM/DMARC, que exigiria consulta DNS própria), só
+ * para decidir se confiamos o suficiente no domínio para linkar a uma empresa JÁ EXISTENTE.
+ * Pode haver mais de um cabeçalho (múltiplos saltos) — basta UM confirmar dkim=pass ou
+ * spf=pass para considerar autenticado.
+ */
+function isSenderAuthenticated(headerValue: string | string[] | undefined): boolean {
+  if (!headerValue) return false;
+  const values = Array.isArray(headerValue) ? headerValue : [headerValue];
+  return values.some((value) => /\b(dkim|spf)=pass\b/i.test(value));
+}
+
+/**
+ * Achado MÉDIO da revisão de segurança desta fase: sem teto, qualquer um que conheça a caixa
+ * monitorada pode enviar N e-mails de N domínios inventados e gerar N empresas-lixo + N
+ * execuções REAIS e cobradas do agente de IA num único ciclo de poll — exaustão de orçamento
+ * de IA da organização + poluição de dados. Teto real por organização/janela de tempo (mesmo
+ * espírito de `IMPORT_MAX_ROWS_PER_FILE`/`SimpleRateLimitGuard`, sem tabela nova — conta
+ * direto em `companies` pelo `origin` que só esta fase grava).
+ */
+const DRAFT_COMPANIES_PER_HOUR_LIMIT = 20;
+
+async function draftCompanyRateLimitExceeded(trx: Transaction<Database>, organizationId: string): Promise<boolean> {
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const recent = await trx
+    .selectFrom("companies")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("organization_id", "=", organizationId)
+    .where("origin", "=", "email-dominio-desconhecido")
+    .where("created_at", ">=", oneHourAgo)
+    .executeTakeFirst();
+  return Number(recent?.count ?? 0) >= DRAFT_COMPANIES_PER_HOUR_LIMIT;
+}
+
+/**
+ * Decisão 1 da Fase 13 (doc 12 §3, resolvida pela Fase 14 Tema 3): domínio do e-mail bate com
+ * `companies.domain` já cadastrado → linka automático (SÓ quando o remetente passou por
+ * autenticação real, `isSenderAuthenticated` — achado ALTO acima; sem isso, nunca linka a uma
+ * empresa real, mesmo com domínio batendo, para não vazar contexto de negócio real a um
+ * remetente forjado); domínio novo (e não-webmail-público) → cria Empresa RASCUNHO (nome a
+ * partir do domínio, sujeito ao teto `draftCompanyRateLimitExceeded` acima) — nunca sobrescreve/
+ * mescla uma empresa existente, nunca inventa CNPJ (enriquecimento real de CNPJ, Fase 15, só
+ * tem efeito quando um CNPJ real é conhecido; a partir de domínio isolado nenhum CNPJ é
+ * conhecido — achado real registrado no fechamento desta fase, não escondido). Retorna `null`
+ * para domínio de webmail público (nenhuma empresa criada/linkada nesse caso).
+ */
+async function resolveOrCreateCompanyByDomain(
+  trx: Transaction<Database>,
+  organizationId: string,
+  fromAddress: string,
+  fromName: string | null,
+  senderAuthenticated: boolean,
+): Promise<string | null> {
+  const domain = fromAddress.split("@")[1]?.toLowerCase().trim();
+  if (!domain || PUBLIC_WEBMAIL_DOMAINS.has(domain)) return null;
+
+  const existing = await trx.selectFrom("companies").select(["id"]).where("domain", "=", domain).executeTakeFirst();
+  if (existing) return senderAuthenticated ? existing.id : null;
+
+  if (await draftCompanyRateLimitExceeded(trx, organizationId)) {
+    console.warn(`[imap-sync] limite de ${DRAFT_COMPANIES_PER_HOUR_LIMIT} Empresas Rascunho/hora atingido para a organização ${organizationId} — domínio '${domain}' não resolvido nesta mensagem.`);
+    return null;
+  }
+
+  const inserted = await trx
+    .insertInto("companies")
+    .values({
+      organization_id: organizationId,
+      name: domain,
+      domain,
+      sector: "",
+      type: "prospect",
+      relationship_status: "Rascunho — criada automaticamente a partir de e-mail inbound (doc 12 §3 Fase 13)",
+      origin: "email-dominio-desconhecido",
+      next_action: fromName ? `Confirmar cadastro real (1º contato: ${fromName} <${fromAddress}>)` : `Confirmar cadastro real (1º contato: ${fromAddress})`,
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return inserted.id;
+}
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -150,6 +266,8 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         const fromAddress = parsed.from?.value[0]?.address ?? message.envelope?.from?.[0]?.address;
         if (!fromAddress) continue;
         const fromName = parsed.from?.value[0]?.name ?? message.envelope?.from?.[0]?.name ?? null;
+        // Achado ALTO da revisão de segurança desta fase — ver `isSenderAuthenticated` acima.
+        const senderAuthenticated = isSenderAuthenticated(parsed.headers.get("authentication-results") as string | string[] | undefined);
         const bodyText = parsed.text ?? parsed.subject ?? "(sem conteúdo)";
         // HTML sanitizado no servidor ANTES de qualquer persistência (email-sanitize.ts) —
         // "rich text"/HTML real do e-mail, nunca o texto puro só. Null quando o e-mail só tinha
@@ -163,9 +281,9 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         // anexo real, mesmo sem aparecer "solta" — o usuário ainda pode abri-la pela lista.
         const storedAttachments = await Promise.all((parsed.attachments ?? []).map((a) => storeAndScanAttachment(connection.organization_id, a)));
 
-        const ingested = await withTenant(db, { organizationId: connection.organization_id }, async (trx) => {
+        const result = await withTenant(db, { organizationId: connection.organization_id }, async (trx) => {
           const existingMessage = await trx.selectFrom("communication_messages").select("id").where("external_message_id", "=", messageId).executeTakeFirst();
-          if (existingMessage) return false;
+          if (existingMessage) return { ingested: false as const, newThreadCompanyId: null };
 
           const preview = bodyText.length > 140 ? `${bodyText.slice(0, 140)}…` : bodyText;
           const existingThread = await trx
@@ -178,6 +296,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
             .executeTakeFirst();
 
           let communicationId: string;
+          let newThreadCompanyId: string | null = null;
           if (existingThread) {
             communicationId = existingThread.id;
             await trx
@@ -191,6 +310,10 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
               .where("id", "=", communicationId)
               .execute();
           } else {
+            // doc 12 §3 Fase 13 (Tema 3 da Fase 14) — resolução real por domínio SÓ na 1ª
+            // mensagem de uma thread nova (mesma decisão 2 da fase: sem debounce adicional,
+            // dispara uma vez por thread nova, nunca a cada resposta do mesmo contato).
+            newThreadCompanyId = await resolveOrCreateCompanyByDomain(trx, connection.organization_id, fromAddress, fromName, senderAuthenticated);
             communicationId = randomUUID();
             await trx
               .insertInto("communications")
@@ -200,6 +323,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
                 channel: "email",
                 contact_email: fromAddress,
                 contact_name: fromName,
+                company_id: newThreadCompanyId,
                 status: "aguardando_humano",
                 last_message_at: occurredAt,
                 last_message_preview: preview,
@@ -240,9 +364,20 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
               })
               .execute();
           }
-          return true;
+          return { ingested: true as const, newThreadCompanyId };
         });
-        if (ingested) messagesIngested += 1;
+        if (result.ingested) {
+          messagesIngested += 1;
+          // Disparo real DEPOIS do commit (nunca dentro da transação — iniciar um workflow é
+          // um efeito colateral externo, só deve acontecer se a mensagem realmente ficou
+          // persistida) — melhor esforço, nunca aborta o ciclo de ingestão (ver `ai-agent-
+          // trigger.ts`). `newThreadCompanyId` só vem preenchido quando (a) é a 1ª mensagem
+          // real de uma thread nova E (b) o domínio resolveu para uma empresa real (não é
+          // webmail público) — decisões 1/2 da Fase 13.
+          if (result.newThreadCompanyId) {
+            await triggerCommunicationAgentRun(db, connection.organization_id, "company", result.newThreadCompanyId);
+          }
+        }
         } catch (perMessageErr) {
           // Não aborta o ciclo — próximo UID continua sendo tentado normalmente.
           console.error(`[imap-sync] falha ao processar UID ${uid} da conexão ${connection.id}:`, perMessageErr instanceof Error ? perMessageErr.message : perMessageErr);

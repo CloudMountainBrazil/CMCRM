@@ -14,6 +14,9 @@ export interface AiSuggestionActionArgs {
   title?: string;
   description?: string;
   dueInDays?: number;
+  /** doc 12 §3 Fase 13 — rascunho real de resposta (actionType 'draft_communication_reply'). */
+  body?: string;
+  contactUpdate?: { email: string; name?: string; field: "phone" | "title"; value: string };
 }
 
 /**
@@ -46,6 +49,8 @@ export interface ApprovalDto {
   requestedByUserName: string | null;
   relatedOpportunityId: string | null;
   relatedProposalId: string | null;
+  /** doc 12 §3 Fase 13 — alvo real do agente Comunicação (communications não liga a lead/oportunidade). */
+  relatedCompanyId: string | null;
   evidence: string | null;
   status: ApprovalStatus;
   createdAt: string;

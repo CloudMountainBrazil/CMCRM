@@ -2,10 +2,12 @@ import { Module } from "@nestjs/common";
 import { AiKnowledgeModule } from "../ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "../ai-memory/ai-memory.module.js";
 import { AiRunsModule } from "../ai-runs/ai-runs.module.js";
+import { CommunicationsModule } from "../communications/communications.module.js";
 import { CompaniesModule } from "../companies/companies.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { LeadsModule } from "../leads/leads.module.js";
 import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
+import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { AiAgentsController } from "./ai-agents.controller.js";
@@ -24,7 +26,7 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
  * ver nota de arquitetura em `approvals.service.ts`.
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, LeadsModule, OpportunitiesModule, CompaniesModule, TasksModule, AiRunsModule, AiKnowledgeModule, AiMemoryModule],
+  imports: [IdentityModule, PermissionsModule, LeadsModule, OpportunitiesModule, CompaniesModule, TasksModule, AiRunsModule, AiKnowledgeModule, AiMemoryModule, CommunicationsModule, PeopleModule],
   controllers: [AiAgentsController],
   providers: [AiAgentsService, AiAgentsTemporalClientService, AiApprovalDecisionListener],
   exports: [AiAgentsService],
