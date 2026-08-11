@@ -35,7 +35,7 @@ export function listDocuments(filter: {
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
   const query = params.toString();
-  return apiGet(`/documents${query ? `?${query}` : ""}`);
+  return apiGet(`/documents${query ? "?" + query : ""}`);
 }
 
 export function getDocument(id: string): Promise<DocumentDto> {
@@ -62,7 +62,7 @@ export async function uploadDocument(
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
   form.set("file", file);
-  const response = await fetch(`${apiBaseUrl}/documents${query ? `?${query}` : ""}`, {
+  const response = await fetch(`${apiBaseUrl}/documents${query ? "?" + query : ""}`, {
     method: "POST",
     headers,
     body: form,

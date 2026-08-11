@@ -43,7 +43,7 @@ export function listMeetings(
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
   const query = params.toString();
-  return apiGet(`/meetings${query ? `?${query}` : ""}`);
+  return apiGet(`/meetings${query ? "?" + query : ""}`);
 }
 
 export function listTodayMeetings(): Promise<MeetingDto[]> {

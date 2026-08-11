@@ -79,7 +79,7 @@ export function listOpportunities(
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
   const search = params.toString();
-  return apiGet(`/opportunities${search ? `?${search}` : ""}`);
+  return apiGet(`/opportunities${search ? "?" + search : ""}`);
 }
 
 export function getOpportunity(id: string): Promise<OpportunityDetailDto> {

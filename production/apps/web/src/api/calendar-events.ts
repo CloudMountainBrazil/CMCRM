@@ -54,7 +54,7 @@ export function listCalendarEvents(
   if (filter.from) params.set("from", filter.from);
   if (filter.to) params.set("to", filter.to);
   const query = params.toString();
-  return apiGet(`/calendar-events${query ? `?${query}` : ""}`);
+  return apiGet(`/calendar-events${query ? "?" + query : ""}`);
 }
 
 export function createCalendarEvent(

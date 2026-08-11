@@ -42,7 +42,7 @@ export function listActivities(params?: {
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   if (params?.personId) query.set("personId", params.personId);
   const qs = query.toString();
-  return apiGet(`/activities${qs ? `?${qs}` : ""}`);
+  return apiGet(`/activities${qs ? "?" + qs : ""}`);
 }
 
 export function createActivity(payload: CreateActivityPayload): Promise<ActivityDto> {

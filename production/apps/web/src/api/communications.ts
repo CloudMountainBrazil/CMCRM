@@ -83,7 +83,7 @@ export function listCommunications(params?: {
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   if (params?.search) query.set("search", params.search);
   const qs = query.toString();
-  return apiGet(`/communications${qs ? `?${qs}` : ""}`);
+  return apiGet(`/communications${qs ? "?" + qs : ""}`);
 }
 
 export function getCommunication(id: string): Promise<CommunicationDto> {

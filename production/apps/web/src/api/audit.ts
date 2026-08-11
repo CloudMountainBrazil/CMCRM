@@ -46,5 +46,5 @@ export function listAuditLog(filter: ListAuditLogFilter = {}): Promise<AuditLogP
   if (filter.page) params.set("page", String(filter.page));
   if (filter.pageSize) params.set("pageSize", String(filter.pageSize));
   const query = params.toString();
-  return apiGet(`/audit-log${query ? `?${query}` : ""}`);
+  return apiGet(`/audit-log${query ? "?" + query : ""}`);
 }

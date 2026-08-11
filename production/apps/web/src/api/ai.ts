@@ -145,7 +145,7 @@ export function listAiRuns(
   if (filter.targetType) params.set("targetType", filter.targetType);
   if (filter.targetId) params.set("targetId", filter.targetId);
   const query = params.toString();
-  return apiGet(`/ai-runs${query ? `?${query}` : ""}`);
+  return apiGet(`/ai-runs${query ? "?" + query : ""}`);
 }
 
 export function getAiRun(id: string): Promise<AiRunDto> {
@@ -185,7 +185,7 @@ export function listMemoryEntries(
   if (filter.scopeType) params.set("scopeType", filter.scopeType);
   if (filter.scopeId) params.set("scopeId", filter.scopeId);
   const query = params.toString();
-  return apiGet(`/ai-memory${query ? `?${query}` : ""}`);
+  return apiGet(`/ai-memory${query ? "?" + query : ""}`);
 }
 
 export function archiveMemoryEntry(id: string): Promise<MemoryEntryDto> {

@@ -58,7 +58,7 @@ export function listTasks(params?: {
   if (params?.personId) query.set("personId", params.personId);
   if (params?.status) query.set("status", params.status);
   const qs = query.toString();
-  return apiGet(`/tasks${qs ? `?${qs}` : ""}`);
+  return apiGet(`/tasks${qs ? "?" + qs : ""}`);
 }
 
 export function getTask(id: string): Promise<TaskDto> {
