@@ -48,6 +48,11 @@ export function listUsers(): Promise<UserDto[]> {
   return apiGet("/users");
 }
 
+/** Fase 12 ampliada (11/08/2026): auto-atualização do PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado, sem exigir `org_admin`. */
+export function updateMyProfile(payload: { phone?: string; jobTitle?: string }): Promise<{ id: string; phone: string | null; jobTitle: string | null }> {
+  return apiPatch("/users/me", payload);
+}
+
 /** `temporaryPassword`: senha temporária real (uso único) — só existe nesta resposta, nunca persistida em claro. */
 export function inviteUser(payload: InviteUserPayload): Promise<{ id: string; temporaryPassword: string }> {
   return apiPost("/users/invite", payload);

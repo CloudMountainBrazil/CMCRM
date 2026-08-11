@@ -10,12 +10,17 @@ export interface ShellUser {
   name: string;
   email: string;
   role: "org_admin" | "member";
+  /** Fase 12 ampliada (11/08/2026): preenchido pelo próprio usuário em "Minha conta", usado na assinatura de e-mail padrão. */
+  phone: string | null;
+  jobTitle: string | null;
 }
 
 export interface ShellOrganization {
   id: string;
   name: string;
   slug: string;
+  /** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão (migration 0034). */
+  emailSignatureTemplate: string | null;
 }
 
 export interface NavCounts {
@@ -36,7 +41,7 @@ export interface ShellData {
 
 interface SessionResponse {
   organization: { id: string; name: string; slug: string } | null;
-  user: { id: string; email: string; name: string; role: "org_admin" | "member"; status: string } | null;
+  user: { id: string; email: string; name: string; role: "org_admin" | "member"; status: string; phone: string | null; jobTitle: string | null } | null;
 }
 
 const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
@@ -77,9 +82,9 @@ export function useShellData(): ShellData {
     ]).then(([session, organization, communications, approvals, leads]) => {
       if (cancelled) return;
       setData({
-        organization: { id: organization.id, name: organization.name, slug: organization.slug },
+        organization: { id: organization.id, name: organization.name, slug: organization.slug, emailSignatureTemplate: organization.emailSignatureTemplate },
         user: session.user
-          ? { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role }
+          ? { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role, phone: session.user.phone, jobTitle: session.user.jobTitle }
           : null,
         navCounts: {
           communications: communications.length,

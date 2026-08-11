@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
+import { Button, Input } from "design-system";
 import { clearCalendarCallbackFlags, connectPersonalCalendar, disconnectPersonalCalendar, getPersonalCalendarConnection, readCalendarCallbackFlags } from "../../api/calendar-connections.js";
+import { ApiError } from "../../api/client.js";
 import { disconnectCustomEmailPersonalConnection, getCustomEmailPersonalConnection, saveCustomEmailPersonalConnection } from "../../api/integrations.js";
+import { updateMyProfile } from "../../api/users-teams.js";
+import { useShellData } from "../../shell/useSession.js";
 import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 
@@ -19,7 +23,13 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
  * chamava) e fechado nesta mesma sessão.
  */
 export function MyAccountPage() {
+  const { user, loading: sessionLoading } = useShellData();
   const [calendarBanner, setCalendarBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+
+  const [phone, setPhone] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     const flags = readCalendarCallbackFlags();
@@ -31,12 +41,63 @@ export function MyAccountPage() {
     clearCalendarCallbackFlags();
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    setPhone(user.phone ?? "");
+    setJobTitle(user.jobTitle ?? "");
+  }, [user]);
+
+  async function handleSaveProfile() {
+    setProfileSaving(true);
+    setProfileFeedback(null);
+    try {
+      await updateMyProfile({ phone, jobTitle });
+      setProfileFeedback("Perfil salvo.");
+    } catch (err) {
+      setProfileFeedback(err instanceof ApiError ? err.message : "Não foi possível salvar o perfil.");
+    } finally {
+      setProfileSaving(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Minha conta</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">Configurações pessoais do seu usuário.</p>
       </div>
+
+      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Perfil</h4>
+        <p className="font-sans text-[12px] text-text-soft">
+          Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração).
+        </p>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <label className="font-sans text-[11px] font-medium text-text-muted">Nome</label>
+            <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">{sessionLoading ? "…" : (user?.name ?? "—")}</div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="font-sans text-[11px] font-medium text-text-muted">E-mail</label>
+            <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">{sessionLoading ? "…" : (user?.email ?? "—")}</div>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="font-sans text-[11px] font-medium text-text-muted">Telefone</label>
+            <Input value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="(11) 98765-4321" data-testid="my-account-phone" />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="font-sans text-[11px] font-medium text-text-muted">Cargo</label>
+            <Input value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} placeholder="Gerente Comercial" data-testid="my-account-job-title" />
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="primary" disabled={profileSaving || sessionLoading} onClick={() => void handleSaveProfile()} data-testid="save-my-profile">
+            {profileSaving ? "Salvando…" : "Salvar"}
+          </Button>
+          {profileFeedback ? <span className="font-sans text-[12px] text-text-soft">{profileFeedback}</span> : null}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CustomEmailConnectionCard
           title="Meu e-mail (IMAP/SMTP)"

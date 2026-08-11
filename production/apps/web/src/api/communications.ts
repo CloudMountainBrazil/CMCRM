@@ -24,6 +24,8 @@ export interface CommunicationDto {
   createdByUserId: string | null;
   lastMessageAt: string;
   lastMessagePreview: string | null;
+  /** Fase 12 ampliada (11/08/2026): direção da mensagem mais recente da thread — usado só pela tela de e-mail (pastas Caixa de entrada/Enviados, filtro client-side). Null quando a thread ainda não tem nenhuma mensagem (caso raro/de borda). */
+  lastMessageDirection: MessageDirection | null;
   createdAt: string;
   updatedAt: string;
 }

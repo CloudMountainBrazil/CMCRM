@@ -107,7 +107,22 @@ export class CommunicationsService {
       .leftJoin("companies as company", "company.id", "communications.company_id")
       .leftJoin("opportunities as opportunity", "opportunity.id", "communications.opportunity_id")
       .leftJoin("people as person", "person.id", "communications.person_id")
-      .select(DETAIL_COLUMNS);
+      .select(DETAIL_COLUMNS)
+      // Fase 12 ampliada (11/08/2026, wireframe c413b355-...): direção da mensagem mais
+      // recente — usada pela tela de e-mail para as pastas "Caixa de entrada"/"Enviados"
+      // (opção LEVE, filtro client-side; não é sincronização real de pastas IMAP). Subquery
+      // correlacionada em vez de coluna denormalizada nova em `communications`: sempre
+      // reflete o dado real sem precisar manter dois pontos de escrita em sincronia
+      // (`communications.service.ts#sendMessage` e `imap-sync.ts`).
+      .select((eb) =>
+        eb
+          .selectFrom("communication_messages")
+          .select("direction")
+          .whereRef("communication_messages.communication_id", "=", "communications.id")
+          .orderBy("communication_messages.sent_at", "desc")
+          .limit(1)
+          .as("lastMessageDirection"),
+      );
     if (id) builder = builder.where("communications.id", "=", id);
     return builder;
   }

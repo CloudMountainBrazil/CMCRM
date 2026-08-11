@@ -14,6 +14,8 @@ export interface OrganizationDto {
   /** Fase 5 (doc 10 §3): wiring real BYO do WhatsApp Cloud API — presença (não null/vazio) é o sinal real já existente de "organização configurou WhatsApp", reaproveitado pela Fase 11.4 Parte C para o gate do item de nav "Mensagens" (o backend já retornava este campo em `GET /organizations/me`, só não estava tipado no frontend). */
   whatsappPhoneNumberId: string | null;
   whatsappBusinessAccountId: string | null;
+  /** Fase 12 ampliada (11/08/2026): modelo HTML de assinatura de e-mail padrão (migration 0034) — placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend ao montar o compose. Já sanitizado pelo servidor. */
+  emailSignatureTemplate: string | null;
   created_at: string;
 }
 
@@ -38,4 +40,9 @@ export function getMyOrganization(): Promise<OrganizationDto> {
 /** Fase 9 (doc 10 §3): só o Administrador da Organização edita (`OrgAdminGuard` no backend). */
 export function updateApprovalSettings(payload: { discountApprovalThresholdPercent: number }): Promise<{ id: string; discountApprovalThresholdPercent: string }> {
   return apiPatch("/organizations/me/approval-settings", payload);
+}
+
+/** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão — só `org_admin` (`OrgAdminGuard` no backend). */
+export function updateEmailSignatureTemplate(payload: { emailSignatureTemplate: string }): Promise<{ id: string; emailSignatureTemplate: string | null }> {
+  return apiPatch("/organizations/me/email-signature-template", payload);
 }

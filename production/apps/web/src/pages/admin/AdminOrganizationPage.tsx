@@ -2,8 +2,14 @@ import { useEffect, useState } from "react";
 import { Badge, Button, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { getAiGovernanceStatus, runAiProxyTest, type AiGovernanceStatusDto } from "../../api/billing.js";
+import { getMyOrganization, updateEmailSignatureTemplate, type OrganizationDto } from "../../api/organizations.js";
 import { getPlatformOperationsStatus, type PlatformInstallationStatusDto } from "../../api/platform-operations.js";
+import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
+import { useShellData } from "../../shell/useSession.js";
+import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
+
+const SIGNATURE_PLACEHOLDERS = ["{{nome}}", "{{cargo}}", "{{telefone}}", "{{email}}", "{{empresa}}"];
 
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
@@ -41,6 +47,7 @@ function formatDateTimeBR(iso: string | null): string {
  * ponta a ponta.
  */
 export function AdminOrganizationPage() {
+  const { organization: shellOrganization, user: shellUser } = useShellData();
   const [platform, setPlatform] = useState<PlatformInstallationStatusDto | null | undefined>(undefined);
   const [governance, setGovernance] = useState<AiGovernanceStatusDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -49,13 +56,20 @@ export function AdminOrganizationPage() {
   const [testResult, setTestResult] = useState<string | null>(null);
   const [testError, setTestError] = useState<string | null>(null);
 
+  const [organization, setOrganization] = useState<OrganizationDto | null>(null);
+  const [signatureHtml, setSignatureHtml] = useState("");
+  const [signatureSaving, setSignatureSaving] = useState(false);
+  const [signatureFeedback, setSignatureFeedback] = useState<string | null>(null);
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getPlatformOperationsStatus(), getAiGovernanceStatus()])
-      .then(([platformStatus, governanceStatus]) => {
+    Promise.all([getPlatformOperationsStatus(), getAiGovernanceStatus(), getMyOrganization()])
+      .then(([platformStatus, governanceStatus, org]) => {
         if (cancelled) return;
         setPlatform(platformStatus);
         setGovernance(governanceStatus);
+        setOrganization(org);
+        setSignatureHtml(org.emailSignatureTemplate ?? "");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -64,6 +78,27 @@ export function AdminOrganizationPage() {
       cancelled = true;
     };
   }, []);
+
+  async function handleSaveSignature() {
+    setSignatureSaving(true);
+    setSignatureFeedback(null);
+    try {
+      await updateEmailSignatureTemplate({ emailSignatureTemplate: signatureHtml });
+      setSignatureFeedback("Modelo salvo.");
+    } catch (err) {
+      setSignatureFeedback(err instanceof ApiError ? err.message : "Não foi possível salvar o modelo.");
+    } finally {
+      setSignatureSaving(false);
+    }
+  }
+
+  const signaturePreview = resolveEmailSignatureTemplate(signatureHtml, {
+    nome: shellUser?.name ?? "Seu nome",
+    cargo: shellUser?.jobTitle ?? "(preencha o cargo em Minha conta)",
+    telefone: shellUser?.phone ?? "(preencha o telefone em Minha conta)",
+    email: shellUser?.email ?? "seu@email.com",
+    empresa: shellOrganization?.name ?? organization?.name ?? "",
+  });
 
   async function handleTestAiProxy() {
     setTesting(true);
@@ -160,6 +195,40 @@ export function AdminOrganizationPage() {
           </div>
         </div>
       ) : null}
+
+      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+        <div>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Assinatura de e-mail padrão</h4>
+          <p className="mt-1 font-sans text-[12px] text-text-soft">
+            Aplicada automaticamente a todo e-mail novo, resposta e encaminhamento enviado pelo CMCRM — cada usuário recebe a própria versão, com os dados do próprio cadastro.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {SIGNATURE_PLACEHOLDERS.map((token) => (
+            <span key={token} className="rounded-ds bg-mist px-2 py-0.5 font-mono text-[11px] font-semibold text-accent">
+              {token}
+            </span>
+          ))}
+        </div>
+
+        <RichTextEditor key={organization?.id ?? "loading"} initialHtml={organization?.emailSignatureTemplate ?? undefined} onChangeHtml={setSignatureHtml} ariaLabel="Modelo de assinatura de e-mail" />
+
+        <div className="rounded-ds border border-dashed border-border bg-neutral-50 p-3">
+          <p className="mb-1.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+            Pré-visualização — como {shellUser?.name ?? "você"} veria
+          </p>
+          {/* `signaturePreview` já vem com os valores substituídos escapados (`resolveEmailSignatureTemplate`) — só as tags do próprio modelo (sanitizado no servidor ao salvar) são HTML de verdade. */}
+          <div className="font-sans text-[12px] text-text-soft [&_a]:text-accent [&_a]:underline" dangerouslySetInnerHTML={{ __html: signaturePreview || "<span class=\"text-text-muted\">(modelo vazio)</span>" }} />
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="primary" disabled={signatureSaving} onClick={() => void handleSaveSignature()} data-testid="save-email-signature">
+            {signatureSaving ? "Salvando…" : "Salvar modelo"}
+          </Button>
+          {signatureFeedback ? <span className="font-sans text-[12px] text-text-soft">{signatureFeedback}</span> : null}
+        </div>
+      </div>
     </AdminLayout>
   );
 }
