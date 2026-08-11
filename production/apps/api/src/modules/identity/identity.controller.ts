@@ -24,15 +24,23 @@ export class IdentityController {
   @ApiOperation({ summary: "Sessão real: claims do token + organização/usuário lidos do Postgres sob RLS" })
   async getSession(@TenantCtx() tenantContext: TenantContext, @AuthClaims() claims: CmcrmTokenClaims) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // `email_signature_template` (migration 0034) exposto aqui, não só em `GET
+      // /organizations/me`: é a assinatura de e-mail padrão da organização, precisa estar
+      // disponível assim que a sessão carrega para o compose montar o rodapé, sem round
+      // trip extra.
       const organization = await trx
         .selectFrom("organizations")
-        .select(["id", "name", "slug"])
+        .select(["id", "name", "slug", "email_signature_template as emailSignatureTemplate"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirst();
 
       const email = claims.email ?? claims.preferred_username;
       const user = email
-        ? await trx.selectFrom("users").select(["id", "email", "name", "role", "status"]).where("email", "=", email).executeTakeFirst()
+        ? await trx
+            .selectFrom("users")
+            .select(["id", "email", "name", "role", "status", "phone", "job_title as jobTitle"])
+            .where("email", "=", email)
+            .executeTakeFirst()
         : undefined;
 
       // Fase 1 (doc 10 §3): flip real de "convite-pendente" -> "ativo" no primeiro login

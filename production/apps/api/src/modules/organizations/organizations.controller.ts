@@ -6,6 +6,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 import { UpdateApprovalSettingsDto } from "./dto/update-approval-settings.dto.js";
+import { UpdateEmailSignatureTemplateDto } from "./dto/update-email-signature-template.dto.js";
 import { UpdateWhatsappConfigDto } from "./dto/update-whatsapp-config.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
 
@@ -58,5 +59,16 @@ export class OrganizationsController {
   })
   updateApprovalSettings(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateApprovalSettingsDto) {
     return this.organizations.updateApprovalSettings(tenantContext, dto);
+  }
+
+  @Patch("me/email-signature-template")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Modelo de assinatura de e-mail padrão da organização (placeholders {{nome}}/{{cargo}}/{{telefone}}/{{email}}/{{empresa}}, substituídos no frontend ao montar o compose) — sanitizado no servidor antes de persistir. Só o Administrador da Organização edita.",
+  })
+  updateEmailSignatureTemplate(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateEmailSignatureTemplateDto) {
+    return this.organizations.updateEmailSignatureTemplate(tenantContext, dto);
   }
 }

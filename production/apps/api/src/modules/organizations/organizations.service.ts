@@ -4,6 +4,7 @@ import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import { sanitizeOutboundEmailHtml } from "../communications/outbound-email-sanitize.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
@@ -71,6 +72,7 @@ export class OrganizationsService {
           "enrichment_source as enrichmentSource",
           "enriched_at as enrichedAt",
           "created_at",
+          "email_signature_template as emailSignatureTemplate",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow(),
@@ -119,6 +121,36 @@ export class OrganizationsService {
       return trx
         .selectFrom("organizations")
         .select(["id", "discount_approval_threshold_percent as discountApprovalThresholdPercent"])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Wireframe de e-mail (11/08/2026, artifact `c413b355-...`) — modelo único de assinatura
+   * por organização (migration 0034), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/
+   * `{{email}}`/`{{empresa}}` substituídos no FRONTEND (nunca aqui — este método só
+   * persiste o texto do modelo). HTML sanitizado no servidor antes de gravar
+   * (`sanitizeOutboundEmailHtml`, mesma allowlist já usada no envio de e-mail) — defesa em
+   * profundidade mesmo sendo o admin quem digitou. String vazia normalizada para `null`
+   * (mesma disciplina de "não persistir lixo" do resto do módulo).
+   */
+  async updateEmailSignatureTemplate(tenantContext: TenantContext, dto: { emailSignatureTemplate?: string }) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const sanitized =
+        dto.emailSignatureTemplate !== undefined
+          ? dto.emailSignatureTemplate.trim().length > 0
+            ? sanitizeOutboundEmailHtml(dto.emailSignatureTemplate)
+            : null
+          : undefined;
+      await trx
+        .updateTable("organizations")
+        .set({ ...(sanitized !== undefined ? { email_signature_template: sanitized } : {}) })
+        .where("id", "=", tenantContext.organizationId)
+        .execute();
+      return trx
+        .selectFrom("organizations")
+        .select(["id", "email_signature_template as emailSignatureTemplate"])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
     });

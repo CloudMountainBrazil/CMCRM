@@ -8,6 +8,7 @@ import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import type { CreateTeamDto } from "./dto/create-team.dto.js";
 import type { InviteUserDto } from "./dto/invite-user.dto.js";
+import type { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import type { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 
 /**
@@ -159,6 +160,29 @@ export class UsersTeamsService {
     // em lugar nenhum) — quem convida é responsável por repassá-la ao convidado por um
     // canal fora deste sistema, já que não há SMTP real configurado nesta fase.
     return { ...row, temporaryPassword };
+  }
+
+  /**
+   * Auto-atualização do PRÓPRIO perfil (`PATCH /users/me`, telefone/cargo — usados na
+   * assinatura de e-mail). Diferente de `updateUserAssignment` (admin edita OUTRO
+   * usuário): aqui resolve o alvo por e-mail do token (`ViewerEmail`), mesmo mecanismo já
+   * usado por `communications.service.ts#resolveViewer` — nunca `tenantContext.userId`
+   * (`sub` do Keycloak, espaço de UUID diferente de `users.id`).
+   */
+  async updateMyProfile(tenantContext: TenantContext, viewerEmail: string, dto: UpdateMyProfileDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const user = await trx.selectFrom("users").select("id").where("email", "=", viewerEmail).executeTakeFirst();
+      if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+      return trx
+        .updateTable("users")
+        .set({
+          ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+          ...(dto.jobTitle !== undefined ? { job_title: dto.jobTitle } : {}),
+        })
+        .where("id", "=", user.id)
+        .returning(["id", "phone", "job_title as jobTitle"])
+        .executeTakeFirstOrThrow();
+    });
   }
 
   async updateUserAssignment(tenantContext: TenantContext, userId: string, dto: UpdateUserAssignmentDto) {

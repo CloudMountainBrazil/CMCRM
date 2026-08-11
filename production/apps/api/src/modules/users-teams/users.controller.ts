@@ -3,8 +3,10 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { InviteUserDto } from "./dto/invite-user.dto.js";
+import { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
 import { UsersTeamsService } from "./users-teams.service.js";
 
@@ -19,6 +21,14 @@ export class UsersController {
   @ApiOperation({ summary: "Lista usuários reais da organização do tenant autenticado" })
   list(@TenantCtx() tenantContext: TenantContext) {
     return this.usersTeams.listUsers(tenantContext);
+  }
+
+  @Patch("me")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Atualiza o PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado edita a si mesmo, sem exigir org_admin." })
+  updateMyProfile(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: UpdateMyProfileDto) {
+    return this.usersTeams.updateMyProfile(tenantContext, viewerEmail, dto);
   }
 
   @Post("invite")

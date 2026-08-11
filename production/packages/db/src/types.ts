@@ -52,6 +52,8 @@ export interface OrganizationsTable {
   enrichment_source: string | null;
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** Migration 0034 — modelo de assinatura de e-mail padrão (HTML sanitizado), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend. */
+  email_signature_template: string | null;
 }
 
 export interface UsersTable {
@@ -66,6 +68,9 @@ export interface UsersTable {
   /** 'ativo' | 'convite-pendente'. */
   status: ColumnType<string, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** Migration 0034 — preenchido pelo próprio usuário em "Minha conta", usado na assinatura de e-mail. */
+  phone: string | null;
+  job_title: string | null;
 }
 
 export interface TeamsTable {
