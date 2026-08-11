@@ -451,3 +451,151 @@ arquivos** de `apps/web`.
 - **Evidência:** Leitura de código (`verify-push-token.ts`) + prova negativa real (`curl` contra o endpoint em dev, 401 confirmado — env não configurada). Ver `pentest-manual.md` seção 3.
 - **Recomendação:** Mesma do CMCRM-P3-021 — comparar `payload.email`/`email_verified` contra a service account esperada antes de ativar a integração Google Workspace em qualquer instalação dedicada real.
 - **Status:** Aberto (referência cruzada ao CMCRM-P3-021, sem novo ID de correção necessário).
+
+### CMCRM-P5-001 — Triagem formal dos 18 alertas Dependabot já `state: fixed`
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** — (achado de processo, não de código) · **Probabilidade:** N/A · **Impacto:** N/A
+- **Componente:** `production/pnpm-lock.yaml`, `production/apps/api/package.json`, `prototype/pnpm-lock.yaml`, `prototype/pnpm-workspace.yaml`
+- **Descrição:** R4 da matriz de riscos exigia triagem do alerta HIGH pendente desde
+  04/08/2026 antes de qualquer trabalho novo de SCA. Confirmado via `gh api
+  repos/ASFKM/CMCRM/dependabot/alerts` (2026-08-11): os 18 alertas já registrados aparecem
+  `state: "fixed"`. Triagem manual de causa raiz de cada um confirmou: 11 fechados por
+  upgrade real via `overrides` em `production/pnpm-workspace.yaml` (commit `541f054`), 4
+  fechados por remoção de dependência direta não usada (`600c20d`), 2 fechados por upgrade
+  real com teto deliberado em `prototype/pnpm-workspace.yaml` (`b273577`), 1 fechado por
+  patch direto (`a7df9b2`). 0 falsos positivos, 0 fechamento por desaparecimento de
+  manifest/lockfile inteiro.
+- **Evidência:** `artifacts/security/fase-05/triagem-dependabot.md` (tabela completa
+  achado-a-achado com commit e natureza da correção).
+- **Recomendação:** `.github/dependabot.yml` formal criado nesta fase (updates automáticos
+  + agrupamento) para não deixar alertas futuros acumularem sem triagem.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido (triagem
+  concluída, R4 fechado)
+- **Commit:** — (achado de auditoria/documentação, correções já existiam antes desta fase)
+  · **Teste de regressão:** N/A
+
+### CMCRM-P5-002 — Scan de segredos no histórico completo: 0 segredos reais, 7 falsos positivos triados
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Baixa (achado de higiene de ferramenta, não de exposição real) · **Probabilidade:** — · **Impacto:** —
+- **Componente:** histórico git completo (228 commits)
+- **Descrição:** `gitleaks` contra todo o histórico (`--log-opts='--all'`) encontrou 7
+  matches da regra `generic-api-key`. Todos os 7 confirmados falso positivo por leitura
+  direta do conteúdo: fragmentos de path (`infra/temporal`), porta+nome de banco em
+  connection string (`5432/keycloak`), nome de variável de ambiente
+  (`CMSAAS_HEARTBEAT_INTERVAL_SECONDS=1800`) — nenhum segredo real. Nota separada: a
+  pendência já conhecida de rotação de credenciais de dev vazadas por terminal (memória
+  `project_cmcrm_doc12_fase10_grafico_pizza`, deferida para a última fase do plano
+  `doc12`/`PLANO_FIDELIDADE_INTERFACE`) é sobre exposição em TERMINAL, não em git — este
+  scan não a encontrou porque ela nunca foi commitada; não conflitar os dois rastreamentos.
+- **Evidência:** `artifacts/security/fase-05/gitleaks-historico-completo.json` (achados
+  brutos), `.gitleaksignore` (fingerprints suprimidos com justificativa).
+- **Recomendação:** Job `secrets` (gitleaks) integrado ao CI nesta fase, roda em todo PR daqui
+  em diante — próximo segredo real commitado (se algum dia acontecer) bloqueia o merge.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido (scan
+  concluído, 0 achado real pendente)
+- **Commit:** — (scan de auditoria) · **Teste de regressão:** job `secrets` no CI
+
+### CMCRM-P5-003 — Chave TLS privada de dev entraria no contexto de build Docker
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Baixa (chave self-signed de dev local, não usada em produção real, não
+  commitada — mas ainda assim chave privada indo para dentro de uma layer de imagem
+  "de produção" é má prática) · **Probabilidade:** Baixa · **Impacto:** Baixo
+- **Componente:** `.dockerignore` · `production/apps/web/.certs/{dev-cert,dev-key}.pem`
+- **Descrição:** Auditoria de R8 (contexto de build Docker = raiz do repo) encontrou
+  `production/apps/web/.certs/dev-cert.pem`/`dev-key.pem` (certificado TLS auto-assinado de
+  dev local, não rastreado no git, mas presente no filesystem de `cmcrm-dev-01`) sem
+  nenhuma exclusão explícita no `.dockerignore` anterior — entraria numa layer permanente
+  da imagem `web` se presente no host no momento do build.
+- **Evidência:** `find . -iname '*.pem' -o -iname '*.key'` no host real, confirmado
+  não-rastreado via `git ls-files`.
+- **Recomendação:** Aplicada — `.dockerignore` ganhou `**/*.pem`, `**/*.key`, `**/.certs`
+  (padrão genérico, não só o caminho atual).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** N/A (mudança de
+  configuração de build, verificada por inspeção manual do padrão glob)
+
+### CMCRM-P5-004 — 3 Dockerfiles rodavam como root, sem HEALTHCHECK
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Alta (DS-0002, Trivy) para o usuário root; Baixa (DS-0026) para o
+  HEALTHCHECK ausente · **Probabilidade:** Média (exige comprometimento do processo dentro
+  do container primeiro) · **Impacto:** Alto se explorado em conjunto com outra falha
+  (escape de container mais fácil como root)
+- **Componente:** `production/infra/dedicated/Dockerfile.{api,web,worker}`
+- **Descrição:** Trivy config scan (baseline, `artifacts/security/fase-05/trivy-iac-baseline.json`)
+  confirmou as 3 imagens sem `USER` definido (root implícito) — HIGH nas 3; e sem
+  `HEALTHCHECK` — LOW nas 3 (worker deliberadamente não recebeu HEALTHCHECK: confirmado por
+  grep real que não expõe porta HTTP/métricas, evitando fabricar um check falso).
+- **Evidência:** `artifacts/security/fase-05/trivy-iac-baseline.json`; smoke test real de
+  boot das 3 imagens após o fix (`docker run ... whoami` → `node`; API falha esperadamente
+  em `APP_DATABASE_URL ausente`, não em erro de permissão; `web` sobe e responde HTTP 200
+  real em `docker run -d ... && curl`).
+- **Recomendação:** Aplicada — `USER node` (uid/gid 1000, já embutido em `node:24-slim`) +
+  `chown` do diretório de trabalho antes do `USER`; HEALTHCHECK real via `fetch` nativo do
+  Node contra `/api/health` (api) e `/` (web). **Achado colateral encontrado testando o fix
+  (não do Trivy):** mudar para `USER node` quebrava a resolução do `corepack`/`pnpm exec`
+  em runtime para `web`/`worker` (cache gravado só em `/root` durante o build) — o
+  container tentava rebaixar o pnpm da internet a cada start. Corrigido com
+  `COREPACK_HOME=/workspace/.corepack-cache` (path fixo, chown compartilhado entre build e
+  runtime). Confirmado resolvido rebuildando e testando o boot das 3 imagens.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** smoke test manual
+  documentado acima (sem teste automatizado de boot de imagem no CI ainda — candidato para
+  Fase 6, junto com observabilidade de container)
+- **Risco residual:** Nenhum teste automatizado no CI hoje verifica que o container sobe
+  como non-root nem que o boot não tenta rede — só a validação manual desta fase. Registrar
+  como candidato de smoke-test automatizado no `container-scan` job numa iteração futura.
+
+### CMCRM-P5-005 — Imagens single-stage carregam toolchain de build inteiro (Alto)
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Alta (mitigada via supressão escopada por path, não eliminada
+  estruturalmente — mesmo padrão do `CMCRM-P3-005`) · **Probabilidade:** — (não é uma
+  vulnerabilidade explorável diretamente, é uma superfície inflada que ESCONDE sinal real
+  dentro de ruído) · **Impacto:** Médio-Alto (imagem maior, superfície de CVE maior, risco
+  de mascarar achado real futuro se a supressão não for escopada corretamente)
+- **Componente:** `production/infra/dedicated/Dockerfile.{api,web,worker}`
+- **Descrição:** Os 3 Dockerfiles são single-stage: `COPY . .` da raiz do repo inteira,
+  depois `pnpm install` (sem `--prod`, instala TODAS as devDependencies do workspace:
+  ESLint, TypeScript, Vitest, Playwright, knip, jscpd, depcheck, madge, husky) e nunca
+  fazem `pnpm prune`/segundo stage. Confirmado no baseline Trivy da imagem `cmcrm-api`
+  (`artifacts/security/fase-05/trivy-image-api-baseline.json`): 6 CRITICAL + 23 HIGH.
+  Investigação achado-a-achado: 5 CRITICAL são CVE sem fix disponível na imagem base
+  `node:24-slim` (Debian `perl-base`/`zlib1g`, não é omissão do programa); as ~18
+  CRITICAL/HIGH restantes (`tar`, `undici`, `ip-address`, `brace-expansion`) vêm 100% de
+  `usr/local/lib/node_modules/npm/**` (npm empacotado dentro da imagem base, com SUAS
+  PRÓPRIAS deps vendorizadas desatualizadas) e `root/.cache/node/corepack/**` (cache do
+  binário `pnpm.mjs`, que também vendoriza `tar`/`undici`) — nunca a árvore real de
+  dependências da aplicação (`production/pnpm-lock.yaml` já usa as versões corrigidas de
+  todos os 4 pacotes, confirmado por grep). Trivy secret-scan da imagem também reportou 2
+  falsos positivos (certificado de teste + README de exemplo de `google-auth-library`)
+  pela mesma causa raiz — conteúdo de pacotes de terceiros nunca executado em runtime.
+- **Evidência:** `artifacts/security/fase-05/trivy-image-{api,web}-baseline.json` (achado
+  bruto, 6 CRITICAL/23 HIGH cada), investigação de `PkgPath` de cada achado confirmando
+  100% dos fixáveis fora da árvore real da aplicação.
+- **Recomendação — fix estrutural completo (NÃO aplicado nesta fase, mesmo padrão do
+  `CMCRM-P3-005`):** reescrever as 3 Dockerfiles como multi-stage (stage builder faz
+  install+build; stage final parte de `node:24-slim` limpo, copia só `dist/`+
+  `node_modules` prunado via `pnpm deploy`/`--prod`, sem `npm`/corepack cache). Requer
+  reescrita + rodada de teste própria (risco real de quebrar a instalação dedicada se
+  malfeito) — candidato para Fase 6 ou uma fase dedicada de hardening de imagem.
+- **Recomendação — controle compensatório aplicado nesta fase:** `.trivyignore.yaml`
+  escopado por PATH (não só por CVE ID) suprimindo especificamente os achados confirmados
+  em `usr/local/lib/node_modules/npm/**`/`root/.cache/node/corepack/**`; `container-scan`
+  usa `scanners: vuln` (não `secret`) contra a imagem completa, já que secret scanning de
+  código-fonte real é coberto pelo job `secrets` dedicado (gitleaks).
+- **Responsável:** implementador desta fase (mitigação) · fix estrutural completo é decisão
+  de arquitetura para fase futura · **Prazo:** — · **Status:** Mitigado (controle
+  compensatório aplicado e verificado — gate de CI passa hoje sem mascarar achado real,
+  risco estrutural NÃO eliminado)
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** gate `container-scan`
+  reexecutado ao vivo contra as 3 imagens reais pós-fix, exit code 0 confirmado para as 3
+  (`artifacts/security/fase-05/trivy-image-{api,web,worker}-gate-final.json`)
+- **Risco residual:** Se o `.trivyignore.yaml` não for revisado quando o multi-stage build
+  for implementado, pode continuar suprimindo achados que já deveriam ter voltado a
+  aparecer (path muda quando `npm`/corepack deixam de existir na imagem final — nesse
+  ponto os IDs suprimidos simplesmente param de aparecer, não é um risco de mascarar um
+  achado NOVO, mas o arquivo deve ser limpo por higiene).

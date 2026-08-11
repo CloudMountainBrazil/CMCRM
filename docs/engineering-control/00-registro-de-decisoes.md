@@ -133,3 +133,51 @@ JWT reais — descartada por custo/tempo de infraestrutura desproporcional ao ga
 fronteira de autenticação em si, `KeycloakJwtService.verify()`, já foi provada
 manualmente/e2e em fases anteriores; o risco real desta fase é autorização/isolamento pós-
 autenticação, não a verificação de assinatura JWT em si).
+
+
+---
+
+### D9 — Dashboard de vulnerabilidades: Matriz de Achados + GitHub Security tab nativo, não DefectDojo
+**Data:** 2026-08-11 · **Responsável:** Implementador da Fase 5
+
+A seção 14 do prompt da Fase 5 apresentava duas opções: **DefectDojo** (self-hostável,
+completo, tracking de ciclo de vida de achados, mas é mais um serviço de longa duração para
+operar — banco próprio, upgrades, backup) vs. **a própria Matriz de Achados como dashboard
+mínimo** (Markdown já existente, `00-matriz-de-achados.md`, menor custo operacional).
+Decisão: **Matriz de Achados + GitHub Security tab nativo** (populado automaticamente pelos
+uploads SARIF de `sast`/`iac-scan`/`container-scan` configurados nesta fase), sem provisionar
+DefectDojo.
+
+**Motivos:**
+1. **D5 já registrava a preferência por OSS self-hostável, mas condicionada a reconfirmação
+   por fase** — "cada fase deve reconfirmar a escolha final considerando o estado real do
+   ambiente no momento da execução". O estado real hoje: uma única instalação dedicada, um
+   programa de 6 fases ainda em andamento, volume de achados abertos simultaneamente baixo
+   (~5-10 por fase, ver Matriz) — abaixo do ponto em que uma ferramenta de tracking dedicada
+   paga o custo de operar (autenticação própria, backup, patch de segurança do PRÓPRIO
+   DefectDojo — ironia de adicionar superfície nova a um programa que existe para REDUZIR
+   superfície).
+2. **Seção 12 do prompt** já classifica "instalar e operar um serviço adicional de longa
+   duração" como Ação que Exige Aprovação explícita do usuário — não uma decisão que um
+   agente possa tomar sozinho sem essa aprovação, e o prompt define a Matriz como decisão
+   *default* na ausência de justificativa forte para o contrário (seção 14: "menor custo,
+   decisão default se não houver justificativa forte para mais um serviço"). Não há
+   justificativa forte hoje.
+3. **GitHub Security tab já existe e já centraliza automaticamente:** achados SARIF de
+   semgrep (`sast`), Trivy config (`iac-scan`) e Trivy image (`container-scan`) aparecem lá
+   nativamente, sem infraestrutura adicional — cobre parte real do que um dashboard faria
+   (visão consolidada, filtro por severidade, histórico). O que falta (SLA por achado,
+   aceite de risco com data de expiração, triagem humana registrada) é exatamente o que a
+   Matriz de Achados em Markdown já faz, agora com as colunas formalizadas
+   (`00-matriz-de-achados.md`).
+
+**Gatilho de revisão futura:** se o volume de achados abertos simultaneamente ultrapassar
+~30 (sinal de que a Matriz em Markdown vira difícil de navegar/priorizar manualmente), ou se
+o produto avançar para o modelo SaaS multi-tenant (R6/D3) com múltiplas instalações reais
+simultâneas (hoje é 1 instalação dedicada), revisitar esta decisão — DefectDojo (ou
+alternativa equivalente) volta a ser candidato justificado nesse cenário, não hoje.
+
+**Alternativa avaliada e descartada:** DefectDojo — descartado por custo operacional
+recorrente desproporcional ao volume real de achados do programa hoje, e por exigir
+aprovação explícita do usuário (seção 12 do prompt) que não foi solicitada nem necessária
+dado o critério de decisão default já presente no próprio prompt da fase.
