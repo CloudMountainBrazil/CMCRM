@@ -14,7 +14,7 @@ real antes de confiar cegamente — pode ter mudado entre o fechamento da Fase 2
 desta conversa):
 
 - **Branch:** `eng/fase-02-testes`, empurrada para `origin` (7+ commits acima de `master`).
-  PR [`#2`](https://github.com/ASFKM/CMCRM/pull/2) aberto como **draft** — merge NÃO feito
+  PR [`#2`](https://github.com/ASFKM/CMCRM/pull/2) aberto, pronto para revisão — merge NÃO feito
   (decisão do usuário, mesmo padrão da Fase 1). **Confirme com o usuário se o merge já
   aconteceu** antes de decidir se você trabalha a partir de `master` ou de
   `eng/fase-02-testes` diretamente.
