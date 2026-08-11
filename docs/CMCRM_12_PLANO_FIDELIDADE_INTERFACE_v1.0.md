@@ -1494,3 +1494,29 @@ Cada notificação carrega uma `route` real resolvida na criação: `/app/opport
 **Painel/Artifact:** republicado com o resultado real desta fase (ver link no topo desta seção).
 
 Fase 21 (SLA de fechamento, alertas reais e rodapé de jobs) fechada. Commit `6583f82`, push para `origin/master`. Próximo passo real: Fase 22 (Editor de Pipeline) — sem pré-requisito pendente.
+
+## Fase 22 — Editor de Pipeline (etapas) [FECHADA 11/08/2026]
+
+**Achado real reconfirmado antes de iniciar:** `pipelines.controller.ts` só tinha `GET /pipelines`, comentário explícito "Fase 3: 1 pipeline fixo", CRUD "fora do escopo"; zero tela em `apps/web/src/pages` com qualquer coisa de "pipeline"; existia um wireframe mock em `prototype/apps/web/src/pages/admin/AdminPipelinesPage.tsx` (Gate D, Fase 11) já modelando a tela real, inclusive com um botão "+ Pipeline" que só mostrava um toast "fora do escopo do protótipo".
+
+**Decisão apresentada ao proprietário do produto ANTES de implementar (mesmo padrão "não decidir sozinho" da Fase 1):** suportar múltiplos pipelines por organização, ou manter a restrição de 1 pipeline fixo. **Decisão tomada: suportar múltiplos pipelines.** O schema já suportava isso desde a migration 0005 (`opportunities.pipeline_id`, RLS e grants completos em `pipelines`/`stages` para `cmcrm_app`) — nenhuma migration nova foi necessária para multi-pipeline em si.
+
+**Backend:** `PipelinesService` ganhou `createPipeline`/`renamePipeline`/`setDefaultPipeline`/`createStage`/`updateStage`/`reorderStage`/`setStageActive`. Nova coluna `stages.is_active` (migration 0033, default `true`) — desativar não apaga nem esconde a etapa: `OpportunitiesService.resolveDefaultPipelineAndStage`/`moveStage`/`create` passaram a recusar etapa inativa como destino de oportunidade nova ou movida manualmente; quem já está nela continua visível e pode sair normalmente. `reorderStage` renumera `stage_order` 1..N do pipeline inteiro (nunca aceita ordem "solta" que deixe buraco/duplicidade). Todos os 7 endpoints de escrita atrás de `OrgAdminGuard` (mesmo critério de `AdminCommercialRulesPage`/`updateApprovalSettings`); `GET /pipelines` continua só `JwtAuthGuard`, comportamento pré-existente não alterado.
+
+**Frontend:** tela nova `/app/admin/pipelines` (`AdminPipelinesPage.tsx`, item de nav "Pipelines e etapas" em Administração), religando o wireframe real com dado real — cartão por pipeline ("Padrão"/"Tornar padrão", renomear), etapas expansíveis (criar/editar nome-tipo-critérios-probabilidade, reordenar com ↑/↓, ativar/desativar). Kanban de Oportunidades (`OpportunitiesPage.tsx`) continua consumindo `pipelines.list()` sem mudança de contrato e continua dirigido só pelo pipeline `isDefault` — criar um pipeline novo não muda nada no funil até virar padrão; único ajuste visual é um badge "Desativada" na coluna de uma etapa inativa.
+
+**Revisão de segurança independente (subagente `security-reviewer`):**
+- **MÉDIO corrigido:** `moveStage()`/`create()` não validavam que a etapa de destino pertencia ao mesmo pipeline já gravado em `opportunities.pipeline_id` — inalcançável com 1 pipeline fixo (sempre coincidia trivialmente), virou alcançável com múltiplos pipelines: um usuário com permissão de mover oportunidade podia gravar `pipeline_id`/`stage_id` inconsistentes entre si (não é falha de isolamento entre tenants, RLS protege; é integridade lógica que quebra Kanban/relatórios por pipeline). Corrigido: ambos os métodos agora exigem que a etapa pertença ao pipeline da oportunidade.
+- **BAIXO corrigido:** `reorderStage` sem lock contra dois `org_admin` reordenando o mesmo pipeline ao mesmo tempo (podia gerar `stage_order` duplicado/fora de sequência) — `.forUpdate()` adicionado antes do loop de renumeração.
+- **Informativo, não corrigido (risco muito baixo, não é padrão usado em nenhum outro DTO do projeto):** DTOs de pipeline/etapa sem `@MaxLength` em campos de texto livre.
+- Confirmações positivas: `requirePipeline`/`requireStage` seguros mesmo sem filtro explícito de `organization_id` (RLS força isolamento, `NotFoundException` não vaza existência cross-tenant); `setDefaultPipeline` atômico dentro da mesma transação (sem janela de organização sem default); sem SQL injection (Kysely query builder, único `sql` template não interpola dado de usuário); `@IsIn`/`whitelist:true` bloqueiam `type` arbitrário antes de chegar ao service; 7/7 endpoints de escrita com `OrgAdminGuard` fail-closed; acesso direto à URL da tela sem `org_admin` não vaza escrita (403 real do backend, não só botão escondido).
+
+**Validação real:**
+- `tsc -b --noEmit` limpo em `packages/db`/`apps/api`/`apps/web` (antes e depois dos fixes de segurança).
+- `opportunities-funnel.spec.ts` (Fase 3) sem regressão, roda verde antes e depois dos fixes.
+- Validação e2e descartável (Playwright, não incorporada à suíte permanente): criar segundo pipeline pela UI, criar etapa nova no pipeline default (entra na posição correta, antes de "Ganha"/"Perdida"), editar nome+probabilidade, reordenar (↑), desativar, criar uma oportunidade real e confirmar no Kanban de Oportunidades que a etapa renomeada aparece e a etapa desativada mostra o badge "Desativada" — tudo pela UI nova, sem SQL direto. Passou antes e depois dos fixes de segurança.
+- `pnpm audit --prod`: sem vulnerabilidades conhecidas (antes e depois).
+
+**Painel/Artifact:** republicado com o resultado real desta fase (ver link no topo desta seção).
+
+Fase 22 (Editor de Pipeline) fechada. Commit `6e7a9da`, push para `origin/master`. Próximo passo real: nenhuma fase pendente sem pré-requisito além das que já dependiam de credencial/decisão externa registradas em fases anteriores.
