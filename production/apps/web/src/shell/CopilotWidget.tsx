@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { Button, EmptyState, SidePanel, SkeletonStack, Textarea } from "design-system";
+import { Dialog as RadixDialog } from "radix-ui";
+import { Button, EmptyState, SkeletonStack, Textarea } from "design-system";
 import { ApiError } from "../api/client.js";
 import {
   createCopilotConversation,
@@ -73,14 +74,23 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 
 /**
  * Copiloto flutuante (Fase 20, doc 12 do plano de fidelidade de interface) — botão
- * discreto no canto inferior direito + painel lateral persistente de chat, montado uma
- * única vez em `AppShellLayout` (ao lado do `CommandMenu`, mesma âncora) para cobrir toda
- * página autenticada sem precisar tocar em cada rota.
+ * discreto no canto inferior direito + card flutuante SOBREPOSTO à página (nunca um
+ * drawer lateral de altura cheia), montado uma única vez em `AppShellLayout` (ao lado do
+ * `CommandMenu`, mesma âncora) para cobrir toda página autenticada sem precisar tocar em
+ * cada rota.
+ *
+ * Achado real de UX (correção pós-Fase-20, a pedido do proprietário do produto): a
+ * primeira versão reaproveitava `SidePanel.Overlay` (drawer de altura cheia + scrim
+ * escurecendo o fundo) — comportamento de modal, não de widget de chat flutuante. Corrigido
+ * com `RadixDialog` direto, `modal={false}` (fundo nunca escurece nem trava, página
+ * continua 100% usável com o copiloto aberto) e SEM `RadixDialog.Overlay` — só o card em si,
+ * ancorado perto do botão (`bottom-20 right-5`), largura/altura fixas no desktop, tela
+ * cheia só em telas pequenas (abaixo do breakpoint `sm`, onde um card flutuante não cabe).
  *
  * Diferente do `CommandMenu` (fecha ao escolher um item): este painel permanece aberto
- * durante a conversa — fechar (Escape ou clique fora, via `SidePanel.Overlay`/Radix Dialog)
- * só esconde a UI, nunca apaga a conversa. Reabrir (mesmo depois de F5) recarrega o
- * histórico real via `GET /copilot/conversations/:id`.
+ * durante a conversa — fechar (Escape ou clique fora) só esconde a UI, nunca apaga a
+ * conversa. Reabrir (mesmo depois de F5) recarrega o histórico real via
+ * `GET /copilot/conversations/:id`.
  *
  * Backend (`apps/api/copilot`, `infra/temporal`) é implementado em paralelo por outro
  * agente — este componente só consome o contrato combinado (`api/copilot.ts`); nenhum
@@ -252,69 +262,106 @@ export function CopilotWidget({ user }: CopilotWidgetProps) {
         ) : null}
       </button>
 
-      <SidePanel.Overlay
-        open={open}
-        onOpenChange={setOpen}
-        title="Copiloto"
-        subtitle={firstName ? `Olá, ${firstName} — pergunte sobre leads, oportunidades e tarefas` : undefined}
-      >
-        <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-            {loadingHistory ? (
-              <SkeletonStack widths={["55%", "70%", "40%"]} />
-            ) : messages.length === 0 ? (
-              <EmptyState
-                title="Como posso ajudar?"
-                description="Pergunte sobre leads, oportunidades, tarefas ou peça um resumo do seu dia."
-              />
-            ) : (
-              messages.map((message) => (
-                <div
-                  key={message.id}
-                  data-testid="copilot-message-bubble"
-                  className={
-                    message.role === "user"
-                      ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-[13px] text-accent-contrast"
-                      : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text"
-                  }
-                >
-                  <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content)}</p>
-                </div>
-              ))
-            )}
-            {pollingRunId ? (
-              <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text-muted">Digitando…</div>
+      <RadixDialog.Root open={open} onOpenChange={setOpen} modal={false}>
+        <RadixDialog.Portal>
+          {/*
+           * Card flutuante SOBREPOSTO, nunca um drawer/modal: sem `RadixDialog.Overlay`
+           * (nenhum scrim escurecendo o fundo), `modal={false}` no Root (fundo nunca fica
+           * inerte — o usuário continua clicando/navegando na página com o copiloto
+           * aberto). Ancorado perto do botão flutuante (`bottom-20 right-5`, acima dele).
+           * Mobile-first: tela cheia por padrão (card flutuante não cabe numa tela
+           * pequena); a partir do breakpoint `sm` vira o card flutuante compacto.
+           */}
+          <RadixDialog.Content
+            className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:bottom-20 sm:right-5 sm:h-[min(620px,calc(100vh-120px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-ds-panel"
+          >
+            <div className="flex flex-shrink-0 flex-col gap-0.5 border-b border-border/50 px-4 py-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">Copiloto</RadixDialog.Title>
+                <RadixDialog.Close asChild>
+                  <button
+                    type="button"
+                    aria-label="Fechar painel"
+                    className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded text-text-muted hover:bg-mist hover:text-text"
+                  >
+                    <CloseIcon />
+                  </button>
+                </RadixDialog.Close>
+              </div>
+              {firstName ? (
+                <RadixDialog.Description className="font-sans text-xs text-text-soft">
+                  Olá, {firstName} — pergunte sobre leads, oportunidades e tarefas
+                </RadixDialog.Description>
+              ) : (
+                <RadixDialog.Description className="sr-only">Converse com o copiloto do CMCRM</RadixDialog.Description>
+              )}
+            </div>
+
+            <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+              {loadingHistory ? (
+                <SkeletonStack widths={["55%", "70%", "40%"]} />
+              ) : messages.length === 0 ? (
+                <EmptyState
+                  title="Como posso ajudar?"
+                  description="Pergunte sobre leads, oportunidades, tarefas ou peça um resumo do seu dia."
+                />
+              ) : (
+                messages.map((message) => (
+                  <div
+                    key={message.id}
+                    data-testid="copilot-message-bubble"
+                    className={
+                      message.role === "user"
+                        ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-[13px] text-accent-contrast"
+                        : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text"
+                    }
+                  >
+                    <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content)}</p>
+                  </div>
+                ))
+              )}
+              {pollingRunId ? (
+                <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text-muted">Digitando…</div>
+              ) : null}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {error ? (
+              <p role="alert" className="flex-shrink-0 border-t border-border/50 bg-surface/60 px-4 py-2 font-sans text-[12px] text-danger">
+                {error}
+              </p>
             ) : null}
-            <div ref={messagesEndRef} />
-          </div>
 
-          {error ? (
-            <p role="alert" className="border-t border-border px-4 py-2 font-sans text-[12px] text-danger">
-              {error}
-            </p>
-          ) : null}
-
-          <div className="flex flex-shrink-0 items-end gap-2 border-t border-border p-3">
-            <Textarea
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={onComposerKeyDown}
-              placeholder="Escreva uma mensagem…"
-              rows={2}
-              disabled={waitingForReply || !user}
-              className="flex-1 resize-none"
-            />
-            <Button
-              variant="primary"
-              aria-label="Enviar mensagem"
-              disabled={!draft.trim() || waitingForReply || !user}
-              onClick={() => void handleSend()}
-            >
-              <SendIcon style={{ stroke: "var(--accent-contrast)" }} />
-            </Button>
-          </div>
-        </div>
-      </SidePanel.Overlay>
+            <div className="flex flex-shrink-0 items-end gap-2 border-t border-border/50 p-3">
+              <Textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={onComposerKeyDown}
+                placeholder="Escreva uma mensagem…"
+                rows={2}
+                disabled={waitingForReply || !user}
+                className="flex-1 resize-none"
+              />
+              <Button
+                variant="primary"
+                aria-label="Enviar mensagem"
+                disabled={!draft.trim() || waitingForReply || !user}
+                onClick={() => void handleSend()}
+              >
+                <SendIcon style={{ stroke: "var(--accent-contrast)" }} />
+              </Button>
+            </div>
+          </RadixDialog.Content>
+        </RadixDialog.Portal>
+      </RadixDialog.Root>
     </>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path d="M1 1L11 11M11 1L1 11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
   );
 }
