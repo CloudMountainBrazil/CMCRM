@@ -5,6 +5,12 @@
 # produção são endereçados, mesmo racional já usado para o `start-dev` do Keycloak).
 FROM node:24-slim
 
+# Achado real (reproduzido testando o boot desta imagem após o fix de USER non-root abaixo,
+# mesmo achado do Dockerfile.worker): CMD usa "pnpm exec" em runtime, então o cache do
+# corepack precisa existir também para o usuário "node" ($HOME=/home/node), não só para
+# root (que é quem roda `corepack prepare` no build) — sem isto o container tentava
+# REBAIXAR o pnpm da internet a cada start.
+ENV COREPACK_HOME=/workspace/.corepack-cache
 RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
 
 # Vite embute `import.meta.env.VITE_*` no bundle estático NO MOMENTO DO BUILD (não em
@@ -30,4 +36,14 @@ RUN pnpm --filter web build
 
 WORKDIR /workspace/production/apps/web
 EXPOSE 4173
+
+# Achado HIGH real do Trivy config scan (Fase 5, R8, CMCRM-P5-004) — mesmo achado do
+# Dockerfile.api, ver comentário lá. Porta 4173 > 1024, non-root consegue bindar sem
+# CAP_NET_BIND_SERVICE.
+RUN chown -R node:node /workspace/production/apps/web /workspace/.corepack-cache
+USER node
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://localhost:4173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
 CMD ["pnpm", "exec", "vite", "preview", "--host", "0.0.0.0", "--port", "4173"]
