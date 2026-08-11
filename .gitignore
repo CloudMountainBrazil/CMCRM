@@ -8,6 +8,10 @@ coverage/
 .env
 .env.*
 !.env.example
+# Fase 2 (docs/engineering-control/prompts/fase-02-testes.md): credenciais de teste
+# efêmero, NÃO segredo real (banco tmpfs descartável, só 127.0.0.1:5546) — commitado
+# de propósito para reprodutibilidade em CI, mesmo espírito de .env.example acima.
+!.env.test
 *.log
 .DS_Store
 .turbo/

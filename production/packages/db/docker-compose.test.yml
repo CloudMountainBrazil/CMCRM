@@ -1,0 +1,37 @@
+name: cmcrm-test-db
+
+# Banco de teste efêmero, ISOLADO do banco de desenvolvimento (cmcrm-prod-postgres,
+# docker-compose.yml, porta 5545). Nome/porta/volume distintos de propósito (Fase 2, doc
+# engineering-control/prompts/fase-02-testes.md): testes de isolamento cross-tenant e
+# migration up/down não podem rodar contra dado de dev real. Suba com `pnpm run
+# db:test:up`, rode os testes, derrube com `pnpm run db:test:down` (o volume nomeado é
+# descartado junto — dado de teste nunca precisa sobreviver entre execuções).
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-test-postgres
+    environment:
+      POSTGRES_DB: cmcrm_test
+      POSTGRES_USER: cmcrm_migrator
+      POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+    ports:
+      - "127.0.0.1:5546:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cmcrm_migrator -d cmcrm_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    networks:
+      - cmcrm_test_db
+
+networks:
+  cmcrm_test_db:
+    name: cmcrm_test_db

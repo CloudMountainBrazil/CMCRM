@@ -1,0 +1,222 @@
+import { randomUUID } from "node:crypto";
+import { createDb, createPool, withTenant, type Database, type TenantContext } from "db";
+import type { Kysely } from "kysely";
+
+/**
+ * Duas conexões deliberadamente distintas, espelhando exatamente o que a aplicação real usa
+ * (`apps/api/src/db/db.module.ts`):
+ * - `migratorDb`: role `cmcrm_migrator`, dona dos objetos, ignora RLS — só para setup/
+ *   teardown de fixtures de teste (mesmo padrão de `scripts/seed-dev-tenant.ts`). NUNCA usado
+ *   para as asserções em si — usar isto para verificar isolamento provaria só que RLS existe
+ *   na definição da tabela, não que o caminho real da aplicação a respeita.
+ * - `appDb`: role `cmcrm_app`, RLS-forçado, o MESMO caminho que `apps/api` usa em produção
+ *   via `withTenant()`. Toda asserção de isolamento cross-tenant deve passar por aqui.
+ */
+let migratorDb: Kysely<Database> | undefined;
+let appDb: Kysely<Database> | undefined;
+
+export function getMigratorDb(): Kysely<Database> {
+  if (!migratorDb) {
+    const url = process.env.MIGRATOR_DATABASE_URL;
+    if (!url) throw new Error("MIGRATOR_DATABASE_URL ausente — test/setup.ts não rodou?");
+    migratorDb = createDb(createPool(url, 3));
+  }
+  return migratorDb;
+}
+
+export function getAppDb(): Kysely<Database> {
+  if (!appDb) {
+    const url = process.env.APP_DATABASE_URL;
+    if (!url) throw new Error("APP_DATABASE_URL ausente — test/setup.ts não rodou?");
+    appDb = createDb(createPool(url, 5));
+  }
+  return appDb;
+}
+
+export async function closeTestDbConnections(): Promise<void> {
+  await migratorDb?.destroy();
+  await appDb?.destroy();
+  migratorDb = undefined;
+  appDb = undefined;
+}
+
+export interface SyntheticOrg {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface SyntheticUser {
+  id: string;
+  email: string;
+  role: string;
+}
+
+/**
+ * Cria organização sintética via `cmcrm_migrator` (bypassa RLS por necessidade — não há
+ * tenant de contexto antes da organização existir, mesmo motivo de `cmcrm_bootstrap` em
+ * produção). Prefixo `test-` + UUID garante que fixtures de teste nunca colidem com dado
+ * real nem entre execuções concorrentes do mesmo arquivo de spec.
+ */
+export async function createSyntheticOrg(namePrefix: string): Promise<SyntheticOrg> {
+  const id = randomUUID();
+  const slug = `${namePrefix}-${id.slice(0, 8)}`;
+  await getMigratorDb()
+    .insertInto("organizations")
+    .values({ id, name: `${namePrefix} (teste Fase 2)`, slug })
+    .execute();
+  return { id, slug, name: namePrefix };
+}
+
+export async function createSyntheticUser(
+  org: SyntheticOrg,
+  email: string,
+  role: "org_admin" | "member" = "member",
+): Promise<SyntheticUser> {
+  const row = await getMigratorDb()
+    .insertInto("users")
+    .values({ organization_id: org.id, email, name: email, role })
+    .returning(["id", "email", "role"])
+    .executeTakeFirstOrThrow();
+  return row;
+}
+
+export async function deleteSyntheticOrg(orgId: string): Promise<void> {
+  // `on delete cascade` cobre a maioria das tabelas filhas (migrations 0002+) — deixamos o
+  // banco fazer o trabalho em vez de listar tabela por tabela aqui (acopla o teste ao schema
+  // além do necessário).
+  await getMigratorDb().deleteFrom("organizations").where("id", "=", orgId).execute();
+}
+
+export function tenantOf(org: SyntheticOrg, user?: SyntheticUser): TenantContext {
+  return { organizationId: org.id, userId: user?.id, actorUserId: user?.id };
+}
+
+export interface SyntheticPipelineStage {
+  pipelineId: string;
+  stageId: string;
+}
+
+/** Pipeline+stage mínimos (FK obrigatória de `opportunities`) — bootstrap real (organizations.service) semearia isto sozinho; fixture de teste insere direto porque a organização também foi criada direto (bypass de `cmcrm_bootstrap`). */
+export async function createSyntheticPipelineStage(
+  org: SyntheticOrg,
+): Promise<SyntheticPipelineStage> {
+  const db = getMigratorDb();
+  const pipeline = await db
+    .insertInto("pipelines")
+    .values({ organization_id: org.id, name: "Pipeline de teste (Fase 2)", is_default: true })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const stage = await db
+    .insertInto("stages")
+    .values({
+      organization_id: org.id,
+      pipeline_id: pipeline.id,
+      key: "negociacao",
+      name: "Negociação",
+      stage_order: 1,
+      type: "aberta",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return { pipelineId: pipeline.id, stageId: stage.id };
+}
+
+export async function createSyntheticCompany(org: SyntheticOrg, name: string): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("companies")
+    .values({ organization_id: org.id, name })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+export async function createSyntheticOpportunity(
+  org: SyntheticOrg,
+  companyId: string,
+  pipelineStage: SyntheticPipelineStage,
+  name: string,
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("opportunities")
+    .values({
+      organization_id: org.id,
+      name,
+      company_id: companyId,
+      pipeline_id: pipelineStage.pipelineId,
+      stage_id: pipelineStage.stageId,
+      value: "10000",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+export interface SyntheticProposalItemSpec {
+  description: string;
+  unitPrice: number;
+  quantity?: number;
+  discountPercent: number;
+}
+
+export interface SyntheticProposal {
+  id: string;
+  itemIds: string[];
+}
+
+/** Proposta em 'rascunho' + itens, inserida direto (bypass de `ProposalsService.create`) — só o suficiente para exercitar `submitForSending`/`markItemDiscountApproved`/`capItemDiscount` de verdade a partir do estado gravado. */
+export async function createSyntheticProposal(
+  org: SyntheticOrg,
+  opportunityId: string,
+  items: SyntheticProposalItemSpec[],
+): Promise<SyntheticProposal> {
+  const db = getMigratorDb();
+  const totalValue = items.reduce(
+    (sum, item) => sum + item.unitPrice * (item.quantity ?? 1) * (1 - item.discountPercent / 100),
+    0,
+  );
+  const proposal = await db
+    .insertInto("proposals")
+    .values({
+      organization_id: org.id,
+      opportunity_id: opportunityId,
+      status: "rascunho",
+      total_value: totalValue.toFixed(2),
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+
+  const itemIds: string[] = [];
+  for (const item of items) {
+    const quantity = item.quantity ?? 1;
+    const lineTotal = item.unitPrice * quantity * (1 - item.discountPercent / 100);
+    const row = await db
+      .insertInto("proposal_items")
+      .values({
+        organization_id: org.id,
+        proposal_id: proposal.id,
+        description: item.description,
+        quantity: String(quantity),
+        unit_price: item.unitPrice.toFixed(2),
+        discount_percent: String(item.discountPercent),
+        line_total: lineTotal.toFixed(2),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    itemIds.push(row.id);
+  }
+  return { id: proposal.id, itemIds };
+}
+
+export async function setOrgDiscountThreshold(
+  org: SyntheticOrg,
+  thresholdPercent: number,
+): Promise<void> {
+  await getMigratorDb()
+    .updateTable("organizations")
+    .set({ discount_approval_threshold_percent: String(thresholdPercent) })
+    .where("id", "=", org.id)
+    .execute();
+}
+
+export { withTenant };

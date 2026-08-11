@@ -19,7 +19,8 @@
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "terminate-workflow": "tsx scripts/terminate-workflow.ts",
     "typecheck": "tsc --noEmit",
-    "append-test-email": "tsx scripts/append-test-email.ts"
+    "append-test-email": "tsx scripts/append-test-email.ts",
+    "test": "vitest run"
   },
   "dependencies": {
     "@azure/msal-node": "5.5.0",
@@ -42,6 +43,8 @@
     "@types/sanitize-html": "^2.16.1",
     "dotenv": "17.4.2",
     "tsx": "4.23.5",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "^3.2.4",
+    "@temporalio/testing": "1.21.1"
   }
 }
