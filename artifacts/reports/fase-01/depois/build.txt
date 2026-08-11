@@ -1,0 +1,27 @@
+Scope: 8 of 9 workspace projects
+infra/keycloak build$ tsc -p tsconfig.build.json
+packages/db build$ tsc -p tsconfig.build.json
+infra/keycloak build: Done
+packages/db build: Done
+apps/api build$ tsc -p tsconfig.build.json
+apps/web build$ tsc -b && vite build
+apps/web build: vite v8.2.0 building client environment for production...
+apps/web build: [2K
+apps/web build: transforming...✓ 3243 modules transformed.
+apps/web build: rendering chunks...
+apps/web build: computing gzip size...
+apps/web build: dist/index.html                                0.45 kB │ gzip:   0.29 kB
+apps/web build: dist/assets/logo-icon-DdLurQPK.png            27.85 kB
+apps/web build: dist/assets/logo-lockup-dark-B3kFnh4d.png     48.29 kB
+apps/web build: dist/assets/logo-lockup-DPmQKExa.png          49.13 kB
+apps/web build: dist/assets/index-B6C1aZxm.css                50.21 kB │ gzip:  10.01 kB
+apps/web build: dist/assets/index-VbDJpArz.js              1,649.05 kB │ gzip: 466.96 kB
+apps/web build: ✓ built in 1.51s
+apps/web build: [plugin builtin:vite-reporter] 
+apps/web build: (!) Some chunks are larger than 500 kB after minification. Consider:
+apps/web build: - Using dynamic import() to code-split the application
+apps/web build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+apps/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+apps/web build: Done
+apps/api build: Done
+EXIT:0

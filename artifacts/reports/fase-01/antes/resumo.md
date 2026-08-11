@@ -3,7 +3,7 @@
 Data: 2026-08-11 · Branch: `eng/fase-01-qualidade` (a partir de `master` limpa, HEAD `0062aec`)
 
 ## Build (`pnpm -r run build`, raiz)
-**PASSOU** (exit 0). Ver `build-recursive.log`. `apps/web` gera bundle único de 1.65MB
+**PASSOU** (exit 0). Ver `build-recursive.txt`. `apps/web` gera bundle único de 1.65MB
 (warning nativo do Vite/Rolldown sobre chunk >500kB, não corrigido nesta fase — code-split
 é mudança de comportamento/arquitetura, fora do escopo de "limpeza").
 

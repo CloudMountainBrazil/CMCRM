@@ -24,11 +24,11 @@ Branch: `eng/fase-01-qualidade` · HEAD (código): `a0313e4` · HEAD (com CI/too
 - `apps/web`: 118 erros de lint (14 template literals aninhados, ~35 ternários mecanicamente corrigidos, nesting de função, regex/escape/atribuição morta) → 0 erros, warnings restantes deferidos com justificativa (complexidade cognitiva, `set-state-in-effect` de múltiplos disparadores, ternários aninhados de baixo risco)
 - `infra/temporal` (fora do escopo formal, achado bônus): condição de corrida real no scan ClamAV corrigida
 
-## Build/typecheck finais (logs completos em `depois/*.log`)
-- `typecheck.log`: EXIT:0
-- `build.log`: EXIT:0
-- `lint.log`: EXIT:0 (0 erros, 133 warnings)
-- `format-check.log`: EXIT:0
+## Build/typecheck finais (logs completos em `depois/*.txt`)
+- `typecheck.txt`: EXIT:0
+- `build.txt`: EXIT:0
+- `lint.txt`: EXIT:0 (0 erros, 133 warnings)
+- `format-check.txt`: EXIT:0
 
 ## Pendência de evidência (não fechável nesta sessão)
 `gh` CLI não está disponível/autenticado neste host (mesma limitação já registrada em memória
