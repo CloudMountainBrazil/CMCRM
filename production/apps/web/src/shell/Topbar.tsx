@@ -1,5 +1,6 @@
 import { DropdownMenu } from "radix-ui";
-import { BellIcon, HelpIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon } from "./icons";
+import { ShineBorder } from "design-system";
+import { BellIcon, CopilotIcon, HelpIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon } from "./icons";
 import type { Theme } from "./theme";
 
 export interface TopbarProps {
@@ -7,6 +8,9 @@ export interface TopbarProps {
   onOpenSearch: () => void;
   theme: Theme;
   onToggleTheme: () => void;
+  onOpenCopilot: () => void;
+  copilotOpen: boolean;
+  copilotPending: boolean;
 }
 
 const NOTIFICATIONS = [
@@ -17,7 +21,7 @@ const NOTIFICATIONS = [
 
 const CREATE_ITEMS = ["Empresa", "Oportunidade", "Tarefa", "Nota"];
 
-export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme }: TopbarProps) {
+export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCopilot, copilotOpen, copilotPending }: TopbarProps) {
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
       <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">{pageTitle}</span>
@@ -60,6 +64,33 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme }: Topbar
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
+
+        {/*
+         * Copiloto (Fase 20, doc 12) — achado real de UX (correção pós-fase, a pedido do
+         * proprietário do produto): um botão flutuante fixo no canto inferior direito
+         * inevitavelmente colide com conteúdo real de página em alturas de viewport comuns
+         * (achado confirmado por varredura automatizada — ex. `/app/admin/organization`,
+         * `/app/admin/integrations`). Movido para dentro do Topbar, ao lado do sino — vive
+         * no fluxo normal da página, nunca sobrepõe nada. `ShineBorder` real (mesmo
+         * componente do Kanban de Oportunidades, `OpportunitiesPage.tsx`) marca o ícone
+         * como assistente de IA, cor via `--accent` (nunca inventada).
+         */}
+        <button
+          type="button"
+          onClick={onOpenCopilot}
+          aria-label={copilotPending ? "Abrir copiloto — aguardando resposta" : "Abrir copiloto"}
+          aria-pressed={copilotOpen}
+          className="relative flex h-8 w-8 items-center justify-center rounded-full text-text-muted hover:bg-neutral-100"
+        >
+          <ShineBorder shineColor="var(--accent)" borderWidth={1.5} duration={8} />
+          <CopilotIcon className="relative z-10" />
+          {copilotPending ? (
+            <span
+              aria-hidden="true"
+              className="absolute right-0.5 top-0.5 z-10 h-1.5 w-1.5 animate-pulse rounded-full border border-surface bg-warning"
+            />
+          ) : null}
+        </button>
 
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>

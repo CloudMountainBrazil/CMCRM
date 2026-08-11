@@ -29,6 +29,8 @@ export function AppShellLayout() {
 
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotPending, setCopilotPending] = useState(false);
   const [theme, setThemeState] = useState<Theme>(() => getStoredTheme() ?? getSystemTheme());
 
   // Aplica o tema resolvido (salvo ou do sistema) no `<html>` já na primeira renderização —
@@ -77,13 +79,21 @@ export function AppShellLayout() {
         whatsappConfigured={whatsappConfigured}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar pageTitle={pageTitle} onOpenSearch={() => setSearchOpen(true)} theme={theme} onToggleTheme={toggleTheme} />
+        <Topbar
+          pageTitle={pageTitle}
+          onOpenSearch={() => setSearchOpen(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onOpenCopilot={() => setCopilotOpen(true)}
+          copilotOpen={copilotOpen}
+          copilotPending={copilotPending}
+        />
         <main className="flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </div>
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
-      <CopilotWidget user={user} />
+      <CopilotWidget user={user} open={copilotOpen} onOpenChange={setCopilotOpen} onPendingChange={setCopilotPending} />
     </div>
   );
 }

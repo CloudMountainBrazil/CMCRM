@@ -12,11 +12,14 @@ import {
   type CopilotMessage,
 } from "../api/copilot.js";
 import { clearStoredCopilotConversationId, getStoredCopilotConversationId, setStoredCopilotConversationId } from "./copilotStorage.js";
-import { CopilotIcon, SendIcon } from "./icons.js";
+import { SendIcon } from "./icons.js";
 import type { ShellUser } from "./useSession.js";
 
 export interface CopilotWidgetProps {
   user: ShellUser | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPendingChange?: (pending: boolean) => void;
 }
 
 /**
@@ -73,19 +76,27 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 }
 
 /**
- * Copiloto flutuante (Fase 20, doc 12 do plano de fidelidade de interface) — botão
- * discreto no canto inferior direito + card flutuante SOBREPOSTO à página (nunca um
- * drawer lateral de altura cheia), montado uma única vez em `AppShellLayout` (ao lado do
- * `CommandMenu`, mesma âncora) para cobrir toda página autenticada sem precisar tocar em
- * cada rota.
+ * Copiloto (Fase 20, doc 12 do plano de fidelidade de interface) — card flutuante
+ * SOBREPOSTO à página (nunca um drawer lateral de altura cheia), montado uma única vez em
+ * `AppShellLayout` para cobrir toda página autenticada sem precisar tocar em cada rota.
  *
- * Achado real de UX (correção pós-Fase-20, a pedido do proprietário do produto): a
- * primeira versão reaproveitava `SidePanel.Overlay` (drawer de altura cheia + scrim
- * escurecendo o fundo) — comportamento de modal, não de widget de chat flutuante. Corrigido
- * com `RadixDialog` direto, `modal={false}` (fundo nunca escurece nem trava, página
- * continua 100% usável com o copiloto aberto) e SEM `RadixDialog.Overlay` — só o card em si,
- * ancorado perto do botão (`bottom-20 right-5`), largura/altura fixas no desktop, tela
- * cheia só em telas pequenas (abaixo do breakpoint `sm`, onde um card flutuante não cabe).
+ * Achado real de UX (2ª correção pós-Fase-20, a pedido do proprietário do produto): a
+ * primeira correção já tinha trocado `SidePanel.Overlay` (drawer de altura cheia + scrim)
+ * por um card flutuante ancorado no botão — mas o próprio BOTÃO, fixo no canto inferior
+ * direito, colidia com conteúdo real de página em alturas de viewport comuns (achado
+ * confirmado por varredura automatizada, Playwright, todas as rotas × 3 viewports — ex.
+ * `/app/admin/organization`, `/app/admin/integrations`). Um `padding-bottom`/spacer no
+ * layout compartilhado NÃO resolve isso: `overflow-y-auto` só transforma padding-bottom em
+ * espaço ROLÁVEL extra depois do conteúdo, nunca empurra conteúdo que já cabe na tela para
+ * longe do canto. Correção definitiva: o BOTÃO saiu do canto flutuante e foi para dentro do
+ * `Topbar` (ao lado do sino, `ShineBorder` real do Kanban marcando o ícone como assistente
+ * de IA) — vive no fluxo normal da página, nunca mais sobrepõe nada, em nenhuma tela. Este
+ * componente virou controlado (`open`/`onOpenChange` vêm de `AppShellLayout`, mesmo padrão
+ * já usado por `searchOpen`/`CommandMenu`) e só renderiza o PAINEL — sem botão próprio. O
+ * painel agora ancora perto do ícone no Topbar (`top-16 right-4`), não mais no canto
+ * inferior. `RadixDialog` direto, `modal={false}` (fundo nunca escurece nem trava, página
+ * continua 100% usável com o copiloto aberto), sem `RadixDialog.Overlay`. Tela cheia só em
+ * telas pequenas (abaixo do breakpoint `sm`, onde um card flutuante não cabe).
  *
  * Diferente do `CommandMenu` (fecha ao escolher um item): este painel permanece aberto
  * durante a conversa — fechar (Escape ou clique fora) só esconde a UI, nunca apaga a
@@ -96,8 +107,7 @@ function extractErrorMessage(error: unknown, fallback: string): string {
  * agente — este componente só consome o contrato combinado (`api/copilot.ts`); nenhum
  * endpoint foi tocado aqui.
  */
-export function CopilotWidget({ user }: CopilotWidgetProps) {
-  const [open, setOpen] = useState(false);
+export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: CopilotWidgetProps) {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<CopilotMessage[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -245,35 +255,26 @@ export function CopilotWidget({ user }: CopilotWidgetProps) {
   const waitingForReply = sending || pollingRunId !== null;
   const firstName = user?.name?.split(" ")[0];
 
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={waitingForReply ? "Abrir copiloto — aguardando resposta" : "Abrir copiloto"}
-        className="fixed bottom-5 right-5 z-30 flex h-12 w-12 items-center justify-center rounded-full border border-transparent bg-accent text-accent-contrast shadow-ds-panel transition-colors hover:bg-accent-hover"
-      >
-        <CopilotIcon style={{ stroke: "var(--accent-contrast)" }} />
-        {waitingForReply ? (
-          <span
-            aria-hidden="true"
-            className="absolute right-1 top-1 h-2.5 w-2.5 animate-pulse rounded-full border-2 border-surface bg-warning"
-          />
-        ) : null}
-      </button>
+  // Botão vive no `Topbar` (achado de UX pós-Fase-20) — só repassa o estado "aguardando
+  // resposta" pra cima, pra ele poder mostrar o indicador mesmo com o painel fechado.
+  useEffect(() => {
+    onPendingChange?.(waitingForReply);
+  }, [waitingForReply, onPendingChange]);
 
-      <RadixDialog.Root open={open} onOpenChange={setOpen} modal={false}>
-        <RadixDialog.Portal>
+  return (
+    <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={false}>
+      <RadixDialog.Portal>
           {/*
            * Card flutuante SOBREPOSTO, nunca um drawer/modal: sem `RadixDialog.Overlay`
            * (nenhum scrim escurecendo o fundo), `modal={false}` no Root (fundo nunca fica
            * inerte — o usuário continua clicando/navegando na página com o copiloto
-           * aberto). Ancorado perto do botão flutuante (`bottom-20 right-5`, acima dele).
-           * Mobile-first: tela cheia por padrão (card flutuante não cabe numa tela
-           * pequena); a partir do breakpoint `sm` vira o card flutuante compacto.
+           * aberto). Ancorado perto do ícone no `Topbar` (`top-16 right-4`, dropdown-style,
+           * mesmo espírito do menu de Notificações). Mobile-first: tela cheia por padrão
+           * (card flutuante não cabe numa tela pequena); a partir do breakpoint `sm` vira o
+           * card flutuante compacto.
            */}
           <RadixDialog.Content
-            className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:bottom-20 sm:right-5 sm:h-[min(620px,calc(100vh-120px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-ds-panel"
+            className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:right-4 sm:top-16 sm:h-[min(620px,calc(100vh-88px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-ds-panel"
           >
             <div className="flex flex-shrink-0 flex-col gap-0.5 border-b border-border/50 px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
@@ -354,7 +355,6 @@ export function CopilotWidget({ user }: CopilotWidgetProps) {
           </RadixDialog.Content>
         </RadixDialog.Portal>
       </RadixDialog.Root>
-    </>
   );
 }
 
