@@ -1,9 +1,13 @@
 name: CI (production)
 
-# Escopo desta fase (Fase 1 — Qualidade, ver docs/engineering-control/00-plano-mestre.md):
-# apenas lint + typecheck + build de production/. Cada fase seguinte estende este MESMO
-# workflow em vez de criar um novo:
-#   - Fase 2 (Testes+Performance): adiciona job "test" (Vitest + coverage) e "e2e" (Playwright).
+# Escopo original da Fase 1 (Qualidade, ver docs/engineering-control/00-plano-mestre.md):
+# lint + typecheck + build de production/. Cada fase seguinte estende este MESMO workflow
+# em vez de criar um novo:
+#   - Fase 2 (Testes+Performance): job "test" (Vitest+Supertest+coverage, Postgres de teste
+#     via service container) ADICIONADO nesta fase. Job "e2e" (Playwright) DELIBERADAMENTE
+#     ADIADO — os 22 specs existentes sobem a stack inteira (api+web+temporal+keycloak),
+#     ainda não orquestrada em CI; ver gap registrado no relatório de fechamento da Fase 2 e
+#     candidato de achado na Matriz (rodar e2e continua só local/manual por enquanto).
 #   - Fase 3 (Segurança): adiciona job "security" (semgrep, revisão de autorização).
 #   - Fase 5 (Vulnerabilidades): adiciona jobs "sast"/"sca"/"secrets"/"container-scan"
 #     (semgrep já da Fase 3, gitleaks, Trivy) e geração de SBOM no pipeline de release.
@@ -95,6 +99,61 @@ jobs:
         # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
         # recursos parecidos ou menores. Script "typecheck" da raiz já usa essa flag.
         run: pnpm run typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    # Postgres de teste na MESMA porta (5546) e com as MESMAS credenciais do
+    # docker-compose.test.yml usado no host de dev (packages/db/.env.test, commitado de
+    # propósito) — evita duas configurações divergentes para o mesmo propósito. Fase 2
+    # (docs/engineering-control/prompts/fase-02-testes.md): isolamento cross-tenant (RLS) e
+    # migrations up/down rodam contra banco real, nunca mock.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: cmcrm_test
+          POSTGRES_USER: cmcrm_migrator
+          POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+        ports:
+          - 5546:5432
+        options: >-
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Build de packages/db (apps/api importa via dist/, mesmo achado do job typecheck)
+        run: pnpm --filter db run build
+      # Mesmo fluxo 2x do host de dev (packages/db/package.json, script test:setup):
+      # cmcrm_app precisa existir ANTES da migration 0002 grantar nele; cmcrm_bootstrap só
+      # existe DEPOIS da migration 0003 — por isso bootstrap:test:roles roda duas vezes.
+      - name: Roles + schema no Postgres de teste
+        run: |
+          pnpm --filter db run bootstrap:test:roles
+          pnpm --filter db run migrate:test:up
+          pnpm --filter db run bootstrap:test:roles
+      - name: Vitest (unit + integração) com coverage
+        run: pnpm --filter api run test:cov
+      - name: Publicar coverage como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-api
+          path: artifacts/test-results/fase-02/coverage/api
+          retention-days: 30
 
   build:
     name: build
