@@ -7,6 +7,74 @@ antes de agir. Conclua e valide esta fase (gate) antes de iniciar qualquer outra
 construa scanners do zero** — a missão é integrar, normalizar, governar e automatizar
 ferramentas maduras existentes.
 
+## 0. Handoff real da Fase 4 (fechada em 2026-08-11)
+
+Preencha esta seção com o que a Fase 4 realmente entregou (confirme com `git log`/execução
+real antes de confiar cegamente — pode ter mudado entre o fechamento da Fase 4 e a abertura
+desta conversa):
+
+- **Branch:** `eng/fase-04-ameacas`, a partir de `eng/fase-03-seguranca` (que por sua vez
+  ainda não está mergeada em `master` — **confirme o estado do merge das duas antes de
+  decidir a partir de qual branch trabalhar**; `master` hoje NÃO tem nem os fixes da Fase 3
+  nem os da Fase 4). Empurrada para `origin`, PR
+  [`#4`](https://github.com/ASFKM/CMCRM/pull/4) aberto contra `eng/fase-03-seguranca`,
+  pronto para revisão — merge NÃO feito (mesmo padrão de todas as fases anteriores).
+- **Gate: APROVADO COM RESSALVAS** (revisor de segurança adversarial independente, que
+  reverteu a correção aplicada nesta fase e reproduziu a prova vermelho→verde por conta
+  própria, em vez de confiar na palavra do implementador).
+- **Modelo de ameaças formal completo** (primeiro do programa — não existia antes):
+  `artifacts/security/fase-04/modelo-de-ameacas.md` — ativos/atores classificados, DFDs
+  Mermaid + STRIDE para os 5 fluxos de maior risco (aprovações, agentes de IA,
+  integrações/webhooks, auditoria, relatórios), 4 casos de abuso de regra de negócio,
+  priorização, árvore de ataque para os 2 cenários mais críticos. **Use isso como mapa de
+  prioridade real para onde apontar os scanners desta fase**, não redescubra a superfície
+  do zero.
+- **1 achado crítico corrigido com prova vermelho→verde real:** `CMCRM-P3-008` (Médio) —
+  tools de IA terminais (`submit_account_analysis`/`submit_ai_report`,
+  `infra/temporal/src/ai/agent-runtime.ts`) despachadas sem checar
+  `definition.canSubmitAnalysis`/`canSubmitReport`. Corrigido, commit `772c5e6`, teste novo
+  `infra/temporal/test/agent-runtime.spec.ts`.
+- **Achado Alto NOVO, ainda aberto, exigindo decisão do usuário:** `CMCRM-P4-001` — o
+  motor de aprovações (`apps/api/src/modules/proposals/proposals.service.ts:436-454`,
+  `markItemDiscountApproved`) não aplica nenhum teto de magnitude ao aprovar um desconto —
+  só o caminho de REJEIÇÃO capa ao `discount_approval_threshold_percent` da organização.
+  Confirmado por execução real (`apps/api/test/integration/approvals.spec.ts`, 5/5,
+  rerodado duas vezes de forma independente). **Não é um bug de autorização** (o guard que
+  decide QUEM pode aprovar funciona corretamente) — é ausência de um segundo nível de
+  alçada por VALOR. Hoje qualquer `gestor-comercial` aprova sozinho até 100% de desconto.
+  **Não é responsabilidade da Fase 5 corrigir isso** (é decisão de regra de negócio
+  financeira, mesmo padrão do `CMCRM-P3-023`), mas se a triagem de dependências desta fase
+  tocar `proposals`/`approvals` por qualquer motivo, não presuma que a autorização ali já
+  está completa só porque o guard existe.
+- **`CMCRM-P4-002`** — reconfirmação do `CMCRM-P3-021` (Google Pub/Sub sem checar
+  `email`/`email_verified` do token OIDC) com cadeia de exploração completa documentada.
+  Inerte hoje (variável de ambiente não configurada em nenhuma instalação real) — sem
+  trabalho de correção novo, só referência cruzada.
+- **Riscos herdados da Fase 3 ainda abertos, sem mudança nesta fase:** `CMCRM-P3-005`
+  (Alto, `withScheduler()` sem recorte de coluna — mitigado por controle compensatório,
+  não eliminado estruturalmente; migração de views `security_barrier` segue candidata para
+  esta Fase 5 ou a próxima) e `CMCRM-P3-023` (Alto, Keycloak `start-dev`+HTTP em claro —
+  ainda aguardando decisão do usuário, não tratado na Fase 4).
+- **Estado REAL do achado `CMCRM-P5-000` (o alerta Dependabot HIGH mencionado como
+  pendente desde 04/08/2026 nas versões anteriores deste prompt):** **verificado via `gh
+  api repos/ASFKM/CMCRM/dependabot/alerts` em 2026-08-11 — TODOS os 18 alertas já
+  registrados no repositório (incluindo o HIGH original de `brace-expansion`, `#1`,
+  criado 2026-08-04) aparecem com `state: "fixed"`. Não há nenhum alerta aberto hoje.**
+  Isso NÃO significa que a triagem formal (seção 13, item 1 do plano abaixo) vira
+  desnecessária — significa que o item de prioridade 1 muda de "investigar e corrigir um
+  HIGH pendente" para "**confirmar que os 18 alertas realmente foram corrigidos por
+  atualização de dependência real (não só por remoção do manifest/pacote não mais usado)
+  e documentar a causa raiz de cada um antes de fechar a triagem**" — não pule essa
+  verificação só porque o GitHub já marcou como "fixed" automaticamente (o `state: fixed`
+  do Dependabot é baseado em não encontrar mais a versão vulnerável no lockfile mais
+  recente, não é uma confirmação de que alguém revisou o achado).
+- **Metodologia validada nesta fase, reaproveitável:** para achados de autorização/regra
+  de negócio, a suíte de testes de integração real (Supertest + NestJS real + Postgres
+  real, só `JwtAuthGuard` mockado — padrão D8) é uma forma de prova mais forte e mais
+  rápida de montar do que provisionar uma credencial Keycloak sintética nova para testar
+  via HTTP direto — considere isso ao desenhar o teste ponta a ponta do item 13 do plano
+  operacional desta fase.
+
 ## 1. Identificação da fase
 Fase 5 de 6 — Sistema de análise e gestão de vulnerabilidades.
 
@@ -28,9 +96,14 @@ Repositório `https://github.com/ASFKM/CMCRM` (privado), host `cmcrm-dev-01`
 (3 imagens Docker: `api`, `web`, `worker`, + `docker-compose.yml`).
 
 **Estado confirmado por inspeção real:**
-- **Item de prioridade 1, antes de qualquer coisa nova nesta fase:** existe 1 alerta
-  Dependabot HIGH pendente desde 04/08/2026 (primeiro push ao GitHub), **nunca
-  investigado**. Triar isso é o primeiro passo real desta fase, não uma descoberta nova.
+- **Item de prioridade 1, antes de qualquer coisa nova nesta fase (`CMCRM-P5-000`,
+  atualizado pela Fase 4 — ver seção 0):** os 18 alertas Dependabot já registrados no
+  repositório (incluindo o HIGH original pendente desde 04/08/2026) aparecem hoje como
+  `state: "fixed"` no GitHub — **verificado via `gh api` em 2026-08-11, não presumido**.
+  O trabalho de prioridade 1 não é mais "investigar um HIGH pendente", é **auditar a causa
+  raiz de cada um dos 18** (upgrade real de dependência vs. remoção de pacote não mais
+  usado vs. falso positivo do dependency graph) e documentar formalmente antes de seguir —
+  o `state: fixed` automático do GitHub não é uma triagem humana.
 - Sem `.github/dependabot.yml` (alerts nativos ativos via dependency graph, sem
   configuração formal).
 - Sem `semgrep` até esta fase — **a menos que a Fase 3 já o tenha configurado**: confira o
@@ -85,8 +158,10 @@ explícita do usuário antes de provisionar; qualquer scan que atinja a instala�
 real (todo scan desta fase roda contra `cmcrm-dev-01`/CI, nunca contra produção real).
 
 ## 13. Plano operacional da fase
-1. Triar o alerta Dependabot HIGH pendente (prioridade 1) — determinar se é explorável no
-   contexto real do CMCRM, corrigir ou aceitar formalmente.
+1. Triar os 18 alertas Dependabot já marcados `fixed` pelo GitHub (prioridade 1,
+   `CMCRM-P5-000` — ver seção 0) — confirmar causa raiz real de cada um (upgrade real vs.
+   remoção de pacote vs. falso positivo), não presumir que "fixed" automático equivale a
+   triagem concluída.
 2. Formalizar `.github/dependabot.yml` (updates automáticos + agrupamento razoável).
 3. Confirmar se `semgrep` já existe (Fase 3); se não, configurar; integrar como job de CI
    por PR.
