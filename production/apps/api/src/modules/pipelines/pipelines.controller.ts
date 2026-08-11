@@ -1,11 +1,24 @@
-import { Controller, Get, Inject, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { CreatePipelineDto } from "./dto/create-pipeline.dto.js";
+import { CreateStageDto } from "./dto/create-stage.dto.js";
+import { ReorderStageDto } from "./dto/reorder-stage.dto.js";
+import { SetStageActiveDto } from "./dto/set-stage-active.dto.js";
+import { UpdatePipelineDto } from "./dto/update-pipeline.dto.js";
+import { UpdateStageDto } from "./dto/update-stage.dto.js";
 import { PipelinesService } from "./pipelines.service.js";
 
-/** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
+/**
+ * doc 10 §6 item 1: @Inject() explícito em todo construtor Nest.
+ *
+ * Fase 22 (doc 12 §3/§6): endpoints de escrita reais de pipeline/etapa, todos atrás de
+ * `OrgAdminGuard` (mesmo critério já usado por `AdminCommercialRulesPage`/`updateApprovalSettings`
+ * — configuração comercial da organização, só o Administrador da Organização edita).
+ */
 @ApiTags("pipelines")
 @Controller("pipelines")
 export class PipelinesController {
@@ -14,8 +27,64 @@ export class PipelinesController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista pipelines reais da organização com as etapas ordenadas (Fase 3: 1 pipeline fixo)" })
+  @ApiOperation({ summary: "Lista pipelines reais da organização com as etapas ordenadas (Fase 22: podem ser vários por organização)" })
   list(@TenantCtx() tenantContext: TenantContext) {
     return this.pipelines.list(tenantContext);
+  }
+
+  @Post()
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria um pipeline novo (sem etapas) — só Administrador da Organização" })
+  createPipeline(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreatePipelineDto) {
+    return this.pipelines.createPipeline(tenantContext, dto);
+  }
+
+  @Patch(":id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Renomeia um pipeline — só Administrador da Organização" })
+  renamePipeline(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdatePipelineDto) {
+    return this.pipelines.renamePipeline(tenantContext, id, dto);
+  }
+
+  @Patch(":id/default")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Marca este pipeline como padrão da organização (dirige o Kanban de Oportunidades e novas oportunidades) — só Administrador da Organização" })
+  setDefaultPipeline(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.pipelines.setDefaultPipeline(tenantContext, id);
+  }
+
+  @Post(":pipelineId/stages")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cria uma etapa real no pipeline — só Administrador da Organização" })
+  createStage(@TenantCtx() tenantContext: TenantContext, @Param("pipelineId") pipelineId: string, @Body() dto: CreateStageDto) {
+    return this.pipelines.createStage(tenantContext, pipelineId, dto);
+  }
+
+  @Patch("stages/:id")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Edita nome/tipo/critérios/probabilidade de uma etapa — só Administrador da Organização" })
+  updateStage(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateStageDto) {
+    return this.pipelines.updateStage(tenantContext, id, dto);
+  }
+
+  @Patch("stages/:id/order")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Reordena uma etapa dentro do pipeline (renumera as demais) — só Administrador da Organização" })
+  reorderStage(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: ReorderStageDto) {
+    return this.pipelines.reorderStage(tenantContext, id, dto.order);
+  }
+
+  @Patch("stages/:id/active")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Ativa/desativa uma etapa (não some do histórico, só deixa de aceitar novas oportunidades) — só Administrador da Organização" })
+  setStageActive(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: SetStageActiveDto) {
+    return this.pipelines.setStageActive(tenantContext, id, dto.active);
   }
 }

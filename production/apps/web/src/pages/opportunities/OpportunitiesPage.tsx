@@ -70,9 +70,11 @@ function readViewFromUrl(): OpportunityView {
  * "equipe" (Team) do protótipo também não existe no contrato real — filtro por equipe
  * saiu, só "Responsável" permanece.
  *
- * Colunas do Kanban usam as etapas do pipeline padrão (`isDefault`) — a organização real
- * desta fase só tem um pipeline seedado; múltiplos pipelines simultâneos (CRUD ainda mock
- * em `AdminPipelinesPage`) ficam para quando esse módulo virar real.
+ * Colunas do Kanban usam as etapas do pipeline padrão (`isDefault`) — Fase 22 (doc 12 §3/§6)
+ * deu ao `AdminPipelinesPage` (`/app/admin/pipelines`) CRUD real de pipeline/etapa e suporte
+ * a múltiplos pipelines por organização, mas o Kanban continua deliberadamente dirigido só
+ * pelo pipeline marcado `isDefault` — nenhuma mudança estrutural aqui além do badge
+ * "Desativada" numa etapa inativa (`stage.isActive`).
  */
 
 /*
@@ -456,6 +458,7 @@ export function OpportunitiesPage() {
                 title: (
                   <span className="flex items-center gap-1">
                     <span>{column.title}</span>
+                    {stageById(column.id)?.isActive === false ? <Badge variant="inactive">Desativada</Badge> : null}
                     <InfoPopover
                       trigger={
                         <button type="button" className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">

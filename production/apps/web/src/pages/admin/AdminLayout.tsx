@@ -7,6 +7,7 @@ export type AdminSection =
   | "equipes"
   | "integracoes"
   | "comercial"
+  | "pipelines"
   | "ia-skills"
   | "ia-conhecimento"
   | "ia-autonomia"
@@ -37,6 +38,7 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
+  { section: "pipelines", label: "Pipelines e etapas", path: "/app/admin/pipelines" },
   { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
 ];
 

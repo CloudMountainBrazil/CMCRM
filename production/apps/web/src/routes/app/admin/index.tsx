@@ -10,6 +10,7 @@ import { AdminAuditTrailPage } from "../../../pages/admin/AdminAuditTrailPage.js
 import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
+import { AdminPipelinesPage } from "../../../pages/admin/AdminPipelinesPage.js";
 import { AdminPrivacyPage } from "../../../pages/admin/AdminPrivacyPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
 import { appRoute } from "../shell.js";
@@ -45,6 +46,13 @@ export const adminCommercialRulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/commercial-rules",
   component: AdminCommercialRulesPage,
+});
+
+/** Fase 22 (doc 12 §3/§6) — CRUD real de pipeline/etapas, só Administrador da Organização. */
+export const adminPipelinesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/pipelines",
+  component: AdminPipelinesPage,
 });
 
 // =============================================================================================

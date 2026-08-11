@@ -207,12 +207,16 @@ export class OpportunitiesService {
   private async resolveDefaultPipelineAndStage(trx: Transaction<Database>) {
     const pipeline = await trx.selectFrom("pipelines").select("id").where("is_default", "=", true).executeTakeFirst();
     if (!pipeline) throw new BadRequestException("organização sem pipeline default — contate o administrador");
+    // Fase 22 (doc 12): primeira etapa ATIVA em ordem, não necessariamente stage_order=1 —
+    // uma etapa inicial desativada ("ativar/desativar etapa") não pode mais receber oportunidade nova.
     const stage = await trx
       .selectFrom("stages")
       .select("id")
       .where("pipeline_id", "=", pipeline.id)
-      .where("stage_order", "=", 1)
-      .executeTakeFirstOrThrow();
+      .where("is_active", "=", true)
+      .orderBy("stage_order", "asc")
+      .executeTakeFirst();
+    if (!stage) throw new BadRequestException("pipeline default sem etapa ativa — contate o administrador");
     return { pipelineId: pipeline.id, stageId: stage.id };
   }
 
@@ -251,6 +255,17 @@ export class OpportunitiesService {
       const defaults = dto.pipelineId && dto.stageId ? null : await this.resolveDefaultPipelineAndStage(trx);
       const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
       const stageId = dto.stageId ?? defaults!.stageId;
+      // Fase 22 (doc 12): mesma regra de "etapa desativada não pode receber oportunidade" quando o
+      // caller informa stageId explícito (nenhuma tela hoje faz isso, mas o contrato do endpoint permite).
+      if (dto.stageId) {
+        // Mesmo achado MÉDIO acima, aplicado à criação: `dto.pipelineId`/`dto.stageId` são campos
+        // independentes no DTO — sem esta checagem dava pra criar a oportunidade com um par
+        // pipeline/etapa inconsistente entre si.
+        const explicitStage = await trx.selectFrom("stages").select(["is_active as isActive", "pipeline_id as pipelineId"]).where("id", "=", dto.stageId).executeTakeFirst();
+        if (!explicitStage || !explicitStage.isActive || explicitStage.pipelineId !== pipelineId) {
+          throw new BadRequestException("etapa inválida, desativada ou de outro pipeline");
+        }
+      }
 
       const inserted = await trx
         .insertInto("opportunities")
@@ -359,7 +374,7 @@ export class OpportunitiesService {
       // etapa uma oportunidade fora do seu escopo de visibilidade.
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id", "stage_id as stageId", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
+        .select(["id", "pipeline_id as pipelineId", "stage_id as stageId", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, actor);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
@@ -368,10 +383,22 @@ export class OpportunitiesService {
 
       const targetStage = await trx
         .selectFrom("stages")
-        .select(["id", "type", "requires_next_action as requiresNextAction", "requires_expected_close_date as requiresExpectedCloseDate"])
+        .select(["id", "pipeline_id as pipelineId", "type", "requires_next_action as requiresNextAction", "requires_expected_close_date as requiresExpectedCloseDate", "is_active as isActive"])
         .where("id", "=", dto.stageId)
         .executeTakeFirst();
       if (!targetStage) throw new BadRequestException("etapa de destino inválida");
+      // Fase 22 (doc 12): etapa desativada não recebe mais movimentação manual — histórico de quem
+      // já está nela não é afetado, só a entrada de uma oportunidade nova.
+      if (!targetStage.isActive) throw new BadRequestException("etapa desativada não pode receber oportunidades");
+      // Achado MÉDIO da revisão de segurança da Fase 22 (doc 12 §6): antes de múltiplos pipelines
+      // por organização, `stage.pipeline_id` sempre coincidia trivialmente com o único pipeline da
+      // org — inalcançável. Com N pipelines, sem esta checagem dava pra mover a oportunidade para
+      // uma etapa de um pipeline DIFERENTE do gravado em `opportunities.pipeline_id` (que
+      // `moveStage` nunca atualiza), deixando `pipeline_id`/`stage_id` inconsistentes na mesma
+      // linha — não é falha de isolamento entre tenants (RLS protege), é integridade lógica.
+      if (targetStage.pipelineId !== existing.pipelineId) {
+        throw new BadRequestException("etapa de destino pertence a outro pipeline");
+      }
 
       const nextAction = dto.nextAction ?? existing.nextAction;
       const existingExpectedCloseDate = existing.expectedCloseDate ? existing.expectedCloseDate.toISOString() : null;

@@ -1,16 +1,47 @@
-import { Inject, Injectable } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
-import type { Kysely, Transaction } from "kysely";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import type { CreatePipelineDto } from "./dto/create-pipeline.dto.js";
+import type { CreateStageDto } from "./dto/create-stage.dto.js";
+import type { UpdatePipelineDto } from "./dto/update-pipeline.dto.js";
+import type { UpdateStageDto } from "./dto/update-stage.dto.js";
+
+const PIPELINE_COLUMNS = ["id", "name", "is_default as isDefault", "created_at as createdAt"] as const;
+
+const STAGE_COLUMNS = [
+  "id",
+  "pipeline_id as pipelineId",
+  "key",
+  "name",
+  "stage_order as order",
+  "type",
+  "tone",
+  "description",
+  "entry_criteria as entryCriteria",
+  "exit_trigger as exitTrigger",
+  "suggested_probability as suggestedProbability",
+  "requires_next_action as requiresNextAction",
+  "requires_expected_close_date as requiresExpectedCloseDate",
+  "is_active as isActive",
+] as const;
 
 /**
  * Dono de `pipelines`/`stages` (doc 10 §2 item 3). Fase 3: só leitura exposta ao frontend
- * (`GET /pipelines`) — o Kanban precisa das etapas reais para renderizar colunas e aplicar
- * `requires_next_action`/`requires_expected_close_date` (item 43 do doc08). CRUD de etapas
- * (hoje mock em `AdminPipelinesPage.tsx`) fica fora do escopo desta fase — nenhuma tela nova
- * religada além do Kanban/Oportunidade 360 (doc 10 §3), mesma disciplina de "cada fase só
- * religa o que é dona" já usada nas Fases 1-2.
+ * (`GET /pipelines`) — CRUD ficou fora de escopo daquela fase, etapas de organizações novas
+ * vinham só do seed fixo (`seedDefaultPipeline`) e qualquer ajuste depois disso era feito via
+ * SQL direto (achado registrado na Fase 6/11++ do doc 12).
+ *
+ * Fase 22 (doc 12 §3/§6): métodos de escrita reais. O proprietário do produto decidiu suportar
+ * MÚLTIPLOS pipelines por organização (não só editar o único fixo) — decisão tomada
+ * explicitamente antes de implementar, mesmo padrão "não decidir sozinho" da Fase 1. O schema
+ * já suportava isso desde a migration 0005 (`opportunities.pipeline_id`, RLS e grants completos
+ * em `pipelines`/`stages` para `cmcrm_app`) — nenhuma migration nova foi necessária para
+ * multi-pipeline em si, só para a coluna `stages.is_active` (migration 0033, "ativar/desativar
+ * etapa"). `OpportunitiesService.resolveDefaultPipelineAndStage()`/`moveStage()` continuam
+ * dirigidos pelo pipeline com `is_default = true` — criar um pipeline novo não muda o Kanban
+ * de Oportunidades até ele ser marcado como padrão (nenhuma mudança estrutural em
+ * `Kanban.tsx`/`OpportunitiesPage.tsx` além do badge "Desativada" numa etapa inativa).
  */
 @Injectable()
 export class PipelinesService {
@@ -18,35 +49,153 @@ export class PipelinesService {
 
   async list(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const pipelines = await trx
-        .selectFrom("pipelines")
-        .select(["id", "name", "is_default as isDefault", "created_at as createdAt"])
-        .orderBy("created_at", "asc")
-        .execute();
-      const stages = await trx
-        .selectFrom("stages")
-        .select([
-          "id",
-          "pipeline_id as pipelineId",
-          "key",
-          "name",
-          "stage_order as order",
-          "type",
-          "tone",
-          "description",
-          "entry_criteria as entryCriteria",
-          "exit_trigger as exitTrigger",
-          "suggested_probability as suggestedProbability",
-          "requires_next_action as requiresNextAction",
-          "requires_expected_close_date as requiresExpectedCloseDate",
-        ])
-        .orderBy("stage_order", "asc")
-        .execute();
+      const pipelines = await trx.selectFrom("pipelines").select(PIPELINE_COLUMNS).orderBy("created_at", "asc").execute();
+      const stages = await trx.selectFrom("stages").select(STAGE_COLUMNS).orderBy("stage_order", "asc").execute();
       return pipelines.map((pipeline) => ({
         ...pipeline,
         stages: stages.filter((stage) => stage.pipelineId === pipeline.id),
       }));
     });
+  }
+
+  async createPipeline(tenantContext: TenantContext, dto: CreatePipelineDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const created = await trx
+        .insertInto("pipelines")
+        .values({ organization_id: tenantContext.organizationId, name: dto.name, is_default: false })
+        .returning(PIPELINE_COLUMNS)
+        .executeTakeFirstOrThrow();
+      return { ...created, stages: [] as unknown[] };
+    });
+  }
+
+  async renamePipeline(tenantContext: TenantContext, pipelineId: string, dto: UpdatePipelineDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requirePipeline(trx, pipelineId);
+      return trx.updateTable("pipelines").set({ name: dto.name }).where("id", "=", pipelineId).returning(PIPELINE_COLUMNS).executeTakeFirstOrThrow();
+    });
+  }
+
+  /** Só um pipeline por organização pode ser `is_default` — troca é atômica dentro da mesma transação. */
+  async setDefaultPipeline(tenantContext: TenantContext, pipelineId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requirePipeline(trx, pipelineId);
+      await trx
+        .updateTable("pipelines")
+        .set({ is_default: false })
+        .where("organization_id", "=", tenantContext.organizationId)
+        .where("is_default", "=", true)
+        .execute();
+      return trx.updateTable("pipelines").set({ is_default: true }).where("id", "=", pipelineId).returning(PIPELINE_COLUMNS).executeTakeFirstOrThrow();
+    });
+  }
+
+  /** Nova etapa sempre entra depois da última etapa 'aberta' e antes de qualquer 'ganha'/'perdida' — mesma posição do wireframe (`prototype/.../AdminPipelinesPage.tsx`). */
+  async createStage(tenantContext: TenantContext, pipelineId: string, dto: CreateStageDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requirePipeline(trx, pipelineId);
+      const siblings = await trx.selectFrom("stages").select(["stage_order as order", "type"]).where("pipeline_id", "=", pipelineId).orderBy("stage_order", "asc").execute();
+      const openStages = siblings.filter((stage) => stage.type === "aberta");
+      const insertOrder = (openStages.at(-1)?.order ?? 0) + 1;
+      await trx.updateTable("stages").set({ stage_order: sql`stage_order + 1` }).where("pipeline_id", "=", pipelineId).where("stage_order", ">=", insertOrder).execute();
+
+      const type = dto.type ?? "aberta";
+      const key = await this.uniqueStageKey(trx, pipelineId, dto.name);
+      return trx
+        .insertInto("stages")
+        .values({
+          organization_id: tenantContext.organizationId,
+          pipeline_id: pipelineId,
+          key,
+          name: dto.name,
+          stage_order: insertOrder,
+          type,
+          tone: type === "ganha" ? "success" : type === "perdida" ? "danger" : null,
+          entry_criteria: dto.entryCriteria ?? null,
+          exit_trigger: dto.exitTrigger ?? null,
+          suggested_probability: dto.suggestedProbability ?? null,
+        })
+        .returning(STAGE_COLUMNS)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /** Reordenar não passa por aqui — ver `reorderStage` (renumera `stage_order` de todo o pipeline, evita duplicidade/gap). */
+  async updateStage(tenantContext: TenantContext, stageId: string, dto: UpdateStageDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requireStage(trx, stageId);
+      const patch = {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.type !== undefined ? { type: dto.type, tone: dto.type === "ganha" ? "success" : dto.type === "perdida" ? "danger" : null } : {}),
+        ...(dto.entryCriteria !== undefined ? { entry_criteria: dto.entryCriteria } : {}),
+        ...(dto.exitTrigger !== undefined ? { exit_trigger: dto.exitTrigger } : {}),
+        ...(dto.suggestedProbability !== undefined ? { suggested_probability: dto.suggestedProbability } : {}),
+      };
+      if (Object.keys(patch).length === 0) {
+        return trx.selectFrom("stages").select(STAGE_COLUMNS).where("id", "=", stageId).executeTakeFirstOrThrow();
+      }
+      return trx.updateTable("stages").set(patch).where("id", "=", stageId).returning(STAGE_COLUMNS).executeTakeFirstOrThrow();
+    });
+  }
+
+  /** Renumera `stage_order` 1..N do pipeline inteiro — nunca aceita um valor de ordem "solto" que possa colidir/deixar buraco. */
+  async reorderStage(tenantContext: TenantContext, stageId: string, targetOrder: number) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const stage = await this.requireStage(trx, stageId);
+      // Achado BAIXO da revisão de segurança da Fase 22 (doc 12 §6): `FOR UPDATE` trava as linhas
+      // do pipeline até o fim da transação — dois `org_admin` reordenando o mesmo pipeline ao
+      // mesmo tempo serializam em vez de produzir `stage_order` duplicado/fora de sequência.
+      const siblings = await trx.selectFrom("stages").select(["id"]).where("pipeline_id", "=", stage.pipelineId).orderBy("stage_order", "asc").forUpdate().execute();
+      const orderedIds = siblings.map((row) => row.id).filter((id) => id !== stageId);
+      const clampedIndex = Math.min(Math.max(targetOrder - 1, 0), orderedIds.length);
+      orderedIds.splice(clampedIndex, 0, stageId);
+      for (let index = 0; index < orderedIds.length; index += 1) {
+        await trx.updateTable("stages").set({ stage_order: index + 1 }).where("id", "=", orderedIds[index]!).execute();
+      }
+      return trx.selectFrom("stages").select(STAGE_COLUMNS).where("pipeline_id", "=", stage.pipelineId).orderBy("stage_order", "asc").execute();
+    });
+  }
+
+  /**
+   * Desativar não apaga nem esconde a etapa: `OpportunitiesService.resolveDefaultPipelineAndStage`/
+   * `moveStage` passam a recusar `is_active = false` como destino de oportunidade NOVA ou movida
+   * manualmente; oportunidades já paradas nela continuam visíveis e podem sair normalmente.
+   */
+  async setStageActive(tenantContext: TenantContext, stageId: string, active: boolean) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.requireStage(trx, stageId);
+      return trx.updateTable("stages").set({ is_active: active }).where("id", "=", stageId).returning(STAGE_COLUMNS).executeTakeFirstOrThrow();
+    });
+  }
+
+  private async requirePipeline(trx: Transaction<Database>, pipelineId: string): Promise<void> {
+    const row = await trx.selectFrom("pipelines").select(["id"]).where("id", "=", pipelineId).executeTakeFirst();
+    if (!row) throw new NotFoundException("pipeline não encontrado");
+  }
+
+  private async requireStage(trx: Transaction<Database>, stageId: string): Promise<{ id: string; pipelineId: string }> {
+    const row = await trx.selectFrom("stages").select(["id", "pipeline_id as pipelineId"]).where("id", "=", stageId).executeTakeFirst();
+    if (!row) throw new NotFoundException("etapa não encontrada");
+    return row;
+  }
+
+  private async uniqueStageKey(trx: Transaction<Database>, pipelineId: string, name: string): Promise<string> {
+    const base =
+      name
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") || "etapa";
+    let candidate = base;
+    let suffix = 2;
+    for (;;) {
+      const exists = await trx.selectFrom("stages").select("id").where("pipeline_id", "=", pipelineId).where("key", "=", candidate).executeTakeFirst();
+      if (!exists) return candidate;
+      candidate = `${base}-${suffix}`;
+      suffix += 1;
+      if (suffix > 999) throw new BadRequestException("não foi possível gerar uma chave única para a etapa");
+    }
   }
 
   /**
@@ -64,6 +213,7 @@ export class PipelinesService {
     // mínimo, migration 0005), então o id é gerado no lado da aplicação (mesmo padrão já
     // usado por `OrganizationsService.bootstrap` para `organizationId`), nunca via
     // `.returning()`.
+    const { randomUUID } = await import("node:crypto");
     const pipelineId = randomUUID();
     await trx.insertInto("pipelines").values({ id: pipelineId, organization_id: organizationId, name: "Vendas Diretas", is_default: true }).execute();
 

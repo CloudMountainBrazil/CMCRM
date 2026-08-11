@@ -234,6 +234,8 @@ export interface StagesTable {
   /** item 43 do doc08: exigência real de backend por etapa, não fixture de frontend. */
   requires_next_action: ColumnType<boolean, boolean | undefined, boolean>;
   requires_expected_close_date: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Fase 22 (doc 12): desativar não apaga nem esconde etapa, só bloqueia como destino de oportunidade nova/movida (migration 0033). */
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
