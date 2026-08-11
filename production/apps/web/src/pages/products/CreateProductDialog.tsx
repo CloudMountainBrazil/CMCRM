@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Dialog, Field, Input } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { createProduct, type ProductDto } from "../../api/products.js";
+import { createProduct } from "../../api/products.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -65,7 +65,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         setSubmitting(false);
         return;
       }
-      const created: ProductDto = await createProduct({
+      await createProduct({
         code: values.code,
         name: values.name,
         description: values.description || undefined,
@@ -73,7 +73,6 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         unit: values.unit || undefined,
         referencePrice,
       });
-      void created;
       onCreated();
       handleOpenChange(false);
     } catch (err) {

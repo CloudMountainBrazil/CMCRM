@@ -71,18 +71,25 @@ export function AdminAiRunsPage() {
 
   useEffect(() => {
     if (!pollingRunId) return;
+    const runId = pollingRunId;
     let cancelled = false;
+
+    async function pollOnce() {
+      try {
+        const run = await getAiRun(runId);
+        if (cancelled) return;
+        setSelected(run);
+        if (run.status !== "em_execucao") {
+          setPollingRunId(null);
+          setGeneration((g) => g + 1);
+        }
+      } catch {
+        // mesmo comportamento anterior (.catch(() => undefined)): falha de polling é silenciosa.
+      }
+    }
+
     const interval = setInterval(() => {
-      getAiRun(pollingRunId)
-        .then((run) => {
-          if (cancelled) return;
-          setSelected(run);
-          if (run.status !== "em_execucao") {
-            setPollingRunId(null);
-            setGeneration((g) => g + 1);
-          }
-        })
-        .catch(() => undefined);
+      void pollOnce();
     }, 2000);
     return () => {
       cancelled = true;
