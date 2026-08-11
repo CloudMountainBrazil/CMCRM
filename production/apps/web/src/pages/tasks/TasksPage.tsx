@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -25,6 +25,10 @@ import {
 
 const ALL_FILTER = "todos";
 
+function taskCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "tarefa" : "tarefas"}`;
+}
+
 /**
  * Tarefas reais (Fase 4, doc 10 §3) — evolução do `TasksPage.tsx` do protótipo (Gate D):
  * mesma tabela/colunas/botão "Concluir", agora dado real via `GET /tasks` e
@@ -45,7 +49,6 @@ export function TasksPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     listTasks().then((data) => {
       if (!cancelled) {
         setTasks(data);
@@ -58,6 +61,7 @@ export function TasksPage() {
   }, [generation]);
 
   function refetch() {
+    setLoading(true);
     setGeneration((g) => g + 1);
   }
 
@@ -172,15 +176,51 @@ export function TasksPage() {
     },
   ];
 
+  let tasksBody: ReactNode;
+  if (loading) {
+    tasksBody = (
+      <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  } else if (filteredTasks.length === 0 && !filtersActive) {
+    tasksBody = (
+      <EmptyState
+        title="Nenhuma tarefa cadastrada ainda"
+        description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa."
+      />
+    );
+  } else if (filteredTasks.length === 0) {
+    tasksBody = (
+      <EmptyState
+        title="Nenhum resultado para os filtros aplicados"
+        description="Ajuste os filtros ou limpe-os para ver todas as tarefas."
+        action={
+          <Button variant="secondary" onClick={clearFilters}>
+            Limpar filtros
+          </Button>
+        }
+      />
+    );
+  } else {
+    tasksBody = (
+      <DataTable
+        columns={columns}
+        data={filteredTasks}
+        getRowId={(row) => row.id}
+        pageSize={20}
+        caption="Tarefas"
+      />
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-text">Tarefas</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading
-              ? "Carregando…"
-              : `${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"}`}
+            {loading ? "Carregando…" : taskCountLabel(tasks.length)}
           </p>
         </div>
         <CreateTaskDialog
@@ -226,34 +266,7 @@ export function TasksPage() {
         ) : null}
       </FilterBar>
 
-      {loading ? (
-        <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
-        </div>
-      ) : filteredTasks.length === 0 && !filtersActive ? (
-        <EmptyState
-          title="Nenhuma tarefa cadastrada ainda"
-          description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa."
-        />
-      ) : filteredTasks.length === 0 ? (
-        <EmptyState
-          title="Nenhum resultado para os filtros aplicados"
-          description="Ajuste os filtros ou limpe-os para ver todas as tarefas."
-          action={
-            <Button variant="secondary" onClick={clearFilters}>
-              Limpar filtros
-            </Button>
-          }
-        />
-      ) : (
-        <DataTable
-          columns={columns}
-          data={filteredTasks}
-          getRowId={(row) => row.id}
-          pageSize={20}
-          caption="Tarefas"
-        />
-      )}
+      {tasksBody}
     </div>
   );
 }

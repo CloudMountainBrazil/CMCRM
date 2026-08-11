@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
   DistributionPieChart,
@@ -207,6 +207,57 @@ export function ManualReportsPanel() {
     }
   }
 
+  function renderOpenedReportBody(defId: string): ReactNode {
+    if (openedId !== defId) return null;
+    if (openedLoading) return <SkeletonStack widths={["100%"]} />;
+    if (openedData) return renderReportData(openedData);
+    return null;
+  }
+
+  function renderSavedReportsBody(): ReactNode {
+    if (listLoading) return <SkeletonStack widths={["40%", "60%"]} />;
+    if (listError) return <p className="font-sans text-xs text-danger">{listError}</p>;
+    if (definitions.length === 0) {
+      return (
+        <EmptyState
+          title="Nenhum relatório salvo ainda"
+          description="Monte um relatório acima e clique em “Salvar relatório” para reabri-lo aqui depois."
+        />
+      );
+    }
+    return (
+      <ul className="flex flex-col gap-2">
+        {definitions.map((def) => (
+          <li
+            key={def.id}
+            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
+                <p className="font-sans text-[11px] text-text-muted">
+                  {REPORT_METRIC_LABELS[def.metric]}
+                  {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
+                  {REPORT_CHART_TYPE_LABELS[def.chartType]}
+                  {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="secondary" onClick={() => void handleOpen(def.id)}>
+                  Abrir
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => void handleDelete(def.id)}>
+                  Remover
+                </Button>
+              </div>
+            </div>
+            {renderOpenedReportBody(def.id)}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
@@ -308,60 +359,7 @@ export function ManualReportsPanel() {
 
       <div className="flex flex-col gap-3">
         <h3 className="font-sans text-sm font-semibold text-text">Relatórios salvos</h3>
-        {listLoading ? (
-          <SkeletonStack widths={["40%", "60%"]} />
-        ) : listError ? (
-          <p className="font-sans text-xs text-danger">{listError}</p>
-        ) : definitions.length === 0 ? (
-          <EmptyState
-            title="Nenhum relatório salvo ainda"
-            description="Monte um relatório acima e clique em “Salvar relatório” para reabri-lo aqui depois."
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {definitions.map((def) => (
-              <li
-                key={def.id}
-                className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
-                    <p className="font-sans text-[11px] text-text-muted">
-                      {REPORT_METRIC_LABELS[def.metric]}
-                      {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
-                      {REPORT_CHART_TYPE_LABELS[def.chartType]}
-                      {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void handleOpen(def.id)}
-                    >
-                      Abrir
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void handleDelete(def.id)}
-                    >
-                      Remover
-                    </Button>
-                  </div>
-                </div>
-                {openedId === def.id ? (
-                  openedLoading ? (
-                    <SkeletonStack widths={["100%"]} />
-                  ) : openedData ? (
-                    renderReportData(openedData)
-                  ) : null
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+        {renderSavedReportsBody()}
       </div>
     </div>
   );

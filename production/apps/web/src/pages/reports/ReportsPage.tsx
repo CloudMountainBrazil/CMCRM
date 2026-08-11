@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -577,6 +577,27 @@ export function ReportsPage() {
     },
   ];
 
+  let riskyFilteredBody: ReactNode;
+  if (riskyLoading) {
+    riskyFilteredBody = <SkeletonStack widths={["60%", "40%"]} />;
+  } else if (riskyFiltered.length === 0) {
+    riskyFilteredBody = (
+      <EmptyState
+        title="Nenhuma oportunidade em risco nesta equipe"
+        description="Ajuste o filtro de equipe para ver outras oportunidades."
+      />
+    );
+  } else {
+    riskyFilteredBody = (
+      <DataTable
+        columns={riskColumns}
+        data={riskyFiltered}
+        getRowId={(o) => o.id}
+        caption="Pipeline em risco"
+      />
+    );
+  }
+
   const riskTab =
     risky.length === 0 ? (
       <EmptyState
@@ -596,21 +617,7 @@ export function ReportsPage() {
           ]}
           className="w-48"
         />
-        {riskyLoading ? (
-          <SkeletonStack widths={["60%", "40%"]} />
-        ) : riskyFiltered.length === 0 ? (
-          <EmptyState
-            title="Nenhuma oportunidade em risco nesta equipe"
-            description="Ajuste o filtro de equipe para ver outras oportunidades."
-          />
-        ) : (
-          <DataTable
-            columns={riskColumns}
-            data={riskyFiltered}
-            getRowId={(o) => o.id}
-            caption="Pipeline em risco"
-          />
-        )}
+        {riskyFilteredBody}
       </div>
     );
 
@@ -940,6 +947,27 @@ export function ReportsPage() {
     },
   ];
 
+  let sellerActivityBody: ReactNode;
+  if (sellerActivityLoading) {
+    sellerActivityBody = <SkeletonStack widths={["30%", "70%"]} />;
+  } else if (sellerActivity.length === 0) {
+    sellerActivityBody = (
+      <EmptyState
+        title="Nenhuma atividade neste período"
+        description="Nenhum vendedor teve reunião, tarefa concluída ou comunicação registrada no período selecionado."
+      />
+    );
+  } else {
+    sellerActivityBody = (
+      <DataTable
+        columns={sellerActivityColumns}
+        data={sellerActivity}
+        getRowId={(s) => s.sellerId}
+        caption="Atividade por vendedor"
+      />
+    );
+  }
+
   const sellerActivityTab = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
@@ -960,21 +988,7 @@ export function ReportsPage() {
           />
         </Field>
       </div>
-      {sellerActivityLoading ? (
-        <SkeletonStack widths={["30%", "70%"]} />
-      ) : sellerActivity.length === 0 ? (
-        <EmptyState
-          title="Nenhuma atividade neste período"
-          description="Nenhum vendedor teve reunião, tarefa concluída ou comunicação registrada no período selecionado."
-        />
-      ) : (
-        <DataTable
-          columns={sellerActivityColumns}
-          data={sellerActivity}
-          getRowId={(s) => s.sellerId}
-          caption="Atividade por vendedor"
-        />
-      )}
+      {sellerActivityBody}
     </div>
   );
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CalendarEventDto, CalendarEventSource } from "../../api/calendar-events.js";
 import type { MeetingDto } from "../../api/meetings.js";
 import { formatMeetingTime } from "./format.js";
@@ -60,25 +61,28 @@ export function MiniCalendarWidget({
     })),
   ].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
+  let panelBody: ReactNode;
+  if (loading) {
+    panelBody = <PanelEmpty>Carregando compromissos de hoje…</PanelEmpty>;
+  } else if (items.length === 0) {
+    panelBody = <PanelEmpty>Nenhum compromisso para hoje.</PanelEmpty>;
+  } else {
+    panelBody = items.map((item) => (
+      <PanelRow
+        key={item.key}
+        avatarLabel={item.hourLabel}
+        name={item.title}
+        meta={item.meta}
+        actionLabel="Ver"
+        onAction={item.onAction}
+      />
+    ));
+  }
+
   return (
     <div className="w-full lg:w-[320px] lg:flex-shrink-0">
       <Panel title="Hoje" count={items.length}>
-        {loading ? (
-          <PanelEmpty>Carregando compromissos de hoje…</PanelEmpty>
-        ) : items.length === 0 ? (
-          <PanelEmpty>Nenhum compromisso para hoje.</PanelEmpty>
-        ) : (
-          items.map((item) => (
-            <PanelRow
-              key={item.key}
-              avatarLabel={item.hourLabel}
-              name={item.title}
-              meta={item.meta}
-              actionLabel="Ver"
-              onAction={item.onAction}
-            />
-          ))
-        )}
+        {panelBody}
       </Panel>
     </div>
   );
