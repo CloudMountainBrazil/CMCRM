@@ -56,11 +56,34 @@ export async function withTenant<T>(
  * transaction-local já provado (`app.current_org_id`) com uma segunda política
  * permissiva só de leitura (`organizations_select_scheduler`, migration 0005) —
  * `cmcrm_app` já tem `grant select` em `organizations` desde a Fase 1, só faltava a
- * política. Uso conhecido (2, Fase 5 em diante — mantenha esta lista atualizada a cada
- * novo uso): (1) a activity de varredura de SLA (Fase 3); (2) o webhook do WhatsApp
- * (`communications-webhook.controller.ts`, Fase 5), que resolve `organization_id` a
- * partir de `phone_number_id` ANTES de existir sessão/tenant — mesmo select mínimo,
- * sem escrita, sem alargar RLS.
+ * política.
+ *
+ * CMCRM-P3-005 (Fase 3, segurança — Alto, mitigado com controle compensatório, não
+ * eliminado estruturalmente): existem hoje 5 policies `*_select_scheduler` (não 1) —
+ * `organizations` (migration 0005), `integration_connections`/`integration_watches`
+ * (0009), `integration_custom_email_connections` (0017),
+ * `integration_calendar_connections` (0020) — TODAS sem recorte de coluna: dentro de um
+ * bloco `withScheduler()`, `cmcrm_app` pode ler QUALQUER coluna de QUALQUER organização
+ * dessas tabelas, incluindo credencial de integração cifrada. Os 9 call sites reais de
+ * hoje só selecionam `id`/`organization_id`/chave de lookup (revisão manual linha a
+ * linha confirmou isso), mas nada no BANCO impede um `select *` mais largo amanhã — 5
+ * dos 9 call sites ficam em rota HTTP, 3 sem `JwtAuthGuard`. Fix estrutural completo
+ * (reescrever as 5 policies como views `security_barrier` de coluna restrita) fica
+ * registrado como recomendação para a Fase 4/5 na matriz de achados — arriscado demais
+ * para aplicar sem uma rodada dedicada de migração+teste de banco. Controle
+ * compensatório aplicado nesta fase:
+ * `apps/api/test/unit/with-scheduler-allowlist.spec.ts` quebra o CI se qualquer arquivo
+ * fora da lista abaixo chamar esta função — mantenha a allowlist do teste (não só este
+ * comentário) atualizada a cada novo uso real:
+ * `apps/api/src/modules/integrations/integrations-webhook.controller.ts` (2×,
+ * webhooks Google Pub/Sub e Microsoft Graph resolvendo tenant antes de existir sessão);
+ * `apps/api/src/modules/integrations/calendar-connections/calendar-connections.service.ts`
+ * (1×); `apps/api/src/modules/integrations/integrations.service.ts` (2×, callbacks
+ * OAuth); `apps/api/src/modules/communications/communications-webhook.controller.ts`
+ * (1×, webhook WhatsApp resolvendo `organization_id` a partir de `phone_number_id`);
+ * `infra/temporal/src/activities.ts` (3×, `withScheduler()` só para enumerar
+ * `organizations.id`, todo acesso a dado de negócio depois disso passa por
+ * `withTenant()` por organização — `runSlaSweep`/`runImapPoll`/`runCalendarPoll`).
  */
 export async function withScheduler<T>(
   db: Kysely<Database>,

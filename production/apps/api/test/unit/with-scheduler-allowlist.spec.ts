@@ -1,0 +1,83 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+// apps/api/test/unit -> production/
+const repoRoot = path.resolve(here, "../../../..");
+
+/**
+ * Regressão de CMCRM-P3-005 (Fase 3, segurança — Alto, mitigado com controle
+ * compensatório): `withScheduler()` (`packages/db/src/tenant-context.ts`) ativa 5 policies
+ * de RLS PERMISSIVAS cross-tenant (`*_select_scheduler`, `current_setting('app.is_scheduler',
+ * true) = 'true'`) sem nenhum recorte de coluna — hoje os 9 call sites reais só selecionam
+ * `id`/`organization_id`/chave de lookup (confirmado por revisão manual linha a linha), mas
+ * nada no BANCO impede um `select *` mais largo amanhã, o que vazaria credenciais cifradas
+ * de integração de TODOS os tenants (5 dos 9 call sites ficam em rota HTTP, 3 delas sem
+ * `JwtAuthGuard`). Reescrever as 5 policies como views `security_barrier` de coluna
+ * restrita é o fix estrutural completo (recomendado para a Fase 4/5, registrado na matriz
+ * de achados) — fora do escopo seguro de aplicar sem uma rodada dedicada de migração+testes
+ * de banco nesta fase. Este teste é o controle compensatório imediato: qualquer novo uso de
+ * `withScheduler()` fora dos 9 call sites já revisados quebra o CI e força revisão manual
+ * consciente antes de expandir a superfície cross-tenant, em vez de um vazamento silencioso
+ * de 1 linha passar despercebido (o próprio docstring de `tenant-context.ts` já estava
+ * desatualizado há várias fases — "uso conhecido (2)" quando já eram 9).
+ */
+const ALLOWLISTED_CALL_SITES = new Set([
+  "apps/api/src/modules/integrations/integrations-webhook.controller.ts",
+  "apps/api/src/modules/integrations/calendar-connections/calendar-connections.service.ts",
+  "apps/api/src/modules/integrations/integrations.service.ts",
+  "apps/api/src/modules/communications/communications-webhook.controller.ts",
+  "infra/temporal/src/activities.ts",
+]);
+
+const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
+
+function listTsFiles(dir: string): string[] {
+  const entries = readdirSync(dir);
+  const files: string[] = [];
+  for (const entry of entries) {
+    if (SKIP_DIR_NAMES.has(entry)) continue;
+    const full = path.join(dir, entry);
+    const stats = statSync(full);
+    if (stats.isDirectory()) {
+      files.push(...listTsFiles(full));
+    } else if (entry.endsWith(".ts") && !entry.endsWith(".spec.ts") && !entry.endsWith(".d.ts")) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+describe("withScheduler(): allowlist de call sites (CMCRM-P3-005)", () => {
+  it("nenhum arquivo fora dos 5 já revisados chama withScheduler()", () => {
+    const roots = ["apps/api/src", "infra/temporal/src"];
+    const offenders: string[] = [];
+    for (const root of roots) {
+      const files = listTsFiles(path.join(repoRoot, root));
+      for (const file of files) {
+        const relative = path.relative(repoRoot, file).split(path.sep).join("/");
+        const content = readFileSync(file, "utf-8");
+        if (/withScheduler\(/.test(content) && !ALLOWLISTED_CALL_SITES.has(relative)) {
+          offenders.push(relative);
+        }
+      }
+    }
+    expect(
+      offenders,
+      `novo uso de withScheduler() fora da allowlist revisada na Fase 3 (avalie o risco cross-tenant antes de adicionar): ${offenders.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("a allowlist não ficou desatualizada — todos os 5 arquivos listados ainda chamam withScheduler() de verdade", () => {
+    const stale: string[] = [];
+    for (const relative of ALLOWLISTED_CALL_SITES) {
+      const content = readFileSync(path.join(repoRoot, relative), "utf-8");
+      if (!/withScheduler\(/.test(content)) stale.push(relative);
+    }
+    expect(stale, `remova da allowlist (não usa mais withScheduler): ${stale.join(", ")}`).toEqual(
+      [],
+    );
+  });
+});
