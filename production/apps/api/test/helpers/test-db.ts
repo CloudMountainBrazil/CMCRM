@@ -92,4 +92,131 @@ export function tenantOf(org: SyntheticOrg, user?: SyntheticUser): TenantContext
   return { organizationId: org.id, userId: user?.id, actorUserId: user?.id };
 }
 
+export interface SyntheticPipelineStage {
+  pipelineId: string;
+  stageId: string;
+}
+
+/** Pipeline+stage mínimos (FK obrigatória de `opportunities`) — bootstrap real (organizations.service) semearia isto sozinho; fixture de teste insere direto porque a organização também foi criada direto (bypass de `cmcrm_bootstrap`). */
+export async function createSyntheticPipelineStage(
+  org: SyntheticOrg,
+): Promise<SyntheticPipelineStage> {
+  const db = getMigratorDb();
+  const pipeline = await db
+    .insertInto("pipelines")
+    .values({ organization_id: org.id, name: "Pipeline de teste (Fase 2)", is_default: true })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  const stage = await db
+    .insertInto("stages")
+    .values({
+      organization_id: org.id,
+      pipeline_id: pipeline.id,
+      key: "negociacao",
+      name: "Negociação",
+      stage_order: 1,
+      type: "aberta",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return { pipelineId: pipeline.id, stageId: stage.id };
+}
+
+export async function createSyntheticCompany(org: SyntheticOrg, name: string): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("companies")
+    .values({ organization_id: org.id, name })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+export async function createSyntheticOpportunity(
+  org: SyntheticOrg,
+  companyId: string,
+  pipelineStage: SyntheticPipelineStage,
+  name: string,
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("opportunities")
+    .values({
+      organization_id: org.id,
+      name,
+      company_id: companyId,
+      pipeline_id: pipelineStage.pipelineId,
+      stage_id: pipelineStage.stageId,
+      value: "10000",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+export interface SyntheticProposalItemSpec {
+  description: string;
+  unitPrice: number;
+  quantity?: number;
+  discountPercent: number;
+}
+
+export interface SyntheticProposal {
+  id: string;
+  itemIds: string[];
+}
+
+/** Proposta em 'rascunho' + itens, inserida direto (bypass de `ProposalsService.create`) — só o suficiente para exercitar `submitForSending`/`markItemDiscountApproved`/`capItemDiscount` de verdade a partir do estado gravado. */
+export async function createSyntheticProposal(
+  org: SyntheticOrg,
+  opportunityId: string,
+  items: SyntheticProposalItemSpec[],
+): Promise<SyntheticProposal> {
+  const db = getMigratorDb();
+  const totalValue = items.reduce(
+    (sum, item) => sum + item.unitPrice * (item.quantity ?? 1) * (1 - item.discountPercent / 100),
+    0,
+  );
+  const proposal = await db
+    .insertInto("proposals")
+    .values({
+      organization_id: org.id,
+      opportunity_id: opportunityId,
+      status: "rascunho",
+      total_value: totalValue.toFixed(2),
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+
+  const itemIds: string[] = [];
+  for (const item of items) {
+    const quantity = item.quantity ?? 1;
+    const lineTotal = item.unitPrice * quantity * (1 - item.discountPercent / 100);
+    const row = await db
+      .insertInto("proposal_items")
+      .values({
+        organization_id: org.id,
+        proposal_id: proposal.id,
+        description: item.description,
+        quantity: String(quantity),
+        unit_price: item.unitPrice.toFixed(2),
+        discount_percent: String(item.discountPercent),
+        line_total: lineTotal.toFixed(2),
+      })
+      .returning(["id"])
+      .executeTakeFirstOrThrow();
+    itemIds.push(row.id);
+  }
+  return { id: proposal.id, itemIds };
+}
+
+export async function setOrgDiscountThreshold(
+  org: SyntheticOrg,
+  thresholdPercent: number,
+): Promise<void> {
+  await getMigratorDb()
+    .updateTable("organizations")
+    .set({ discount_approval_threshold_percent: String(thresholdPercent) })
+    .where("id", "=", org.id)
+    .execute();
+}
+
 export { withTenant };

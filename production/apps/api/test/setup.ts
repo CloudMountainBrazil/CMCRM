@@ -21,3 +21,16 @@ if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
       "`pnpm --filter db run test:setup` antes de `pnpm --filter api run test`.",
   );
 }
+
+// Dummy — só para KeycloakJwtService/KeycloakAdminService não lançarem no construtor
+// (`requireEnv`) ao montar um TestingModule que importa IdentityModule transitivamente.
+// Nenhuma chamada de rede real acontece: os testes de integração sempre sobrescrevem
+// JwtAuthGuard (nunca exercitam KeycloakJwtService.verify/KeycloakAdminService de verdade).
+process.env.KEYCLOAK_BASE_URL ??= "https://keycloak.invalid";
+process.env.KEYCLOAK_REALM ??= "cmcrm-test";
+process.env.KEYCLOAK_AUDIENCE ??= "cmcrm-test-audience";
+process.env.KEYCLOAK_ADMIN_USER ??= "test-admin";
+// Dummy nunca usado de verdade (ver comentário acima: KeycloakAdminService nunca é chamado
+// nos testes de integração).
+// eslint-disable-next-line sonarjs/no-hardcoded-passwords
+process.env.KEYCLOAK_ADMIN_PASSWORD ??= "test-admin-password";
