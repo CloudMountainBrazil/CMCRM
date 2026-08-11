@@ -79,14 +79,17 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      - name: Build de packages/db (expõe tipos via dist/, apps/api importa "db" por aí)
-        # Achado real do primeiro run deste workflow no Actions (checkout limpo, nunca
-        # reproduzido localmente porque o host de dev já tinha dist/ de sessões anteriores):
-        # "Cannot find module 'db'" — packages/db declara "types": "./dist/index.d.ts" no
-        # package.json, então typecheck falha em qualquer módulo de apps/api que importe
-        # "db" até essa pasta existir. packages/contracts não precisa disso (fonte TS direta,
-        # consumida só por apps/web via bundler).
-        run: pnpm --filter db run build
+      - name: Build de packages/db e infra/keycloak (expõem tipos via dist/)
+        # Achado real ao rodar este workflow no Actions de verdade (PR #1, 2 rounds):
+        # "Cannot find module 'db'" e depois "Cannot find module 'infra-keycloak'" — os dois
+        # únicos pacotes do workspace que declaram "types": "./dist/index.d.ts" no
+        # package.json (confirmado varrendo todo packages/*/package.json e
+        # infra/*/package.json), então typecheck falha em qualquer módulo de apps/api que os
+        # importe até essa pasta existir. Nunca detectado localmente porque o host de dev já
+        # tinha os dois dist/ de sessões anteriores desta fase — reproduzido de propósito
+        # removendo ambos antes de aplicar e confirmar este fix. packages/contracts e
+        # infra/temporal não precisam disso (sem campo "types"/dist).
+        run: pnpm --filter db --filter infra-keycloak run build
       - name: tsc --noEmit em cada pacote
         # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
         # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
