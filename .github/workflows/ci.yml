@@ -38,6 +38,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -56,6 +64,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
@@ -76,6 +92,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
