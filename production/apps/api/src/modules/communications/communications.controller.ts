@@ -26,8 +26,12 @@ export class CommunicationsController {
     @Query("status") status?: string,
     @Query("companyId") companyId?: string,
     @Query("opportunityId") opportunityId?: string,
+    // Fase 12 ampliada (09/08/2026): busca real (assunto/contato/corpo) para a tela de
+    // e-mail estilo Outlook — consulta no banco (ILIKE), nunca filtro em memória sobre a
+    // página já paginada (doc 10 §3).
+    @Query("search") search?: string,
   ) {
-    return this.communications.list(tenantContext, viewerEmail, { status, companyId, opportunityId });
+    return this.communications.list(tenantContext, viewerEmail, { status, companyId, opportunityId, search });
   }
 
   @Get(":id")

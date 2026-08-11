@@ -381,8 +381,10 @@ export interface CommunicationsTable {
   contact_name: string | null;
   /** E-mail do contato — só preenchido para `channel: 'email'` (Fase 7). */
   contact_email: string | null;
-  /** `threadId` do Gmail / `conversationId` do Graph — agrupa mensagens do mesmo thread real de e-mail (Fase 7). Null para 'whatsapp' (agrupado por `contact_phone`, não por thread do provedor). */
+  /** `threadId` do Gmail / `conversationId` do Graph — agrupa mensagens do mesmo thread real de e-mail (Fase 7). Null para 'whatsapp' (agrupado por `contact_phone`, não por thread do provedor). Reaproveitado pela conexão IMAP/SMTP custom (Fase 12 ampliada) como o Message-ID RFC 5322 raiz da thread (primeira entrada da cadeia `References`, ou `In-Reply-To`, ou o próprio `Message-ID` quando a mensagem não referencia nenhuma outra). */
   external_thread_id: string | null;
+  /** Assunto real do e-mail (Fase 12 ampliada, 09/08/2026) — fixado na criação da thread, nunca sobrescrito por respostas seguintes. Null para 'whatsapp' e para threads de e-mail criadas antes desta coluna existir. */
+  subject: string | null;
   status: ColumnType<string, string | undefined, string>;
   company_id: string | null;
   opportunity_id: string | null;

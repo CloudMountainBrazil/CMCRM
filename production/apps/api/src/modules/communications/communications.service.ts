@@ -17,6 +17,7 @@ import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 import { loadWhatsappGraphConfig, sendWhatsappTextMessage } from "./whatsapp/graph-client.js";
+import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
 
 function getStorageRoot(): string {
   const root = process.env.FILESYSTEM_STORAGE_ROOT;
@@ -37,6 +38,7 @@ const DETAIL_COLUMNS = [
   "communications.contact_phone as contactPhone",
   "communications.contact_email as contactEmail",
   "communications.contact_name as contactName",
+  "communications.subject",
   "communications.status",
   "communications.company_id as companyId",
   "company.name as companyName",
@@ -110,7 +112,7 @@ export class CommunicationsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string; opportunityId?: string }) {
+  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string; opportunityId?: string; search?: string }) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
@@ -122,6 +124,28 @@ export class CommunicationsService {
       if (filter.companyId) builder = builder.where("communications.company_id", "=", filter.companyId);
       // doc 12 Fase 5: mesmo padrão, agora para a aba "Comunicações" da Oportunidade 360.
       if (filter.opportunityId) builder = builder.where("communications.opportunity_id", "=", filter.opportunityId);
+      // Fase 12 ampliada (09/08/2026): busca real — assunto/contato (ILIKE direto) OU corpo
+      // de alguma mensagem da thread (EXISTS contra `communication_messages`, nunca carrega
+      // a thread inteira em memória só para filtrar). Sempre dentro do tenant context já
+      // aberto por `withTenant` (RLS aplica de qualquer forma, mas o EXISTS já nasce escopado
+      // por `communication_id` real da linha em avaliação, não por uma subquery org-wide solta).
+      if (filter.search && filter.search.trim().length > 0) {
+        const term = `%${filter.search.trim()}%`;
+        builder = builder.where((eb) =>
+          eb.or([
+            eb("communications.subject", "ilike", term),
+            eb("communications.contact_name", "ilike", term),
+            eb("communications.contact_email", "ilike", term),
+            eb.exists(
+              eb
+                .selectFrom("communication_messages")
+                .select("id")
+                .whereRef("communication_messages.communication_id", "=", "communications.id")
+                .where("communication_messages.body", "ilike", term),
+            ),
+          ]),
+        );
+      }
       return builder.orderBy("communications.last_message_at", "desc").limit(500).execute();
     });
   }
@@ -385,6 +409,10 @@ export class CommunicationsService {
     let waMessageId: string | null = null;
     let externalMessageId: string | null = null;
     let deliveryStatus: string | null = null;
+    // Fase 12 ampliada (09/08/2026): calculado uma única vez no ramo de e-mail (se houver
+    // `dto.bodyHtml`) e reaproveitado tanto no envio (SMTP) quanto na persistência —
+    // nunca sanitiza duas vezes o mesmo HTML.
+    let sanitizedBodyHtml: string | null = null;
     if (dto.kind === "text" && communication.channel === "whatsapp") {
       // Achado real desta fase: `WhatsappNotConfiguredError`/erro da Graph API não são
       // `HttpException` — sem este catch, o filtro global do Nest os transformaria em 500
@@ -410,8 +438,8 @@ export class CommunicationsService {
       // quem está respondendo; sem pessoal, cai para a compartilhada da organização
       // (`resolveSendableConnection`) — mesma regra "erro real, nunca finge sucesso" do ramo
       // WhatsApp acima.
-      if (!communication.contactEmail) {
-        throw new BadRequestException("comunicação sem e-mail de contato — envio de texto via e-mail exige `contact_email`.");
+      if (!communication.contactEmail && (!dto.to || dto.to.length === 0)) {
+        throw new BadRequestException("comunicação sem e-mail de contato — envio via e-mail exige `contact_email` ou `to` explícito.");
       }
       const connection = await this.customEmail.resolveSendableConnection(tenantContext, viewerEmail);
       if (!connection) {
@@ -428,6 +456,22 @@ export class CommunicationsService {
       } catch (err) {
         throw new BadRequestException(err instanceof Error ? err.message : "host de envio não permitido.");
       }
+      // Fase 12 ampliada (09/08/2026): assunto real com prefill `Re:` a partir do assunto
+      // persistido da própria thread (`communications.subject`, ver migration 0029) — nunca
+      // mais o hardcoded "Re: <nome do contato>". `dto.subject`, quando enviado pelo cliente
+      // (frontend permite editar o prefill), sempre prevalece.
+      const effectiveSubject = dto.subject ?? (communication.subject ? `Re: ${communication.subject}` : `Re: ${communication.contactName ?? communication.contactEmail}`);
+      const effectiveTo = dto.to && dto.to.length > 0 ? dto.to : communication.contactEmail ? [communication.contactEmail] : [];
+      if (effectiveTo.length === 0) {
+        throw new BadRequestException("nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.");
+      }
+      // Sanitizado no servidor mesmo sendo HTML gerado pelo nosso próprio editor (defesa em
+      // profundidade, mesma política de allowlist do caminho inbound) — ver
+      // `outbound-email-sanitize.ts`. Guardado em `sanitizedBodyHtml` (escopo da função) para
+      // ser reaproveitado na persistência abaixo, sem sanitizar duas vezes. Anexo no envio
+      // fica FORA de escopo desta rodada (upload/storage/scan antes de enviar é trabalho
+      // relevante por si só) — gap deliberado, registrado aqui, não implementado pela metade.
+      sanitizedBodyHtml = dto.bodyHtml ? sanitizeOutboundEmailHtml(dto.bodyHtml) : null;
       try {
         const transport = nodemailer.createTransport({
           host: resolvedIp,
@@ -436,7 +480,15 @@ export class CommunicationsService {
           tls: connection.smtpUseTls ? { servername: connection.smtpHost } : undefined,
           auth: { user: connection.username, pass: connection.password },
         });
-        const info = await transport.sendMail({ from: connection.username, to: communication.contactEmail, subject: `Re: ${communication.contactName ?? communication.contactEmail}`, text: dto.body });
+        const info = await transport.sendMail({
+          from: connection.username,
+          to: effectiveTo,
+          cc: dto.cc && dto.cc.length > 0 ? dto.cc : undefined,
+          bcc: dto.bcc && dto.bcc.length > 0 ? dto.bcc : undefined,
+          subject: effectiveSubject,
+          text: dto.body,
+          html: sanitizedBodyHtml ?? undefined,
+        });
         transport.close();
         externalMessageId = info.messageId ?? null;
         deliveryStatus = "sent";
@@ -450,6 +502,11 @@ export class CommunicationsService {
       const nowIso = new Date().toISOString();
       const preview = dto.body.length > 140 ? `${dto.body.slice(0, 140)}…` : dto.body;
 
+      // Fase 12 ampliada: `body_html` outbound agora é persistido (antes só existia para
+      // inbound, migration 0018; `sanitizedBodyHtml` já foi calculado no ramo de envio de
+      // e-mail acima, null para WhatsApp/nota interna/e-mail sem rich text) — sem isto, uma
+      // resposta em rich text enviada por e-mail reaparecia como texto puro ao reabrir a
+      // thread no leitor.
       await trx
         .insertInto("communication_messages")
         .values({
@@ -458,6 +515,7 @@ export class CommunicationsService {
           direction: "outbound",
           kind: dto.kind,
           body: dto.body,
+          body_html: sanitizedBodyHtml,
           wa_message_id: waMessageId,
           external_message_id: externalMessageId,
           delivery_status: deliveryStatus,

@@ -57,6 +57,28 @@ function isSenderAuthenticated(headerValue: string | string[] | undefined): bool
 }
 
 /**
+ * Fase 12 ampliada (09/08/2026) — threading real por RFC 5322 (`Message-ID`/`In-Reply-To`/
+ * `References`) em vez do bug real anterior (agrupar SÓ por `contact_email`, misturando
+ * assuntos diferentes da mesma pessoa na mesma "conversa" para sempre). Quando a raiz real
+ * (via `external_thread_id`) não é encontrada — ex. a mensagem raiz nunca foi ingerida por
+ * este sistema, ou o e-mail não tem nenhum header de threading — o fallback explícito é
+ * contato + assunto normalizado (nunca silencioso, sempre logado, ver `threadMatchedBy`
+ * abaixo). Remove prefixos empilhados ("Re: Re: Fwd: ...", incluindo variantes PT-BR
+ * "Res:"/"Enc:" comuns em clientes de e-mail brasileiros) antes de comparar.
+ */
+const SUBJECT_PREFIX_RE = /^\s*(re|fwd?|res|enc)\s*:\s*/i;
+
+function normalizeSubjectForThreading(subject: string): string {
+  let current = subject.trim();
+  let stripped = current.replace(SUBJECT_PREFIX_RE, "");
+  while (stripped !== current) {
+    current = stripped;
+    stripped = current.replace(SUBJECT_PREFIX_RE, "");
+  }
+  return current.toLowerCase();
+}
+
+/**
  * Achado MÉDIO da revisão de segurança desta fase: sem teto, qualquer um que conheça a caixa
  * monitorada pode enviar N e-mails de N domínios inventados e gerar N empresas-lixo + N
  * execuções REAIS e cobradas do agente de IA num único ciclo de poll — exaustão de orçamento
@@ -268,6 +290,13 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         const fromName = parsed.from?.value[0]?.name ?? message.envelope?.from?.[0]?.name ?? null;
         // Achado ALTO da revisão de segurança desta fase — ver `isSenderAuthenticated` acima.
         const senderAuthenticated = isSenderAuthenticated(parsed.headers.get("authentication-results") as string | string[] | undefined);
+        // Fase 12 ampliada: primeira entrada de `References` é a raiz real da thread (ordem
+        // cronológica ascendente por RFC 5322); na ausência dela, `In-Reply-To` é o melhor
+        // palpite disponível; sem nenhum dos dois, esta mensagem É a raiz (thread nova).
+        const referencesList = Array.isArray(parsed.references) ? parsed.references : parsed.references ? [parsed.references] : [];
+        const threadRootId: string | null = referencesList[0] ?? parsed.inReplyTo ?? null;
+        const rawSubject: string | null = parsed.subject ?? null;
+        const normalizedSubject: string | null = rawSubject ? normalizeSubjectForThreading(rawSubject) : null;
         const bodyText = parsed.text ?? parsed.subject ?? "(sem conteúdo)";
         // HTML sanitizado no servidor ANTES de qualquer persistência (email-sanitize.ts) —
         // "rich text"/HTML real do e-mail, nunca o texto puro só. Null quando o e-mail só tinha
@@ -286,14 +315,38 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
           if (existingMessage) return { ingested: false as const, newThreadCompanyId: null };
 
           const preview = bodyText.length > 140 ? `${bodyText.slice(0, 140)}…` : bodyText;
-          const existingThread = await trx
-            .selectFrom("communications")
-            .select(["id", "status"])
-            .where("channel", "=", "email")
-            .where("contact_email", "=", fromAddress)
-            .orderBy("created_at", "desc")
-            .limit(1)
-            .executeTakeFirst();
+
+          // Primária: raiz real via `external_thread_id` (cadeia RFC 5322). Fallback
+          // explícito (não silencioso — logado em `threadMatchedBy`) para contato + assunto
+          // normalizado quando a raiz não é conhecida por este sistema.
+          let existingThread = threadRootId
+            ? await trx
+                .selectFrom("communications")
+                .select(["id", "status"])
+                .where("channel", "=", "email")
+                .where("contact_email", "=", fromAddress)
+                .where("external_thread_id", "=", threadRootId)
+                .orderBy("created_at", "desc")
+                .limit(1)
+                .executeTakeFirst()
+            : undefined;
+          let threadMatchedBy: "message-id" | "subject-fallback" | "novo" = existingThread ? "message-id" : "novo";
+          if (!existingThread && normalizedSubject) {
+            const candidates = await trx
+              .selectFrom("communications")
+              .select(["id", "status", "subject"])
+              .where("channel", "=", "email")
+              .where("contact_email", "=", fromAddress)
+              .orderBy("created_at", "desc")
+              .limit(20)
+              .execute();
+            const match = candidates.find((c) => c.subject && normalizeSubjectForThreading(c.subject) === normalizedSubject);
+            if (match) {
+              existingThread = match;
+              threadMatchedBy = "subject-fallback";
+            }
+          }
+          console.info(`[imap-sync] mensagem ${messageId} (conexão ${connection.id}): thread resolvida por '${threadMatchedBy}'.`);
 
           let communicationId: string;
           let newThreadCompanyId: string | null = null;
@@ -327,6 +380,11 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
                 status: "aguardando_humano",
                 last_message_at: occurredAt,
                 last_message_preview: preview,
+                // Fase 12 ampliada: raiz real da thread para casar replies futuros via
+                // `external_thread_id` (mesmo quando a raiz em si não foi ingerida por nós —
+                // `threadRootId` referenciado pela mensagem atual já serve de chave estável).
+                external_thread_id: threadRootId ?? messageId,
+                subject: rawSubject,
               })
               .execute();
           }
