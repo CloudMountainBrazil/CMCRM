@@ -37,8 +37,19 @@ export function decryptSecret(encoded: string): string {
   if (!ivB64 || !authTagB64 || !ciphertextB64) {
     throw new Error("Formato inválido de segredo cifrado de integração (esperado iv:authTag:ciphertext).");
   }
-  const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, "base64"));
-  decipher.setAuthTag(Buffer.from(authTagB64, "base64"));
+  // CMCRM-P3-018 (Fase 3, segurança — Baixo, defesa em profundidade, achado do semgrep
+  // `gcm-no-tag-length`): sem `authTagLength` fixo, o Node aceita tag truncado (4-16
+  // bytes), reduzindo a resistência a forja do GCM de 2^-128 para até 2^-32. Exige que o
+  // atacante já consiga escrever o blob cifrado no banco (pré-requisito alto), mas o fix
+  // é uma linha.
+  const authTag = Buffer.from(authTagB64, "base64");
+  if (authTag.length !== 16) {
+    throw new Error("Tag de autenticação GCM com tamanho inválido (esperado 16 bytes).");
+  }
+  const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, "base64"), {
+    authTagLength: 16,
+  });
+  decipher.setAuthTag(authTag);
   const plaintext = Buffer.concat([decipher.update(Buffer.from(ciphertextB64, "base64")), decipher.final()]);
   return plaintext.toString("utf8");
 }
