@@ -7,6 +7,92 @@ de agir. Conclua e valide esta fase (gate) antes de iniciar qualquer outra. Não
 pentest amplo com ferramentas de exploração automatizada (isso é Fase 4) nem gestão
 contínua de vulnerabilidades de dependências (Fase 5) — aqui o foco é o código próprio.
 
+## 0. Handoff real da Fase 2 (fechada em 2026-08-11)
+
+Preencha esta seção com o que a Fase 2 realmente entregou (confirme com `git log`/execução
+real antes de confiar cegamente — pode ter mudado entre o fechamento da Fase 2 e a abertura
+desta conversa):
+
+- **Branch:** `eng/fase-02-testes`, empurrada para `origin` (7+ commits acima de `master`).
+  PR [`#2`](https://github.com/ASFKM/CMCRM/pull/2) aberto como **draft** — merge NÃO feito
+  (decisão do usuário, mesmo padrão da Fase 1). **Confirme com o usuário se o merge já
+  aconteceu** antes de decidir se você trabalha a partir de `master` ou de
+  `eng/fase-02-testes` diretamente.
+- **CI real confirmado verde no GitHub Actions**, run `31496299269` (4 jobs: `lint`/
+  `typecheck`/`build`/`test`), e um job novo `test` (Vitest+Supertest+coverage) foi
+  adicionado ao MESMO `.github/workflows/ci.yml` da Fase 1 — você adiciona um job
+  `security` a esse MESMO arquivo, não cria um workflow novo. Job `e2e` (Playwright)
+  **deliberadamente NÃO foi adicionado** (CMCRM-P2-004) — os 23 specs e2e só rodam local/
+  manual, sem gate automático.
+- **Framework de testes instalado e funcionando de verdade:** Vitest 3.2.7 +
+  `unplugin-swc` (decorators/`decoratorMetadata` do NestJS) + Supertest 7 + coverage v8 em
+  `apps/api` (`pnpm --filter api run test`/`test:cov`); Vitest + `@temporalio/testing` em
+  `infra/temporal`. **Banco de teste efêmero isolado e reutilizável:**
+  `packages/db/docker-compose.test.yml` (porta 5546, tmpfs, mesmos 3 papéis de produção —
+  `cmcrm_migrator`/`cmcrm_app`/`cmcrm_bootstrap`), suba com
+  `pnpm --filter db run test:setup`. Você deve REAPROVEITAR esta infraestrutura para
+  testes de regressão de segurança (RBAC negativo, IDOR, etc.), não recriar do zero.
+  Fixtures reutilizáveis em `apps/api/test/helpers/test-db.ts` (orgs/usuários/empresas/
+  oportunidades/propostas sintéticos, `withTenant` real).
+- **Resultado real dos testes de autorização/isolamento (seu ponto de partida direto,
+  não redescubra):**
+  - **Isolamento cross-tenant via RLS: PROVADO de verdade**, com prova negativa real (RLS
+    desabilitado de propósito → 5/7 testes falharam → restaurado → 15/15 verdes de novo).
+    `apps/api/test/integration/tenant-isolation.spec.ts` (7 testes): SELECT/UPDATE/DELETE
+    cross-tenant bloqueados em `companies`/`organizations`/`users`, sempre via
+    `withTenant()`+role `cmcrm_app` (o mesmo caminho real da aplicação, não um mock).
+  - **RBAC do `OrgAdminGuard`: PROVADO**, 100% cobertura, fail-closed confirmado em erro
+    de banco. `apps/api/test/unit/org-admin.guard.spec.ts` (6 testes).
+  - **Autorização do motor de aprovações** (`BusinessWriteGuard`/`ApprovalDeciderGuard`):
+    exercitada de verdade (não mockada) dentro de `apps/api/test/integration/
+    approvals.spec.ts` (5 testes) — inclusive 404 real em tentativa de acesso cross-tenant
+    no próprio fluxo de negócio.
+  - **NÃO testado ainda** (gap real, não hipótese): autenticação em si
+    (`KeycloakJwtService.verify()` nunca foi exercitado por teste automatizado — só
+    mockado via `overrideGuard(JwtAuthGuard)` em todos os testes de integração desta
+    fase, decisão D7 do registro de decisões); os 4 outros guards de permissão do
+    catálogo (`sales-target-write.guard.ts`, `ai-governance.guard.ts`, etc.); RBAC/RLS em
+    qualquer nível e2e (browser real) — 0 dos 23 specs e2e testam acesso cruzado entre
+    organizações, mesmo depois desta fase confirmar isso funciona no nível de
+    integração/DB.
+- **Achados de segurança encontrados incidentalmente durante os testes desta fase**
+  (candidatos pré-identificados, avalie prioridade real ao abrir a Fase 3):
+  - `CMCRM-P2-003` — `dotenv@17.4.2` imprime propaganda de terceiro
+    (`vestauth.com`) a cada load de `.env`, **inclusive no worker Temporal de produção**
+    (`infra/temporal/src/worker.ts`). Não é vulnerabilidade de segurança (sem
+    vazamento de dado, sem exploração), mas é comportamento de supply-chain surpreendente
+    de uma dependência amplamente usada — correção trivial e de baixo risco
+    (`DOTENV_CONFIG_QUIET=true`), candidata a fix rápido no início da Fase 3.
+  - `CMCRM-P2-001` — `ApprovalsService.list()` com N+1 real (150-400x mais lento que
+    endpoints comparáveis, medido com k6). Não é achado de segurança, mas se a Fase 3
+    tocar `approvals` por outro motivo, considere corrigir junto (candidato de alta
+    prioridade de UX/negócio, não de risco).
+  - Nenhum achado CRÍTICO/ALTO de segurança confirmado incidentalmente — a Fase 2 não
+    encontrou nenhuma vulnerabilidade nova, só confirmou (com prova real) que as barreiras
+    de RLS/RBAC já existentes funcionam como documentado.
+- **Cobertura de teste por módulo de risco (herdada, não redescubra):**
+  `ai-approval-decision.listener.ts` (decisão automática de aprovação por IA, R12/
+  CMCRM-P1-014, 68/15 de complexidade cognitiva): **96,44% de cobertura**, 20 testes,
+  incluindo regressão dos 2 achados de segurança já corrigidos nele em fases anteriores
+  (precedência de `relatedOpportunityId` sobre `actionArgs.opportunityId` controlado pelo
+  LLM; verificação de e-mail do remetente real antes de aplicar `contactUpdate` — ambos
+  agora protegidos por teste, seguros para qualquer revisão/refatoração futura tocar).
+  `org-admin.guard.ts`: 100%. Módulo `approvals`: 77,47%. **Cobertura global de `apps/api`
+  ainda baixa (~14% de linhas)** — a esmagadora maioria dos módulos de negócio (~30 de
+  ~35) segue com 0% de teste, incluindo os outros 8 agentes de IA, todas as integrações
+  OAuth (Google/Microsoft), billing/CMSaaS, e a maioria dos guards de permissão além do
+  `OrgAdminGuard`. Trate isso como sinal de risco real ao priorizar a revisão de
+  segurança — código sem teste é código sem rede de segurança para qualquer fix que você
+  aplicar.
+- **Inventário real dos 23 specs e2e** (não 22 — achado da própria Fase 2) em
+  `docs/engineering-control/fase-02/e2e-inventario.md`: confirma que nenhum spec testa
+  acesso cruzado entre organizações, e que os specs de agentes de IA só testam APROVAÇÃO
+  de sugestões, nunca rejeição — relevante se a Fase 3 revisar o catálogo de ações
+  automáticas de IA (`ai-approval-decision.listener.ts`) por risco de abuso/escalada.
+- **Baseline de performance** (não é escopo de segurança, mas pode ser relevante para
+  threat modeling de disponibilidade na Fase 4): `artifacts/performance/fase-02/` tem
+  p50/p95/p99 reais de 3 endpoints e um gargalo real documentado.
+
 ## 1. Identificação da fase
 Fase 3 de 6 — Segurança da aplicação.
 
@@ -66,11 +152,9 @@ risco deste código base):**
 partida direto, não redescubra do zero).
 
 ## 6. Handoff da fase anterior
-Da Fase 2: resultado real dos testes de autorização/isolamento cross-tenant (se passaram
-de verdade ou revelaram algo), infraestrutura de teste (Vitest/Supertest) que você vai
-reaproveitar para os testes de regressão de segurança, e qualquer achado de segurança
-encontrado incidentalmente durante os testes. Se o handoff não estiver disponível, rode os
-testes de autorização existentes você mesmo antes de prosseguir.
+Ver seção 0 (handoff real, preenchido no fechamento da Fase 2 em 2026-08-11). Se algo lá
+parecer desatualizado (branch já mergeada, PR já aberto/fechado, etc.), confirme com
+`git log`/execução real dos testes no próprio host antes de prosseguir — não presuma.
 
 ## 7. Escopo
 Autenticação/Keycloak; autorização (RBAC + RLS); sessões/tokens/expiração; validação de
