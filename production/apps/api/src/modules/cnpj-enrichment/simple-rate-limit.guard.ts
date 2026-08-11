@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 
 /**
@@ -26,7 +32,10 @@ export class SimpleRateLimitGuard implements CanActivate {
 
     const hits = (this.hitsByIp.get(ip) ?? []).filter((timestamp) => timestamp > windowStart);
     if (hits.length >= MAX_REQUESTS_PER_WINDOW) {
-      throw new HttpException("muitas requisições de enriquecimento de CNPJ — tente novamente em instantes", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        "muitas requisições de enriquecimento de CNPJ — tente novamente em instantes",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     hits.push(now);
     this.hitsByIp.set(ip, hits);

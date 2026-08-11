@@ -40,7 +40,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("companies")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("legal_name", "text")
     .addColumn("tax_id", "text")
@@ -61,10 +63,22 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("companies_org_created_idx").on("companies").columns(["organization_id", "created_at"]).execute();
-  await db.schema.createIndex("companies_org_name_idx").on("companies").columns(["organization_id", "name"]).execute();
-  await sql`create index companies_search_vector_idx on companies using gin (search_vector)`.execute(db);
-  await sql`create index companies_name_trgm_idx on companies using gin (f_unaccent(name) gin_trgm_ops)`.execute(db);
+  await db.schema
+    .createIndex("companies_org_created_idx")
+    .on("companies")
+    .columns(["organization_id", "created_at"])
+    .execute();
+  await db.schema
+    .createIndex("companies_org_name_idx")
+    .on("companies")
+    .columns(["organization_id", "name"])
+    .execute();
+  await sql`create index companies_search_vector_idx on companies using gin (search_vector)`.execute(
+    db,
+  );
+  await sql`create index companies_name_trgm_idx on companies using gin (f_unaccent(name) gin_trgm_ops)`.execute(
+    db,
+  );
 
   await sql`
     create or replace function companies_search_vector_update() returns trigger as $$
@@ -90,21 +104,29 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table companies enable row level security`.execute(db);
   await sql`alter table companies force row level security`.execute(db);
-  await sql`create policy companies_select on companies for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy companies_insert on companies for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy companies_select on companies for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy companies_insert on companies for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy companies_update on companies for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy companies_delete on companies for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy companies_delete on companies for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on companies to cmcrm_app`.execute(db);
 
   // --- people ----------------------------------------------------------------------------
   await db.schema
     .createTable("people")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("title", "text")
     .addColumn("department", "text")
@@ -121,10 +143,20 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("people_org_created_idx").on("people").columns(["organization_id", "created_at"]).execute();
-  await db.schema.createIndex("people_org_name_idx").on("people").columns(["organization_id", "name"]).execute();
+  await db.schema
+    .createIndex("people_org_created_idx")
+    .on("people")
+    .columns(["organization_id", "created_at"])
+    .execute();
+  await db.schema
+    .createIndex("people_org_name_idx")
+    .on("people")
+    .columns(["organization_id", "name"])
+    .execute();
   await sql`create index people_search_vector_idx on people using gin (search_vector)`.execute(db);
-  await sql`create index people_name_trgm_idx on people using gin (f_unaccent(name) gin_trgm_ops)`.execute(db);
+  await sql`create index people_name_trgm_idx on people using gin (f_unaccent(name) gin_trgm_ops)`.execute(
+    db,
+  );
 
   await sql`
     create or replace function people_search_vector_update() returns trigger as $$
@@ -150,21 +182,31 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table people enable row level security`.execute(db);
   await sql`alter table people force row level security`.execute(db);
-  await sql`create policy people_select on people for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy people_insert on people for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy people_select on people for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy people_insert on people for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy people_update on people for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy people_delete on people for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy people_delete on people for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on people to cmcrm_app`.execute(db);
 
   // --- company_people (vínculo N:N, doc mock-data PersonCompanyLink) --------------------
   await db.schema
     .createTable("company_people")
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("company_id", "uuid", (c) => c.notNull().references("companies.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("company_id", "uuid", (c) =>
+      c.notNull().references("companies.id").onDelete("cascade"),
+    )
     .addColumn("person_id", "uuid", (c) => c.notNull().references("people.id").onDelete("cascade"))
     .addColumn("title", "text")
     .addColumn("department", "text")
@@ -174,14 +216,28 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addPrimaryKeyConstraint("company_people_pk", ["company_id", "person_id"])
     .execute();
 
-  await db.schema.createIndex("company_people_org_idx").on("company_people").columns(["organization_id"]).execute();
-  await db.schema.createIndex("company_people_person_idx").on("company_people").columns(["person_id"]).execute();
+  await db.schema
+    .createIndex("company_people_org_idx")
+    .on("company_people")
+    .columns(["organization_id"])
+    .execute();
+  await db.schema
+    .createIndex("company_people_person_idx")
+    .on("company_people")
+    .columns(["person_id"])
+    .execute();
 
   await sql`alter table company_people enable row level security`.execute(db);
   await sql`alter table company_people force row level security`.execute(db);
-  await sql`create policy company_people_select on company_people for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy company_people_insert on company_people for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy company_people_delete on company_people for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy company_people_select on company_people for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy company_people_insert on company_people for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy company_people_delete on company_people for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, delete on company_people to cmcrm_app`.execute(db);
 }
 

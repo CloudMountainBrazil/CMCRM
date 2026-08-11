@@ -1,5 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
-import { Connection, WorkflowClient, WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
+import {
+  Connection,
+  WorkflowClient,
+  WorkflowExecutionAlreadyStartedError,
+} from "@temporalio/client";
 
 /**
  * Duplicado deliberadamente de `ai-agents/ai-agents-temporal-client.service.ts` (mesmo
@@ -32,9 +36,14 @@ export class AccountIntelligenceTemporalClientService implements OnModuleDestroy
 
   private async getClient(): Promise<WorkflowClient> {
     if (!this.clientPromise) {
-      this.clientPromise = Connection.connect({ address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233" }).then((connection) => {
+      this.clientPromise = Connection.connect({
+        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+      }).then((connection) => {
         this.connection = connection;
-        return new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" });
+        return new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        });
       });
     }
     return this.clientPromise;
@@ -50,7 +59,9 @@ export class AccountIntelligenceTemporalClientService implements OnModuleDestroy
       });
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) {
-        this.logger.log(`workflow de execução de agente já iniciado para run_id=${input.runId} — ignorado`);
+        this.logger.log(
+          `workflow de execução de agente já iniciado para run_id=${input.runId} — ignorado`,
+        );
         return;
       }
       throw err;

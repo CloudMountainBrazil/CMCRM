@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
 import { randomUUID } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
@@ -24,7 +30,8 @@ export class UsersTeamsService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
-    @Inject(PermissionProfilesService) private readonly permissionProfiles: PermissionProfilesService,
+    @Inject(PermissionProfilesService)
+    private readonly permissionProfiles: PermissionProfilesService,
   ) {}
 
   /**
@@ -35,14 +42,27 @@ export class UsersTeamsService {
    * fase (doc 10 §6): descoberto em runtime ("permission denied for table users"), não
    * óbvio a partir do schema de grants sozinho.
    */
-  async insertAdminUser(trx: Transaction<Database>, params: { organizationId: string; email: string; name: string }): Promise<void> {
+  async insertAdminUser(
+    trx: Transaction<Database>,
+    params: { organizationId: string; email: string; name: string },
+  ): Promise<void> {
     await trx
       .insertInto("users")
-      .values({ organization_id: params.organizationId, email: params.email, name: params.name, role: "org_admin", status: "ativo" })
+      .values({
+        organization_id: params.organizationId,
+        email: params.email,
+        name: params.name,
+        role: "org_admin",
+        status: "ativo",
+      })
       .execute();
   }
 
-  async insertTeams(trx: Transaction<Database>, organizationId: string, names: string[]): Promise<void> {
+  async insertTeams(
+    trx: Transaction<Database>,
+    organizationId: string,
+    names: string[],
+  ): Promise<void> {
     if (names.length === 0) return;
     await trx
       .insertInto("teams")
@@ -78,7 +98,13 @@ export class UsersTeamsService {
       const teams = await trx
         .selectFrom("teams")
         .leftJoin("users as manager", "manager.id", "teams.manager_user_id")
-        .select(["teams.id", "teams.name", "teams.description", "teams.manager_user_id as managerUserId", "manager.name as managerName"])
+        .select([
+          "teams.id",
+          "teams.name",
+          "teams.description",
+          "teams.manager_user_id as managerUserId",
+          "manager.name as managerName",
+        ])
         .orderBy("teams.name")
         .execute();
 
@@ -117,7 +143,8 @@ export class UsersTeamsService {
    */
   async inviteUser(tenantContext: TenantContext, dto: InviteUserDto) {
     const profile = await this.permissionProfiles.findBySlug(dto.permissionProfileSlug);
-    if (!profile) throw new NotFoundException(`perfil de acesso '${dto.permissionProfileSlug}' não existe`);
+    if (!profile)
+      throw new NotFoundException(`perfil de acesso '${dto.permissionProfileSlug}' não existe`);
 
     // Mesmo achado do bootstrap de organização (doc 10 §6): o perfil de usuário deste
     // realm exige `lastName` — sem ele, o primeiro login do convidado ficaria preso no
@@ -136,8 +163,13 @@ export class UsersTeamsService {
       lastName,
       credentials: [{ type: "password", value: temporaryPassword, temporary: true }],
     });
-    const orgInternalId = await this.keycloakAdmin.findOrganizationInternalIdByAlias(tenantContext.organizationId);
-    if (!orgInternalId) throw new NotFoundException("organization não encontrada no Keycloak (alias sem organization correspondente)");
+    const orgInternalId = await this.keycloakAdmin.findOrganizationInternalIdByAlias(
+      tenantContext.organizationId,
+    );
+    if (!orgInternalId)
+      throw new NotFoundException(
+        "organization não encontrada no Keycloak (alias sem organization correspondente)",
+      );
     await this.keycloakAdmin.addOrganizationMember(orgInternalId, keycloakUserId);
 
     const row = await withTenant(this.db, tenantContext, (trx) =>
@@ -169,9 +201,17 @@ export class UsersTeamsService {
    * usado por `communications.service.ts#resolveViewer` — nunca `tenantContext.userId`
    * (`sub` do Keycloak, espaço de UUID diferente de `users.id`).
    */
-  async updateMyProfile(tenantContext: TenantContext, viewerEmail: string, dto: UpdateMyProfileDto) {
+  async updateMyProfile(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: UpdateMyProfileDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx.selectFrom("users").select("id").where("email", "=", viewerEmail).executeTakeFirst();
+      const user = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
       if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
       return trx
         .updateTable("users")
@@ -185,9 +225,17 @@ export class UsersTeamsService {
     });
   }
 
-  async updateUserAssignment(tenantContext: TenantContext, userId: string, dto: UpdateUserAssignmentDto) {
+  async updateUserAssignment(
+    tenantContext: TenantContext,
+    userId: string,
+    dto: UpdateUserAssignmentDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("users").select(["id", "organization_id"]).where("id", "=", userId).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("users")
+        .select(["id", "organization_id"])
+        .where("id", "=", userId)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("usuário não encontrado");
       if (existing.organization_id !== tenantContext.organizationId) {
         throw new ForbiddenException("usuário não pertence a esta organização");
@@ -199,13 +247,19 @@ export class UsersTeamsService {
       // silenciosamente o `team_id` de outra organização, mesmo padrão de
       // `assertCompanyInOrg`/`assertUserInOrg` já usado em `opportunities.service.ts`.
       if (dto.teamId !== undefined && dto.teamId !== null) {
-        const team = await trx.selectFrom("teams").select("id").where("id", "=", dto.teamId).executeTakeFirst();
+        const team = await trx
+          .selectFrom("teams")
+          .select("id")
+          .where("id", "=", dto.teamId)
+          .executeTakeFirst();
         if (!team) throw new BadRequestException("equipe inválida");
       }
       return trx
         .updateTable("users")
         .set({
-          ...(dto.permissionProfileId !== undefined ? { permission_profile_id: dto.permissionProfileId } : {}),
+          ...(dto.permissionProfileId !== undefined
+            ? { permission_profile_id: dto.permissionProfileId }
+            : {}),
           ...(dto.teamId !== undefined ? { team_id: dto.teamId } : {}),
         })
         .where("id", "=", userId)

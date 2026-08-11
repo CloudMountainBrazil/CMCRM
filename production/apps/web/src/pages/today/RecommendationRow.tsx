@@ -19,7 +19,13 @@ export interface RecommendationRowProps {
  * aprovado/rejeitado) — o efeito real (ex. criar tarefa) roda no backend
  * (`AiApprovalDecisionListener`), não é simulado aqui.
  */
-export function RecommendationRow({ recommendation, recordLabel, onOpen, onDismiss, onExecute }: RecommendationRowProps) {
+export function RecommendationRow({
+  recommendation,
+  recordLabel,
+  onOpen,
+  onDismiss,
+  onExecute,
+}: RecommendationRowProps) {
   const confidenceLabel = formatConfidence(recommendation.confidence);
   return (
     <div
@@ -32,7 +38,9 @@ export function RecommendationRow({ recommendation, recordLabel, onOpen, onDismi
           onClick={onOpen}
           className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left sm:flex-row sm:items-baseline sm:gap-2"
         >
-          <span className="font-sans text-xs font-semibold text-text sm:whitespace-nowrap">{recommendation.title}</span>
+          <span className="font-sans text-xs font-semibold text-text sm:whitespace-nowrap">
+            {recommendation.title}
+          </span>
           {confidenceLabel ? (
             <span className="truncate font-sans text-[11px] text-text-muted">
               <span className="font-bold text-accent" aria-hidden="true">
@@ -44,7 +52,9 @@ export function RecommendationRow({ recommendation, recordLabel, onOpen, onDismi
         </button>
       </div>
       <div className="flex items-center justify-between gap-2 pl-0 sm:contents">
-        <span className="truncate font-sans text-[11px] text-text-soft sm:w-[100px] sm:flex-shrink-0 sm:text-right">{recordLabel}</span>
+        <span className="truncate font-sans text-[11px] text-text-soft sm:w-[100px] sm:flex-shrink-0 sm:text-right">
+          {recordLabel}
+        </span>
         <div className="flex flex-shrink-0 gap-1.5">
           <button
             type="button"

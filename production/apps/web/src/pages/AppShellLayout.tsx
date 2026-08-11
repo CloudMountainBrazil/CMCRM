@@ -6,7 +6,13 @@ import { JobsFooter } from "../shell/JobsFooter.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { Sidebar } from "../shell/Sidebar.js";
 import { Topbar } from "../shell/Topbar.js";
-import { applyTheme, getStoredTheme, getSystemTheme, setTheme, type Theme } from "../shell/theme.js";
+import {
+  applyTheme,
+  getStoredTheme,
+  getSystemTheme,
+  setTheme,
+  type Theme,
+} from "../shell/theme.js";
 import { useShellData } from "../shell/useSession.js";
 
 /**
@@ -56,9 +62,13 @@ export function AppShellLayout() {
     // "/app/my-account" (Fase 12) é item do menu do usuário, não da sidebar — deliberadamente
     // fora de `ALL_NAV_ITEMS`/`nav.ts` (não é um destino de navegação principal).
     if (pathname === "/app/my-account") return "Minha conta";
-    const matches = ALL_NAV_ITEMS.filter((item) => pathname === item.path || pathname.startsWith(`${item.path}/`));
+    const matches = ALL_NAV_ITEMS.filter(
+      (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
+    );
     if (matches.length === 0) return organization?.name ?? "CMCRM";
-    const longest = matches.reduce((best, item) => (item.path.length > best.path.length ? item : best));
+    const longest = matches.reduce((best, item) =>
+      item.path.length > best.path.length ? item : best,
+    );
     return longest.label;
   }, [pathname, organization]);
 
@@ -95,7 +105,12 @@ export function AppShellLayout() {
         <JobsFooter />
       </div>
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
-      <CopilotWidget user={user} open={copilotOpen} onOpenChange={setCopilotOpen} onPendingChange={setCopilotPending} />
+      <CopilotWidget
+        user={user}
+        open={copilotOpen}
+        onOpenChange={setCopilotOpen}
+        onPendingChange={setCopilotPending}
+      />
     </div>
   );
 }

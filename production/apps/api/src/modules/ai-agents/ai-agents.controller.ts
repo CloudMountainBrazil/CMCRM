@@ -21,7 +21,10 @@ export class AiAgentsController {
   @Get("org-settings")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Configuração real de IA da organização (doc 10 §3, '/app/admin/ai/credentials' e '/app/admin/ai/autonomy') — liga/desliga, orçamento, BYO key (mascarada)" })
+  @ApiOperation({
+    summary:
+      "Configuração real de IA da organização (doc 10 §3, '/app/admin/ai/credentials' e '/app/admin/ai/autonomy') — liga/desliga, orçamento, BYO key (mascarada)",
+  })
   getOrgSettings(@TenantCtx() tenantContext: TenantContext) {
     return this.aiAgents.getOrgSettings(tenantContext);
   }
@@ -29,15 +32,24 @@ export class AiAgentsController {
   @Patch("org-settings")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Edita configuração real de IA — só o Administrador da Organização (mesmo padrão de commercial-rules, Fase 9)" })
-  updateOrgSettings(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateOrgAiSettingsDto) {
+  @ApiOperation({
+    summary:
+      "Edita configuração real de IA — só o Administrador da Organização (mesmo padrão de commercial-rules, Fase 9)",
+  })
+  updateOrgSettings(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: UpdateOrgAiSettingsDto,
+  ) {
     return this.aiAgents.updateOrgSettings(tenantContext, dto);
   }
 
   @Get("agents")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) + configuração por organização (doc 10 §3, '/app/admin/ai/autonomy'/'/app/admin/ai/skills')" })
+  @ApiOperation({
+    summary:
+      "Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) + configuração por organização (doc 10 §3, '/app/admin/ai/autonomy'/'/app/admin/ai/skills')",
+  })
   listAgents(@TenantCtx() tenantContext: TenantContext) {
     return this.aiAgents.listAgents(tenantContext);
   }
@@ -45,8 +57,16 @@ export class AiAgentsController {
   @Patch("agents/:agentKey/settings")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Habilita/desabilita agente e/ou muda o nível de autonomia — só o Administrador da Organização" })
-  updateAgentSettings(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("agentKey") agentKey: string, @Body() dto: UpdateAgentSettingsDto) {
+  @ApiOperation({
+    summary:
+      "Habilita/desabilita agente e/ou muda o nível de autonomia — só o Administrador da Organização",
+  })
+  updateAgentSettings(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("agentKey") agentKey: string,
+    @Body() dto: UpdateAgentSettingsDto,
+  ) {
     return this.aiAgents.updateAgentSettings(tenantContext, viewerEmail, agentKey, dto);
   }
 
@@ -57,7 +77,12 @@ export class AiAgentsController {
     summary:
       "Dispara execução real do agente (doc 10 §3, critério central da fase) — lê dado real do alvo, chama o provider de IA de verdade (via Activity do Temporal). mode='dry_run' nunca cria aprovação/efeito real, só trace.",
   })
-  run(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("agentKey") agentKey: string, @Body() dto: RunAgentDto) {
+  run(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("agentKey") agentKey: string,
+    @Body() dto: RunAgentDto,
+  ) {
     return this.aiAgents.run(tenantContext, viewerEmail, agentKey, dto);
   }
 }

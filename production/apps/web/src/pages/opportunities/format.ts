@@ -28,7 +28,12 @@ export function opportunityValueNumber(opportunity: Pick<OpportunityListItemDto,
 
 export function formatCloseDate(iso: string | null | undefined): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" });
+  return new Date(iso).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** `<input type="date">` espera `YYYY-MM-DD" — corta a parte de hora do ISO retornado pelo backend. */
@@ -44,7 +49,10 @@ export function dateInputValueToIso(value: string): string | undefined {
 
 export function formatRelative(iso: string | null | undefined): string {
   if (!iso) return "—";
-  const days = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000)));
+  const days = Math.max(
+    0,
+    Math.round((Date.now() - new Date(iso).getTime()) / (24 * 60 * 60 * 1000)),
+  );
   if (days === 0) return "Hoje";
   if (days === 1) return "Ontem";
   return `${days} dias atrás`;
@@ -78,7 +86,9 @@ export const OPPORTUNITY_RISK_BADGE_VARIANT: Record<OpportunityRiskLevel, BadgeV
   none: "inactive",
 };
 
-export function outcomeBadge(opportunity: OpportunityListItemDto): { variant: BadgeVariant; label: string } | undefined {
+export function outcomeBadge(
+  opportunity: OpportunityListItemDto,
+): { variant: BadgeVariant; label: string } | undefined {
   if (opportunity.status === "ganha") return { variant: "success", label: "Ganha" };
   if (opportunity.status === "perdida") return { variant: "danger", label: "Perdida" };
   return undefined;
@@ -105,7 +115,8 @@ export function missingEntryRequirements(
   stage: PipelineStageDto,
 ): MissingRequirement[] {
   const missing: MissingRequirement[] = [];
-  if (stage.requiresNextAction && !current.nextAction) missing.push({ field: "nextAction", label: "Próxima ação" });
+  if (stage.requiresNextAction && !current.nextAction)
+    missing.push({ field: "nextAction", label: "Próxima ação" });
   if (stage.requiresExpectedCloseDate && !current.expectedCloseDate) {
     missing.push({ field: "expectedCloseDate", label: "Previsão de fechamento" });
   }

@@ -38,7 +38,9 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   const response = await fetch(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   if (response.status === 204) return undefined as T;
@@ -50,11 +52,17 @@ export function apiGet<T>(path: string): Promise<T> {
 }
 
 export function apiPost<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, { method: "POST", body: body !== undefined ? JSON.stringify(body) : undefined });
+  return request<T>(path, {
+    method: "POST",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 }
 
 export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
-  return request<T>(path, { method: "PATCH", body: body !== undefined ? JSON.stringify(body) : undefined });
+  return request<T>(path, {
+    method: "PATCH",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
 }
 
 /** Fase 7 (doc 10 §3): primeiro `DELETE` real do frontend (desconectar integração) — sem corpo, mesmo cuidado de `Content-Type` do achado da Fase 4 (`PATCH /tasks/:id/complete`). */
@@ -77,7 +85,9 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `POST ${path} -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `POST ${path} -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<T>;
@@ -95,7 +105,9 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; fileName:
   const response = await fetch(`${API_BASE_URL}${path}`, { headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `GET ${path} -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `GET ${path} -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   const disposition = response.headers.get("Content-Disposition") ?? "";

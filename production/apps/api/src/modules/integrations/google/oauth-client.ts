@@ -44,7 +44,10 @@ export function createGoogleOAuth2Client(config: GoogleOAuthEnvConfig): GoogleOA
  * mesmo fora do primeiro consentimento do usuário (integração de fundo precisa renovar token
  * sozinha, sem o usuário logado).
  */
-export function buildGoogleAuthUrl(client: GoogleOAuth2Client, options: { state: string; loginHint?: string; scope?: readonly string[] }): string {
+export function buildGoogleAuthUrl(
+  client: GoogleOAuth2Client,
+  options: { state: string; loginHint?: string; scope?: readonly string[] },
+): string {
   return client.generateAuthUrl({
     access_type: "offline",
     prompt: "consent",
@@ -55,13 +58,19 @@ export function buildGoogleAuthUrl(client: GoogleOAuth2Client, options: { state:
 }
 
 /** Troca o `code` do redirect OAuth por tokens reais. PENDENTE de execução real: precisa de Client ID/Secret reais e de um `code` genuíno (ADR 0008 §4.1). */
-export async function exchangeGoogleCodeForTokens(client: GoogleOAuth2Client, code: string): Promise<Auth.Credentials> {
+export async function exchangeGoogleCodeForTokens(
+  client: GoogleOAuth2Client,
+  code: string,
+): Promise<Auth.Credentials> {
   const { tokens } = await client.getToken(code);
   return tokens;
 }
 
 /** Troca um refresh token por um novo access token — chamado pela Activity de renovação do Temporal. */
-export async function refreshGoogleAccessToken(client: GoogleOAuth2Client, refreshToken: string): Promise<Auth.Credentials> {
+export async function refreshGoogleAccessToken(
+  client: GoogleOAuth2Client,
+  refreshToken: string,
+): Promise<Auth.Credentials> {
   client.setCredentials({ refresh_token: refreshToken });
   const { credentials } = await client.refreshAccessToken();
   return credentials;

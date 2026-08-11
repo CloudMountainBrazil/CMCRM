@@ -19,7 +19,10 @@ export class ApprovalsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Fila real de aprovações (doc 10 §3) — escopo herdado de proposals/opportunities, não um recorte próprio" })
+  @ApiOperation({
+    summary:
+      "Fila real de aprovações (doc 10 §3) — escopo herdado de proposals/opportunities, não um recorte próprio",
+  })
   list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.approvals.list(tenantContext, viewerEmail);
   }
@@ -28,7 +31,11 @@ export class ApprovalsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Aprovação real por id, com itens reais" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.approvals.findById(tenantContext, viewerEmail, id);
   }
 
@@ -39,7 +46,11 @@ export class ApprovalsController {
     summary:
       "Único caminho real para enviar uma proposta (doc 10 §3): dentro do limite de desconto da organização, aplica na hora; acima, cria a fila de aprovação real e deixa a proposta 'aguardando_aprovacao'.",
   })
-  submitProposal(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: SubmitProposalDto) {
+  submitProposal(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: SubmitProposalDto,
+  ) {
     return this.approvals.submitProposal(tenantContext, viewerEmail, dto.proposalId);
   }
 

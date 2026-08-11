@@ -6,7 +6,10 @@ import { LeadsService } from "../leads/leads.service.js";
 import { MeetingsService } from "../meetings/meetings.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
-import { buildPipelineFunnel, type PipelineFunnelStageDto } from "../pipelines/pipeline-funnel.util.js";
+import {
+  buildPipelineFunnel,
+  type PipelineFunnelStageDto,
+} from "../pipelines/pipeline-funnel.util.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { SalesTargetsService } from "../sales-targets/sales-targets.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
@@ -106,7 +109,10 @@ function groupWinRate<T>(
     buckets.set(key, bucket);
   }
   return [...buckets.values()]
-    .map((bucket) => ({ ...bucket, winRate: bucket.won + bucket.lost > 0 ? bucket.won / (bucket.won + bucket.lost) : 0 }))
+    .map((bucket) => ({
+      ...bucket,
+      winRate: bucket.won + bucket.lost > 0 ? bucket.won / (bucket.won + bucket.lost) : 0,
+    }))
     .sort((a, b) => b.won + b.lost - (a.won + a.lost));
 }
 
@@ -145,11 +151,15 @@ export class AnalyticsService {
       this.usersTeams.listUsers(tenantContext),
     ]);
     const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
-    const funnel: PipelineFunnelStageDto[] = defaultPipeline ? buildPipelineFunnel(allOpportunities, defaultPipeline.stages) : [];
+    const funnel: PipelineFunnelStageDto[] = defaultPipeline
+      ? buildPipelineFunnel(allOpportunities, defaultPipeline.stages)
+      : [];
 
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
     const openPipelineValue = openOpportunities.reduce((total, o) => total + Number(o.value), 0);
-    const wonValue = allOpportunities.filter((o) => o.stageType === "ganha").reduce((total, o) => total + Number(o.value), 0);
+    const wonValue = allOpportunities
+      .filter((o) => o.stageType === "ganha")
+      .reduce((total, o) => total + Number(o.value), 0);
     const riskyOpportunitiesCount = openOpportunities.filter(
       (o) => opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction }) !== "baixo",
     ).length;
@@ -158,7 +168,11 @@ export class AnalyticsService {
     // achado de placeholder do protótipo, não repetido em produção, doc 10 §3 desta fase).
     const now = new Date();
     const overdueTasksCount = allTasks.filter(
-      (t) => t.status !== "concluida" && t.status !== "cancelada" && t.dueAt !== null && new Date(t.dueAt) < now,
+      (t) =>
+        t.status !== "concluida" &&
+        t.status !== "cancelada" &&
+        t.dueAt !== null &&
+        new Date(t.dueAt) < now,
     ).length;
 
     // Fase 10 (doc 12 §3): 4 distribuições reais para `DistributionPieChart` (design-system),
@@ -219,7 +233,9 @@ export class AnalyticsService {
     }
 
     return openOpportunities
-      .filter((o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false))
+      .filter(
+        (o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false),
+      )
       .map((o) => {
         const riskLevel = opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction });
         return {
@@ -264,14 +280,21 @@ export class AnalyticsService {
       .map((p) => ({ id: p.id, name: p.name }));
 
     const ambiguousLeads = allLeads
-      .filter((l) => Array.isArray(l.ambiguousMatches) && (l.ambiguousMatches as unknown[]).length > 0)
+      .filter(
+        (l) => Array.isArray(l.ambiguousMatches) && (l.ambiguousMatches as unknown[]).length > 0,
+      )
       .map((l) => ({ id: l.id, contactName: l.contactName, channelHandle: l.channelHandle }));
 
     const companiesWithoutGroup = allCompanies
       .filter((c) => !c.economicGroupId)
       .map((c) => ({ id: c.id, name: c.name }));
 
-    return { opportunitiesWithoutNextAction, peopleWithoutPhone, ambiguousLeads, companiesWithoutGroup };
+    return {
+      opportunitiesWithoutNextAction,
+      peopleWithoutPhone,
+      ambiguousLeads,
+      companiesWithoutGroup,
+    };
   }
 
   /**
@@ -280,7 +303,12 @@ export class AnalyticsService {
    * `periodStart`/`periodEnd` (opcionais, `YYYY-MM-DD`) filtram por `closedAt` real de
    * `OpportunitiesService.listClosed()` — sem eles, é o histórico completo ("geral").
    */
-  async closingMetrics(tenantContext: TenantContext, viewerEmail: string, periodStart?: string, periodEnd?: string) {
+  async closingMetrics(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    periodStart?: string,
+    periodEnd?: string,
+  ) {
     const allClosed = await this.opportunities.listClosed(tenantContext, viewerEmail);
 
     const start = periodStart ? new Date(periodStart) : null;
@@ -296,8 +324,10 @@ export class AnalyticsService {
     const lost = closed.filter((o) => o.stageType === "perdida");
     const winRate = won.length + lost.length > 0 ? won.length / (won.length + lost.length) : null;
 
-    const cycleDaysOf = (o: (typeof closed)[number]) => (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000;
-    const avgCycleDays = (list: typeof closed) => (list.length > 0 ? list.reduce((sum, o) => sum + cycleDaysOf(o), 0) / list.length : null);
+    const cycleDaysOf = (o: (typeof closed)[number]) =>
+      (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000;
+    const avgCycleDays = (list: typeof closed) =>
+      list.length > 0 ? list.reduce((sum, o) => sum + cycleDaysOf(o), 0) / list.length : null;
 
     const lossReasons = new Map<string, number>();
     for (const o of lost) {
@@ -325,7 +355,9 @@ export class AnalyticsService {
         (o) => o.origin!.trim(),
         "Não informado",
       ),
-      lossReasons: [...lossReasons.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+      lossReasons: [...lossReasons.entries()]
+        .map(([reason, count]) => ({ reason, count }))
+        .sort((a, b) => b.count - a.count),
     };
   }
 
@@ -334,13 +366,23 @@ export class AnalyticsService {
    * comunicações num período — dado já real em `meetings`/`tasks`/`communications`, só
    * agregação nova. `periodStart`/`periodEnd` (`YYYY-MM-DD`) default ao mês corrente.
    */
-  async sellerActivity(tenantContext: TenantContext, viewerEmail: string, periodStart?: string, periodEnd?: string) {
+  async sellerActivity(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    periodStart?: string,
+    periodEnd?: string,
+  ) {
     const now = new Date();
-    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 10);
-    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
+      .toISOString()
+      .slice(0, 10);
+    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0))
+      .toISOString()
+      .slice(0, 10);
     const start = new Date(periodStart ?? defaultStart);
     const end = new Date(`${periodEnd ?? defaultEnd}T23:59:59.999Z`);
-    const inPeriod = (value: Date | string | null) => value !== null && new Date(value) >= start && new Date(value) <= end;
+    const inPeriod = (value: Date | string | null) =>
+      value !== null && new Date(value) >= start && new Date(value) <= end;
 
     const [allMeetings, allTasks, allCommunications, allUsers] = await Promise.all([
       this.meetings.list(tenantContext, viewerEmail, {}),
@@ -364,10 +406,17 @@ export class AnalyticsService {
     const communicationsBySeller = new Map<string, number>();
     for (const c of allCommunications) {
       if (!c.assigneeUserId || !inPeriod(c.createdAt)) continue;
-      communicationsBySeller.set(c.assigneeUserId, (communicationsBySeller.get(c.assigneeUserId) ?? 0) + 1);
+      communicationsBySeller.set(
+        c.assigneeUserId,
+        (communicationsBySeller.get(c.assigneeUserId) ?? 0) + 1,
+      );
     }
 
-    const sellerIds = new Set([...meetingsBySeller.keys(), ...tasksBySeller.keys(), ...communicationsBySeller.keys()]);
+    const sellerIds = new Set([
+      ...meetingsBySeller.keys(),
+      ...tasksBySeller.keys(),
+      ...communicationsBySeller.keys(),
+    ]);
     const nameById = new Map(allUsers.map((u) => [u.id, u.name]));
 
     return [...sellerIds]
@@ -380,7 +429,10 @@ export class AnalyticsService {
       }))
       .sort(
         (a, b) =>
-          b.meetingsCount + b.tasksCompletedCount + b.communicationsCount - (a.meetingsCount + a.tasksCompletedCount + a.communicationsCount),
+          b.meetingsCount +
+          b.tasksCompletedCount +
+          b.communicationsCount -
+          (a.meetingsCount + a.tasksCompletedCount + a.communicationsCount),
       );
   }
 
@@ -396,10 +448,25 @@ export class AnalyticsService {
     ]);
     const opportunityById = new Map(allOpportunities.map((o) => [o.id, o]));
 
-    const buckets = new Map<string, { origin: string; leadsCount: number; convertedCount: number; wonCount: number; wonValue: number }>();
+    const buckets = new Map<
+      string,
+      {
+        origin: string;
+        leadsCount: number;
+        convertedCount: number;
+        wonCount: number;
+        wonValue: number;
+      }
+    >();
     for (const lead of allLeads) {
       const origin = lead.origin.trim() || "Não informado";
-      const bucket = buckets.get(origin) ?? { origin, leadsCount: 0, convertedCount: 0, wonCount: 0, wonValue: 0 };
+      const bucket = buckets.get(origin) ?? {
+        origin,
+        leadsCount: 0,
+        convertedCount: 0,
+        wonCount: 0,
+        wonValue: 0,
+      };
       bucket.leadsCount += 1;
       if (lead.convertedOpportunityId) {
         bucket.convertedCount += 1;
@@ -413,7 +480,10 @@ export class AnalyticsService {
     }
 
     return [...buckets.values()]
-      .map((bucket) => ({ ...bucket, conversionRate: bucket.leadsCount > 0 ? bucket.convertedCount / bucket.leadsCount : 0 }))
+      .map((bucket) => ({
+        ...bucket,
+        conversionRate: bucket.leadsCount > 0 ? bucket.convertedCount / bucket.leadsCount : 0,
+      }))
       .sort((a, b) => b.leadsCount - a.leadsCount);
   }
 
@@ -441,16 +511,24 @@ export class AnalyticsService {
     }
 
     return targets.map((target) => {
-      const ownerIds = target.userId ? [target.userId] : (teamMembersByTeamId.get(target.teamId ?? "") ?? []);
+      const ownerIds = target.userId
+        ? [target.userId]
+        : (teamMembersByTeamId.get(target.teamId ?? "") ?? []);
       const periodStart = new Date(target.periodStart);
       const periodEnd = new Date(`${target.periodEnd}T23:59:59.999Z`);
 
-      const openInScope = allOpportunities.filter((o) => o.status === "aberta" && o.ownerUserId && ownerIds.includes(o.ownerUserId));
+      const openInScope = allOpportunities.filter(
+        (o) => o.status === "aberta" && o.ownerUserId && ownerIds.includes(o.ownerUserId),
+      );
       const openPipelineValue = openInScope.reduce((sum, o) => sum + Number(o.value), 0);
-      const weightedForecastValue = openInScope.reduce((sum, o) => sum + (Number(o.value) * (o.probability ?? 0)) / 100, 0);
+      const weightedForecastValue = openInScope.reduce(
+        (sum, o) => sum + (Number(o.value) * (o.probability ?? 0)) / 100,
+        0,
+      );
 
       const wonInPeriod = closedOpportunities.filter((o) => {
-        if (o.stageType !== "ganha" || !o.ownerUserId || !ownerIds.includes(o.ownerUserId)) return false;
+        if (o.stageType !== "ganha" || !o.ownerUserId || !ownerIds.includes(o.ownerUserId))
+          return false;
         const closedAt = new Date(o.closedAt);
         return closedAt >= periodStart && closedAt <= periodEnd;
       });

@@ -6,7 +6,14 @@
  * métrica nova de agregação (bucket mensal dentro do período informado, `report-definitions.
  * service.ts`) — as demais 5 só reorganizam dado que `AnalyticsService` já calcula.
  */
-export const METRICS = ["pipeline_value", "win_rate", "sales_cycle_days", "seller_activity", "lead_origin_performance", "win_rate_trend"] as const;
+export const METRICS = [
+  "pipeline_value",
+  "win_rate",
+  "sales_cycle_days",
+  "seller_activity",
+  "lead_origin_performance",
+  "win_rate_trend",
+] as const;
 export type ReportMetric = (typeof METRICS)[number];
 
 export const DIMENSIONS = ["estagio", "origem", "equipe", "vendedor", "geral", "mensal"] as const;
@@ -28,12 +35,42 @@ interface MetricCompat {
  * combinação sem sentido (ex. funil por vendedor, série mensal sem período).
  */
 export const METRIC_COMPAT: Record<ReportMetric, MetricCompat> = {
-  pipeline_value: { dimensions: ["estagio", "origem", "equipe", "vendedor"], defaultDimension: "estagio", chartTypes: ["funil", "pizza", "barra", "tabela"], requiresPeriod: false },
-  win_rate: { dimensions: ["vendedor", "origem", "geral"], defaultDimension: "geral", chartTypes: ["pizza", "barra", "tabela"], requiresPeriod: false },
-  sales_cycle_days: { dimensions: ["geral"], defaultDimension: "geral", chartTypes: ["barra", "tabela"], requiresPeriod: false },
-  seller_activity: { dimensions: ["vendedor"], defaultDimension: "vendedor", chartTypes: ["barra", "tabela"], requiresPeriod: false },
-  lead_origin_performance: { dimensions: ["origem"], defaultDimension: "origem", chartTypes: ["pizza", "barra", "tabela"], requiresPeriod: false },
-  win_rate_trend: { dimensions: ["mensal"], defaultDimension: "mensal", chartTypes: ["linha", "barra", "tabela"], requiresPeriod: true },
+  pipeline_value: {
+    dimensions: ["estagio", "origem", "equipe", "vendedor"],
+    defaultDimension: "estagio",
+    chartTypes: ["funil", "pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  win_rate: {
+    dimensions: ["vendedor", "origem", "geral"],
+    defaultDimension: "geral",
+    chartTypes: ["pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  sales_cycle_days: {
+    dimensions: ["geral"],
+    defaultDimension: "geral",
+    chartTypes: ["barra", "tabela"],
+    requiresPeriod: false,
+  },
+  seller_activity: {
+    dimensions: ["vendedor"],
+    defaultDimension: "vendedor",
+    chartTypes: ["barra", "tabela"],
+    requiresPeriod: false,
+  },
+  lead_origin_performance: {
+    dimensions: ["origem"],
+    defaultDimension: "origem",
+    chartTypes: ["pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  win_rate_trend: {
+    dimensions: ["mensal"],
+    defaultDimension: "mensal",
+    chartTypes: ["linha", "barra", "tabela"],
+    requiresPeriod: true,
+  },
 };
 
 export const METRIC_LABELS: Record<ReportMetric, string> = {

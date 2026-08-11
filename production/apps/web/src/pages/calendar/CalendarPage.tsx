@@ -32,8 +32,16 @@ import {
  * escolha do usuário no formulário — evita fingir uma personalização que não sobrevive a um
  * refresh real.
  */
-const SOURCE_COLOR: Record<CalendarEventSource, string> = { manual: "ciano", google: "azul", microsoft: "roxo" };
-const SOURCE_LABEL: Record<CalendarEventSource, string> = { manual: "Manual", google: "Google Calendar", microsoft: "Microsoft Calendar" };
+const SOURCE_COLOR: Record<CalendarEventSource, string> = {
+  manual: "ciano",
+  google: "azul",
+  microsoft: "roxo",
+};
+const SOURCE_LABEL: Record<CalendarEventSource, string> = {
+  manual: "Manual",
+  google: "Google Calendar",
+  microsoft: "Microsoft Calendar",
+};
 
 function toCalendarEvent(dto: CalendarEventDto): CalendarEvent {
   return {
@@ -67,7 +75,8 @@ export function CalendarPage() {
     setLoading(true);
     reload()
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, "Não foi possível carregar os eventos de calendário."));
+        if (!cancelled)
+          setError(errorMessage(err, "Não foi possível carregar os eventos de calendário."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +89,12 @@ export function CalendarPage() {
   async function handleCreate(event: Omit<CalendarEvent, "id">): Promise<void> {
     setError(null);
     try {
-      await createCalendarEvent({ title: event.title, description: event.description, startsAt: event.startTime.toISOString(), endsAt: event.endTime.toISOString() });
+      await createCalendarEvent({
+        title: event.title,
+        description: event.description,
+        startsAt: event.startTime.toISOString(),
+        endsAt: event.endTime.toISOString(),
+      });
     } catch (err) {
       setError(errorMessage(err, "Não foi possível criar o evento."));
     } finally {
@@ -127,7 +141,13 @@ export function CalendarPage() {
       {loading ? (
         <SkeletonStack widths={["100%", "100%", "100%"]} />
       ) : (
-        <EventManager key={reloadKey} events={events} onEventCreate={handleCreate} onEventUpdate={handleUpdate} onEventDelete={handleDelete} />
+        <EventManager
+          key={reloadKey}
+          events={events}
+          onEventCreate={handleCreate}
+          onEventUpdate={handleUpdate}
+          onEventDelete={handleDelete}
+        />
       )}
     </div>
   );

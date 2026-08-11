@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -18,7 +28,10 @@ export class ActivitiesController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista atividades reais (timeline), opcionalmente filtradas por empresa/oportunidade/pessoa" })
+  @ApiOperation({
+    summary:
+      "Lista atividades reais (timeline), opcionalmente filtradas por empresa/oportunidade/pessoa",
+  })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -32,8 +45,14 @@ export class ActivitiesController {
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Atividade real por id (404 se fora do escopo de visibilidade do perfil)" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "Atividade real por id (404 se fora do escopo de visibilidade do perfil)",
+  })
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.activities.findById(tenantContext, viewerEmail, id);
   }
 
@@ -41,7 +60,11 @@ export class ActivitiesController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Registra uma atividade real (ligação/e-mail/reunião/nota)" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateActivityDto) {
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateActivityDto,
+  ) {
     return this.activities.create(tenantContext, viewerEmail, dto);
   }
 
@@ -49,7 +72,12 @@ export class ActivitiesController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Edita uma atividade real" })
-  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateActivityDto) {
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateActivityDto,
+  ) {
     return this.activities.update(tenantContext, viewerEmail, id, dto);
   }
 }

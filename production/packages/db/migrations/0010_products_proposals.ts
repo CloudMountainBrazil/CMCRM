@@ -33,7 +33,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("products")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("code", "text", (c) => c.notNull())
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("description", "text")
@@ -47,8 +49,17 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("products_org_status_idx").on("products").columns(["organization_id", "status"]).execute();
-  await db.schema.createIndex("products_org_code_unique_idx").on("products").columns(["organization_id", "code"]).unique().execute();
+  await db.schema
+    .createIndex("products_org_status_idx")
+    .on("products")
+    .columns(["organization_id", "status"])
+    .execute();
+  await db.schema
+    .createIndex("products_org_code_unique_idx")
+    .on("products")
+    .columns(["organization_id", "code"])
+    .unique()
+    .execute();
   await sql`
     create trigger products_set_updated_at
     before update on products
@@ -56,18 +67,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
   await sql`alter table products enable row level security`.execute(db);
   await sql`alter table products force row level security`.execute(db);
-  await sql`create policy products_select on products for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy products_insert on products for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy products_update on products for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy products_delete on products for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy products_select on products for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy products_insert on products for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy products_update on products for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy products_delete on products for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on products to cmcrm_app`.execute(db);
 
   // --- proposals -----------------------------------------------------------------------------
   await db.schema
     .createTable("proposals")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("opportunity_id", "uuid", (c) => c.notNull().references("opportunities.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("opportunity_id", "uuid", (c) =>
+      c.notNull().references("opportunities.id").onDelete("cascade"),
+    )
     .addColumn("version", "integer", (c) => c.notNull().defaultTo(1))
     // 'rascunho' | 'enviada' | 'aceita' | 'recusada'
     .addColumn("status", "text", (c) => c.notNull().defaultTo("rascunho"))
@@ -81,7 +104,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("proposals_org_opportunity_idx").on("proposals").columns(["organization_id", "opportunity_id"]).execute();
+  await db.schema
+    .createIndex("proposals_org_opportunity_idx")
+    .on("proposals")
+    .columns(["organization_id", "opportunity_id"])
+    .execute();
   await sql`
     create trigger proposals_set_updated_at
     before update on proposals
@@ -89,18 +116,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
   await sql`alter table proposals enable row level security`.execute(db);
   await sql`alter table proposals force row level security`.execute(db);
-  await sql`create policy proposals_select on proposals for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposals_insert on proposals for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposals_update on proposals for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposals_delete on proposals for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy proposals_select on proposals for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposals_insert on proposals for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposals_update on proposals for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposals_delete on proposals for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on proposals to cmcrm_app`.execute(db);
 
   // --- proposal_items --------------------------------------------------------------------
   await db.schema
     .createTable("proposal_items")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("proposal_id", "uuid", (c) => c.notNull().references("proposals.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("proposal_id", "uuid", (c) =>
+      c.notNull().references("proposals.id").onDelete("cascade"),
+    )
     .addColumn("product_id", "uuid", (c) => c.references("products.id").onDelete("set null"))
     // cópia do nome/descrição do produto no momento em que o item foi adicionado — sobrevive à edição/exclusão do produto no catálogo.
     .addColumn("description", "text", (c) => c.notNull())
@@ -110,13 +149,25 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("line_total", sql`numeric(14,2)`, (c) => c.notNull().defaultTo(0))
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("proposal_items_org_proposal_idx").on("proposal_items").columns(["organization_id", "proposal_id"]).execute();
+  await db.schema
+    .createIndex("proposal_items_org_proposal_idx")
+    .on("proposal_items")
+    .columns(["organization_id", "proposal_id"])
+    .execute();
   await sql`alter table proposal_items enable row level security`.execute(db);
   await sql`alter table proposal_items force row level security`.execute(db);
-  await sql`create policy proposal_items_select on proposal_items for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposal_items_insert on proposal_items for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposal_items_update on proposal_items for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy proposal_items_delete on proposal_items for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy proposal_items_select on proposal_items for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposal_items_insert on proposal_items for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposal_items_update on proposal_items for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy proposal_items_delete on proposal_items for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on proposal_items to cmcrm_app`.execute(db);
 }
 

@@ -19,7 +19,13 @@ interface WhatsappWebhookPayload {
       value?: {
         metadata?: { phone_number_id?: string };
         contacts?: Array<{ profile?: { name?: string }; wa_id?: string }>;
-        messages?: Array<{ from?: string; id?: string; timestamp?: string; type?: string; text?: { body?: string } }>;
+        messages?: Array<{
+          from?: string;
+          id?: string;
+          timestamp?: string;
+          type?: string;
+          text?: { body?: string };
+        }>;
       };
     }>;
   }>;
@@ -43,7 +49,8 @@ export function extractInboundMessages(payload: unknown): WhatsappInboundMessage
       if (!value?.messages || !value.metadata?.phone_number_id) continue;
       const phoneNumberId = value.metadata.phone_number_id;
       for (const message of value.messages) {
-        if (message.type !== "text" || !message.id || !message.from || !message.text?.body) continue;
+        if (message.type !== "text" || !message.id || !message.from || !message.text?.body)
+          continue;
         const contact = value.contacts?.find((c) => c.wa_id === message.from);
         result.push({
           phoneNumberId,

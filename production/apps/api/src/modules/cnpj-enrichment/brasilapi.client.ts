@@ -51,15 +51,24 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
   const timeout = setTimeout(() => controller.abort(), BRASILAPI_TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`, { signal: controller.signal, headers: { "User-Agent": USER_AGENT } });
+    response = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${cnpjDigits}`, {
+      signal: controller.signal,
+      headers: { "User-Agent": USER_AGENT },
+    });
   } catch (err) {
-    throw new CnpjLookupUpstreamError(`falha ao consultar BrasilAPI: ${err instanceof Error ? err.message : String(err)}`);
+    throw new CnpjLookupUpstreamError(
+      `falha ao consultar BrasilAPI: ${err instanceof Error ? err.message : String(err)}`,
+    );
   } finally {
     clearTimeout(timeout);
   }
 
-  if (response.status === 404) throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
-  if (!response.ok) throw new CnpjLookupUpstreamError(`BrasilAPI respondeu ${response.status}: ${await response.text()}`);
+  if (response.status === 404)
+    throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
+  if (!response.ok)
+    throw new CnpjLookupUpstreamError(
+      `BrasilAPI respondeu ${response.status}: ${await response.text()}`,
+    );
 
   const body = (await response.json()) as BrasilApiResponse;
 
@@ -67,9 +76,13 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
     cnpj: cnpjDigits,
     legalName: body.razao_social,
     tradeName: body.nome_fantasia,
-    cnaeCode: body.cnae_fiscal !== null && body.cnae_fiscal !== undefined ? String(body.cnae_fiscal) : null,
+    cnaeCode:
+      body.cnae_fiscal !== null && body.cnae_fiscal !== undefined ? String(body.cnae_fiscal) : null,
     cnaeDescription: body.cnae_fiscal_descricao,
-    cnaeSecondary: (body.cnaes_secundarios ?? []).map((item) => ({ code: String(item.codigo), description: item.descricao })),
+    cnaeSecondary: (body.cnaes_secundarios ?? []).map((item) => ({
+      code: String(item.codigo),
+      description: item.descricao,
+    })),
     registrationStatus: body.descricao_situacao_cadastral,
     legalNature: body.natureza_juridica,
     companySize: body.porte,

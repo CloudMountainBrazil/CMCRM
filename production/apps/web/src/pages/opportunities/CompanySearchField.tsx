@@ -70,7 +70,9 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
           {loading ? (
             <p className="px-2.5 py-2 font-sans text-xs text-text-muted">Buscando…</p>
           ) : results.length === 0 ? (
-            <p className="px-2.5 py-2 font-sans text-xs text-text-muted">Nenhuma empresa encontrada.</p>
+            <p className="px-2.5 py-2 font-sans text-xs text-text-muted">
+              Nenhuma empresa encontrada.
+            </p>
           ) : (
             results.map((company) => (
               <button

@@ -30,7 +30,11 @@ export function AdminPrivacyPage() {
     let cancelled = false;
     listMemoryEntries()
       .then((data) => !cancelled && setEntries(data))
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Não foi possível carregar a memória."))
+      .catch(
+        (err) =>
+          !cancelled &&
+          setError(err instanceof ApiError ? err.message : "Não foi possível carregar a memória."),
+      )
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -47,26 +51,49 @@ export function AdminPrivacyPage() {
   }
 
   return (
-    <AdminLayout active="privacidade" title="Privacidade" description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7).">
+    <AdminLayout
+      active="privacidade"
+      title="Privacidade"
+      description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7)."
+    >
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Regras estruturais reais (doc 01 §13.7)</h4>
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Regras estruturais reais (doc 01 §13.7)
+        </h4>
         <ul className="list-disc pl-4 font-sans text-xs text-text-soft">
-          <li>Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver "Agentes e skills") — nenhum SQL irrestrito.</li>
-          <li>O escopo de dado é sempre herdado da entidade associada (lead/oportunidade/empresa), validado pelo serviço dono do módulo — nunca um agente lê tabela de outro tenant.</li>
-          <li>Nenhum agente herda automaticamente permissão de Administrador — ações que exigem aprovação passam pela fila real (`/app/approvals`, categoria "IA").</li>
-          <li>Toda execução gera um registro real de auditoria (ver "Auditoria de IA" e "Execuções").</li>
+          <li>
+            Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver
+            "Agentes e skills") — nenhum SQL irrestrito.
+          </li>
+          <li>
+            O escopo de dado é sempre herdado da entidade associada (lead/oportunidade/empresa),
+            validado pelo serviço dono do módulo — nunca um agente lê tabela de outro tenant.
+          </li>
+          <li>
+            Nenhum agente herda automaticamente permissão de Administrador — ações que exigem
+            aprovação passam pela fila real (`/app/approvals`, categoria "IA").
+          </li>
+          <li>
+            Toda execução gera um registro real de auditoria (ver "Auditoria de IA" e "Execuções").
+          </li>
         </ul>
       </div>
 
       {loading ? (
         <SkeletonStack />
       ) : entries.length === 0 ? (
-        <EmptyState title="Nenhuma memória registrada ainda" description="Memórias reais aparecem aqui conforme os agentes aprendem sobre leads/oportunidades/empresas." />
+        <EmptyState
+          title="Nenhuma memória registrada ainda"
+          description="Memórias reais aparecem aqui conforme os agentes aprendem sobre leads/oportunidades/empresas."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
           {entries.map((entry) => (
-            <div key={entry.id} className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3">
+            <div
+              key={entry.id}
+              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3"
+            >
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="inactive">{SCOPE_LABEL[entry.scopeType] ?? entry.scopeType}</Badge>
                 <span className="font-sans text-[11px] text-text-muted">v{entry.version}</span>
@@ -74,11 +101,17 @@ export function AdminPrivacyPage() {
               <p className="font-sans text-xs text-text">{entry.content}</p>
               <p className="font-sans text-[11px] text-text-muted">
                 Fonte: {entry.source}
-                {entry.confidence ? ` · Confiança: ${(Number(entry.confidence) * 100).toFixed(0)}%` : ""}
+                {entry.confidence
+                  ? ` · Confiança: ${(Number(entry.confidence) * 100).toFixed(0)}%`
+                  : ""}
               </p>
               {!entry.archivedAt ? (
                 <div>
-                  <Button variant="secondary" className="h-7 px-2.5 text-[11px]" onClick={() => void handleArchive(entry.id)}>
+                  <Button
+                    variant="secondary"
+                    className="h-7 px-2.5 text-[11px]"
+                    onClick={() => void handleArchive(entry.id)}
+                  >
                     Arquivar
                   </Button>
                 </div>

@@ -29,7 +29,10 @@ export class AuditService {
 
   async list(tenantContext: TenantContext, filter: ListAuditLogFilter) {
     const page = filter.page && filter.page > 0 ? Math.floor(filter.page) : 1;
-    const pageSize = filter.pageSize && filter.pageSize > 0 ? Math.min(Math.floor(filter.pageSize), MAX_PAGE_SIZE) : DEFAULT_PAGE_SIZE;
+    const pageSize =
+      filter.pageSize && filter.pageSize > 0
+        ? Math.min(Math.floor(filter.pageSize), MAX_PAGE_SIZE)
+        : DEFAULT_PAGE_SIZE;
     const offset = (page - 1) * pageSize;
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -46,7 +49,9 @@ export class AuditService {
           "audit_log.changes",
           "audit_log.created_at as createdAt",
         ]);
-      let countBuilder = trx.selectFrom("audit_log").select((eb) => eb.fn.countAll<string>().as("count"));
+      let countBuilder = trx
+        .selectFrom("audit_log")
+        .select((eb) => eb.fn.countAll<string>().as("count"));
 
       if (filter.entityTable) {
         itemsBuilder = itemsBuilder.where("audit_log.entity_table", "=", filter.entityTable);
@@ -68,7 +73,11 @@ export class AuditService {
       }
 
       const [items, countRow] = await Promise.all([
-        itemsBuilder.orderBy("audit_log.created_at", "desc").limit(pageSize).offset(offset).execute(),
+        itemsBuilder
+          .orderBy("audit_log.created_at", "desc")
+          .limit(pageSize)
+          .offset(offset)
+          .execute(),
         countBuilder.executeTakeFirstOrThrow(),
       ]);
 

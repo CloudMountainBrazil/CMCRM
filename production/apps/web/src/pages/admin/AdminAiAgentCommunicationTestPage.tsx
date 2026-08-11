@@ -43,7 +43,11 @@ export function AdminAiAgentCommunicationTestPage() {
     setError(null);
     setRun(null);
     try {
-      const { runId } = await runAgent("comunicacao", { targetType, targetId: targetId.trim(), mode: "dry_run" });
+      const { runId } = await runAgent("comunicacao", {
+        targetType,
+        targetId: targetId.trim(),
+        mode: "dry_run",
+      });
       const first = await getAiRun(runId);
       setRun(first);
       if (first.status === "em_execucao") {
@@ -65,29 +69,59 @@ export function AdminAiAgentCommunicationTestPage() {
   }
 
   return (
-    <AdminLayout active="ia-skills" title="Testar: Comunicação" description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run).">
+    <AdminLayout
+      active="ia-skills"
+      title="Testar: Comunicação"
+      description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run)."
+    >
       <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
         <div className="flex gap-2">
-          <select id="comm-test-target-type" value={targetType} onChange={(e) => setTargetType(e.target.value as AgentTargetType)} className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text">
+          <select
+            id="comm-test-target-type"
+            value={targetType}
+            onChange={(e) => setTargetType(e.target.value as AgentTargetType)}
+            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+          >
             <option value="lead">Lead</option>
             <option value="company">Empresa</option>
           </select>
-          <input id="comm-test-target-id" placeholder="id real" value={targetId} onChange={(e) => setTargetId(e.target.value)} className="h-9 flex-1 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
+          <input
+            id="comm-test-target-id"
+            placeholder="id real"
+            value={targetId}
+            onChange={(e) => setTargetId(e.target.value)}
+            className="h-9 flex-1 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+          />
         </div>
-        <Button id="comm-test-trigger" variant="primary" className="self-start" disabled={triggering} onClick={() => void handleTrigger()}>
+        <Button
+          id="comm-test-trigger"
+          variant="primary"
+          className="self-start"
+          disabled={triggering}
+          onClick={() => void handleTrigger()}
+        >
           {triggering ? "Testando…" : "Testar agente"}
         </Button>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
       </div>
 
       {run ? (
-        <div id="comm-test-result" className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3">
+        <div
+          id="comm-test-result"
+          className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
+        >
           <div className="flex items-center justify-between">
             <span className="font-sans text-[13px] font-semibold text-text">Resultado real</span>
-            <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>{STATUS_BADGE[run.status]?.label ?? run.status}</Badge>
+            <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>
+              {STATUS_BADGE[run.status]?.label ?? run.status}
+            </Badge>
           </div>
-          {run.output?.summary ? <p className="font-sans text-xs text-text">{String(run.output.summary)}</p> : null}
-          {run.errorMessage ? <p className="font-sans text-[11px] text-danger">{run.errorMessage}</p> : null}
+          {run.output?.summary ? (
+            <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
+          ) : null}
+          {run.errorMessage ? (
+            <p className="font-sans text-[11px] text-danger">{run.errorMessage}</p>
+          ) : null}
         </div>
       ) : null}
     </AdminLayout>

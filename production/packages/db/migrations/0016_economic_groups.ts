@@ -34,9 +34,13 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("economic_groups")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("name", "text", (c) => c.notNull())
-    .addColumn("controlling_company_id", "uuid", (c) => c.references("companies.id").onDelete("set null"))
+    .addColumn("controlling_company_id", "uuid", (c) =>
+      c.references("companies.id").onDelete("set null"),
+    )
     .addColumn("sector", "text", (c) => c.notNull().defaultTo(""))
     .addColumn("regions", sql`text[]`, (c) => c.notNull().defaultTo(sql`'{}'::text[]`))
     .addColumn("estimated_revenue", "numeric")
@@ -54,10 +58,22 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("economic_groups_org_created_idx").on("economic_groups").columns(["organization_id", "created_at"]).execute();
-  await db.schema.createIndex("economic_groups_org_name_idx").on("economic_groups").columns(["organization_id", "name"]).execute();
-  await sql`create index economic_groups_search_vector_idx on economic_groups using gin (search_vector)`.execute(db);
-  await sql`create index economic_groups_name_trgm_idx on economic_groups using gin (f_unaccent(name) gin_trgm_ops)`.execute(db);
+  await db.schema
+    .createIndex("economic_groups_org_created_idx")
+    .on("economic_groups")
+    .columns(["organization_id", "created_at"])
+    .execute();
+  await db.schema
+    .createIndex("economic_groups_org_name_idx")
+    .on("economic_groups")
+    .columns(["organization_id", "name"])
+    .execute();
+  await sql`create index economic_groups_search_vector_idx on economic_groups using gin (search_vector)`.execute(
+    db,
+  );
+  await sql`create index economic_groups_name_trgm_idx on economic_groups using gin (f_unaccent(name) gin_trgm_ops)`.execute(
+    db,
+  );
 
   await sql`
     create or replace function economic_groups_search_vector_update() returns trigger as $$
@@ -82,14 +98,20 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table economic_groups enable row level security`.execute(db);
   await sql`alter table economic_groups force row level security`.execute(db);
-  await sql`create policy economic_groups_select on economic_groups for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy economic_groups_insert on economic_groups for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy economic_groups_select on economic_groups for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy economic_groups_insert on economic_groups for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy economic_groups_update on economic_groups for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy economic_groups_delete on economic_groups for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy economic_groups_delete on economic_groups for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on economic_groups to cmcrm_app`.execute(db);
 
   await sql`
@@ -101,22 +123,43 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("economic_group_key_people")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("economic_group_id", "uuid", (c) => c.notNull().references("economic_groups.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("economic_group_id", "uuid", (c) =>
+      c.notNull().references("economic_groups.id").onDelete("cascade"),
+    )
     .addColumn("person_id", "uuid", (c) => c.notNull().references("people.id").onDelete("cascade"))
     .addColumn("note", "text")
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
-    .addUniqueConstraint("economic_group_key_people_group_person_uq", ["economic_group_id", "person_id"])
+    .addUniqueConstraint("economic_group_key_people_group_person_uq", [
+      "economic_group_id",
+      "person_id",
+    ])
     .execute();
 
-  await db.schema.createIndex("economic_group_key_people_org_idx").on("economic_group_key_people").columns(["organization_id"]).execute();
-  await db.schema.createIndex("economic_group_key_people_group_idx").on("economic_group_key_people").columns(["economic_group_id"]).execute();
+  await db.schema
+    .createIndex("economic_group_key_people_org_idx")
+    .on("economic_group_key_people")
+    .columns(["organization_id"])
+    .execute();
+  await db.schema
+    .createIndex("economic_group_key_people_group_idx")
+    .on("economic_group_key_people")
+    .columns(["economic_group_id"])
+    .execute();
 
   await sql`alter table economic_group_key_people enable row level security`.execute(db);
   await sql`alter table economic_group_key_people force row level security`.execute(db);
-  await sql`create policy economic_group_key_people_select on economic_group_key_people for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy economic_group_key_people_insert on economic_group_key_people for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy economic_group_key_people_delete on economic_group_key_people for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy economic_group_key_people_select on economic_group_key_people for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy economic_group_key_people_insert on economic_group_key_people for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy economic_group_key_people_delete on economic_group_key_people for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, delete on economic_group_key_people to cmcrm_app`.execute(db);
 
   await sql`
@@ -127,9 +170,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   // --- companies.economic_group_id (relação empresa -> grupo, escrita só via CompaniesService) --
   await db.schema
     .alterTable("companies")
-    .addColumn("economic_group_id", "uuid", (c) => c.references("economic_groups.id").onDelete("set null"))
+    .addColumn("economic_group_id", "uuid", (c) =>
+      c.references("economic_groups.id").onDelete("set null"),
+    )
     .execute();
-  await db.schema.createIndex("companies_org_economic_group_idx").on("companies").columns(["organization_id", "economic_group_id"]).execute();
+  await db.schema
+    .createIndex("companies_org_economic_group_idx")
+    .on("companies")
+    .columns(["organization_id", "economic_group_id"])
+    .execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

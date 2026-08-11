@@ -57,21 +57,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("ai_enabled", "boolean", (c) => c.notNull().defaultTo(true))
     .addColumn("ai_monthly_budget_usd", sql`numeric(10,2)`, (c) => c.notNull().defaultTo(20))
     .addColumn("ai_current_month_usage_usd", sql`numeric(10,2)`, (c) => c.notNull().defaultTo(0))
-    .addColumn("ai_current_month_key", "text", (c) => c.notNull().defaultTo(sql`to_char(now(), 'YYYY-MM')`))
+    .addColumn("ai_current_month_key", "text", (c) =>
+      c.notNull().defaultTo(sql`to_char(now(), 'YYYY-MM')`),
+    )
     .addColumn("ai_byo_provider", "text")
     .addColumn("ai_byo_api_key_ciphertext", "text")
     .addColumn("ai_byo_configured_at", "timestamptz")
     .execute();
 
   // --- leads: flag neutra ------------------------------------------------------------------
-  await db.schema.alterTable("leads").addColumn("ai_suggestion_pending", "boolean", (c) => c.notNull().defaultTo(false)).execute();
+  await db.schema
+    .alterTable("leads")
+    .addColumn("ai_suggestion_pending", "boolean", (c) => c.notNull().defaultTo(false))
+    .execute();
 
   // --- approvals/approval_items: suporte real à categoria 'ia' -----------------------------
   await db.schema
     .alterTable("approvals")
     .addColumn("related_lead_id", "uuid", (c) => c.references("leads.id").onDelete("cascade"))
     .execute();
-  await db.schema.createIndex("approvals_org_lead_idx").on("approvals").columns(["organization_id", "related_lead_id"]).execute();
+  await db.schema
+    .createIndex("approvals_org_lead_idx")
+    .on("approvals")
+    .columns(["organization_id", "related_lead_id"])
+    .execute();
   // Achado da autorrevisão de segurança desta fase: sem este índice, cliques concorrentes em
   // "Analisar com IA" no mesmo lead criariam N aprovações 'ia' pendentes duplicadas (nenhuma
   // trava de aplicação — mesma disciplina real de `approvals_org_proposal_pending_unique_idx`,
@@ -81,8 +90,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("approvals")
     .columns(["organization_id", "related_lead_id"])
     .unique()
-    .where("status", "=", "pendente")
-    .where("category", "=", "ia")
+    .where(sql.ref("status"), "=", "pendente")
+    .where(sql.ref("category"), "=", "ia")
     .execute();
 
   await db.schema.alterTable("approval_items").addColumn("payload", "jsonb").execute();
@@ -91,7 +100,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("ai_agent_settings")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // catálogo estático (doc 01 §10.2): 'assistente-comercial' | 'comunicacao' | 'reunioes' |
     // 'inteligencia-oportunidade' | 'atendimento-inicial-whatsapp' | 'qualidade-crm' | 'gestor-comercial'.
     .addColumn("agent_key", "text", (c) => c.notNull())
@@ -110,17 +121,27 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
   await sql`alter table ai_agent_settings enable row level security`.execute(db);
   await sql`alter table ai_agent_settings force row level security`.execute(db);
-  await sql`create policy ai_agent_settings_select on ai_agent_settings for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_agent_settings_insert on ai_agent_settings for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_agent_settings_update on ai_agent_settings for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_agent_settings_delete on ai_agent_settings for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy ai_agent_settings_select on ai_agent_settings for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_agent_settings_insert on ai_agent_settings for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_agent_settings_update on ai_agent_settings for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_agent_settings_delete on ai_agent_settings for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on ai_agent_settings to cmcrm_app`.execute(db);
 
   // --- ai_runs -------------------------------------------------------------------------------
   await db.schema
     .createTable("ai_runs")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("agent_key", "text", (c) => c.notNull())
     // 'manual' | 'teste-admin' (disparo real pela tela de administração, dry-run)
     .addColumn("trigger_type", "text", (c) => c.notNull().defaultTo("manual"))
@@ -136,29 +157,53 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("tokens_input", "integer")
     .addColumn("tokens_output", "integer")
     .addColumn("cost_usd", sql`numeric(10,6)`)
-    .addColumn("related_approval_id", "uuid", (c) => c.references("approvals.id").onDelete("set null"))
+    .addColumn("related_approval_id", "uuid", (c) =>
+      c.references("approvals.id").onDelete("set null"),
+    )
     .addColumn("error_message", "text")
     .addColumn("created_by_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
     .addColumn("started_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn("finished_at", "timestamptz")
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("ai_runs_org_created_idx").on("ai_runs").columns(["organization_id", "created_at"]).execute();
-  await db.schema.createIndex("ai_runs_org_agent_idx").on("ai_runs").columns(["organization_id", "agent_key"]).execute();
-  await db.schema.createIndex("ai_runs_org_target_idx").on("ai_runs").columns(["organization_id", "target_type", "target_id"]).execute();
+  await db.schema
+    .createIndex("ai_runs_org_created_idx")
+    .on("ai_runs")
+    .columns(["organization_id", "created_at"])
+    .execute();
+  await db.schema
+    .createIndex("ai_runs_org_agent_idx")
+    .on("ai_runs")
+    .columns(["organization_id", "agent_key"])
+    .execute();
+  await db.schema
+    .createIndex("ai_runs_org_target_idx")
+    .on("ai_runs")
+    .columns(["organization_id", "target_type", "target_id"])
+    .execute();
   await sql`alter table ai_runs enable row level security`.execute(db);
   await sql`alter table ai_runs force row level security`.execute(db);
-  await sql`create policy ai_runs_select on ai_runs for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_runs_insert on ai_runs for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_runs_update on ai_runs for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_runs_delete on ai_runs for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy ai_runs_select on ai_runs for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_runs_insert on ai_runs for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_runs_update on ai_runs for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_runs_delete on ai_runs for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on ai_runs to cmcrm_app`.execute(db);
 
   // --- ai_knowledge_entries -------------------------------------------------------------------
   await db.schema
     .createTable("ai_knowledge_entries")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("title", "text", (c) => c.notNull())
     .addColumn("content", "text", (c) => c.notNull())
     .addColumn("tags", sql`text[]`, (c) => c.notNull().defaultTo(sql`'{}'::text[]`))
@@ -168,8 +213,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("ai_knowledge_entries_org_idx").on("ai_knowledge_entries").columns(["organization_id", "created_at"]).execute();
-  await sql`create index ai_knowledge_entries_title_trgm_idx on ai_knowledge_entries using gin (f_unaccent(title) gin_trgm_ops)`.execute(db);
+  await db.schema
+    .createIndex("ai_knowledge_entries_org_idx")
+    .on("ai_knowledge_entries")
+    .columns(["organization_id", "created_at"])
+    .execute();
+  await sql`create index ai_knowledge_entries_title_trgm_idx on ai_knowledge_entries using gin (f_unaccent(title) gin_trgm_ops)`.execute(
+    db,
+  );
   await sql`
     create trigger ai_knowledge_entries_set_updated_at
     before update on ai_knowledge_entries
@@ -177,17 +228,27 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
   await sql`alter table ai_knowledge_entries enable row level security`.execute(db);
   await sql`alter table ai_knowledge_entries force row level security`.execute(db);
-  await sql`create policy ai_knowledge_entries_select on ai_knowledge_entries for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_knowledge_entries_insert on ai_knowledge_entries for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_knowledge_entries_update on ai_knowledge_entries for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_knowledge_entries_delete on ai_knowledge_entries for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy ai_knowledge_entries_select on ai_knowledge_entries for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_knowledge_entries_insert on ai_knowledge_entries for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_knowledge_entries_update on ai_knowledge_entries for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_knowledge_entries_delete on ai_knowledge_entries for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on ai_knowledge_entries to cmcrm_app`.execute(db);
 
   // --- ai_memory_entries ------------------------------------------------------------------------
   await db.schema
     .createTable("ai_memory_entries")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // 'corporativa' | 'empresa' | 'oportunidade' | 'lead' | 'pessoal' (doc 01 §8.7 + extensão desta fase, ver nota acima).
     .addColumn("scope_type", "text", (c) => c.notNull())
     .addColumn("scope_id", "uuid") // null só para 'corporativa'
@@ -202,13 +263,25 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_by_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("ai_memory_entries_org_scope_idx").on("ai_memory_entries").columns(["organization_id", "scope_type", "scope_id"]).execute();
+  await db.schema
+    .createIndex("ai_memory_entries_org_scope_idx")
+    .on("ai_memory_entries")
+    .columns(["organization_id", "scope_type", "scope_id"])
+    .execute();
   await sql`alter table ai_memory_entries enable row level security`.execute(db);
   await sql`alter table ai_memory_entries force row level security`.execute(db);
-  await sql`create policy ai_memory_entries_select on ai_memory_entries for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_memory_entries_insert on ai_memory_entries for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_memory_entries_update on ai_memory_entries for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy ai_memory_entries_delete on ai_memory_entries for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy ai_memory_entries_select on ai_memory_entries for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_memory_entries_insert on ai_memory_entries for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_memory_entries_update on ai_memory_entries for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy ai_memory_entries_delete on ai_memory_entries for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on ai_memory_entries to cmcrm_app`.execute(db);
 }
 

@@ -92,17 +92,31 @@ export function CreateEconomicGroupDialog({ onCreated }: CreateEconomicGroupDial
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="group-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="group-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="group-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Setor" htmlFor="group-sector">
           <Input id="group-sector" {...register("sector")} />
         </Field>
         <Field label="Classificação (opcional)" htmlFor="group-classification">
-          <Input id="group-classification" placeholder="Ex.: Estratégico" {...register("classification")} />
+          <Input
+            id="group-classification"
+            placeholder="Ex.: Estratégico"
+            {...register("classification")}
+          />
         </Field>
         <Field label="Potencial" htmlFor="group-potential">
-          <Select id="group-potential" value={watch("potential")} onValueChange={(value) => setValue("potential", value)} options={POTENTIAL_OPTIONS} />
+          <Select
+            id="group-potential"
+            value={watch("potential")}
+            onValueChange={(value) => setValue("potential", value)}
+            options={POTENTIAL_OPTIONS}
+          />
         </Field>
         <Field label="Resumo (opcional)" htmlFor="group-summary">
           <textarea

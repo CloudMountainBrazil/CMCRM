@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, SkeletonStack } from "design-system";
-import { getOrgAiSettings, listAgents, updateAgentSettings, updateOrgAiSettings, type AgentDto, type AutonomyLevel, type OrgAiSettingsDto } from "../../api/ai.js";
+import {
+  getOrgAiSettings,
+  listAgents,
+  updateAgentSettings,
+  updateOrgAiSettings,
+  type AgentDto,
+  type AutonomyLevel,
+  type OrgAiSettingsDto,
+} from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
@@ -38,7 +46,13 @@ export function AdminAiAutonomyPage() {
           setAgents(agentList);
         }
       })
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA."))
+      .catch(
+        (err) =>
+          !cancelled &&
+          setError(
+            err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA.",
+          ),
+      )
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -88,14 +102,28 @@ export function AdminAiAutonomyPage() {
   }
 
   return (
-    <AdminLayout active="ia-autonomia" title="Autonomia" description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação.">
+    <AdminLayout
+      active="ia-autonomia"
+      title="Autonomia"
+      description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação."
+    >
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="font-sans text-[13px] font-semibold text-text">IA habilitada para esta organização (N0)</h4>
-            <p className="font-sans text-[11px] text-text-muted">Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional normalmente (doc 00 §5 regra 9).</p>
+            <h4 className="font-sans text-[13px] font-semibold text-text">
+              IA habilitada para esta organização (N0)
+            </h4>
+            <p className="font-sans text-[11px] text-text-muted">
+              Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional
+              normalmente (doc 00 §5 regra 9).
+            </p>
           </div>
-          <Button id="ai-enabled-toggle" variant={org.aiEnabled ? "primary" : "secondary"} className="h-8 px-3 text-xs" onClick={() => void handleToggleAiEnabled()}>
+          <Button
+            id="ai-enabled-toggle"
+            variant={org.aiEnabled ? "primary" : "secondary"}
+            className="h-8 px-3 text-xs"
+            onClick={() => void handleToggleAiEnabled()}
+          >
             {org.aiEnabled ? "Habilitada" : "Desabilitada"}
           </Button>
         </div>
@@ -105,13 +133,18 @@ export function AdminAiAutonomyPage() {
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (
-          <div key={agent.key} className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3">
+          <div
+            key={agent.key}
+            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3"
+          >
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="font-sans text-[13px] font-semibold text-text">{agent.name}</div>
                 <p className="font-sans text-[11px] text-text-muted">{agent.baselineActionLabel}</p>
               </div>
-              <Badge variant={agent.enabled ? "success" : "inactive"}>{agent.enabled ? "Habilitado" : "Desabilitado"}</Badge>
+              <Badge variant={agent.enabled ? "success" : "inactive"}>
+                {agent.enabled ? "Habilitado" : "Desabilitado"}
+              </Badge>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select
@@ -127,7 +160,12 @@ export function AdminAiAutonomyPage() {
                   </option>
                 ))}
               </select>
-              <Button variant="secondary" className="h-8 px-2.5 text-[11px]" disabled={savingKey === agent.key} onClick={() => void handleAgentToggle(agent)}>
+              <Button
+                variant="secondary"
+                className="h-8 px-2.5 text-[11px]"
+                disabled={savingKey === agent.key}
+                onClick={() => void handleAgentToggle(agent)}
+              >
                 {agent.enabled ? "Desabilitar" : "Habilitar"}
               </Button>
             </div>

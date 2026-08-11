@@ -1,5 +1,8 @@
 import type { ColumnType, Generated } from "kysely";
 
+/** Coluna numeric/decimal do Postgres: Kysely devolve string na leitura, aceita string ou number na escrita. */
+type ColumnNumeric = string | number;
+
 /** Item real de `cnaes_secundarios` (BrasilAPI) — mesmo shape em `organizations.cnae_secondary`/`companies.cnae_secondary` (migration 0022, doc 12 Fase 15). */
 export interface CnaeSecondaryEntry {
   code: string;
@@ -30,11 +33,11 @@ export interface OrganizationsTable {
   whatsapp_phone_number_id: string | null;
   whatsapp_business_account_id: string | null;
   /** Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento — acima disto, `ProposalsService.submitForSending` bloqueia o envio direto e exige aprovação real (módulo `approvals`). Editável só por `OrgAdminGuard` (`PATCH /organizations/me/approval-settings`). */
-  discount_approval_threshold_percent: ColumnType<string, string | number | undefined, string | number>;
+  discount_approval_threshold_percent: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
   ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
-  ai_monthly_budget_usd: ColumnType<string, string | number | undefined, string | number>;
-  ai_current_month_usage_usd: ColumnType<string, string | number | undefined, string | number>;
+  ai_monthly_budget_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  ai_current_month_usage_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   ai_current_month_key: ColumnType<string, string | undefined, string>;
   /** BYO (doc 01 §5.3, ADR 0005 §4 item 7) — cifrado com a mesma chave AES-256-GCM de `integrations` (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). */
   ai_byo_provider: string | null;
@@ -258,7 +261,7 @@ export interface OpportunitiesTable {
   origin: string | null;
   /** 'aberta' | 'ganha' | 'perdida'. */
   status: ColumnType<string, string | undefined, string>;
-  value: ColumnType<string, string | number | undefined, string | number>;
+  value: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   currency: ColumnType<string, string | undefined, string>;
   expected_close_date: ColumnType<Date, string | undefined | null, string | null>;
   probability: number | null;
@@ -465,7 +468,7 @@ export interface CommunicationMessageAttachmentsTable {
   communication_message_id: string;
   file_name: string;
   content_type: string;
-  size_bytes: ColumnType<string, string | number, never>;
+  size_bytes: ColumnType<string, ColumnNumeric, never>;
   storage_key: string;
   checksum_sha256: string | null;
   /** 'pendente' | 'limpo' | 'infectado' | 'erro'. */
@@ -490,14 +493,18 @@ export interface DocumentsTable {
   storage_key: string;
   declared_mime_type: string;
   detected_mime_type: string | null;
-  size_bytes: ColumnType<string, string | number, never>;
+  size_bytes: ColumnType<string, ColumnNumeric, never>;
   checksum_sha256: string | null;
   status: ColumnType<string, string | undefined, string>;
   scan_verdict: string | null;
   num_pages: number | null;
   num_chunks: number | null;
   embedded_chunks: number | null;
-  total_embedding_cost_usd: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  total_embedding_cost_usd: ColumnType<
+    string | null,
+    ColumnNumeric | null | undefined,
+    ColumnNumeric | null
+  >;
   error_message: string | null;
   uploaded_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
@@ -693,7 +700,7 @@ export interface ProductsTable {
   description: string | null;
   category: string | null;
   unit: ColumnType<string, string | undefined, string>;
-  reference_price: ColumnType<string, string | number | undefined, string | number>;
+  reference_price: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   currency: ColumnType<string, string | undefined, string>;
   /** 'ativo' | 'inativo'. */
   status: ColumnType<string, string | undefined, string>;
@@ -711,7 +718,7 @@ export interface ProposalsTable {
   /** 'rascunho' | 'enviada' | 'aceita' | 'recusada'. */
   status: ColumnType<string, string | undefined, string>;
   currency: ColumnType<string, string | undefined, string>;
-  total_value: ColumnType<string, string | number | undefined, string | number>;
+  total_value: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   valid_until: ColumnType<Date, string | undefined | null, string | null>;
   conditions: string | null;
   responsible_user_id: string | null;
@@ -728,10 +735,10 @@ export interface ProposalItemsTable {
   proposal_id: string;
   product_id: string | null;
   description: string;
-  quantity: ColumnType<string, string | number | undefined, string | number>;
-  unit_price: ColumnType<string, string | number | undefined, string | number>;
-  discount_percent: ColumnType<string, string | number | undefined, string | number>;
-  line_total: ColumnType<string, string | number | undefined, string | number>;
+  quantity: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  unit_price: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  discount_percent: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  line_total: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   /** Fase 9 (doc 10 §3/§6): marca um item cujo desconto acima do limite da organização foi EXPLICITAMENTE aprovado (`approvals`) — distingue "acima do limite, aprovado" de "acima do limite, nunca decidido" sem `proposals` precisar conhecer o módulo `approvals`. Um item capado (rejeitado) volta a ter `discount_percent` dentro do limite e não precisa desta flag. */
   discount_approved: ColumnType<boolean, boolean | undefined, boolean>;
   created_at: ColumnType<Date, string | undefined, never>;
@@ -887,7 +894,7 @@ export interface SalesTargetsTable {
   team_id: string | null;
   period_start: ColumnType<Date, string, string>;
   period_end: ColumnType<Date, string, string>;
-  amount: ColumnType<string, string | number, string | number>;
+  amount: ColumnType<string, ColumnNumeric, ColumnNumeric>;
   currency: ColumnType<string, string | undefined, string>;
   created_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;

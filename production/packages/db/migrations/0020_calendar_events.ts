@@ -35,12 +35,16 @@ import { Kysely, sql } from "kysely";
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`alter table integration_connections add column calendar_sync_cursor text`.execute(db);
-  await sql`alter table integration_connections add column calendar_last_synced_at timestamptz`.execute(db);
+  await sql`alter table integration_connections add column calendar_last_synced_at timestamptz`.execute(
+    db,
+  );
 
   await db.schema
     .createTable("integration_calendar_connections")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // null = conexão compartilhada da organização; preenchido = conexão pessoal deste usuário.
     .addColumn("user_id", "uuid", (c) => c.references("users.id").onDelete("cascade"))
     .addColumn("account_email", "text")
@@ -67,7 +71,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("integration_calendar_connections")
     .column("organization_id")
     .unique()
-    .where("user_id", "is", null)
+    .where(sql.ref("user_id"), "is", null)
     .execute();
   await db.schema
     .createIndex("integration_calendar_org_user_idx")
@@ -85,15 +89,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table integration_calendar_connections enable row level security`.execute(db);
   await sql`alter table integration_calendar_connections force row level security`.execute(db);
-  await sql`create policy integration_calendar_connections_select on integration_calendar_connections for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_calendar_connections_insert on integration_calendar_connections for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy integration_calendar_connections_select on integration_calendar_connections for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_calendar_connections_insert on integration_calendar_connections for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy integration_calendar_connections_update on integration_calendar_connections for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy integration_calendar_connections_delete on integration_calendar_connections for delete using (organization_id = current_org_id())`.execute(db);
-  await sql`grant select, insert, update, delete on integration_calendar_connections to cmcrm_app`.execute(db);
+  await sql`create policy integration_calendar_connections_delete on integration_calendar_connections for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`grant select, insert, update, delete on integration_calendar_connections to cmcrm_app`.execute(
+    db,
+  );
 
   // Worker de polling precisa enumerar TODAS as conexões de TODAS as organizações antes de
   // entrar no tenant de cada uma — mesmo mecanismo de `integration_custom_email_connections`
@@ -106,17 +118,25 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("calendar_events")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // De quem é o calendário — o usuário que criou o evento manual, ou o usuário dono da conexão
     // que sincronizou o evento (conexão pessoal standalone) ou o usuário que conectou a conexão
     // compartilhada da organização (Google Workspace/Microsoft 365, um único calendário
     // representando a organização inteira — recorte real registrado no doc 12 §6, delegação de
     // calendário por membro do Workspace fica fora do escopo desta fase).
-    .addColumn("owner_user_id", "uuid", (c) => c.notNull().references("users.id").onDelete("cascade"))
+    .addColumn("owner_user_id", "uuid", (c) =>
+      c.notNull().references("users.id").onDelete("cascade"),
+    )
     // 'manual' | 'google' | 'microsoft'.
     .addColumn("source", "text", (c) => c.notNull())
-    .addColumn("integration_connection_id", "uuid", (c) => c.references("integration_connections.id").onDelete("cascade"))
-    .addColumn("calendar_connection_id", "uuid", (c) => c.references("integration_calendar_connections.id").onDelete("cascade"))
+    .addColumn("integration_connection_id", "uuid", (c) =>
+      c.references("integration_connections.id").onDelete("cascade"),
+    )
+    .addColumn("calendar_connection_id", "uuid", (c) =>
+      c.references("integration_calendar_connections.id").onDelete("cascade"),
+    )
     .addColumn("external_id", "text")
     // `updated`/`lastModifiedDateTime` do provedor — comparado no poll para decidir se o
     // registro local está desatualizado (ver nota de conflito de edição na Fase 11.1, doc 12 §6).
@@ -167,8 +187,16 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .unique()
     .where("calendar_connection_id", "is not", null)
     .execute();
-  await db.schema.createIndex("calendar_events_org_starts_at_idx").on("calendar_events").columns(["organization_id", "starts_at"]).execute();
-  await db.schema.createIndex("calendar_events_owner_idx").on("calendar_events").column("owner_user_id").execute();
+  await db.schema
+    .createIndex("calendar_events_org_starts_at_idx")
+    .on("calendar_events")
+    .columns(["organization_id", "starts_at"])
+    .execute();
+  await db.schema
+    .createIndex("calendar_events_owner_idx")
+    .on("calendar_events")
+    .column("owner_user_id")
+    .execute();
 
   await sql`
     create trigger calendar_events_set_updated_at
@@ -178,14 +206,20 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table calendar_events enable row level security`.execute(db);
   await sql`alter table calendar_events force row level security`.execute(db);
-  await sql`create policy calendar_events_select on calendar_events for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy calendar_events_insert on calendar_events for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy calendar_events_select on calendar_events for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy calendar_events_insert on calendar_events for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy calendar_events_update on calendar_events for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy calendar_events_delete on calendar_events for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy calendar_events_delete on calendar_events for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on calendar_events to cmcrm_app`.execute(db);
   // Sem política de scheduler aqui: diferente de `integration_calendar_connections` (que
   // precisa ser ENUMERADA cross-tenant antes de saber em qual organização entrar), toda leitura
@@ -196,8 +230,14 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await db.schema.dropTable("calendar_events").execute();
-  await sql`drop policy if exists integration_calendar_connections_select_scheduler on integration_calendar_connections`.execute(db);
+  await sql`drop policy if exists integration_calendar_connections_select_scheduler on integration_calendar_connections`.execute(
+    db,
+  );
   await db.schema.dropTable("integration_calendar_connections").execute();
-  await sql`alter table integration_connections drop column if exists calendar_sync_cursor`.execute(db);
-  await sql`alter table integration_connections drop column if exists calendar_last_synced_at`.execute(db);
+  await sql`alter table integration_connections drop column if exists calendar_sync_cursor`.execute(
+    db,
+  );
+  await sql`alter table integration_connections drop column if exists calendar_last_synced_at`.execute(
+    db,
+  );
 }

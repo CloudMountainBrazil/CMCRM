@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -19,7 +25,12 @@ export class ApprovalDeciderGuard implements CanActivate {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<FastifyRequest & { tenantContext?: TenantContext; authClaims?: { email?: string; preferred_username?: string } }>();
+    const request = context.switchToHttp().getRequest<
+      FastifyRequest & {
+        tenantContext?: TenantContext;
+        authClaims?: { email?: string; preferred_username?: string };
+      }
+    >();
     const tenantContext = request.tenantContext;
     if (!tenantContext) {
       throw new ForbiddenException("sessão sem tenant identificado");
@@ -42,7 +53,9 @@ export class ApprovalDeciderGuard implements CanActivate {
     });
 
     if (!canDecide) {
-      throw new ForbiddenException("decisão de aprovação restrita ao Gestor Comercial ou ao Administrador da Organização");
+      throw new ForbiddenException(
+        "decisão de aprovação restrita ao Gestor Comercial ou ao Administrador da Organização",
+      );
     }
     return true;
   }

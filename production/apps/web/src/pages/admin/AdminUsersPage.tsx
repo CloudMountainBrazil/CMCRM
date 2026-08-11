@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Badge, SkeletonStack, Tabs } from "design-system";
-import { listPermissionProfiles, listTeams, listUsers, type PermissionProfileDto, type TeamDto, type UserDto } from "../../api/users-teams.js";
+import {
+  listPermissionProfiles,
+  listTeams,
+  listUsers,
+  type PermissionProfileDto,
+  type TeamDto,
+  type UserDto,
+} from "../../api/users-teams.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { CreateTeamDialog } from "./CreateTeamDialog.js";
 import { userProfileLabel, userStatusBadge, userTeamLabel } from "./format.js";
@@ -18,14 +25,21 @@ interface AdminUsersData {
 }
 
 function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
-  const [data, setData] = useState<AdminUsersData>({ users: [], teams: [], accessProfiles: [], loading: true });
+  const [data, setData] = useState<AdminUsersData>({
+    users: [],
+    teams: [],
+    accessProfiles: [],
+    loading: true,
+  });
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([listUsers(), listTeams(), listPermissionProfiles()]).then(([users, teams, accessProfiles]) => {
-      if (!cancelled) setData({ users, teams, accessProfiles, loading: false });
-    });
+    Promise.all([listUsers(), listTeams(), listPermissionProfiles()]).then(
+      ([users, teams, accessProfiles]) => {
+        if (!cancelled) setData({ users, teams, accessProfiles, loading: false });
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -56,7 +70,8 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   }
 
   const { users, teams, accessProfiles } = data;
-  const activeProfile: PermissionProfileDto | undefined = accessProfiles.find((profile) => profile.id === selectedProfileId) ?? accessProfiles[0];
+  const activeProfile: PermissionProfileDto | undefined =
+    accessProfiles.find((profile) => profile.id === selectedProfileId) ?? accessProfiles[0];
 
   return (
     <AdminLayout
@@ -124,13 +139,28 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
                     <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
                       {activeProfile.name}
-                      <Badge variant="inactive">{users.filter((user) => user.permissionProfileId === activeProfile.id).length} usuários</Badge>
+                      <Badge variant="inactive">
+                        {
+                          users.filter((user) => user.permissionProfileId === activeProfile.id)
+                            .length
+                        }{" "}
+                        usuários
+                      </Badge>
                     </h4>
                     <div className="flex flex-col">
                       {activeProfile.permissions.map((row) => (
-                        <div key={row.category} className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0">
+                        <div
+                          key={row.category}
+                          className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0"
+                        >
                           <span className="text-text">{row.category}</span>
-                          <span className={row.restricted ? "font-medium text-danger" : "text-text-muted"}>{row.level}</span>
+                          <span
+                            className={
+                              row.restricted ? "font-medium text-danger" : "text-text-muted"
+                            }
+                          >
+                            {row.level}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -149,10 +179,19 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                 </div>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                   {teams.map((team) => (
-                    <div key={team.id} className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface p-4">
-                      <span className="font-sans text-[13px] font-semibold text-text">{team.name}</span>
-                      <span className="font-sans text-xs text-text-muted">{team.memberCount} membros</span>
-                      <span className="font-sans text-xs text-text-muted">Gestor: {team.managerName ?? "—"}</span>
+                    <div
+                      key={team.id}
+                      className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface p-4"
+                    >
+                      <span className="font-sans text-[13px] font-semibold text-text">
+                        {team.name}
+                      </span>
+                      <span className="font-sans text-xs text-text-muted">
+                        {team.memberCount} membros
+                      </span>
+                      <span className="font-sans text-xs text-text-muted">
+                        Gestor: {team.managerName ?? "—"}
+                      </span>
                     </div>
                   ))}
                 </div>

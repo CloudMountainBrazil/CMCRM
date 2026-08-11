@@ -70,17 +70,27 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
           onChange={() => void handleFileChange()}
           className="font-sans text-xs text-text"
         />
-        {submitting ? <p className="font-sans text-xs text-text-muted">Enviando e processando…</p> : null}
+        {submitting ? (
+          <p className="font-sans text-xs text-text-muted">Enviando e processando…</p>
+        ) : null}
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         {result ? (
           <div className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5">
-            <p className="font-sans text-xs text-text">{result.imported} empresa(s) importada(s) de verdade.</p>
+            <p className="font-sans text-xs text-text">
+              {result.imported} empresa(s) importada(s) de verdade.
+            </p>
             {result.skipped.length > 0 ? (
               <p className="font-sans text-[11px] text-warning">
-                {result.skipped.length} linha(s) ignorada(s): {result.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
+                {result.skipped.length} linha(s) ignorada(s):{" "}
+                {result.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
               </p>
             ) : null}
-            <Button type="button" variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => handleOpenChange(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              className="h-7 px-2.5 text-xs"
+              onClick={() => handleOpenChange(false)}
+            >
               Concluir
             </Button>
           </div>

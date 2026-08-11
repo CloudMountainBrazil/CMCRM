@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Hook vive na raiz do repo git (nao em production/) porque production/ eh so um
+# subdiretorio do repo, sem .git proprio (husky precisa do .git na raiz para "husky init").
+# Roda lint-staged so quando algo em production/ estiver staged.
+if git diff --cached --name-only | grep -q "^production/"; then
+  cd production && npx lint-staged
+fi

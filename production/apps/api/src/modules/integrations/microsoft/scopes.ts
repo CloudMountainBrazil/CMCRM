@@ -9,4 +9,10 @@
  */
 export const DELEGATED_MAIL_SCOPES = ["Mail.ReadWrite", "Mail.Send"] as const;
 export const DELEGATED_CALENDAR_SCOPES = ["Calendars.ReadWrite"] as const;
-export const DELEGATED_SCOPES = ["offline_access", "openid", "profile", ...DELEGATED_MAIL_SCOPES, ...DELEGATED_CALENDAR_SCOPES];
+export const DELEGATED_SCOPES = [
+  "offline_access",
+  "openid",
+  "profile",
+  ...DELEGATED_MAIL_SCOPES,
+  ...DELEGATED_CALENDAR_SCOPES,
+];

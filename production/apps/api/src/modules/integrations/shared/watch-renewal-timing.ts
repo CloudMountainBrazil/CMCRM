@@ -11,11 +11,19 @@
  */
 export const DEFAULT_RENEWAL_BUFFER_MS = 24 * 60 * 60 * 1000;
 
-export function isWatchRenewalDue(expirationEpochMs: number, now: Date = new Date(), bufferMs: number = DEFAULT_RENEWAL_BUFFER_MS): boolean {
+export function isWatchRenewalDue(
+  expirationEpochMs: number,
+  now: Date = new Date(),
+  bufferMs: number = DEFAULT_RENEWAL_BUFFER_MS,
+): boolean {
   return now.getTime() >= expirationEpochMs - bufferMs;
 }
 
-export function msUntilNextRenewal(expirationEpochMs: number, now: Date = new Date(), bufferMs: number = DEFAULT_RENEWAL_BUFFER_MS): number {
+export function msUntilNextRenewal(
+  expirationEpochMs: number,
+  now: Date = new Date(),
+  bufferMs: number = DEFAULT_RENEWAL_BUFFER_MS,
+): number {
   const renewAt = expirationEpochMs - bufferMs;
   return Math.max(0, renewAt - now.getTime());
 }

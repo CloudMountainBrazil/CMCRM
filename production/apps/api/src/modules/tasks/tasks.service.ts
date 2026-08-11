@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -58,11 +64,21 @@ export class TasksService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   /**
@@ -72,11 +88,19 @@ export class TasksService {
    * `pre-vendas`: só as próprias (responsável OU quem criou).
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -110,7 +134,8 @@ export class TasksService {
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (filter.companyId) builder = builder.where("tasks.company_id", "=", filter.companyId);
-      if (filter.opportunityId) builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
+      if (filter.opportunityId)
+        builder = builder.where("tasks.opportunity_id", "=", filter.opportunityId);
       if (filter.personId) builder = builder.where("tasks.person_id", "=", filter.personId);
       if (filter.status) builder = builder.where("tasks.status", "=", filter.status);
       return builder.orderBy("tasks.due_at", "asc").limit(500).execute();
@@ -141,7 +166,11 @@ export class TasksService {
     }
   }
 
-  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -158,14 +187,21 @@ export class TasksService {
   }
 
   private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
-    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("responsável inválido");
   }
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateTaskDto) {
-    const actorScope = await withTenant(this.db, tenantContext, (trx) => this.resolveViewer(trx, viewerEmail));
+    const actorScope = await withTenant(this.db, tenantContext, (trx) =>
+      this.resolveViewer(trx, viewerEmail),
+    );
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -194,7 +230,8 @@ export class TasksService {
 
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateTaskDto) {
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -274,7 +311,11 @@ export class TasksService {
           .where("tasks.assignee_user_id", "=", viewer.userId)
           .where("tasks.status", "in", OPEN_STATUSES);
 
-      const overdue = await base().where("tasks.due_at", "is not", null).where("tasks.due_at", "<", todayStart).orderBy("tasks.due_at", "asc").execute();
+      const overdue = await base()
+        .where("tasks.due_at", "is not", null)
+        .where("tasks.due_at", "<", todayStart)
+        .orderBy("tasks.due_at", "asc")
+        .execute();
       const dueToday = await base()
         .where("tasks.due_at", "is not", null)
         .where("tasks.due_at", ">=", todayStart)

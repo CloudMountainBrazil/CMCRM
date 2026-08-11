@@ -15,7 +15,10 @@ import { Kysely, sql } from "kysely";
  * autenticado) antes de renderizar.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("communication_message_attachments").addColumn("content_id", "text").execute();
+  await db.schema
+    .alterTable("communication_message_attachments")
+    .addColumn("content_id", "text")
+    .execute();
   await db.schema
     .createIndex("communication_message_attachments_content_id_idx")
     .on("communication_message_attachments")
@@ -26,5 +29,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await sql`drop index if exists communication_message_attachments_content_id_idx`.execute(db);
-  await db.schema.alterTable("communication_message_attachments").dropColumn("content_id").execute();
+  await db.schema
+    .alterTable("communication_message_attachments")
+    .dropColumn("content_id")
+    .execute();
 }

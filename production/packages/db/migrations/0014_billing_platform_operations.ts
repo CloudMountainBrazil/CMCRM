@@ -53,7 +53,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await sql`alter table platform_installation_status add constraint platform_installation_status_singleton check (id = 'singleton')`.execute(db);
+  await sql`alter table platform_installation_status add constraint platform_installation_status_singleton check (id = 'singleton')`.execute(
+    db,
+  );
 
   await sql`grant select, insert, update on platform_installation_status to cmcrm_app`.execute(db);
 }

@@ -11,11 +11,13 @@ import { createDb, createPool } from "../src/db.js";
  */
 async function main() {
   const connectionString = process.env.MIGRATOR_DATABASE_URL;
-  if (!connectionString) throw new Error("MIGRATOR_DATABASE_URL ausente (copiar .env.example para .env)");
+  if (!connectionString)
+    throw new Error("MIGRATOR_DATABASE_URL ausente (copiar .env.example para .env)");
   const orgId = process.env.DEV_ORG_ID;
   const orgSlug = process.env.DEV_ORG_SLUG;
   const userEmail = process.env.DEV_USER_EMAIL;
-  if (!orgId || !orgSlug || !userEmail) throw new Error("DEV_ORG_ID/DEV_ORG_SLUG/DEV_USER_EMAIL ausentes no .env");
+  if (!orgId || !orgSlug || !userEmail)
+    throw new Error("DEV_ORG_ID/DEV_ORG_SLUG/DEV_USER_EMAIL ausentes no .env");
 
   const db = createDb(createPool(connectionString, 1));
   try {
@@ -28,7 +30,12 @@ async function main() {
 
     await db
       .insertInto("users")
-      .values({ organization_id: orgId, email: userEmail, name: "Admin CMCRM Dev", role: "org_admin" })
+      .values({
+        organization_id: orgId,
+        email: userEmail,
+        name: "Admin CMCRM Dev",
+        role: "org_admin",
+      })
       .onConflict((oc) => oc.columns(["organization_id", "email"]).doNothing())
       .execute();
     console.log(`user ${userEmail} ok`);

@@ -11,7 +11,14 @@ import { CommunicationsService } from "./communications.service.js";
 import { WhatsappTemporalClientService } from "./whatsapp/temporal-client.service.js";
 
 @Module({
-  imports: [IdentityModule, PermissionsModule, CompaniesModule, OpportunitiesModule, PeopleModule, IntegrationsModule],
+  imports: [
+    IdentityModule,
+    PermissionsModule,
+    CompaniesModule,
+    OpportunitiesModule,
+    PeopleModule,
+    IntegrationsModule,
+  ],
   controllers: [CommunicationsController, CommunicationsWebhookController],
   providers: [CommunicationsService, WhatsappTemporalClientService],
   exports: [CommunicationsService],

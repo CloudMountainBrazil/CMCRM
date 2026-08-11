@@ -1,0 +1,122 @@
+name: CI (production)
+
+# Escopo desta fase (Fase 1 — Qualidade, ver docs/engineering-control/00-plano-mestre.md):
+# apenas lint + typecheck + build de production/. Cada fase seguinte estende este MESMO
+# workflow em vez de criar um novo:
+#   - Fase 2 (Testes+Performance): adiciona job "test" (Vitest + coverage) e "e2e" (Playwright).
+#   - Fase 3 (Segurança): adiciona job "security" (semgrep, revisão de autorização).
+#   - Fase 5 (Vulnerabilidades): adiciona jobs "sast"/"sca"/"secrets"/"container-scan"
+#     (semgrep já da Fase 3, gitleaks, Trivy) e geração de SBOM no pipeline de release.
+#   - Fase 6 (Observabilidade): não adiciona job aqui — usa o pipeline de release (gancho
+#     da Fase 5) para publicar metadados de release nos dashboards.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "production/**"
+      - "prototype/packages/design-system/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "production/**"
+      - "prototype/packages/design-system/**"
+      - ".github/workflows/ci.yml"
+
+defaults:
+  run:
+    working-directory: production
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: ESLint (apps/api, apps/web, packages)
+        run: pnpm run lint
+      - name: Prettier --check
+        run: pnpm run format:check
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Build de packages/db e infra/keycloak (expõem tipos via dist/)
+        # Achado real ao rodar este workflow no Actions de verdade (PR #1, 2 rounds):
+        # "Cannot find module 'db'" e depois "Cannot find module 'infra-keycloak'" — os dois
+        # únicos pacotes do workspace que declaram "types": "./dist/index.d.ts" no
+        # package.json (confirmado varrendo todo packages/*/package.json e
+        # infra/*/package.json), então typecheck falha em qualquer módulo de apps/api que os
+        # importe até essa pasta existir. Nunca detectado localmente porque o host de dev já
+        # tinha os dois dist/ de sessões anteriores desta fase — reproduzido de propósito
+        # removendo ambos antes de aplicar e confirmar este fix. packages/contracts e
+        # infra/temporal não precisam disso (sem campo "types"/dist).
+        run: pnpm --filter db --filter infra-keycloak run build
+      - name: tsc --noEmit em cada pacote
+        # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
+        # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
+        # recursos parecidos ou menores. Script "typecheck" da raiz já usa essa flag.
+        run: pnpm run typecheck
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
+          # package.json na raiz do repo — mas o package.json real fica em production/, não
+          # na raiz (production/ é só um subdiretório do repo). Sem version explícita aqui,
+          # o passo falha antes de qualquer job rodar (achado real do revisor independente
+          # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
+          # dentro de production/, nunca via um checkout limpo simulando o Actions).
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Build de todos os pacotes
+        run: pnpm run build

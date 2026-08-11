@@ -12,7 +12,11 @@ export class CnpjVisionExtractionError extends Error {}
 const OPENAI_VISION_MODEL = "gpt-4o-mini";
 const VISION_TIMEOUT_MS = 30_000;
 
-export async function extractCnpjFromImage(apiKey: string, imageBuffer: Buffer, mimeType: string): Promise<string | null> {
+export async function extractCnpjFromImage(
+  apiKey: string,
+  imageBuffer: Buffer,
+  mimeType: string,
+): Promise<string | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), VISION_TIMEOUT_MS);
   try {
@@ -39,16 +43,25 @@ export async function extractCnpjFromImage(apiKey: string, imageBuffer: Buffer, 
           type: "json_schema",
           json_schema: {
             name: "cnpj_extraction",
-            schema: { type: "object", properties: { cnpj: { type: ["string", "null"] } }, required: ["cnpj"], additionalProperties: false },
+            schema: {
+              type: "object",
+              properties: { cnpj: { type: ["string", "null"] } },
+              required: ["cnpj"],
+              additionalProperties: false,
+            },
             strict: true,
           },
         },
       }),
     });
     if (!response.ok) {
-      throw new CnpjVisionExtractionError(`OpenAI vision (extração de CNPJ) falhou: ${response.status} ${await response.text()}`);
+      throw new CnpjVisionExtractionError(
+        `OpenAI vision (extração de CNPJ) falhou: ${response.status} ${await response.text()}`,
+      );
     }
-    const body = (await response.json()) as { choices: Array<{ message: { content: string | null } }> };
+    const body = (await response.json()) as {
+      choices: Array<{ message: { content: string | null } }>;
+    };
     const raw = body.choices[0]?.message.content;
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { cnpj: string | null };

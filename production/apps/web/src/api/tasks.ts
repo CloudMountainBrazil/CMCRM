@@ -46,14 +46,19 @@ export interface CreateTaskPayload {
 
 export type UpdateTaskPayload = Partial<CreateTaskPayload> & { status?: TaskStatus };
 
-export function listTasks(params?: { companyId?: string; opportunityId?: string; personId?: string; status?: TaskStatus }): Promise<TaskDto[]> {
+export function listTasks(params?: {
+  companyId?: string;
+  opportunityId?: string;
+  personId?: string;
+  status?: TaskStatus;
+}): Promise<TaskDto[]> {
   const query = new URLSearchParams();
   if (params?.companyId) query.set("companyId", params.companyId);
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
   if (params?.personId) query.set("personId", params.personId);
   if (params?.status) query.set("status", params.status);
   const qs = query.toString();
-  return apiGet(`/tasks${qs ? `?${qs}` : ""}`);
+  return apiGet(`/tasks${qs ? "?" + qs : ""}`);
 }
 
 export function getTask(id: string): Promise<TaskDto> {

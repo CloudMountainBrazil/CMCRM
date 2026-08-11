@@ -27,12 +27,15 @@ export interface DocumentDto {
   updatedAt: string;
 }
 
-export function listDocuments(filter: { companyId?: string; opportunityId?: string }): Promise<DocumentDto[]> {
+export function listDocuments(filter: {
+  companyId?: string;
+  opportunityId?: string;
+}): Promise<DocumentDto[]> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
   const query = params.toString();
-  return apiGet(`/documents${query ? `?${query}` : ""}`);
+  return apiGet(`/documents${query ? "?" + query : ""}`);
 }
 
 export function getDocument(id: string): Promise<DocumentDto> {
@@ -45,7 +48,10 @@ export function getDocument(id: string): Promise<DocumentDto> {
  * (`DocumentsController.upload`, doc 10 §6). `fetch` direto (não `apiUpload()` de `client.ts`,
  * que não aceita query string extra) — mesmo mecanismo de autenticação/erro de `apiUpload`.
  */
-export async function uploadDocument(file: File, filter: { companyId?: string; opportunityId?: string }): Promise<DocumentDto> {
+export async function uploadDocument(
+  file: File,
+  filter: { companyId?: string; opportunityId?: string },
+): Promise<DocumentDto> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
@@ -56,10 +62,16 @@ export async function uploadDocument(file: File, filter: { companyId?: string; o
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
   form.set("file", file);
-  const response = await fetch(`${apiBaseUrl}/documents${query ? `?${query}` : ""}`, { method: "POST", headers, body: form });
+  const response = await fetch(`${apiBaseUrl}/documents${query ? "?" + query : ""}`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `upload -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `upload -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<DocumentDto>;

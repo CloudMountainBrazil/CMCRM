@@ -25,7 +25,8 @@ export const KYSELY_BOOTSTRAP_DB = Symbol("KYSELY_BOOTSTRAP_DB");
       provide: KYSELY_DB,
       useFactory: (): Kysely<Database> => {
         const connectionString = process.env.APP_DATABASE_URL;
-        if (!connectionString) throw new Error("APP_DATABASE_URL ausente (copiar .env.example para .env)");
+        if (!connectionString)
+          throw new Error("APP_DATABASE_URL ausente (copiar .env.example para .env)");
         return createDb(createPool(connectionString, 10));
       },
     },
@@ -33,7 +34,8 @@ export const KYSELY_BOOTSTRAP_DB = Symbol("KYSELY_BOOTSTRAP_DB");
       provide: KYSELY_BOOTSTRAP_DB,
       useFactory: (): Kysely<Database> => {
         const connectionString = process.env.BOOTSTRAP_DATABASE_URL;
-        if (!connectionString) throw new Error("BOOTSTRAP_DATABASE_URL ausente (copiar .env.example para .env)");
+        if (!connectionString)
+          throw new Error("BOOTSTRAP_DATABASE_URL ausente (copiar .env.example para .env)");
         return createDb(createPool(connectionString, 2));
       },
     },

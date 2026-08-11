@@ -13,7 +13,14 @@ export interface RichTextEditorProps {
   initialHtml?: string;
 }
 
-const ICON_PROPS = { width: 14, height: 14, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.2 } as const;
+const ICON_PROPS = {
+  width: 14,
+  height: 14,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 2.2,
+} as const;
 
 /**
  * Fase 12 ampliada (11/08/2026) — editor de rich text real para o compose de e-mail
@@ -70,42 +77,94 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           <option value="h2">Título 2</option>
         </select>
         <span className="mx-1 h-4 w-px bg-border" />
-        <button type="button" onClick={() => exec("bold")} title="Negrito" className="rounded px-2 py-1 font-sans text-[12px] font-bold text-text hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("bold")}
+          title="Negrito"
+          className="rounded px-2 py-1 font-sans text-[12px] font-bold text-text hover:bg-neutral-100"
+        >
           B
         </button>
-        <button type="button" onClick={() => exec("italic")} title="Itálico" className="rounded px-2 py-1 font-sans text-[12px] italic text-text hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("italic")}
+          title="Itálico"
+          className="rounded px-2 py-1 font-sans text-[12px] italic text-text hover:bg-neutral-100"
+        >
           I
         </button>
-        <button type="button" onClick={() => exec("underline")} title="Sublinhado" className="rounded px-2 py-1 font-sans text-[12px] text-text underline hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("underline")}
+          title="Sublinhado"
+          className="rounded px-2 py-1 font-sans text-[12px] text-text underline hover:bg-neutral-100"
+        >
           S
         </button>
-        <button type="button" onClick={() => exec("strikeThrough")} title="Tachado" data-testid="rte-strikethrough" className="rounded px-2 py-1 font-sans text-[12px] text-text line-through hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("strikeThrough")}
+          title="Tachado"
+          data-testid="rte-strikethrough"
+          className="rounded px-2 py-1 font-sans text-[12px] text-text line-through hover:bg-neutral-100"
+        >
           T
         </button>
         <span className="mx-1 h-4 w-px bg-border" />
-        <button type="button" onClick={() => exec("justifyLeft")} title="Alinhar à esquerda" className="rounded p-1.5 text-text-soft hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("justifyLeft")}
+          title="Alinhar à esquerda"
+          className="rounded p-1.5 text-text-soft hover:bg-neutral-100"
+        >
           <svg {...ICON_PROPS}>
             <path d="M4 6h16M4 12h10M4 18h13" />
           </svg>
         </button>
-        <button type="button" onClick={() => exec("justifyCenter")} title="Centralizar" className="rounded p-1.5 text-text-soft hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("justifyCenter")}
+          title="Centralizar"
+          className="rounded p-1.5 text-text-soft hover:bg-neutral-100"
+        >
           <svg {...ICON_PROPS}>
             <path d="M4 6h16M7 12h10M5 18h14" />
           </svg>
         </button>
-        <button type="button" onClick={() => exec("justifyRight")} title="Alinhar à direita" className="rounded p-1.5 text-text-soft hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("justifyRight")}
+          title="Alinhar à direita"
+          className="rounded p-1.5 text-text-soft hover:bg-neutral-100"
+        >
           <svg {...ICON_PROPS}>
             <path d="M4 6h16M10 12h10M7 18h13" />
           </svg>
         </button>
         <span className="mx-1 h-4 w-px bg-border" />
-        <button type="button" onClick={() => exec("insertUnorderedList")} title="Lista com marcadores" className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("insertUnorderedList")}
+          title="Lista com marcadores"
+          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+        >
           • Lista
         </button>
-        <button type="button" onClick={() => exec("insertOrderedList")} title="Lista numerada" data-testid="rte-ordered-list" className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={() => exec("insertOrderedList")}
+          title="Lista numerada"
+          data-testid="rte-ordered-list"
+          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+        >
           1. Lista
         </button>
-        <button type="button" onClick={handleLink} title="Inserir link" className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100">
+        <button
+          type="button"
+          onClick={handleLink}
+          title="Inserir link"
+          className="rounded px-2 py-1 font-sans text-[12px] text-text hover:bg-neutral-100"
+        >
           🔗 Link
         </button>
       </div>

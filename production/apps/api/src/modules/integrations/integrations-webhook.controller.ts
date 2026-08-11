@@ -43,7 +43,8 @@ export class IntegrationsWebhookController {
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
-    @Inject(IntegrationsTemporalClientService) private readonly temporalClient: IntegrationsTemporalClientService,
+    @Inject(IntegrationsTemporalClientService)
+    private readonly temporalClient: IntegrationsTemporalClientService,
   ) {}
 
   /**
@@ -57,11 +58,15 @@ export class IntegrationsWebhookController {
   async googlePubsub(@Req() request: FastifyRequest, @Res() reply: FastifyReply) {
     const audience = process.env.GOOGLE_PUBSUB_PUSH_AUDIENCE;
     if (!audience) {
-      this.logger.warn("GOOGLE_PUBSUB_PUSH_AUDIENCE ausente — notificação do Pub/Sub rejeitada (nenhuma credencial de Google Workspace provisionada ainda)");
+      this.logger.warn(
+        "GOOGLE_PUBSUB_PUSH_AUDIENCE ausente — notificação do Pub/Sub rejeitada (nenhuma credencial de Google Workspace provisionada ainda)",
+      );
       reply.status(401).send();
       return;
     }
-    const verification = await verifyGooglePushToken(request.headers.authorization, { expectedAudience: audience });
+    const verification = await verifyGooglePushToken(request.headers.authorization, {
+      expectedAudience: audience,
+    });
     if (!verification.valid) {
       this.logger.warn(`token OIDC do Pub/Sub rejeitado: ${verification.reason}`);
       reply.status(401).send();
@@ -74,22 +79,35 @@ export class IntegrationsWebhookController {
       reply.status(200).send();
       return;
     }
-    const decoded = JSON.parse(Buffer.from(rawData, "base64").toString("utf8")) as { emailAddress?: string; historyId?: string };
+    const decoded = JSON.parse(Buffer.from(rawData, "base64").toString("utf8")) as {
+      emailAddress?: string;
+      historyId?: string;
+    };
     if (!decoded.emailAddress) {
       reply.status(200).send();
       return;
     }
 
     const connection = await withScheduler(this.db, (trx) =>
-      trx.selectFrom("integration_connections").select(["id", "organization_id"]).where("provider", "=", "google").where("account_email", "=", decoded.emailAddress!).executeTakeFirst(),
+      trx
+        .selectFrom("integration_connections")
+        .select(["id", "organization_id"])
+        .where("provider", "=", "google")
+        .where("account_email", "=", decoded.emailAddress!)
+        .executeTakeFirst(),
     );
     if (!connection) {
-      this.logger.warn(`notificação do Pub/Sub para emailAddress=${decoded.emailAddress} sem conexão Google configurada — descartada`);
+      this.logger.warn(
+        `notificação do Pub/Sub para emailAddress=${decoded.emailAddress} sem conexão Google configurada — descartada`,
+      );
       reply.status(200).send();
       return;
     }
 
-    await this.temporalClient.startIngestGoogleNotificationWorkflow({ organizationId: connection.organization_id, connectionId: connection.id });
+    await this.temporalClient.startIngestGoogleNotificationWorkflow({
+      organizationId: connection.organization_id,
+      connectionId: connection.id,
+    });
     reply.status(200).send();
   }
 
@@ -102,7 +120,11 @@ export class IntegrationsWebhookController {
    */
   @Post("microsoft/notifications")
   @HttpCode(200)
-  async microsoftNotifications(@Query("validationToken") validationToken: string | undefined, @Body() body: GraphNotificationBody, @Res() reply: FastifyReply) {
+  async microsoftNotifications(
+    @Query("validationToken") validationToken: string | undefined,
+    @Body() body: GraphNotificationBody,
+    @Res() reply: FastifyReply,
+  ) {
     if (validationToken) {
       reply.status(200).header("Content-Type", "text/plain").send(validationToken);
       return;
@@ -113,7 +135,11 @@ export class IntegrationsWebhookController {
       const watch = await withScheduler(this.db, (trx) =>
         trx
           .selectFrom("integration_watches")
-          .innerJoin("integration_connections", "integration_connections.id", "integration_watches.connection_id")
+          .innerJoin(
+            "integration_connections",
+            "integration_connections.id",
+            "integration_watches.connection_id",
+          )
           .select([
             "integration_watches.organization_id as organizationId",
             "integration_watches.connection_id as connectionId",
@@ -124,16 +150,26 @@ export class IntegrationsWebhookController {
           .executeTakeFirst(),
       );
       if (!watch) {
-        this.logger.warn(`notificação do Graph para subscriptionId=${item.subscriptionId} sem watch correspondente — descartada`);
+        this.logger.warn(
+          `notificação do Graph para subscriptionId=${item.subscriptionId} sem watch correspondente — descartada`,
+        );
         continue;
       }
-      const expectedClientState = watch.clientStateEncrypted ? decryptSecret(watch.clientStateEncrypted) : undefined;
+      const expectedClientState = watch.clientStateEncrypted
+        ? decryptSecret(watch.clientStateEncrypted)
+        : undefined;
       if (!verifySharedSecret(item.clientState, expectedClientState)) {
-        this.logger.warn(`clientState inválido para subscriptionId=${item.subscriptionId} — notificação descartada (possível forjada)`);
+        this.logger.warn(
+          `clientState inválido para subscriptionId=${item.subscriptionId} — notificação descartada (possível forjada)`,
+        );
         continue;
       }
       if (watch.resource !== "graph_mail" && watch.resource !== "graph_calendar") continue;
-      await this.temporalClient.startIngestMicrosoftNotificationWorkflow({ organizationId: watch.organizationId, connectionId: watch.connectionId, resource: watch.resource });
+      await this.temporalClient.startIngestMicrosoftNotificationWorkflow({
+        organizationId: watch.organizationId,
+        connectionId: watch.connectionId,
+        resource: watch.resource,
+      });
     }
 
     reply.status(200).send();

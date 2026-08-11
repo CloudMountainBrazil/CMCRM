@@ -11,7 +11,12 @@ function escapeLiteral(value: string): string {
   return value.replace(/'/g, "''");
 }
 
-async function ensureAppRole(client: Client, roleName: string, password: string, extraGrants: string[]): Promise<void> {
+async function ensureAppRole(
+  client: Client,
+  roleName: string,
+  password: string,
+  extraGrants: string[],
+): Promise<void> {
   const { rows } = await client.query("select 1 from pg_roles where rolname = $1", [roleName]);
   if (rows.length === 0) {
     // NOSUPERUSER NOBYPASSRLS explícitos: owner/superuser sempre ignoram RLS no Postgres,
@@ -35,7 +40,9 @@ async function main() {
   const appUrl = process.env.APP_DATABASE_URL;
   const bootstrapUrl = process.env.BOOTSTRAP_DATABASE_URL;
   if (!migratorUrl || !appUrl || !bootstrapUrl) {
-    throw new Error("MIGRATOR_DATABASE_URL, APP_DATABASE_URL e BOOTSTRAP_DATABASE_URL precisam estar no .env");
+    throw new Error(
+      "MIGRATOR_DATABASE_URL, APP_DATABASE_URL e BOOTSTRAP_DATABASE_URL precisam estar no .env",
+    );
   }
 
   const appPassword = new URL(appUrl).password;
@@ -46,7 +53,9 @@ async function main() {
   const client = new Client({ connectionString: migratorUrl });
   await client.connect();
   try {
-    await ensureAppRole(client, "cmcrm_app", appPassword, ["grant usage on schema public to cmcrm_app"]);
+    await ensureAppRole(client, "cmcrm_app", appPassword, [
+      "grant usage on schema public to cmcrm_app",
+    ]);
     // cmcrm_bootstrap é criada de verdade (role + grants de INSERT em
     // organizations/users/teams + policy dedicada) pela migration 0003 — este script só
     // garante que ela já EXISTE (com `login` desabilitado por padrão, sem senha) antes de
@@ -54,10 +63,17 @@ async function main() {
     // ainda não rodou, a role não existe e este passo é ignorado (idempotente).
     const { rows } = await client.query("select 1 from pg_roles where rolname = 'cmcrm_bootstrap'");
     if (rows.length > 0) {
-      await client.query(`alter role cmcrm_bootstrap with login password '${escapeLiteral(bootstrapPassword)}'`);
+      // Ver justificativa no topo do arquivo: senha vem de env var do operador (não de
+      // entrada de usuário), sem bind param possível nesta DDL; aspas simples escapadas.
+      // eslint-disable-next-line sonarjs/sql-queries
+      await client.query(
+        `alter role cmcrm_bootstrap with login password '${escapeLiteral(bootstrapPassword)}'`,
+      );
       console.log("role cmcrm_bootstrap: senha sincronizada com .env");
     } else {
-      console.log("role cmcrm_bootstrap ainda não existe (roda a migration 0003 e execute este script de novo)");
+      console.log(
+        "role cmcrm_bootstrap ainda não existe (roda a migration 0003 e execute este script de novo)",
+      );
     }
   } finally {
     await client.end();

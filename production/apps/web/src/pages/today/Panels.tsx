@@ -34,7 +34,14 @@ export interface PanelRowProps {
   onAction: () => void;
 }
 
-export function PanelRow({ avatarLabel, avatarTone = "default", name, meta, actionLabel, onAction }: PanelRowProps) {
+export function PanelRow({
+  avatarLabel,
+  avatarTone = "default",
+  name,
+  meta,
+  actionLabel,
+  onAction,
+}: PanelRowProps) {
   return (
     <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-sans text-[11.5px] last:border-b-0">
       <span
@@ -51,7 +58,11 @@ export function PanelRow({ avatarLabel, avatarTone = "default", name, meta, acti
         <div className="truncate font-semibold text-text">{name}</div>
         <div className="truncate text-[10.5px] text-text-muted">{meta}</div>
       </div>
-      <button type="button" onClick={onAction} className="flex-shrink-0 font-sans text-[10.5px] font-semibold text-accent hover:underline">
+      <button
+        type="button"
+        onClick={onAction}
+        className="flex-shrink-0 font-sans text-[10.5px] font-semibold text-accent hover:underline"
+      >
         {actionLabel}
       </button>
     </div>

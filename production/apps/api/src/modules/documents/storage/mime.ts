@@ -23,6 +23,8 @@ export function detectMimeType(data: Buffer): string {
     if (match) return sig.mimeType;
   }
   const sample = data.subarray(0, 512);
-  const isPrintableText = sample.every((b) => b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126) || b >= 128);
+  const isPrintableText = sample.every(
+    (b) => b === 9 || b === 10 || b === 13 || (b >= 32 && b <= 126) || b >= 128,
+  );
   return isPrintableText ? "text/plain" : "application/octet-stream";
 }

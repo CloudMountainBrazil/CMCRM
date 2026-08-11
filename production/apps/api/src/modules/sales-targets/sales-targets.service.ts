@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -46,11 +52,21 @@ export class SalesTargetsService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   private canManage(viewer: ViewerScope): boolean {
@@ -59,18 +75,32 @@ export class SalesTargetsService {
 
   /** `null` = vê todas as metas; `sql<boolean>` = condição de escopo a aplicar num `.where()`. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       const memberIds = teamIds.length
-        ? (await trx.selectFrom("users").select("id").where("team_id", "in", teamIds).execute()).map((u) => u.id)
+        ? (
+            await trx.selectFrom("users").select("id").where("team_id", "in", teamIds).execute()
+          ).map((u) => u.id)
         : [];
       if (teamIds.length === 0 && memberIds.length === 0) return sql<boolean>`false`;
-      const teamCond = teamIds.length ? sql<boolean>`sales_targets.team_id in (${sql.join(teamIds)})` : sql<boolean>`false`;
-      const userCond = memberIds.length ? sql<boolean>`sales_targets.user_id in (${sql.join(memberIds)})` : sql<boolean>`false`;
+      const teamCond = teamIds.length
+        ? sql<boolean>`sales_targets.team_id in (${sql.join(teamIds)})`
+        : sql<boolean>`false`;
+      const userCond = memberIds.length
+        ? sql<boolean>`sales_targets.user_id in (${sql.join(memberIds)})`
+        : sql<boolean>`false`;
       return sql<boolean>`(${teamCond}) or (${userCond})`;
     }
     return sql<boolean>`sales_targets.user_id = ${viewer.userId}`;
@@ -95,7 +125,8 @@ export class SalesTargetsService {
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateSalesTargetDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      if (!this.canManage(viewer)) throw new ForbiddenException("perfil sem permissão para cadastrar metas de vendas");
+      if (!this.canManage(viewer))
+        throw new ForbiddenException("perfil sem permissão para cadastrar metas de vendas");
 
       if ((dto.userId && dto.teamId) || (!dto.userId && !dto.teamId)) {
         throw new BadRequestException("informe exatamente um alvo: vendedor OU equipe");
@@ -104,11 +135,19 @@ export class SalesTargetsService {
         throw new BadRequestException("período inválido: data final anterior à inicial");
       }
       if (dto.userId) {
-        const exists = await trx.selectFrom("users").select("id").where("id", "=", dto.userId).executeTakeFirst();
+        const exists = await trx
+          .selectFrom("users")
+          .select("id")
+          .where("id", "=", dto.userId)
+          .executeTakeFirst();
         if (!exists) throw new BadRequestException("vendedor informado não pertence à organização");
       }
       if (dto.teamId) {
-        const exists = await trx.selectFrom("teams").select("id").where("id", "=", dto.teamId).executeTakeFirst();
+        const exists = await trx
+          .selectFrom("teams")
+          .select("id")
+          .where("id", "=", dto.teamId)
+          .executeTakeFirst();
         if (!exists) throw new BadRequestException("equipe informada não pertence à organização");
       }
 
@@ -140,8 +179,13 @@ export class SalesTargetsService {
   async remove(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      if (!this.canManage(viewer)) throw new ForbiddenException("perfil sem permissão para remover metas de vendas");
-      const deleted = await trx.deleteFrom("sales_targets").where("id", "=", id).returning(["id"]).executeTakeFirst();
+      if (!this.canManage(viewer))
+        throw new ForbiddenException("perfil sem permissão para remover metas de vendas");
+      const deleted = await trx
+        .deleteFrom("sales_targets")
+        .where("id", "=", id)
+        .returning(["id"])
+        .executeTakeFirst();
       if (!deleted) throw new NotFoundException("meta não encontrada");
     });
   }

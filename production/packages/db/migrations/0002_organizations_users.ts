@@ -17,7 +17,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("users")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("email", "text", (c) => c.notNull())
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("role", "text", (c) => c.notNull().defaultTo("member"))
@@ -25,7 +27,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addUniqueConstraint("users_org_email_key", ["organization_id", "email"])
     .execute();
 
-  await db.schema.createIndex("users_org_idx").on("users").columns(["organization_id", "email"]).execute();
+  await db.schema
+    .createIndex("users_org_idx")
+    .on("users")
+    .columns(["organization_id", "email"])
+    .execute();
 
   // organizations não tem organization_id (ela É o tenant) — só política de select;
   // criação é operação privilegiada da role migrator (dona da tabela, ignora RLS),

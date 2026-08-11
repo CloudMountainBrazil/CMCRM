@@ -46,15 +46,22 @@ export class CompaniesService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
-    @Inject(AccountIntelligenceService) private readonly accountIntelligence: AccountIntelligenceService,
+    @Inject(AccountIntelligenceService)
+    private readonly accountIntelligence: AccountIntelligenceService,
   ) {}
 
   /** "Melhor esforço" real (doc 12 §3 Fase 16) — uma falha aqui NUNCA impede a empresa de ser criada/editada, só fica registrada em log. */
-  private async triggerAccountIntelligence(tenantContext: TenantContext, viewerEmail: string, company: { id: string; taxId: string | null; domain: string | null; name: string }) {
+  private async triggerAccountIntelligence(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    company: { id: string; taxId: string | null; domain: string | null; name: string },
+  ) {
     try {
       await this.accountIntelligence.enrich(tenantContext, viewerEmail, company, "automatico");
     } catch (err) {
-      this.logger.warn(`enriquecimento automático de inteligência de conta falhou para empresa ${company.id} (melhor esforço, doc 12 Fase 16): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(
+        `enriquecimento automático de inteligência de conta falhou para empresa ${company.id} (melhor esforço, doc 12 Fase 16): ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -96,7 +103,10 @@ export class CompaniesService {
           .where(
             sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(companies.name) % f_unaccent(${trimmed}))`,
           )
-          .orderBy(sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`, "desc");
+          .orderBy(
+            sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
+            "desc",
+          );
       } else {
         builder = builder.orderBy("companies.created_at", "desc");
       }
@@ -155,7 +165,9 @@ export class CompaniesService {
   }
 
   async findById(tenantContext: TenantContext, id: string) {
-    const company = await withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, id).executeTakeFirst());
+    const company = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectDetail(trx, id).executeTakeFirst(),
+    );
     if (!company) throw new NotFoundException("empresa não encontrada");
     return company;
   }
@@ -170,7 +182,11 @@ export class CompaniesService {
    * Mesmo padrão de checagem já usado em `EconomicGroupsService.linkCompany`.
    */
   private async assertEconomicGroupInTenant(trx: Transaction<Database>, economicGroupId: string) {
-    const group = await trx.selectFrom("economic_groups").select(["id"]).where("id", "=", economicGroupId).executeTakeFirst();
+    const group = await trx
+      .selectFrom("economic_groups")
+      .select(["id"])
+      .where("id", "=", economicGroupId)
+      .executeTakeFirst();
     if (!group) throw new BadRequestException("grupo econômico não encontrado");
   }
 
@@ -220,7 +236,12 @@ export class CompaniesService {
     });
 
     if (dto.isStrategic === true) {
-      await this.triggerAccountIntelligence(tenantContext, viewerEmail, { id: created.id, taxId: created.taxId, domain: created.domain, name: created.name ?? "" });
+      await this.triggerAccountIntelligence(tenantContext, viewerEmail, {
+        id: created.id,
+        taxId: created.taxId,
+        domain: created.domain,
+        name: created.name ?? "",
+      });
     }
 
     return created;
@@ -232,9 +253,18 @@ export class CompaniesService {
    * chamadores internos sem contexto de viewer real (ex. `EconomicGroupsService.linkCompany`,
    * que nunca muda `isStrategic`) seguem funcionando sem passar o parâmetro.
    */
-  async update(tenantContext: TenantContext, id: string, dto: UpdateCompanyDto, viewerEmail?: string) {
+  async update(
+    tenantContext: TenantContext,
+    id: string,
+    dto: UpdateCompanyDto,
+    viewerEmail?: string,
+  ) {
     const result = await withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("companies").select(["id", "is_strategic as isStrategic"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("companies")
+        .select(["id", "is_strategic as isStrategic"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("empresa não encontrada");
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
 
@@ -249,10 +279,16 @@ export class CompaniesService {
           ...(dto.segment !== undefined ? { segment: dto.segment } : {}),
           ...(dto.type !== undefined ? { type: dto.type } : {}),
           ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
-          ...(dto.relationshipStatus !== undefined ? { relationship_status: dto.relationshipStatus } : {}),
+          ...(dto.relationshipStatus !== undefined
+            ? { relationship_status: dto.relationshipStatus }
+            : {}),
           ...(dto.potential !== undefined ? { potential: dto.potential } : {}),
-          ...(dto.lastInteractionAt !== undefined ? { last_interaction_at: dto.lastInteractionAt } : {}),
-          ...(dto.lastInteractionSummary !== undefined ? { last_interaction_summary: dto.lastInteractionSummary } : {}),
+          ...(dto.lastInteractionAt !== undefined
+            ? { last_interaction_at: dto.lastInteractionAt }
+            : {}),
+          ...(dto.lastInteractionSummary !== undefined
+            ? { last_interaction_summary: dto.lastInteractionSummary }
+            : {}),
           ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
           ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
@@ -267,7 +303,12 @@ export class CompaniesService {
     });
 
     if (result.becameStrategic && viewerEmail) {
-      await this.triggerAccountIntelligence(tenantContext, viewerEmail, { id: result.updated.id, taxId: result.updated.taxId, domain: result.updated.domain, name: result.updated.name ?? "" });
+      await this.triggerAccountIntelligence(tenantContext, viewerEmail, {
+        id: result.updated.id,
+        taxId: result.updated.taxId,
+        domain: result.updated.domain,
+        name: result.updated.name ?? "",
+      });
     }
 
     return result.updated;
@@ -287,7 +328,8 @@ export class CompaniesService {
 
     const header = lines[0]!.split(",").map((column) => column.trim().toLowerCase());
     const nameIdx = header.indexOf("nome");
-    if (nameIdx === -1) throw new BadRequestException("CSV precisa de uma coluna 'nome' no cabeçalho");
+    if (nameIdx === -1)
+      throw new BadRequestException("CSV precisa de uma coluna 'nome' no cabeçalho");
     const segmentIdx = header.indexOf("segmento");
     const taxIdIdx = header.indexOf("cnpj");
     const sectorIdx = header.indexOf("setor");

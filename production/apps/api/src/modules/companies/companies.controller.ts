@@ -1,4 +1,16 @@
-import { BadRequestException, Body, Controller, Get, Inject, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 import type { TenantContext } from "db";
@@ -17,13 +29,17 @@ import { UpdateCompanyDto } from "./dto/update-company.dto.js";
 export class CompaniesController {
   constructor(
     @Inject(CompaniesService) private readonly companies: CompaniesService,
-    @Inject(AccountIntelligenceService) private readonly accountIntelligence: AccountIntelligenceService,
+    @Inject(AccountIntelligenceService)
+    private readonly accountIntelligence: AccountIntelligenceService,
   ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista empresas reais da organização; ?q= aciona busca full-text real (FTS + pg_trgm), nunca filtro em memória" })
+  @ApiOperation({
+    summary:
+      "Lista empresas reais da organização; ?q= aciona busca full-text real (FTS + pg_trgm), nunca filtro em memória",
+  })
   list(@TenantCtx() tenantContext: TenantContext, @Query("q") q?: string) {
     return this.companies.list(tenantContext, q);
   }
@@ -39,23 +55,41 @@ export class CompaniesController {
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria empresa real. Restrito a perfis com permissão de escrita (403 real para Visualizador)." })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateCompanyDto) {
+  @ApiOperation({
+    summary:
+      "Cria empresa real. Restrito a perfis com permissão de escrita (403 real para Visualizador).",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateCompanyDto,
+  ) {
     return this.companies.create(tenantContext, viewerEmail, dto);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Edita empresa real. Restrito a perfis com permissão de escrita. Marcar isStrategic=true dispara enriquecimento automático real de inteligência de conta (doc 12 Fase 16)." })
-  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateCompanyDto) {
+  @ApiOperation({
+    summary:
+      "Edita empresa real. Restrito a perfis com permissão de escrita. Marcar isStrategic=true dispara enriquecimento automático real de inteligência de conta (doc 12 Fase 16).",
+  })
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateCompanyDto,
+  ) {
     return this.companies.update(tenantContext, id, dto, viewerEmail);
   }
 
   @Get(":id/account-intelligence")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Última análise real de inteligência de conta (mapa de influência/SOW/poder de compra, doc 12 §3 Fase 16) — null se nunca rodou para esta empresa." })
+  @ApiOperation({
+    summary:
+      "Última análise real de inteligência de conta (mapa de influência/SOW/poder de compra, doc 12 §3 Fase 16) — null se nunca rodou para esta empresa.",
+  })
   async getAccountIntelligence(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
     await this.companies.findById(tenantContext, id);
     return this.accountIntelligence.getLatest(tenantContext, id);
@@ -64,10 +98,22 @@ export class CompaniesController {
   @Post(":id/account-intelligence/enrich")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Dispara sob demanda (botão 'Enriquecer', doc 12 §3 Fase 16) o mesmo fluxo real do gatilho automático: contatos via Econodata + síntese real de IA." })
-  async enrichAccountIntelligence(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary:
+      "Dispara sob demanda (botão 'Enriquecer', doc 12 §3 Fase 16) o mesmo fluxo real do gatilho automático: contatos via Econodata + síntese real de IA.",
+  })
+  async enrichAccountIntelligence(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     const company = await this.companies.findById(tenantContext, id);
-    return this.accountIntelligence.enrich(tenantContext, viewerEmail, { id: company.id, taxId: company.taxId, domain: company.domain, name: company.name ?? "" }, "manual");
+    return this.accountIntelligence.enrich(
+      tenantContext,
+      viewerEmail,
+      { id: company.id, taxId: company.taxId, domain: company.domain, name: company.name ?? "" },
+      "manual",
+    );
   }
 
   /**
@@ -79,7 +125,10 @@ export class CompaniesController {
   @Post("import")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo" })
+  @ApiOperation({
+    summary:
+      "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo",
+  })
   async importCsv(@TenantCtx() tenantContext: TenantContext, @Req() request: FastifyRequest) {
     const file = await request.file();
     if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");

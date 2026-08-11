@@ -13,11 +13,17 @@ import { Kysely } from "kysely";
  * outras migrations deste projeto, ex. `dropTable`).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("sla_events").alterColumn("days_since_last_contact", (col) => col.dropNotNull()).execute();
+  await db.schema
+    .alterTable("sla_events")
+    .alterColumn("days_since_last_contact", (col) => col.dropNotNull())
+    .execute();
   await db.schema.alterTable("sla_events").addColumn("days_overdue", "integer").execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   await db.schema.alterTable("sla_events").dropColumn("days_overdue").execute();
-  await db.schema.alterTable("sla_events").alterColumn("days_since_last_contact", (col) => col.setNotNull()).execute();
+  await db.schema
+    .alterTable("sla_events")
+    .alterColumn("days_since_last_contact", (col) => col.setNotNull())
+    .execute();
 }

@@ -1,4 +1,15 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, Res, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
@@ -14,7 +25,9 @@ import { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
 @ApiTags("communications")
 @Controller("communications")
 export class CommunicationsController {
-  constructor(@Inject(CommunicationsService) private readonly communications: CommunicationsService) {}
+  constructor(
+    @Inject(CommunicationsService) private readonly communications: CommunicationsService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
@@ -31,14 +44,25 @@ export class CommunicationsController {
     // página já paginada (doc 10 §3).
     @Query("search") search?: string,
   ) {
-    return this.communications.list(tenantContext, viewerEmail, { status, companyId, opportunityId, search });
+    return this.communications.list(tenantContext, viewerEmail, {
+      status,
+      companyId,
+      opportunityId,
+      search,
+    });
   }
 
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Comunicação real por id (404 se fora do escopo de visibilidade do perfil)" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "Comunicação real por id (404 se fora do escopo de visibilidade do perfil)",
+  })
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.communications.findById(tenantContext, viewerEmail, id);
   }
 
@@ -46,14 +70,21 @@ export class CommunicationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Mensagens reais da thread, em ordem cronológica" })
-  listMessages(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  listMessages(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.communications.listMessages(tenantContext, viewerEmail, id);
   }
 
   @Get("messages/:messageId/attachments/:attachmentId")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Baixa o conteúdo real do anexo — bloqueado (400) se ainda não escaneado, infectado, ou falha no scan" })
+  @ApiOperation({
+    summary:
+      "Baixa o conteúdo real do anexo — bloqueado (400) se ainda não escaneado, infectado, ou falha no scan",
+  })
   async getAttachmentContent(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -61,7 +92,12 @@ export class CommunicationsController {
     @Param("attachmentId") attachmentId: string,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const { fileName, contentType, data } = await this.communications.getAttachmentContent(tenantContext, viewerEmail, messageId, attachmentId);
+    const { fileName, contentType, data } = await this.communications.getAttachmentContent(
+      tenantContext,
+      viewerEmail,
+      messageId,
+      attachmentId,
+    );
     reply.header("Content-Type", contentType);
     reply.header("Content-Disposition", `attachment; filename="${encodeURIComponent(fileName)}"`);
     // Achado LOW da revisão de segurança: `contentType` vem declarado pelo remetente externo
@@ -88,8 +124,14 @@ export class CommunicationsController {
   @Patch(":id/claim")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Assume a conversa real (atribui a si mesmo, move para em_atendimento)" })
-  claim(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "Assume a conversa real (atribui a si mesmo, move para em_atendimento)",
+  })
+  claim(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.communications.claim(tenantContext, viewerEmail, id);
   }
 

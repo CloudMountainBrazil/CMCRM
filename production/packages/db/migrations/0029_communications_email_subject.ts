@@ -1,4 +1,4 @@
-import { Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 12 ("escopo ampliado 09/08/2026") —
@@ -25,7 +25,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   // produto é modesto (mesma disciplina de "não otimizar prematuramente" já usada em outras
   // fases); se a busca por `ILIKE` em produção real mostrar necessidade de índice trigram
   // (`pg_trgm`), é um follow-up dedicado, não parte deste fix.
-  await db.schema.createIndex("communications_org_subject_idx").on("communications").columns(["organization_id", "subject"]).execute();
+  await db.schema
+    .createIndex("communications_org_subject_idx")
+    .on("communications")
+    .columns(["organization_id", "subject"])
+    .execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

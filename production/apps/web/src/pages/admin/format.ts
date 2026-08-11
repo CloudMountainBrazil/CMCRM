@@ -7,7 +7,9 @@ export interface BadgeInfo {
 }
 
 export function userStatusBadge(user: UserDto): BadgeInfo {
-  return user.status === "convite-pendente" ? { label: "Convite pendente", variant: "warning" } : { label: "Ativo", variant: "success" };
+  return user.status === "convite-pendente"
+    ? { label: "Convite pendente", variant: "warning" }
+    : { label: "Ativo", variant: "success" };
 }
 
 export function userProfileLabel(user: UserDto): string {

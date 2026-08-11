@@ -17,7 +17,10 @@ export class IntegrationsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Status real de conexão (Google Workspace/Microsoft 365) — sempre as 2 entradas, mesmo sem conexão nenhuma" })
+  @ApiOperation({
+    summary:
+      "Status real de conexão (Google Workspace/Microsoft 365) — sempre as 2 entradas, mesmo sem conexão nenhuma",
+  })
   list(@TenantCtx() tenantContext: TenantContext) {
     return this.integrations.list(tenantContext);
   }
@@ -25,7 +28,10 @@ export class IntegrationsController {
   @Post("google/connect")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Inicia o OAuth real do Google Workspace — 400 real se GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI ausentes (ADR 0008)" })
+  @ApiOperation({
+    summary:
+      "Inicia o OAuth real do Google Workspace — 400 real se GOOGLE_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI ausentes (ADR 0008)",
+  })
   connectGoogle(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.integrations.connectGoogle(tenantContext, viewerEmail);
   }
@@ -33,16 +39,28 @@ export class IntegrationsController {
   @Post("microsoft/connect")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Inicia o OAuth real da Microsoft 365 — 400 real se MS_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI ausentes (ADR 0009)" })
-  connectMicrosoft(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: ConnectMicrosoftDto) {
+  @ApiOperation({
+    summary:
+      "Inicia o OAuth real da Microsoft 365 — 400 real se MS_OAUTH_CLIENT_ID/SECRET/REDIRECT_URI ausentes (ADR 0009)",
+  })
+  connectMicrosoft(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: ConnectMicrosoftDto,
+  ) {
     return this.integrations.connectMicrosoft(tenantContext, viewerEmail, dto);
   }
 
   @Delete(":provider")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Desconecta real (limpa tokens cifrados e watches) — provider 'google' | 'microsoft'" })
-  disconnect(@TenantCtx() tenantContext: TenantContext, @Param("provider") provider: IntegrationProvider) {
+  @ApiOperation({
+    summary: "Desconecta real (limpa tokens cifrados e watches) — provider 'google' | 'microsoft'",
+  })
+  disconnect(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("provider") provider: IntegrationProvider,
+  ) {
     return this.integrations.disconnect(tenantContext, provider);
   }
 }

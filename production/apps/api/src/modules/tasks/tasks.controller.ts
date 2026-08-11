@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -19,7 +29,9 @@ export class TasksController {
   @Get("me/day")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Tarefas atrasadas e de hoje atribuídas ao usuário autenticado (Meu Dia)" })
+  @ApiOperation({
+    summary: "Tarefas atrasadas e de hoje atribuídas ao usuário autenticado (Meu Dia)",
+  })
   myDay(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.tasks.listMyDay(tenantContext, viewerEmail);
   }
@@ -27,7 +39,10 @@ export class TasksController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista tarefas reais visíveis ao perfil do usuário (Gestor: só a equipe; Pré-vendas: só as próprias)" })
+  @ApiOperation({
+    summary:
+      "Lista tarefas reais visíveis ao perfil do usuário (Gestor: só a equipe; Pré-vendas: só as próprias)",
+  })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -36,22 +51,37 @@ export class TasksController {
     @Query("personId") personId?: string,
     @Query("status") status?: string,
   ) {
-    return this.tasks.list(tenantContext, viewerEmail, { companyId, opportunityId, personId, status });
+    return this.tasks.list(tenantContext, viewerEmail, {
+      companyId,
+      opportunityId,
+      personId,
+      status,
+    });
   }
 
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Tarefa real por id (404 se fora do escopo de visibilidade do perfil)" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.tasks.findById(tenantContext, viewerEmail, id);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria tarefa real, opcionalmente vinculada a empresa/oportunidade/pessoa" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateTaskDto) {
+  @ApiOperation({
+    summary: "Cria tarefa real, opcionalmente vinculada a empresa/oportunidade/pessoa",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateTaskDto,
+  ) {
     return this.tasks.create(tenantContext, viewerEmail, dto);
   }
 
@@ -59,7 +89,12 @@ export class TasksController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Edita campos da tarefa (inclui status)" })
-  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateTaskDto) {
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateTaskDto,
+  ) {
     return this.tasks.update(tenantContext, viewerEmail, id, dto);
   }
 
@@ -67,7 +102,11 @@ export class TasksController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Atalho real do botão 'Concluir' — grava completed_at" })
-  complete(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  complete(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.tasks.complete(tenantContext, viewerEmail, id);
   }
 }

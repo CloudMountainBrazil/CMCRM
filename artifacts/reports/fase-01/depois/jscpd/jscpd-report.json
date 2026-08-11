@@ -1,0 +1,4449 @@
+{
+  "duplicates": [
+    {
+      "firstFile": {
+        "end": 26,
+        "endLoc": {
+          "column": 31,
+          "line": 26,
+          "position": 1199
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 26,
+      "secondFile": {
+        "end": 21,
+        "endLoc": {
+          "column": 31,
+          "line": 21,
+          "position": 780
+        },
+        "name": "modules/ai-agents/ai-agents-temporal-client.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 61
+    },
+    {
+      "firstFile": {
+        "end": 74,
+        "endLoc": {
+          "column": 1,
+          "line": 74,
+          "position": 2652
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 79,
+          "line": 33,
+          "position": 1452
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 42,
+      "secondFile": {
+        "end": 84,
+        "endLoc": {
+          "column": 1,
+          "line": 84,
+          "position": 3349
+        },
+        "name": "modules/ai-agents/ai-agents-temporal-client.service.ts",
+        "start": 43,
+        "startLoc": {
+          "column": 68,
+          "line": 43,
+          "position": 2149
+        }
+      },
+      "tokens": 210
+    },
+    {
+      "firstFile": {
+        "end": 52,
+        "endLoc": {
+          "column": 7,
+          "line": 52,
+          "position": 2035
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 79,
+          "line": 33,
+          "position": 1452
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 63,
+        "endLoc": {
+          "column": 7,
+          "line": 63,
+          "position": 2693
+        },
+        "name": "modules/communications/whatsapp/temporal-client.service.ts",
+        "start": 37,
+        "startLoc": {
+          "column": 68,
+          "line": 37,
+          "position": 1678
+        }
+      },
+      "tokens": 106
+    },
+    {
+      "firstFile": {
+        "end": 52,
+        "endLoc": {
+          "column": 7,
+          "line": 52,
+          "position": 2035
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 79,
+          "line": 33,
+          "position": 1452
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 50,
+        "endLoc": {
+          "column": 7,
+          "line": 50,
+          "position": 1923
+        },
+        "name": "modules/documents/documents-temporal-client.service.ts",
+        "start": 31,
+        "startLoc": {
+          "column": 69,
+          "line": 31,
+          "position": 1340
+        }
+      },
+      "tokens": 106
+    },
+    {
+      "firstFile": {
+        "end": 52,
+        "endLoc": {
+          "column": 7,
+          "line": 52,
+          "position": 2035
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 79,
+          "line": 33,
+          "position": 1452
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 70,
+        "endLoc": {
+          "column": 7,
+          "line": 70,
+          "position": 2505
+        },
+        "name": "modules/integrations/integrations-temporal-client.service.ts",
+        "start": 43,
+        "startLoc": {
+          "column": 72,
+          "line": 43,
+          "position": 1347
+        }
+      },
+      "tokens": 106
+    },
+    {
+      "firstFile": {
+        "end": 52,
+        "endLoc": {
+          "column": 23,
+          "line": 52,
+          "position": 2051
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 79,
+          "line": 33,
+          "position": 1452
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 46,
+        "endLoc": {
+          "column": 30,
+          "line": 46,
+          "position": 1581
+        },
+        "name": "modules/meetings/meetings-temporal-client.service.ts",
+        "start": 27,
+        "startLoc": {
+          "column": 68,
+          "line": 27,
+          "position": 975
+        }
+      },
+      "tokens": 110
+    },
+    {
+      "firstFile": {
+        "end": 52,
+        "endLoc": {
+          "column": 7,
+          "line": 52,
+          "position": 2035
+        },
+        "name": "modules/account-intelligence/account-intelligence-temporal-client.service.ts",
+        "start": 34,
+        "startLoc": {
+          "column": 2,
+          "line": 34,
+          "position": 1462
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 57,
+        "endLoc": {
+          "column": 7,
+          "line": 57,
+          "position": 2112
+        },
+        "name": "modules/billing/billing-temporal-client.service.ts",
+        "start": 39,
+        "startLoc": {
+          "column": 2,
+          "line": 39,
+          "position": 1539
+        }
+      },
+      "tokens": 102
+    },
+    {
+      "firstFile": {
+        "end": 17,
+        "endLoc": {
+          "column": 8,
+          "line": 17,
+          "position": 487
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 17,
+      "secondFile": {
+        "end": 17,
+        "endLoc": {
+          "column": 8,
+          "line": 17,
+          "position": 487
+        },
+        "name": "modules/ai-knowledge/ai-knowledge.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 66
+    },
+    {
+      "firstFile": {
+        "end": 17,
+        "endLoc": {
+          "column": 8,
+          "line": 17,
+          "position": 487
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 17,
+      "secondFile": {
+        "end": 17,
+        "endLoc": {
+          "column": 8,
+          "line": 17,
+          "position": 487
+        },
+        "name": "modules/ai-memory/ai-memory.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 66
+    },
+    {
+      "firstFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/opportunities/opportunities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 73
+    },
+    {
+      "firstFile": {
+        "end": 16,
+        "endLoc": {
+          "column": 8,
+          "line": 16,
+          "position": 403
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 16,
+      "secondFile": {
+        "end": 16,
+        "endLoc": {
+          "column": 8,
+          "line": 16,
+          "position": 403
+        },
+        "name": "modules/people/people.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 59
+    },
+    {
+      "firstFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/proposals/proposals.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 73
+    },
+    {
+      "firstFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/tasks/tasks.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 73
+    },
+    {
+      "firstFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 564
+        },
+        "name": "modules/activities/activities.controller.ts",
+        "start": 3,
+        "startLoc": {
+          "column": 12,
+          "line": 3,
+          "position": 29
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 16,
+      "secondFile": {
+        "end": 19,
+        "endLoc": {
+          "column": 8,
+          "line": 19,
+          "position": 574
+        },
+        "name": "modules/calendar-events/calendar-events.controller.ts",
+        "start": 4,
+        "startLoc": {
+          "column": 8,
+          "line": 4,
+          "position": 39
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 14,
+        "endLoc": {
+          "column": 8,
+          "line": 14,
+          "position": 484
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 8,
+          "line": 15,
+          "position": 526
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 2,
+        "startLoc": {
+          "column": 0,
+          "line": 2,
+          "position": 42
+        }
+      },
+      "tokens": 69
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 8,
+          "line": 12,
+          "position": 332
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 8,
+          "line": 12,
+          "position": 332
+        },
+        "name": "modules/leads/leads.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 55
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 6,
+          "line": 12,
+          "position": 330
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 6,
+          "line": 12,
+          "position": 330
+        },
+        "name": "modules/opportunities/opportunities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 54
+    },
+    {
+      "firstFile": {
+        "end": 13,
+        "endLoc": {
+          "column": 6,
+          "line": 13,
+          "position": 400
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 13,
+        "endLoc": {
+          "column": 6,
+          "line": 13,
+          "position": 412
+        },
+        "name": "modules/proposals/proposals.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 61
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 25,
+          "line": 12,
+          "position": 349
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 13,
+          "line": 12,
+          "position": 337
+        },
+        "name": "modules/sales-targets/sales-targets.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 56
+    },
+    {
+      "firstFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 13,
+          "line": 15,
+          "position": 550
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 13,
+          "line": 15,
+          "position": 550
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 77
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 52,
+        "startLoc": {
+          "column": 31,
+          "line": 52,
+          "position": 1955
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 53,
+      "secondFile": {
+        "end": 106,
+        "endLoc": {
+          "column": 25,
+          "line": 106,
+          "position": 3800
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 55,
+        "startLoc": {
+          "column": 26,
+          "line": 55,
+          "position": 1812
+        }
+      },
+      "tokens": 281
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 57,
+        "startLoc": {
+          "column": 65,
+          "line": 57,
+          "position": 2263
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 48,
+      "secondFile": {
+        "end": 120,
+        "endLoc": {
+          "column": 25,
+          "line": 120,
+          "position": 5089
+        },
+        "name": "modules/communications/communications.service.ts",
+        "start": 79,
+        "startLoc": {
+          "column": 63,
+          "line": 79,
+          "position": 3630
+        }
+      },
+      "tokens": 232
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 57,
+        "startLoc": {
+          "column": 65,
+          "line": 57,
+          "position": 2263
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 48,
+      "secondFile": {
+        "end": 117,
+        "endLoc": {
+          "column": 25,
+          "line": 117,
+          "position": 4547
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 76,
+        "startLoc": {
+          "column": 61,
+          "line": 76,
+          "position": 3039
+        }
+      },
+      "tokens": 232
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 57,
+        "startLoc": {
+          "column": 65,
+          "line": 57,
+          "position": 2263
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 48,
+      "secondFile": {
+        "end": 110,
+        "endLoc": {
+          "column": 25,
+          "line": 110,
+          "position": 4138
+        },
+        "name": "modules/meetings/meetings.service.ts",
+        "start": 70,
+        "startLoc": {
+          "column": 99,
+          "line": 70,
+          "position": 2797
+        }
+      },
+      "tokens": 232
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 58,
+        "startLoc": {
+          "column": 2,
+          "line": 58,
+          "position": 2267
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 47,
+      "secondFile": {
+        "end": 110,
+        "endLoc": {
+          "column": 25,
+          "line": 110,
+          "position": 4280
+        },
+        "name": "modules/opportunities/opportunities.service.ts",
+        "start": 61,
+        "startLoc": {
+          "column": 70,
+          "line": 61,
+          "position": 2169
+        }
+      },
+      "tokens": 231
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 25,
+          "line": 104,
+          "position": 4039
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 78,
+        "startLoc": {
+          "column": 4,
+          "line": 78,
+          "position": 2977
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 27,
+      "secondFile": {
+        "end": 85,
+        "endLoc": {
+          "column": 25,
+          "line": 85,
+          "position": 3402
+        },
+        "name": "modules/leads/leads.service.ts",
+        "start": 65,
+        "startLoc": {
+          "column": 85,
+          "line": 65,
+          "position": 2654
+        }
+      },
+      "tokens": 120
+    },
+    {
+      "firstFile": {
+        "end": 102,
+        "endLoc": {
+          "column": 52,
+          "line": 102,
+          "position": 3953
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 78,
+        "startLoc": {
+          "column": 5,
+          "line": 78,
+          "position": 2978
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 25,
+      "secondFile": {
+        "end": 91,
+        "endLoc": {
+          "column": 52,
+          "line": 91,
+          "position": 3435
+        },
+        "name": "modules/sales-targets/sales-targets.service.ts",
+        "start": 73,
+        "startLoc": {
+          "column": 86,
+          "line": 73,
+          "position": 2793
+        }
+      },
+      "tokens": 99
+    },
+    {
+      "firstFile": {
+        "end": 149,
+        "endLoc": {
+          "column": 11,
+          "line": 149,
+          "position": 6261
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 139,
+        "startLoc": {
+          "column": 53,
+          "line": 139,
+          "position": 5804
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 205,
+        "endLoc": {
+          "column": 11,
+          "line": 205,
+          "position": 9610
+        },
+        "name": "modules/communications/communications.service.ts",
+        "start": 195,
+        "startLoc": {
+          "column": 61,
+          "line": 195,
+          "position": 9153
+        }
+      },
+      "tokens": 100
+    },
+    {
+      "firstFile": {
+        "end": 149,
+        "endLoc": {
+          "column": 11,
+          "line": 149,
+          "position": 6261
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 139,
+        "startLoc": {
+          "column": 72,
+          "line": 139,
+          "position": 5823
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 159,
+        "endLoc": {
+          "column": 11,
+          "line": 159,
+          "position": 6480
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 149,
+        "startLoc": {
+          "column": 70,
+          "line": 149,
+          "position": 6042
+        }
+      },
+      "tokens": 93
+    },
+    {
+      "firstFile": {
+        "end": 149,
+        "endLoc": {
+          "column": 11,
+          "line": 149,
+          "position": 6261
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 139,
+        "startLoc": {
+          "column": 72,
+          "line": 139,
+          "position": 5823
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 171,
+        "endLoc": {
+          "column": 11,
+          "line": 171,
+          "position": 7102
+        },
+        "name": "modules/meetings/meetings.service.ts",
+        "start": 161,
+        "startLoc": {
+          "column": 59,
+          "line": 161,
+          "position": 6664
+        }
+      },
+      "tokens": 93
+    },
+    {
+      "firstFile": {
+        "end": 149,
+        "endLoc": {
+          "column": 11,
+          "line": 149,
+          "position": 6261
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 139,
+        "startLoc": {
+          "column": 61,
+          "line": 139,
+          "position": 5812
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 151,
+        "endLoc": {
+          "column": 11,
+          "line": 151,
+          "position": 6011
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 141,
+        "startLoc": {
+          "column": 50,
+          "line": 141,
+          "position": 5562
+        }
+      },
+      "tokens": 98
+    },
+    {
+      "firstFile": {
+        "end": 188,
+        "endLoc": {
+          "column": 3,
+          "line": 188,
+          "position": 7657
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 151,
+        "startLoc": {
+          "column": 21,
+          "line": 151,
+          "position": 6407
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 38,
+      "secondFile": {
+        "end": 428,
+        "endLoc": {
+          "column": 3,
+          "line": 428,
+          "position": 19254
+        },
+        "name": "modules/communications/communications.service.ts",
+        "start": 398,
+        "startLoc": {
+          "column": 20,
+          "line": 398,
+          "position": 18456
+        }
+      },
+      "tokens": 129
+    },
+    {
+      "firstFile": {
+        "end": 180,
+        "endLoc": {
+          "column": 3,
+          "line": 180,
+          "position": 7424
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 151,
+        "startLoc": {
+          "column": 21,
+          "line": 151,
+          "position": 6407
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 30,
+      "secondFile": {
+        "end": 183,
+        "endLoc": {
+          "column": 3,
+          "line": 183,
+          "position": 7191
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 161,
+        "startLoc": {
+          "column": 21,
+          "line": 161,
+          "position": 6626
+        }
+      },
+      "tokens": 90
+    },
+    {
+      "firstFile": {
+        "end": 182,
+        "endLoc": {
+          "column": 9,
+          "line": 182,
+          "position": 7435
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 151,
+        "startLoc": {
+          "column": 21,
+          "line": 151,
+          "position": 6407
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 32,
+      "secondFile": {
+        "end": 197,
+        "endLoc": {
+          "column": 7,
+          "line": 197,
+          "position": 7818
+        },
+        "name": "modules/meetings/meetings.service.ts",
+        "start": 173,
+        "startLoc": {
+          "column": 20,
+          "line": 173,
+          "position": 7244
+        }
+      },
+      "tokens": 91
+    },
+    {
+      "firstFile": {
+        "end": 194,
+        "endLoc": {
+          "column": 79,
+          "line": 194,
+          "position": 7954
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 151,
+        "startLoc": {
+          "column": 21,
+          "line": 151,
+          "position": 6407
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 44,
+      "secondFile": {
+        "end": 198,
+        "endLoc": {
+          "column": 7,
+          "line": 198,
+          "position": 7422
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 153,
+        "startLoc": {
+          "column": 17,
+          "line": 153,
+          "position": 6142
+        }
+      },
+      "tokens": 188
+    },
+    {
+      "firstFile": {
+        "end": 223,
+        "endLoc": {
+          "column": 8,
+          "line": 223,
+          "position": 8968
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 210,
+        "startLoc": {
+          "column": 41,
+          "line": 210,
+          "position": 8655
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 231,
+        "endLoc": {
+          "column": 82,
+          "line": 231,
+          "position": 8881
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 222,
+        "startLoc": {
+          "column": 40,
+          "line": 222,
+          "position": 8585
+        }
+      },
+      "tokens": 58
+    },
+    {
+      "firstFile": {
+        "end": 223,
+        "endLoc": {
+          "column": 8,
+          "line": 223,
+          "position": 8968
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 211,
+        "startLoc": {
+          "column": 47,
+          "line": 211,
+          "position": 8704
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 177,
+        "endLoc": {
+          "column": 82,
+          "line": 177,
+          "position": 7124
+        },
+        "name": "modules/leads/leads.service.ts",
+        "start": 163,
+        "startLoc": {
+          "column": 48,
+          "line": 163,
+          "position": 6570
+        }
+      },
+      "tokens": 52
+    },
+    {
+      "firstFile": {
+        "end": 234,
+        "endLoc": {
+          "column": 43,
+          "line": 234,
+          "position": 9625
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 223,
+        "startLoc": {
+          "column": 26,
+          "line": 223,
+          "position": 8986
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 452,
+        "endLoc": {
+          "column": 43,
+          "line": 452,
+          "position": 20122
+        },
+        "name": "modules/communications/communications.service.ts",
+        "start": 443,
+        "startLoc": {
+          "column": 31,
+          "line": 443,
+          "position": 19668
+        }
+      },
+      "tokens": 94
+    },
+    {
+      "firstFile": {
+        "end": 234,
+        "endLoc": {
+          "column": 43,
+          "line": 234,
+          "position": 9625
+        },
+        "name": "modules/activities/activities.service.ts",
+        "start": 224,
+        "startLoc": {
+          "column": 2,
+          "line": 224,
+          "position": 8990
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 239,
+        "endLoc": {
+          "column": 43,
+          "line": 239,
+          "position": 9345
+        },
+        "name": "modules/tasks/tasks.service.ts",
+        "start": 231,
+        "startLoc": {
+          "column": 96,
+          "line": 231,
+          "position": 8895
+        }
+      },
+      "tokens": 93
+    },
+    {
+      "firstFile": {
+        "end": 39,
+        "endLoc": {
+          "column": 20,
+          "line": 39,
+          "position": 922
+        },
+        "name": "modules/activities/dto/create-activity.dto.ts",
+        "start": 24,
+        "startLoc": {
+          "column": 21,
+          "line": 24,
+          "position": 657
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 16,
+      "secondFile": {
+        "end": 25,
+        "endLoc": {
+          "column": 20,
+          "line": 25,
+          "position": 677
+        },
+        "name": "modules/communications/dto/update-communication.dto.ts",
+        "start": 10,
+        "startLoc": {
+          "column": 50,
+          "line": 10,
+          "position": 412
+        }
+      },
+      "tokens": 67
+    },
+    {
+      "firstFile": {
+        "end": 88,
+        "endLoc": {
+          "column": 7,
+          "line": 88,
+          "position": 3755
+        },
+        "name": "modules/ai-agents/ai-agents.service.ts",
+        "start": 70,
+        "startLoc": {
+          "column": 66,
+          "line": 70,
+          "position": 3259
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 60,
+        "endLoc": {
+          "column": 7,
+          "line": 60,
+          "position": 2538
+        },
+        "name": "modules/copilot/copilot.service.ts",
+        "start": 42,
+        "startLoc": {
+          "column": 65,
+          "line": 42,
+          "position": 2042
+        }
+      },
+      "tokens": 99
+    },
+    {
+      "firstFile": {
+        "end": 123,
+        "endLoc": {
+          "column": 16,
+          "line": 123,
+          "position": 6295
+        },
+        "name": "modules/ai-agents/ai-approval-decision.listener.ts",
+        "start": 113,
+        "startLoc": {
+          "column": 77,
+          "line": 113,
+          "position": 5974
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 188,
+        "endLoc": {
+          "column": 30,
+          "line": 188,
+          "position": 9070
+        },
+        "name": "modules/ai-agents/ai-approval-decision.listener.ts",
+        "start": 180,
+        "startLoc": {
+          "column": 67,
+          "line": 180,
+          "position": 8745
+        }
+      },
+      "tokens": 57
+    },
+    {
+      "firstFile": {
+        "end": 35,
+        "endLoc": {
+          "column": 7,
+          "line": 35,
+          "position": 828
+        },
+        "name": "modules/ai-analysis/ai-analysis.service.ts",
+        "start": 15,
+        "startLoc": {
+          "column": 30,
+          "line": 15,
+          "position": 516
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 21,
+      "secondFile": {
+        "end": 23,
+        "endLoc": {
+          "column": 7,
+          "line": 23,
+          "position": 451
+        },
+        "name": "api/ai-analysis.ts",
+        "start": 3,
+        "startLoc": {
+          "column": 80,
+          "line": 3,
+          "position": 139
+        }
+      },
+      "tokens": 70
+    },
+    {
+      "firstFile": {
+        "end": 42,
+        "endLoc": {
+          "column": 42,
+          "line": 42,
+          "position": 1894
+        },
+        "name": "modules/ai-knowledge/ai-knowledge.service.ts",
+        "start": 30,
+        "startLoc": {
+          "column": 32,
+          "line": 30,
+          "position": 1503
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 47,
+        "endLoc": {
+          "column": 33,
+          "line": 47,
+          "position": 2048
+        },
+        "name": "modules/ai-memory/ai-memory.service.ts",
+        "start": 34,
+        "startLoc": {
+          "column": 29,
+          "line": 34,
+          "position": 1652
+        }
+      },
+      "tokens": 88
+    },
+    {
+      "firstFile": {
+        "end": 24,
+        "endLoc": {
+          "column": 12,
+          "line": 24,
+          "position": 1089
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 24,
+      "secondFile": {
+        "end": 29,
+        "endLoc": {
+          "column": 12,
+          "line": 29,
+          "position": 1549
+        },
+        "name": "modules/permissions/ai-governance.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 58
+    },
+    {
+      "firstFile": {
+        "end": 24,
+        "endLoc": {
+          "column": 12,
+          "line": 24,
+          "position": 1089
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 24,
+      "secondFile": {
+        "end": 29,
+        "endLoc": {
+          "column": 12,
+          "line": 29,
+          "position": 1394
+        },
+        "name": "modules/permissions/business-write.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 58
+    },
+    {
+      "firstFile": {
+        "end": 11,
+        "endLoc": {
+          "column": 50,
+          "line": 11,
+          "position": 318
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 11,
+        "endLoc": {
+          "column": 50,
+          "line": 11,
+          "position": 318
+        },
+        "name": "modules/permissions/org-admin.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 52
+    },
+    {
+      "firstFile": {
+        "end": 24,
+        "endLoc": {
+          "column": 12,
+          "line": 24,
+          "position": 1089
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 24,
+      "secondFile": {
+        "end": 22,
+        "endLoc": {
+          "column": 12,
+          "line": 22,
+          "position": 838
+        },
+        "name": "modules/permissions/sales-target-write.guard.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 58
+    },
+    {
+      "firstFile": {
+        "end": 43,
+        "endLoc": {
+          "column": 9,
+          "line": 43,
+          "position": 1829
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 24,
+        "startLoc": {
+          "column": 34,
+          "line": 24,
+          "position": 1111
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 48,
+        "endLoc": {
+          "column": 9,
+          "line": 48,
+          "position": 2286
+        },
+        "name": "modules/permissions/ai-governance.guard.ts",
+        "start": 29,
+        "startLoc": {
+          "column": 31,
+          "line": 29,
+          "position": 1568
+        }
+      },
+      "tokens": 124
+    },
+    {
+      "firstFile": {
+        "end": 43,
+        "endLoc": {
+          "column": 9,
+          "line": 43,
+          "position": 1829
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 24,
+        "startLoc": {
+          "column": 34,
+          "line": 24,
+          "position": 1111
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 48,
+        "endLoc": {
+          "column": 9,
+          "line": 48,
+          "position": 2132
+        },
+        "name": "modules/permissions/business-write.guard.ts",
+        "start": 29,
+        "startLoc": {
+          "column": 32,
+          "line": 29,
+          "position": 1414
+        }
+      },
+      "tokens": 124
+    },
+    {
+      "firstFile": {
+        "end": 43,
+        "endLoc": {
+          "column": 9,
+          "line": 43,
+          "position": 1829
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 24,
+        "startLoc": {
+          "column": 34,
+          "line": 24,
+          "position": 1111
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 41,
+        "endLoc": {
+          "column": 7,
+          "line": 41,
+          "position": 1577
+        },
+        "name": "modules/permissions/sales-target-write.guard.ts",
+        "start": 22,
+        "startLoc": {
+          "column": 35,
+          "line": 22,
+          "position": 861
+        }
+      },
+      "tokens": 124
+    },
+    {
+      "firstFile": {
+        "end": 55,
+        "endLoc": {
+          "column": 9,
+          "line": 55,
+          "position": 2355
+        },
+        "name": "modules/approvals/approval-decider.guard.ts",
+        "start": 43,
+        "startLoc": {
+          "column": 20,
+          "line": 43,
+          "position": 1840
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 60,
+        "endLoc": {
+          "column": 9,
+          "line": 60,
+          "position": 2810
+        },
+        "name": "modules/permissions/ai-governance.guard.ts",
+        "start": 48,
+        "startLoc": {
+          "column": 18,
+          "line": 48,
+          "position": 2295
+        }
+      },
+      "tokens": 90
+    },
+    {
+      "firstFile": {
+        "end": 99,
+        "endLoc": {
+          "column": 9,
+          "line": 99,
+          "position": 4880
+        },
+        "name": "modules/approvals/approvals.service.ts",
+        "start": 86,
+        "startLoc": {
+          "column": 28,
+          "line": 86,
+          "position": 4507
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 87,
+        "endLoc": {
+          "column": 9,
+          "line": 87,
+          "position": 3622
+        },
+        "name": "modules/proposals/proposals.service.ts",
+        "start": 74,
+        "startLoc": {
+          "column": 29,
+          "line": 74,
+          "position": 3249
+        }
+      },
+      "tokens": 77
+    },
+    {
+      "firstFile": {
+        "end": 340,
+        "endLoc": {
+          "column": 26,
+          "line": 340,
+          "position": 14923
+        },
+        "name": "modules/approvals/approvals.service.ts",
+        "start": 329,
+        "startLoc": {
+          "column": 19,
+          "line": 329,
+          "position": 14628
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 83,
+        "endLoc": {
+          "column": 28,
+          "line": 83,
+          "position": 3066
+        },
+        "name": "modules/notifications/notifications.service.ts",
+        "start": 72,
+        "startLoc": {
+          "column": 61,
+          "line": 72,
+          "position": 2749
+        }
+      },
+      "tokens": 62
+    },
+    {
+      "firstFile": {
+        "end": 431,
+        "endLoc": {
+          "column": 21,
+          "line": 431,
+          "position": 18841
+        },
+        "name": "modules/approvals/approvals.service.ts",
+        "start": 410,
+        "startLoc": {
+          "column": 30,
+          "line": 410,
+          "position": 18071
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 22,
+      "secondFile": {
+        "end": 471,
+        "endLoc": {
+          "column": 21,
+          "line": 471,
+          "position": 20228
+        },
+        "name": "modules/approvals/approvals.service.ts",
+        "start": 451,
+        "startLoc": {
+          "column": 6,
+          "line": 451,
+          "position": 19459
+        }
+      },
+      "tokens": 153
+    },
+    {
+      "firstFile": {
+        "end": 19,
+        "endLoc": {
+          "column": 8,
+          "line": 19,
+          "position": 574
+        },
+        "name": "modules/calendar-events/calendar-events.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 19,
+        "endLoc": {
+          "column": 8,
+          "line": 19,
+          "position": 574
+        },
+        "name": "modules/economic-groups/economic-groups.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 75
+    },
+    {
+      "firstFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 497
+        },
+        "name": "modules/calendar-events/calendar-events.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 18,
+        "endLoc": {
+          "column": 8,
+          "line": 18,
+          "position": 490
+        },
+        "name": "modules/products/products.controller.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 11,
+        "endLoc": {
+          "column": 25,
+          "line": 11,
+          "position": 310
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 11,
+        "endLoc": {
+          "column": 25,
+          "line": 11,
+          "position": 310
+        },
+        "name": "modules/integrations/custom-email/custom-email-integration.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 51
+    },
+    {
+      "firstFile": {
+        "end": 53,
+        "endLoc": {
+          "column": 1,
+          "line": 53,
+          "position": 1547
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 41,
+        "startLoc": {
+          "column": 16,
+          "line": 41,
+          "position": 1304
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 20,
+        "endLoc": {
+          "column": 1,
+          "line": 20,
+          "position": 484
+        },
+        "name": "api/calendar-events.ts",
+        "start": 8,
+        "startLoc": {
+          "column": 29,
+          "line": 8,
+          "position": 241
+        }
+      },
+      "tokens": 52
+    },
+    {
+      "firstFile": {
+        "end": 116,
+        "endLoc": {
+          "column": 7,
+          "line": 116,
+          "position": 4082
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 102,
+        "startLoc": {
+          "column": 35,
+          "line": 102,
+          "position": 3605
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 65,
+        "endLoc": {
+          "column": 24,
+          "line": 65,
+          "position": 2530
+        },
+        "name": "modules/integrations/custom-email/custom-email-integration.service.ts",
+        "start": 52,
+        "startLoc": {
+          "column": 43,
+          "line": 52,
+          "position": 2072
+        }
+      },
+      "tokens": 92
+    },
+    {
+      "firstFile": {
+        "end": 115,
+        "endLoc": {
+          "column": 9,
+          "line": 115,
+          "position": 4048
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 103,
+        "startLoc": {
+          "column": 73,
+          "line": 103,
+          "position": 3680
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 92,
+        "endLoc": {
+          "column": 9,
+          "line": 92,
+          "position": 3536
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 80,
+        "startLoc": {
+          "column": 2,
+          "line": 80,
+          "position": 3168
+        }
+      },
+      "tokens": 70
+    },
+    {
+      "firstFile": {
+        "end": 415,
+        "endLoc": {
+          "column": 7,
+          "line": 415,
+          "position": 16080
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 404,
+        "startLoc": {
+          "column": 9,
+          "line": 404,
+          "position": 15804
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 504,
+        "endLoc": {
+          "column": 7,
+          "line": 504,
+          "position": 19449
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 493,
+        "startLoc": {
+          "column": 28,
+          "line": 493,
+          "position": 19173
+        }
+      },
+      "tokens": 57
+    },
+    {
+      "firstFile": {
+        "end": 453,
+        "endLoc": {
+          "column": 7,
+          "line": 453,
+          "position": 17525
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 435,
+        "startLoc": {
+          "column": 20,
+          "line": 435,
+          "position": 16757
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 531,
+        "endLoc": {
+          "column": 7,
+          "line": 531,
+          "position": 20657
+        },
+        "name": "modules/calendar-events/calendar-events.service.ts",
+        "start": 513,
+        "startLoc": {
+          "column": 58,
+          "line": 513,
+          "position": 19889
+        }
+      },
+      "tokens": 119
+    },
+    {
+      "firstFile": {
+        "end": 57,
+        "endLoc": {
+          "column": 15,
+          "line": 57,
+          "position": 1483
+        },
+        "name": "modules/calendar-events/dto/create-calendar-event.dto.ts",
+        "start": 43,
+        "startLoc": {
+          "column": 8,
+          "line": 43,
+          "position": 1241
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 30,
+        "endLoc": {
+          "column": 15,
+          "line": 30,
+          "position": 913
+        },
+        "name": "modules/calendar-events/dto/update-calendar-event.dto.ts",
+        "start": 16,
+        "startLoc": {
+          "column": 8,
+          "line": 16,
+          "position": 671
+        }
+      },
+      "tokens": 60
+    },
+    {
+      "firstFile": {
+        "end": 33,
+        "endLoc": {
+          "column": 6,
+          "line": 33,
+          "position": 1472
+        },
+        "name": "modules/cnpj-enrichment/cnpj.util.ts",
+        "start": 22,
+        "startLoc": {
+          "column": 34,
+          "line": 22,
+          "position": 1080
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 27,
+        "endLoc": {
+          "column": 1,
+          "line": 27,
+          "position": 1277
+        },
+        "name": "shared/cnpj-format.ts",
+        "start": 18,
+        "startLoc": {
+          "column": 38,
+          "line": 18,
+          "position": 893
+        }
+      },
+      "tokens": 95
+    },
+    {
+      "firstFile": {
+        "end": 87,
+        "endLoc": {
+          "column": 63,
+          "line": 87,
+          "position": 3987
+        },
+        "name": "modules/companies/companies.service.ts",
+        "start": 70,
+        "startLoc": {
+          "column": 20,
+          "line": 70,
+          "position": 3267
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 144,
+        "endLoc": {
+          "column": 61,
+          "line": 144,
+          "position": 6588
+        },
+        "name": "modules/companies/companies.service.ts",
+        "start": 127,
+        "startLoc": {
+          "column": 11,
+          "line": 127,
+          "position": 5902
+        }
+      },
+      "tokens": 54
+    },
+    {
+      "firstFile": {
+        "end": 231,
+        "endLoc": {
+          "column": 22,
+          "line": 231,
+          "position": 10919
+        },
+        "name": "modules/companies/companies.service.ts",
+        "start": 221,
+        "startLoc": {
+          "column": 56,
+          "line": 221,
+          "position": 10309
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 302,
+        "endLoc": {
+          "column": 9,
+          "line": 302,
+          "position": 14709
+        },
+        "name": "modules/organizations/organizations.service.ts",
+        "start": 292,
+        "startLoc": {
+          "column": 42,
+          "line": 292,
+          "position": 14112
+        }
+      },
+      "tokens": 95
+    },
+    {
+      "firstFile": {
+        "end": 107,
+        "endLoc": {
+          "column": 19,
+          "line": 107,
+          "position": 2123
+        },
+        "name": "modules/companies/dto/create-company.dto.ts",
+        "start": 97,
+        "startLoc": {
+          "column": 8,
+          "line": 97,
+          "position": 1824
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 82,
+        "endLoc": {
+          "column": 32,
+          "line": 82,
+          "position": 1706
+        },
+        "name": "modules/economic-groups/dto/create-economic-group.dto.ts",
+        "start": 74,
+        "startLoc": {
+          "column": 7,
+          "line": 74,
+          "position": 1533
+        }
+      },
+      "tokens": 50
+    },
+    {
+      "firstFile": {
+        "end": 19,
+        "endLoc": {
+          "column": 8,
+          "line": 19,
+          "position": 624
+        },
+        "name": "modules/documents/documents.controller.ts",
+        "start": 2,
+        "startLoc": {
+          "column": 21,
+          "line": 2,
+          "position": 30
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 20,
+        "endLoc": {
+          "column": 8,
+          "line": 20,
+          "position": 632
+        },
+        "name": "modules/meetings/meetings.controller.ts",
+        "start": 3,
+        "startLoc": {
+          "column": 6,
+          "line": 3,
+          "position": 38
+        }
+      },
+      "tokens": 78
+    },
+    {
+      "firstFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 18,
+          "line": 15,
+          "position": 536
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 18,
+          "line": 15,
+          "position": 536
+        },
+        "name": "modules/meetings/meetings.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 77
+    },
+    {
+      "firstFile": {
+        "end": 146,
+        "endLoc": {
+          "column": 52,
+          "line": 146,
+          "position": 5804
+        },
+        "name": "modules/documents/documents.service.ts",
+        "start": 132,
+        "startLoc": {
+          "column": 50,
+          "line": 132,
+          "position": 5261
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 139,
+        "endLoc": {
+          "column": 52,
+          "line": 139,
+          "position": 5383
+        },
+        "name": "modules/meetings/meetings.service.ts",
+        "start": 125,
+        "startLoc": {
+          "column": 49,
+          "line": 125,
+          "position": 4840
+        }
+      },
+      "tokens": 113
+    },
+    {
+      "firstFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 25,
+          "line": 12,
+          "position": 359
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 12,
+        "endLoc": {
+          "column": 25,
+          "line": 12,
+          "position": 359
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 60
+    },
+    {
+      "firstFile": {
+        "end": 67,
+        "endLoc": {
+          "column": 3,
+          "line": 67,
+          "position": 2694
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 50,
+        "startLoc": {
+          "column": 70,
+          "line": 50,
+          "position": 2061
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 90,
+        "endLoc": {
+          "column": 3,
+          "line": 90,
+          "position": 3500
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 70,
+        "startLoc": {
+          "column": 2,
+          "line": 70,
+          "position": 2594
+        }
+      },
+      "tokens": 82
+    },
+    {
+      "firstFile": {
+        "end": 92,
+        "endLoc": {
+          "column": 19,
+          "line": 92,
+          "position": 3546
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 76,
+        "startLoc": {
+          "column": 54,
+          "line": 76,
+          "position": 3033
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 17,
+      "secondFile": {
+        "end": 114,
+        "endLoc": {
+          "column": 15,
+          "line": 114,
+          "position": 4260
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 98,
+        "startLoc": {
+          "column": 45,
+          "line": 98,
+          "position": 3751
+        }
+      },
+      "tokens": 106
+    },
+    {
+      "firstFile": {
+        "end": 193,
+        "endLoc": {
+          "column": 59,
+          "line": 193,
+          "position": 6654
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 182,
+        "startLoc": {
+          "column": 18,
+          "line": 182,
+          "position": 6269
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 217,
+        "endLoc": {
+          "column": 59,
+          "line": 217,
+          "position": 7375
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 206,
+        "startLoc": {
+          "column": 23,
+          "line": 206,
+          "position": 6990
+        }
+      },
+      "tokens": 74
+    },
+    {
+      "firstFile": {
+        "end": 284,
+        "endLoc": {
+          "column": 20,
+          "line": 284,
+          "position": 10159
+        },
+        "name": "modules/integrations/calendar-connections/calendar-connections.service.ts",
+        "start": 271,
+        "startLoc": {
+          "column": 57,
+          "line": 271,
+          "position": 9657
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 373,
+        "endLoc": {
+          "column": 20,
+          "line": 373,
+          "position": 13178
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 360,
+        "startLoc": {
+          "column": 48,
+          "line": 360,
+          "position": 12676
+        }
+      },
+      "tokens": 78
+    },
+    {
+      "firstFile": {
+        "end": 337,
+        "endLoc": {
+          "column": 43,
+          "line": 337,
+          "position": 11497
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 325,
+        "startLoc": {
+          "column": 13,
+          "line": 325,
+          "position": 11061
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 434,
+        "endLoc": {
+          "column": 43,
+          "line": 434,
+          "position": 15311
+        },
+        "name": "modules/integrations/integrations.service.ts",
+        "start": 422,
+        "startLoc": {
+          "column": 37,
+          "line": 422,
+          "position": 14875
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 152,
+        "endLoc": {
+          "column": 44,
+          "line": 152,
+          "position": 6058
+        },
+        "name": "modules/leads/leads.service.ts",
+        "start": 133,
+        "startLoc": {
+          "column": 5,
+          "line": 133,
+          "position": 5299
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 288,
+        "endLoc": {
+          "column": 44,
+          "line": 288,
+          "position": 12368
+        },
+        "name": "modules/opportunities/opportunities.service.ts",
+        "start": 276,
+        "startLoc": {
+          "column": 63,
+          "line": 276,
+          "position": 12034
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 150,
+        "endLoc": {
+          "column": 3,
+          "line": 150,
+          "position": 6012
+        },
+        "name": "modules/leads/leads.service.ts",
+        "start": 133,
+        "startLoc": {
+          "column": 6,
+          "line": 133,
+          "position": 5300
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 18,
+      "secondFile": {
+        "end": 94,
+        "endLoc": {
+          "column": 3,
+          "line": 94,
+          "position": 3893
+        },
+        "name": "modules/proposals/proposals.service.ts",
+        "start": 84,
+        "startLoc": {
+          "column": 30,
+          "line": 84,
+          "position": 3606
+        }
+      },
+      "tokens": 60
+    },
+    {
+      "firstFile": {
+        "end": 94,
+        "endLoc": {
+          "column": 9,
+          "line": 94,
+          "position": 3670
+        },
+        "name": "modules/opportunities/opportunities.service.ts",
+        "start": 60,
+        "startLoc": {
+          "column": 34,
+          "line": 60,
+          "position": 2097
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 35,
+      "secondFile": {
+        "end": 72,
+        "endLoc": {
+          "column": 9,
+          "line": 72,
+          "position": 2664
+        },
+        "name": "modules/sales-targets/sales-targets.service.ts",
+        "start": 48,
+        "startLoc": {
+          "column": 33,
+          "line": 48,
+          "position": 1865
+        }
+      },
+      "tokens": 131
+    },
+    {
+      "firstFile": {
+        "end": 36,
+        "endLoc": {
+          "column": 32,
+          "line": 36,
+          "position": 822
+        },
+        "name": "modules/people/dto/create-person.dto.ts",
+        "start": 24,
+        "startLoc": {
+          "column": 6,
+          "line": 24,
+          "position": 603
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 21,
+        "endLoc": {
+          "column": 32,
+          "line": 21,
+          "position": 504
+        },
+        "name": "modules/people/dto/link-company.dto.ts",
+        "start": 9,
+        "startLoc": {
+          "column": 11,
+          "line": 9,
+          "position": 285
+        }
+      },
+      "tokens": 55
+    },
+    {
+      "firstFile": {
+        "end": 331,
+        "endLoc": {
+          "column": 7,
+          "line": 331,
+          "position": 12816
+        },
+        "name": "modules/people/people.service.ts",
+        "start": 302,
+        "startLoc": {
+          "column": 26,
+          "line": 302,
+          "position": 11736
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 30,
+      "secondFile": {
+        "end": 397,
+        "endLoc": {
+          "column": 7,
+          "line": 397,
+          "position": 15213
+        },
+        "name": "modules/people/people.service.ts",
+        "start": 377,
+        "startLoc": {
+          "column": 25,
+          "line": 377,
+          "position": 14747
+        }
+      },
+      "tokens": 78
+    },
+    {
+      "firstFile": {
+        "end": 32,
+        "endLoc": {
+          "column": 1,
+          "line": 32,
+          "position": 746
+        },
+        "name": "modules/pipelines/dto/create-stage.dto.ts",
+        "start": 11,
+        "startLoc": {
+          "column": 85,
+          "line": 11,
+          "position": 382
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 22,
+      "secondFile": {
+        "end": 33,
+        "endLoc": {
+          "column": 1,
+          "line": 33,
+          "position": 748
+        },
+        "name": "modules/pipelines/dto/update-stage.dto.ts",
+        "start": 12,
+        "startLoc": {
+          "column": 52,
+          "line": 12,
+          "position": 384
+        }
+      },
+      "tokens": 93
+    },
+    {
+      "firstFile": {
+        "end": 23,
+        "endLoc": {
+          "column": 1,
+          "line": 23,
+          "position": 763
+        },
+        "name": "modules/platform-operations/platform-operations.service.ts",
+        "start": 4,
+        "startLoc": {
+          "column": 49,
+          "line": 4,
+          "position": 176
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 20,
+      "secondFile": {
+        "end": 20,
+        "endLoc": {
+          "column": 1,
+          "line": 20,
+          "position": 623
+        },
+        "name": "api/platform-operations.ts",
+        "start": 1,
+        "startLoc": {
+          "column": 36,
+          "line": 1,
+          "position": 36
+        }
+      },
+      "tokens": 100
+    },
+    {
+      "firstFile": {
+        "end": 24,
+        "endLoc": {
+          "column": 3,
+          "line": 24,
+          "position": 517
+        },
+        "name": "modules/products/dto/create-product.dto.ts",
+        "start": 12,
+        "startLoc": {
+          "column": 2,
+          "line": 12,
+          "position": 308
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 17,
+        "endLoc": {
+          "column": 3,
+          "line": 17,
+          "position": 363
+        },
+        "name": "modules/users-teams/dto/create-team.dto.ts",
+        "start": 5,
+        "startLoc": {
+          "column": 2,
+          "line": 5,
+          "position": 154
+        }
+      },
+      "tokens": 54
+    },
+    {
+      "firstFile": {
+        "end": 76,
+        "endLoc": {
+          "column": 12,
+          "line": 76,
+          "position": 2599
+        },
+        "name": "modules/report-definitions/report-metrics.ts",
+        "start": 37,
+        "startLoc": {
+          "column": 26,
+          "line": 37,
+          "position": 1542
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 40,
+      "secondFile": {
+        "end": 73,
+        "endLoc": {
+          "column": 12,
+          "line": 73,
+          "position": 2098
+        },
+        "name": "api/report-definitions.ts",
+        "start": 34,
+        "startLoc": {
+          "column": 33,
+          "line": 34,
+          "position": 1041
+        }
+      },
+      "tokens": 195
+    },
+    {
+      "firstFile": {
+        "end": 46,
+        "endLoc": {
+          "column": 1,
+          "line": 46,
+          "position": 1649
+        },
+        "name": "modules/today/today.service.ts",
+        "start": 22,
+        "startLoc": {
+          "column": 21,
+          "line": 22,
+          "position": 960
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 25,
+      "secondFile": {
+        "end": 40,
+        "endLoc": {
+          "column": 1,
+          "line": 40,
+          "position": 1095
+        },
+        "name": "api/today.ts",
+        "start": 15,
+        "startLoc": {
+          "column": 15,
+          "line": 15,
+          "position": 300
+        }
+      },
+      "tokens": 114
+    },
+    {
+      "firstFile": {
+        "end": 77,
+        "endLoc": {
+          "column": 36,
+          "line": 77,
+          "position": 2838
+        },
+        "name": "api/documents.ts",
+        "start": 65,
+        "startLoc": {
+          "column": 83,
+          "line": 65,
+          "position": 2434
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 81,
+        "endLoc": {
+          "column": 36,
+          "line": 81,
+          "position": 2717
+        },
+        "name": "api/meetings.ts",
+        "start": 69,
+        "startLoc": {
+          "column": 78,
+          "line": 69,
+          "position": 2313
+        }
+      },
+      "tokens": 111
+    },
+    {
+      "firstFile": {
+        "end": 23,
+        "endLoc": {
+          "column": 6,
+          "line": 23,
+          "position": 1272
+        },
+        "name": "pages/admin/AdminAiAgentCommunicationTestPage.tsx",
+        "start": 5,
+        "startLoc": {
+          "column": 46,
+          "line": 5,
+          "position": 304
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 19,
+        "endLoc": {
+          "column": 5,
+          "line": 19,
+          "position": 790
+        },
+        "name": "pages/companies/AccountIntelligencePanel.tsx",
+        "start": 9,
+        "startLoc": {
+          "column": 62,
+          "line": 9,
+          "position": 383
+        }
+      },
+      "tokens": 82
+    },
+    {
+      "firstFile": {
+        "end": 119,
+        "endLoc": {
+          "column": 15,
+          "line": 119,
+          "position": 3961
+        },
+        "name": "pages/admin/AdminIntegrationsPage.tsx",
+        "start": 90,
+        "startLoc": {
+          "column": 53,
+          "line": 90,
+          "position": 2878
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 30,
+      "secondFile": {
+        "end": 54,
+        "endLoc": {
+          "column": 15,
+          "line": 54,
+          "position": 2026
+        },
+        "name": "pages/integrations/CustomEmailConnectionCard.tsx",
+        "start": 26,
+        "startLoc": {
+          "column": 60,
+          "line": 26,
+          "position": 1009
+        }
+      },
+      "tokens": 119
+    },
+    {
+      "firstFile": {
+        "end": 104,
+        "endLoc": {
+          "column": 1,
+          "line": 104,
+          "position": 3302
+        },
+        "name": "pages/admin/AdminIntegrationsPage.tsx",
+        "start": 90,
+        "startLoc": {
+          "column": 53,
+          "line": 90,
+          "position": 2878
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 20,
+        "endLoc": {
+          "column": 1,
+          "line": 20,
+          "position": 724
+        },
+        "name": "pages/integrations/GoogleCalendarConnectionCard.tsx",
+        "start": 6,
+        "startLoc": {
+          "column": 57,
+          "line": 6,
+          "position": 300
+        }
+      },
+      "tokens": 84
+    },
+    {
+      "firstFile": {
+        "end": 143,
+        "endLoc": {
+          "column": 16,
+          "line": 143,
+          "position": 5259
+        },
+        "name": "pages/admin/AdminLayout.tsx",
+        "start": 125,
+        "startLoc": {
+          "column": 21,
+          "line": 125,
+          "position": 4864
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 19,
+      "secondFile": {
+        "end": 168,
+        "endLoc": {
+          "column": 16,
+          "line": 168,
+          "position": 5945
+        },
+        "name": "pages/admin/AdminLayout.tsx",
+        "start": 150,
+        "startLoc": {
+          "column": 21,
+          "line": 150,
+          "position": 5550
+        }
+      },
+      "tokens": 91
+    },
+    {
+      "firstFile": {
+        "end": 106,
+        "endLoc": {
+          "column": 19,
+          "line": 106,
+          "position": 4746
+        },
+        "name": "pages/communications/CommunicationsQueueView.tsx",
+        "start": 91,
+        "startLoc": {
+          "column": 4,
+          "line": 91,
+          "position": 4393
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 16,
+      "secondFile": {
+        "end": 216,
+        "endLoc": {
+          "column": 19,
+          "line": 216,
+          "position": 8895
+        },
+        "name": "pages/communications/EmailQueueView.tsx",
+        "start": 201,
+        "startLoc": {
+          "column": 4,
+          "line": 201,
+          "position": 8542
+        }
+      },
+      "tokens": 75
+    },
+    {
+      "firstFile": {
+        "end": 120,
+        "endLoc": {
+          "column": 17,
+          "line": 120,
+          "position": 5108
+        },
+        "name": "pages/communications/CommunicationsQueueView.tsx",
+        "start": 108,
+        "startLoc": {
+          "column": 2,
+          "line": 108,
+          "position": 4750
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 267,
+        "endLoc": {
+          "column": 17,
+          "line": 267,
+          "position": 10542
+        },
+        "name": "pages/communications/EmailQueueView.tsx",
+        "start": 255,
+        "startLoc": {
+          "column": 2,
+          "line": 255,
+          "position": 10184
+        }
+      },
+      "tokens": 65
+    },
+    {
+      "firstFile": {
+        "end": 74,
+        "endLoc": {
+          "column": 3,
+          "line": 74,
+          "position": 2733
+        },
+        "name": "pages/companies/CompaniesPage.tsx",
+        "start": 61,
+        "startLoc": {
+          "column": 22,
+          "line": 61,
+          "position": 2373
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 42,
+        "endLoc": {
+          "column": 3,
+          "line": 42,
+          "position": 1705
+        },
+        "name": "pages/economic-groups/EconomicGroupsPage.tsx",
+        "start": 29,
+        "startLoc": {
+          "column": 19,
+          "line": 29,
+          "position": 1464
+        }
+      },
+      "tokens": 60
+    },
+    {
+      "firstFile": {
+        "end": 189,
+        "endLoc": {
+          "column": 6,
+          "line": 189,
+          "position": 7113
+        },
+        "name": "pages/companies/CompaniesPage.tsx",
+        "start": 178,
+        "startLoc": {
+          "column": 7,
+          "line": 178,
+          "position": 6818
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 97,
+        "endLoc": {
+          "column": 6,
+          "line": 97,
+          "position": 3292
+        },
+        "name": "pages/people/PeoplePage.tsx",
+        "start": 86,
+        "startLoc": {
+          "column": 9,
+          "line": 86,
+          "position": 2997
+        }
+      },
+      "tokens": 59
+    },
+    {
+      "firstFile": {
+        "end": 84,
+        "endLoc": {
+          "column": 1,
+          "line": 84,
+          "position": 3069
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 32,
+        "startLoc": {
+          "column": 65,
+          "line": 32,
+          "position": 1423
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 53,
+      "secondFile": {
+        "end": 98,
+        "endLoc": {
+          "column": 1,
+          "line": 98,
+          "position": 3030
+        },
+        "name": "pages/opportunities/OpportunityDetailPage.tsx",
+        "start": 46,
+        "startLoc": {
+          "column": 0,
+          "line": 46,
+          "position": 1408
+        }
+      },
+      "tokens": 256
+    },
+    {
+      "firstFile": {
+        "end": 159,
+        "endLoc": {
+          "column": 6,
+          "line": 159,
+          "position": 6585
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 149,
+        "startLoc": {
+          "column": 65,
+          "line": 149,
+          "position": 6308
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 181,
+        "endLoc": {
+          "column": 6,
+          "line": 181,
+          "position": 6904
+        },
+        "name": "pages/opportunities/OpportunityDetailPage.tsx",
+        "start": 171,
+        "startLoc": {
+          "column": 73,
+          "line": 171,
+          "position": 6627
+        }
+      },
+      "tokens": 69
+    },
+    {
+      "firstFile": {
+        "end": 169,
+        "endLoc": {
+          "column": 19,
+          "line": 169,
+          "position": 6820
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 159,
+        "startLoc": {
+          "column": 15,
+          "line": 159,
+          "position": 6594
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 121,
+        "endLoc": {
+          "column": 19,
+          "line": 121,
+          "position": 4299
+        },
+        "name": "pages/economic-groups/EconomicGroupDetailPage.tsx",
+        "start": 111,
+        "startLoc": {
+          "column": 13,
+          "line": 111,
+          "position": 4073
+        }
+      },
+      "tokens": 51
+    },
+    {
+      "firstFile": {
+        "end": 169,
+        "endLoc": {
+          "column": 19,
+          "line": 169,
+          "position": 6820
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 159,
+        "startLoc": {
+          "column": 15,
+          "line": 159,
+          "position": 6594
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 47,
+        "endLoc": {
+          "column": 19,
+          "line": 47,
+          "position": 1437
+        },
+        "name": "pages/people/PersonDetailPage.tsx",
+        "start": 37,
+        "startLoc": {
+          "column": 14,
+          "line": 37,
+          "position": 1211
+        }
+      },
+      "tokens": 51
+    },
+    {
+      "firstFile": {
+        "end": 383,
+        "endLoc": {
+          "column": 18,
+          "line": 383,
+          "position": 15885
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 357,
+        "startLoc": {
+          "column": 16,
+          "line": 357,
+          "position": 14519
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 27,
+      "secondFile": {
+        "end": 513,
+        "endLoc": {
+          "column": 18,
+          "line": 513,
+          "position": 20617
+        },
+        "name": "pages/opportunities/OpportunityDetailPage.tsx",
+        "start": 487,
+        "startLoc": {
+          "column": 16,
+          "line": 487,
+          "position": 19212
+        }
+      },
+      "tokens": 142
+    },
+    {
+      "firstFile": {
+        "end": 442,
+        "endLoc": {
+          "column": 1,
+          "line": 442,
+          "position": 18249
+        },
+        "name": "pages/companies/CompanyDetailPage.tsx",
+        "start": 413,
+        "startLoc": {
+          "column": 14,
+          "line": 413,
+          "position": 17092
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 30,
+      "secondFile": {
+        "end": 619,
+        "endLoc": {
+          "column": 1,
+          "line": 619,
+          "position": 24899
+        },
+        "name": "pages/opportunities/OpportunityDetailPage.tsx",
+        "start": 590,
+        "startLoc": {
+          "column": 14,
+          "line": 590,
+          "position": 23742
+        }
+      },
+      "tokens": 188
+    },
+    {
+      "firstFile": {
+        "end": 21,
+        "endLoc": {
+          "column": 5,
+          "line": 21,
+          "position": 847
+        },
+        "name": "pages/companies/CreateCompanyDialog.tsx",
+        "start": 8,
+        "startLoc": {
+          "column": 73,
+          "line": 8,
+          "position": 427
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 20,
+        "endLoc": {
+          "column": 5,
+          "line": 20,
+          "position": 782
+        },
+        "name": "pages/companies/EditCompanyDialog.tsx",
+        "start": 7,
+        "startLoc": {
+          "column": 77,
+          "line": 7,
+          "position": 362
+        }
+      },
+      "tokens": 88
+    },
+    {
+      "firstFile": {
+        "end": 54,
+        "endLoc": {
+          "column": 37,
+          "line": 54,
+          "position": 1967
+        },
+        "name": "pages/companies/CreateCompanyDialog.tsx",
+        "start": 44,
+        "startLoc": {
+          "column": 2,
+          "line": 44,
+          "position": 1670
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 51,
+        "endLoc": {
+          "column": 35,
+          "line": 51,
+          "position": 1842
+        },
+        "name": "pages/companies/EditCompanyDialog.tsx",
+        "start": 41,
+        "startLoc": {
+          "column": 2,
+          "line": 41,
+          "position": 1547
+        }
+      },
+      "tokens": 63
+    },
+    {
+      "firstFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 6,
+          "line": 15,
+          "position": 467
+        },
+        "name": "pages/companies/format.ts",
+        "start": 4,
+        "startLoc": {
+          "column": 37,
+          "line": 4,
+          "position": 173
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 61,
+        "endLoc": {
+          "column": 6,
+          "line": 61,
+          "position": 2381
+        },
+        "name": "pages/opportunities/format.ts",
+        "start": 50,
+        "startLoc": {
+          "column": 30,
+          "line": 50,
+          "position": 2087
+        }
+      },
+      "tokens": 89
+    },
+    {
+      "firstFile": {
+        "end": 118,
+        "endLoc": {
+          "column": 18,
+          "line": 118,
+          "position": 4216
+        },
+        "name": "pages/integrations/CustomEmailConnectionCard.tsx",
+        "start": 92,
+        "startLoc": {
+          "column": 7,
+          "line": 92,
+          "position": 3421
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 27,
+      "secondFile": {
+        "end": 110,
+        "endLoc": {
+          "column": 18,
+          "line": 110,
+          "position": 3720
+        },
+        "name": "pages/integrations/GoogleCalendarConnectionCard.tsx",
+        "start": 84,
+        "startLoc": {
+          "column": 6,
+          "line": 84,
+          "position": 2925
+        }
+      },
+      "tokens": 144
+    },
+    {
+      "firstFile": {
+        "end": 144,
+        "endLoc": {
+          "column": 11,
+          "line": 144,
+          "position": 5273
+        },
+        "name": "pages/integrations/CustomEmailConnectionCard.tsx",
+        "start": 134,
+        "startLoc": {
+          "column": 8,
+          "line": 134,
+          "position": 4828
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 131,
+        "endLoc": {
+          "column": 11,
+          "line": 131,
+          "position": 4593
+        },
+        "name": "pages/integrations/GoogleCalendarConnectionCard.tsx",
+        "start": 121,
+        "startLoc": {
+          "column": 88,
+          "line": 121,
+          "position": 4148
+        }
+      },
+      "tokens": 76
+    },
+    {
+      "firstFile": {
+        "end": 22,
+        "endLoc": {
+          "column": 2,
+          "line": 22,
+          "position": 869
+        },
+        "name": "pages/leads/LeadDetailPage.tsx",
+        "start": 7,
+        "startLoc": {
+          "column": 58,
+          "line": 7,
+          "position": 479
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 16,
+      "secondFile": {
+        "end": 28,
+        "endLoc": {
+          "column": 2,
+          "line": 28,
+          "position": 800
+        },
+        "name": "pages/leads/LeadsPage.tsx",
+        "start": 13,
+        "startLoc": {
+          "column": 56,
+          "line": 13,
+          "position": 410
+        }
+      },
+      "tokens": 67
+    },
+    {
+      "firstFile": {
+        "end": 66,
+        "endLoc": {
+          "column": 6,
+          "line": 66,
+          "position": 2474
+        },
+        "name": "pages/leads/LeadDetailPage.tsx",
+        "start": 53,
+        "startLoc": {
+          "column": 17,
+          "line": 53,
+          "position": 2237
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 37,
+        "endLoc": {
+          "column": 6,
+          "line": 37,
+          "position": 1203
+        },
+        "name": "pages/people/PersonDetailPage.tsx",
+        "start": 24,
+        "startLoc": {
+          "column": 19,
+          "line": 24,
+          "position": 966
+        }
+      },
+      "tokens": 53
+    },
+    {
+      "firstFile": {
+        "end": 24,
+        "endLoc": {
+          "column": 15,
+          "line": 24,
+          "position": 1220
+        },
+        "name": "pages/opportunities/format.ts",
+        "start": 13,
+        "startLoc": {
+          "column": 0,
+          "line": 13,
+          "position": 700
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 13,
+        "endLoc": {
+          "column": 15,
+          "line": 13,
+          "position": 566
+        },
+        "name": "pages/today/format.ts",
+        "start": 3,
+        "startLoc": {
+          "column": 0,
+          "line": 3,
+          "position": 161
+        }
+      },
+      "tokens": 88
+    },
+    {
+      "firstFile": {
+        "end": 68,
+        "endLoc": {
+          "column": 11,
+          "line": 68,
+          "position": 2122
+        },
+        "name": "pages/products/CreateProductDialog.tsx",
+        "start": 58,
+        "startLoc": {
+          "column": 57,
+          "line": 58,
+          "position": 1798
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 81,
+        "endLoc": {
+          "column": 11,
+          "line": 81,
+          "position": 2581
+        },
+        "name": "pages/products/EditProductDialog.tsx",
+        "start": 71,
+        "startLoc": {
+          "column": 55,
+          "line": 71,
+          "position": 2257
+        }
+      },
+      "tokens": 60
+    },
+    {
+      "firstFile": {
+        "end": 128,
+        "endLoc": {
+          "column": 10,
+          "line": 128,
+          "position": 4370
+        },
+        "name": "pages/products/ProductsPage.tsx",
+        "start": 118,
+        "startLoc": {
+          "column": 39,
+          "line": 118,
+          "position": 4141
+        }
+      },
+      "format": "tsx",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 165,
+        "endLoc": {
+          "column": 16,
+          "line": 165,
+          "position": 5076
+        },
+        "name": "pages/tasks/TasksPage.tsx",
+        "start": 155,
+        "startLoc": {
+          "column": 31,
+          "line": 155,
+          "position": 4841
+        }
+      },
+      "tokens": 55
+    },
+    {
+      "firstFile": {
+        "end": 32,
+        "endLoc": {
+          "column": 1,
+          "line": 32,
+          "position": 1092
+        },
+        "name": "pages/today/useMyDayTasks.ts",
+        "start": 18,
+        "startLoc": {
+          "column": 17,
+          "line": 18,
+          "position": 704
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 15,
+      "secondFile": {
+        "end": 27,
+        "endLoc": {
+          "column": 1,
+          "line": 27,
+          "position": 869
+        },
+        "name": "pages/today/useTodayMetrics.ts",
+        "start": 13,
+        "startLoc": {
+          "column": 19,
+          "line": 13,
+          "position": 481
+        }
+      },
+      "tokens": 112
+    },
+    {
+      "firstFile": {
+        "end": 29,
+        "endLoc": {
+          "column": 9,
+          "line": 29,
+          "position": 1002
+        },
+        "name": "pages/today/useMyDayTasks.ts",
+        "start": 18,
+        "startLoc": {
+          "column": 17,
+          "line": 18,
+          "position": 704
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 30,
+        "endLoc": {
+          "column": 9,
+          "line": 30,
+          "position": 1098
+        },
+        "name": "pages/today/useTodayRecommendations.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 27,
+          "line": 19,
+          "position": 800
+        }
+      },
+      "tokens": 84
+    },
+    {
+      "firstFile": {
+        "end": 31,
+        "endLoc": {
+          "column": 10,
+          "line": 31,
+          "position": 1014
+        },
+        "name": "pages/today/useMyDayTasks.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 36,
+          "line": 19,
+          "position": 762
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 41,
+        "endLoc": {
+          "column": 10,
+          "line": 41,
+          "position": 1181
+        },
+        "name": "pages/today/useTodayCalendarEvents.ts",
+        "start": 29,
+        "startLoc": {
+          "column": 36,
+          "line": 29,
+          "position": 929
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 29,
+        "endLoc": {
+          "column": 9,
+          "line": 29,
+          "position": 1002
+        },
+        "name": "pages/today/useMyDayTasks.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 29,
+          "line": 19,
+          "position": 755
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 29,
+        "endLoc": {
+          "column": 9,
+          "line": 29,
+          "position": 970
+        },
+        "name": "pages/today/useTodayReviews.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 30,
+          "line": 19,
+          "position": 723
+        }
+      },
+      "tokens": 68
+    },
+    {
+      "firstFile": {
+        "end": 31,
+        "endLoc": {
+          "column": 10,
+          "line": 31,
+          "position": 1014
+        },
+        "name": "pages/today/useMyDayTasks.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 29,
+          "line": 19,
+          "position": 755
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 31,
+        "endLoc": {
+          "column": 10,
+          "line": 31,
+          "position": 1099
+        },
+        "name": "pages/today/useWaitingCommunications.ts",
+        "start": 19,
+        "startLoc": {
+          "column": 39,
+          "line": 19,
+          "position": 840
+        }
+      },
+      "tokens": 70
+    },
+    {
+      "firstFile": {
+        "end": 41,
+        "endLoc": {
+          "column": 10,
+          "line": 41,
+          "position": 1181
+        },
+        "name": "pages/today/useTodayCalendarEvents.ts",
+        "start": 29,
+        "startLoc": {
+          "column": 31,
+          "line": 29,
+          "position": 924
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 13,
+      "secondFile": {
+        "end": 26,
+        "endLoc": {
+          "column": 10,
+          "line": 26,
+          "position": 814
+        },
+        "name": "pages/today/useTodayMeetings.ts",
+        "start": 14,
+        "startLoc": {
+          "column": 33,
+          "line": 14,
+          "position": 557
+        }
+      },
+      "tokens": 70
+    },
+    {
+      "firstFile": {
+        "end": 30,
+        "endLoc": {
+          "column": 15,
+          "line": 30,
+          "position": 1676
+        },
+        "name": "0022_cnpj_enrichment.ts",
+        "start": 20,
+        "startLoc": {
+          "column": 31,
+          "line": 20,
+          "position": 1242
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 43,
+        "endLoc": {
+          "column": 15,
+          "line": 43,
+          "position": 2157
+        },
+        "name": "0022_cnpj_enrichment.ts",
+        "start": 33,
+        "startLoc": {
+          "column": 27,
+          "line": 33,
+          "position": 1723
+        }
+      },
+      "tokens": 85
+    },
+    {
+      "firstFile": {
+        "end": 58,
+        "endLoc": {
+          "column": 15,
+          "line": 58,
+          "position": 2585
+        },
+        "name": "0022_cnpj_enrichment.ts",
+        "start": 48,
+        "startLoc": {
+          "column": 27,
+          "line": 48,
+          "position": 2271
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 11,
+      "secondFile": {
+        "end": 71,
+        "endLoc": {
+          "column": 15,
+          "line": 71,
+          "position": 2950
+        },
+        "name": "0022_cnpj_enrichment.ts",
+        "start": 61,
+        "startLoc": {
+          "column": 31,
+          "line": 61,
+          "position": 2636
+        }
+      },
+      "tokens": 51
+    },
+    {
+      "firstFile": {
+        "end": 56,
+        "endLoc": {
+          "column": 81,
+          "line": 56,
+          "position": 3362
+        },
+        "name": "types.ts",
+        "start": 45,
+        "startLoc": {
+          "column": 82,
+          "line": 45,
+          "position": 2708
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 12,
+      "secondFile": {
+        "end": 138,
+        "endLoc": {
+          "column": 81,
+          "line": 138,
+          "position": 6822
+        },
+        "name": "types.ts",
+        "start": 127,
+        "startLoc": {
+          "column": 34,
+          "line": 127,
+          "position": 6168
+        }
+      },
+      "tokens": 90
+    },
+    {
+      "firstFile": {
+        "end": 622,
+        "endLoc": {
+          "column": 16,
+          "line": 622,
+          "position": 29016
+        },
+        "name": "types.ts",
+        "start": 609,
+        "startLoc": {
+          "column": 13,
+          "line": 609,
+          "position": 28290
+        }
+      },
+      "format": "typescript",
+      "fragment": "",
+      "lines": 14,
+      "secondFile": {
+        "end": 678,
+        "endLoc": {
+          "column": 16,
+          "line": 678,
+          "position": 31415
+        },
+        "name": "types.ts",
+        "start": 666,
+        "startLoc": {
+          "column": 15,
+          "line": 666,
+          "position": 30836
+        }
+      },
+      "tokens": 53
+    }
+  ],
+  "statistics": {
+    "detectionDate": "2026-08-11T05:25:58.524Z",
+    "formats": {
+      "css": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 19,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 1181
+      },
+      "tsx": {
+        "clones": 22,
+        "duplicatedLines": 374,
+        "duplicatedTokens": 1998,
+        "lines": 18650,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 2.005361930294906,
+        "percentageTokens": 1.9463629898785226,
+        "sources": 99,
+        "tokens": 102653
+      },
+      "typescript": {
+        "clones": 100,
+        "duplicatedLines": 1802,
+        "duplicatedTokens": 9279,
+        "lines": 30139,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 5.978964132851123,
+        "percentageTokens": 5.964632602029994,
+        "sources": 318,
+        "tokens": 155567
+      }
+    },
+    "total": {
+      "clones": 122,
+      "duplicatedLines": 2176,
+      "duplicatedTokens": 11277,
+      "lines": 48808,
+      "newClones": 0,
+      "newDuplicatedLines": 0,
+      "percentage": 4.458285526962793,
+      "percentageTokens": 4.347323256271179,
+      "sources": 418,
+      "tokens": 259401
+    }
+  }
+}

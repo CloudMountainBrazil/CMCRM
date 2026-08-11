@@ -61,7 +61,7 @@ export function listPeople(query?: string, companyId?: string): Promise<PersonLi
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
   const search = params.toString();
-  return apiGet(`/people${search ? `?${search}` : ""}`);
+  return apiGet(`/people${search ? "?" + search : ""}`);
 }
 
 export function getPerson(id: string): Promise<PersonDetailDto> {
@@ -76,6 +76,9 @@ export function updatePerson(id: string, payload: UpdatePersonPayload): Promise<
   return apiPatch(`/people/${id}`, payload);
 }
 
-export function linkPersonToCompany(id: string, payload: LinkCompanyPayload): Promise<{ linked: true }> {
+export function linkPersonToCompany(
+  id: string,
+  payload: LinkCompanyPayload,
+): Promise<{ linked: true }> {
   return apiPost(`/people/${id}/companies`, payload);
 }

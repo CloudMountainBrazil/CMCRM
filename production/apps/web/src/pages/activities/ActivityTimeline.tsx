@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { createActivity, listActivities, type ActivityDto, type ActivityKind } from "../../api/activities.js";
+import {
+  createActivity,
+  listActivities,
+  type ActivityDto,
+  type ActivityKind,
+} from "../../api/activities.js";
 
-const KIND_LABEL: Record<ActivityKind, string> = { ligacao: "Ligação", email: "E-mail", reuniao: "Reunião", nota: "Nota" };
+const KIND_LABEL: Record<ActivityKind, string> = {
+  ligacao: "Ligação",
+  email: "E-mail",
+  reuniao: "Reunião",
+  nota: "Nota",
+};
 const KIND_OPTIONS = Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }));
 
 export interface ActivityTimelineProps {
@@ -59,7 +69,13 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-end gap-2">
-        <Select aria-label="Tipo de atividade" value={kind} onValueChange={(value) => setKind(value as ActivityKind)} options={KIND_OPTIONS} className="w-36" />
+        <Select
+          aria-label="Tipo de atividade"
+          value={kind}
+          onValueChange={(value) => setKind(value as ActivityKind)}
+          options={KIND_OPTIONS}
+          className="w-36"
+        />
         <Input
           aria-label="Assunto da atividade"
           placeholder="Ex.: Ligação de alinhamento"
@@ -79,16 +95,26 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
       ) : (
         <div className="flex flex-col gap-2">
           {activities.map((activity) => (
-            <div key={activity.id} className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface px-3 py-2">
+            <div
+              key={activity.id}
+              className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface px-3 py-2"
+            >
               <div className="flex items-center gap-2">
                 <Badge variant="inactive">{KIND_LABEL[activity.kind]}</Badge>
                 <span className="text-xs font-semibold text-text">{activity.subject}</span>
               </div>
               <span className="font-sans text-[11px] text-text-muted">
-                {new Date(activity.occurredAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                {new Date(activity.occurredAt).toLocaleString("pt-BR", {
+                  day: "2-digit",
+                  month: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
                 {activity.createdByUserName ? ` · ${activity.createdByUserName}` : ""}
               </span>
-              {activity.notes ? <p className="mt-1 font-sans text-xs text-text">{activity.notes}</p> : null}
+              {activity.notes ? (
+                <p className="mt-1 font-sans text-xs text-text">{activity.notes}</p>
+              ) : null}
             </div>
           ))}
         </div>

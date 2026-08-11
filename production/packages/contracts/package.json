@@ -10,7 +10,8 @@
   },
   "scripts": {
     "codegen": "tsx scripts/codegen.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
   },
   "dependencies": {
     "openapi-fetch": "^0.13.4"

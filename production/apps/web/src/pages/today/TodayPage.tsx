@@ -36,7 +36,8 @@ export function TodayPage() {
   const { data: metrics, loading: metricsLoading } = useTodayMetrics();
   const { recommendations, decide } = useTodayRecommendations();
   const { ambiguousLeads } = useTodayReviews();
-  const { communications: waitingCommunications, loading: waitingLoading } = useWaitingCommunications();
+  const { communications: waitingCommunications, loading: waitingLoading } =
+    useWaitingCommunications();
 
   const [openRecommendation, setOpenRecommendation] = useState<TodayRecommendationDto | null>(null);
 
@@ -47,17 +48,25 @@ export function TodayPage() {
 
   function recordLabelFor(recommendation: TodayRecommendationDto | null): string {
     if (!recommendation) return "";
-    return recommendation.relatedOpportunityName ?? recommendation.relatedLeadName ?? "Registro relacionado";
+    return (
+      recommendation.relatedOpportunityName ??
+      recommendation.relatedLeadName ??
+      "Registro relacionado"
+    );
   }
 
   async function executeRecommendation(recommendation: TodayRecommendationDto) {
     await decide(recommendation.approvalId, recommendation.itemId, "aprovado");
-    setOpenRecommendation((current) => (current?.itemId === recommendation.itemId ? null : current));
+    setOpenRecommendation((current) =>
+      current?.itemId === recommendation.itemId ? null : current,
+    );
   }
 
   async function dismissRecommendation(recommendation: TodayRecommendationDto) {
     await decide(recommendation.approvalId, recommendation.itemId, "rejeitado");
-    setOpenRecommendation((current) => (current?.itemId === recommendation.itemId ? null : current));
+    setOpenRecommendation((current) =>
+      current?.itemId === recommendation.itemId ? null : current,
+    );
   }
 
   const overdue = myDay?.overdue ?? [];
@@ -72,7 +81,12 @@ export function TodayPage() {
       <div>
         <h1 className="text-xl font-semibold text-text">Meu Dia</h1>
         <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" })} · O que precisa da sua atenção agora
+          {new Date().toLocaleDateString("pt-BR", {
+            weekday: "long",
+            day: "2-digit",
+            month: "long",
+          })}{" "}
+          · O que precisa da sua atenção agora
         </p>
       </div>
 
@@ -89,8 +103,12 @@ export function TodayPage() {
               {metrics.pipelineOwned.funnel.length > 0 ? (
                 <div className="rounded-ds border border-border bg-surface px-4 py-3.5">
                   <div className="mb-2 flex items-baseline justify-between">
-                    <span className="font-sans text-[10.5px] font-medium text-text-muted">Pipeline sob sua responsabilidade</span>
-                    <span className="font-sans text-[15px] font-semibold text-text">{formatCurrencyBRL(metrics.pipelineOwned.value)}</span>
+                    <span className="font-sans text-[10.5px] font-medium text-text-muted">
+                      Pipeline sob sua responsabilidade
+                    </span>
+                    <span className="font-sans text-[15px] font-semibold text-text">
+                      {formatCurrencyBRL(metrics.pipelineOwned.value)}
+                    </span>
                   </div>
                   <PipelineFunnelChart stages={metrics.pipelineOwned.funnel} />
                 </div>
@@ -98,7 +116,14 @@ export function TodayPage() {
                 <StatTile
                   label="Pipeline sob sua responsabilidade"
                   value={formatCurrencyBRL(metrics.pipelineOwned.value)}
-                  delta={metrics.pipelineOwned.deltaPct !== undefined ? { text: formatDeltaPct(metrics.pipelineOwned.deltaPct), trend: metrics.pipelineOwned.trend } : undefined}
+                  delta={
+                    metrics.pipelineOwned.deltaPct !== undefined
+                      ? {
+                          text: formatDeltaPct(metrics.pipelineOwned.deltaPct),
+                          trend: metrics.pipelineOwned.trend,
+                        }
+                      : undefined
+                  }
                   sparklinePoints={metrics.pipelineOwned.sparkline}
                 />
               )}
@@ -108,7 +133,10 @@ export function TodayPage() {
                   value={`${metrics.avgResponseTimeHours.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
                   delta={
                     metrics.avgResponseTimeHours.deltaPct !== undefined
-                      ? { text: formatDeltaPct(metrics.avgResponseTimeHours.deltaPct), trend: metrics.avgResponseTimeHours.trend }
+                      ? {
+                          text: formatDeltaPct(metrics.avgResponseTimeHours.deltaPct),
+                          trend: metrics.avgResponseTimeHours.trend,
+                        }
                       : undefined
                   }
                   sparklinePoints={metrics.avgResponseTimeHours.sparkline}
@@ -118,7 +146,10 @@ export function TodayPage() {
                   value={`${metrics.aiRecommendationApprovalRate.value}%`}
                   delta={
                     metrics.aiRecommendationApprovalRate.deltaPts !== undefined
-                      ? { text: formatDeltaPts(metrics.aiRecommendationApprovalRate.deltaPts), trend: metrics.aiRecommendationApprovalRate.trend }
+                      ? {
+                          text: formatDeltaPts(metrics.aiRecommendationApprovalRate.deltaPts),
+                          trend: metrics.aiRecommendationApprovalRate.trend,
+                        }
                       : undefined
                   }
                   sparklinePoints={metrics.aiRecommendationApprovalRate.sparkline}
@@ -126,7 +157,11 @@ export function TodayPage() {
                 <MeterTile
                   label="Cobertura de stakeholders"
                   valueLabel={`${Math.round((metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100)}%`}
-                  pct={(metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100}
+                  pct={
+                    (metrics.stakeholderCoverage.coveredCount /
+                      (metrics.stakeholderCoverage.totalCount || 1)) *
+                    100
+                  }
                   caption={`${metrics.stakeholderCoverage.coveredCount} de ${metrics.stakeholderCoverage.totalCount} oportunidades com decisor mapeado`}
                 />
               </div>
@@ -136,13 +171,19 @@ export function TodayPage() {
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start">
             {nextMeeting ? (
               <div className="min-w-0 flex-1">
-                <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Agora</div>
+                <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  Agora
+                </div>
                 <NowCard
                   time={nextMeeting.scheduledAt}
                   title={nextMeeting.title}
                   subtitle={`${nextMeeting.briefingSummary ? "Briefing pronto" : "Sem briefing"} · ${nextMeeting.companyName ?? nextMeeting.opportunityName ?? "Interna"}`}
                   onOpenBriefing={() => navigate({ to: `/app/meetings/${nextMeeting.id}` })}
-                  onViewOpportunity={nextMeeting.opportunityId ? () => navigate({ to: `/app/opportunities/${nextMeeting.opportunityId}` }) : undefined}
+                  onViewOpportunity={
+                    nextMeeting.opportunityId
+                      ? () => navigate({ to: `/app/opportunities/${nextMeeting.opportunityId}` })
+                      : undefined
+                  }
                 />
               </div>
             ) : null}
@@ -158,7 +199,8 @@ export function TodayPage() {
           {recommendations.length > 0 ? (
             <div>
               <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Recomendações · {recommendations.length} {recommendations.length === 1 ? "item" : "itens"}
+                Recomendações · {recommendations.length}{" "}
+                {recommendations.length === 1 ? "item" : "itens"}
               </div>
               <div className="flex flex-col overflow-hidden rounded-ds border border-border bg-surface">
                 {recommendations.map((recommendation) => (
@@ -174,7 +216,10 @@ export function TodayPage() {
               </div>
             </div>
           ) : (
-            <EmptyState title="Nenhuma recomendação pendente" description="Novas sugestões da IA aparecem aqui assim que o agente 'Qualidade do CRM' encontrar algo que precise da sua atenção." />
+            <EmptyState
+              title="Nenhuma recomendação pendente"
+              description="Novas sugestões da IA aparecem aqui assim que o agente 'Qualidade do CRM' encontrar algo que precise da sua atenção."
+            />
           )}
 
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -189,7 +234,11 @@ export function TodayPage() {
                     name={communication.contactName ?? communication.contactPhone}
                     meta={communication.companyName ?? "Sem empresa vinculada"}
                     actionLabel="Assumir"
-                    onAction={() => claimCommunication(communication.id).then(() => navigate({ to: "/app/communications" }))}
+                    onAction={() =>
+                      claimCommunication(communication.id).then(() =>
+                        navigate({ to: "/app/communications" }),
+                      )
+                    }
                   />
                 ))
               )}
@@ -247,7 +296,9 @@ export function TodayPage() {
                       avatarLabel={task.priority === "alta" ? "!" : "•"}
                       avatarTone={task.priority === "alta" ? "danger" : "default"}
                       name={task.title}
-                      meta={task.companyName ?? task.opportunityName ?? task.personName ?? "Sem vínculo"}
+                      meta={
+                        task.companyName ?? task.opportunityName ?? task.personName ?? "Sem vínculo"
+                      }
                       actionLabel="Concluir"
                       onAction={() => handleComplete(task.id)}
                     />

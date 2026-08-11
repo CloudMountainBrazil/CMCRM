@@ -11,14 +11,19 @@ export class GraphThrottledError extends Error {
   readonly statusCode: number;
 
   constructor(statusCode: number, retryAfterMs: number) {
-    super(`Microsoft Graph throttled a requisição (HTTP ${statusCode}), Retry-After=${retryAfterMs}ms`);
+    super(
+      `Microsoft Graph throttled a requisição (HTTP ${statusCode}), Retry-After=${retryAfterMs}ms`,
+    );
     this.name = "GraphThrottledError";
     this.statusCode = statusCode;
     this.retryAfterMs = retryAfterMs;
   }
 }
 
-export function parseRetryAfterSeconds(headerValue: string | null | undefined, now: Date = new Date()): number | null {
+export function parseRetryAfterSeconds(
+  headerValue: string | null | undefined,
+  now: Date = new Date(),
+): number | null {
   if (!headerValue) return null;
   const asInteger = Number(headerValue);
   if (Number.isFinite(asInteger) && asInteger >= 0) return asInteger;

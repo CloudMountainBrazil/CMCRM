@@ -23,7 +23,9 @@ export class TeamsController {
   @Post()
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria uma equipe real. Restrito a org_admin — 403 real caso contrário." })
+  @ApiOperation({
+    summary: "Cria uma equipe real. Restrito a org_admin — 403 real caso contrário.",
+  })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateTeamDto) {
     return this.usersTeams.createTeam(tenantContext, dto);
   }

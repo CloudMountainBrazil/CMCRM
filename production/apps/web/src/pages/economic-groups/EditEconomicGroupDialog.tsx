@@ -74,7 +74,9 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       onUpdated(updated);
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível salvar o grupo econômico.");
+      setError(
+        err instanceof ApiError ? err.message : "Não foi possível salvar o grupo econômico.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -92,7 +94,12 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="edit-group-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="edit-group-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="edit-group-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Setor" htmlFor="edit-group-sector">
@@ -102,7 +109,12 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
           <Input id="edit-group-classification" {...register("classification")} />
         </Field>
         <Field label="Potencial" htmlFor="edit-group-potential">
-          <Select id="edit-group-potential" value={watch("potential")} onValueChange={(value) => setValue("potential", value)} options={POTENTIAL_OPTIONS} />
+          <Select
+            id="edit-group-potential"
+            value={watch("potential")}
+            onValueChange={(value) => setValue("potential", value)}
+            options={POTENTIAL_OPTIONS}
+          />
         </Field>
         <Field label="Resumo (opcional)" htmlFor="edit-group-summary">
           <textarea

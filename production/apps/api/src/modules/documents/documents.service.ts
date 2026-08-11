@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -66,27 +72,46 @@ export class DocumentsService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
-    @Inject(DocumentsTemporalClientService) private readonly temporal: DocumentsTemporalClientService,
+    @Inject(DocumentsTemporalClientService)
+    private readonly temporal: DocumentsTemporalClientService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   /** Recorte por posse DIRETA (`uploaded_by_user_id`) — mesmo padrão de `activities`/`tasks` (Fase 4), sem dado real para escopar por vínculo de equipe ainda. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`documents.uploaded_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -108,14 +133,19 @@ export class DocumentsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { companyId?: string; opportunityId?: string }) {
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: { companyId?: string; opportunityId?: string },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (filter.companyId) builder = builder.where("documents.company_id", "=", filter.companyId);
-      if (filter.opportunityId) builder = builder.where("documents.opportunity_id", "=", filter.opportunityId);
+      if (filter.opportunityId)
+        builder = builder.where("documents.opportunity_id", "=", filter.opportunityId);
       return builder.orderBy("documents.created_at", "desc").limit(200).execute();
     });
   }
@@ -140,7 +170,11 @@ export class DocumentsService {
     }
   }
 
-  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -157,12 +191,22 @@ export class DocumentsService {
   async upload(
     tenantContext: TenantContext,
     viewerEmail: string,
-    input: { fileName: string; declaredMimeType: string; data: Buffer; companyId?: string; opportunityId?: string },
+    input: {
+      fileName: string;
+      declaredMimeType: string;
+      data: Buffer;
+      companyId?: string;
+      opportunityId?: string;
+    },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
-    if (input.data.length > DocumentsService.MAX_UPLOAD_BYTES) throw new BadRequestException(`arquivo excede o limite de ${DocumentsService.MAX_UPLOAD_BYTES} bytes`);
+    if (input.data.length > DocumentsService.MAX_UPLOAD_BYTES)
+      throw new BadRequestException(
+        `arquivo excede o limite de ${DocumentsService.MAX_UPLOAD_BYTES} bytes`,
+      );
     if (input.companyId) await this.assertCompanyRef(tenantContext, input.companyId);
-    if (input.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
+    if (input.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
 
     const documentId = randomUUID();
     const storageKey = `documents/${documentId}/${input.fileName}`;
@@ -195,7 +239,11 @@ export class DocumentsService {
       return this.selectDetail(trx, documentId).executeTakeFirstOrThrow();
     });
 
-    await this.temporal.startProcessing({ organizationId: tenantContext.organizationId, documentId, storageKey });
+    await this.temporal.startProcessing({
+      organizationId: tenantContext.organizationId,
+      documentId,
+      storageKey,
+    });
 
     return created;
   }
@@ -206,8 +254,16 @@ export class DocumentsService {
     // de gerar a URL assinada — resultado descartado de propósito, só a checagem importa aqui.
     await this.findById(tenantContext, viewerEmail, id);
     const storageKey = await withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("documents").select("storage_key as storageKey").where("id", "=", id).executeTakeFirstOrThrow(),
+      trx
+        .selectFrom("documents")
+        .select("storage_key as storageKey")
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow(),
     );
-    return getSignedUrl(getStorageRoot(), getHmacSecret(), { organizationId: tenantContext.organizationId, key: storageKey.storageKey, expiresInSeconds: 300 });
+    return getSignedUrl(getStorageRoot(), getHmacSecret(), {
+      organizationId: tenantContext.organizationId,
+      key: storageKey.storageKey,
+      expiresInSeconds: 300,
+    });
   }
 }

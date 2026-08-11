@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import nodemailer from "nodemailer";
@@ -69,27 +75,46 @@ export class CommunicationsService {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(PeopleService) private readonly people: PeopleService,
-    @Inject(CustomEmailIntegrationService) private readonly customEmail: CustomEmailIntegrationService,
+    @Inject(CustomEmailIntegrationService)
+    private readonly customEmail: CustomEmailIntegrationService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   /** Mesmo padrão de `TasksService.resolveScopeCondition` (Fase 4, doc 10 §3), aplicado por `assignee_user_id`. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`communications.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -127,7 +152,11 @@ export class CommunicationsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { status?: string; companyId?: string; opportunityId?: string; search?: string }) {
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: { status?: string; companyId?: string; opportunityId?: string; search?: string },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
@@ -136,9 +165,11 @@ export class CommunicationsService {
       if (filter.status) builder = builder.where("communications.status", "=", filter.status);
       // doc 12 Fase 4: aba "Comunicações" da Empresa 360 nunca foi religada — reusa este
       // mesmo `list()` filtrado, em vez de um endpoint novo.
-      if (filter.companyId) builder = builder.where("communications.company_id", "=", filter.companyId);
+      if (filter.companyId)
+        builder = builder.where("communications.company_id", "=", filter.companyId);
       // doc 12 Fase 5: mesmo padrão, agora para a aba "Comunicações" da Oportunidade 360.
-      if (filter.opportunityId) builder = builder.where("communications.opportunity_id", "=", filter.opportunityId);
+      if (filter.opportunityId)
+        builder = builder.where("communications.opportunity_id", "=", filter.opportunityId);
       // Fase 12 ampliada (09/08/2026): busca real — assunto/contato (ILIKE direto) OU corpo
       // de alguma mensagem da thread (EXISTS contra `communication_messages`, nunca carrega
       // a thread inteira em memória só para filtrar). Sempre dentro do tenant context já
@@ -186,9 +217,18 @@ export class CommunicationsService {
    * `ApprovalsService.isRowInScope`); esta consulta só resolve qual é a thread mais recente
    * real da empresa, nunca decide permissão.
    */
-  async findLatestByCompany(tenantContext: TenantContext, companyId: string): Promise<{ id: string; contactEmail: string | null } | null> {
+  async findLatestByCompany(
+    tenantContext: TenantContext,
+    companyId: string,
+  ): Promise<{ id: string; contactEmail: string | null } | null> {
     return withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("communications").select(["id", "contact_email as contactEmail"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(1).executeTakeFirst(),
+      trx
+        .selectFrom("communications")
+        .select(["id", "contact_email as contactEmail"])
+        .where("company_id", "=", companyId)
+        .orderBy("last_message_at", "desc")
+        .limit(1)
+        .executeTakeFirst(),
     ).then((row) => row ?? null);
   }
 
@@ -243,7 +283,9 @@ export class CommunicationsService {
 
       return messages.map((message) => ({
         ...message,
-        attachments: attachments.filter((a) => a.communicationMessageId === message.id).map(({ communicationMessageId: _communicationMessageId, ...rest }) => rest),
+        attachments: attachments
+          .filter((a) => a.communicationMessageId === message.id)
+          .map(({ communicationMessageId: _communicationMessageId, ...rest }) => rest),
       }));
     });
   }
@@ -254,26 +296,54 @@ export class CommunicationsService {
    * 'infectado' e 'erro' (falha ao escanear, não é o mesmo que "escaneado e limpo") todos
    * bloqueiam o download com erro real, mesma disciplina de segurança de `documents`.
    */
-  async getAttachmentContent(tenantContext: TenantContext, viewerEmail: string, messageId: string, attachmentId: string) {
+  async getAttachmentContent(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    messageId: string,
+    attachmentId: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const message = await trx.selectFrom("communication_messages").select(["id", "communication_id as communicationId"]).where("id", "=", messageId).executeTakeFirst();
+      const message = await trx
+        .selectFrom("communication_messages")
+        .select(["id", "communication_id as communicationId"])
+        .where("id", "=", messageId)
+        .executeTakeFirst();
       if (!message) throw new NotFoundException("mensagem não encontrada");
       // Mesmo filtro de escopo de visibilidade de `findById` (404 se fora do recorte do perfil).
       await this.findById(tenantContext, viewerEmail, message.communicationId);
 
       const attachment = await trx
         .selectFrom("communication_message_attachments")
-        .select(["file_name as fileName", "content_type as contentType", "storage_key as storageKey", "scan_status as scanStatus", "scan_error as scanError"])
+        .select([
+          "file_name as fileName",
+          "content_type as contentType",
+          "storage_key as storageKey",
+          "scan_status as scanStatus",
+          "scan_error as scanError",
+        ])
         .where("id", "=", attachmentId)
         .where("communication_message_id", "=", messageId)
         .executeTakeFirst();
       if (!attachment) throw new NotFoundException("anexo não encontrado");
 
-      if (attachment.scanStatus === "infectado") throw new BadRequestException(`anexo bloqueado — ${attachment.scanError ?? "arquivo infectado"}.`);
-      if (attachment.scanStatus === "erro") throw new BadRequestException(`anexo bloqueado — falha ao escanear (${attachment.scanError ?? "motivo desconhecido"}), tente novamente mais tarde.`);
-      if (attachment.scanStatus !== "limpo") throw new BadRequestException("anexo ainda em verificação de segurança — tente novamente em instantes.");
+      if (attachment.scanStatus === "infectado")
+        throw new BadRequestException(
+          `anexo bloqueado — ${attachment.scanError ?? "arquivo infectado"}.`,
+        );
+      if (attachment.scanStatus === "erro")
+        throw new BadRequestException(
+          `anexo bloqueado — falha ao escanear (${attachment.scanError ?? "motivo desconhecido"}), tente novamente mais tarde.`,
+        );
+      if (attachment.scanStatus !== "limpo")
+        throw new BadRequestException(
+          "anexo ainda em verificação de segurança — tente novamente em instantes.",
+        );
 
-      const data = await readStoredObject(getStorageRoot(), tenantContext.organizationId, attachment.storageKey);
+      const data = await readStoredObject(
+        getStorageRoot(),
+        tenantContext.organizationId,
+        attachment.storageKey,
+      );
       return { fileName: attachment.fileName, contentType: attachment.contentType, data };
     });
   }
@@ -288,7 +358,10 @@ export class CommunicationsService {
    * de teste é baixo, mesma disciplina de "3 linhas simples > abstração prematura" já usada
    * no resto do código).
    */
-  async getResponseTimeSamples(tenantContext: TenantContext, viewerEmail: string): Promise<Array<{ communicationId: string; respondedAt: Date; hours: number }>> {
+  async getResponseTimeSamples(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<Array<{ communicationId: string; respondedAt: Date; hours: number }>> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let scopedBuilder = trx.selectFrom("communications").select(["id"]);
@@ -334,7 +407,11 @@ export class CommunicationsService {
     }
   }
 
-  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -351,13 +428,23 @@ export class CommunicationsService {
   }
 
   private async assertAssigneeInOrg(trx: Transaction<Database>, userId: string) {
-    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("responsável inválido");
   }
 
-  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateCommunicationDto) {
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateCommunicationDto,
+  ) {
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -394,7 +481,10 @@ export class CommunicationsService {
   async claim(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existingBuilder = trx.selectFrom("communications").select(["id", "status"]).where("id", "=", id);
+      let existingBuilder = trx
+        .selectFrom("communications")
+        .select(["id", "status"])
+        .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
       const existing = await existingBuilder.executeTakeFirst();
@@ -402,7 +492,10 @@ export class CommunicationsService {
 
       await trx
         .updateTable("communications")
-        .set({ assignee_user_id: viewer.userId, status: existing.status === "resolvida" ? existing.status : "em_atendimento" })
+        .set({
+          assignee_user_id: viewer.userId,
+          status: existing.status === "resolvida" ? existing.status : "em_atendimento",
+        })
         .where("id", "=", id)
         .execute();
 
@@ -418,7 +511,12 @@ export class CommunicationsService {
    * sucesso. Nenhuma linha é persistida se o envio real falhar — a mensagem nunca saiu do
    * CMCRM, então não existe registro dela ter saído.
    */
-  async sendMessage(tenantContext: TenantContext, viewerEmail: string, id: string, dto: SendMessageDto) {
+  async sendMessage(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: SendMessageDto,
+  ) {
     const communication = await this.findById(tenantContext, viewerEmail, id);
 
     let waMessageId: string | null = null;
@@ -437,15 +535,24 @@ export class CommunicationsService {
       // `contact_phone` ficou nullable na Fase 7 (canal 'email' não tem telefone) — envio de
       // texto via WhatsApp Cloud API continua exigindo um telefone real.
       if (!communication.contactPhone) {
-        throw new BadRequestException("comunicação sem telefone de contato — envio de texto via WhatsApp exige `contact_phone`.");
+        throw new BadRequestException(
+          "comunicação sem telefone de contato — envio de texto via WhatsApp exige `contact_phone`.",
+        );
       }
       try {
         const config = loadWhatsappGraphConfig();
-        const sent = await sendWhatsappTextMessage(config, { to: communication.contactPhone, body: dto.body });
+        const sent = await sendWhatsappTextMessage(config, {
+          to: communication.contactPhone,
+          body: dto.body,
+        });
         waMessageId = sent.waMessageId;
         deliveryStatus = "sent";
       } catch (err) {
-        throw new BadRequestException(err instanceof Error ? err.message : "Não foi possível enviar a mensagem via WhatsApp Cloud API.");
+        throw new BadRequestException(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível enviar a mensagem via WhatsApp Cloud API.",
+        );
       }
     } else if (dto.kind === "text" && communication.channel === "email") {
       // Fase 12 (doc 12): envio real via SMTP (IMAP/SMTP genérico) — sem OAuth (Google/
@@ -454,11 +561,18 @@ export class CommunicationsService {
       // (`resolveSendableConnection`) — mesma regra "erro real, nunca finge sucesso" do ramo
       // WhatsApp acima.
       if (!communication.contactEmail && (!dto.to || dto.to.length === 0)) {
-        throw new BadRequestException("comunicação sem e-mail de contato — envio via e-mail exige `contact_email` ou `to` explícito.");
+        throw new BadRequestException(
+          "comunicação sem e-mail de contato — envio via e-mail exige `contact_email` ou `to` explícito.",
+        );
       }
-      const connection = await this.customEmail.resolveSendableConnection(tenantContext, viewerEmail);
+      const connection = await this.customEmail.resolveSendableConnection(
+        tenantContext,
+        viewerEmail,
+      );
       if (!connection) {
-        throw new BadRequestException("nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).");
+        throw new BadRequestException(
+          "nenhuma conexão de e-mail configurada (pessoal, em Minha Conta, ou da organização, em Administração > Integrações).",
+        );
       }
       // Achados HIGH/LOW da revisão de segurança da Fase 12: (1) revalida o host a cada envio,
       // mesmo raciocínio anti-DNS-rebinding do polling (`imap-sync.ts`) — a conexão pode ter
@@ -469,16 +583,31 @@ export class CommunicationsService {
       try {
         resolvedIp = await resolvePublicHost(connection.smtpHost);
       } catch (err) {
-        throw new BadRequestException(err instanceof Error ? err.message : "host de envio não permitido.");
+        throw new BadRequestException(
+          err instanceof Error ? err.message : "host de envio não permitido.",
+        );
       }
       // Fase 12 ampliada (09/08/2026): assunto real com prefill `Re:` a partir do assunto
       // persistido da própria thread (`communications.subject`, ver migration 0029) — nunca
       // mais o hardcoded "Re: <nome do contato>". `dto.subject`, quando enviado pelo cliente
       // (frontend permite editar o prefill), sempre prevalece.
-      const effectiveSubject = dto.subject ?? (communication.subject ? `Re: ${communication.subject}` : `Re: ${communication.contactName ?? communication.contactEmail}`);
-      const effectiveTo = dto.to && dto.to.length > 0 ? dto.to : communication.contactEmail ? [communication.contactEmail] : [];
+      const effectiveSubject =
+        dto.subject ??
+        (communication.subject
+          ? `Re: ${communication.subject}`
+          : `Re: ${communication.contactName ?? communication.contactEmail}`);
+      let effectiveTo: string[];
+      if (dto.to && dto.to.length > 0) {
+        effectiveTo = dto.to;
+      } else if (communication.contactEmail) {
+        effectiveTo = [communication.contactEmail];
+      } else {
+        effectiveTo = [];
+      }
       if (effectiveTo.length === 0) {
-        throw new BadRequestException("nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.");
+        throw new BadRequestException(
+          "nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.",
+        );
       }
       // Sanitizado no servidor mesmo sendo HTML gerado pelo nosso próprio editor (defesa em
       // profundidade, mesma política de allowlist do caminho inbound) — ver
@@ -542,7 +671,12 @@ export class CommunicationsService {
       if (dto.kind === "text") {
         await trx
           .updateTable("communications")
-          .set({ last_message_at: nowIso, last_message_preview: preview, status: "em_atendimento", assignee_user_id: communication.assigneeUserId ?? viewer.userId })
+          .set({
+            last_message_at: nowIso,
+            last_message_preview: preview,
+            status: "em_atendimento",
+            assignee_user_id: communication.assigneeUserId ?? viewer.userId,
+          })
           .where("id", "=", id)
           .execute();
       }

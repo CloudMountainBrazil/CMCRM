@@ -10,5 +10,11 @@ mkdirSync("src/generated", { recursive: true });
 
 const apiUrl = process.env.CMCRM_API_URL ?? "http://localhost:3000/api/docs-json";
 console.log(`[codegen] ${apiUrl} -> src/generated/api.ts`);
-execFileSync("npx", ["openapi-typescript", apiUrl, "-o", "src/generated/api.ts"], { stdio: "inherit" });
+// Script de dev local (nunca roda em produção/CI sem revisão) — mesma confiança de PATH que
+// `pnpm run codegen` já exige para rodar o pnpm/node em si; caminho absoluto de `npx` não é
+// portátil entre gerenciadores de versão Node (nvm/volta/corepack).
+// eslint-disable-next-line sonarjs/no-os-command-from-path
+execFileSync("npx", ["openapi-typescript", apiUrl, "-o", "src/generated/api.ts"], {
+  stdio: "inherit",
+});
 console.log("[codegen] done");

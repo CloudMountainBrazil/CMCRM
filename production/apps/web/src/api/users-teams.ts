@@ -49,16 +49,24 @@ export function listUsers(): Promise<UserDto[]> {
 }
 
 /** Fase 12 ampliada (11/08/2026): auto-atualização do PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado, sem exigir `org_admin`. */
-export function updateMyProfile(payload: { phone?: string; jobTitle?: string }): Promise<{ id: string; phone: string | null; jobTitle: string | null }> {
+export function updateMyProfile(payload: {
+  phone?: string;
+  jobTitle?: string;
+}): Promise<{ id: string; phone: string | null; jobTitle: string | null }> {
   return apiPatch("/users/me", payload);
 }
 
 /** `temporaryPassword`: senha temporária real (uso único) — só existe nesta resposta, nunca persistida em claro. */
-export function inviteUser(payload: InviteUserPayload): Promise<{ id: string; temporaryPassword: string }> {
+export function inviteUser(
+  payload: InviteUserPayload,
+): Promise<{ id: string; temporaryPassword: string }> {
   return apiPost("/users/invite", payload);
 }
 
-export function updateUserAssignment(userId: string, payload: { permissionProfileId?: string; teamId?: string | null }): Promise<unknown> {
+export function updateUserAssignment(
+  userId: string,
+  payload: { permissionProfileId?: string; teamId?: string | null },
+): Promise<unknown> {
   return apiPatch(`/users/${userId}/assignment`, payload);
 }
 
@@ -66,7 +74,11 @@ export function listTeams(): Promise<TeamDto[]> {
   return apiGet("/teams");
 }
 
-export function createTeam(payload: { name: string; description?: string; managerUserId?: string }): Promise<unknown> {
+export function createTeam(payload: {
+  name: string;
+  description?: string;
+  managerUserId?: string;
+}): Promise<unknown> {
   return apiPost("/teams", payload);
 }
 

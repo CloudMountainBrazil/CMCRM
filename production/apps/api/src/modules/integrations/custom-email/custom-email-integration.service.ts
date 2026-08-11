@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
@@ -47,7 +53,11 @@ export class CustomEmailIntegrationService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   private async resolveViewerId(trx: Transaction<Database>, email: string): Promise<string> {
-    const user = await trx.selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+    const user = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", email)
+      .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
     return user.id;
   }
@@ -74,19 +84,47 @@ export class CustomEmailIntegrationService {
     };
   }
 
-  private async select(trx: Transaction<Database>, userIdFilter: "is null" | { eq: string }): Promise<CustomEmailConnectionSummary> {
+  private async select(
+    trx: Transaction<Database>,
+    userIdFilter: "is null" | { eq: string },
+  ): Promise<CustomEmailConnectionSummary> {
     let query = trx
       .selectFrom("integration_custom_email_connections")
-      .select(["status", "username", "imap_host", "imap_port", "smtp_host", "smtp_port", "error_message", "last_synced_at"]);
-    query = userIdFilter === "is null" ? query.where("user_id", "is", null) : query.where("user_id", "=", userIdFilter.eq);
+      .select([
+        "status",
+        "username",
+        "imap_host",
+        "imap_port",
+        "smtp_host",
+        "smtp_port",
+        "error_message",
+        "last_synced_at",
+      ]);
+    query =
+      userIdFilter === "is null"
+        ? query.where("user_id", "is", null)
+        : query.where("user_id", "=", userIdFilter.eq);
     const row = await query.executeTakeFirst();
     return row ? this.toSummary(row) : EMPTY_SUMMARY;
   }
 
-  private async upsert(trx: Transaction<Database>, organizationId: string, userId: string | null, dto: CustomEmailConnectionDto): Promise<CustomEmailConnectionSummary> {
+  private async upsert(
+    trx: Transaction<Database>,
+    organizationId: string,
+    userId: string | null,
+    dto: CustomEmailConnectionDto,
+  ): Promise<CustomEmailConnectionSummary> {
     const existing = await (userId === null
-      ? trx.selectFrom("integration_custom_email_connections").select("id").where("user_id", "is", null).executeTakeFirst()
-      : trx.selectFrom("integration_custom_email_connections").select("id").where("user_id", "=", userId).executeTakeFirst());
+      ? trx
+          .selectFrom("integration_custom_email_connections")
+          .select("id")
+          .where("user_id", "is", null)
+          .executeTakeFirst()
+      : trx
+          .selectFrom("integration_custom_email_connections")
+          .select("id")
+          .where("user_id", "=", userId)
+          .executeTakeFirst());
 
     const values = {
       imap_host: dto.imapHost,
@@ -102,7 +140,11 @@ export class CustomEmailIntegrationService {
     };
 
     if (existing) {
-      await trx.updateTable("integration_custom_email_connections").set(values).where("id", "=", existing.id).execute();
+      await trx
+        .updateTable("integration_custom_email_connections")
+        .set(values)
+        .where("id", "=", existing.id)
+        .execute();
     } else {
       await trx
         .insertInto("integration_custom_email_connections")
@@ -116,27 +158,43 @@ export class CustomEmailIntegrationService {
     return withTenant(this.db, tenantContext, (trx) => this.select(trx, "is null"));
   }
 
-  async saveOrgConnection(tenantContext: TenantContext, dto: CustomEmailConnectionDto): Promise<CustomEmailConnectionSummary> {
+  async saveOrgConnection(
+    tenantContext: TenantContext,
+    dto: CustomEmailConnectionDto,
+  ): Promise<CustomEmailConnectionSummary> {
     await this.testOrThrow(dto);
-    return withTenant(this.db, tenantContext, (trx) => this.upsert(trx, tenantContext.organizationId, null, dto));
+    return withTenant(this.db, tenantContext, (trx) =>
+      this.upsert(trx, tenantContext.organizationId, null, dto),
+    );
   }
 
   async disconnectOrg(tenantContext: TenantContext): Promise<CustomEmailConnectionSummary> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const deleted = await trx.deleteFrom("integration_custom_email_connections").where("user_id", "is", null).executeTakeFirst();
-      if (Number(deleted.numDeletedRows) === 0) throw new NotFoundException("conexão da organização não configurada");
+      const deleted = await trx
+        .deleteFrom("integration_custom_email_connections")
+        .where("user_id", "is", null)
+        .executeTakeFirst();
+      if (Number(deleted.numDeletedRows) === 0)
+        throw new NotFoundException("conexão da organização não configurada");
       return EMPTY_SUMMARY;
     });
   }
 
-  async getPersonalConnection(tenantContext: TenantContext, viewerEmail: string): Promise<CustomEmailConnectionSummary> {
+  async getPersonalConnection(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<CustomEmailConnectionSummary> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const userId = await this.resolveViewerId(trx, viewerEmail);
       return this.select(trx, { eq: userId });
     });
   }
 
-  async savePersonalConnection(tenantContext: TenantContext, viewerEmail: string, dto: CustomEmailConnectionDto): Promise<CustomEmailConnectionSummary> {
+  async savePersonalConnection(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CustomEmailConnectionDto,
+  ): Promise<CustomEmailConnectionSummary> {
     await this.testOrThrow(dto);
     return withTenant(this.db, tenantContext, async (trx) => {
       const userId = await this.resolveViewerId(trx, viewerEmail);
@@ -144,11 +202,18 @@ export class CustomEmailIntegrationService {
     });
   }
 
-  async disconnectPersonal(tenantContext: TenantContext, viewerEmail: string): Promise<CustomEmailConnectionSummary> {
+  async disconnectPersonal(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<CustomEmailConnectionSummary> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const userId = await this.resolveViewerId(trx, viewerEmail);
-      const deleted = await trx.deleteFrom("integration_custom_email_connections").where("user_id", "=", userId).executeTakeFirst();
-      if (Number(deleted.numDeletedRows) === 0) throw new NotFoundException("conexão pessoal não configurada");
+      const deleted = await trx
+        .deleteFrom("integration_custom_email_connections")
+        .where("user_id", "=", userId)
+        .executeTakeFirst();
+      if (Number(deleted.numDeletedRows) === 0)
+        throw new NotFoundException("conexão pessoal não configurada");
       return EMPTY_SUMMARY;
     });
   }
@@ -169,7 +234,13 @@ export class CustomEmailIntegrationService {
   async resolveSendableConnection(
     tenantContext: TenantContext,
     viewerEmail: string,
-  ): Promise<{ smtpHost: string; smtpPort: number; smtpUseTls: boolean; username: string; password: string } | null> {
+  ): Promise<{
+    smtpHost: string;
+    smtpPort: number;
+    smtpUseTls: boolean;
+    username: string;
+    password: string;
+  } | null> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const userId = await this.resolveViewerId(trx, viewerEmail);
       const personal = await trx
@@ -200,9 +271,13 @@ export class CustomEmailIntegrationService {
       await testCustomEmailConnection(dto);
     } catch (err) {
       if (err instanceof CustomEmailConnectionError) {
-        throw new BadRequestException(`Falha ao testar conexão ${err.channel.toUpperCase()}: ${err.message}`);
+        throw new BadRequestException(
+          `Falha ao testar conexão ${err.channel.toUpperCase()}: ${err.message}`,
+        );
       }
-      throw new BadRequestException(err instanceof Error ? err.message : "Falha ao testar a conexão de e-mail.");
+      throw new BadRequestException(
+        err instanceof Error ? err.message : "Falha ao testar a conexão de e-mail.",
+      );
     }
   }
 }

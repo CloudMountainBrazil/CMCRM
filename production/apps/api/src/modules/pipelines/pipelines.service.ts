@@ -7,7 +7,12 @@ import type { CreateStageDto } from "./dto/create-stage.dto.js";
 import type { UpdatePipelineDto } from "./dto/update-pipeline.dto.js";
 import type { UpdateStageDto } from "./dto/update-stage.dto.js";
 
-const PIPELINE_COLUMNS = ["id", "name", "is_default as isDefault", "created_at as createdAt"] as const;
+const PIPELINE_COLUMNS = [
+  "id",
+  "name",
+  "is_default as isDefault",
+  "created_at as createdAt",
+] as const;
 
 const STAGE_COLUMNS = [
   "id",
@@ -25,6 +30,12 @@ const STAGE_COLUMNS = [
   "requires_expected_close_date as requiresExpectedCloseDate",
   "is_active as isActive",
 ] as const;
+
+function stageTone(type: string): "success" | "danger" | null {
+  if (type === "ganha") return "success";
+  if (type === "perdida") return "danger";
+  return null;
+}
 
 /**
  * Dono de `pipelines`/`stages` (doc 10 §2 item 3). Fase 3: só leitura exposta ao frontend
@@ -49,8 +60,16 @@ export class PipelinesService {
 
   async list(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const pipelines = await trx.selectFrom("pipelines").select(PIPELINE_COLUMNS).orderBy("created_at", "asc").execute();
-      const stages = await trx.selectFrom("stages").select(STAGE_COLUMNS).orderBy("stage_order", "asc").execute();
+      const pipelines = await trx
+        .selectFrom("pipelines")
+        .select(PIPELINE_COLUMNS)
+        .orderBy("created_at", "asc")
+        .execute();
+      const stages = await trx
+        .selectFrom("stages")
+        .select(STAGE_COLUMNS)
+        .orderBy("stage_order", "asc")
+        .execute();
       return pipelines.map((pipeline) => ({
         ...pipeline,
         stages: stages.filter((stage) => stage.pipelineId === pipeline.id),
@@ -62,7 +81,11 @@ export class PipelinesService {
     return withTenant(this.db, tenantContext, async (trx) => {
       const created = await trx
         .insertInto("pipelines")
-        .values({ organization_id: tenantContext.organizationId, name: dto.name, is_default: false })
+        .values({
+          organization_id: tenantContext.organizationId,
+          name: dto.name,
+          is_default: false,
+        })
         .returning(PIPELINE_COLUMNS)
         .executeTakeFirstOrThrow();
       return { ...created, stages: [] as unknown[] };
@@ -72,7 +95,12 @@ export class PipelinesService {
   async renamePipeline(tenantContext: TenantContext, pipelineId: string, dto: UpdatePipelineDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requirePipeline(trx, pipelineId);
-      return trx.updateTable("pipelines").set({ name: dto.name }).where("id", "=", pipelineId).returning(PIPELINE_COLUMNS).executeTakeFirstOrThrow();
+      return trx
+        .updateTable("pipelines")
+        .set({ name: dto.name })
+        .where("id", "=", pipelineId)
+        .returning(PIPELINE_COLUMNS)
+        .executeTakeFirstOrThrow();
     });
   }
 
@@ -86,7 +114,12 @@ export class PipelinesService {
         .where("organization_id", "=", tenantContext.organizationId)
         .where("is_default", "=", true)
         .execute();
-      return trx.updateTable("pipelines").set({ is_default: true }).where("id", "=", pipelineId).returning(PIPELINE_COLUMNS).executeTakeFirstOrThrow();
+      return trx
+        .updateTable("pipelines")
+        .set({ is_default: true })
+        .where("id", "=", pipelineId)
+        .returning(PIPELINE_COLUMNS)
+        .executeTakeFirstOrThrow();
     });
   }
 
@@ -94,10 +127,20 @@ export class PipelinesService {
   async createStage(tenantContext: TenantContext, pipelineId: string, dto: CreateStageDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requirePipeline(trx, pipelineId);
-      const siblings = await trx.selectFrom("stages").select(["stage_order as order", "type"]).where("pipeline_id", "=", pipelineId).orderBy("stage_order", "asc").execute();
+      const siblings = await trx
+        .selectFrom("stages")
+        .select(["stage_order as order", "type"])
+        .where("pipeline_id", "=", pipelineId)
+        .orderBy("stage_order", "asc")
+        .execute();
       const openStages = siblings.filter((stage) => stage.type === "aberta");
       const insertOrder = (openStages.at(-1)?.order ?? 0) + 1;
-      await trx.updateTable("stages").set({ stage_order: sql`stage_order + 1` }).where("pipeline_id", "=", pipelineId).where("stage_order", ">=", insertOrder).execute();
+      await trx
+        .updateTable("stages")
+        .set({ stage_order: sql`stage_order + 1` })
+        .where("pipeline_id", "=", pipelineId)
+        .where("stage_order", ">=", insertOrder)
+        .execute();
 
       const type = dto.type ?? "aberta";
       const key = await this.uniqueStageKey(trx, pipelineId, dto.name);
@@ -110,7 +153,7 @@ export class PipelinesService {
           name: dto.name,
           stage_order: insertOrder,
           type,
-          tone: type === "ganha" ? "success" : type === "perdida" ? "danger" : null,
+          tone: stageTone(type),
           entry_criteria: dto.entryCriteria ?? null,
           exit_trigger: dto.exitTrigger ?? null,
           suggested_probability: dto.suggestedProbability ?? null,
@@ -126,15 +169,26 @@ export class PipelinesService {
       await this.requireStage(trx, stageId);
       const patch = {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.type !== undefined ? { type: dto.type, tone: dto.type === "ganha" ? "success" : dto.type === "perdida" ? "danger" : null } : {}),
+        ...(dto.type !== undefined ? { type: dto.type, tone: stageTone(dto.type) } : {}),
         ...(dto.entryCriteria !== undefined ? { entry_criteria: dto.entryCriteria } : {}),
         ...(dto.exitTrigger !== undefined ? { exit_trigger: dto.exitTrigger } : {}),
-        ...(dto.suggestedProbability !== undefined ? { suggested_probability: dto.suggestedProbability } : {}),
+        ...(dto.suggestedProbability !== undefined
+          ? { suggested_probability: dto.suggestedProbability }
+          : {}),
       };
       if (Object.keys(patch).length === 0) {
-        return trx.selectFrom("stages").select(STAGE_COLUMNS).where("id", "=", stageId).executeTakeFirstOrThrow();
+        return trx
+          .selectFrom("stages")
+          .select(STAGE_COLUMNS)
+          .where("id", "=", stageId)
+          .executeTakeFirstOrThrow();
       }
-      return trx.updateTable("stages").set(patch).where("id", "=", stageId).returning(STAGE_COLUMNS).executeTakeFirstOrThrow();
+      return trx
+        .updateTable("stages")
+        .set(patch)
+        .where("id", "=", stageId)
+        .returning(STAGE_COLUMNS)
+        .executeTakeFirstOrThrow();
     });
   }
 
@@ -145,14 +199,29 @@ export class PipelinesService {
       // Achado BAIXO da revisão de segurança da Fase 22 (doc 12 §6): `FOR UPDATE` trava as linhas
       // do pipeline até o fim da transação — dois `org_admin` reordenando o mesmo pipeline ao
       // mesmo tempo serializam em vez de produzir `stage_order` duplicado/fora de sequência.
-      const siblings = await trx.selectFrom("stages").select(["id"]).where("pipeline_id", "=", stage.pipelineId).orderBy("stage_order", "asc").forUpdate().execute();
+      const siblings = await trx
+        .selectFrom("stages")
+        .select(["id"])
+        .where("pipeline_id", "=", stage.pipelineId)
+        .orderBy("stage_order", "asc")
+        .forUpdate()
+        .execute();
       const orderedIds = siblings.map((row) => row.id).filter((id) => id !== stageId);
       const clampedIndex = Math.min(Math.max(targetOrder - 1, 0), orderedIds.length);
       orderedIds.splice(clampedIndex, 0, stageId);
       for (let index = 0; index < orderedIds.length; index += 1) {
-        await trx.updateTable("stages").set({ stage_order: index + 1 }).where("id", "=", orderedIds[index]!).execute();
+        await trx
+          .updateTable("stages")
+          .set({ stage_order: index + 1 })
+          .where("id", "=", orderedIds[index]!)
+          .execute();
       }
-      return trx.selectFrom("stages").select(STAGE_COLUMNS).where("pipeline_id", "=", stage.pipelineId).orderBy("stage_order", "asc").execute();
+      return trx
+        .selectFrom("stages")
+        .select(STAGE_COLUMNS)
+        .where("pipeline_id", "=", stage.pipelineId)
+        .orderBy("stage_order", "asc")
+        .execute();
     });
   }
 
@@ -164,22 +233,42 @@ export class PipelinesService {
   async setStageActive(tenantContext: TenantContext, stageId: string, active: boolean) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requireStage(trx, stageId);
-      return trx.updateTable("stages").set({ is_active: active }).where("id", "=", stageId).returning(STAGE_COLUMNS).executeTakeFirstOrThrow();
+      return trx
+        .updateTable("stages")
+        .set({ is_active: active })
+        .where("id", "=", stageId)
+        .returning(STAGE_COLUMNS)
+        .executeTakeFirstOrThrow();
     });
   }
 
   private async requirePipeline(trx: Transaction<Database>, pipelineId: string): Promise<void> {
-    const row = await trx.selectFrom("pipelines").select(["id"]).where("id", "=", pipelineId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("pipelines")
+      .select(["id"])
+      .where("id", "=", pipelineId)
+      .executeTakeFirst();
     if (!row) throw new NotFoundException("pipeline não encontrado");
   }
 
-  private async requireStage(trx: Transaction<Database>, stageId: string): Promise<{ id: string; pipelineId: string }> {
-    const row = await trx.selectFrom("stages").select(["id", "pipeline_id as pipelineId"]).where("id", "=", stageId).executeTakeFirst();
+  private async requireStage(
+    trx: Transaction<Database>,
+    stageId: string,
+  ): Promise<{ id: string; pipelineId: string }> {
+    const row = await trx
+      .selectFrom("stages")
+      .select(["id", "pipeline_id as pipelineId"])
+      .where("id", "=", stageId)
+      .executeTakeFirst();
     if (!row) throw new NotFoundException("etapa não encontrada");
     return row;
   }
 
-  private async uniqueStageKey(trx: Transaction<Database>, pipelineId: string, name: string): Promise<string> {
+  private async uniqueStageKey(
+    trx: Transaction<Database>,
+    pipelineId: string,
+    name: string,
+  ): Promise<string> {
     const base =
       name
         .toLowerCase()
@@ -190,11 +279,17 @@ export class PipelinesService {
     let candidate = base;
     let suffix = 2;
     for (;;) {
-      const exists = await trx.selectFrom("stages").select("id").where("pipeline_id", "=", pipelineId).where("key", "=", candidate).executeTakeFirst();
+      const exists = await trx
+        .selectFrom("stages")
+        .select("id")
+        .where("pipeline_id", "=", pipelineId)
+        .where("key", "=", candidate)
+        .executeTakeFirst();
       if (!exists) return candidate;
       candidate = `${base}-${suffix}`;
       suffix += 1;
-      if (suffix > 999) throw new BadRequestException("não foi possível gerar uma chave única para a etapa");
+      if (suffix > 999)
+        throw new BadRequestException("não foi possível gerar uma chave única para a etapa");
     }
   }
 
@@ -215,7 +310,15 @@ export class PipelinesService {
     // `.returning()`.
     const { randomUUID } = await import("node:crypto");
     const pipelineId = randomUUID();
-    await trx.insertInto("pipelines").values({ id: pipelineId, organization_id: organizationId, name: "Vendas Diretas", is_default: true }).execute();
+    await trx
+      .insertInto("pipelines")
+      .values({
+        id: pipelineId,
+        organization_id: organizationId,
+        name: "Vendas Diretas",
+        is_default: true,
+      })
+      .execute();
 
     const stages: Array<{
       key: string;
@@ -227,13 +330,76 @@ export class PipelinesService {
       requiresNextAction: boolean;
       requiresExpectedCloseDate: boolean;
     }> = [
-      { key: "novo-lead", name: "Novo Lead", order: 1, type: "aberta", tone: null, probability: 10, requiresNextAction: false, requiresExpectedCloseDate: false },
-      { key: "qualificacao", name: "Qualificação", order: 2, type: "aberta", tone: null, probability: 25, requiresNextAction: false, requiresExpectedCloseDate: false },
-      { key: "diagnostico", name: "Diagnóstico", order: 3, type: "aberta", tone: null, probability: 45, requiresNextAction: false, requiresExpectedCloseDate: false },
-      { key: "proposta-enviada", name: "Proposta Enviada", order: 4, type: "aberta", tone: null, probability: 60, requiresNextAction: false, requiresExpectedCloseDate: false },
-      { key: "negociacao", name: "Negociação", order: 5, type: "aberta", tone: null, probability: 80, requiresNextAction: true, requiresExpectedCloseDate: true },
-      { key: "ganhas", name: "Ganha", order: 6, type: "ganha", tone: "success", probability: 100, requiresNextAction: false, requiresExpectedCloseDate: false },
-      { key: "perdidas", name: "Perdida", order: 7, type: "perdida", tone: "danger", probability: 0, requiresNextAction: false, requiresExpectedCloseDate: false },
+      {
+        key: "novo-lead",
+        name: "Novo Lead",
+        order: 1,
+        type: "aberta",
+        tone: null,
+        probability: 10,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
+      {
+        key: "qualificacao",
+        name: "Qualificação",
+        order: 2,
+        type: "aberta",
+        tone: null,
+        probability: 25,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
+      {
+        key: "diagnostico",
+        name: "Diagnóstico",
+        order: 3,
+        type: "aberta",
+        tone: null,
+        probability: 45,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
+      {
+        key: "proposta-enviada",
+        name: "Proposta Enviada",
+        order: 4,
+        type: "aberta",
+        tone: null,
+        probability: 60,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
+      {
+        key: "negociacao",
+        name: "Negociação",
+        order: 5,
+        type: "aberta",
+        tone: null,
+        probability: 80,
+        requiresNextAction: true,
+        requiresExpectedCloseDate: true,
+      },
+      {
+        key: "ganhas",
+        name: "Ganha",
+        order: 6,
+        type: "ganha",
+        tone: "success",
+        probability: 100,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
+      {
+        key: "perdidas",
+        name: "Perdida",
+        order: 7,
+        type: "perdida",
+        tone: "danger",
+        probability: 0,
+        requiresNextAction: false,
+        requiresExpectedCloseDate: false,
+      },
     ];
 
     await trx

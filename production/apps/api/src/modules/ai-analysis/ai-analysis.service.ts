@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -97,8 +103,10 @@ export class AiAnalysisService {
 
   async save(tenantContext: TenantContext, viewerEmail: string, dto: SaveAiAnalysisDto) {
     const run = await this.aiRuns.findById(tenantContext, dto.runId);
-    if (run.agentKey !== AGENT_KEY) throw new BadRequestException("execução informada não é da Análise de IA");
-    if (run.status !== "concluido") throw new BadRequestException(`análise ainda não concluída (status atual: ${run.status})`);
+    if (run.agentKey !== AGENT_KEY)
+      throw new BadRequestException("execução informada não é da Análise de IA");
+    if (run.status !== "concluido")
+      throw new BadRequestException(`análise ainda não concluída (status atual: ${run.status})`);
 
     const output = run.output as AiReportOutput | null;
     if (!output || !Array.isArray(output.blocks) || output.blocks.length === 0) {
@@ -107,7 +115,11 @@ export class AiAnalysisService {
     const prompt = (run.inputSnapshot as { prompt?: string } | null)?.prompt ?? "";
 
     return withTenant(this.db, tenantContext, async (trx) => {
-      const actor = await trx.selectFrom("users").select(["id"]).where("email", "=", viewerEmail).executeTakeFirst();
+      const actor = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
       const inserted = await trx
         .insertInto("ai_saved_analyses")
         .values({
@@ -165,7 +177,11 @@ export class AiAnalysisService {
    */
   async removeSaved(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const saved = await trx.selectFrom("ai_saved_analyses").select(["created_by_user_id as createdByUserId"]).where("id", "=", id).executeTakeFirst();
+      const saved = await trx
+        .selectFrom("ai_saved_analyses")
+        .select(["created_by_user_id as createdByUserId"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!saved) throw new NotFoundException("análise salva não encontrada");
 
       const actor = await trx
@@ -177,10 +193,16 @@ export class AiAnalysisService {
       const isOwner = actor?.id != null && saved.createdByUserId === actor.id;
       const isAdmin = actor?.role === "org_admin" || actor?.profileSlug === "executivo-comercial";
       if (!isOwner && !isAdmin) {
-        throw new ForbiddenException("remoção restrita a quem salvou a análise ou a Administrador/Executivo Comercial");
+        throw new ForbiddenException(
+          "remoção restrita a quem salvou a análise ou a Administrador/Executivo Comercial",
+        );
       }
 
-      const deleted = await trx.deleteFrom("ai_saved_analyses").where("id", "=", id).returning(["id"]).executeTakeFirst();
+      const deleted = await trx
+        .deleteFrom("ai_saved_analyses")
+        .where("id", "=", id)
+        .returning(["id"])
+        .executeTakeFirst();
       if (!deleted) throw new NotFoundException("análise salva não encontrada");
     });
   }

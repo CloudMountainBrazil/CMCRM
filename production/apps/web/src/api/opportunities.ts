@@ -71,27 +71,38 @@ export interface MoveOpportunityStagePayload {
  * Kanban+tabela+painel lateral, agora dado real via estes endpoints (`JwtAuthGuard` +
  * `BusinessWriteGuard` nas rotas de escrita, 403 real para Visualizador).
  */
-export function listOpportunities(query?: string, companyId?: string): Promise<OpportunityListItemDto[]> {
+export function listOpportunities(
+  query?: string,
+  companyId?: string,
+): Promise<OpportunityListItemDto[]> {
   const params = new URLSearchParams();
   if (query?.trim()) params.set("q", query.trim());
   if (companyId) params.set("companyId", companyId);
   const search = params.toString();
-  return apiGet(`/opportunities${search ? `?${search}` : ""}`);
+  return apiGet(`/opportunities${search ? "?" + search : ""}`);
 }
 
 export function getOpportunity(id: string): Promise<OpportunityDetailDto> {
   return apiGet(`/opportunities/${id}`);
 }
 
-export function createOpportunity(payload: CreateOpportunityPayload): Promise<OpportunityDetailDto> {
+export function createOpportunity(
+  payload: CreateOpportunityPayload,
+): Promise<OpportunityDetailDto> {
   return apiPost("/opportunities", payload);
 }
 
-export function updateOpportunity(id: string, payload: UpdateOpportunityPayload): Promise<OpportunityDetailDto> {
+export function updateOpportunity(
+  id: string,
+  payload: UpdateOpportunityPayload,
+): Promise<OpportunityDetailDto> {
   return apiPatch(`/opportunities/${id}`, payload);
 }
 
 /** Move de etapa — é aqui que a validação real de campos obrigatórios por etapa acontece (400 real do backend). */
-export function moveOpportunityStage(id: string, payload: MoveOpportunityStagePayload): Promise<OpportunityDetailDto> {
+export function moveOpportunityStage(
+  id: string,
+  payload: MoveOpportunityStagePayload,
+): Promise<OpportunityDetailDto> {
   return apiPatch(`/opportunities/${id}/stage`, payload);
 }

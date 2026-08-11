@@ -41,7 +41,15 @@ export interface ShellData {
 
 interface SessionResponse {
   organization: { id: string; name: string; slug: string } | null;
-  user: { id: string; email: string; name: string; role: "org_admin" | "member"; status: string; phone: string | null; jobTitle: string | null } | null;
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    role: "org_admin" | "member";
+    status: string;
+    phone: string | null;
+    jobTitle: string | null;
+  } | null;
 }
 
 const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
@@ -82,9 +90,21 @@ export function useShellData(): ShellData {
     ]).then(([session, organization, communications, approvals, leads]) => {
       if (cancelled) return;
       setData({
-        organization: { id: organization.id, name: organization.name, slug: organization.slug, emailSignatureTemplate: organization.emailSignatureTemplate },
+        organization: {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          emailSignatureTemplate: organization.emailSignatureTemplate,
+        },
         user: session.user
-          ? { id: session.user.id, name: session.user.name, email: session.user.email, role: session.user.role, phone: session.user.phone, jobTitle: session.user.jobTitle }
+          ? {
+              id: session.user.id,
+              name: session.user.name,
+              email: session.user.email,
+              role: session.user.role,
+              phone: session.user.phone,
+              jobTitle: session.user.jobTitle,
+            }
           : null,
         navCounts: {
           communications: communications.length,

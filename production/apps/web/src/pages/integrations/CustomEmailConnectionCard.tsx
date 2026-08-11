@@ -4,7 +4,10 @@ import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
 import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
-import type { CustomEmailConnectionDto, CustomEmailConnectionSummaryDto } from "../../api/integrations.js";
+import type {
+  CustomEmailConnectionDto,
+  CustomEmailConnectionSummaryDto,
+} from "../../api/integrations.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -20,7 +23,10 @@ const schema = z.object({
 type FormInput = z.input<typeof schema>;
 type FormValues = z.output<typeof schema>;
 
-function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): { label: string; variant: "success" | "inactive" | "danger" | "warning" } {
+function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): {
+  label: string;
+  variant: "success" | "inactive" | "danger" | "warning";
+} {
   switch (status) {
     case "conectado":
       return { label: "Conectado", variant: "success" };
@@ -80,7 +86,10 @@ export function CustomEmailConnectionCard({
       setBanner({ tone: "success", text: "Desconectado." });
       refetch();
     } catch (err) {
-      setBanner({ tone: "danger", text: err instanceof ApiError ? err.message : "Não foi possível desconectar." });
+      setBanner({
+        tone: "danger",
+        text: err instanceof ApiError ? err.message : "Não foi possível desconectar.",
+      });
     } finally {
       setDisconnecting(false);
     }
@@ -109,13 +118,23 @@ export function CustomEmailConnectionCard({
       {connection.username ? (
         <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-[11px] text-text-muted">
           <span>Usuário: {connection.username}</span>
-          <span>IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}</span>
+          <span>
+            IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
+          </span>
           <span>Última sincronização: {formatDateTime(connection.lastSyncedAt)}</span>
         </div>
       ) : null}
 
-      {banner ? <p className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
-      {connection.errorMessage ? <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
+      {banner ? (
+        <p
+          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+        >
+          {banner.text}
+        </p>
+      ) : null}
+      {connection.errorMessage ? (
+        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+      ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
@@ -123,8 +142,15 @@ export function CustomEmailConnectionCard({
             {disconnecting ? "Desconectando…" : "Desconectar"}
           </Button>
         ) : null}
-        <Button variant={connection.status === "conectado" ? "secondary" : "primary"} onClick={() => setDialogOpen(true)}>
-          {connection.status === "conectado" ? "Editar" : connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+        <Button
+          variant={connection.status === "conectado" ? "secondary" : "primary"}
+          onClick={() => setDialogOpen(true)}
+        >
+          {connection.status === "conectado"
+            ? "Editar"
+            : connection.status === "erro"
+              ? "Tentar novamente"
+              : "Conectar"}
         </Button>
       </div>
 
@@ -161,7 +187,16 @@ function CustomEmailConnectionDialog({
     formState: { errors },
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { imapHost: "", imapPort: 993, imapUseTls: true, smtpHost: "", smtpPort: 465, smtpUseTls: true, username: "", password: "" },
+    defaultValues: {
+      imapHost: "",
+      imapPort: 993,
+      imapUseTls: true,
+      smtpHost: "",
+      smtpPort: 465,
+      smtpUseTls: true,
+      username: "",
+      password: "",
+    },
   });
 
   function handleOpenChange(next: boolean) {
@@ -182,7 +217,9 @@ function CustomEmailConnectionDialog({
     } catch (err) {
       // Erro 400 real do backend (handshake IMAP/SMTP falhou de verdade) — mostrado no
       // próprio formulário, nunca um "conectado" otimista (regra explícita da Fase 12).
-      setSubmitError(err instanceof ApiError ? err.message : "Não foi possível testar/salvar a conexão.");
+      setSubmitError(
+        err instanceof ApiError ? err.message : "Não foi possível testar/salvar a conexão.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -198,42 +235,110 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">IMAP (recebimento)</span>
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            IMAP (recebimento)
+          </span>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Host" htmlFor="ce-imap-host" error={Boolean(errors.imapHost)} help={errors.imapHost?.message}>
-              <Input id="ce-imap-host" placeholder="imap.exemplo.com" error={Boolean(errors.imapHost)} {...register("imapHost")} />
+            <Field
+              label="Host"
+              htmlFor="ce-imap-host"
+              error={Boolean(errors.imapHost)}
+              help={errors.imapHost?.message}
+            >
+              <Input
+                id="ce-imap-host"
+                placeholder="imap.exemplo.com"
+                error={Boolean(errors.imapHost)}
+                {...register("imapHost")}
+              />
             </Field>
-            <Field label="Porta" htmlFor="ce-imap-port" error={Boolean(errors.imapPort)} help={errors.imapPort?.message}>
-              <Input id="ce-imap-port" type="number" error={Boolean(errors.imapPort)} {...register("imapPort")} />
+            <Field
+              label="Porta"
+              htmlFor="ce-imap-port"
+              error={Boolean(errors.imapPort)}
+              help={errors.imapPort?.message}
+            >
+              <Input
+                id="ce-imap-port"
+                type="number"
+                error={Boolean(errors.imapPort)}
+                {...register("imapPort")}
+              />
             </Field>
           </div>
           <TlsSwitch id="ce-imap-tls" label="Usa TLS/SSL" {...register("imapUseTls")} />
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">SMTP (envio)</span>
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            SMTP (envio)
+          </span>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Host" htmlFor="ce-smtp-host" error={Boolean(errors.smtpHost)} help={errors.smtpHost?.message}>
-              <Input id="ce-smtp-host" placeholder="smtp.exemplo.com" error={Boolean(errors.smtpHost)} {...register("smtpHost")} />
+            <Field
+              label="Host"
+              htmlFor="ce-smtp-host"
+              error={Boolean(errors.smtpHost)}
+              help={errors.smtpHost?.message}
+            >
+              <Input
+                id="ce-smtp-host"
+                placeholder="smtp.exemplo.com"
+                error={Boolean(errors.smtpHost)}
+                {...register("smtpHost")}
+              />
             </Field>
-            <Field label="Porta" htmlFor="ce-smtp-port" error={Boolean(errors.smtpPort)} help={errors.smtpPort?.message}>
-              <Input id="ce-smtp-port" type="number" error={Boolean(errors.smtpPort)} {...register("smtpPort")} />
+            <Field
+              label="Porta"
+              htmlFor="ce-smtp-port"
+              error={Boolean(errors.smtpPort)}
+              help={errors.smtpPort?.message}
+            >
+              <Input
+                id="ce-smtp-port"
+                type="number"
+                error={Boolean(errors.smtpPort)}
+                {...register("smtpPort")}
+              />
             </Field>
           </div>
           <TlsSwitch id="ce-smtp-tls" label="Usa TLS/SSL" {...register("smtpUseTls")} />
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Credenciais</span>
-          <Field label="Usuário" htmlFor="ce-username" error={Boolean(errors.username)} help={errors.username?.message}>
-            <Input id="ce-username" placeholder="usuario@exemplo.com" error={Boolean(errors.username)} {...register("username")} />
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Credenciais
+          </span>
+          <Field
+            label="Usuário"
+            htmlFor="ce-username"
+            error={Boolean(errors.username)}
+            help={errors.username?.message}
+          >
+            <Input
+              id="ce-username"
+              placeholder="usuario@exemplo.com"
+              error={Boolean(errors.username)}
+              {...register("username")}
+            />
           </Field>
-          <Field label="Senha" htmlFor="ce-password" error={Boolean(errors.password)} help={errors.password?.message}>
-            <Input id="ce-password" type="password" error={Boolean(errors.password)} {...register("password")} />
+          <Field
+            label="Senha"
+            htmlFor="ce-password"
+            error={Boolean(errors.password)}
+            help={errors.password?.message}
+          >
+            <Input
+              id="ce-password"
+              type="password"
+              error={Boolean(errors.password)}
+              {...register("password")}
+            />
           </Field>
         </div>
 
-        {submitError ? <p className="break-words font-sans text-[11px] text-danger">{submitError}</p> : null}
+        {submitError ? (
+          <p className="break-words font-sans text-[11px] text-danger">{submitError}</p>
+        ) : null}
 
         <Button type="submit" disabled={submitting}>
           {submitting ? "Testando conexão…" : "Testar e salvar"}
@@ -252,17 +357,18 @@ function CustomEmailConnectionDialog({
  * (--border, --accent, --surface) — mesmo padrão "peer-checked" usado em bibliotecas Tailwind
  * comuns, sem dependência nova.
  */
-const TlsSwitch = forwardRef<HTMLInputElement, { id: string; label: string } & Omit<UseFormRegisterReturn, "ref">>(
-  function TlsSwitch({ id, label, ...registerProps }, ref) {
-    return (
-      <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5">
-        <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
-          <input id={id} type="checkbox" ref={ref} className="peer sr-only" {...registerProps} />
-          <span className="absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" />
-          <span className="absolute left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-4" />
-        </span>
-        <span className="font-sans text-xs text-text">{label}</span>
-      </label>
-    );
-  },
-);
+const TlsSwitch = forwardRef<
+  HTMLInputElement,
+  { id: string; label: string } & Omit<UseFormRegisterReturn, "ref">
+>(function TlsSwitch({ id, label, ...registerProps }, ref) {
+  return (
+    <label htmlFor={id} className="inline-flex cursor-pointer items-center gap-2.5">
+      <span className="relative inline-flex h-5 w-9 shrink-0 items-center">
+        <input id={id} type="checkbox" ref={ref} className="peer sr-only" {...registerProps} />
+        <span className="absolute inset-0 rounded-full bg-neutral-300 transition-colors peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent peer-focus-visible:ring-offset-2" />
+        <span className="absolute left-0.5 h-4 w-4 rounded-full bg-surface shadow-sm transition-transform peer-checked:translate-x-4" />
+      </span>
+      <span className="font-sans text-xs text-text">{label}</span>
+    </label>
+  );
+});

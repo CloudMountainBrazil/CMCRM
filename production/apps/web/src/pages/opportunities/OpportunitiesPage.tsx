@@ -16,8 +16,17 @@ import {
   type KanbanColumn,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { listOpportunities, moveOpportunityStage, type OpportunityListItemDto } from "../../api/opportunities.js";
-import { listPipelines, type PipelineDto, type PipelineStageDto, type PipelineStageTone } from "../../api/pipelines.js";
+import {
+  listOpportunities,
+  moveOpportunityStage,
+  type OpportunityListItemDto,
+} from "../../api/opportunities.js";
+import {
+  listPipelines,
+  type PipelineDto,
+  type PipelineStageDto,
+  type PipelineStageTone,
+} from "../../api/pipelines.js";
 import { CreateOpportunityDialog } from "./CreateOpportunityDialog.js";
 import { InfoPopover, InfoPopoverField } from "./InfoPopover.js";
 import { OpportunityCardContent } from "./OpportunityCard.js";
@@ -146,7 +155,9 @@ export function OpportunitiesPage() {
   }
 
   const defaultPipeline = pipelines.find((pipeline) => pipeline.isDefault) ?? pipelines[0];
-  const stages: PipelineStageDto[] = defaultPipeline ? [...defaultPipeline.stages].sort((a, b) => a.order - b.order) : [];
+  const stages: PipelineStageDto[] = defaultPipeline
+    ? [...defaultPipeline.stages].sort((a, b) => a.order - b.order)
+    : [];
   const allStages: PipelineStageDto[] = pipelines.flatMap((pipeline) => pipeline.stages);
   const stageById = (stageId: string) => allStages.find((stage) => stage.id === stageId);
 
@@ -154,7 +165,13 @@ export function OpportunitiesPage() {
     new Map(
       opportunities
         .filter((opportunity) => opportunity.ownerUserId)
-        .map((opportunity) => [opportunity.ownerUserId as string, opportunity.ownerName ?? (opportunity.ownerUserId as string)] as [string, string]),
+        .map(
+          (opportunity) =>
+            [
+              opportunity.ownerUserId as string,
+              opportunity.ownerName ?? (opportunity.ownerUserId as string),
+            ] as [string, string],
+        ),
     ).entries(),
   );
 
@@ -169,7 +186,9 @@ export function OpportunitiesPage() {
   }
 
   function replaceOpportunity(updated: OpportunityListItemDto) {
-    setOpportunities((current) => current.map((opportunity) => (opportunity.id === updated.id ? updated : opportunity)));
+    setOpportunities((current) =>
+      current.map((opportunity) => (opportunity.id === updated.id ? updated : opportunity)),
+    );
   }
 
   function addOpportunity(created: OpportunityListItemDto) {
@@ -187,7 +206,9 @@ export function OpportunitiesPage() {
       setMoveError(null);
       return true;
     } catch (err) {
-      setMoveError(err instanceof ApiError ? err.message : "Não foi possível mover a oportunidade.");
+      setMoveError(
+        err instanceof ApiError ? err.message : "Não foi possível mover a oportunidade.",
+      );
       return false;
     }
   }
@@ -237,11 +258,17 @@ export function OpportunitiesPage() {
     void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId } });
   }
 
-  const sidePanelOpportunity = opportunities.find((opportunity) => opportunity.id === sidePanelOpportunityId) ?? null;
+  const sidePanelOpportunity =
+    opportunities.find((opportunity) => opportunity.id === sidePanelOpportunityId) ?? null;
 
   const kanbanColumns: KanbanColumn[] = stages.map((stage) => {
-    const cardsInStage = filteredOpportunities.filter((opportunity) => opportunity.stageId === stage.id);
-    const totalValue = cardsInStage.reduce((sum, opportunity) => sum + opportunityValueNumber(opportunity), 0);
+    const cardsInStage = filteredOpportunities.filter(
+      (opportunity) => opportunity.stageId === stage.id,
+    );
+    const totalValue = cardsInStage.reduce(
+      (sum, opportunity) => sum + opportunityValueNumber(opportunity),
+      0,
+    );
     return {
       id: stage.id,
       title: stage.name,
@@ -270,7 +297,9 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-[11px] text-text-muted">{row.original.opportunity.companyName}</span>
+          <span className="text-[11px] text-text-muted">
+            {row.original.opportunity.companyName}
+          </span>
         </span>
       ),
     },
@@ -280,10 +309,18 @@ export function OpportunitiesPage() {
       accessorFn: (row) => row.opportunity.stageName,
       cell: ({ row }) => {
         const badge = outcomeBadge(row.original.opportunity);
-        return badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : <span>{row.original.opportunity.stageName}</span>;
+        return badge ? (
+          <Badge variant={badge.variant}>{badge.label}</Badge>
+        ) : (
+          <span>{row.original.opportunity.stageName}</span>
+        );
       },
     },
-    { id: "responsavel", header: "Responsável", accessorFn: (row) => row.opportunity.ownerName ?? "—" },
+    {
+      id: "responsavel",
+      header: "Responsável",
+      accessorFn: (row) => row.opportunity.ownerName ?? "—",
+    },
     {
       id: "valor",
       header: "Valor",
@@ -295,7 +332,11 @@ export function OpportunitiesPage() {
       id: "fechamento",
       header: "Fechamento",
       accessorFn: (row) => row.opportunity.expectedCloseDate ?? "",
-      cell: ({ row }) => <span className="text-text-muted">{formatCloseDate(row.original.opportunity.expectedCloseDate)}</span>,
+      cell: ({ row }) => (
+        <span className="text-text-muted">
+          {formatCloseDate(row.original.opportunity.expectedCloseDate)}
+        </span>
+      ),
     },
     {
       id: "proxima",
@@ -308,7 +349,11 @@ export function OpportunitiesPage() {
       accessorFn: (row) => opportunityRiskLevel(row.opportunity),
       cell: ({ row }) => {
         const risk = opportunityRiskLevel(row.original.opportunity);
-        const badge = <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[risk]}>{OPPORTUNITY_RISK_LABEL[risk]}</Badge>;
+        const badge = (
+          <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[risk]}>
+            {OPPORTUNITY_RISK_LABEL[risk]}
+          </Badge>
+        );
         if (risk === "none") return badge;
         return (
           <InfoPopover
@@ -319,7 +364,13 @@ export function OpportunitiesPage() {
             }
             triggerLabel={`Ver risco de ${row.original.opportunity.name}`}
           >
-            <InfoPopoverField label="Risco" text={(row.original.opportunity.risks ?? []).join(" · ") || "Nenhum risco detalhado registrado."} />
+            <InfoPopoverField
+              label="Risco"
+              text={
+                (row.original.opportunity.risks ?? []).join(" · ") ||
+                "Nenhum risco detalhado registrado."
+              }
+            />
           </InfoPopover>
         );
       },
@@ -333,7 +384,11 @@ export function OpportunitiesPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
           <h1 className="text-xl font-semibold text-text">Oportunidades</h1>
-          <div className="inline-flex overflow-hidden rounded-ds border border-border" role="group" aria-label="Alternar entre tabela e Kanban">
+          <div
+            className="inline-flex overflow-hidden rounded-ds border border-border"
+            role="group"
+            aria-label="Alternar entre tabela e Kanban"
+          >
             <button
               type="button"
               aria-pressed={view === "tabela"}
@@ -371,18 +426,24 @@ export function OpportunitiesPage() {
           <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
             <span aria-hidden="true">⚠</span>
             <span>
-              A oportunidade "{opportunities.find((o) => o.id === pendingValidation.opportunityId)?.name}" não pode avançar para{" "}
-              {targetStage.name} — faltam dados obrigatórios. Corrija abaixo para continuar.
+              A oportunidade "
+              {opportunities.find((o) => o.id === pendingValidation.opportunityId)?.name}" não pode
+              avançar para {targetStage.name} — faltam dados obrigatórios. Corrija abaixo para
+              continuar.
             </span>
           </div>
           <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-xs font-semibold text-text">Dados obrigatórios para {targetStage.name}</h4>
+            <h4 className="font-sans text-xs font-semibold text-text">
+              Dados obrigatórios para {targetStage.name}
+            </h4>
             {targetStage.requiresNextAction ? (
               <label className="flex flex-col gap-1.5 font-sans text-xs">
                 <span className="font-medium text-text-soft">Próxima ação</span>
                 <Input
                   value={pendingValidation.nextAction}
-                  onChange={(event) => setPendingValidation({ ...pendingValidation, nextAction: event.target.value })}
+                  onChange={(event) =>
+                    setPendingValidation({ ...pendingValidation, nextAction: event.target.value })
+                  }
                   placeholder="Descreva a próxima ação"
                   error={pendingValidation.nextAction.trim().length === 0}
                 />
@@ -394,7 +455,12 @@ export function OpportunitiesPage() {
                 <Input
                   type="date"
                   value={pendingValidation.expectedCloseDate}
-                  onChange={(event) => setPendingValidation({ ...pendingValidation, expectedCloseDate: event.target.value })}
+                  onChange={(event) =>
+                    setPendingValidation({
+                      ...pendingValidation,
+                      expectedCloseDate: event.target.value,
+                    })
+                  }
                 />
               </label>
             ) : null}
@@ -403,7 +469,12 @@ export function OpportunitiesPage() {
                 <span className="font-medium text-text-soft">Motivo da perda</span>
                 <Input
                   value={pendingValidation.outcomeReason}
-                  onChange={(event) => setPendingValidation({ ...pendingValidation, outcomeReason: event.target.value })}
+                  onChange={(event) =>
+                    setPendingValidation({
+                      ...pendingValidation,
+                      outcomeReason: event.target.value,
+                    })
+                  }
                   placeholder="Descreva o motivo"
                   error={pendingValidation.outcomeReason.trim().length === 0}
                 />
@@ -421,12 +492,20 @@ export function OpportunitiesPage() {
         </div>
       ) : (
         <>
-          <FilterBar searchValue={searchQuery} onSearchChange={setSearchQuery} searchPlaceholder="Buscar oportunidade ou empresa…" searchLabel="Buscar oportunidades">
+          <FilterBar
+            searchValue={searchQuery}
+            onSearchChange={setSearchQuery}
+            searchPlaceholder="Buscar oportunidade ou empresa…"
+            searchLabel="Buscar oportunidades"
+          >
             <Select
               aria-label="Filtrar por responsável"
               value={ownerFilter}
               onValueChange={setOwnerFilter}
-              options={[{ value: ALL_FILTER, label: "Responsável: todos" }, ...ownerOptions.map(([id, name]) => ({ value: id, label: name }))]}
+              options={[
+                { value: ALL_FILTER, label: "Responsável: todos" },
+                ...ownerOptions.map(([id, name]) => ({ value: id, label: name })),
+              ]}
               className="w-44"
             />
             {filtersActive ? (
@@ -458,10 +537,15 @@ export function OpportunitiesPage() {
                 title: (
                   <span className="flex items-center gap-1">
                     <span>{column.title}</span>
-                    {stageById(column.id)?.isActive === false ? <Badge variant="inactive">Desativada</Badge> : null}
+                    {stageById(column.id)?.isActive === false ? (
+                      <Badge variant="inactive">Desativada</Badge>
+                    ) : null}
                     <InfoPopover
                       trigger={
-                        <button type="button" className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">
+                        <button
+                          type="button"
+                          className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent"
+                        >
                           i
                         </button>
                       }
@@ -471,12 +555,20 @@ export function OpportunitiesPage() {
                         const stage = stageById(column.id);
                         if (!stage) return null;
                         if (stage.type !== "aberta") {
-                          return <InfoPopoverField label="Fase final" text={stage.exitTrigger ?? "—"} />;
+                          return (
+                            <InfoPopoverField label="Fase final" text={stage.exitTrigger ?? "—"} />
+                          );
                         }
                         return (
                           <>
-                            <InfoPopoverField label="O que acontece" text={stage.description ?? "—"} />
-                            <InfoPopoverField label="Gatilho de saída" text={stage.exitTrigger ?? "—"} />
+                            <InfoPopoverField
+                              label="O que acontece"
+                              text={stage.description ?? "—"}
+                            />
+                            <InfoPopoverField
+                              label="Gatilho de saída"
+                              text={stage.exitTrigger ?? "—"}
+                            />
                           </>
                         );
                       })()}
@@ -487,12 +579,22 @@ export function OpportunitiesPage() {
               cards={kanbanCards}
               minColumnWidth={140}
               onCardMove={handleCardMove}
-              cardAriaLabel={(card) => `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`}
+              cardAriaLabel={(card) =>
+                `${card.opportunity.name}, ${card.opportunity.companyName}, ${formatCurrencyBRL(opportunityValueNumber(card.opportunity))}`
+              }
               renderCard={(card) => (
                 <>
-                  <ShineBorder shineColor={shineColorForTone(stageById(card.columnId)?.tone ?? null)} />
-                  <div onClick={() => setSidePanelOpportunityId(card.opportunity.id)} className="cursor-pointer">
-                    <OpportunityCardContent opportunity={card.opportunity} riskLevel={opportunityRiskLevel(card.opportunity)} />
+                  <ShineBorder
+                    shineColor={shineColorForTone(stageById(card.columnId)?.tone ?? null)}
+                  />
+                  <div
+                    onClick={() => setSidePanelOpportunityId(card.opportunity.id)}
+                    className="cursor-pointer"
+                  >
+                    <OpportunityCardContent
+                      opportunity={card.opportunity}
+                      riskLevel={opportunityRiskLevel(card.opportunity)}
+                    />
                   </div>
                 </>
               )}

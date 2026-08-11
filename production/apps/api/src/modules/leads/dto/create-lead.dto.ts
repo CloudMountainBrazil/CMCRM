@@ -1,8 +1,24 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsIn, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
 
-export const LEAD_ORIGINS = ["whatsapp", "formulario", "email", "evento", "indicacao", "importacao", "api", "integracao", "manual"] as const;
-export const LEAD_STATUSES = ["novo", "em-qualificacao", "qualificado", "descartado", "convertido"] as const;
+export const LEAD_ORIGINS = [
+  "whatsapp",
+  "formulario",
+  "email",
+  "evento",
+  "indicacao",
+  "importacao",
+  "api",
+  "integracao",
+  "manual",
+] as const;
+export const LEAD_STATUSES = [
+  "novo",
+  "em-qualificacao",
+  "qualificado",
+  "descartado",
+  "convertido",
+] as const;
 
 export class CreateLeadDto {
   @ApiProperty({ required: false })

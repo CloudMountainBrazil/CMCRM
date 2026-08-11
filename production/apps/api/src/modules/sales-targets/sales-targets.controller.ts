@@ -17,7 +17,10 @@ export class SalesTargetsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista metas de vendas reais visíveis ao perfil do usuário (Gestor: só o próprio time; vendedor: só a própria)" })
+  @ApiOperation({
+    summary:
+      "Lista metas de vendas reais visíveis ao perfil do usuário (Gestor: só o próprio time; vendedor: só a própria)",
+  })
   list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.salesTargets.list(tenantContext, viewerEmail);
   }
@@ -25,16 +28,29 @@ export class SalesTargetsController {
   @Post()
   @UseGuards(JwtAuthGuard, SalesTargetWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cadastra meta de vendas real (vendedor OU equipe, período livre) — restrito a Administrador/Executivo Comercial" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateSalesTargetDto) {
+  @ApiOperation({
+    summary:
+      "Cadastra meta de vendas real (vendedor OU equipe, período livre) — restrito a Administrador/Executivo Comercial",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateSalesTargetDto,
+  ) {
     return this.salesTargets.create(tenantContext, viewerEmail, dto);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard, SalesTargetWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Remove meta de vendas real — restrito a Administrador/Executivo Comercial" })
-  remove(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "Remove meta de vendas real — restrito a Administrador/Executivo Comercial",
+  })
+  remove(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.salesTargets.remove(tenantContext, viewerEmail, id);
   }
 }

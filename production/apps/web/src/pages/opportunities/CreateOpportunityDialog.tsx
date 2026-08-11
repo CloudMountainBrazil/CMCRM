@@ -101,7 +101,12 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="opportunity-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="opportunity-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="opportunity-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Empresa" htmlFor="opportunity-company" error={!companyId && Boolean(error)}>
@@ -112,10 +117,17 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
               setCompanyName(company.name);
             }}
           />
-          {companyName ? <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p> : null}
+          {companyName ? (
+            <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p>
+          ) : null}
         </Field>
         <Field label="Valor (opcional)" htmlFor="opportunity-value">
-          <Input id="opportunity-value" inputMode="decimal" placeholder="0,00" {...register("value")} />
+          <Input
+            id="opportunity-value"
+            inputMode="decimal"
+            placeholder="0,00"
+            {...register("value")}
+          />
         </Field>
         <Field label="Responsável (opcional)" htmlFor="opportunity-owner">
           <Select
@@ -127,7 +139,11 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
           />
         </Field>
         <Field label="Origem (opcional)" htmlFor="opportunity-origin">
-          <Input id="opportunity-origin" placeholder="Ex.: Indicação, WhatsApp…" {...register("origin")} />
+          <Input
+            id="opportunity-origin"
+            placeholder="Ex.: Indicação, WhatsApp…"
+            {...register("origin")}
+          />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <Button type="submit" disabled={submitting}>

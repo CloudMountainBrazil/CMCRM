@@ -35,30 +35,52 @@ export class AiMemoryService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   private async resolveActorId(trx: Transaction<Database>, email: string): Promise<string | null> {
-    const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+    const user = await trx
+      .selectFrom("users")
+      .select(["id"])
+      .where("email", "=", email)
+      .executeTakeFirst();
     return user?.id ?? null;
   }
 
-  async list(tenantContext: TenantContext, filter: { scopeType?: string; scopeId?: string; includeArchived?: boolean } = {}) {
+  async list(
+    tenantContext: TenantContext,
+    filter: { scopeType?: string; scopeId?: string; includeArchived?: boolean } = {},
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx.selectFrom("ai_memory_entries").select(COLUMNS);
-      if (filter.scopeType) builder = builder.where("ai_memory_entries.scope_type", "=", filter.scopeType);
-      if (filter.scopeId) builder = builder.where("ai_memory_entries.scope_id", "=", filter.scopeId);
-      if (!filter.includeArchived) builder = builder.where("ai_memory_entries.archived_at", "is", null);
+      if (filter.scopeType)
+        builder = builder.where("ai_memory_entries.scope_type", "=", filter.scopeType);
+      if (filter.scopeId)
+        builder = builder.where("ai_memory_entries.scope_id", "=", filter.scopeId);
+      if (!filter.includeArchived)
+        builder = builder.where("ai_memory_entries.archived_at", "is", null);
       return builder.orderBy("ai_memory_entries.created_at", "desc").limit(300).execute();
     });
   }
 
   /** Consumido por `ai-agents` para grounding real (memória do escopo do alvo, não arquivada, dentro da validade). */
-  async findActiveForScope(tenantContext: TenantContext, scopeType: string, scopeId: string | null, limit = 5) {
+  async findActiveForScope(
+    tenantContext: TenantContext,
+    scopeType: string,
+    scopeId: string | null,
+    limit = 5,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx
         .selectFrom("ai_memory_entries")
         .select(COLUMNS)
         .where("ai_memory_entries.scope_type", "=", scopeType)
         .where("ai_memory_entries.archived_at", "is", null)
-        .where((eb) => eb.or([eb("ai_memory_entries.valid_until", "is", null), eb("ai_memory_entries.valid_until", ">", new Date())]));
-      builder = scopeId ? builder.where("ai_memory_entries.scope_id", "=", scopeId) : builder.where("ai_memory_entries.scope_id", "is", null);
+        .where((eb) =>
+          eb.or([
+            eb("ai_memory_entries.valid_until", "is", null),
+            eb("ai_memory_entries.valid_until", ">", new Date()),
+          ]),
+        );
+      builder = scopeId
+        ? builder.where("ai_memory_entries.scope_id", "=", scopeId)
+        : builder.where("ai_memory_entries.scope_id", "is", null);
       return builder.orderBy("ai_memory_entries.created_at", "desc").limit(limit).execute();
     });
   }
@@ -76,7 +98,11 @@ export class AiMemoryService {
       let version = 1;
 
       if (dto.supersedesId) {
-        const previous = await trx.selectFrom("ai_memory_entries").select(["id", "version"]).where("id", "=", dto.supersedesId).executeTakeFirst();
+        const previous = await trx
+          .selectFrom("ai_memory_entries")
+          .select(["id", "version"])
+          .where("id", "=", dto.supersedesId)
+          .executeTakeFirst();
         if (!previous) throw new BadRequestException("memória anterior (supersedesId) inválida");
         version = previous.version + 1;
       }
@@ -99,7 +125,11 @@ export class AiMemoryService {
         .executeTakeFirstOrThrow();
 
       if (dto.supersedesId) {
-        await trx.updateTable("ai_memory_entries").set({ superseded_by: inserted.id }).where("id", "=", dto.supersedesId).execute();
+        await trx
+          .updateTable("ai_memory_entries")
+          .set({ superseded_by: inserted.id })
+          .where("id", "=", dto.supersedesId)
+          .execute();
       }
 
       return inserted;
@@ -108,10 +138,22 @@ export class AiMemoryService {
 
   async archive(tenantContext: TenantContext, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("ai_memory_entries").select(["id"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("ai_memory_entries")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("memória não encontrada");
-      await trx.updateTable("ai_memory_entries").set({ archived_at: new Date().toISOString() }).where("id", "=", id).execute();
-      return trx.selectFrom("ai_memory_entries").select(COLUMNS).where("ai_memory_entries.id", "=", id).executeTakeFirstOrThrow();
+      await trx
+        .updateTable("ai_memory_entries")
+        .set({ archived_at: new Date().toISOString() })
+        .where("id", "=", id)
+        .execute();
+      return trx
+        .selectFrom("ai_memory_entries")
+        .select(COLUMNS)
+        .where("ai_memory_entries.id", "=", id)
+        .executeTakeFirstOrThrow();
     });
   }
 }

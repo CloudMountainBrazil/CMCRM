@@ -68,7 +68,10 @@ export function LeadDetailPage() {
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
     if (result.convertedOpportunityId) {
-      void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId: result.convertedOpportunityId } });
+      void navigate({
+        to: "/app/opportunities/$opportunityId",
+        params: { opportunityId: result.convertedOpportunityId },
+      });
     }
   }
 
@@ -84,7 +87,11 @@ export function LeadDetailPage() {
     setAiError(null);
     setAiRun(null);
     try {
-      const { runId } = await runAgent("qualidade-crm", { targetType: "lead", targetId: leadId, mode: "real" });
+      const { runId } = await runAgent("qualidade-crm", {
+        targetType: "lead",
+        targetId: leadId,
+        mode: "real",
+      });
       let current = await getAiRun(runId);
       setAiRun(current);
       while (current.status === "em_execucao") {
@@ -95,7 +102,9 @@ export function LeadDetailPage() {
       const refreshed = await getLead(leadId);
       setLead(refreshed);
     } catch (err) {
-      setAiError(err instanceof ApiError ? err.message : "Não foi possível analisar este lead com IA.");
+      setAiError(
+        err instanceof ApiError ? err.message : "Não foi possível analisar este lead com IA.",
+      );
     } finally {
       setAiRunning(false);
     }
@@ -132,12 +141,18 @@ export function LeadDetailPage() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs text-text-muted">
-            <button type="button" className="hover:underline" onClick={() => navigate({ to: "/app/leads" })}>
+            <button
+              type="button"
+              className="hover:underline"
+              onClick={() => navigate({ to: "/app/leads" })}
+            >
               Leads
             </button>{" "}
             / {lead.contactName ?? "Contato não identificado"}
           </p>
-          <h1 className="mt-1 text-xl font-semibold text-text">{lead.contactName ?? "Contato não identificado"}</h1>
+          <h1 className="mt-1 text-xl font-semibold text-text">
+            {lead.contactName ?? "Contato não identificado"}
+          </h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
             {lead.channelHandle} · Origem: {lead.origin}
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}
@@ -145,12 +160,22 @@ export function LeadDetailPage() {
         </div>
         <div className="flex items-center gap-2">
           {lead.aiSuggestionPending ? (
-            <button type="button" className="hover:opacity-80" onClick={() => navigate({ to: "/app/approvals" })} title="Ver na fila de Aprovações">
+            <button
+              type="button"
+              className="hover:opacity-80"
+              onClick={() => navigate({ to: "/app/approvals" })}
+              title="Ver na fila de Aprovações"
+            >
               <Badge variant="warning">Sugestão de IA pendente</Badge>
             </button>
           ) : null}
           <Badge variant={STATUS_VARIANT[lead.status]}>{STATUS_LABEL[lead.status]}</Badge>
-          <Button id="analyze-with-ai-button" variant="secondary" disabled={aiRunning} onClick={() => void handleAnalyzeWithAi()}>
+          <Button
+            id="analyze-with-ai-button"
+            variant="secondary"
+            disabled={aiRunning}
+            onClick={() => void handleAnalyzeWithAi()}
+          >
             {aiRunning ? "Analisando…" : "Analisar com IA"}
           </Button>
           {!isConverted ? <ConvertLeadDialog lead={lead} onConverted={handleConverted} /> : null}
@@ -159,34 +184,64 @@ export function LeadDetailPage() {
 
       {aiError ? <p className="font-sans text-[12px] text-danger">{aiError}</p> : null}
       {aiRun && aiRun.status !== "em_execucao" ? (
-        <div id="ai-analysis-result" className="flex flex-col gap-1.5 rounded-ds border border-accent bg-mist px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Análise real de IA (Qualidade do CRM)</h4>
-          {aiRun.output?.summary ? <p className="font-sans text-xs text-text">{String(aiRun.output.summary)}</p> : null}
-          {aiRun.status === "aguardando_aprovacao" ? (
-            <p className="font-sans text-[11px] text-warning">Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor Comercial/Administrador.</p>
+        <div
+          id="ai-analysis-result"
+          className="flex flex-col gap-1.5 rounded-ds border border-accent bg-mist px-3.5 py-3"
+        >
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Análise real de IA (Qualidade do CRM)
+          </h4>
+          {aiRun.output?.summary ? (
+            <p className="font-sans text-xs text-text">{String(aiRun.output.summary)}</p>
           ) : null}
-          {aiRun.status === "sem_provedor" ? <p className="font-sans text-[11px] text-text-muted">Nenhum provedor de IA configurado para esta organização.</p> : null}
+          {aiRun.status === "aguardando_aprovacao" ? (
+            <p className="font-sans text-[11px] text-warning">
+              Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor
+              Comercial/Administrador.
+            </p>
+          ) : null}
+          {aiRun.status === "sem_provedor" ? (
+            <p className="font-sans text-[11px] text-text-muted">
+              Nenhum provedor de IA configurado para esta organização.
+            </p>
+          ) : null}
         </div>
       ) : null}
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Mensagem original</h4>
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Mensagem original
+        </h4>
         <p className="font-sans text-xs text-text">{lead.message ?? "Sem mensagem registrada."}</p>
         <p className="font-sans text-[11px] text-text-muted">
-          Recebido em {new Date(lead.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+          Recebido em{" "}
+          {new Date(lead.createdAt).toLocaleString("pt-BR", {
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </p>
       </div>
 
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-ds border border-success bg-success-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-success">Convertido</h4>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-success">
+            Convertido
+          </h4>
           <p className="font-sans text-xs text-text">
             Este lead já foi convertido em oportunidade.{" "}
             {lead.convertedOpportunityId ? (
               <button
                 type="button"
                 className="text-accent hover:underline"
-                onClick={() => navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId: lead.convertedOpportunityId as string } })}
+                onClick={() =>
+                  navigate({
+                    to: "/app/opportunities/$opportunityId",
+                    params: { opportunityId: lead.convertedOpportunityId as string },
+                  })
+                }
               >
                 Abrir oportunidade
               </button>
@@ -198,7 +253,12 @@ export function LeadDetailPage() {
                 <button
                   type="button"
                   className="text-accent hover:underline"
-                  onClick={() => navigate({ to: "/app/companies/$companyId", params: { companyId: lead.convertedCompanyId as string } })}
+                  onClick={() =>
+                    navigate({
+                      to: "/app/companies/$companyId",
+                      params: { companyId: lead.convertedCompanyId as string },
+                    })
+                  }
                 >
                   Abrir empresa
                 </button>
@@ -208,10 +268,13 @@ export function LeadDetailPage() {
         </div>
       ) : lead.ambiguousMatches && lead.ambiguousMatches.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-ds border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-warning">Possíveis empresas correspondentes</h4>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-warning">
+            Possíveis empresas correspondentes
+          </h4>
           <p className="font-sans text-xs text-text">
-            {lead.ambiguousMatches.length} correspondência(s) ambígua(s) encontrada(s). A resolução automática desta lista faz parte da fila
-            de Comunicações (Fase 5) — por enquanto, converta manualmente escolhendo a empresa certa abaixo.
+            {lead.ambiguousMatches.length} correspondência(s) ambígua(s) encontrada(s). A resolução
+            automática desta lista faz parte da fila de Comunicações (Fase 5) — por enquanto,
+            converta manualmente escolhendo a empresa certa abaixo.
           </p>
         </div>
       ) : (

@@ -30,10 +30,14 @@ async function bootstrap() {
   // reproduzível rodando o servidor de verdade, não no `typecheck`). Necessário para validar
   // a assinatura HMAC do webhook do WhatsApp (`X-Hub-Signature-256`, ADR 0007 §4.1) antes de
   // qualquer parse — `request.rawBody` fica disponível no app inteiro.
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter(httpsOptions ? { https: httpsOptions } : {}), {
-    logger: ["error", "warn", "log"],
-    rawBody: true,
-  });
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter(httpsOptions ? { https: httpsOptions } : {}),
+    {
+      logger: ["error", "warn", "log"],
+      rawBody: true,
+    },
+  );
 
   // Fase 2 (doc 10 §3): primeiro upload real da API (import de CSV de Empresas) — plugin
   // Fastify nativo, não Multer/`@nestjs/platform-express` (fora da stack Fastify, doc 06
@@ -43,7 +47,9 @@ async function bootstrap() {
 
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
   // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.
-  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
+  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim());
   // Achado real da Fase 2 (doc 10 §6): o default de `@fastify/cors` (herdado por
   // `app.enableCors()` no adapter Fastify) NÃO inclui PATCH em `Access-Control-Allow-
   // Methods` — Fases 0/1 nunca chamaram PATCH do browser (só GET/POST), então o bug ficou
@@ -52,7 +58,11 @@ async function bootstrap() {
   // PATCH is not allowed by Access-Control-Allow-Methods in preflight response" — 100%
   // client-side (nem chega a logar no backend), só reproduzível via `fetch()` real no
   // browser, não via `page.request` do Playwright (que não passa pelo CORS do browser).
-  app.enableCors({ origin: webOrigins, credentials: true, methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"] });
+  app.enableCors({
+    origin: webOrigins,
+    credentials: true,
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+  });
   app.setGlobalPrefix("api");
 
   // Fase 1 (doc 10 §3): primeiros DTOs reais com corpo de requisição (bootstrap de
@@ -60,7 +70,9 @@ async function bootstrap() {
   // vez de deixá-lo passar silenciosamente para o service; `forbidNonWhitelisted` rejeita
   // (400) em vez de descartar, expondo erro de integração cedo em vez de dado ignorado
   // silenciosamente.
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
 
   // OpenAPI real servido pela própria API (doc 06 §21.2 "OpenAPI integrado") — fonte do
   // codegen de packages/contracts (mesmo padrão do Spike 11, ADR 0011), não uma spec

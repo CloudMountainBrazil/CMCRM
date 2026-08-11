@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CalendarEventDto, CalendarEventSource } from "../../api/calendar-events.js";
 import type { MeetingDto } from "../../api/meetings.js";
 import { formatMeetingTime } from "./format.js";
@@ -32,7 +33,13 @@ export interface MiniCalendarWidgetProps {
  * mesclando `meetings` (já reais desde a Fase 6 do Gate F) e `calendar_events` (Fase
  * 11.1) numa única linha do tempo de hoje, ordenada por horário.
  */
-export function MiniCalendarWidget({ meetings, events, loading, onOpenMeeting, onOpenCalendar }: MiniCalendarWidgetProps) {
+export function MiniCalendarWidget({
+  meetings,
+  events,
+  loading,
+  onOpenMeeting,
+  onOpenCalendar,
+}: MiniCalendarWidgetProps) {
   const items: AgendaItem[] = [
     ...meetings.map((meeting) => ({
       key: `meeting:${meeting.id}`,
@@ -47,23 +54,35 @@ export function MiniCalendarWidget({ meetings, events, loading, onOpenMeeting, o
       time: event.startsAt,
       hourLabel: event.allDay ? "dia" : formatMeetingTime(event.startsAt).slice(0, 2),
       title: event.title,
-      meta: event.allDay ? `Dia todo · ${CALENDAR_SOURCE_LABEL[event.source]}` : `${formatMeetingTime(event.startsAt)} · ${CALENDAR_SOURCE_LABEL[event.source]}`,
+      meta: event.allDay
+        ? `Dia todo · ${CALENDAR_SOURCE_LABEL[event.source]}`
+        : `${formatMeetingTime(event.startsAt)} · ${CALENDAR_SOURCE_LABEL[event.source]}`,
       onAction: onOpenCalendar,
     })),
   ].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
 
+  let panelBody: ReactNode;
+  if (loading) {
+    panelBody = <PanelEmpty>Carregando compromissos de hoje…</PanelEmpty>;
+  } else if (items.length === 0) {
+    panelBody = <PanelEmpty>Nenhum compromisso para hoje.</PanelEmpty>;
+  } else {
+    panelBody = items.map((item) => (
+      <PanelRow
+        key={item.key}
+        avatarLabel={item.hourLabel}
+        name={item.title}
+        meta={item.meta}
+        actionLabel="Ver"
+        onAction={item.onAction}
+      />
+    ));
+  }
+
   return (
     <div className="w-full lg:w-[320px] lg:flex-shrink-0">
       <Panel title="Hoje" count={items.length}>
-        {loading ? (
-          <PanelEmpty>Carregando compromissos de hoje…</PanelEmpty>
-        ) : items.length === 0 ? (
-          <PanelEmpty>Nenhum compromisso para hoje.</PanelEmpty>
-        ) : (
-          items.map((item) => (
-            <PanelRow key={item.key} avatarLabel={item.hourLabel} name={item.title} meta={item.meta} actionLabel="Ver" onAction={item.onAction} />
-          ))
-        )}
+        {panelBody}
       </Panel>
     </div>
   );

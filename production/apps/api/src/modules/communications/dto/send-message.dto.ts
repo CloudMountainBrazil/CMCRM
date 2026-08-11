@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional, IsString, MinLength } from "class-validator";
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEmail,
+  IsIn,
+  IsOptional,
+  IsString,
+  MinLength,
+} from "class-validator";
 
 export const MESSAGE_KINDS = ["text", "note"] as const;
 
@@ -21,17 +29,27 @@ export class SendMessageDto {
   @IsIn(MESSAGE_KINDS)
   kind!: (typeof MESSAGE_KINDS)[number];
 
-  @ApiPropertyOptional({ description: "Corpo em HTML (rich text) — só usado quando channel === 'email'; sanitizado no servidor antes de enviar/persistir." })
+  @ApiPropertyOptional({
+    description:
+      "Corpo em HTML (rich text) — só usado quando channel === 'email'; sanitizado no servidor antes de enviar/persistir.",
+  })
   @IsOptional()
   @IsString()
   bodyHtml?: string;
 
-  @ApiPropertyOptional({ description: "Assunto real do e-mail — sem isto, o serviço calcula 'Re: <assunto da thread>' automaticamente." })
+  @ApiPropertyOptional({
+    description:
+      "Assunto real do e-mail — sem isto, o serviço calcula 'Re: <assunto da thread>' automaticamente.",
+  })
   @IsOptional()
   @IsString()
   subject?: string;
 
-  @ApiPropertyOptional({ type: [String], description: "Destinatários adicionais (channel === 'email'). Sem isto, usa o contato da thread." })
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      "Destinatários adicionais (channel === 'email'). Sem isto, usa o contato da thread.",
+  })
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(25)

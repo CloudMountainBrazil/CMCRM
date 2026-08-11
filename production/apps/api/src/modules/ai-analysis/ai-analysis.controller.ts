@@ -18,15 +18,25 @@ export class AiAnalysisController {
   @Post("run")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Dispara execução real do agente Análise de IA a partir de um prompt livre (doc 12 §3 Fase 19, Parte B) — mesmo pipeline/orçamento de IA já real dos outros agentes." })
-  run(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: TriggerAiAnalysisDto) {
+  @ApiOperation({
+    summary:
+      "Dispara execução real do agente Análise de IA a partir de um prompt livre (doc 12 §3 Fase 19, Parte B) — mesmo pipeline/orçamento de IA já real dos outros agentes.",
+  })
+  run(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: TriggerAiAnalysisDto,
+  ) {
     return this.aiAnalysis.trigger(tenantContext, viewerEmail, dto.prompt);
   }
 
   @Get("runs/:id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Acompanha (polling) uma execução real da Análise de IA disparada por qualquer usuário — não restrito à governança de IA (`AiGovernanceGuard`)." })
+  @ApiOperation({
+    summary:
+      "Acompanha (polling) uma execução real da Análise de IA disparada por qualquer usuário — não restrito à governança de IA (`AiGovernanceGuard`).",
+  })
   getRun(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
     return this.aiAnalysis.getRun(tenantContext, id);
   }
@@ -35,7 +45,11 @@ export class AiAnalysisController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Salva com nome uma análise real já concluída, para reabrir depois" })
-  save(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: SaveAiAnalysisDto) {
+  save(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: SaveAiAnalysisDto,
+  ) {
     return this.aiAnalysis.save(tenantContext, viewerEmail, dto);
   }
 
@@ -58,8 +72,15 @@ export class AiAnalysisController {
   @Delete("saved/:id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Remove uma análise de IA salva — restrito ao criador ou a Administrador/Executivo Comercial" })
-  removeSaved(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary:
+      "Remove uma análise de IA salva — restrito ao criador ou a Administrador/Executivo Comercial",
+  })
+  removeSaved(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.aiAnalysis.removeSaved(tenantContext, viewerEmail, id);
   }
 }

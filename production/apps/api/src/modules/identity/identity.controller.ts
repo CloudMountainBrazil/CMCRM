@@ -21,8 +21,13 @@ export class IdentityController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Sessão real: claims do token + organização/usuário lidos do Postgres sob RLS" })
-  async getSession(@TenantCtx() tenantContext: TenantContext, @AuthClaims() claims: CmcrmTokenClaims) {
+  @ApiOperation({
+    summary: "Sessão real: claims do token + organização/usuário lidos do Postgres sob RLS",
+  })
+  async getSession(
+    @TenantCtx() tenantContext: TenantContext,
+    @AuthClaims() claims: CmcrmTokenClaims,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       // `email_signature_template` (migration 0034) exposto aqui, não só em `GET
       // /organizations/me`: é a assinatura de e-mail padrão da organização, precisa estar

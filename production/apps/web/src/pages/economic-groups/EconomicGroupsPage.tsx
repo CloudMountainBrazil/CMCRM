@@ -55,14 +55,25 @@ export function EconomicGroupsPage() {
       accessorFn: (row) => row.potential ?? "",
       cell: ({ row }) =>
         row.original.potential ? (
-          <Badge variant={POTENTIAL_VARIANT[row.original.potential] ?? "inactive"}>{POTENTIAL_LABEL[row.original.potential] ?? row.original.potential}</Badge>
+          <Badge variant={POTENTIAL_VARIANT[row.original.potential] ?? "inactive"}>
+            {POTENTIAL_LABEL[row.original.potential] ?? row.original.potential}
+          </Badge>
         ) : (
           <span className="text-text-muted">—</span>
         ),
     },
-    { id: "classificacao", header: "Classificação", accessorFn: (row) => row.classification ?? "—" },
+    {
+      id: "classificacao",
+      header: "Classificação",
+      accessorFn: (row) => row.classification ?? "—",
+    },
     { id: "responsavel", header: "Responsável", accessorFn: (row) => row.responsibleName ?? "—" },
-    { id: "empresas", header: "Empresas", accessorFn: (row) => row.companyCount, meta: { align: "right" } },
+    {
+      id: "empresas",
+      header: "Empresas",
+      accessorFn: (row) => row.companyCount,
+      meta: { align: "right" },
+    },
     {
       id: "pipeline",
       header: "Pipeline aberto",
@@ -78,22 +89,40 @@ export function EconomicGroupsPage() {
         <div>
           <h1 className="text-xl font-semibold text-text">Grupos econômicos</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`}
+            {loading
+              ? "Carregando…"
+              : `${groups.length} ${groups.length === 1 ? "grupo" : "grupos"}`}
           </p>
         </div>
-        <CreateEconomicGroupDialog onCreated={(group) => { refetch(); void navigate({ to: `/app/groups/${group.id}` }); }} />
+        <CreateEconomicGroupDialog
+          onCreated={(group) => {
+            refetch();
+            void navigate({ to: `/app/groups/${group.id}` });
+          }}
+        />
       </div>
 
-      <FilterBar searchValue={searchQuery} onSearchChange={setSearchQuery} searchPlaceholder="Buscar grupo econômico…" searchLabel="Buscar grupos econômicos" />
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Buscar grupo econômico…"
+        searchLabel="Buscar grupos econômicos"
+      />
 
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
       ) : groups.length === 0 && !searchQuery.trim() ? (
-        <EmptyState title="Nenhum grupo econômico cadastrado ainda" description="Crie o primeiro grupo para agrupar empresas relacionadas." />
+        <EmptyState
+          title="Nenhum grupo econômico cadastrado ainda"
+          description="Crie o primeiro grupo para agrupar empresas relacionadas."
+        />
       ) : groups.length === 0 ? (
-        <EmptyState title="Nenhum resultado para a busca" description="Ajuste o termo buscado ou limpe a busca." />
+        <EmptyState
+          title="Nenhum resultado para a busca"
+          description="Ajuste o termo buscado ou limpe a busca."
+        />
       ) : (
         <DataTable
           columns={columns}

@@ -36,7 +36,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("integration_custom_email_connections")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // null = conexão compartilhada da organização; preenchido = conexão pessoal deste usuário.
     .addColumn("user_id", "uuid", (c) => c.references("users.id").onDelete("cascade"))
     .addColumn("imap_host", "text", (c) => c.notNull())
@@ -60,7 +62,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("integration_custom_email_connections")
     .column("organization_id")
     .unique()
-    .where("user_id", "is", null)
+    .where(sql.ref("user_id"), "is", null)
     .execute();
   await db.schema
     .createIndex("integration_custom_email_org_user_idx")
@@ -78,15 +80,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table integration_custom_email_connections enable row level security`.execute(db);
   await sql`alter table integration_custom_email_connections force row level security`.execute(db);
-  await sql`create policy integration_custom_email_select on integration_custom_email_connections for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_custom_email_insert on integration_custom_email_connections for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy integration_custom_email_select on integration_custom_email_connections for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_custom_email_insert on integration_custom_email_connections for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy integration_custom_email_update on integration_custom_email_connections for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy integration_custom_email_delete on integration_custom_email_connections for delete using (organization_id = current_org_id())`.execute(db);
-  await sql`grant select, insert, update, delete on integration_custom_email_connections to cmcrm_app`.execute(db);
+  await sql`create policy integration_custom_email_delete on integration_custom_email_connections for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`grant select, insert, update, delete on integration_custom_email_connections to cmcrm_app`.execute(
+    db,
+  );
 
   // Worker de polling (Temporal, mesmo idioma `app.is_scheduler` de `withScheduler()`,
   // `packages/db/src/tenant-context.ts`) precisa enumerar TODAS as conexões de TODAS as
@@ -99,6 +109,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`drop policy if exists integration_custom_email_select_scheduler on integration_custom_email_connections`.execute(db);
+  await sql`drop policy if exists integration_custom_email_select_scheduler on integration_custom_email_connections`.execute(
+    db,
+  );
   await db.schema.dropTable("integration_custom_email_connections").execute();
 }

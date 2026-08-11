@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -24,8 +35,15 @@ export class CalendarEventsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista eventos reais de calendário (manuais + sincronizados) numa janela de tempo" })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("from") from?: string, @Query("to") to?: string, @Query("ownerUserId") ownerUserId?: string) {
+  @ApiOperation({
+    summary: "Lista eventos reais de calendário (manuais + sincronizados) numa janela de tempo",
+  })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
+    @Query("ownerUserId") ownerUserId?: string,
+  ) {
     return this.service.list(tenantContext, { from, to, ownerUserId });
   }
 
@@ -40,23 +58,40 @@ export class CalendarEventsController {
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria evento real — com `target`, escreve de volta no Google/Microsoft antes de persistir; sem `target`, evento manual local-only" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateCalendarEventDto) {
+  @ApiOperation({
+    summary:
+      "Cria evento real — com `target`, escreve de volta no Google/Microsoft antes de persistir; sem `target`, evento manual local-only",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateCalendarEventDto,
+  ) {
     return this.service.create(tenantContext, viewerEmail, dto);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Atualiza evento real — se sincronizado, escreve de volta no provedor real antes de persistir" })
-  update(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateCalendarEventDto) {
+  @ApiOperation({
+    summary:
+      "Atualiza evento real — se sincronizado, escreve de volta no provedor real antes de persistir",
+  })
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateCalendarEventDto,
+  ) {
     return this.service.update(tenantContext, id, dto);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Exclui evento real — se sincronizado, exclui no provedor real antes de excluir localmente" })
+  @ApiOperation({
+    summary:
+      "Exclui evento real — se sincronizado, exclui no provedor real antes de excluir localmente",
+  })
   remove(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
     return this.service.remove(tenantContext, id);
   }

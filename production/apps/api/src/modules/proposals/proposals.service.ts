@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -24,7 +30,9 @@ const LIST_COLUMNS = [
   "proposals.sent_at as sentAt",
   "proposals.created_at as createdAt",
   "proposals.updated_at as updatedAt",
-  sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as("itemCount"),
+  sql<number>`(select count(*)::int from proposal_items where proposal_items.proposal_id = proposals.id)`.as(
+    "itemCount",
+  ),
 ] as const;
 
 const ITEM_COLUMNS = [
@@ -63,19 +71,34 @@ export class ProposalsService {
     @Inject(ProductsService) private readonly products: ProductsService,
   ) {}
 
-  private async resolveViewer(trx: Transaction<Database>, email: string): Promise<{ userId: string }> {
-    const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+  private async resolveViewer(
+    trx: Transaction<Database>,
+    email: string,
+  ): Promise<{ userId: string }> {
+    const user = await trx
+      .selectFrom("users")
+      .select(["id"])
+      .where("email", "=", email)
+      .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
     return { userId: user.id };
   }
 
   private async assertUserInOrg(trx: Transaction<Database>, userId: string) {
-    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("usuário inválido");
   }
 
   /** Validação de FK cross-módulo num corpo de escrita (`create`) — 400 real, mesmo padrão de `ActivitiesService.assertOpportunityRef`. */
-  private async assertOpportunityAccess(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityAccess(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       return await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -91,7 +114,11 @@ export class ProposalsService {
    * não vazar existência já usado em todo o módulo `opportunities`/`activities`, em vez de
    * `assertOpportunityAccess` (400, reservado à validação de FK em `create`).
    */
-  private async assertOpportunityReadAccess(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityReadAccess(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       return await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -117,19 +144,28 @@ export class ProposalsService {
   }
 
   /** Propostas reais de uma oportunidade (aba "Propostas" da Oportunidade 360, doc 10 §3). */
-  async listByOpportunity(tenantContext: TenantContext, viewerEmail: string, opportunityId?: string) {
+  async listByOpportunity(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId?: string,
+  ) {
     // Query param real, não validado pelo Nest por não ser DTO de corpo — sem isto, uma
     // chamada sem `?opportunityId=` cairia como `undefined` na query do Kysely e viraria um
     // 500 genérico (doc 00 §5 regra 7 proíbe), em vez de um 400 real e visível.
     if (!opportunityId) throw new BadRequestException("opportunityId é obrigatório");
     await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
     return withTenant(this.db, tenantContext, (trx) =>
-      this.selectListBuilder(trx).where("proposals.opportunity_id", "=", opportunityId).orderBy("proposals.version", "desc").execute(),
+      this.selectListBuilder(trx)
+        .where("proposals.opportunity_id", "=", opportunityId)
+        .orderBy("proposals.version", "desc")
+        .execute(),
     );
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
-    const proposal = await withTenant(this.db, tenantContext, (trx) => this.selectListBuilder(trx).where("proposals.id", "=", id).executeTakeFirst());
+    const proposal = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectListBuilder(trx).where("proposals.id", "=", id).executeTakeFirst(),
+    );
     if (!proposal) throw new NotFoundException("proposta não encontrada");
     // Não vaza existência de uma proposta cuja oportunidade dona está fora do escopo do
     // viewer (mesmo princípio de `findById` de `opportunities`/`activities`).
@@ -138,11 +174,18 @@ export class ProposalsService {
     } catch {
       throw new NotFoundException("proposta não encontrada");
     }
-    const items = await withTenant(this.db, tenantContext, (trx) => this.selectItems(trx, id).execute());
+    const items = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectItems(trx, id).execute(),
+    );
     return { ...proposal, items };
   }
 
-  private buildLatestProposalSummary(version: number, status: string, currency: string, totalValue: number): string {
+  private buildLatestProposalSummary(
+    version: number,
+    status: string,
+    currency: string,
+    totalValue: number,
+  ): string {
     // 'aguardando_aprovacao' (Fase 9, doc 10 §3): status interno, nunca client-settable via UpdateProposalDto — só ProposalsService.submitForSending grava.
     const statusLabel: Record<string, string> = {
       rascunho: "Rascunho",
@@ -174,7 +217,8 @@ export class ProposalsService {
         }
         const unitPrice = Number(product.referencePrice);
         const discountPercent = item.discountPercent ?? 0;
-        const lineTotal = Math.round(item.quantity * unitPrice * (1 - discountPercent / 100) * 100) / 100;
+        const lineTotal =
+          Math.round(item.quantity * unitPrice * (1 - discountPercent / 100) * 100) / 100;
         return {
           productId: item.productId,
           description: product.name,
@@ -185,7 +229,8 @@ export class ProposalsService {
         };
       }),
     );
-    const totalValue = Math.round(resolvedItems.reduce((sum, item) => sum + item.lineTotal, 0) * 100) / 100;
+    const totalValue =
+      Math.round(resolvedItems.reduce((sum, item) => sum + item.lineTotal, 0) * 100) / 100;
     const currency = dto.currency ?? "BRL";
 
     const created = await withTenant(this.db, tenantContext, async (trx) => {
@@ -239,7 +284,12 @@ export class ProposalsService {
     // daqui — mantém `latestProposalSummary` (já lido pela aba "Visão geral") em sincronia
     // com a proposta real mais recente.
     await this.opportunities.update(tenantContext, viewerEmail, dto.opportunityId, {
-      latestProposalSummary: this.buildLatestProposalSummary(created.version, "rascunho", currency, totalValue),
+      latestProposalSummary: this.buildLatestProposalSummary(
+        created.version,
+        "rascunho",
+        currency,
+        totalValue,
+      ),
     });
 
     return this.findById(tenantContext, viewerEmail, created.id);
@@ -254,7 +304,12 @@ export class ProposalsService {
    * síncrono para desconto dentro do limite, condicionado a uma aprovação real do módulo
    * `approvals` acima dele.
    */
-  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateProposalDto) {
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateProposalDto,
+  ) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
 
     await withTenant(this.db, tenantContext, async (trx) => {
@@ -265,7 +320,9 @@ export class ProposalsService {
           ...(dto.status !== undefined ? { status: dto.status } : {}),
           ...(dto.conditions !== undefined ? { conditions: dto.conditions } : {}),
           ...(dto.validUntil !== undefined ? { valid_until: dto.validUntil } : {}),
-          ...(dto.responsibleUserId !== undefined ? { responsible_user_id: dto.responsibleUserId } : {}),
+          ...(dto.responsibleUserId !== undefined
+            ? { responsible_user_id: dto.responsibleUserId }
+            : {}),
         })
         .where("id", "=", id)
         .execute();
@@ -273,7 +330,12 @@ export class ProposalsService {
 
     const nextStatus = dto.status ?? existing.status;
     await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
-      latestProposalSummary: this.buildLatestProposalSummary(existing.version, nextStatus, existing.currency, Number(existing.totalValue)),
+      latestProposalSummary: this.buildLatestProposalSummary(
+        existing.version,
+        nextStatus,
+        existing.currency,
+        Number(existing.totalValue),
+      ),
     });
 
     return this.findById(tenantContext, viewerEmail, id);
@@ -297,7 +359,9 @@ export class ProposalsService {
   async submitForSending(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
     if (existing.status !== "rascunho" && existing.status !== "aguardando_aprovacao") {
-      throw new BadRequestException("só é possível enviar uma proposta em rascunho ou aguardando aprovação");
+      throw new BadRequestException(
+        "só é possível enviar uma proposta em rascunho ou aguardando aprovação",
+      );
     }
 
     const threshold = await withTenant(this.db, tenantContext, async (trx) => {
@@ -309,28 +373,57 @@ export class ProposalsService {
       return Number(org.threshold);
     });
 
-    const overItems = existing.items.filter((item) => Number(item.discountPercent) > threshold && !item.discountApproved);
+    const overItems = existing.items.filter(
+      (item) => Number(item.discountPercent) > threshold && !item.discountApproved,
+    );
 
     if (overItems.length === 0) {
       await withTenant(this.db, tenantContext, (trx) =>
-        trx.updateTable("proposals").set({ status: "enviada", sent_at: new Date().toISOString() }).where("id", "=", id).execute(),
+        trx
+          .updateTable("proposals")
+          .set({ status: "enviada", sent_at: new Date().toISOString() })
+          .where("id", "=", id)
+          .execute(),
       );
       await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
-        latestProposalSummary: this.buildLatestProposalSummary(existing.version, "enviada", existing.currency, Number(existing.totalValue)),
+        latestProposalSummary: this.buildLatestProposalSummary(
+          existing.version,
+          "enviada",
+          existing.currency,
+          Number(existing.totalValue),
+        ),
       });
-      return { requiresApproval: false as const, proposal: await this.findById(tenantContext, viewerEmail, id) };
+      return {
+        requiresApproval: false as const,
+        proposal: await this.findById(tenantContext, viewerEmail, id),
+      };
     }
 
     if (existing.status !== "aguardando_aprovacao") {
-      await withTenant(this.db, tenantContext, (trx) => trx.updateTable("proposals").set({ status: "aguardando_aprovacao" }).where("id", "=", id).execute());
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .updateTable("proposals")
+          .set({ status: "aguardando_aprovacao" })
+          .where("id", "=", id)
+          .execute(),
+      );
       await this.opportunities.update(tenantContext, viewerEmail, existing.opportunityId, {
-        latestProposalSummary: this.buildLatestProposalSummary(existing.version, "aguardando_aprovacao", existing.currency, Number(existing.totalValue)),
+        latestProposalSummary: this.buildLatestProposalSummary(
+          existing.version,
+          "aguardando_aprovacao",
+          existing.currency,
+          Number(existing.totalValue),
+        ),
       });
     }
     return {
       requiresApproval: true as const,
       proposal: await this.findById(tenantContext, viewerEmail, id),
-      overItems: overItems.map((item) => ({ id: item.id, description: item.description, discountPercent: Number(item.discountPercent) })),
+      overItems: overItems.map((item) => ({
+        id: item.id,
+        description: item.description,
+        discountPercent: Number(item.discountPercent),
+      })),
       threshold,
     };
   }
@@ -340,10 +433,24 @@ export class ProposalsService {
    * um controller público direto — sem endpoint HTTP próprio). Mantém o desconto solicitado
    * tal qual (a aprovação É a autorização), só marca a flag que `submitForSending` consulta.
    */
-  async markItemDiscountApproved(tenantContext: TenantContext, viewerEmail: string, proposalId: string, itemId: string) {
-    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, (await this.findById(tenantContext, viewerEmail, proposalId)).opportunityId);
+  async markItemDiscountApproved(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    proposalId: string,
+    itemId: string,
+  ) {
+    await this.assertOpportunityReadAccess(
+      tenantContext,
+      viewerEmail,
+      (await this.findById(tenantContext, viewerEmail, proposalId)).opportunityId,
+    );
     await withTenant(this.db, tenantContext, (trx) =>
-      trx.updateTable("proposal_items").set({ discount_approved: true }).where("id", "=", itemId).where("proposal_id", "=", proposalId).execute(),
+      trx
+        .updateTable("proposal_items")
+        .set({ discount_approved: true })
+        .where("id", "=", itemId)
+        .where("proposal_id", "=", proposalId)
+        .execute(),
     );
   }
 
@@ -355,12 +462,21 @@ export class ProposalsService {
    * `discount_approved` é irrelevante aqui (não precisa da flag para passar em
    * `submitForSending` — já está em conformidade pelo próprio valor).
    */
-  async capItemDiscount(tenantContext: TenantContext, viewerEmail: string, proposalId: string, itemId: string, thresholdPercent: number) {
+  async capItemDiscount(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    proposalId: string,
+    itemId: string,
+    thresholdPercent: number,
+  ) {
     const proposal = await this.findById(tenantContext, viewerEmail, proposalId);
     const item = proposal.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item da proposta não encontrado");
 
-    const newLineTotal = Math.round(Number(item.quantity) * Number(item.unitPrice) * (1 - thresholdPercent / 100) * 100) / 100;
+    const newLineTotal =
+      Math.round(
+        Number(item.quantity) * Number(item.unitPrice) * (1 - thresholdPercent / 100) * 100,
+      ) / 100;
 
     await withTenant(this.db, tenantContext, async (trx) => {
       await trx
@@ -375,7 +491,11 @@ export class ProposalsService {
         .select(sql<string>`coalesce(sum(line_total), 0)`.as("total"))
         .where("proposal_id", "=", proposalId)
         .executeTakeFirstOrThrow();
-      await trx.updateTable("proposals").set({ total_value: totals.total }).where("id", "=", proposalId).execute();
+      await trx
+        .updateTable("proposals")
+        .set({ total_value: totals.total })
+        .where("id", "=", proposalId)
+        .execute();
     });
   }
 }

@@ -11,7 +11,11 @@ export function computeSignature(appSecret: string, rawBody: string): string {
   return "sha256=" + createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
 }
 
-export function verifyWhatsappSignature(appSecret: string, rawBody: string, headerValue: string | undefined): boolean {
+export function verifyWhatsappSignature(
+  appSecret: string,
+  rawBody: string,
+  headerValue: string | undefined,
+): boolean {
   if (!headerValue) return false;
   const expected = computeSignature(appSecret, rawBody);
   const expectedBuf = Buffer.from(expected);

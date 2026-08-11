@@ -41,15 +41,35 @@ export function MeetingsPage() {
   }
 
   const columns: ColumnDef<MeetingDto>[] = [
-    { accessorKey: "scheduledAt", header: "Data", cell: ({ row }) => formatMeetingDateLabel(row.original.scheduledAt) },
-    { accessorKey: "title", header: "Título", cell: ({ row }) => <span className="font-medium text-text">{row.original.title}</span> },
+    {
+      accessorKey: "scheduledAt",
+      header: "Data",
+      cell: ({ row }) => formatMeetingDateLabel(row.original.scheduledAt),
+    },
+    {
+      accessorKey: "title",
+      header: "Título",
+      cell: ({ row }) => <span className="font-medium text-text">{row.original.title}</span>,
+    },
     { id: "company", header: "Empresa", cell: ({ row }) => row.original.companyName ?? "Interna" },
-    { id: "opportunity", header: "Oportunidade", cell: ({ row }) => row.original.opportunityName ?? "—" },
-    { id: "attendees", header: "Participantes", cell: ({ row }) => row.original.attendeeNames.length },
+    {
+      id: "opportunity",
+      header: "Oportunidade",
+      cell: ({ row }) => row.original.opportunityName ?? "—",
+    },
+    {
+      id: "attendees",
+      header: "Participantes",
+      cell: ({ row }) => row.original.attendeeNames.length,
+    },
     {
       id: "status",
       header: "Status",
-      cell: ({ row }) => <Badge variant={MEETING_STATUS_VARIANT[row.original.status]}>{MEETING_STATUS_LABEL[row.original.status]}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={MEETING_STATUS_VARIANT[row.original.status]}>
+          {MEETING_STATUS_LABEL[row.original.status]}
+        </Badge>
+      ),
     },
   ];
 

@@ -15,11 +15,21 @@ import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { EditEconomicGroupDialog } from "./EditEconomicGroupDialog.js";
 import { formatCurrencyBRL, formatDateBR, POTENTIAL_LABEL, POTENTIAL_VARIANT } from "./format.js";
 
-function AccountCard({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function AccountCard({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">{title}</h4>
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          {title}
+        </h4>
         {action}
       </div>
       {children}
@@ -33,7 +43,11 @@ function ListRow({ name, meta, onRemove }: { name: string; meta?: string; onRemo
       <span className="flex-1 font-semibold text-text">{name}</span>
       {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
       {onRemove ? (
-        <button type="button" className="text-[11px] text-danger hover:underline" onClick={onRemove}>
+        <button
+          type="button"
+          className="text-[11px] text-danger hover:underline"
+          onClick={onRemove}
+        >
           Remover
         </button>
       ) : null}
@@ -74,10 +88,15 @@ export function EconomicGroupDetailPage() {
     setLoading(true);
     setNotFound(false);
     try {
-      const [groupData, companies] = await Promise.all([getEconomicGroup(groupId), listCompanies()]);
+      const [groupData, companies] = await Promise.all([
+        getEconomicGroup(groupId),
+        listCompanies(),
+      ]);
       setGroup(groupData);
       setAllCompanies(companies);
-      const peopleByCompany = await Promise.all(groupData.companies.map((company) => listPeople(undefined, company.id)));
+      const peopleByCompany = await Promise.all(
+        groupData.companies.map((company) => listPeople(undefined, company.id)),
+      );
       setCandidatePeople(peopleByCompany.flat());
     } catch {
       setNotFound(true);
@@ -117,7 +136,10 @@ export function EconomicGroupDetailPage() {
 
   const linkableCompanies = allCompanies.filter((company) => company.economicGroupId !== group.id);
   const linkedPersonIds = new Set(group.keyPeople.map((link) => link.personId));
-  const linkablePeople = candidatePeople.filter((person, index, all) => all.findIndex((p) => p.id === person.id) === index && !linkedPersonIds.has(person.id));
+  const linkablePeople = candidatePeople.filter(
+    (person, index, all) =>
+      all.findIndex((p) => p.id === person.id) === index && !linkedPersonIds.has(person.id),
+  );
 
   async function handleLinkCompany() {
     if (!linkCompanyId || !group) return;
@@ -127,7 +149,9 @@ export function EconomicGroupDetailPage() {
       setLinkCompanyId(undefined);
       await loadAll();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível vincular a empresa.");
+      setActionError(
+        err instanceof ApiError ? err.message : "Não foi possível vincular a empresa.",
+      );
     }
   }
 
@@ -138,7 +162,9 @@ export function EconomicGroupDetailPage() {
       await unlinkCompanyFromGroup(group.id, companyId);
       await loadAll();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível remover a empresa do grupo.");
+      setActionError(
+        err instanceof ApiError ? err.message : "Não foi possível remover a empresa do grupo.",
+      );
     }
   }
 
@@ -150,7 +176,11 @@ export function EconomicGroupDetailPage() {
       setKeyPersonId(undefined);
       await loadAll();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível marcar a pessoa como estratégica.");
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível marcar a pessoa como estratégica.",
+      );
     }
   }
 
@@ -161,7 +191,9 @@ export function EconomicGroupDetailPage() {
       await removeKeyPerson(group.id, personId);
       await loadAll();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : "Não foi possível remover a pessoa estratégica.");
+      setActionError(
+        err instanceof ApiError ? err.message : "Não foi possível remover a pessoa estratégica.",
+      );
     }
   }
 
@@ -171,12 +203,22 @@ export function EconomicGroupDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <h1 className="text-[19px] font-semibold text-text">{group.name}</h1>
-            {group.potential ? <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}</Badge> : null}
+            {group.potential ? (
+              <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
+                Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}
+              </Badge>
+            ) : null}
           </div>
           <EditEconomicGroupDialog group={group} onUpdated={setGroup} />
         </div>
         <span className="font-sans text-xs text-text-soft">
-          {[group.sector || null, group.classification, group.responsibleName ? `Responsável ${group.responsibleName}` : null].filter(Boolean).join(" · ")}
+          {[
+            group.sector || null,
+            group.classification,
+            group.responsibleName ? `Responsável ${group.responsibleName}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
 
@@ -185,21 +227,42 @@ export function EconomicGroupDetailPage() {
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <AccountCard title="Dados do grupo">
           <ListRow name="Empresa controladora" meta={group.controllingCompanyName ?? "—"} />
-          <ListRow name="Regiões" meta={group.regions.length > 0 ? group.regions.join(", ") : "—"} />
-          <ListRow name="Receita estimada" meta={group.estimatedRevenue ? formatCurrencyBRL(Number(group.estimatedRevenue)) : "—"} />
+          <ListRow
+            name="Regiões"
+            meta={group.regions.length > 0 ? group.regions.join(", ") : "—"}
+          />
+          <ListRow
+            name="Receita estimada"
+            meta={group.estimatedRevenue ? formatCurrencyBRL(Number(group.estimatedRevenue)) : "—"}
+          />
           <ListRow name="Última revisão" meta={formatDateBR(group.lastReviewedAt)} />
         </AccountCard>
 
         <AccountCard title="Inteligência de conta (agregado real)">
           <ListRow name="Empresas no grupo" meta={String(group.intelligence.companiesCount)} />
           <ListRow name="Pessoas estratégicas" meta={String(group.intelligence.keyPeopleCount)} />
-          <ListRow name="Pipeline aberto" meta={formatCurrencyBRL(group.intelligence.openPipelineValue)} />
-          <ListRow name="Pipeline ganho" meta={formatCurrencyBRL(group.intelligence.wonPipelineValue)} />
-          <ListRow name="Oportunidades em risco" meta={String(group.intelligence.riskyOpportunitiesCount)} />
+          <ListRow
+            name="Pipeline aberto"
+            meta={formatCurrencyBRL(group.intelligence.openPipelineValue)}
+          />
+          <ListRow
+            name="Pipeline ganho"
+            meta={formatCurrencyBRL(group.intelligence.wonPipelineValue)}
+          />
+          <ListRow
+            name="Oportunidades em risco"
+            meta={String(group.intelligence.riskyOpportunitiesCount)}
+          />
           <ListRow name="Última atividade" meta={formatDateBR(group.intelligence.lastActivityAt)} />
         </AccountCard>
 
-        <AccountCard title="Resumo">{group.summary ? <p className="font-sans text-xs text-text">{group.summary}</p> : <CardEmpty>Nenhum resumo registrado.</CardEmpty>}</AccountCard>
+        <AccountCard title="Resumo">
+          {group.summary ? (
+            <p className="font-sans text-xs text-text">{group.summary}</p>
+          ) : (
+            <CardEmpty>Nenhum resumo registrado.</CardEmpty>
+          )}
+        </AccountCard>
 
         <AccountCard title="Riscos">
           {group.risks.length > 0 ? (
@@ -223,10 +286,18 @@ export function EconomicGroupDetailPage() {
               value={linkCompanyId}
               onValueChange={setLinkCompanyId}
               placeholder="Vincular empresa…"
-              options={linkableCompanies.map((company) => ({ value: company.id, label: company.name }))}
+              options={linkableCompanies.map((company) => ({
+                value: company.id,
+                label: company.name,
+              }))}
               className="w-48"
             />
-            <Button type="button" variant="secondary" disabled={!linkCompanyId} onClick={() => void handleLinkCompany()}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!linkCompanyId}
+              onClick={() => void handleLinkCompany()}
+            >
               Vincular
             </Button>
           </div>
@@ -237,12 +308,24 @@ export function EconomicGroupDetailPage() {
         ) : (
           group.companies.map((company) => (
             <div key={company.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
-              <button type="button" className="flex-1 text-left font-semibold text-text hover:text-accent" onClick={() => navigate({ to: `/app/companies/${company.id}` })}>
+              <button
+                type="button"
+                className="flex-1 text-left font-semibold text-text hover:text-accent"
+                onClick={() => navigate({ to: `/app/companies/${company.id}` })}
+              >
                 {company.name}
               </button>
-              <span className="text-[11px] text-text-muted">{company.segment ?? company.sector}</span>
-              <span>{company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}</span>
-              <button type="button" className="text-[11px] text-danger hover:underline" onClick={() => void handleUnlinkCompany(company.id)}>
+              <span className="text-[11px] text-text-muted">
+                {company.segment ?? company.sector}
+              </span>
+              <span>
+                {company.openPipelineValue > 0 ? formatCurrencyBRL(company.openPipelineValue) : "—"}
+              </span>
+              <button
+                type="button"
+                className="text-[11px] text-danger hover:underline"
+                onClick={() => void handleUnlinkCompany(company.id)}
+              >
                 Remover
               </button>
             </div>
@@ -262,7 +345,12 @@ export function EconomicGroupDetailPage() {
               options={linkablePeople.map((person) => ({ value: person.id, label: person.name }))}
               className="w-48"
             />
-            <Button type="button" variant="secondary" disabled={!keyPersonId} onClick={() => void handleAddKeyPerson()}>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!keyPersonId}
+              onClick={() => void handleAddKeyPerson()}
+            >
               Adicionar
             </Button>
           </div>
@@ -272,7 +360,12 @@ export function EconomicGroupDetailPage() {
           <CardEmpty>Nenhuma pessoa marcada como estratégica ainda.</CardEmpty>
         ) : (
           group.keyPeople.map((person) => (
-            <ListRow key={person.id} name={person.personName} meta={person.personTitle ?? undefined} onRemove={() => void handleRemoveKeyPerson(person.personId)} />
+            <ListRow
+              key={person.id}
+              name={person.personName}
+              meta={person.personTitle ?? undefined}
+              onRemove={() => void handleRemoveKeyPerson(person.personId)}
+            />
           ))
         )}
       </AccountCard>
@@ -285,7 +378,17 @@ export function EconomicGroupDetailPage() {
             <div key={opportunity.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
               <span className="flex-1 font-semibold text-text">{opportunity.name}</span>
               <span className="text-[11px] text-text-muted">{opportunity.companyName}</span>
-              <Badge variant={opportunity.status === "ganha" ? "success" : opportunity.status === "perdida" ? "danger" : "inactive"}>{opportunity.stageName}</Badge>
+              <Badge
+                variant={
+                  opportunity.status === "ganha"
+                    ? "success"
+                    : opportunity.status === "perdida"
+                      ? "danger"
+                      : "inactive"
+                }
+              >
+                {opportunity.stageName}
+              </Badge>
               <span>{formatCurrencyBRL(Number(opportunity.value))}</span>
             </div>
           ))
@@ -297,7 +400,13 @@ export function EconomicGroupDetailPage() {
           {group.recentActivities.length === 0 ? (
             <CardEmpty>Nenhuma atividade registrada para as empresas deste grupo.</CardEmpty>
           ) : (
-            group.recentActivities.map((activity) => <ListRow key={activity.id} name={activity.subject} meta={`${activity.companyName ?? "—"} · ${formatDateBR(activity.occurredAt)}`} />)
+            group.recentActivities.map((activity) => (
+              <ListRow
+                key={activity.id}
+                name={activity.subject}
+                meta={`${activity.companyName ?? "—"} · ${formatDateBR(activity.occurredAt)}`}
+              />
+            ))
           )}
         </AccountCard>
 
@@ -305,7 +414,13 @@ export function EconomicGroupDetailPage() {
           {group.recentDocuments.length === 0 ? (
             <CardEmpty>Nenhum documento anexado às empresas deste grupo.</CardEmpty>
           ) : (
-            group.recentDocuments.map((document) => <ListRow key={document.id} name={document.fileName} meta={`${document.companyName ?? "—"} · ${formatDateBR(document.createdAt)}`} />)
+            group.recentDocuments.map((document) => (
+              <ListRow
+                key={document.id}
+                name={document.fileName}
+                meta={`${document.companyName ?? "—"} · ${formatDateBR(document.createdAt)}`}
+              />
+            ))
           )}
         </AccountCard>
       </div>

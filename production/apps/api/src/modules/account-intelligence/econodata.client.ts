@@ -48,13 +48,22 @@ interface EconodataSearchResponse {
 
 const ECONODATA_TIMEOUT_MS = 10_000;
 
-export async function fetchContactsFromEconodata(params: { taxId: string | null; domain: string | null; name: string }): Promise<EconodataLookupResult> {
+export async function fetchContactsFromEconodata(params: {
+  taxId: string | null;
+  domain: string | null;
+  name: string;
+}): Promise<EconodataLookupResult> {
   const apiKey = process.env.ECONODATA_API_KEY;
-  if (!apiKey) throw new EconodataNotConfiguredError("Econodata indisponível (ECONODATA_API_KEY não configurada)");
+  if (!apiKey)
+    throw new EconodataNotConfiguredError(
+      "Econodata indisponível (ECONODATA_API_KEY não configurada)",
+    );
 
   const digits = params.taxId?.replace(/\D/g, "");
   if (!digits && !params.domain) {
-    throw new EconodataUpstreamError("empresa sem CNPJ nem domínio real para consultar a Econodata");
+    throw new EconodataUpstreamError(
+      "empresa sem CNPJ nem domínio real para consultar a Econodata",
+    );
   }
 
   const controller = new AbortController();
@@ -68,13 +77,17 @@ export async function fetchContactsFromEconodata(params: { taxId: string | null;
       signal: controller.signal,
     });
   } catch (err) {
-    throw new EconodataUpstreamError(`falha ao consultar Econodata: ${err instanceof Error ? err.message : String(err)}`);
+    throw new EconodataUpstreamError(
+      `falha ao consultar Econodata: ${err instanceof Error ? err.message : String(err)}`,
+    );
   } finally {
     clearTimeout(timeout);
   }
 
   if (!response.ok) {
-    throw new EconodataUpstreamError(`Econodata respondeu ${response.status}: ${await response.text()}`);
+    throw new EconodataUpstreamError(
+      `Econodata respondeu ${response.status}: ${await response.text()}`,
+    );
   }
 
   const body = (await response.json()) as EconodataSearchResponse;

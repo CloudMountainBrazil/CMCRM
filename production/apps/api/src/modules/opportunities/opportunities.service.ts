@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -67,20 +73,38 @@ export class OpportunitiesService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   /** Retorna a condição SQL de escopo a aplicar num `.where()`, ou `null` se o perfil vê tudo. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`opportunities.owner_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -91,7 +115,12 @@ export class OpportunitiesService {
     return null;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, query?: string, companyId?: string) {
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    query?: string,
+    companyId?: string,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
@@ -170,7 +199,8 @@ export class OpportunitiesService {
       const closedAtByOpportunity = new Map<string, Date>();
       for (const t of transitions) {
         const current = closedAtByOpportunity.get(t.opportunityId);
-        if (!current || t.changedAt < current) closedAtByOpportunity.set(t.opportunityId, t.changedAt);
+        if (!current || t.changedAt < current)
+          closedAtByOpportunity.set(t.opportunityId, t.changedAt);
       }
 
       return closed.map((o) => ({ ...o, closedAt: closedAtByOpportunity.get(o.id)! }));
@@ -205,8 +235,13 @@ export class OpportunitiesService {
   }
 
   private async resolveDefaultPipelineAndStage(trx: Transaction<Database>) {
-    const pipeline = await trx.selectFrom("pipelines").select("id").where("is_default", "=", true).executeTakeFirst();
-    if (!pipeline) throw new BadRequestException("organização sem pipeline default — contate o administrador");
+    const pipeline = await trx
+      .selectFrom("pipelines")
+      .select("id")
+      .where("is_default", "=", true)
+      .executeTakeFirst();
+    if (!pipeline)
+      throw new BadRequestException("organização sem pipeline default — contate o administrador");
     // Fase 22 (doc 12): primeira etapa ATIVA em ordem, não necessariamente stage_order=1 —
     // uma etapa inicial desativada ("ativar/desativar etapa") não pode mais receber oportunidade nova.
     const stage = await trx
@@ -216,7 +251,8 @@ export class OpportunitiesService {
       .where("is_active", "=", true)
       .orderBy("stage_order", "asc")
       .executeTakeFirst();
-    if (!stage) throw new BadRequestException("pipeline default sem etapa ativa — contate o administrador");
+    if (!stage)
+      throw new BadRequestException("pipeline default sem etapa ativa — contate o administrador");
     return { pipelineId: pipeline.id, stageId: stage.id };
   }
 
@@ -232,12 +268,20 @@ export class OpportunitiesService {
    * casos (id inexistente OU de outro tenant) sem diferenciar — não vaza existência.
    */
   private async assertCompanyInOrg(trx: Transaction<Database>, companyId: string) {
-    const row = await trx.selectFrom("companies").select("id").where("id", "=", companyId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("companies")
+      .select("id")
+      .where("id", "=", companyId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("empresa inválida");
   }
 
   private async assertUserInOrg(trx: Transaction<Database>, userId: string) {
-    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("usuário inválido");
   }
 
@@ -252,7 +296,8 @@ export class OpportunitiesService {
       await this.assertCompanyInOrg(trx, dto.companyId);
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
-      const defaults = dto.pipelineId && dto.stageId ? null : await this.resolveDefaultPipelineAndStage(trx);
+      const defaults =
+        dto.pipelineId && dto.stageId ? null : await this.resolveDefaultPipelineAndStage(trx);
       const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
       const stageId = dto.stageId ?? defaults!.stageId;
       // Fase 22 (doc 12): mesma regra de "etapa desativada não pode receber oportunidade" quando o
@@ -261,7 +306,11 @@ export class OpportunitiesService {
         // Mesmo achado MÉDIO acima, aplicado à criação: `dto.pipelineId`/`dto.stageId` são campos
         // independentes no DTO — sem esta checagem dava pra criar a oportunidade com um par
         // pipeline/etapa inconsistente entre si.
-        const explicitStage = await trx.selectFrom("stages").select(["is_active as isActive", "pipeline_id as pipelineId"]).where("id", "=", dto.stageId).executeTakeFirst();
+        const explicitStage = await trx
+          .selectFrom("stages")
+          .select(["is_active as isActive", "pipeline_id as pipelineId"])
+          .where("id", "=", dto.stageId)
+          .executeTakeFirst();
         if (!explicitStage || !explicitStage.isActive || explicitStage.pipelineId !== pipelineId) {
           throw new BadRequestException("etapa inválida, desativada ou de outro pipeline");
         }
@@ -314,7 +363,12 @@ export class OpportunitiesService {
    * busca de `existing` — 404 (não 403) se fora do escopo, mesmo padrão de não vazar
    * existência já usado em `findById`/`listSlaEvents`.
    */
-  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateOpportunityDto) {
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateOpportunityDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let existingBuilder = trx.selectFrom("opportunities").select(["id"]).where("id", "=", id);
@@ -337,12 +391,16 @@ export class OpportunitiesService {
           ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
           ...(dto.value !== undefined ? { value: dto.value } : {}),
           ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
-          ...(dto.expectedCloseDate !== undefined ? { expected_close_date: dto.expectedCloseDate } : {}),
+          ...(dto.expectedCloseDate !== undefined
+            ? { expected_close_date: dto.expectedCloseDate }
+            : {}),
           ...(dto.probability !== undefined ? { probability: dto.probability } : {}),
           ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
           ...(dto.nextActionDate !== undefined ? { next_action_date: dto.nextActionDate } : {}),
           ...(dto.outcomeReason !== undefined ? { outcome_reason: dto.outcomeReason } : {}),
-          ...(dto.latestProposalSummary !== undefined ? { latest_proposal_summary: dto.latestProposalSummary } : {}),
+          ...(dto.latestProposalSummary !== undefined
+            ? { latest_proposal_summary: dto.latestProposalSummary }
+            : {}),
           ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
         })
         .where("id", "=", id)
@@ -366,7 +424,12 @@ export class OpportunitiesService {
    * mesmo padrão já usado para o limite de import de CSV na Fase 2), não fabricar um sinal
    * de "contato" que não existe ainda.
    */
-  async moveStage(tenantContext: TenantContext, viewerEmail: string, id: string, dto: MoveStageDto) {
+  async moveStage(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: MoveStageDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const actor = await this.resolveViewer(trx, viewerEmail);
       // Achado real de revisão de segurança (Fase 3, doc 10 §6, severidade alta) — mesmo
@@ -374,7 +437,13 @@ export class OpportunitiesService {
       // etapa uma oportunidade fora do seu escopo de visibilidade.
       let existingBuilder = trx
         .selectFrom("opportunities")
-        .select(["id", "pipeline_id as pipelineId", "stage_id as stageId", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
+        .select([
+          "id",
+          "pipeline_id as pipelineId",
+          "stage_id as stageId",
+          "next_action as nextAction",
+          "expected_close_date as expectedCloseDate",
+        ])
         .where("id", "=", id);
       const scopeCondition = await this.resolveScopeCondition(trx, actor);
       if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
@@ -383,13 +452,21 @@ export class OpportunitiesService {
 
       const targetStage = await trx
         .selectFrom("stages")
-        .select(["id", "pipeline_id as pipelineId", "type", "requires_next_action as requiresNextAction", "requires_expected_close_date as requiresExpectedCloseDate", "is_active as isActive"])
+        .select([
+          "id",
+          "pipeline_id as pipelineId",
+          "type",
+          "requires_next_action as requiresNextAction",
+          "requires_expected_close_date as requiresExpectedCloseDate",
+          "is_active as isActive",
+        ])
         .where("id", "=", dto.stageId)
         .executeTakeFirst();
       if (!targetStage) throw new BadRequestException("etapa de destino inválida");
       // Fase 22 (doc 12): etapa desativada não recebe mais movimentação manual — histórico de quem
       // já está nela não é afetado, só a entrada de uma oportunidade nova.
-      if (!targetStage.isActive) throw new BadRequestException("etapa desativada não pode receber oportunidades");
+      if (!targetStage.isActive)
+        throw new BadRequestException("etapa desativada não pode receber oportunidades");
       // Achado MÉDIO da revisão de segurança da Fase 22 (doc 12 §6): antes de múltiplos pipelines
       // por organização, `stage.pipeline_id` sempre coincidia trivialmente com o único pipeline da
       // org — inalcançável. Com N pipelines, sem esta checagem dava pra mover a oportunidade para
@@ -401,16 +478,23 @@ export class OpportunitiesService {
       }
 
       const nextAction = dto.nextAction ?? existing.nextAction;
-      const existingExpectedCloseDate = existing.expectedCloseDate ? existing.expectedCloseDate.toISOString() : null;
+      const existingExpectedCloseDate = existing.expectedCloseDate
+        ? existing.expectedCloseDate.toISOString()
+        : null;
       const expectedCloseDate = dto.expectedCloseDate ?? existingExpectedCloseDate;
       const missing: string[] = [];
       if (targetStage.requiresNextAction && !nextAction) missing.push("nextAction");
-      if (targetStage.requiresExpectedCloseDate && !expectedCloseDate) missing.push("expectedCloseDate");
+      if (targetStage.requiresExpectedCloseDate && !expectedCloseDate)
+        missing.push("expectedCloseDate");
       if (missing.length > 0) {
-        throw new BadRequestException(`campos obrigatórios ausentes para mover para esta etapa: ${missing.join(", ")}`);
+        throw new BadRequestException(
+          `campos obrigatórios ausentes para mover para esta etapa: ${missing.join(", ")}`,
+        );
       }
       if (targetStage.type === "perdida" && !dto.outcomeReason) {
-        throw new BadRequestException("outcomeReason é obrigatório ao mover para uma etapa de perda");
+        throw new BadRequestException(
+          "outcomeReason é obrigatório ao mover para uma etapa de perda",
+        );
       }
 
       const status = targetStage.type === "aberta" ? "aberta" : targetStage.type;
@@ -456,7 +540,10 @@ export class OpportunitiesService {
   async listSlaEvents(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let existsBuilder = trx.selectFrom("opportunities").select("id").where("id", "=", opportunityId);
+      let existsBuilder = trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) existsBuilder = existsBuilder.where(scopeCondition);
       const exists = await existsBuilder.executeTakeFirst();

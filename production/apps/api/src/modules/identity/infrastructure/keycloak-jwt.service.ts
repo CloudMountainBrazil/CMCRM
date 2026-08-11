@@ -39,11 +39,16 @@ export class KeycloakJwtService {
     const realm = requireEnv("KEYCLOAK_REALM");
     this.audience = requireEnv("KEYCLOAK_AUDIENCE");
     this.issuer = `${issuerBaseUrl}/realms/${realm}`;
-    this.jwks = createRemoteJWKSet(new URL(`${baseUrl}/realms/${realm}/protocol/openid-connect/certs`));
+    this.jwks = createRemoteJWKSet(
+      new URL(`${baseUrl}/realms/${realm}/protocol/openid-connect/certs`),
+    );
   }
 
   async verify(accessToken: string): Promise<CmcrmTokenClaims> {
-    const { payload } = await jwtVerify(accessToken, this.jwks, { issuer: this.issuer, audience: this.audience });
+    const { payload } = await jwtVerify(accessToken, this.jwks, {
+      issuer: this.issuer,
+      audience: this.audience,
+    });
     return payload as CmcrmTokenClaims;
   }
 
@@ -59,7 +64,9 @@ export class KeycloakJwtService {
       throw new Error("token não contém claim org_id — usuário sem organização Keycloak vinculada");
     }
     if (values.length > 1) {
-      throw new Error(`token com múltiplas organizações (${values.join(", ")}) — CMCRM ainda não modela multi-org por usuário`);
+      throw new Error(
+        `token com múltiplas organizações (${values.join(", ")}) — CMCRM ainda não modela multi-org por usuário`,
+      );
     }
     return values[0]!;
   }

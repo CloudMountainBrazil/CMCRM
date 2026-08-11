@@ -43,10 +43,14 @@ export interface EnrichAccountIntelligenceResult {
  * dispara o fluxo real (contatos via Econodata + síntese de IA); o chamador faz polling em
  * `getAccountIntelligence` até `status` sair de `'em_execucao'` (mesmo padrão de `ai.ts`).
  */
-export function getAccountIntelligence(companyId: string): Promise<AccountIntelligenceRunDto | null> {
+export function getAccountIntelligence(
+  companyId: string,
+): Promise<AccountIntelligenceRunDto | null> {
   return apiGet(`/companies/${companyId}/account-intelligence`);
 }
 
-export function enrichAccountIntelligence(companyId: string): Promise<EnrichAccountIntelligenceResult> {
+export function enrichAccountIntelligence(
+  companyId: string,
+): Promise<EnrichAccountIntelligenceResult> {
   return apiPost(`/companies/${companyId}/account-intelligence/enrich`, {});
 }

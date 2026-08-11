@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Badge } from "design-system";
 import type { BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { listDocuments, uploadDocument, type DocumentDto, type DocumentStatus } from "../../api/documents.js";
+import {
+  listDocuments,
+  uploadDocument,
+  type DocumentDto,
+  type DocumentStatus,
+} from "../../api/documents.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -88,7 +93,13 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <input ref={inputRef} type="file" disabled={uploading} onChange={() => void handleFileChange()} className="font-sans text-xs text-text" />
+        <input
+          ref={inputRef}
+          type="file"
+          disabled={uploading}
+          onChange={() => void handleFileChange()}
+          className="font-sans text-xs text-text"
+        />
         {uploading ? <span className="font-sans text-xs text-text-muted">Enviando…</span> : null}
       </div>
       {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
@@ -99,10 +110,17 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
       ) : (
         <div className="flex flex-col gap-2">
           {documents.map((document) => (
-            <div key={document.id} className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2">
+            <div
+              key={document.id}
+              className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-semibold text-text">{document.fileName}</span>
-                <Badge variant={STATUS_VARIANT[document.status]}>{STATUS_LABEL[document.status]}</Badge>
+                <span className="truncate text-xs font-semibold text-text">
+                  {document.fileName}
+                </span>
+                <Badge variant={STATUS_VARIANT[document.status]}>
+                  {STATUS_LABEL[document.status]}
+                </Badge>
               </div>
               <span className="font-sans text-[11px] text-text-muted">
                 {formatBytes(document.sizeBytes)}
@@ -111,11 +129,14 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
               </span>
               {document.status === "processado" ? (
                 <span className="font-sans text-[11px] text-text-muted">
-                  {document.numPages ?? 0} página(s) · {document.numChunks ?? 0} trecho(s) · {document.embeddedChunks ?? 0} embedding(s) real(is) persistido(s)
+                  {document.numPages ?? 0} página(s) · {document.numChunks ?? 0} trecho(s) ·{" "}
+                  {document.embeddedChunks ?? 0} embedding(s) real(is) persistido(s)
                 </span>
               ) : null}
               {document.status === "infectado" || document.status === "falha" ? (
-                <span className="font-sans text-[11px] text-danger">{document.errorMessage ?? "Falha no processamento."}</span>
+                <span className="font-sans text-[11px] text-danger">
+                  {document.errorMessage ?? "Falha no processamento."}
+                </span>
               ) : null}
             </div>
           ))}

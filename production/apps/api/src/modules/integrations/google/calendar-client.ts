@@ -32,27 +32,51 @@ function toGoogleEventBody(event: GoogleCalendarEventInput): calendar_v3.Schema$
   const end: calendar_v3.Schema$EventDateTime = event.allDay
     ? { date: event.endsAt.toISOString().slice(0, 10) }
     : { dateTime: event.endsAt.toISOString(), timeZone: event.timezone };
-  return { summary: event.title, description: event.description ?? undefined, location: event.location ?? undefined, start, end };
+  return {
+    summary: event.title,
+    description: event.description ?? undefined,
+    location: event.location ?? undefined,
+    start,
+    end,
+  };
 }
 
 function fromGoogleEvent(raw: calendar_v3.Schema$Event): GoogleCalendarEventResult {
-  if (!raw.id || !raw.updated) throw new Error("Google Calendar devolveu evento sem `id`/`updated`.");
+  if (!raw.id || !raw.updated)
+    throw new Error("Google Calendar devolveu evento sem `id`/`updated`.");
   return { externalId: raw.id, updatedIso: raw.updated, status: raw.status ?? "confirmed" };
 }
 
-export async function insertCalendarEvent(client: Auth.OAuth2Client, event: GoogleCalendarEventInput): Promise<GoogleCalendarEventResult> {
+export async function insertCalendarEvent(
+  client: Auth.OAuth2Client,
+  event: GoogleCalendarEventInput,
+): Promise<GoogleCalendarEventResult> {
   const calendar = google.calendar({ version: "v3", auth: client });
-  const response = await calendar.events.insert({ calendarId: "primary", requestBody: toGoogleEventBody(event) });
+  const response = await calendar.events.insert({
+    calendarId: "primary",
+    requestBody: toGoogleEventBody(event),
+  });
   return fromGoogleEvent(response.data);
 }
 
-export async function updateCalendarEvent(client: Auth.OAuth2Client, externalId: string, event: GoogleCalendarEventInput): Promise<GoogleCalendarEventResult> {
+export async function updateCalendarEvent(
+  client: Auth.OAuth2Client,
+  externalId: string,
+  event: GoogleCalendarEventInput,
+): Promise<GoogleCalendarEventResult> {
   const calendar = google.calendar({ version: "v3", auth: client });
-  const response = await calendar.events.patch({ calendarId: "primary", eventId: externalId, requestBody: toGoogleEventBody(event) });
+  const response = await calendar.events.patch({
+    calendarId: "primary",
+    eventId: externalId,
+    requestBody: toGoogleEventBody(event),
+  });
   return fromGoogleEvent(response.data);
 }
 
-export async function deleteCalendarEvent(client: Auth.OAuth2Client, externalId: string): Promise<void> {
+export async function deleteCalendarEvent(
+  client: Auth.OAuth2Client,
+  externalId: string,
+): Promise<void> {
   const calendar = google.calendar({ version: "v3", auth: client });
   try {
     await calendar.events.delete({ calendarId: "primary", eventId: externalId });

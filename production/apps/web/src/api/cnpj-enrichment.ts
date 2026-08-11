@@ -48,7 +48,9 @@ async function publicRequest<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `${init.method ?? "GET"} ${path} -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `${init.method ?? "GET"} ${path} -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<T>;

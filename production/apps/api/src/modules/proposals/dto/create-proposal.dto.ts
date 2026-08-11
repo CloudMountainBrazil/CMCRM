@@ -1,6 +1,17 @@
 import { Type } from "class-transformer";
 import { ApiProperty } from "@nestjs/swagger";
-import { ArrayMinSize, IsArray, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, Min, ValidateNested } from "class-validator";
+import {
+  ArrayMinSize,
+  IsArray,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  ValidateNested,
+} from "class-validator";
 
 export class CreateProposalItemDto {
   @ApiProperty()
@@ -12,7 +23,10 @@ export class CreateProposalItemDto {
   @Min(0.01)
   quantity!: number;
 
-  @ApiProperty({ required: false, description: "Percentual de desconto (0-100) aplicado sobre este item" })
+  @ApiProperty({
+    required: false,
+    description: "Percentual de desconto (0-100) aplicado sobre este item",
+  })
   @IsOptional()
   @IsNumber()
   @Min(0)

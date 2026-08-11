@@ -42,15 +42,26 @@ export class CopilotService {
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
   ) {}
 
-  private async resolveActor(tenantContext: TenantContext, email: string): Promise<{ userId: string }> {
+  private async resolveActor(
+    tenantContext: TenantContext,
+    email: string,
+  ): Promise<{ userId: string }> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+      const user = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("email", "=", email)
+        .executeTakeFirst();
       if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
       return { userId: user.id };
     });
   }
 
-  async createConversation(tenantContext: TenantContext, viewerEmail: string, dto: CreateCopilotConversationDto) {
+  async createConversation(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateCopilotConversationDto,
+  ) {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
     return withTenant(this.db, tenantContext, async (trx) => {
       const inserted = await trx
@@ -62,20 +73,39 @@ export class CopilotService {
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
-      return trx.selectFrom("copilot_conversations").select(CONVERSATION_COLUMNS).where("id", "=", inserted.id).executeTakeFirstOrThrow();
+      return trx
+        .selectFrom("copilot_conversations")
+        .select(CONVERSATION_COLUMNS)
+        .where("id", "=", inserted.id)
+        .executeTakeFirstOrThrow();
     });
   }
 
   async listConversations(tenantContext: TenantContext, viewerEmail: string) {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
     return withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("copilot_conversations").select(CONVERSATION_COLUMNS).where("user_id", "=", actor.userId).orderBy("updated_at", "desc").limit(100).execute(),
+      trx
+        .selectFrom("copilot_conversations")
+        .select(CONVERSATION_COLUMNS)
+        .where("user_id", "=", actor.userId)
+        .orderBy("updated_at", "desc")
+        .limit(100)
+        .execute(),
     );
   }
 
-  private async findOwnedConversation(tenantContext: TenantContext, actorUserId: string, id: string) {
+  private async findOwnedConversation(
+    tenantContext: TenantContext,
+    actorUserId: string,
+    id: string,
+  ) {
     const conversation = await withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("copilot_conversations").select(CONVERSATION_COLUMNS).where("id", "=", id).where("user_id", "=", actorUserId).executeTakeFirst(),
+      trx
+        .selectFrom("copilot_conversations")
+        .select(CONVERSATION_COLUMNS)
+        .where("id", "=", id)
+        .where("user_id", "=", actorUserId)
+        .executeTakeFirst(),
     );
     if (!conversation) throw new NotFoundException("conversa não encontrada");
     return conversation;
@@ -85,7 +115,12 @@ export class CopilotService {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
     const conversation = await this.findOwnedConversation(tenantContext, actor.userId, id);
     const messages = await withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("copilot_messages").select(MESSAGE_COLUMNS).where("conversation_id", "=", id).orderBy("created_at", "asc").execute(),
+      trx
+        .selectFrom("copilot_messages")
+        .select(MESSAGE_COLUMNS)
+        .where("conversation_id", "=", id)
+        .orderBy("created_at", "asc")
+        .execute(),
     );
     return { ...conversation, messages };
   }
@@ -97,14 +132,27 @@ export class CopilotService {
    * `copiloto` pelo pipeline real de orçamento/Temporal. Sempre `mode: 'real'` — o copiloto
    * nunca roda em dry_run (não existe "teste-admin" para uma conversa pessoal).
    */
-  async sendMessage(tenantContext: TenantContext, viewerEmail: string, id: string, content: string) {
+  async sendMessage(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    content: string,
+  ) {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
     const conversation = await this.findOwnedConversation(tenantContext, actor.userId, id);
 
     const priorMessages = await withTenant(this.db, tenantContext, (trx) =>
-      trx.selectFrom("copilot_messages").select(["role", "content"]).where("conversation_id", "=", id).orderBy("created_at", "asc").execute(),
+      trx
+        .selectFrom("copilot_messages")
+        .select(["role", "content"])
+        .where("conversation_id", "=", id)
+        .orderBy("created_at", "asc")
+        .execute(),
     );
-    const history = priorMessages.map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+    const history = priorMessages.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    }));
 
     await withTenant(this.db, tenantContext, async (trx) => {
       await trx
@@ -146,7 +194,8 @@ export class CopilotService {
     const run = await this.aiRuns.findById(tenantContext, runId);
     if (run.agentKey !== AGENT_KEY) throw new NotFoundException("execução não encontrada");
 
-    const conversationId = (run.inputSnapshot as { conversationId?: unknown } | null)?.conversationId;
+    const conversationId = (run.inputSnapshot as { conversationId?: unknown } | null)
+      ?.conversationId;
     if (typeof conversationId !== "string") throw new NotFoundException("execução não encontrada");
     await this.findOwnedConversation(tenantContext, actor.userId, conversationId);
 

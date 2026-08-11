@@ -14,7 +14,9 @@ function SetupShell() {
         </h1>
         <SetupStepper current={stepIndex} />
         <Outlet />
-        <p className="text-center font-sans text-[11px] text-text-muted">O progresso é salvo automaticamente.</p>
+        <p className="text-center font-sans text-[11px] text-text-muted">
+          O progresso é salvo automaticamente.
+        </p>
       </div>
     </div>
   );

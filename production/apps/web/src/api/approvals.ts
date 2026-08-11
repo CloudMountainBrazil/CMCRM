@@ -87,6 +87,10 @@ export function submitProposalForApproval(proposalId: string): Promise<SubmitPro
 }
 
 /** Decisão real por item (aprovação parcial real) — restrita a Gestor Comercial/Administrador no backend. */
-export function decideApprovalItem(approvalId: string, itemId: string, decision: ApprovalItemDecision): Promise<ApprovalDto> {
+export function decideApprovalItem(
+  approvalId: string,
+  itemId: string,
+  decision: ApprovalItemDecision,
+): Promise<ApprovalDto> {
   return apiPatch(`/approvals/${approvalId}/items/${itemId}`, { decision });
 }

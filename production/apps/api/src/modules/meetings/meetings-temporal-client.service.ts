@@ -1,5 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
-import { Connection, WorkflowClient, WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
+import {
+  Connection,
+  WorkflowClient,
+  WorkflowExecutionAlreadyStartedError,
+} from "@temporalio/client";
 
 /** Shape duplicado deliberadamente — manter em sincronia com `MeetingProcessingWorkflowInput` de infra/temporal/src/workflows.ts. */
 export interface MeetingProcessingWorkflowInput {
@@ -26,9 +30,14 @@ export class MeetingsTemporalClientService implements OnModuleDestroy {
 
   private async getClient(): Promise<WorkflowClient> {
     if (!this.clientPromise) {
-      this.clientPromise = Connection.connect({ address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233" }).then((connection) => {
+      this.clientPromise = Connection.connect({
+        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+      }).then((connection) => {
         this.connection = connection;
-        return new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" });
+        return new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        });
       });
     }
     return this.clientPromise;
@@ -44,7 +53,9 @@ export class MeetingsTemporalClientService implements OnModuleDestroy {
       });
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) {
-        this.logger.log(`workflow de processamento já iniciado para meeting_id=${input.meetingId} — ignorado`);
+        this.logger.log(
+          `workflow de processamento já iniciado para meeting_id=${input.meetingId} — ignorado`,
+        );
         return;
       }
       throw err;

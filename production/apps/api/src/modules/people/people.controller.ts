@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -18,8 +28,15 @@ export class PeopleController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista pessoas reais da organização; ?q= aciona busca full-text real; ?companyId= filtra vínculos com uma empresa" })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("q") q?: string, @Query("companyId") companyId?: string) {
+  @ApiOperation({
+    summary:
+      "Lista pessoas reais da organização; ?q= aciona busca full-text real; ?companyId= filtra vínculos com uma empresa",
+  })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("q") q?: string,
+    @Query("companyId") companyId?: string,
+  ) {
     return this.people.list(tenantContext, q, companyId);
   }
 
@@ -34,7 +51,10 @@ export class PeopleController {
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria pessoa real, opcionalmente já vinculada a uma empresa (companyId). Restrito a perfis com permissão de escrita." })
+  @ApiOperation({
+    summary:
+      "Cria pessoa real, opcionalmente já vinculada a uma empresa (companyId). Restrito a perfis com permissão de escrita.",
+  })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreatePersonDto) {
     return this.people.create(tenantContext, dto);
   }
@@ -43,15 +63,26 @@ export class PeopleController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Edita pessoa real. Restrito a perfis com permissão de escrita." })
-  update(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdatePersonDto) {
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdatePersonDto,
+  ) {
     return this.people.update(tenantContext, id, dto);
   }
 
   @Post(":id/companies")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Vincula (ou atualiza o vínculo com) uma empresa real. Restrito a perfis com permissão de escrita." })
-  linkCompany(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: LinkCompanyDto) {
+  @ApiOperation({
+    summary:
+      "Vincula (ou atualiza o vínculo com) uma empresa real. Restrito a perfis com permissão de escrita.",
+  })
+  linkCompany(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: LinkCompanyDto,
+  ) {
     return this.people.linkCompany(tenantContext, id, dto);
   }
 }

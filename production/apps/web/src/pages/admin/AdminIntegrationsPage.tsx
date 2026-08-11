@@ -4,7 +4,13 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { clearCalendarCallbackFlags, connectOrgCalendar, disconnectOrgCalendar, getOrgCalendarConnection, readCalendarCallbackFlags } from "../../api/calendar-connections.js";
+import {
+  clearCalendarCallbackFlags,
+  connectOrgCalendar,
+  disconnectOrgCalendar,
+  getOrgCalendarConnection,
+  readCalendarCallbackFlags,
+} from "../../api/calendar-connections.js";
 import {
   connectGoogleIntegration,
   connectMicrosoftIntegration,
@@ -20,15 +26,34 @@ import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnection
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
 import { AdminLayout } from "./AdminLayout.js";
 
-const PROVIDER_LABEL: Record<IntegrationProvider, string> = { google: "Google Workspace", microsoft: "Microsoft 365" };
-const PROVIDER_ACCOUNT_LABEL: Record<IntegrationProvider, string> = { google: "Gmail + Calendar", microsoft: "Outlook + Calendar" };
-const RESOURCE_LABEL: Record<string, string> = { gmail: "Gmail", google_calendar: "Google Calendar", graph_mail: "Outlook", graph_calendar: "Outlook Calendar" };
+const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
+  google: "Google Workspace",
+  microsoft: "Microsoft 365",
+};
+const PROVIDER_ACCOUNT_LABEL: Record<IntegrationProvider, string> = {
+  google: "Gmail + Calendar",
+  microsoft: "Outlook + Calendar",
+};
+const RESOURCE_LABEL: Record<string, string> = {
+  gmail: "Gmail",
+  google_calendar: "Google Calendar",
+  graph_mail: "Outlook",
+  graph_calendar: "Outlook Calendar",
+};
 
-function readCallbackFlags(): { provider: IntegrationProvider; status: "conectado" | "erro"; message: string | null } | null {
+function readCallbackFlags(): {
+  provider: IntegrationProvider;
+  status: "conectado" | "erro";
+  message: string | null;
+} | null {
   const params = new URLSearchParams(window.location.search);
   const provider = params.get("provider");
   const status = params.get("status");
-  if ((provider !== "google" && provider !== "microsoft") || (status !== "conectado" && status !== "erro")) return null;
+  if (
+    (provider !== "google" && provider !== "microsoft") ||
+    (status !== "conectado" && status !== "erro")
+  )
+    return null;
   return { provider, status, message: params.get("message") };
 }
 
@@ -62,7 +87,10 @@ function useIntegrationsData(): IntegrationsData & { refetch: () => void } {
   return { ...data, refetch: () => setGeneration((g) => g + 1) };
 }
 
-function statusBadge(status: IntegrationConnectionDto["status"]): { label: string; variant: "success" | "inactive" | "danger" | "warning" } {
+function statusBadge(status: IntegrationConnectionDto["status"]): {
+  label: string;
+  variant: "success" | "inactive" | "danger" | "warning";
+} {
   switch (status) {
     case "conectado":
       return { label: "Conectado", variant: "success" };
@@ -91,7 +119,10 @@ function formatDateTime(iso: string | null): string {
 export function AdminIntegrationsPage() {
   const data = useIntegrationsData();
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
-  const [calendarBanner, setCalendarBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
+  const [calendarBanner, setCalendarBanner] = useState<{
+    tone: "success" | "danger";
+    text: string;
+  } | null>(null);
   const [connectingProvider, setConnectingProvider] = useState<IntegrationProvider | null>(null);
   const [connectError, setConnectError] = useState<Record<string, string>>({});
   const [microsoftDialogOpen, setMicrosoftDialogOpen] = useState(false);
@@ -101,7 +132,10 @@ export function AdminIntegrationsPage() {
     if (calendarFlags) {
       setCalendarBanner({
         tone: calendarFlags.status === "conectado" ? "success" : "danger",
-        text: calendarFlags.status === "conectado" ? "Google Calendar conectado." : (calendarFlags.message ?? "Falha ao conectar o Google Calendar."),
+        text:
+          calendarFlags.status === "conectado"
+            ? "Google Calendar conectado."
+            : (calendarFlags.message ?? "Falha ao conectar o Google Calendar."),
       });
       clearCalendarCallbackFlags();
     }
@@ -138,7 +172,13 @@ export function AdminIntegrationsPage() {
       const { authUrl } = await connectGoogleIntegration();
       window.location.href = authUrl;
     } catch (err) {
-      setConnectError((current) => ({ ...current, google: err instanceof ApiError ? err.message : "Não foi possível iniciar a conexão com o Google Workspace." }));
+      setConnectError((current) => ({
+        ...current,
+        google:
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível iniciar a conexão com o Google Workspace.",
+      }));
       setConnectingProvider(null);
     }
   }
@@ -150,16 +190,28 @@ export function AdminIntegrationsPage() {
       setBanner({ tone: "success", text: `${PROVIDER_LABEL[provider]} desconectado.` });
       data.refetch();
     } catch (err) {
-      setBanner({ tone: "danger", text: err instanceof ApiError ? err.message : `Não foi possível desconectar ${PROVIDER_LABEL[provider]}.` });
+      setBanner({
+        tone: "danger",
+        text:
+          err instanceof ApiError
+            ? err.message
+            : `Não foi possível desconectar ${PROVIDER_LABEL[provider]}.`,
+      });
     } finally {
       setConnectingProvider(null);
     }
   }
 
   return (
-    <AdminLayout active="integracoes" title="Integrações" description="Conecte e-mail e agenda reais da sua organização.">
+    <AdminLayout
+      active="integracoes"
+      title="Integrações"
+      description="Conecte e-mail e agenda reais da sua organização."
+    >
       {banner ? (
-        <div className={`rounded-ds border border-border px-4 py-3 font-sans text-xs ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}>
+        <div
+          className={`rounded-ds border border-border px-4 py-3 font-sans text-xs ${banner.tone === "success" ? "bg-success-bg text-success" : "bg-danger-bg text-danger"}`}
+        >
           {banner.text}
         </div>
       ) : null}
@@ -169,43 +221,74 @@ export function AdminIntegrationsPage() {
           const error = connectError[connection.provider] || connection.errorMessage;
           const isBusy = connectingProvider === connection.provider;
           return (
-            <div key={connection.provider} data-testid={`integration-${connection.provider}`} className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+            <div
+              key={connection.provider}
+              data-testid={`integration-${connection.provider}`}
+              className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4"
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-sans text-[13px] font-semibold text-text">{PROVIDER_LABEL[connection.provider]}</span>
-                  <span className="font-sans text-xs text-text-muted">{PROVIDER_ACCOUNT_LABEL[connection.provider]}</span>
+                  <span className="font-sans text-[13px] font-semibold text-text">
+                    {PROVIDER_LABEL[connection.provider]}
+                  </span>
+                  <span className="font-sans text-xs text-text-muted">
+                    {PROVIDER_ACCOUNT_LABEL[connection.provider]}
+                  </span>
                 </div>
                 <Badge variant={badge.variant}>{badge.label}</Badge>
               </div>
 
-              {connection.accountEmail ? <p className="font-sans text-xs text-text-muted">Conta: {connection.accountEmail}</p> : null}
+              {connection.accountEmail ? (
+                <p className="font-sans text-xs text-text-muted">
+                  Conta: {connection.accountEmail}
+                </p>
+              ) : null}
 
               {connection.watches.length > 0 ? (
                 <div className="flex flex-col gap-1 border-t border-border pt-2">
                   {connection.watches.map((watch) => (
-                    <div key={watch.resource} className="flex items-center justify-between gap-2 font-sans text-[11px] text-text-muted">
+                    <div
+                      key={watch.resource}
+                      className="flex items-center justify-between gap-2 font-sans text-[11px] text-text-muted"
+                    >
                       <span>{RESOURCE_LABEL[watch.resource] ?? watch.resource}</span>
                       <span className={watch.lastRenewalError ? "text-danger" : undefined}>
-                        {watch.lastRenewalError ? watch.lastRenewalError : `renovado até ${formatDateTime(watch.watchExpiresAt)}`}
+                        {watch.lastRenewalError
+                          ? watch.lastRenewalError
+                          : `renovado até ${formatDateTime(watch.watchExpiresAt)}`}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : null}
 
-              {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
+              {error ? (
+                <p className="break-words font-sans text-[11px] text-danger">{error}</p>
+              ) : null}
 
               <div className="flex justify-end gap-2 pt-1">
                 {connection.status === "conectado" ? (
-                  <Button variant="secondary" disabled={isBusy} onClick={() => disconnect(connection.provider)}>
+                  <Button
+                    variant="secondary"
+                    disabled={isBusy}
+                    onClick={() => disconnect(connection.provider)}
+                  >
                     {isBusy ? "Desconectando…" : "Desconectar"}
                   </Button>
                 ) : connection.provider === "google" ? (
                   <Button variant="primary" disabled={isBusy} onClick={connectGoogle}>
-                    {isBusy ? "Conectando…" : connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+                    {isBusy
+                      ? "Conectando…"
+                      : connection.status === "erro"
+                        ? "Tentar novamente"
+                        : "Conectar"}
                   </Button>
                 ) : (
-                  <Button variant="primary" disabled={isBusy} onClick={() => setMicrosoftDialogOpen(true)}>
+                  <Button
+                    variant="primary"
+                    disabled={isBusy}
+                    onClick={() => setMicrosoftDialogOpen(true)}
+                  >
                     {connection.status === "erro" ? "Tentar novamente" : "Conectar"}
                   </Button>
                 )}
@@ -265,7 +348,10 @@ function ConnectMicrosoftDialog({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<MicrosoftFormValues>({ resolver: zodResolver(microsoftSchema), defaultValues: { tenantId: "" } });
+  } = useForm<MicrosoftFormValues>({
+    resolver: zodResolver(microsoftSchema),
+    defaultValues: { tenantId: "" },
+  });
 
   function handleOpenChange(next: boolean) {
     onOpenChange(next);
@@ -276,9 +362,15 @@ function ConnectMicrosoftDialog({
     setSubmitting(true);
     try {
       const { authUrl } = await connectMicrosoftIntegration(values.tenantId);
+      // Navegação intencional (início do fluxo OAuth) — não é mutação de estado de módulo.
+      // eslint-disable-next-line react-hooks/immutability
       window.location.href = authUrl;
     } catch (err) {
-      onError(err instanceof ApiError ? err.message : "Não foi possível iniciar a conexão com a Microsoft 365.");
+      onError(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível iniciar a conexão com a Microsoft 365.",
+      );
       setSubmitting(false);
       handleOpenChange(false);
     }
@@ -297,8 +389,18 @@ function ConnectMicrosoftDialog({
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Tenant ID" htmlFor="ms-tenant-id" error={Boolean(errors.tenantId)} help={errors.tenantId?.message}>
-          <Input id="ms-tenant-id" placeholder="Ex.: 3f2504e0-4f89-11d3-9a0c-0305e82c3301" error={Boolean(errors.tenantId)} {...register("tenantId")} />
+        <Field
+          label="Tenant ID"
+          htmlFor="ms-tenant-id"
+          error={Boolean(errors.tenantId)}
+          help={errors.tenantId?.message}
+        >
+          <Input
+            id="ms-tenant-id"
+            placeholder="Ex.: 3f2504e0-4f89-11d3-9a0c-0305e82c3301"
+            error={Boolean(errors.tenantId)}
+            {...register("tenantId")}
+          />
         </Field>
         <Button type="submit" disabled={submitting}>
           {submitting ? "Conectando…" : "Continuar"}

@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 import { SkeletonStack, type BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { downloadCommunicationAttachment, type CommunicationMessageAttachmentDto, type CommunicationStatus } from "../../api/communications.js";
+import {
+  downloadCommunicationAttachment,
+  type CommunicationMessageAttachmentDto,
+  type CommunicationStatus,
+} from "../../api/communications.js";
 
 /**
  * Fase 12 ampliada (11/08/2026): extraído de `CommunicationsQueueView.tsx` (bolha de chat,
@@ -19,7 +23,10 @@ export function formatBytes(sizeBytesStr: string): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export const ATTACHMENT_SCAN_LABEL: Record<CommunicationMessageAttachmentDto["scanStatus"], string> = {
+export const ATTACHMENT_SCAN_LABEL: Record<
+  CommunicationMessageAttachmentDto["scanStatus"],
+  string
+> = {
   pendente: "verificando…",
   limpo: "",
   infectado: "bloqueado (infectado)",
@@ -39,10 +46,18 @@ export const STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = {
 };
 
 export function formatTimestamp(value: string): string {
-  return new Date(value).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
-export async function handleDownloadAttachment(messageId: string, attachment: CommunicationMessageAttachmentDto): Promise<void> {
+export async function handleDownloadAttachment(
+  messageId: string,
+  attachment: CommunicationMessageAttachmentDto,
+): Promise<void> {
   try {
     const { blob, fileName } = await downloadCommunicationAttachment(messageId, attachment.id);
     const url = URL.createObjectURL(blob);
@@ -62,7 +77,15 @@ export async function handleDownloadAttachment(messageId: string, attachment: Co
  * real do anexo (buscado autenticado) ANTES de sanitizar/renderizar. Skeleton enquanto
  * resolve, nunca imagem quebrada.
  */
-export function EmailBodyHtml({ messageId, html, attachments }: { messageId: string; html: string; attachments: CommunicationMessageAttachmentDto[] }) {
+export function EmailBodyHtml({
+  messageId,
+  html,
+  attachments,
+}: {
+  messageId: string;
+  html: string;
+  attachments: CommunicationMessageAttachmentDto[];
+}) {
   const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,10 +122,21 @@ export function EmailBodyHtml({ messageId, html, attachments }: { messageId: str
   if (resolvedHtml === null) {
     return <SkeletonStack widths={["70%", "50%"]} />;
   }
-  return <div className="email-html-body max-w-full overflow-x-auto break-words" dangerouslySetInnerHTML={{ __html: resolvedHtml }} />;
+  return (
+    <div
+      className="email-html-body max-w-full overflow-x-auto break-words"
+      dangerouslySetInnerHTML={{ __html: resolvedHtml }}
+    />
+  );
 }
 
-export function MessageAttachments({ messageId, attachments }: { messageId: string; attachments: CommunicationMessageAttachmentDto[] }) {
+export function MessageAttachments({
+  messageId,
+  attachments,
+}: {
+  messageId: string;
+  attachments: CommunicationMessageAttachmentDto[];
+}) {
   if (attachments.length === 0) return null;
   return (
     <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2">
@@ -120,7 +154,9 @@ export function MessageAttachments({ messageId, attachments }: { messageId: stri
             title={downloadable ? "Baixar anexo" : ATTACHMENT_SCAN_LABEL[attachment.scanStatus]}
           >
             <span className="truncate">📎 {attachment.fileName}</span>
-            <span className="flex-shrink-0 opacity-70">{ATTACHMENT_SCAN_LABEL[attachment.scanStatus] || formatBytes(attachment.sizeBytes)}</span>
+            <span className="flex-shrink-0 opacity-70">
+              {ATTACHMENT_SCAN_LABEL[attachment.scanStatus] || formatBytes(attachment.sizeBytes)}
+            </span>
           </button>
         );
       })}

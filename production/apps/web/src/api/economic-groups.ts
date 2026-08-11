@@ -117,11 +117,16 @@ export function getEconomicGroup(id: string): Promise<EconomicGroupDetailDto> {
   return apiGet(`/economic-groups/${id}`);
 }
 
-export function createEconomicGroup(payload: CreateEconomicGroupPayload): Promise<EconomicGroupDetailDto> {
+export function createEconomicGroup(
+  payload: CreateEconomicGroupPayload,
+): Promise<EconomicGroupDetailDto> {
   return apiPost("/economic-groups", payload);
 }
 
-export function updateEconomicGroup(id: string, payload: UpdateEconomicGroupPayload): Promise<EconomicGroupDetailDto> {
+export function updateEconomicGroup(
+  id: string,
+  payload: UpdateEconomicGroupPayload,
+): Promise<EconomicGroupDetailDto> {
   return apiPatch(`/economic-groups/${id}`, payload);
 }
 
@@ -133,7 +138,11 @@ export function unlinkCompanyFromGroup(groupId: string, companyId: string): Prom
   return apiDelete(`/economic-groups/${groupId}/companies/${companyId}`);
 }
 
-export function addKeyPerson(groupId: string, personId: string, note?: string): Promise<EconomicGroupKeyPersonDto> {
+export function addKeyPerson(
+  groupId: string,
+  personId: string,
+  note?: string,
+): Promise<EconomicGroupKeyPersonDto> {
   return apiPost(`/economic-groups/${groupId}/key-people`, { personId, note });
 }
 

@@ -33,7 +33,12 @@ export function LoginPage() {
           <p className="mt-1 font-sans text-[13px] text-text-soft">Gate F — Fase 0 (produção)</p>
         </div>
 
-        <Button type="button" className="w-full justify-center" onClick={() => void handleLogin()} disabled={redirecting}>
+        <Button
+          type="button"
+          className="w-full justify-center"
+          onClick={() => void handleLogin()}
+          disabled={redirecting}
+        >
           {redirecting ? "Redirecionando para o Keycloak…" : "Entrar"}
         </Button>
       </div>

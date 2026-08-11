@@ -26,15 +26,25 @@ export class UsersController {
   @Patch("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Atualiza o PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado edita a si mesmo, sem exigir org_admin." })
-  updateMyProfile(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: UpdateMyProfileDto) {
+  @ApiOperation({
+    summary:
+      "Atualiza o PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado edita a si mesmo, sem exigir org_admin.",
+  })
+  updateMyProfile(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: UpdateMyProfileDto,
+  ) {
     return this.usersTeams.updateMyProfile(tenantContext, viewerEmail, dto);
   }
 
   @Post("invite")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Convida um usuário real (cria no Keycloak com senha temporária + linha em users). Restrito a org_admin — 403 real caso contrário." })
+  @ApiOperation({
+    summary:
+      "Convida um usuário real (cria no Keycloak com senha temporária + linha em users). Restrito a org_admin — 403 real caso contrário.",
+  })
   invite(@TenantCtx() tenantContext: TenantContext, @Body() dto: InviteUserDto) {
     return this.usersTeams.inviteUser(tenantContext, dto);
   }
@@ -42,8 +52,14 @@ export class UsersController {
   @Patch(":id/assignment")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Atribui equipe/perfil de acesso reais a um usuário existente. Restrito a org_admin." })
-  updateAssignment(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateUserAssignmentDto) {
+  @ApiOperation({
+    summary: "Atribui equipe/perfil de acesso reais a um usuário existente. Restrito a org_admin.",
+  })
+  updateAssignment(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateUserAssignmentDto,
+  ) {
     return this.usersTeams.updateUserAssignment(tenantContext, id, dto);
   }
 }

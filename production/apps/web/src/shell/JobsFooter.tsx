@@ -9,6 +9,12 @@ const BATCH_JOB_LABEL: Record<string, string> = {
   calendar_poll: "Sincronização de calendário",
 };
 
+function batchJobStatusSuffix(status: string): string {
+  if (status === "concluido") return " — concluído";
+  if (status === "falhou") return " — falhou";
+  return "";
+}
+
 const AI_AGENT_LABEL: Record<string, string> = {
   copiloto: "Copiloto",
   "qualidade-crm": "Qualidade do CRM",
@@ -57,23 +63,28 @@ export function JobsFooter() {
         <div key={job.id} className="flex items-center gap-2" title={job.detail ?? undefined}>
           <span className="font-sans text-[11px] text-text-muted">
             {BATCH_JOB_LABEL[job.kind] ?? job.kind}
-            {job.status === "concluido" ? " — concluído" : job.status === "falhou" ? " — falhou" : ""}
+            {batchJobStatusSuffix(job.status)}
           </span>
           <div className="h-1.5 w-24 overflow-hidden rounded-full bg-neutral-200">
             <div
               className={`h-full rounded-full transition-[width] ${job.status === "falhou" ? "bg-danger" : "bg-accent"}`}
-              style={{ width: `${Math.min(100, Math.max(job.status === "concluido" ? 100 : job.percent, 4))}%` }}
+              style={{
+                width: `${Math.min(100, Math.max(job.status === "concluido" ? 100 : job.percent, 4))}%`,
+              }}
             />
           </div>
           <span className="font-sans text-[11px] text-text-muted">
-            {job.completedSteps}/{job.totalSteps} ({job.status === "concluido" ? 100 : job.percent}%)
+            {job.completedSteps}/{job.totalSteps} ({job.status === "concluido" ? 100 : job.percent}
+            %)
           </span>
         </div>
       ))}
       {jobs.aiJobs.map((job) => (
         <div key={job.id} className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          <span className="font-sans text-[11px] text-text-muted">IA ({AI_AGENT_LABEL[job.agentKey] ?? job.agentKey}) rodando…</span>
+          <span className="font-sans text-[11px] text-text-muted">
+            IA ({AI_AGENT_LABEL[job.agentKey] ?? job.agentKey}) rodando…
+          </span>
         </div>
       ))}
     </div>

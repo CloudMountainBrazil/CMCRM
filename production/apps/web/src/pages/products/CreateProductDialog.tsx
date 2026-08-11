@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Dialog, Field, Input } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { createProduct, type ProductDto } from "../../api/products.js";
+import { createProduct } from "../../api/products.js";
 
 const createProductSchema = z.object({
   code: z.string().min(1, "Informe o código."),
@@ -37,7 +37,14 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
     formState: { errors },
   } = useForm<CreateProductFormValues>({
     resolver: zodResolver(createProductSchema),
-    defaultValues: { code: "", name: "", description: "", category: "", unit: "unidade", referencePrice: "" },
+    defaultValues: {
+      code: "",
+      name: "",
+      description: "",
+      category: "",
+      unit: "unidade",
+      referencePrice: "",
+    },
   });
 
   function handleOpenChange(next: boolean) {
@@ -58,7 +65,7 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         setSubmitting(false);
         return;
       }
-      const created: ProductDto = await createProduct({
+      await createProduct({
         code: values.code,
         name: values.name,
         description: values.description || undefined,
@@ -66,7 +73,6 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         unit: values.unit || undefined,
         referencePrice,
       });
-      void created;
       onCreated();
       handleOpenChange(false);
     } catch (err) {
@@ -89,10 +95,20 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Código" htmlFor="product-code" error={Boolean(errors.code)} help={errors.code?.message}>
+        <Field
+          label="Código"
+          htmlFor="product-code"
+          error={Boolean(errors.code)}
+          help={errors.code?.message}
+        >
           <Input id="product-code" error={Boolean(errors.code)} {...register("code")} />
         </Field>
-        <Field label="Nome" htmlFor="product-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="product-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="product-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Descrição (opcional)" htmlFor="product-description">
@@ -104,8 +120,19 @@ export function CreateProductDialog({ onCreated }: CreateProductDialogProps) {
         <Field label="Unidade" htmlFor="product-unit">
           <Input id="product-unit" placeholder="unidade" {...register("unit")} />
         </Field>
-        <Field label="Preço de referência" htmlFor="product-price" error={Boolean(errors.referencePrice)} help={errors.referencePrice?.message}>
-          <Input id="product-price" inputMode="decimal" placeholder="0,00" error={Boolean(errors.referencePrice)} {...register("referencePrice")} />
+        <Field
+          label="Preço de referência"
+          htmlFor="product-price"
+          error={Boolean(errors.referencePrice)}
+          help={errors.referencePrice?.message}
+        >
+          <Input
+            id="product-price"
+            inputMode="decimal"
+            placeholder="0,00"
+            error={Boolean(errors.referencePrice)}
+            {...register("referencePrice")}
+          />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <Button type="submit" disabled={submitting}>

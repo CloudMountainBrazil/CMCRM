@@ -1,9 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, Button, DataTable, EmptyState, FilterBar, Select, SkeletonStack } from "design-system";
+import {
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import { ApiError } from "../../api/client.js";
-import { listCompanies, updateCompany, type CompanyDetailDto, type CompanyListItemDto } from "../../api/companies.js";
+import {
+  listCompanies,
+  updateCompany,
+  type CompanyDetailDto,
+  type CompanyListItemDto,
+} from "../../api/companies.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
@@ -34,7 +47,9 @@ export function CompaniesPage() {
   const [orgUsers, setOrgUsers] = useState<UserDto[]>([]);
 
   useEffect(() => {
-    listUsers().then(setOrgUsers).catch(() => setOrgUsers([]));
+    listUsers()
+      .then(setOrgUsers)
+      .catch(() => setOrgUsers([]));
   }, []);
 
   useEffect(() => {
@@ -73,12 +88,18 @@ export function CompaniesPage() {
     setAssigning(true);
     setBulkError(null);
     try {
-      await Promise.all(selectedCompanies.map((company) => updateCompany(company.id, { ownerUserId: bulkOwnerId })));
+      await Promise.all(
+        selectedCompanies.map((company) => updateCompany(company.id, { ownerUserId: bulkOwnerId })),
+      );
       setSelectedCompanies([]);
       setBulkOwnerId("");
       refetch();
     } catch (err) {
-      setBulkError(err instanceof ApiError ? err.message : "Não foi possível atribuir o responsável às empresas selecionadas.");
+      setBulkError(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível atribuir o responsável às empresas selecionadas.",
+      );
     } finally {
       setAssigning(false);
     }
@@ -96,11 +117,15 @@ export function CompaniesPage() {
    * continua real via `?q=` no backend); as opções derivam do dado real já carregado, não
    * de um catálogo fixo.
    */
-  const segmentOptions = useMemo(() => Array.from(new Set(companies.map((company) => segmentLabel(company)))).sort(), [companies]);
+  const segmentOptions = useMemo(
+    () => Array.from(new Set(companies.map((company) => segmentLabel(company)))).sort(),
+    [companies],
+  );
   const ownerOptions = useMemo(() => {
     const seen = new Map<string, string>();
     for (const company of companies) {
-      if (company.ownerUserId && company.ownerName) seen.set(company.ownerUserId, company.ownerName);
+      if (company.ownerUserId && company.ownerName)
+        seen.set(company.ownerUserId, company.ownerName);
     }
     return Array.from(seen, ([id, name]) => ({ id, name }));
   }, [companies]);
@@ -156,7 +181,11 @@ export function CompaniesPage() {
       id: "ultima",
       header: "Última interação",
       accessorFn: (row) => row.lastInteractionAt ?? "",
-      cell: ({ row }) => <span className="text-text-muted">{formatLastInteraction(row.original.lastInteractionAt)}</span>,
+      cell: ({ row }) => (
+        <span className="text-text-muted">
+          {formatLastInteraction(row.original.lastInteractionAt)}
+        </span>
+      ),
     },
     { id: "proxima", header: "Próxima ação", accessorFn: (row) => row.nextAction ?? "—" },
   ];
@@ -167,7 +196,9 @@ export function CompaniesPage() {
         <div>
           <h1 className="text-xl font-semibold text-text">Empresas</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${companies.length} ${companies.length === 1 ? "registro" : "registros"}`}
+            {loading
+              ? "Carregando…"
+              : `${companies.length} ${companies.length === 1 ? "registro" : "registros"}`}
           </p>
         </div>
         <div className="flex gap-2">
@@ -176,19 +207,30 @@ export function CompaniesPage() {
         </div>
       </div>
 
-      <FilterBar searchValue={searchQuery} onSearchChange={setSearchQuery} searchPlaceholder="Buscar empresa…" searchLabel="Buscar empresas">
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Buscar empresa…"
+        searchLabel="Buscar empresas"
+      >
         <Select
           aria-label="Filtrar por segmento"
           value={segmentFilter}
           onValueChange={setSegmentFilter}
-          options={[{ value: ALL_FILTER, label: "Segmento: todos" }, ...segmentOptions.map((segment) => ({ value: segment, label: segment }))]}
+          options={[
+            { value: ALL_FILTER, label: "Segmento: todos" },
+            ...segmentOptions.map((segment) => ({ value: segment, label: segment })),
+          ]}
           className="w-44"
         />
         <Select
           aria-label="Filtrar por responsável"
           value={ownerFilter}
           onValueChange={setOwnerFilter}
-          options={[{ value: ALL_FILTER, label: "Responsável: todos" }, ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name }))]}
+          options={[
+            { value: ALL_FILTER, label: "Responsável: todos" },
+            ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name })),
+          ]}
           className="w-44"
         />
         {filtersActive ? (
@@ -201,13 +243,17 @@ export function CompaniesPage() {
       {selectedCompanies.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-ds border border-border bg-surface px-4 py-2.5">
           <span className="font-sans text-xs text-text">
-            {selectedCompanies.length} {selectedCompanies.length === 1 ? "empresa selecionada" : "empresas selecionadas"}
+            {selectedCompanies.length}{" "}
+            {selectedCompanies.length === 1 ? "empresa selecionada" : "empresas selecionadas"}
           </span>
           <Select
             aria-label="Atribuir responsável às empresas selecionadas"
             value={bulkOwnerId}
             onValueChange={setBulkOwnerId}
-            options={[{ value: "", label: "Escolher responsável…" }, ...orgUsers.map((user) => ({ value: user.id, label: user.name }))]}
+            options={[
+              { value: "", label: "Escolher responsável…" },
+              ...orgUsers.map((user) => ({ value: user.id, label: user.name })),
+            ]}
             className="w-48"
           />
           <Button
@@ -233,7 +279,10 @@ export function CompaniesPage() {
           description="Crie a primeira empresa ou importe sua carteira atual por CSV."
         />
       ) : companies.length === 0 ? (
-        <EmptyState title="Nenhum resultado para a busca" description="Ajuste o termo buscado ou limpe a busca." />
+        <EmptyState
+          title="Nenhum resultado para a busca"
+          description="Ajuste o termo buscado ou limpe a busca."
+        />
       ) : filteredCompanies.length === 0 ? (
         <EmptyState
           title="Nenhum resultado para os filtros aplicados"

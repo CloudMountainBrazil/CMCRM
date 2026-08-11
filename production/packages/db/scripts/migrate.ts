@@ -15,7 +15,8 @@ async function main() {
   }
 
   const connectionString = process.env.MIGRATOR_DATABASE_URL;
-  if (!connectionString) throw new Error("MIGRATOR_DATABASE_URL ausente (copiar .env.example para .env)");
+  if (!connectionString)
+    throw new Error("MIGRATOR_DATABASE_URL ausente (copiar .env.example para .env)");
 
   const pool = createPool(connectionString, 1);
   const db = createDb(pool);
@@ -36,7 +37,8 @@ async function main() {
         : await migrateAllDown(migrator);
 
   for (const result of results ?? []) {
-    const label = result.status === "Success" ? "ok" : result.status === "Error" ? "ERRO" : result.status;
+    const label =
+      result.status === "Success" ? "ok" : result.status === "Error" ? "ERRO" : result.status;
     console.log(`[${label}] ${result.migrationName}`);
   }
 

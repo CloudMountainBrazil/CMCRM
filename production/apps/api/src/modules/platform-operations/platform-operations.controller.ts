@@ -13,12 +13,18 @@ import { PlatformOperationsService } from "./platform-operations.service.js";
 @ApiTags("platform-operations")
 @Controller("platform-operations")
 export class PlatformOperationsController {
-  constructor(@Inject(PlatformOperationsService) private readonly platformOperations: PlatformOperationsService) {}
+  constructor(
+    @Inject(PlatformOperationsService)
+    private readonly platformOperations: PlatformOperationsService,
+  ) {}
 
   @Get("status")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Snapshot real do heartbeat mais recente contra o CMSaaS (branding, plano, contrato, status da licença) — null se nenhum heartbeat rodou ainda" })
+  @ApiOperation({
+    summary:
+      "Snapshot real do heartbeat mais recente contra o CMSaaS (branding, plano, contrato, status da licença) — null se nenhum heartbeat rodou ainda",
+  })
   getStatus() {
     return this.platformOperations.getStatus();
   }

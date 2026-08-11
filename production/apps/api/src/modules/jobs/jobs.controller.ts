@@ -15,9 +15,15 @@ export class JobsController {
   @Get("active")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Fase 21 (doc 12 §3) — jobs reais em execução (rodapé): lote com % real + chamadas de IA próprias em execução" })
+  @ApiOperation({
+    summary:
+      "Fase 21 (doc 12 §3) — jobs reais em execução (rodapé): lote com % real + chamadas de IA próprias em execução",
+  })
   async active(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
-    const [batchJobs, aiJobs] = await Promise.all([this.jobs.listActiveBatchJobs(), this.jobs.listMyActiveAiJobs(tenantContext, viewerEmail)]);
+    const [batchJobs, aiJobs] = await Promise.all([
+      this.jobs.listActiveBatchJobs(),
+      this.jobs.listMyActiveAiJobs(tenantContext, viewerEmail),
+    ]);
     return { batchJobs, aiJobs };
   }
 }

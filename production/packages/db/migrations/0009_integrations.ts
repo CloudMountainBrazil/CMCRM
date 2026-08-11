@@ -47,7 +47,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("integration_connections")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // 'google' | 'microsoft'.
     .addColumn("provider", "text", (c) => c.notNull())
     // 'desconectado' | 'conectando' | 'conectado' | 'erro'.
@@ -87,14 +89,26 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .where("oauth_state", "is not", null)
     .execute();
 
-  await sql`create trigger integration_connections_set_updated_at before update on integration_connections for each row execute function set_updated_at()`.execute(db);
+  await sql`create trigger integration_connections_set_updated_at before update on integration_connections for each row execute function set_updated_at()`.execute(
+    db,
+  );
   await sql`alter table integration_connections enable row level security`.execute(db);
   await sql`alter table integration_connections force row level security`.execute(db);
-  await sql`create policy integration_connections_select on integration_connections for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_connections_insert on integration_connections for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_connections_update on integration_connections for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_connections_delete on integration_connections for delete using (organization_id = current_org_id())`.execute(db);
-  await sql`grant select, insert, update, delete on integration_connections to cmcrm_app`.execute(db);
+  await sql`create policy integration_connections_select on integration_connections for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_connections_insert on integration_connections for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_connections_update on integration_connections for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_connections_delete on integration_connections for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`grant select, insert, update, delete on integration_connections to cmcrm_app`.execute(
+    db,
+  );
 
   // Webhook (Pub/Sub do Google) precisa resolver a organização por `account_email` ANTES de
   // existir tenant de sessão — mesmo mecanismo real já usado pelo webhook do WhatsApp
@@ -108,8 +122,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("integration_watches")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("connection_id", "uuid", (c) => c.notNull().references("integration_connections.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("connection_id", "uuid", (c) =>
+      c.notNull().references("integration_connections.id").onDelete("cascade"),
+    )
     // 'gmail' | 'google_calendar' | 'graph_mail' | 'graph_calendar'.
     .addColumn("resource", "text", (c) => c.notNull())
     // Gmail (`users.watch`) não devolve isto (só `historyId`/`expiration`) — fica null para
@@ -141,13 +159,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .where("external_resource_id", "is not", null)
     .execute();
 
-  await sql`create trigger integration_watches_set_updated_at before update on integration_watches for each row execute function set_updated_at()`.execute(db);
+  await sql`create trigger integration_watches_set_updated_at before update on integration_watches for each row execute function set_updated_at()`.execute(
+    db,
+  );
   await sql`alter table integration_watches enable row level security`.execute(db);
   await sql`alter table integration_watches force row level security`.execute(db);
-  await sql`create policy integration_watches_select on integration_watches for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_watches_insert on integration_watches for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_watches_update on integration_watches for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy integration_watches_delete on integration_watches for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy integration_watches_select on integration_watches for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_watches_insert on integration_watches for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_watches_update on integration_watches for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy integration_watches_delete on integration_watches for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on integration_watches to cmcrm_app`.execute(db);
 
   // Webhook (notification do Graph) precisa resolver a organização por `subscriptionId`
@@ -158,7 +186,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
 
   // --- communications: suporte real a canal 'email' (doc 10 §4, "Fase 7 depende de 5") ------
-  await db.schema.alterTable("communications").alterColumn("contact_phone", (c) => c.dropNotNull()).execute();
+  await db.schema
+    .alterTable("communications")
+    .alterColumn("contact_phone", (c) => c.dropNotNull())
+    .execute();
   await db.schema
     .alterTable("communications")
     .addColumn("contact_email", "text")
@@ -170,7 +201,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .columns(["organization_id", "external_thread_id"])
     .execute();
 
-  await db.schema.alterTable("communication_messages").addColumn("external_message_id", "text").execute();
+  await db.schema
+    .alterTable("communication_messages")
+    .addColumn("external_message_id", "text")
+    .execute();
   await db.schema
     .createIndex("communication_messages_external_message_id_idx")
     .on("communication_messages")
@@ -184,11 +218,22 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   await db.schema.dropIndex("communication_messages_external_message_id_idx").execute();
   await db.schema.alterTable("communication_messages").dropColumn("external_message_id").execute();
   await db.schema.dropIndex("communications_org_external_thread_idx").execute();
-  await db.schema.alterTable("communications").dropColumn("contact_email").dropColumn("external_thread_id").execute();
-  await db.schema.alterTable("communications").alterColumn("contact_phone", (c) => c.setNotNull()).execute();
+  await db.schema
+    .alterTable("communications")
+    .dropColumn("contact_email")
+    .dropColumn("external_thread_id")
+    .execute();
+  await db.schema
+    .alterTable("communications")
+    .alterColumn("contact_phone", (c) => c.setNotNull())
+    .execute();
 
-  await sql`drop policy if exists integration_watches_select_scheduler on integration_watches`.execute(db);
+  await sql`drop policy if exists integration_watches_select_scheduler on integration_watches`.execute(
+    db,
+  );
   await db.schema.dropTable("integration_watches").execute();
-  await sql`drop policy if exists integration_connections_select_scheduler on integration_connections`.execute(db);
+  await sql`drop policy if exists integration_connections_select_scheduler on integration_connections`.execute(
+    db,
+  );
   await db.schema.dropTable("integration_connections").execute();
 }

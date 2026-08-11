@@ -8,7 +8,13 @@ import { OrganizationsController } from "./organizations.controller.js";
 import { OrganizationsService } from "./organizations.service.js";
 
 @Module({
-  imports: [IdentityModule, UsersTeamsModule, PipelinesModule, PermissionsModule, CnpjEnrichmentModule],
+  imports: [
+    IdentityModule,
+    UsersTeamsModule,
+    PipelinesModule,
+    PermissionsModule,
+    CnpjEnrichmentModule,
+  ],
   controllers: [OrganizationsController],
   providers: [OrganizationsService],
   exports: [OrganizationsService],

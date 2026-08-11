@@ -47,7 +47,10 @@ export function createPipeline(payload: { name: string }): Promise<PipelineDto> 
   return apiPost("/pipelines", payload);
 }
 
-export function renamePipeline(pipelineId: string, payload: { name: string }): Promise<PipelineDto> {
+export function renamePipeline(
+  pipelineId: string,
+  payload: { name: string },
+): Promise<PipelineDto> {
   return apiPatch(`/pipelines/${pipelineId}`, payload);
 }
 
@@ -63,11 +66,17 @@ export interface StageWritePayload {
   suggestedProbability?: number;
 }
 
-export function createStage(pipelineId: string, payload: StageWritePayload & { name: string }): Promise<PipelineStageDto> {
+export function createStage(
+  pipelineId: string,
+  payload: StageWritePayload & { name: string },
+): Promise<PipelineStageDto> {
   return apiPost(`/pipelines/${pipelineId}/stages`, payload);
 }
 
-export function updateStage(stageId: string, payload: StageWritePayload): Promise<PipelineStageDto> {
+export function updateStage(
+  stageId: string,
+  payload: StageWritePayload,
+): Promise<PipelineStageDto> {
   return apiPatch(`/pipelines/stages/${stageId}`, payload);
 }
 

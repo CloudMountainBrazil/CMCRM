@@ -6,7 +6,10 @@
  * envio — não IMAP/SMTP literal — porque é o único caminho para watch/history/Pub/Sub (ADR
  * 0008 §8, achado técnico, não reabertura da decisão de profundidade).
  */
-export const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.modify", "https://www.googleapis.com/auth/gmail.send"] as const;
+export const GMAIL_SCOPES = [
+  "https://www.googleapis.com/auth/gmail.modify",
+  "https://www.googleapis.com/auth/gmail.send",
+] as const;
 
 export const CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.events"] as const;
 

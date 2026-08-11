@@ -20,7 +20,14 @@ import { ApprovalsService } from "./approvals.service.js";
  * EFEITO de uma decisão 'ia' (ver `approvals.service.ts`).
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, ProposalsModule, LeadsModule, OpportunitiesModule, CompaniesModule],
+  imports: [
+    IdentityModule,
+    PermissionsModule,
+    ProposalsModule,
+    LeadsModule,
+    OpportunitiesModule,
+    CompaniesModule,
+  ],
   controllers: [ApprovalsController],
   providers: [ApprovalsService, ApprovalDeciderGuard],
   exports: [ApprovalsService],

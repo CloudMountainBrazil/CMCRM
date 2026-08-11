@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -41,7 +41,11 @@ import {
 import { ApiError } from "../../api/client.js";
 import { ManualReportsPanel } from "./ManualReportsPanel.js";
 import { createSalesTarget, deleteSalesTarget } from "../../api/sales-targets.js";
-import { dateInputValueToIso, formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
+import {
+  dateInputValueToIso,
+  formatCloseDate,
+  formatCurrencyBRL,
+} from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
 
@@ -64,8 +68,16 @@ function currentMonthRange(): { start: string; end: string } {
   return { start: start.toISOString().slice(0, 10), end: end.toISOString().slice(0, 10) };
 }
 
-const RISK_VARIANT: Record<OpportunityRiskLevel, BadgeVariant> = { alto: "danger", atencao: "warning", baixo: "inactive" };
-const RISK_LABEL: Record<OpportunityRiskLevel, string> = { alto: "Alto", atencao: "Atenção", baixo: "Baixo" };
+const RISK_VARIANT: Record<OpportunityRiskLevel, BadgeVariant> = {
+  alto: "danger",
+  atencao: "warning",
+  baixo: "inactive",
+};
+const RISK_LABEL: Record<OpportunityRiskLevel, string> = {
+  alto: "Alto",
+  atencao: "Atenção",
+  baixo: "Baixo",
+};
 
 /**
  * Fase 10 (doc 12 §3) — decisão do proprietário do produto ("todos", ao ser apresentadas as
@@ -81,13 +93,25 @@ const DISTRIBUTION_DIMENSIONS = [
 ] as const;
 type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
 
-function IssueGroup({ title, count, children }: { title: string; count: number; children: React.ReactNode }) {
+function IssueGroup({
+  title,
+  count,
+  children,
+}: {
+  title: string;
+  count: number;
+  children: React.ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
       <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
         {title} ({count})
       </h4>
-      {count === 0 ? <p className="font-sans text-xs text-success">Nenhum problema encontrado.</p> : children}
+      {count === 0 ? (
+        <p className="font-sans text-xs text-success">Nenhum problema encontrado.</p>
+      ) : (
+        children
+      )}
     </div>
   );
 }
@@ -113,7 +137,15 @@ type CreateTargetFormValues = z.infer<typeof createTargetSchema>;
  * permissão recebe 403 real do backend, não só esconder botão no frontend") — quem não tem
  * permissão vê o erro real ao tentar salvar.
  */
-function CreateSalesTargetDialog({ users, teams, onCreated }: { users: UserDto[]; teams: TeamDto[]; onCreated: () => void }) {
+function CreateSalesTargetDialog({
+  users,
+  teams,
+  onCreated,
+}: {
+  users: UserDto[];
+  teams: TeamDto[];
+  onCreated: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,10 +158,19 @@ function CreateSalesTargetDialog({ users, teams, onCreated }: { users: UserDto[]
     formState: { errors },
   } = useForm<CreateTargetFormValues>({
     resolver: zodResolver(createTargetSchema),
-    defaultValues: { targetType: "vendedor", targetId: "", periodStart: "", periodEnd: "", amount: "" },
+    defaultValues: {
+      targetType: "vendedor",
+      targetId: "",
+      periodStart: "",
+      periodEnd: "",
+      amount: "",
+    },
   });
   const targetType = watch("targetType");
-  const targetOptions = targetType === "vendedor" ? users.map((u) => ({ value: u.id, label: u.name })) : teams.map((t) => ({ value: t.id, label: t.name }));
+  const targetOptions =
+    targetType === "vendedor"
+      ? users.map((u) => ({ value: u.id, label: u.name }))
+      : teams.map((t) => ({ value: t.id, label: t.name }));
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -189,15 +230,35 @@ function CreateSalesTargetDialog({ users, teams, onCreated }: { users: UserDto[]
           error={Boolean(errors.targetId)}
           help={errors.targetId?.message}
         >
-          <Select id="target-id" value={watch("targetId")} onValueChange={(value) => setValue("targetId", value)} options={targetOptions} />
+          <Select
+            id="target-id"
+            value={watch("targetId")}
+            onValueChange={(value) => setValue("targetId", value)}
+            options={targetOptions}
+          />
         </Field>
-        <Field label="Início do período" htmlFor="target-period-start" error={Boolean(errors.periodStart)} help={errors.periodStart?.message}>
+        <Field
+          label="Início do período"
+          htmlFor="target-period-start"
+          error={Boolean(errors.periodStart)}
+          help={errors.periodStart?.message}
+        >
           <Input id="target-period-start" type="date" {...register("periodStart")} />
         </Field>
-        <Field label="Fim do período" htmlFor="target-period-end" error={Boolean(errors.periodEnd)} help={errors.periodEnd?.message}>
+        <Field
+          label="Fim do período"
+          htmlFor="target-period-end"
+          error={Boolean(errors.periodEnd)}
+          help={errors.periodEnd?.message}
+        >
           <Input id="target-period-end" type="date" {...register("periodEnd")} />
         </Field>
-        <Field label="Valor da meta (R$)" htmlFor="target-amount" error={Boolean(errors.amount)} help={errors.amount?.message}>
+        <Field
+          label="Valor da meta (R$)"
+          htmlFor="target-amount"
+          error={Boolean(errors.amount)}
+          help={errors.amount?.message}
+        >
           <Input id="target-amount" type="number" min="0" step="0.01" {...register("amount")} />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
@@ -228,7 +289,8 @@ export function ReportsPage() {
   const [teamFilter, setTeamFilter] = useState(ALL_TEAMS_FILTER);
   const [createdTaskFor, setCreatedTaskFor] = useState<Set<string>>(new Set());
   const [actionError, setActionError] = useState<string | null>(null);
-  const [distributionDimension, setDistributionDimension] = useState<DistributionDimension>("estagio");
+  const [distributionDimension, setDistributionDimension] =
+    useState<DistributionDimension>("estagio");
 
   // Fase 18 (doc 12 §3) — Grupo 1 "Métricas de fechamento".
   const [closing, setClosing] = useState<ClosingMetricsDto | null>(null);
@@ -254,7 +316,11 @@ export function ReportsPage() {
   function reloadForecast() {
     return getForecast()
       .then(setForecast)
-      .catch((err) => setTargetActionError(err instanceof ApiError ? err.message : "Não foi possível carregar metas de vendas."));
+      .catch((err) =>
+        setTargetActionError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar metas de vendas.",
+        ),
+      );
   }
 
   useEffect(() => {
@@ -269,18 +335,34 @@ export function ReportsPage() {
       getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
       getLeadOriginPerformance(),
     ])
-      .then(([overviewDto, riskyList, qualityDto, teamsList, usersList, closingDto, forecastList, sellerActivityList, leadOriginList]) => {
-        setOverview(overviewDto);
-        setRisky(riskyList);
-        setQuality(qualityDto);
-        setTeams(teamsList);
-        setUsers(usersList);
-        setClosing(closingDto);
-        setForecast(forecastList);
-        setSellerActivity(sellerActivityList);
-        setLeadOrigin(leadOriginList);
-      })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios."))
+      .then(
+        ([
+          overviewDto,
+          riskyList,
+          qualityDto,
+          teamsList,
+          usersList,
+          closingDto,
+          forecastList,
+          sellerActivityList,
+          leadOriginList,
+        ]) => {
+          setOverview(overviewDto);
+          setRisky(riskyList);
+          setQuality(qualityDto);
+          setTeams(teamsList);
+          setUsers(usersList);
+          setClosing(closingDto);
+          setForecast(forecastList);
+          setSellerActivity(sellerActivityList);
+          setLeadOrigin(leadOriginList);
+        },
+      )
+      .catch((err) =>
+        setError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios.",
+        ),
+      )
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- carga inicial única, mesmo padrão do efeito de `overview`/`risky`/`quality` acima.
   }, []);
@@ -290,7 +372,13 @@ export function ReportsPage() {
     setClosingLoading(true);
     getClosingMetrics(closingPeriodStart || undefined, closingPeriodEnd || undefined)
       .then(setClosing)
-      .catch((err) => setActionError(err instanceof ApiError ? err.message : "Não foi possível filtrar métricas de fechamento."))
+      .catch((err) =>
+        setActionError(
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível filtrar métricas de fechamento.",
+        ),
+      )
       .finally(() => setClosingLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à troca de período, não ao carregamento inicial.
   }, [closingPeriodStart, closingPeriodEnd]);
@@ -300,7 +388,13 @@ export function ReportsPage() {
     setSellerActivityLoading(true);
     getSellerActivity(sellerPeriodStart, sellerPeriodEnd)
       .then(setSellerActivity)
-      .catch((err) => setActionError(err instanceof ApiError ? err.message : "Não foi possível filtrar atividade por vendedor."))
+      .catch((err) =>
+        setActionError(
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível filtrar atividade por vendedor.",
+        ),
+      )
       .finally(() => setSellerActivityLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à troca de período, não ao carregamento inicial.
   }, [sellerPeriodStart, sellerPeriodEnd]);
@@ -313,7 +407,11 @@ export function ReportsPage() {
     setRiskyLoading(true);
     getPipelineRisk(teamFilter === ALL_TEAMS_FILTER ? undefined : teamFilter)
       .then(setRisky)
-      .catch((err) => setActionError(err instanceof ApiError ? err.message : "Não foi possível filtrar por equipe."))
+      .catch((err) =>
+        setActionError(
+          err instanceof ApiError ? err.message : "Não foi possível filtrar por equipe.",
+        ),
+      )
       .finally(() => setRiskyLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à troca de equipe, não ao carregamento inicial (já feito acima)
   }, [teamFilter]);
@@ -329,7 +427,9 @@ export function ReportsPage() {
   if (error || !overview || !quality) {
     return (
       <div className="px-6 py-8">
-        <p className="font-sans text-xs text-danger">{error ?? "Não foi possível carregar os relatórios."}</p>
+        <p className="font-sans text-xs text-danger">
+          {error ?? "Não foi possível carregar os relatórios."}
+        </p>
       </div>
     );
   }
@@ -354,13 +454,18 @@ export function ReportsPage() {
     }
   }
 
-  const distributionSlicesByDimension: Record<DistributionDimension, PipelineOverviewDto["distributionByStage"]> = {
+  const distributionSlicesByDimension: Record<
+    DistributionDimension,
+    PipelineOverviewDto["distributionByStage"]
+  > = {
     estagio: overview.distributionByStage,
     origem: overview.distributionByOrigin,
     equipe: overview.distributionByTeam,
     vendedor: overview.distributionBySeller,
   };
-  const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some((d) => distributionSlicesByDimension[d.value].length > 0);
+  const hasAnyDistribution = DISTRIBUTION_DIMENSIONS.some(
+    (d) => distributionSlicesByDimension[d.value].length > 0,
+  );
 
   const overviewTab = (
     <div className="flex flex-col gap-4">
@@ -371,18 +476,23 @@ export function ReportsPage() {
         <StatTile label="Tarefas atrasadas" value={String(overview.overdueTasksCount)} />
       </div>
       <p className="font-sans text-xs text-text-muted">
-        {overview.openOpportunitiesCount} oportunidades abertas em {overview.companiesCount} empresas cadastradas.
+        {overview.openOpportunitiesCount} oportunidades abertas em {overview.companiesCount}{" "}
+        empresas cadastradas.
       </p>
       {overview.funnel.length > 0 ? (
         <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Funil de conversão</h3>
+          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Funil de conversão
+          </h3>
           <PipelineFunnelChart stages={overview.funnel} />
         </div>
       ) : null}
       {hasAnyDistribution ? (
         <div className="rounded-ds border border-border bg-surface px-4 py-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Distribuição do pipeline aberto</h3>
+            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              Distribuição do pipeline aberto
+            </h3>
             <Select
               aria-label="Dimensão da distribuição"
               value={distributionDimension}
@@ -394,7 +504,9 @@ export function ReportsPage() {
           {distributionSlicesByDimension[distributionDimension].length > 0 ? (
             <DistributionPieChart slices={distributionSlicesByDimension[distributionDimension]} />
           ) : (
-            <p className="font-sans text-xs text-text-muted">Sem oportunidades abertas com dado suficiente nesta dimensão.</p>
+            <p className="font-sans text-xs text-text-muted">
+              Sem oportunidades abertas com dado suficiente nesta dimensão.
+            </p>
           )}
         </div>
       ) : null}
@@ -410,7 +522,12 @@ export function ReportsPage() {
         <button
           type="button"
           className="text-left font-semibold text-text hover:text-accent"
-          onClick={() => void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId: row.original.id } })}
+          onClick={() =>
+            void navigate({
+              to: "/app/opportunities/$opportunityId",
+              params: { opportunityId: row.original.id },
+            })
+          }
         >
           {row.original.name}
         </button>
@@ -429,7 +546,11 @@ export function ReportsPage() {
       id: "risco",
       header: "Risco",
       accessorFn: (o) => o.riskLevel,
-      cell: ({ row }) => <Badge variant={RISK_VARIANT[row.original.riskLevel]}>{RISK_LABEL[row.original.riskLevel]}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={RISK_VARIANT[row.original.riskLevel]}>
+          {RISK_LABEL[row.original.riskLevel]}
+        </Badge>
+      ),
     },
     {
       id: "motivos",
@@ -445,16 +566,44 @@ export function ReportsPage() {
         createdTaskFor.has(row.original.id) ? (
           <span className="font-sans text-[11px] text-success">Tarefa criada</span>
         ) : (
-          <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => void handleCreateTaskForOwner(row.original)}>
+          <Button
+            variant="secondary"
+            className="h-7 px-2.5 text-xs"
+            onClick={() => void handleCreateTaskForOwner(row.original)}
+          >
             Criar ação ao vendedor
           </Button>
         ),
     },
   ];
 
+  let riskyFilteredBody: ReactNode;
+  if (riskyLoading) {
+    riskyFilteredBody = <SkeletonStack widths={["60%", "40%"]} />;
+  } else if (riskyFiltered.length === 0) {
+    riskyFilteredBody = (
+      <EmptyState
+        title="Nenhuma oportunidade em risco nesta equipe"
+        description="Ajuste o filtro de equipe para ver outras oportunidades."
+      />
+    );
+  } else {
+    riskyFilteredBody = (
+      <DataTable
+        columns={riskColumns}
+        data={riskyFiltered}
+        getRowId={(o) => o.id}
+        caption="Pipeline em risco"
+      />
+    );
+  }
+
   const riskTab =
     risky.length === 0 ? (
-      <EmptyState title="Nenhuma oportunidade em risco" description="Todas as oportunidades abertas têm próxima ação definida e nenhum risco explícito registrado." />
+      <EmptyState
+        title="Nenhuma oportunidade em risco"
+        description="Todas as oportunidades abertas têm próxima ação definida e nenhum risco explícito registrado."
+      />
     ) : (
       <div className="flex flex-col gap-3">
         {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
@@ -462,29 +611,34 @@ export function ReportsPage() {
           aria-label="Filtrar por equipe"
           value={teamFilter}
           onValueChange={setTeamFilter}
-          options={[{ value: ALL_TEAMS_FILTER, label: "Equipe: todas" }, ...teams.map((team) => ({ value: team.id, label: team.name }))]}
+          options={[
+            { value: ALL_TEAMS_FILTER, label: "Equipe: todas" },
+            ...teams.map((team) => ({ value: team.id, label: team.name })),
+          ]}
           className="w-48"
         />
-        {riskyLoading ? (
-          <SkeletonStack widths={["60%", "40%"]} />
-        ) : riskyFiltered.length === 0 ? (
-          <EmptyState title="Nenhuma oportunidade em risco nesta equipe" description="Ajuste o filtro de equipe para ver outras oportunidades." />
-        ) : (
-          <DataTable columns={riskColumns} data={riskyFiltered} getRowId={(o) => o.id} caption="Pipeline em risco" />
-        )}
+        {riskyFilteredBody}
       </div>
     );
 
   const qualityTab = (
     <div className="flex flex-col gap-3">
-      <IssueGroup title="Oportunidades abertas sem próxima ação" count={quality.opportunitiesWithoutNextAction.length}>
+      <IssueGroup
+        title="Oportunidades abertas sem próxima ação"
+        count={quality.opportunitiesWithoutNextAction.length}
+      >
         <ul className="flex flex-col gap-1">
           {quality.opportunitiesWithoutNextAction.map((opportunity) => (
             <li key={opportunity.id}>
               <button
                 type="button"
                 className="font-sans text-xs text-accent hover:underline"
-                onClick={() => void navigate({ to: "/app/opportunities/$opportunityId", params: { opportunityId: opportunity.id } })}
+                onClick={() =>
+                  void navigate({
+                    to: "/app/opportunities/$opportunityId",
+                    params: { opportunityId: opportunity.id },
+                  })
+                }
               >
                 {opportunity.name}
               </button>
@@ -499,7 +653,12 @@ export function ReportsPage() {
               <button
                 type="button"
                 className="font-sans text-xs text-accent hover:underline"
-                onClick={() => void navigate({ to: "/app/companies/$companyId", params: { companyId: company.id } })}
+                onClick={() =>
+                  void navigate({
+                    to: "/app/companies/$companyId",
+                    params: { companyId: company.id },
+                  })
+                }
               >
                 {company.name}
               </button>
@@ -507,7 +666,10 @@ export function ReportsPage() {
           ))}
         </ul>
       </IssueGroup>
-      <IssueGroup title="Contatos sem telefone cadastrado" count={quality.peopleWithoutPhone.length}>
+      <IssueGroup
+        title="Contatos sem telefone cadastrado"
+        count={quality.peopleWithoutPhone.length}
+      >
         <ul className="flex flex-col gap-1">
           {quality.peopleWithoutPhone.map((person) => (
             <li key={person.id} className="font-sans text-xs text-text">
@@ -516,7 +678,10 @@ export function ReportsPage() {
           ))}
         </ul>
       </IssueGroup>
-      <IssueGroup title="Leads com correspondência ambígua não resolvida" count={quality.ambiguousLeads.length}>
+      <IssueGroup
+        title="Leads com correspondência ambígua não resolvida"
+        count={quality.ambiguousLeads.length}
+      >
         <ul className="flex flex-col gap-1">
           {quality.ambiguousLeads.map((lead) => (
             <li key={lead.id} className="font-sans text-xs text-text">
@@ -547,10 +712,20 @@ export function ReportsPage() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="De" htmlFor="closing-period-start">
-          <Input id="closing-period-start" type="date" value={closingPeriodStart} onChange={(e) => setClosingPeriodStart(e.target.value)} />
+          <Input
+            id="closing-period-start"
+            type="date"
+            value={closingPeriodStart}
+            onChange={(e) => setClosingPeriodStart(e.target.value)}
+          />
         </Field>
         <Field label="Até" htmlFor="closing-period-end">
-          <Input id="closing-period-end" type="date" value={closingPeriodEnd} onChange={(e) => setClosingPeriodEnd(e.target.value)} />
+          <Input
+            id="closing-period-end"
+            type="date"
+            value={closingPeriodEnd}
+            onChange={(e) => setClosingPeriodEnd(e.target.value)}
+          />
         </Field>
         {closingPeriodStart || closingPeriodEnd ? (
           <Button
@@ -572,30 +747,57 @@ export function ReportsPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <StatTile label="Taxa de vitória" value={formatPercent(closing.winRate)} />
-            <StatTile label="Ganhas / Perdidas" value={`${closing.wonCount} / ${closing.lostCount}`} />
+            <StatTile
+              label="Ganhas / Perdidas"
+              value={`${closing.wonCount} / ${closing.lostCount}`}
+            />
             <StatTile label="Ciclo médio (ganhas)" value={formatDays(closing.avgCycleDaysWon)} />
             <StatTile label="Ciclo médio (perdidas)" value={formatDays(closing.avgCycleDaysLost)} />
           </div>
           {closing.winRateBySeller.length === 0 ? (
-            <EmptyState title="Nenhuma oportunidade fechada" description="Ainda não há oportunidades ganhas ou perdidas neste período." />
+            <EmptyState
+              title="Nenhuma oportunidade fechada"
+              description="Ainda não há oportunidades ganhas ou perdidas neste período."
+            />
           ) : (
             <div className="flex flex-col gap-3">
               <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Taxa de vitória por vendedor</h3>
-                <DataTable columns={winRateColumns} data={closing.winRateBySeller} getRowId={(b) => b.key} caption="Taxa de vitória por vendedor" />
+                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  Taxa de vitória por vendedor
+                </h3>
+                <DataTable
+                  columns={winRateColumns}
+                  data={closing.winRateBySeller}
+                  getRowId={(b) => b.key}
+                  caption="Taxa de vitória por vendedor"
+                />
               </div>
               <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Taxa de vitória por origem</h3>
-                <DataTable columns={winRateColumns} data={closing.winRateByOrigin} getRowId={(b) => b.key} caption="Taxa de vitória por origem" />
+                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  Taxa de vitória por origem
+                </h3>
+                <DataTable
+                  columns={winRateColumns}
+                  data={closing.winRateByOrigin}
+                  getRowId={(b) => b.key}
+                  caption="Taxa de vitória por origem"
+                />
               </div>
               <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Motivo de perda agregado</h3>
+                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  Motivo de perda agregado
+                </h3>
                 {closing.lossReasons.length === 0 ? (
-                  <p className="font-sans text-xs text-text-muted">Nenhuma oportunidade perdida neste período.</p>
+                  <p className="font-sans text-xs text-text-muted">
+                    Nenhuma oportunidade perdida neste período.
+                  </p>
                 ) : (
                   <ul className="flex flex-col gap-1">
                     {closing.lossReasons.map((r) => (
-                      <li key={r.reason} className="flex items-center justify-between font-sans text-xs text-text">
+                      <li
+                        key={r.reason}
+                        className="flex items-center justify-between font-sans text-xs text-text"
+                      >
                         <span>{r.reason}</span>
                         <span className="text-text-muted">{r.count}</span>
                       </li>
@@ -611,9 +813,23 @@ export function ReportsPage() {
   );
 
   const forecastColumns: ColumnDef<ForecastDto>[] = [
-    { id: "alvo", header: "Alvo", accessorFn: (f) => `${f.targetName} (${f.targetType === "vendedor" ? "vendedor" : "equipe"})` },
-    { id: "periodo", header: "Período", accessorFn: (f) => `${formatCloseDate(f.periodStart)} – ${formatCloseDate(f.periodEnd)}` },
-    { id: "meta", header: "Meta", accessorFn: (f) => f.amount, meta: { align: "right" }, cell: ({ getValue }) => formatCurrencyBRL(getValue<number>()) },
+    {
+      id: "alvo",
+      header: "Alvo",
+      accessorFn: (f) => `${f.targetName} (${f.targetType === "vendedor" ? "vendedor" : "equipe"})`,
+    },
+    {
+      id: "periodo",
+      header: "Período",
+      accessorFn: (f) => `${formatCloseDate(f.periodStart)} – ${formatCloseDate(f.periodEnd)}`,
+    },
+    {
+      id: "meta",
+      header: "Meta",
+      accessorFn: (f) => f.amount,
+      meta: { align: "right" },
+      cell: ({ getValue }) => formatCurrencyBRL(getValue<number>()),
+    },
     {
       id: "pipeline",
       header: "Pipeline aberto",
@@ -664,7 +880,11 @@ export function ReportsPage() {
           onClick={() =>
             void deleteSalesTarget(row.original.id)
               .then(() => reloadForecast())
-              .catch((err) => setTargetActionError(err instanceof ApiError ? err.message : "Não foi possível remover a meta."))
+              .catch((err) =>
+                setTargetActionError(
+                  err instanceof ApiError ? err.message : "Não foi possível remover a meta.",
+                ),
+              )
           }
         >
           Remover
@@ -677,50 +897,110 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <p className="font-sans text-xs text-text-muted">
-          Cobertura de pipeline (aberto / meta), forecast ponderado por probabilidade e atingimento real (ganho no período / meta).
+          Cobertura de pipeline (aberto / meta), forecast ponderado por probabilidade e atingimento
+          real (ganho no período / meta).
         </p>
-        <CreateSalesTargetDialog users={users} teams={teams} onCreated={() => void reloadForecast()} />
+        <CreateSalesTargetDialog
+          users={users}
+          teams={teams}
+          onCreated={() => void reloadForecast()}
+        />
       </div>
-      {targetActionError ? <p className="font-sans text-[12px] text-danger">{targetActionError}</p> : null}
+      {targetActionError ? (
+        <p className="font-sans text-[12px] text-danger">{targetActionError}</p>
+      ) : null}
       {forecast.length === 0 ? (
-        <EmptyState title="Nenhuma meta cadastrada" description="Cadastre uma meta de vendas (vendedor ou equipe) para ver cobertura, forecast e atingimento reais." />
+        <EmptyState
+          title="Nenhuma meta cadastrada"
+          description="Cadastre uma meta de vendas (vendedor ou equipe) para ver cobertura, forecast e atingimento reais."
+        />
       ) : (
-        <DataTable columns={forecastColumns} data={forecast} getRowId={(f) => f.id} caption="Metas e forecast" />
+        <DataTable
+          columns={forecastColumns}
+          data={forecast}
+          getRowId={(f) => f.id}
+          caption="Metas e forecast"
+        />
       )}
     </div>
   );
 
   const sellerActivityColumns: ColumnDef<SellerActivityDto>[] = [
     { id: "vendedor", header: "Vendedor", accessorFn: (s) => s.sellerName },
-    { id: "reunioes", header: "Reuniões", accessorFn: (s) => s.meetingsCount, meta: { align: "right" } },
-    { id: "tarefas", header: "Tarefas concluídas", accessorFn: (s) => s.tasksCompletedCount, meta: { align: "right" } },
-    { id: "comunicacoes", header: "Comunicações", accessorFn: (s) => s.communicationsCount, meta: { align: "right" } },
+    {
+      id: "reunioes",
+      header: "Reuniões",
+      accessorFn: (s) => s.meetingsCount,
+      meta: { align: "right" },
+    },
+    {
+      id: "tarefas",
+      header: "Tarefas concluídas",
+      accessorFn: (s) => s.tasksCompletedCount,
+      meta: { align: "right" },
+    },
+    {
+      id: "comunicacoes",
+      header: "Comunicações",
+      accessorFn: (s) => s.communicationsCount,
+      meta: { align: "right" },
+    },
   ];
+
+  let sellerActivityBody: ReactNode;
+  if (sellerActivityLoading) {
+    sellerActivityBody = <SkeletonStack widths={["30%", "70%"]} />;
+  } else if (sellerActivity.length === 0) {
+    sellerActivityBody = (
+      <EmptyState
+        title="Nenhuma atividade neste período"
+        description="Nenhum vendedor teve reunião, tarefa concluída ou comunicação registrada no período selecionado."
+      />
+    );
+  } else {
+    sellerActivityBody = (
+      <DataTable
+        columns={sellerActivityColumns}
+        data={sellerActivity}
+        getRowId={(s) => s.sellerId}
+        caption="Atividade por vendedor"
+      />
+    );
+  }
 
   const sellerActivityTab = (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-end gap-2">
         <Field label="De" htmlFor="seller-period-start">
-          <Input id="seller-period-start" type="date" value={sellerPeriodStart} onChange={(e) => setSellerPeriodStart(e.target.value)} />
+          <Input
+            id="seller-period-start"
+            type="date"
+            value={sellerPeriodStart}
+            onChange={(e) => setSellerPeriodStart(e.target.value)}
+          />
         </Field>
         <Field label="Até" htmlFor="seller-period-end">
-          <Input id="seller-period-end" type="date" value={sellerPeriodEnd} onChange={(e) => setSellerPeriodEnd(e.target.value)} />
+          <Input
+            id="seller-period-end"
+            type="date"
+            value={sellerPeriodEnd}
+            onChange={(e) => setSellerPeriodEnd(e.target.value)}
+          />
         </Field>
       </div>
-      {sellerActivityLoading ? (
-        <SkeletonStack widths={["30%", "70%"]} />
-      ) : sellerActivity.length === 0 ? (
-        <EmptyState title="Nenhuma atividade neste período" description="Nenhum vendedor teve reunião, tarefa concluída ou comunicação registrada no período selecionado." />
-      ) : (
-        <DataTable columns={sellerActivityColumns} data={sellerActivity} getRowId={(s) => s.sellerId} caption="Atividade por vendedor" />
-      )}
+      {sellerActivityBody}
     </div>
   );
 
   const leadOriginColumns: ColumnDef<LeadOriginPerformanceDto>[] = [
     { id: "origem", header: "Origem", accessorFn: (o) => o.origin },
     { id: "leads", header: "Leads", accessorFn: (o) => o.leadsCount, meta: { align: "right" } },
-    { id: "convertidos", header: "Convertidos", accessorFn: (o) => o.convertedCount, meta: { align: "right" } },
+    {
+      id: "convertidos",
+      header: "Convertidos",
+      accessorFn: (o) => o.convertedCount,
+      meta: { align: "right" },
+    },
     {
       id: "taxa",
       header: "Taxa de conversão",
@@ -738,18 +1018,32 @@ export function ReportsPage() {
     },
   ];
 
-  const leadOriginDistribution = leadOrigin.map((o) => ({ key: o.origin, label: o.origin, value: o.leadsCount }));
+  const leadOriginDistribution = leadOrigin.map((o) => ({
+    key: o.origin,
+    label: o.origin,
+    value: o.leadsCount,
+  }));
 
   const leadOriginTab =
     leadOrigin.length === 0 ? (
-      <EmptyState title="Nenhum lead cadastrado" description="Cadastre leads com origem para ver a performance por canal." />
+      <EmptyState
+        title="Nenhum lead cadastrado"
+        description="Cadastre leads com origem para ver a performance por canal."
+      />
     ) : (
       <div className="flex flex-col gap-4">
         <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Leads por origem</h3>
+          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Leads por origem
+          </h3>
           <DistributionPieChart slices={leadOriginDistribution} />
         </div>
-        <DataTable columns={leadOriginColumns} data={leadOrigin} getRowId={(o) => o.origin} caption="Origem de lead → performance" />
+        <DataTable
+          columns={leadOriginColumns}
+          data={leadOrigin}
+          getRowId={(o) => o.origin}
+          caption="Origem de lead → performance"
+        />
       </div>
     );
 
@@ -757,7 +1051,10 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Relatórios</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais.</p>
+        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos
+          registros reais.
+        </p>
       </div>
       <Tabs
         ariaLabel="Seções de Relatórios"
@@ -767,7 +1064,11 @@ export function ReportsPage() {
           { value: "qualidade-dados", label: "Qualidade dos dados", content: qualityTab },
           { value: "metricas-fechamento", label: "Métricas de fechamento", content: closingTab },
           { value: "metas-forecast", label: "Metas e forecast", content: forecastTab },
-          { value: "atividade-vendedor", label: "Atividade por vendedor", content: sellerActivityTab },
+          {
+            value: "atividade-vendedor",
+            label: "Atividade por vendedor",
+            content: sellerActivityTab,
+          },
           { value: "origem-lead", label: "Origem de leads", content: leadOriginTab },
           { value: "relatorio-manual", label: "Relatório manual", content: <ManualReportsPanel /> },
         ]}

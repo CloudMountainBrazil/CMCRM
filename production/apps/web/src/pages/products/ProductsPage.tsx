@@ -1,12 +1,24 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, Button, DataTable, EmptyState, FilterBar, Select, SkeletonStack } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { CreateProductDialog } from "./CreateProductDialog.js";
 import { EditProductDialog } from "./EditProductDialog.js";
 
-const STATUS_VARIANT: Record<ProductDto["status"], BadgeVariant> = { ativo: "success", inativo: "inactive" };
+const STATUS_VARIANT: Record<ProductDto["status"], BadgeVariant> = {
+  ativo: "success",
+  inativo: "inactive",
+};
 const STATUS_LABEL: Record<ProductDto["status"], string> = { ativo: "Ativo", inativo: "Inativo" };
 const ALL_FILTER = "todas";
 
@@ -53,13 +65,29 @@ export function ProductsPage() {
   }
 
   const categoryOptions = useMemo(
-    () => Array.from(new Set(products.map((product) => product.category).filter((category): category is string => Boolean(category)))).sort(),
+    () =>
+      Array.from(
+        new Set(
+          products
+            .map((product) => product.category)
+            .filter((category): category is string => Boolean(category)),
+        ),
+      ).sort(),
     [products],
   );
-  const filteredProducts = products.filter((product) => categoryFilter === ALL_FILTER || product.category === categoryFilter);
+  const filteredProducts = products.filter(
+    (product) => categoryFilter === ALL_FILTER || product.category === categoryFilter,
+  );
 
   const columns: ColumnDef<ProductDto>[] = [
-    { id: "codigo", header: "Código", accessorFn: (product) => product.code, cell: ({ getValue }) => <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span> },
+    {
+      id: "codigo",
+      header: "Código",
+      accessorFn: (product) => product.code,
+      cell: ({ getValue }) => (
+        <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span>
+      ),
+    },
     {
       id: "nome",
       header: "Produto",
@@ -67,7 +95,9 @@ export function ProductsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
-          {row.original.description ? <span className="text-[11px] text-text-muted">{row.original.description}</span> : null}
+          {row.original.description ? (
+            <span className="text-[11px] text-text-muted">{row.original.description}</span>
+          ) : null}
         </div>
       ),
     },
@@ -78,18 +108,26 @@ export function ProductsPage() {
       header: "Preço de referência",
       accessorFn: (product) => productReferencePriceNumber(product),
       meta: { align: "right" },
-      cell: ({ row }) => <span>{formatCurrencyBRL(productReferencePriceNumber(row.original))}</span>,
+      cell: ({ row }) => (
+        <span>{formatCurrencyBRL(productReferencePriceNumber(row.original))}</span>
+      ),
     },
     {
       id: "status",
       header: "Situação",
       accessorFn: (product) => product.status,
-      cell: ({ row }) => <Badge variant={STATUS_VARIANT[row.original.status]}>{STATUS_LABEL[row.original.status]}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={STATUS_VARIANT[row.original.status]}>
+          {STATUS_LABEL[row.original.status]}
+        </Badge>
+      ),
     },
     {
       id: "acoes",
       header: "",
-      cell: ({ row }) => <EditProductDialog product={row.original} onSaved={refetch} onDeleted={refetch} />,
+      cell: ({ row }) => (
+        <EditProductDialog product={row.original} onSaved={refetch} onDeleted={refetch} />
+      ),
     },
   ];
 
@@ -99,7 +137,9 @@ export function ProductsPage() {
         <div>
           <h1 className="text-xl font-semibold text-text">Produtos</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${products.length} ${products.length === 1 ? "produto" : "produtos"}`}
+            {loading
+              ? "Carregando…"
+              : `${products.length} ${products.length === 1 ? "produto" : "produtos"}`}
           </p>
         </div>
         <CreateProductDialog onCreated={refetch} />
@@ -111,11 +151,18 @@ export function ProductsPage() {
             aria-label="Filtrar por categoria"
             value={categoryFilter}
             onValueChange={setCategoryFilter}
-            options={[{ value: ALL_FILTER, label: "Categoria: todas" }, ...categoryOptions.map((category) => ({ value: category, label: category }))]}
+            options={[
+              { value: ALL_FILTER, label: "Categoria: todas" },
+              ...categoryOptions.map((category) => ({ value: category, label: category })),
+            ]}
             className="w-52"
           />
           {categoryFilter !== ALL_FILTER ? (
-            <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={() => setCategoryFilter(ALL_FILTER)}>
+            <Button
+              variant="secondary"
+              className="h-8 px-2.5 text-xs"
+              onClick={() => setCategoryFilter(ALL_FILTER)}
+            >
               Limpar filtros
             </Button>
           ) : null}
@@ -127,9 +174,18 @@ export function ProductsPage() {
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
       ) : products.length === 0 ? (
-        <EmptyState title="Nenhum produto cadastrado ainda" description="Crie o primeiro item do catálogo para poder usá-lo em propostas." />
+        <EmptyState
+          title="Nenhum produto cadastrado ainda"
+          description="Crie o primeiro item do catálogo para poder usá-lo em propostas."
+        />
       ) : (
-        <DataTable columns={columns} data={filteredProducts} getRowId={(product) => product.id} pageSize={20} caption="Produtos" />
+        <DataTable
+          columns={columns}
+          data={filteredProducts}
+          getRowId={(product) => product.id}
+          pageSize={20}
+          caption="Produtos"
+        />
       )}
     </div>
   );

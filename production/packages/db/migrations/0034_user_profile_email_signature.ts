@@ -22,8 +22,15 @@ import { Kysely } from "kysely";
  * preencher.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("users").addColumn("phone", "text").addColumn("job_title", "text").execute();
-  await db.schema.alterTable("organizations").addColumn("email_signature_template", "text").execute();
+  await db.schema
+    .alterTable("users")
+    .addColumn("phone", "text")
+    .addColumn("job_title", "text")
+    .execute();
+  await db.schema
+    .alterTable("organizations")
+    .addColumn("email_signature_template", "text")
+    .execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

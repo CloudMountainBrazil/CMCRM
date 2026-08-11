@@ -21,7 +21,10 @@ export class AnalyticsController {
   @Get("pipeline-overview")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Agregados reais de pipeline (aberto, ganho, em risco, tarefas atrasadas, empresas) — calculados ao vivo, nenhum valor fixo" })
+  @ApiOperation({
+    summary:
+      "Agregados reais de pipeline (aberto, ganho, em risco, tarefas atrasadas, empresas) — calculados ao vivo, nenhum valor fixo",
+  })
   pipelineOverview(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.analytics.pipelineOverview(tenantContext, viewerEmail);
   }
@@ -29,15 +32,25 @@ export class AnalyticsController {
   @Get("pipeline-risk")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Oportunidades abertas em risco (heurística real de risks/próxima ação), filtro opcional por equipe" })
-  pipelineRisk(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Query("teamId") teamId?: string) {
+  @ApiOperation({
+    summary:
+      "Oportunidades abertas em risco (heurística real de risks/próxima ação), filtro opcional por equipe",
+  })
+  pipelineRisk(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("teamId") teamId?: string,
+  ) {
     return this.analytics.pipelineRisk(tenantContext, viewerEmail, teamId);
   }
 
   @Get("data-quality")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lacunas reais de qualidade de dado: oportunidades sem próxima ação, pessoas sem telefone, leads com correspondência ambígua, empresas sem grupo econômico" })
+  @ApiOperation({
+    summary:
+      "Lacunas reais de qualidade de dado: oportunidades sem próxima ação, pessoas sem telefone, leads com correspondência ambígua, empresas sem grupo econômico",
+  })
   dataQuality(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.analytics.dataQuality(tenantContext, viewerEmail);
   }
@@ -45,7 +58,10 @@ export class AnalyticsController {
   @Get("closing-metrics")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Win rate, ciclo de vendas médio e motivo de perda agregado (geral ou filtrado por período)" })
+  @ApiOperation({
+    summary:
+      "Win rate, ciclo de vendas médio e motivo de perda agregado (geral ou filtrado por período)",
+  })
   closingMetrics(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -58,7 +74,10 @@ export class AnalyticsController {
   @Get("seller-activity")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Reuniões/tarefas concluídas/comunicações por vendedor num período (default: mês corrente)" })
+  @ApiOperation({
+    summary:
+      "Reuniões/tarefas concluídas/comunicações por vendedor num período (default: mês corrente)",
+  })
   sellerActivity(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -72,14 +91,20 @@ export class AnalyticsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Taxa de conversão e receita ganha por origem de lead" })
-  leadOriginPerformance(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  leadOriginPerformance(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.analytics.leadOriginPerformance(tenantContext, viewerEmail);
   }
 
   @Get("forecast")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cobertura de pipeline, forecast ponderado e atingimento real, por meta de vendas cadastrada" })
+  @ApiOperation({
+    summary:
+      "Cobertura de pipeline, forecast ponderado e atingimento real, por meta de vendas cadastrada",
+  })
   forecast(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.analytics.forecast(tenantContext, viewerEmail);
   }

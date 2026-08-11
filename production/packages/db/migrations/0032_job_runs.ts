@@ -28,7 +28,11 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("finished_at", "timestamptz")
     .execute();
 
-  await db.schema.createIndex("job_runs_kind_started_idx").on("job_runs").columns(["kind", "started_at"]).execute();
+  await db.schema
+    .createIndex("job_runs_kind_started_idx")
+    .on("job_runs")
+    .columns(["kind", "started_at"])
+    .execute();
   await db.schema.createIndex("job_runs_status_idx").on("job_runs").columns(["status"]).execute();
 
   // Sem RLS (dado da instalação, não de tenant) — só `cmcrm_app` (mesmo role usado por

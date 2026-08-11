@@ -24,10 +24,17 @@ export function describeError(err: unknown): string {
   if (authFailed || code === "EAUTH" || (responseText && /invalid|auth/i.test(responseText))) {
     return "credenciais inválidas (usuário ou senha incorretos).";
   }
-  if (code === "ENOTFOUND" || code === "EAI_AGAIN") return "host não encontrado — verifique o endereço do servidor.";
-  if (code === "ECONNREFUSED") return "conexão recusada pela porta informada — verifique host/porta.";
-  if (code === "ETIMEDOUT" || code === "ESOCKETTIMEDOUT") return "tempo esgotado ao conectar — host/porta pode estar incorreto ou bloqueado por firewall.";
-  if (code === "ECONNRESET" || code === "EPROTO" || /ssl|tls|certificate/i.test((err as Error)?.message ?? "")) {
+  if (code === "ENOTFOUND" || code === "EAI_AGAIN")
+    return "host não encontrado — verifique o endereço do servidor.";
+  if (code === "ECONNREFUSED")
+    return "conexão recusada pela porta informada — verifique host/porta.";
+  if (code === "ETIMEDOUT" || code === "ESOCKETTIMEDOUT")
+    return "tempo esgotado ao conectar — host/porta pode estar incorreto ou bloqueado por firewall.";
+  if (
+    code === "ECONNRESET" ||
+    code === "EPROTO" ||
+    /ssl|tls|certificate/i.test((err as Error)?.message ?? "")
+  ) {
     return "conexão TLS recusada pelo servidor — confira se a opção de TLS/SSL está correta para esta porta.";
   }
   return err instanceof Error ? err.message : "falha desconhecida ao conectar.";
@@ -43,7 +50,10 @@ async function testImap(dto: CustomEmailConnectionDto): Promise<void> {
   try {
     resolvedIp = await resolvePublicHost(dto.imapHost);
   } catch (err) {
-    throw new CustomEmailConnectionError("imap", err instanceof UnsafeHostError ? err.message : "não foi possível resolver o host informado.");
+    throw new CustomEmailConnectionError(
+      "imap",
+      err instanceof UnsafeHostError ? err.message : "não foi possível resolver o host informado.",
+    );
   }
   const client = new ImapFlow({
     host: resolvedIp,
@@ -75,7 +85,10 @@ async function testSmtp(dto: CustomEmailConnectionDto): Promise<void> {
   try {
     resolvedIp = await resolvePublicHost(dto.smtpHost);
   } catch (err) {
-    throw new CustomEmailConnectionError("smtp", err instanceof UnsafeHostError ? err.message : "não foi possível resolver o host informado.");
+    throw new CustomEmailConnectionError(
+      "smtp",
+      err instanceof UnsafeHostError ? err.message : "não foi possível resolver o host informado.",
+    );
   }
   const transport = nodemailer.createTransport({
     host: resolvedIp,

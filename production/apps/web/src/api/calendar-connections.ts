@@ -43,7 +43,10 @@ export function disconnectPersonalCalendar(): Promise<CalendarConnectionSummaryD
  * `?provider=google_calendar&status=conectado|erro&message=...` — mesmo formato de
  * `readCallbackFlags()` (Google/Microsoft), provider e rota diferentes.
  */
-export function readCalendarCallbackFlags(): { status: "conectado" | "erro"; message: string | null } | null {
+export function readCalendarCallbackFlags(): {
+  status: "conectado" | "erro";
+  message: string | null;
+} | null {
   const params = new URLSearchParams(window.location.search);
   if (params.get("provider") !== "google_calendar") return null;
   const status = params.get("status");

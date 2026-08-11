@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, Select, SkeletonStack } from "design-system";
-import { getOrgAiSettings, updateOrgAiSettings, type AiByoProvider, type OrgAiSettingsDto } from "../../api/ai.js";
+import {
+  getOrgAiSettings,
+  updateOrgAiSettings,
+  type AiByoProvider,
+  type OrgAiSettingsDto,
+} from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
@@ -10,7 +15,11 @@ const PROVIDER_OPTIONS: { value: AiByoProvider; label: string }[] = [
   { value: "gemini", label: "Google Gemini" },
 ];
 
-const PROVIDER_LABEL: Record<AiByoProvider, string> = { openai: "OpenAI", anthropic: "Anthropic", gemini: "Google Gemini" };
+const PROVIDER_LABEL: Record<AiByoProvider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
+};
 
 const PROVIDER_KEY_PLACEHOLDER: Record<AiByoProvider, string> = {
   openai: "sk-...",
@@ -43,7 +52,11 @@ export function AdminAiCredentialsPage() {
         setOrg(data);
         setBudgetInput(String(data.monthlyBudgetUsd));
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar as credenciais de IA."))
+      .catch((err) =>
+        setError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar as credenciais de IA.",
+        ),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -53,7 +66,10 @@ export function AdminAiCredentialsPage() {
     setError(null);
     setSaved(false);
     try {
-      const updated = await updateOrgAiSettings({ byoProvider: providerInput, byoApiKey: keyInput.trim() });
+      const updated = await updateOrgAiSettings({
+        byoProvider: providerInput,
+        byoApiKey: keyInput.trim(),
+      });
       setOrg(updated);
       setKeyInput("");
       setSaved(true);
@@ -103,20 +119,44 @@ export function AdminAiCredentialsPage() {
   }
 
   return (
-    <AdminLayout active="ia-credenciais" title="Credenciais de IA" description="BYO Key real (doc 01 §5.3) e orçamento mensal — a organização usa a chave da plataforma como fallback quando não há BYO configurada.">
+    <AdminLayout
+      active="ia-credenciais"
+      title="Credenciais de IA"
+      description="BYO Key real (doc 01 §5.3) e orçamento mensal — a organização usa a chave da plataforma como fallback quando não há BYO configurada."
+    >
       <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
         <div className="flex items-center justify-between">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Fonte ativa</h4>
-          <Badge variant={org.activeSource === "byo" ? "success" : org.activeSource === "plataforma" ? "warning" : "danger"}>
-            {org.activeSource === "byo" ? "Chave própria (BYO)" : org.activeSource === "plataforma" ? "Chave da plataforma (fallback)" : "Nenhuma credencial"}
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Fonte ativa
+          </h4>
+          <Badge
+            variant={
+              org.activeSource === "byo"
+                ? "success"
+                : org.activeSource === "plataforma"
+                  ? "warning"
+                  : "danger"
+            }
+          >
+            {org.activeSource === "byo"
+              ? "Chave própria (BYO)"
+              : org.activeSource === "plataforma"
+                ? "Chave da plataforma (fallback)"
+                : "Nenhuma credencial"}
           </Badge>
         </div>
         {org.byoConfigured ? (
           <p className="font-sans text-xs text-text-soft">
-            Chave própria cadastrada ({org.byoProvider ? PROVIDER_LABEL[org.byoProvider] : "—"}): <span className="font-mono">{org.byoKeyMasked}</span>
+            Chave própria cadastrada ({org.byoProvider ? PROVIDER_LABEL[org.byoProvider] : "—"}):{" "}
+            <span className="font-mono">{org.byoKeyMasked}</span>
           </p>
         ) : (
-          <p className="font-sans text-xs text-text-muted">Nenhuma chave própria cadastrada — {org.platformKeyConfigured ? "usando a chave compartilhada da plataforma (OpenAI)." : "e a plataforma também não tem chave configurada."}</p>
+          <p className="font-sans text-xs text-text-muted">
+            Nenhuma chave própria cadastrada —{" "}
+            {org.platformKeyConfigured
+              ? "usando a chave compartilhada da plataforma (OpenAI)."
+              : "e a plataforma também não tem chave configurada."}
+          </p>
         )}
 
         <label className="flex flex-col gap-1.5">
@@ -129,7 +169,9 @@ export function AdminAiCredentialsPage() {
           />
         </label>
         <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">Cadastrar/trocar chave própria (BYO) da {PROVIDER_LABEL[providerInput]}</span>
+          <span className="font-sans text-xs font-medium text-text">
+            Cadastrar/trocar chave própria (BYO) da {PROVIDER_LABEL[providerInput]}
+          </span>
           <input
             id="byo-api-key-input"
             type="password"
@@ -140,11 +182,21 @@ export function AdminAiCredentialsPage() {
           />
         </label>
         <div className="flex gap-2">
-          <Button variant="primary" className="h-8 px-3 text-xs" disabled={saving || !keyInput.trim()} onClick={() => void handleSaveKey()}>
+          <Button
+            variant="primary"
+            className="h-8 px-3 text-xs"
+            disabled={saving || !keyInput.trim()}
+            onClick={() => void handleSaveKey()}
+          >
             Salvar chave
           </Button>
           {org.byoConfigured ? (
-            <Button variant="secondary" className="h-8 px-3 text-xs" disabled={saving} onClick={() => void handleClearKey()}>
+            <Button
+              variant="secondary"
+              className="h-8 px-3 text-xs"
+              disabled={saving}
+              onClick={() => void handleClearKey()}
+            >
               Remover e usar a da plataforma
             </Button>
           ) : null}
@@ -153,13 +205,28 @@ export function AdminAiCredentialsPage() {
         <hr className="border-border" />
 
         <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">Orçamento mensal de IA (US$)</span>
-          <input id="ai-monthly-budget-input" type="text" inputMode="decimal" value={budgetInput} onChange={(e) => setBudgetInput(e.target.value)} className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
+          <span className="font-sans text-xs font-medium text-text">
+            Orçamento mensal de IA (US$)
+          </span>
+          <input
+            id="ai-monthly-budget-input"
+            type="text"
+            inputMode="decimal"
+            value={budgetInput}
+            onChange={(e) => setBudgetInput(e.target.value)}
+            className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+          />
         </label>
         <p className="font-sans text-[11px] text-text-muted">
-          Consumo real este mês ({org.currentMonthKey}): US$ {org.currentMonthUsageUsd.toFixed(4)} de US$ {org.monthlyBudgetUsd.toFixed(2)}.
+          Consumo real este mês ({org.currentMonthKey}): US$ {org.currentMonthUsageUsd.toFixed(4)}{" "}
+          de US$ {org.monthlyBudgetUsd.toFixed(2)}.
         </p>
-        <Button variant="secondary" className="h-8 self-start px-3 text-xs" disabled={saving} onClick={() => void handleSaveBudget()}>
+        <Button
+          variant="secondary"
+          className="h-8 self-start px-3 text-xs"
+          disabled={saving}
+          onClick={() => void handleSaveBudget()}
+        >
           Salvar orçamento
         </Button>
 

@@ -1,6 +1,15 @@
 import { apiGet, apiPatch, apiPost } from "./client.js";
 
-export type LeadOrigin = "whatsapp" | "formulario" | "email" | "evento" | "indicacao" | "importacao" | "api" | "integracao" | "manual";
+export type LeadOrigin =
+  | "whatsapp"
+  | "formulario"
+  | "email"
+  | "evento"
+  | "indicacao"
+  | "importacao"
+  | "api"
+  | "integracao"
+  | "manual";
 export type LeadStatus = "novo" | "em-qualificacao" | "qualificado" | "descartado" | "convertido";
 
 export interface LeadAmbiguousMatch {

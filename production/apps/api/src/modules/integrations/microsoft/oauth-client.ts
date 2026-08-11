@@ -1,4 +1,8 @@
-import { ConfidentialClientApplication, type AuthenticationResult, type Configuration } from "@azure/msal-node";
+import {
+  ConfidentialClientApplication,
+  type AuthenticationResult,
+  type Configuration,
+} from "@azure/msal-node";
 import { DELEGATED_SCOPES } from "./scopes.js";
 
 const AUTHORITY_HOST = "https://login.microsoftonline.com";
@@ -29,15 +33,25 @@ export function loadMicrosoftOAuthEnvConfig(): MicrosoftOAuthEnvConfig {
 }
 
 /** Portado de `spike-09-microsoft-365/src/oauth/client.ts` (ADR 0009 §4.1). SDK oficial (`@azure/msal-node`) — mesmo espírito de usar o SDK oficial do provedor já decidido no ADR 0008 para o `googleapis`. */
-export function createMicrosoftConfidentialClient(config: MicrosoftOAuthEnvConfig, tenantId: string): ConfidentialClientApplication {
+export function createMicrosoftConfidentialClient(
+  config: MicrosoftOAuthEnvConfig,
+  tenantId: string,
+): ConfidentialClientApplication {
   const msalConfig: Configuration = {
-    auth: { clientId: config.clientId, authority: `${AUTHORITY_HOST}/${tenantId}`, clientSecret: config.clientSecret },
+    auth: {
+      clientId: config.clientId,
+      authority: `${AUTHORITY_HOST}/${tenantId}`,
+      clientSecret: config.clientSecret,
+    },
   };
   return new ConfidentialClientApplication(msalConfig);
 }
 
 /** Construção real da URL de autorização (Authorization Code flow, sem chamada de rede). */
-export async function buildMicrosoftAuthUrl(client: ConfidentialClientApplication, options: { state: string; loginHint?: string; redirectUri: string }): Promise<string> {
+export async function buildMicrosoftAuthUrl(
+  client: ConfidentialClientApplication,
+  options: { state: string; loginHint?: string; redirectUri: string },
+): Promise<string> {
   return client.getAuthCodeUrl({
     scopes: DELEGATED_SCOPES,
     redirectUri: options.redirectUri,
@@ -48,12 +62,19 @@ export async function buildMicrosoftAuthUrl(client: ConfidentialClientApplicatio
 }
 
 /** Troca o `code` do redirect OAuth por tokens reais. PENDENTE de execução real: precisa de App Registration real e de um `code` genuíno (ADR 0009 §4.1). */
-export async function exchangeMicrosoftCodeForTokens(client: ConfidentialClientApplication, code: string, redirectUri: string): Promise<AuthenticationResult | null> {
+export async function exchangeMicrosoftCodeForTokens(
+  client: ConfidentialClientApplication,
+  code: string,
+  redirectUri: string,
+): Promise<AuthenticationResult | null> {
   return client.acquireTokenByCode({ code, scopes: DELEGATED_SCOPES, redirectUri });
 }
 
 /** Troca um refresh token por um novo access token — chamado pela Activity de renovação do Temporal. */
-export async function refreshMicrosoftAccessToken(client: ConfidentialClientApplication, refreshToken: string): Promise<AuthenticationResult | null> {
+export async function refreshMicrosoftAccessToken(
+  client: ConfidentialClientApplication,
+  refreshToken: string,
+): Promise<AuthenticationResult | null> {
   return client.acquireTokenByRefreshToken({ refreshToken, scopes: DELEGATED_SCOPES });
 }
 
@@ -75,7 +96,9 @@ export function extractRefreshTokenFromCache(client: ConfidentialClientApplicati
   const entries = parsed.RefreshToken ? Object.values(parsed.RefreshToken) : [];
   const refreshToken = entries[0]?.secret;
   if (!refreshToken) {
-    throw new Error("Microsoft não devolveu refresh token no cache MSAL (esperado com offline_access no escopo).");
+    throw new Error(
+      "Microsoft não devolveu refresh token no cache MSAL (esperado com offline_access no escopo).",
+    );
   }
   return refreshToken;
 }

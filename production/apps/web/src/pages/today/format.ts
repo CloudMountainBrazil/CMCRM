@@ -23,7 +23,11 @@ export function formatDaysAgo(days: number): string {
 }
 
 export function formatMeetingTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  return new Date(iso).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 export function formatConfidence(confidence: number | null): string | null {

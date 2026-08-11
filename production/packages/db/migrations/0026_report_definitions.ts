@@ -15,7 +15,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("report_definitions")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("created_by_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("metric", "text", (c) => c.notNull())
@@ -27,13 +29,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("report_definitions_org_idx").on("report_definitions").columns(["organization_id", "created_at"]).execute();
+  await db.schema
+    .createIndex("report_definitions_org_idx")
+    .on("report_definitions")
+    .columns(["organization_id", "created_at"])
+    .execute();
 
   await sql`alter table report_definitions enable row level security`.execute(db);
   await sql`alter table report_definitions force row level security`.execute(db);
-  await sql`create policy report_definitions_select on report_definitions for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy report_definitions_insert on report_definitions for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy report_definitions_delete on report_definitions for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy report_definitions_select on report_definitions for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy report_definitions_insert on report_definitions for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy report_definitions_delete on report_definitions for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, delete on report_definitions to cmcrm_app`.execute(db);
 
   await sql`

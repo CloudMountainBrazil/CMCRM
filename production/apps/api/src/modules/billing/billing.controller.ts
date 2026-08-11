@@ -20,7 +20,10 @@ export class BillingController {
   @Get("ai-governance")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Status real da governança de custo de IA centralizada no CMSaaS (módulo ia_kb, plano, ciclo de billing real)" })
+  @ApiOperation({
+    summary:
+      "Status real da governança de custo de IA centralizada no CMSaaS (módulo ia_kb, plano, ciclo de billing real)",
+  })
   getAiGovernanceStatus() {
     return this.billing.getAiGovernanceStatus();
   }
@@ -28,7 +31,10 @@ export class BillingController {
   @Post("ai-proxy-test")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Dispara uma chamada de IA real, roteada e bilhetada pelo CMSaaS (ADR 0011 §6) — prova ponta a ponta a governança de custo/token" })
+  @ApiOperation({
+    summary:
+      "Dispara uma chamada de IA real, roteada e bilhetada pelo CMSaaS (ADR 0011 §6) — prova ponta a ponta a governança de custo/token",
+  })
   runAiProxyTest(@Body() dto: RunAiProxyTestDto) {
     return this.billing.runAiProxyTest(dto);
   }

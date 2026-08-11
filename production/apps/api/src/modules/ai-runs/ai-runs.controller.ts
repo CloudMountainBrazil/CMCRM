@@ -15,8 +15,16 @@ export class AiRunsController {
   @Get()
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Trace real das execuções de agente (doc 10 §3, '/app/admin/ai/runs') — restrito a Gestor Comercial/Administrador" })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("agentKey") agentKey?: string, @Query("targetType") targetType?: string, @Query("targetId") targetId?: string) {
+  @ApiOperation({
+    summary:
+      "Trace real das execuções de agente (doc 10 §3, '/app/admin/ai/runs') — restrito a Gestor Comercial/Administrador",
+  })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("agentKey") agentKey?: string,
+    @Query("targetType") targetType?: string,
+    @Query("targetId") targetId?: string,
+  ) {
     return this.aiRuns.list(tenantContext, { agentKey, targetType, targetId });
   }
 

@@ -1,16 +1,36 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, type BadgeVariant, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  EmptyState,
+  Input,
+  SkeletonStack,
+  Tabs,
+} from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
-import { type CommunicationDto, type CommunicationStatus, listCommunications } from "../../api/communications.js";
+import {
+  type CommunicationDto,
+  type CommunicationStatus,
+  listCommunications,
+} from "../../api/communications.js";
 import { type MeetingDto, listMeetings } from "../../api/meetings.js";
-import { getOpportunity, moveOpportunityStage, type OpportunityListItemDto } from "../../api/opportunities.js";
+import {
+  getOpportunity,
+  moveOpportunityStage,
+  type OpportunityListItemDto,
+} from "../../api/opportunities.js";
 import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
-import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "../meetings/format.js";
+import {
+  MEETING_STATUS_LABEL,
+  MEETING_STATUS_VARIANT,
+  formatMeetingDateLabel,
+} from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
@@ -40,7 +60,9 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
 function AccountCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">{title}</h4>
+      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        {title}
+      </h4>
       {children}
     </div>
   );
@@ -60,8 +82,19 @@ function CardEmpty({ children }: { children: ReactNode }) {
 }
 
 /** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (mesmo padrão de `CompanyDetailPage`). */
-function ModuleNotBuiltYet({ moduleLabel, phaseLabel }: { moduleLabel: string; phaseLabel: string }) {
-  return <EmptyState title={`${moduleLabel} ainda não existe`} description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`} />;
+function ModuleNotBuiltYet({
+  moduleLabel,
+  phaseLabel,
+}: {
+  moduleLabel: string;
+  phaseLabel: string;
+}) {
+  return (
+    <EmptyState
+      title={`${moduleLabel} ainda não existe`}
+      description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`}
+    />
+  );
 }
 
 interface PendingAdvance {
@@ -112,7 +145,12 @@ export function OpportunityDetailPage() {
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
-    Promise.all([getOpportunity(opportunityId), listPipelines(), listMeetings({ opportunityId }), listCommunications({ opportunityId })])
+    Promise.all([
+      getOpportunity(opportunityId),
+      listPipelines(),
+      listMeetings({ opportunityId }),
+      listCommunications({ opportunityId }),
+    ])
       .then(([opportunityData, pipelines, meetingsData, communicationsData]) => {
         if (cancelled) return;
         setOpportunity(opportunityData);
@@ -170,11 +208,21 @@ export function OpportunityDetailPage() {
   const closedBadge = outcomeBadge(opportunity);
   const riskLevel = opportunityRiskLevel(opportunity);
 
-  const openStagesOrdered = stages.filter((stage) => stage.type === "aberta").sort((a, b) => a.order - b.order);
-  const currentOpenIndex = openStagesOrdered.findIndex((candidate) => candidate.id === opportunity.stageId);
-  const nextStage = currentOpenIndex >= 0 && currentOpenIndex < openStagesOrdered.length - 1 ? openStagesOrdered[currentOpenIndex + 1] : undefined;
+  const openStagesOrdered = stages
+    .filter((stage) => stage.type === "aberta")
+    .sort((a, b) => a.order - b.order);
+  const currentOpenIndex = openStagesOrdered.findIndex(
+    (candidate) => candidate.id === opportunity.stageId,
+  );
+  const nextStage =
+    currentOpenIndex >= 0 && currentOpenIndex < openStagesOrdered.length - 1
+      ? openStagesOrdered[currentOpenIndex + 1]
+      : undefined;
 
-  async function attemptAdvance(stageId: string, extra: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string }): Promise<boolean> {
+  async function attemptAdvance(
+    stageId: string,
+    extra: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string },
+  ): Promise<boolean> {
     if (!opportunity) return false;
     try {
       const updated = await moveOpportunityStage(opportunity.id, { stageId, ...extra });
@@ -182,7 +230,9 @@ export function OpportunityDetailPage() {
       setAdvanceError(null);
       return true;
     } catch (err) {
-      setAdvanceError(err instanceof ApiError ? err.message : "Não foi possível avançar a oportunidade.");
+      setAdvanceError(
+        err instanceof ApiError ? err.message : "Não foi possível avançar a oportunidade.",
+      );
       return false;
     }
   }
@@ -265,7 +315,8 @@ export function OpportunityDetailPage() {
         <div
           className={`rounded-ds border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
         >
-          Oportunidade fechada como {closedBadge.label} — {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
+          Oportunidade fechada como {closedBadge.label} —{" "}
+          {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
         </div>
       ) : null}
 
@@ -274,8 +325,9 @@ export function OpportunityDetailPage() {
           <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
             <span aria-hidden="true">⚠</span>
             <span>
-              Não foi possível avançar para {stages.find((s) => s.id === pendingAdvance.targetStageId)?.name} — faltam dados obrigatórios.
-              Corrija abaixo para continuar.
+              Não foi possível avançar para{" "}
+              {stages.find((s) => s.id === pendingAdvance.targetStageId)?.name} — faltam dados
+              obrigatórios. Corrija abaixo para continuar.
             </span>
           </div>
           <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
@@ -289,7 +341,9 @@ export function OpportunityDetailPage() {
                       <span className="font-medium text-text-soft">Próxima ação</span>
                       <Input
                         value={pendingAdvance.nextAction}
-                        onChange={(event) => setPendingAdvance({ ...pendingAdvance, nextAction: event.target.value })}
+                        onChange={(event) =>
+                          setPendingAdvance({ ...pendingAdvance, nextAction: event.target.value })
+                        }
                         error={pendingAdvance.nextAction.trim().length === 0}
                       />
                     </label>
@@ -300,7 +354,12 @@ export function OpportunityDetailPage() {
                       <Input
                         type="date"
                         value={pendingAdvance.expectedCloseDate}
-                        onChange={(event) => setPendingAdvance({ ...pendingAdvance, expectedCloseDate: event.target.value })}
+                        onChange={(event) =>
+                          setPendingAdvance({
+                            ...pendingAdvance,
+                            expectedCloseDate: event.target.value,
+                          })
+                        }
                       />
                     </label>
                   ) : null}
@@ -309,7 +368,12 @@ export function OpportunityDetailPage() {
                       <span className="font-medium text-text-soft">Motivo da perda</span>
                       <Input
                         value={pendingAdvance.outcomeReason}
-                        onChange={(event) => setPendingAdvance({ ...pendingAdvance, outcomeReason: event.target.value })}
+                        onChange={(event) =>
+                          setPendingAdvance({
+                            ...pendingAdvance,
+                            outcomeReason: event.target.value,
+                          })
+                        }
                         error={pendingAdvance.outcomeReason.trim().length === 0}
                       />
                     </label>
@@ -339,34 +403,53 @@ export function OpportunityDetailPage() {
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 <AccountCard title="Situação atual">
                   {opportunity.latestProposalSummary ? (
-                    <p className="font-sans text-xs text-text">{opportunity.latestProposalSummary}</p>
+                    <p className="font-sans text-xs text-text">
+                      {opportunity.latestProposalSummary}
+                    </p>
                   ) : (
-                    <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>
+                    <CardEmpty>
+                      Sem resumo de situação registrado para esta oportunidade ainda.
+                    </CardEmpty>
                   )}
                 </AccountCard>
                 <AccountCard title="Detalhes comerciais">
                   <ListRow name="Etapa" meta={opportunity.stageName} />
-                  <ListRow name="Valor" meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
+                  <ListRow
+                    name="Valor"
+                    meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
+                  />
                   <ListRow name="Origem" meta={opportunity.origin ?? "—"} />
-                  {opportunity.presalesUserName ? <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} /> : null}
+                  {opportunity.presalesUserName ? (
+                    <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
+                  ) : null}
                 </AccountCard>
                 <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
                   {isClosed ? (
                     <ListRow name={opportunity.outcomeReason ?? "—"} />
                   ) : opportunity.nextAction ? (
-                    <ListRow name={opportunity.nextAction} meta={opportunity.ownerName ?? undefined} />
+                    <ListRow
+                      name={opportunity.nextAction}
+                      meta={opportunity.ownerName ?? undefined}
+                    />
                   ) : (
                     <CardEmpty>Nenhuma próxima ação registrada.</CardEmpty>
                   )}
                 </AccountCard>
                 <AccountCard title="Riscos">
                   <div className="flex items-center justify-between">
-                    <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Nível</span>
-                    <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>{OPPORTUNITY_RISK_LABEL[riskLevel]}</Badge>
+                    <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                      Nível
+                    </span>
+                    <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
+                      {OPPORTUNITY_RISK_LABEL[riskLevel]}
+                    </Badge>
                   </div>
                   {opportunity.risks && opportunity.risks.length > 0 ? (
                     opportunity.risks.map((risk, index) => (
-                      <div key={index} className="flex items-start gap-1.5 font-sans text-xs text-warning">
+                      <div
+                        key={index}
+                        className="flex items-start gap-1.5 font-sans text-xs text-warning"
+                      >
                         <span aria-hidden="true">⚠</span>
                         <span>{risk}</span>
                       </div>
@@ -381,15 +464,27 @@ export function OpportunityDetailPage() {
           {
             value: "stakeholders",
             label: "Stakeholders",
-            content: <ModuleNotBuiltYet moduleLabel="Stakeholders" phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual)" />,
+            content: (
+              <ModuleNotBuiltYet
+                moduleLabel="Stakeholders"
+                phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual)"
+              />
+            ),
           },
-          { value: "atividades", label: "Atividades", content: <ActivityTimeline opportunityId={opportunityId} /> },
+          {
+            value: "atividades",
+            label: "Atividades",
+            content: <ActivityTimeline opportunityId={opportunityId} />,
+          },
           {
             value: "comunicacoes",
             label: "Comunicações",
             content:
               communications.length === 0 ? (
-                <EmptyState title="Nenhuma conversa vinculada" description="Comunicações associadas a esta oportunidade aparecem aqui." />
+                <EmptyState
+                  title="Nenhuma conversa vinculada"
+                  description="Comunicações associadas a esta oportunidade aparecem aqui."
+                />
               ) : (
                 <AccountCard title="Conversas vinculadas">
                   {communications.map((communication) => (
@@ -403,9 +498,12 @@ export function OpportunityDetailPage() {
                       onClick={() => void navigate({ to: "/app/communications" })}
                     >
                       <span className="flex-1 font-sans text-xs font-semibold text-text">
-                        {communication.contactName ?? communication.contactPhone} · {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
+                        {communication.contactName ?? communication.contactPhone} ·{" "}
+                        {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
                       </span>
-                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>{COMMUNICATION_STATUS_LABEL[communication.status]}</Badge>
+                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
+                        {COMMUNICATION_STATUS_LABEL[communication.status]}
+                      </Badge>
                     </button>
                   ))}
                 </AccountCard>
@@ -416,7 +514,10 @@ export function OpportunityDetailPage() {
             label: "Reuniões",
             content:
               meetings.length === 0 ? (
-                <EmptyState title="Nenhuma reunião vinculada" description="Reuniões associadas a esta oportunidade aparecem aqui." />
+                <EmptyState
+                  title="Nenhuma reunião vinculada"
+                  description="Reuniões associadas a esta oportunidade aparecem aqui."
+                />
               ) : (
                 <AccountCard title="Reuniões">
                   {meetings.map((meeting) => (
@@ -429,7 +530,9 @@ export function OpportunityDetailPage() {
                       <span className="flex-1 font-sans text-xs font-semibold text-text">
                         {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
                       </span>
-                      <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>{MEETING_STATUS_LABEL[meeting.status]}</Badge>
+                      <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+                        {MEETING_STATUS_LABEL[meeting.status]}
+                      </Badge>
                     </button>
                   ))}
                 </AccountCard>
@@ -438,7 +541,12 @@ export function OpportunityDetailPage() {
           {
             value: "produtos",
             label: "Produtos",
-            content: <ModuleNotBuiltYet moduleLabel="Produtos vinculados diretamente a esta oportunidade (fora de uma proposta)" phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual — o catálogo real existe desde a Fase 8, mas só é consultado via a aba Propostas)" />,
+            content: (
+              <ModuleNotBuiltYet
+                moduleLabel="Produtos vinculados diretamente a esta oportunidade (fora de uma proposta)"
+                phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual — o catálogo real existe desde a Fase 8, mas só é consultado via a aba Propostas)"
+              />
+            ),
           },
           {
             value: "propostas",
@@ -452,8 +560,21 @@ export function OpportunityDetailPage() {
               />
             ),
           },
-          { value: "documentos", label: "Documentos", content: <DocumentsPanel opportunityId={opportunityId} /> },
-          { value: "presales", label: "PreSales", content: <ModuleNotBuiltYet moduleLabel="Integração PreSales" phaseLabel="uma fase futura (doc 01 §12.2)" /> },
+          {
+            value: "documentos",
+            label: "Documentos",
+            content: <DocumentsPanel opportunityId={opportunityId} />,
+          },
+          {
+            value: "presales",
+            label: "PreSales",
+            content: (
+              <ModuleNotBuiltYet
+                moduleLabel="Integração PreSales"
+                phaseLabel="uma fase futura (doc 01 §12.2)"
+              />
+            ),
+          },
           {
             value: "historico",
             label: "Histórico",
@@ -463,13 +584,20 @@ export function OpportunityDetailPage() {
                 description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
               />
             ) : auditEntries.length === 0 ? (
-              <EmptyState title="Nenhuma alteração registrada" description="O histórico de criação/edição desta oportunidade aparecerá aqui." />
+              <EmptyState
+                title="Nenhuma alteração registrada"
+                description="O histórico de criação/edição desta oportunidade aparecerá aqui."
+              />
             ) : (
               <AccountCard title="Histórico de alterações">
                 {auditEntries.map((entry) => {
                   const { summary, title } = summarizeChanges(entry.changes);
                   return (
-                    <div key={entry.id} className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0" title={title}>
+                    <div
+                      key={entry.id}
+                      className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+                      title={title}
+                    >
                       <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
                         <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
                         <span>·</span>

@@ -19,7 +19,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("sales_targets")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("user_id", "uuid", (c) => c.references("users.id").onDelete("cascade"))
     .addColumn("team_id", "uuid", (c) => c.references("teams.id").onDelete("cascade"))
     .addColumn("period_start", "date", (c) => c.notNull())
@@ -36,15 +38,33 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addCheckConstraint("sales_targets_period_ck", sql`period_end >= period_start`)
     .execute();
 
-  await db.schema.createIndex("sales_targets_org_period_idx").on("sales_targets").columns(["organization_id", "period_start"]).execute();
-  await db.schema.createIndex("sales_targets_org_user_idx").on("sales_targets").columns(["organization_id", "user_id"]).execute();
-  await db.schema.createIndex("sales_targets_org_team_idx").on("sales_targets").columns(["organization_id", "team_id"]).execute();
+  await db.schema
+    .createIndex("sales_targets_org_period_idx")
+    .on("sales_targets")
+    .columns(["organization_id", "period_start"])
+    .execute();
+  await db.schema
+    .createIndex("sales_targets_org_user_idx")
+    .on("sales_targets")
+    .columns(["organization_id", "user_id"])
+    .execute();
+  await db.schema
+    .createIndex("sales_targets_org_team_idx")
+    .on("sales_targets")
+    .columns(["organization_id", "team_id"])
+    .execute();
 
   await sql`alter table sales_targets enable row level security`.execute(db);
   await sql`alter table sales_targets force row level security`.execute(db);
-  await sql`create policy sales_targets_select on sales_targets for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy sales_targets_insert on sales_targets for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy sales_targets_delete on sales_targets for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy sales_targets_select on sales_targets for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy sales_targets_insert on sales_targets for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy sales_targets_delete on sales_targets for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, delete on sales_targets to cmcrm_app`.execute(db);
 
   await sql`

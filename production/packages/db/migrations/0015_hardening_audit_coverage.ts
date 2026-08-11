@@ -27,10 +27,14 @@ const NEW_AUDIT_TABLES = [
   "ai_memory_entries",
 ] as const;
 
+function auditTriggerName(table: string): string {
+  return `audit_${table}`;
+}
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   for (const table of NEW_AUDIT_TABLES) {
     await sql`
-      create trigger ${sql.raw(`audit_${table}`)} after insert or update or delete on ${sql.raw(table)}
+      create trigger ${sql.raw(auditTriggerName(table))} after insert or update or delete on ${sql.raw(table)}
       for each row execute function audit_log_capture()
     `.execute(db);
   }
@@ -38,6 +42,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   for (const table of NEW_AUDIT_TABLES) {
-    await sql`drop trigger if exists ${sql.raw(`audit_${table}`)} on ${sql.raw(table)}`.execute(db);
+    await sql`drop trigger if exists ${sql.raw(auditTriggerName(table))} on ${sql.raw(table)}`.execute(
+      db,
+    );
   }
 }

@@ -23,7 +23,11 @@ export class KeycloakAdminService {
     return new AdminClient(this.baseUrl, token);
   }
 
-  async ensureOrganization(rep: { name: string; alias: string; domains: Array<{ name: string; verified: boolean }> }): Promise<string> {
+  async ensureOrganization(rep: {
+    name: string;
+    alias: string;
+    domains: Array<{ name: string; verified: boolean }>;
+  }): Promise<string> {
     const admin = await this.client();
     return admin.ensureOrganization(this.realm, rep);
   }

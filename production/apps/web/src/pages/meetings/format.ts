@@ -16,5 +16,10 @@ export const MEETING_STATUS_VARIANT: Record<MeetingStatus, BadgeVariant> = {
 };
 
 export function formatMeetingDateLabel(scheduledAt: string): string {
-  return new Date(scheduledAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  return new Date(scheduledAt).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }

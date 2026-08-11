@@ -91,11 +91,31 @@ export function CreateLeadDialog({ onCreated }: CreateLeadDialogProps) {
         <Field label="Nome do contato (opcional)" htmlFor="lead-contact-name">
           <Input id="lead-contact-name" {...register("contactName")} />
         </Field>
-        <Field label="Origem" htmlFor="lead-origin" error={Boolean(errors.origin)} help={errors.origin?.message}>
-          <Select id="lead-origin" value={watch("origin")} onValueChange={(value) => setValue("origin", value)} options={ORIGIN_OPTIONS} />
+        <Field
+          label="Origem"
+          htmlFor="lead-origin"
+          error={Boolean(errors.origin)}
+          help={errors.origin?.message}
+        >
+          <Select
+            id="lead-origin"
+            value={watch("origin")}
+            onValueChange={(value) => setValue("origin", value)}
+            options={ORIGIN_OPTIONS}
+          />
         </Field>
-        <Field label="Canal / contato" htmlFor="lead-channel" error={Boolean(errors.channelHandle)} help={errors.channelHandle?.message}>
-          <Input id="lead-channel" placeholder="Ex.: +55 11 9…, email@empresa.com" error={Boolean(errors.channelHandle)} {...register("channelHandle")} />
+        <Field
+          label="Canal / contato"
+          htmlFor="lead-channel"
+          error={Boolean(errors.channelHandle)}
+          help={errors.channelHandle?.message}
+        >
+          <Input
+            id="lead-channel"
+            placeholder="Ex.: +55 11 9…, email@empresa.com"
+            error={Boolean(errors.channelHandle)}
+            {...register("channelHandle")}
+          />
         </Field>
         <Field label="Mensagem (opcional)" htmlFor="lead-message">
           <Input id="lead-message" {...register("message")} />

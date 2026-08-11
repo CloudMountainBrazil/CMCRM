@@ -64,11 +64,19 @@ export async function putObject(
   };
 }
 
-export async function readStoredObject(root: string, organizationId: string, key: string): Promise<Buffer> {
+export async function readStoredObject(
+  root: string,
+  organizationId: string,
+  key: string,
+): Promise<Buffer> {
   return readFile(objectPath(root, organizationId, key));
 }
 
-export async function deleteObject(root: string, organizationId: string, key: string): Promise<void> {
+export async function deleteObject(
+  root: string,
+  organizationId: string,
+  key: string,
+): Promise<void> {
   await rm(objectPath(root, organizationId, key), { force: true });
 }
 
@@ -91,8 +99,10 @@ export function verifySignedUrl(
   if (Date.now() > input.expiresAtMs) return { valid: false, reason: "expirada" };
   const payload = `${input.organizationId}:${input.key}:${input.expiresAtMs}`;
   const expected = createHmac("sha256", hmacSecret).update(payload).digest("hex");
-  if (expected.length !== input.signature.length) return { valid: false, reason: "assinatura invalida" };
-  if (!timingSafeEqual(Buffer.from(expected), Buffer.from(input.signature))) return { valid: false, reason: "assinatura invalida" };
+  if (expected.length !== input.signature.length)
+    return { valid: false, reason: "assinatura invalida" };
+  if (!timingSafeEqual(Buffer.from(expected), Buffer.from(input.signature)))
+    return { valid: false, reason: "assinatura invalida" };
   return { valid: true };
 }
 
