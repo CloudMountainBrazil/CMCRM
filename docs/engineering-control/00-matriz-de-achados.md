@@ -69,6 +69,11 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P1-018 | 1 | 2026-08-11 | qualidade (tooling) | `knip` sem config de monorepo gera falso positivo generalizado (100% em packages/db: 34 migrations + 33 interfaces `*Table`) | Baixa | ferramenta, não código | Aberto (recomendação de investimento futuro) | — |
 | CMCRM-P1-019 | 1 | 2026-08-11 | qualidade | Duplicação de 4,46% (jscpd), cluster relevante em 7 hooks similares de `pages/today/use*.ts` | Baixa | apps/web/src/pages/today/*.ts | Aberto (recomendação Fase 2, precisa teste antes de extrair abstração) | — |
 | CMCRM-P1-020 | 1 | 2026-08-11 | qualidade | 2 arquivos órfãos (`subscriptions.ts`, `watch-renewal-timing.ts`) ligados a gap conhecido da Fase 7 (integração Microsoft parcial) | Baixa | apps/api/src/modules/integrations/microsoft, shared | Aberto (documentado, não deletado) | — |
+| CMCRM-P2-001 | 2 | 2026-08-11 | performance | `ApprovalsService.list()` com N+1 real (transação `withTenant` por linha), 150-400x mais lento que endpoints comparáveis | Alta | apps/api/src/modules/approvals/approvals.service.ts | Aberto (candidato de correção, fora do escopo desta fase — só medir) | — |
+| CMCRM-P2-002 | 2 | 2026-08-11 | teste | Isolamento cross-tenant/RLS nunca testado em nenhum dos 23 specs e2e existentes (gap estrutural mais sério do inventário desta fase) | Alta | production/e2e/tests | Mitigado (nível integração nesta fase, `tenant-isolation.spec.ts`) | b7a2cf5 |
+| CMCRM-P2-003 | 2 | 2026-08-11 | dependência | `dotenv@17.4.2` imprime propaganda de terceiro (vestauth.com) a cada load de `.env`, inclusive no worker Temporal de produção | Baixa | apps/api, packages/db, infra/temporal, infra/keycloak (dependência `dotenv`) | Aberto (candidato Fase 3, achado incidental) | — |
+| CMCRM-P2-004 | 2 | 2026-08-11 | teste | Job `e2e` (Playwright) deliberadamente adiado do `ci.yml` — stack completa (api+web+temporal+keycloak) ainda não orquestrada em CI | Média | .github/workflows/ci.yml | Aberto (gap documentado, decisão explícita) | 7a0c93e |
+| CMCRM-P2-005 | 2 | 2026-08-11 | teste | 11 de 23 specs e2e só testam happy path, sem nenhum caso negativo/erro próprio (rejeição de sugestão de IA nunca testada em nenhum agente) | Média | production/e2e/tests | Aberto (candidato de reforço, priorizar rejeição de IA) | — |
 
 ---
 
@@ -241,3 +246,63 @@ arquivos** de `apps/web`.
 - **Responsável:** quem retomar a integração Microsoft · **Prazo:** — · **Status:** Aberto (documentado)
 - **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
 - **Risco residual:** Nenhum (código inerte, nunca executado).
+
+### CMCRM-P2-001 — `ApprovalsService.list()` com N+1 real (150-400x mais lento)
+
+- **Fase:** 2 · **Data:** 2026-08-11 · **Categoria:** performance
+- **Severidade:** Alta · **Probabilidade:** Confirmada (medida, não hipótese) · **Impacto:** Médio-Alto (fila de aprovações é fluxo financeiro real, degrada com crescimento de dado) · **Score:** —
+- **Componente:** `apps/api/src/modules/approvals` · **Arquivo:** `approvals.service.ts` · **Linha:** 193 (`list()`) · **Endpoint:** `GET /approvals`
+- **Descrição:** Baseline de performance k6 (task #9) mediu `GET /approvals` com p95 de 1,57s contra ~8ms (`/analytics/pipeline-overview`) e ~3ms (`/report-definitions`) com volume comparável (58 vs. 80 linhas). Causa raiz visível no código: para cada aprovação retornada, `isRowInScope` roda por linha sem cache por chave única, e um `Promise.all` abre uma transação `withTenant` própria por aprovação só para buscar os itens (`selectItems`) — padrão N+1 clássico de conexão-por-linha.
+- **Evidência:** `artifacts/performance/fase-02/k6-summary.json`, `k6-output.txt`, `RESUMO.md`.
+- **Recomendação:** Reescrever `list()` para uma única query batelada (join `approval_items` de uma vez, ou `IN (...)` com os IDs já filtrados por escopo) em vez de N transações. Performance budget proposto: p95 ≤ 250ms.
+- **Responsável:** Fase futura de otimização (fora do escopo da Fase 2 — só medir) · **Prazo:** — · **Status:** Aberto
+- **Commit:** — · **Teste de regressão:** `test/integration/approvals.spec.ts` já cobre o comportamento funcional de `list()` — qualquer refatoração futura deve rodá-lo antes/depois · **Resultado do reteste:** N/A
+- **Risco residual:** Nenhum risco de correção neste momento (não corrigido); risco de negócio é UX degradada com crescimento real da fila, não perda/corrupção de dado.
+
+### CMCRM-P2-002 — Isolamento cross-tenant/RLS nunca testado em nenhum spec e2e
+
+- **Fase:** 2 · **Data:** 2026-08-11 · **Categoria:** teste
+- **Severidade:** Alta · **Probabilidade:** Confirmada · **Impacto:** Alto (RLS é a ÚNICA barreira de isolamento multi-tenant hoje — ver R2 na matriz de riscos) · **Score:** —
+- **Componente:** `production/e2e` · **Arquivo:** todos os 23 specs de `production/e2e/tests/`
+- **Descrição:** Inventário real dos 23 specs e2e (task #11, `docs/engineering-control/fase-02/e2e-inventario.md`) confirmou que nenhum spec tenta acesso cruzado (token/sessão da organização A contra recurso da organização B). O gap era desconhecido até esta fase por falta de inventário anterior.
+- **Evidência:** `docs/engineering-control/fase-02/e2e-inventario.md` (síntese).
+- **Recomendação:** Mitigado no nível de integração nesta mesma fase (`test/integration/tenant-isolation.spec.ts`, 7 testes, prova negativa real feita). Um spec e2e dedicado (2 organizações reais no navegador) continua recomendado para a Fase 3+ como defesa em profundidade, não substituível pelo teste de integração.
+- **Responsável:** Fase 3 (ou reforço futuro de e2e) · **Prazo:** — · **Status:** Mitigado (integração) / Aberto (e2e)
+- **Commit:** `b7a2cf5` (teste de integração desta fase) · **Teste de regressão:** `apps/api/test/integration/tenant-isolation.spec.ts` · **Resultado do reteste:** Passou (7/7, com prova negativa: RLS desabilitado de propósito → 5/7 falharam → restaurado → 15/15 verdes)
+- **Risco residual:** Baixo no nível testado (DB/withTenant); não zero no nível e2e completo (UI pode ter caminho de leitura que não passa por `withTenant` — não confirmado nem descartado).
+
+### CMCRM-P2-003 — `dotenv@17.4.2` imprime propaganda de terceiro em produção
+
+- **Fase:** 2 · **Data:** 2026-08-11 · **Categoria:** dependência
+- **Severidade:** Baixa · **Probabilidade:** Confirmada (reproduzido, lido no código-fonte do pacote) · **Impacto:** Baixo (poluição de log; não é vulnerabilidade de segurança nem vazamento de dado) · **Score:** —
+- **Componente:** `apps/api`, `packages/db`, `infra/temporal`, `infra/keycloak` (dependência `dotenv@17.4.2`) · **Arquivo:** `node_modules/dotenv/lib/main.js` (linha 10, array de "tips")
+- **Descrição:** Achado incidental durante a configuração de testes desta fase: `dotenv@17.4.2` imprime uma "dica" promocional de terceiro (`⌁ auth for agents [www.vestauth.com]`) a cada `config()`/`dotenv/config`, inclusive no worker Temporal de produção (`infra/temporal/src/worker.ts` importa `dotenv/config`). Confirmado lendo o código-fonte do pacote instalado, não é injeção de prompt nem indício de comprometimento — é comportamento documentado no próprio pacote (mensagens promocionais rotativas), mas surpreendente e indesejado num caminho de produção.
+- **Evidência:** `node_modules/dotenv/lib/main.js` linha 10 (`⌁ auth for agents [www.vestauth.com]`) e linha 309 (onde a dica é impressa).
+- **Recomendação:** Ativar `DOTENV_CONFIG_QUIET=true` (ou `{quiet: true}`) nos 4 pacotes que usam `dotenv/config`, ou avaliar pin de versão anterior sem essa telemetria/publicidade. Correção trivial e de baixo risco — candidata a fix rápido na Fase 3, mesmo sendo achado de "qualidade de dependência", não de segurança.
+- **Responsável:** Fase 3 (ou fix trivial antecipado) · **Prazo:** — · **Status:** Aberto (mitigado apenas no código NOVO desta fase — `apps/api/test/setup.ts` usa `quiet: true`; caminhos de produção não tocados, fora do escopo)
+- **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
+- **Risco residual:** Nenhum risco técnico; risco reputacional/de higiene de supply chain marginal.
+
+### CMCRM-P2-004 — Job `e2e` (Playwright) deliberadamente adiado do CI
+
+- **Fase:** 2 · **Data:** 2026-08-11 · **Categoria:** teste
+- **Severidade:** Média · **Probabilidade:** Confirmada (decisão, não bug) · **Impacto:** Médio (os 23 specs e2e só rodam local/manual, sem gate automático de regressão) · **Score:** —
+- **Componente:** `.github/workflows/ci.yml`
+- **Descrição:** O plano da Fase 2 previa adicionar jobs `test` E `e2e` ao CI. Só `test` (Vitest+Supertest) foi adicionado nesta fase — `e2e` exigiria orquestrar toda a stack (api+web+temporal+keycloak+postgres) dentro do runner do GitHub Actions, decisão de infraestrutura maior que o tempo desta fase permitiu, e deliberadamente adiada em vez de entregue malfeita.
+- **Evidência:** comentário no topo de `.github/workflows/ci.yml` (seção atualizada nesta fase).
+- **Recomendação:** Fase futura (candidata: parte da Fase 6/Observabilidade, ou uma fase de infraestrutura de CI dedicada) deve orquestrar a stack completa via `docker compose` no runner e adicionar o job `e2e` rodando os 23 specs reais.
+- **Responsável:** Fase futura de infraestrutura de CI · **Prazo:** — · **Status:** Aberto (decisão registrada, não pendência esquecida)
+- **Commit:** `7a0c93e` (comentário de adiamento documentado) · **Teste de regressão:** — · **Resultado do reteste:** N/A
+- **Risco residual:** Médio — regressões nos 23 specs e2e só são pegas manualmente, não automaticamente a cada PR.
+
+### CMCRM-P2-005 — 11 de 23 specs e2e só testam happy path
+
+- **Fase:** 2 · **Data:** 2026-08-11 · **Categoria:** teste
+- **Severidade:** Média · **Probabilidade:** Confirmada · **Impacto:** Médio (regressões em caminhos de erro/negativos não seriam pegas pela suíte e2e atual)
+- **Componente:** `production/e2e/tests` · **Arquivo:** `ai-analysis.spec.ts`, `analytics-audit.spec.ts`, `billing-platform-operations.spec.ts`, `cnpj-enrichment.spec.ts`, `documents-and-meetings.spec.ts`, `login.spec.ts`, `products-and-proposals.spec.ts`, `report-definitions.spec.ts`, `sla-closing-overdue-and-jobs.spec.ts`, `sla-reassignment.spec.ts`, `tasks-and-my-day.spec.ts`
+- **Descrição:** Inventário real (task #11) confirmou que estes 11 specs (quase metade dos 23) não têm nenhum caso negativo/erro próprio. Mais notável: todo o conjunto de specs de agentes de IA (`ai-agents`, `approvals-real-effect`, `account-intelligence`, `ai-analysis`) só testa o caminho de APROVAÇÃO de sugestões — rejeição de sugestão de IA e confirmação de que nenhum efeito colateral ocorre nunca é testada em nenhum spec.
+- **Evidência:** `docs/engineering-control/fase-02/e2e-inventario.md`.
+- **Recomendação:** Priorizar reforço de caso negativo para os agentes de IA (rejeição de sugestão) por ser o de maior risco de negócio (efeito real automatizado); os demais 10, priorizar conforme risco de cada módulo.
+- **Responsável:** Fase futura de reforço e2e · **Prazo:** — · **Status:** Aberto
+- **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
+- **Risco residual:** Médio — mitigado parcialmente pelos testes unitários desta fase (`ai-approval-decision.listener.spec.ts` cobre rejeição no nível de listener, não e2e).
