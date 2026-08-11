@@ -1,0 +1,76 @@
+Unable to find image 'semgrep/semgrep:latest' locally
+latest: Pulling from semgrep/semgrep
+8c2bdf0351fe: Pulling fs layer
+1188f7830a9b: Pulling fs layer
+e6f31ffc071e: Pulling fs layer
+951e81fc0701: Pulling fs layer
+bd9ddc54bea9: Pulling fs layer
+d8a3f47392b6: Pulling fs layer
+92aee48855cc: Pulling fs layer
+a7d0a8d739dd: Pulling fs layer
+7176e91cff4e: Pulling fs layer
+d1b52ae0368c: Pulling fs layer
+3e36234ec491: Pulling fs layer
+3bcca707100e: Pulling fs layer
+c14d4be20f86: Pulling fs layer
+8c2bdf0351fe: Download complete
+c14d4be20f86: Download complete
+bd9ddc54bea9: Download complete
+d1b52ae0368c: Download complete
+3bcca707100e: Download complete
+a7d0a8d739dd: Download complete
+e6f31ffc071e: Download complete
+7176e91cff4e: Download complete
+3e36234ec491: Download complete
+951e81fc0701: Download complete
+d8a3f47392b6: Download complete
+92aee48855cc: Download complete
+1188f7830a9b: Download complete
+e6f31ffc071e: Pull complete
+f4ea7c53e563: Download complete
+bd9ddc54bea9: Pull complete
+951e81fc0701: Pull complete
+d8a3f47392b6: Pull complete
+92aee48855cc: Pull complete
+d1b52ae0368c: Pull complete
+a7d0a8d739dd: Pull complete
+7176e91cff4e: Pull complete
+1188f7830a9b: Pull complete
+8c2bdf0351fe: Pull complete
+c14d4be20f86: Pull complete
+3bcca707100e: Pull complete
+3e36234ec491: Pull complete
+Digest: sha256:bdf7013b2c3634a487671158da77c554f531742326b543a9464d2adf6c433ac8
+Status: Downloaded newer image for semgrep/semgrep:latest
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 551 files with 693 Code rules:
+                                                                                                                        
+  Language      Rules   Files          Origin      Rules                                                                
+ ─────────────────────────────        ───────────────────                                                               
+  <multilang>      16     551          Community     693                                                                
+  ts               87     496                                                                                           
+  json              3      17                                                                                           
+  yaml             24       5                                                                                           
+  js               81       1                                                                                           
+  bash              1       1                                                                                           
+  html              1       1                                                                                           
+                                                                                                                        
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 2 (2 blocking)
+ • Rules run: 132
+ • Targets scanned: 551
+ • Parsed lines: ~100.0%
+ • Scan skipped: 
+   ◦ Matching --exclude patterns: 11
+   ◦ Files matching .semgrepignore patterns: 7
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 132 rules on 551 files: 2 findings.
