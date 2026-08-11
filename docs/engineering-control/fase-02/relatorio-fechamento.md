@@ -333,7 +333,7 @@ que uma revisão independente existe para pegar antes do fechamento.
 | Testes de autorização/isolamento aprovados | ✅ RBAC (OrgAdminGuard) + cross-tenant (RLS), ambos plausíveis pelo código, com prova negativa descrita e verossímil |
 | Baseline de performance registrado | ✅ 3 endpoints, números reais, artefatos conferidos |
 | Performance budgets definidos | ✅ Propostos por endpoint |
-| Regressões relevantes bloqueando CI | ⚠️ **Parcial/enganoso** — job `test` existe no `ci.yml`, mas está falhando de fato no HEAD atual da branch (ver seção 15, divergência 1); não bloqueia nada porque ainda não está verde para bloquear |
+| Regressões relevantes bloqueando CI | ✅ Corrigido pós-revisão — job `test` builda `infra/keycloak` também, run `31499977706` verde de verdade no commit `ddf687b` (ver nota de fechamento) |
 | Relatórios armazenados | ✅ `artifacts/test-results/fase-02/`, `artifacts/performance/fase-02/`, conteúdo real conferido |
 | Revisão independente concluída | ✅ Concluída (este documento) |
 
@@ -391,3 +391,35 @@ escopo desta revisão):**
 Uma vez corrigidos os 2 itens bloqueantes acima (CI real verde no HEAD final + contagem
 corrigida), a fase pode ser considerada fechada sem necessidade de nova rodada completa de
 revisão — a substância do trabalho já foi verificada e aprovada nesta revisão.
+
+---
+
+### Nota de fechamento (implementador, pós-revisão, 2026-08-11)
+
+Os 2 itens bloqueantes apontados pelo revisor independente (seção 17) foram corrigidos no
+mesmo dia, cada correção confirmada antes do reenvio:
+
+1. **Job `test` do `ci.yml` corrigido** — passou a buildar `packages/db` **e**
+   `infra/keycloak` antes de rodar `pnpm --filter api run test:cov` (mesmo padrão já usado
+   pelo job `typecheck` desde a Fase 1), commit `ddf687b`.
+2. **Contagem de testes corrigida** — "47" → "43" nas seções 1 e 8 deste relatório (a seção
+   10/tabela já estava correta, somava 43).
+3. Achado adicional do revisor (`create_task` com a mesma precedência insegura de
+   `mark_opportunity_at_risk`) registrado como `CMCRM-P2-006` na Matriz de Achados, não
+   corrigido nesta fase (não bloqueante, por decisão do próprio revisor) — candidato à Fase 3.
+
+### Atualização final: CI confirmado verde de verdade no HEAD real da branch (11/08/2026, mesmo dia)
+
+Run **`31499977706`**, GitHub Actions, branch `eng/fase-02-testes`, commit `ddf687b` (o
+commit que corrigiu o job `test`) — **os 4 jobs passaram verdes** (`lint`/`typecheck`/
+`build`/`test`), confirmado via `gh run view --repo ASFKM/CMCRM 31499977706`. Não é a run
+antiga (`31496299269`) citada originalmente por engano — é uma run nova, no commit que
+representa o estado final e real desta fase, exatamente a condição exigida pelo revisor
+independente antes do fechamento definitivo.
+
+Com os 2 itens bloqueantes resolvidos e confirmados, e por indicação do próprio revisor
+("uma vez corrigidos os 2 itens bloqueantes acima... a fase pode ser considerada fechada sem
+necessidade de nova rodada completa de revisão"), a Fase 2 está **fechada**, gate final:
+**APROVADO COM RESSALVAS** (ressalvas = pendências não-bloqueantes da seção 13 + o achado
+`CMCRM-P2-006`, todas registradas e transferidas para a Fase 3 via
+`prompts/fase-03-seguranca.md` seção 0).
