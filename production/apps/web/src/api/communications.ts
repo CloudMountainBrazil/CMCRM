@@ -8,7 +8,10 @@ export interface CommunicationDto {
   id: string;
   channel: string;
   contactPhone: string;
+  contactEmail: string | null;
   contactName: string | null;
+  /** Fase 12 ampliada (11/08/2026): assunto real da thread (migration 0029) — null em threads antigas e em todo o canal 'whatsapp' (nunca teve conceito de assunto). */
+  subject: string | null;
   status: CommunicationStatus;
   companyId: string | null;
   companyName: string | null;
@@ -56,13 +59,27 @@ export interface CommunicationMessageDto {
 export interface SendMessagePayload {
   body: string;
   kind: MessageKind;
+  /** Fase 12 ampliada (11/08/2026): só têm efeito real para `channel === 'email'` — ignorados no ramo WhatsApp. */
+  subject?: string;
+  to?: string[];
+  cc?: string[];
+  bcc?: string[];
+  /** HTML (rich text) do compose — sanitizado no servidor antes de enviar/persistir, ver `outbound-email-sanitize.ts`. */
+  bodyHtml?: string;
 }
 
-export function listCommunications(params?: { status?: CommunicationStatus; companyId?: string; opportunityId?: string }): Promise<CommunicationDto[]> {
+export function listCommunications(params?: {
+  status?: CommunicationStatus;
+  companyId?: string;
+  opportunityId?: string;
+  /** Fase 12 ampliada: busca real (assunto/contato/corpo) — usado pela tela de e-mail. */
+  search?: string;
+}): Promise<CommunicationDto[]> {
   const query = new URLSearchParams();
   if (params?.status) query.set("status", params.status);
   if (params?.companyId) query.set("companyId", params.companyId);
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);
+  if (params?.search) query.set("search", params.search);
   const qs = query.toString();
   return apiGet(`/communications${qs ? `?${qs}` : ""}`);
 }

@@ -1,157 +1,14 @@
 import { useEffect, useState } from "react";
-import DOMPurify from "dompurify";
-import { Badge, Button, EmptyState, SkeletonStack, type BadgeVariant } from "design-system";
+import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
-  downloadCommunicationAttachment,
   listCommunicationMessages,
   sendCommunicationMessage,
-  type CommunicationMessageAttachmentDto,
   type CommunicationMessageDto,
-  type CommunicationStatus,
 } from "../../api/communications.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
-
-function formatBytes(sizeBytesStr: string): string {
-  const bytes = Number(sizeBytesStr);
-  if (!Number.isFinite(bytes)) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-const ATTACHMENT_SCAN_LABEL: Record<CommunicationMessageAttachmentDto["scanStatus"], string> = {
-  pendente: "verificando…",
-  limpo: "",
-  infectado: "bloqueado (infectado)",
-  erro: "bloqueado (falha no scan)",
-};
-
-/**
- * Fase 12 (doc 12), "interface de leitura" — download real via `fetch` autenticado (não um
- * `<a href>` direto: o endpoint exige Bearer token, `apiDownload` já cuida disso) +
- * `URL.createObjectURL` para disparar o download do navegador de verdade.
- */
-async function handleDownloadAttachment(messageId: string, attachment: CommunicationMessageAttachmentDto): Promise<void> {
-  try {
-    const { blob, fileName } = await downloadCommunicationAttachment(messageId, attachment.id);
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-  } catch (err) {
-    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o anexo.");
-  }
-}
-
-/**
- * Fase 12 (doc 12), achado real reportado pelo proprietário do produto testando um e-mail
- * real: imagens embutidas na assinatura (`<img src="cid:...">`, referenciadas pelo
- * `Content-ID` do anexo) apareciam como ícone de imagem quebrada + texto alternativo cru —
- * nenhum navegador sabe resolver um `cid:` sozinho. O anexo já é gravado/escaneado real
- * (`content_id` exposto no DTO desde esta correção); aqui a gente troca `cid:<id>` pelo blob
- * real do anexo (buscado autenticado, mesmo `downloadCommunicationAttachment` do botão de
- * download) ANTES de sanitizar/renderizar — só depois disso o HTML fica pronto pra tela.
- * Enquanto resolve, mostra um esqueleto — nunca a imagem quebrada.
- */
-function EmailBodyHtml({ messageId, html, attachments }: { messageId: string; html: string; attachments: CommunicationMessageAttachmentDto[] }) {
-  const [resolvedHtml, setResolvedHtml] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const blobUrls: string[] = [];
-
-    async function resolve() {
-      let working = html;
-      const cidAttachments = attachments.filter((a) => a.contentId && a.scanStatus === "limpo");
-      for (const attachment of cidAttachments) {
-        const cidPattern = new RegExp(`cid:${attachment.contentId}`, "gi");
-        if (!cidPattern.test(working)) continue;
-        try {
-          const { blob } = await downloadCommunicationAttachment(messageId, attachment.id);
-          const blobUrl = URL.createObjectURL(blob);
-          blobUrls.push(blobUrl);
-          working = working.replace(new RegExp(`cid:${attachment.contentId}`, "gi"), blobUrl);
-        } catch {
-          // Anexo não resolvido — a referência `cid:` fica como está; o navegador mostra
-          // imagem quebrada só para ESSA imagem específica, nunca trava o resto da mensagem.
-        }
-      }
-      if (!cancelled) setResolvedHtml(DOMPurify.sanitize(working, { ADD_ATTR: ["target"] }));
-    }
-
-    void resolve();
-    return () => {
-      cancelled = true;
-      for (const url of blobUrls) URL.revokeObjectURL(url);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `attachments` é um array novo a cada render do pai; reagir só a messageId/html evita loop
-  }, [messageId, html]);
-
-  if (resolvedHtml === null) {
-    return <SkeletonStack widths={["70%", "50%"]} />;
-  }
-  return <div className="email-html-body max-w-full overflow-x-auto break-words" dangerouslySetInnerHTML={{ __html: resolvedHtml }} />;
-}
-
-function MessageAttachments({ messageId, attachments }: { messageId: string; attachments: CommunicationMessageAttachmentDto[] }) {
-  if (attachments.length === 0) return null;
-  return (
-    <div className="mt-2 flex flex-col gap-1 border-t border-black/10 pt-2">
-      {attachments.map((attachment) => {
-        const downloadable = attachment.scanStatus === "limpo";
-        return (
-          <button
-            key={attachment.id}
-            type="button"
-            disabled={!downloadable}
-            onClick={() => void handleDownloadAttachment(messageId, attachment)}
-            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-[11.5px] ${
-              downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
-            }`}
-            title={downloadable ? "Baixar anexo" : ATTACHMENT_SCAN_LABEL[attachment.scanStatus]}
-          >
-            <span className="truncate">📎 {attachment.fileName}</span>
-            <span className="flex-shrink-0 opacity-70">{ATTACHMENT_SCAN_LABEL[attachment.scanStatus] || formatBytes(attachment.sizeBytes)}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-const STATUS_LABEL: Record<CommunicationStatus, string> = {
-  aguardando_humano: "Aguardando humano",
-  em_atendimento: "Em atendimento",
-  resolvida: "Resolvida",
-};
-
-const STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = {
-  aguardando_humano: "warning",
-  em_atendimento: "success",
-  resolvida: "inactive",
-};
-
-function formatTimestamp(value: string): string {
-  return new Date(value).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-}
-
-export interface CommunicationsQueueViewProps {
-  pageTitle: string;
-  emptyTitle: string;
-  emptyDescription: string;
-  /**
-   * Fase 11.4 Parte C: filtro client-side sobre a MESMA fila real já buscada por
-   * `useCommunicationsQueue` (sem endpoint novo, sem paginação server-side hoje — filtrar em
-   * memória aqui não tem o problema que doc 10 §3 registra para busca paginada). `undefined`
-   * = sem filtro (comportamento originalmente único desta tela, preservado por
-   * `CommunicationsPage`, canal misto WhatsApp+e-mail).
-   */
-  channelFilter?: string;
-}
+import { EmailBodyHtml, MessageAttachments, STATUS_LABEL, STATUS_VARIANT, formatTimestamp } from "./communications-shared.js";
 
 /**
  * Fase 5 (doc 10 §3): fila real de Comunicações — evolução do `CommunicationsPage.tsx` do
@@ -168,7 +25,28 @@ export interface CommunicationsQueueViewProps {
  * `CommunicationsPage` (que virou um wrapper fino, comportamento 100% preservado — ver
  * `communications-queue.spec.ts`) para ser reaproveitado por `MessagesPage`
  * (`channelFilter: "whatsapp"`) sem redesenhar a bolha de chat.
+ *
+ * Fase 12 ampliada (11/08/2026): esta view é usada SÓ para WhatsApp a partir de agora — a
+ * tela de e-mail ganhou visual próprio (`EmailQueueView.tsx`, estilo Outlook, lista+leitor+
+ * compose real com assunto/CC/BCC/rich text). Comportamento de WhatsApp aqui é 100%
+ * preservado (nenhuma mudança funcional, só extração de `EmailBodyHtml`/`MessageAttachments`/
+ * `STATUS_LABEL`/`STATUS_VARIANT`/`formatTimestamp` para `communications-shared.tsx`, para
+ * reaproveitar sem duplicar em `EmailQueueView.tsx`).
  */
+export interface CommunicationsQueueViewProps {
+  pageTitle: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  /**
+   * Fase 11.4 Parte C: filtro client-side sobre a MESMA fila real já buscada por
+   * `useCommunicationsQueue` (sem endpoint novo, sem paginação server-side hoje — filtrar em
+   * memória aqui não tem o problema que doc 10 §3 registra para busca paginada). `undefined`
+   * = sem filtro (comportamento originalmente único desta tela, preservado por
+   * `CommunicationsPage`, canal misto WhatsApp+e-mail).
+   */
+  channelFilter?: string;
+}
+
 export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescription, channelFilter }: CommunicationsQueueViewProps) {
   const queue = useCommunicationsQueue();
   const [selectedId, setSelectedId] = useState<string | null>(null);

@@ -7,20 +7,32 @@ const POLL_INTERVAL_MS = 15_000;
  * Fase 5 (doc 10 §3): fila real de Comunicações, mesmo padrão de polling real de
  * `useMyDayTasks` (Fase 4, doc 06 §3.2 "estados de job consultados por API/SSE") — mensagem
  * inbound processada pelo Temporal aparece aqui sem reload, dentro de até 15s.
+ *
+ * Fase 12 ampliada (11/08/2026): `search` opcional (passthrough para `?search=` real no
+ * backend) — usado só por `EmailQueueView.tsx`; `CommunicationsQueueView.tsx` (WhatsApp)
+ * continua chamando sem argumento, comportamento 100% preservado.
  */
-export function useCommunicationsQueue() {
+export function useCommunicationsQueue(params?: { search?: string }) {
+  const search = params?.search ?? "";
   const [data, setData] = useState<CommunicationDto[] | null>(null);
   const [generation, setGeneration] = useState(0);
 
+  // Só reseta pra loading quando a BUSCA muda de verdade — não a cada poll de 15s (evita
+  // regredir o comportamento silencioso original do WhatsApp, que nunca usa `search`, e
+  // evita a lista de e-mail "piscar" pra skeleton a cada poll enquanto o usuário lê).
+  useEffect(() => {
+    setData(null);
+  }, [search]);
+
   useEffect(() => {
     let cancelled = false;
-    listCommunications().then((result) => {
+    listCommunications(search ? { search } : undefined).then((result) => {
       if (!cancelled) setData(result);
     });
     return () => {
       cancelled = true;
     };
-  }, [generation]);
+  }, [generation, search]);
 
   useEffect(() => {
     const interval = setInterval(() => setGeneration((g) => g + 1), POLL_INTERVAL_MS);
