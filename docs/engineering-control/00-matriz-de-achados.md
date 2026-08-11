@@ -74,7 +74,40 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P2-003 | 2 | 2026-08-11 | dependência | `dotenv@17.4.2` imprime propaganda de terceiro (vestauth.com) a cada load de `.env`, inclusive no worker Temporal de produção | Baixa | apps/api, packages/db, infra/temporal, infra/keycloak (dependência `dotenv`) | Aberto (candidato Fase 3, achado incidental) | — |
 | CMCRM-P2-004 | 2 | 2026-08-11 | teste | Job `e2e` (Playwright) deliberadamente adiado do `ci.yml` — stack completa (api+web+temporal+keycloak) ainda não orquestrada em CI | Média | .github/workflows/ci.yml | Aberto (gap documentado, decisão explícita) | 7a0c93e |
 | CMCRM-P2-005 | 2 | 2026-08-11 | teste | 11 de 23 specs e2e só testam happy path, sem nenhum caso negativo/erro próprio (rejeição de sugestão de IA nunca testada em nenhum agente) | Média | production/e2e/tests | Aberto (candidato de reforço, priorizar rejeição de IA) | — |
-| CMCRM-P2-006 | 2 | 2026-08-11 | segurança | Mesmo padrão de precedência insegura de mark_opportunity_at_risk presente, sem correção, em create_task (achado do revisor independente) | Baixa | apps/api/src/modules/ai-agents/ai-approval-decision.listener.ts | Aberto | — |
+| CMCRM-P2-006 | 2 | 2026-08-11 | segurança | Mesmo padrão de precedência insegura de mark_opportunity_at_risk presente, sem correção, em create_task (achado do revisor independente) | Baixa | apps/api/src/modules/ai-agents/ai-approval-decision.listener.ts | Corrigido na Fase 3 (ver CMCRM-P3-010) | fcc61f7 |
+| CMCRM-P3-001 | 3 | 2026-08-11 | segurança | IDOR crítico em `calendar-events` — qualquer usuário lia/editava/apagava evento de calendário de outro (efeito real no Google/Outlook pessoal do dono) | Crítica | apps/api/src/modules/calendar-events | Corrigido | 64f2fb1 |
+| CMCRM-P3-002 | 3 | 2026-08-11 | segurança | `POST /cnpj-enrichment/extract` público para sempre, gastava chave OpenAI da plataforma sem limite | Alta | apps/api/src/modules/cnpj-enrichment | Corrigido | c3f0969, 5fdf553 |
+| CMCRM-P3-003 | 3 | 2026-08-11 | segurança | Path traversal em nome de arquivo de upload (documents/meetings) — sobrescrevia documento de outro registro | Alta | apps/api/src/modules/documents, meetings; infra/temporal/src/storage | Corrigido | 5852d0c |
+| CMCRM-P3-004 | 3 | 2026-08-11 | segurança | Ausência total de headers de segurança HTTP (API e frontend) | Alta | apps/api/src/main.ts; apps/web/vite.config.ts | Corrigido | da8defa |
+| CMCRM-P3-005 | 3 | 2026-08-11 | segurança | `withScheduler()` ativa 5 policies RLS cross-tenant sem recorte de coluna | Alta | packages/db/src/tenant-context.ts | Mitigado (controle compensatório, não eliminado estruturalmente) | 926fa3e |
+| CMCRM-P3-006 | 3 | 2026-08-11 | segurança | Mensagem interna do `jose`/JWKS vazada em erro 401 (oráculo de config + URL interna do Keycloak) | Média | apps/api/.../jwt-auth.guard.ts | Corrigido | 57b50d1 |
+| CMCRM-P3-007 | 3 | 2026-08-11 | segurança | `BusinessWriteGuard`/`AiGovernanceGuard`/`ApprovalDeciderGuard` sem fail-closed explícito em erro de banco | Média | apps/api/src/modules/permissions, approvals | Corrigido | 27d18ea |
+| CMCRM-P3-008 | 3 | 2026-08-11 | segurança | Allowlist de tools de IA não uniforme — `submit_account_analysis`/`submit_ai_report` despachadas sem checar capability do agente | Média | infra/temporal/src/ai/agent-runtime.ts | Aberto | — |
+| CMCRM-P3-009 | 3 | 2026-08-11 | segurança | `GET /companies/:id/account-intelligence` devolve linha crua de `ai_runs` (campos técnicos) entre usuários do mesmo tenant | Média | apps/api/src/modules/companies, ai-analysis | Aberto | — |
+| CMCRM-P3-010 | 3 | 2026-08-11 | segurança | Precedência insegura em `create_task` (mesma classe já corrigida em `mark_opportunity_at_risk`) | Média | apps/api/.../ai-approval-decision.listener.ts | Corrigido | fcc61f7 |
+| CMCRM-P3-011 | 3 | 2026-08-11 | segurança | `GET /billing/ai-governance` vaza dado financeiro cross-tenant (`platform_installation_status` sem RLS, acessível a qualquer autenticado) | Média | apps/api/src/modules/billing | Aberto | — |
+| CMCRM-P3-012 | 3 | 2026-08-11 | segurança | `GET /jobs/active` vaza `organization_id` de outros tenants + mensagem de erro crua (`job_runs` sem RLS) | Média | apps/api/src/modules/jobs | Aberto | — |
+| CMCRM-P3-013 | 3 | 2026-08-11 | segurança | Swagger UI + spec de 122 rotas exposto sem autenticação em qualquer ambiente | Média | apps/api/src/main.ts | Corrigido | 3d730fa |
+| CMCRM-P3-014 | 3 | 2026-08-11 | segurança | `POST /billing/ai-proxy-test` sem rate limit/teto de custo | Média | apps/api/src/modules/billing | Aberto | — |
+| CMCRM-P3-015 | 3 | 2026-08-11 | segurança | `POST /ai/agents/:agentKey/run` contorna rate limit do copiloto e cooldown de inteligência de conta | Média | apps/api/src/modules/ai-agents | Aberto | — |
+| CMCRM-P3-016 | 3 | 2026-08-11 | dependência | `DOTENV_CONFIG_QUIET` pendente (CMCRM-P2-003) | Baixa | packages/db, infra/temporal (.env/.env.example) | Corrigido | 65ef5b7 |
+| CMCRM-P3-017 | 3 | 2026-08-11 | segurança | `jwtVerify` sem `algorithms` fixado (defesa em profundidade) | Baixa | apps/api/.../keycloak-jwt.service.ts | Corrigido | 2246d4a |
+| CMCRM-P3-018 | 3 | 2026-08-11 | segurança | AES-256-GCM decifra sem fixar `authTagLength` (2 arquivos) | Baixa | apps/api, infra/temporal .../token-crypto.ts | Aberto | — |
+| CMCRM-P3-019 | 3 | 2026-08-11 | segurança | `.dockerignore` não cobre chave TLS de dev (`.certs/*.pem`); imagens single-stage rodando como root | Média | infra/dedicated | Aberto | — |
+| CMCRM-P3-020 | 3 | 2026-08-11 | segurança | Sem rate limiting global na API (só 2 guards locais) | Média | apps/api/src/main.ts | Aberto | — |
+| CMCRM-P3-021 | 3 | 2026-08-11 | segurança | Push do Google Pub/Sub não verifica identidade do chamador (`email`/`email_verified`) | Média | apps/api/.../integrations/google/verify-push-token.ts | Aberto | — |
+| CMCRM-P3-022 | 3 | 2026-08-11 | segurança/infra | ClamAV inoperante na topologia dedicada (`docker exec` incompatível com `Dockerfile.worker`) | Média | infra/dedicated, infra/temporal/src/scan | Aberto (infra — precisa decisão de arquitetura) | — |
+| CMCRM-P3-023 | 3 | 2026-08-11 | segurança/infra | Keycloak em `start-dev` + tráfego HTTP em claro na instalação dedicada | **Alta** | infra/dedicated/docker-compose.yml | Aberto — **exige aceite formal do usuário ou correção de infraestrutura dedicada em fase própria** | — |
+| CMCRM-P3-024 | 3 | 2026-08-11 | segurança | Sem revogação/logout forçado — guard não checa `users.status` | Média | apps/api/.../jwt-auth.guard.ts | Aberto | — |
+| CMCRM-P3-025 | 3 | 2026-08-11 | segurança | Ingest IMAP sem teto de tamanho/quantidade de anexos por mensagem | Média | infra/temporal/src/integrations/imap-sync.ts | Aberto | — |
+| CMCRM-P3-026 | 3 | 2026-08-11 | segurança | `oauth_state` sem expiração e sem consumo atômico | Baixa | apps/api/src/modules/integrations | Aberto | — |
+| CMCRM-P3-027 | 3 | 2026-08-11 | segurança | RegExp construída de termo de busca do usuário sem escape (front-end) | Baixa | apps/web/src/pages/communications/communications-shared.tsx | Aberto | — |
+| CMCRM-P3-028 | 3 | 2026-08-11 | segurança | Escopos OAuth Google/Microsoft acima do necessário para a funcionalidade existente | Baixa | apps/api/.../integrations/google, microsoft/scopes.ts | Aberto | — |
+| CMCRM-P3-029 | 3 | 2026-08-11 | segurança | WhatsApp: credencial única global para todos os tenants (limitação conhecida, documentada no código) | Baixa (Média se multi-org) | apps/api/.../whatsapp/graph-client.ts | Aberto | — |
+| CMCRM-P3-030 | 3 | 2026-08-11 | segurança/infra | Temporal / Temporal UI sem autenticação (mitigado por bind loopback) | Média | infra/dedicated, infra/temporal docker-compose | Aberto (infra) | — |
+| CMCRM-P3-031 | 3 | 2026-08-11 | segurança | Guard de SSRF não cobre TEST-NET/multicast/reservado (RFC5737/multicast/240.0.0.0/4) | Baixa | apps/api, infra/temporal .../host-guard.ts | Aberto | — |
+| CMCRM-P3-032 | 3 | 2026-08-11 | segurança | Status HTTP inconsistente em falha de verificação de token (400 em vez de 401 em 1 caminho de erro) | Baixa | apps/api/.../jwt-auth.guard.ts | Aberto | — |
+| CMCRM-P3-033 | 3 | 2026-08-11 | segurança | `Map` de rate limit sem expurgo periódico (cnpj-enrichment/copilot) — cresce sem limite contra IP rotativo | Baixa | apps/api/.../simple-rate-limit.guard.ts, copilot-rate-limit.guard.ts | Aberto | — |
 
 ---
 
@@ -316,6 +349,82 @@ arquivos** de `apps/web`.
 - **Descrição:** No branch `create_task`, `opportunityId: typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : (event.relatedOpportunityId ?? undefined)` dá precedência a `actionArgs.opportunityId` (controlado pelo modelo de IA) sobre `event.relatedOpportunityId` (dado confiável do card de aprovação real) — mesmo padrão já identificado como ALTO e corrigido em `mark_opportunity_at_risk` (ver histórico do arquivo), mas não replicado aqui. Achado do revisor independente da Fase 2 durante a verificação dos testes de proteção do listener.
 - **Evidência:** código-fonte, linha 122-125 do arquivo citado.
 - **Recomendação:** Inverter a precedência (mesma correção já aplicada em `mark_opportunity_at_risk`): `event.relatedOpportunityId ?? (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined)`. Adicionar teste de regressão equivalente ao já existente para `mark_opportunity_at_risk` em `ai-approval-decision.listener.spec.ts`.
-- **Responsável:** Fase 3 (ou fix trivial antecipado) · **Prazo:** — · **Status:** Aberto
-- **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
-- **Risco residual:** Baixo — pior caso é uma tarefa real vinculada à oportunidade errada (mesmo tenant), não perda/vazamento de dado nem ação financeira indevida.
+- **Responsável:** implementador da Fase 3 · **Prazo:** — · **Status:** Corrigido na Fase 3 — ver CMCRM-P3-010 para o detalhe da correção e do teste de regressão
+- **Commit:** fcc61f7 · **Teste de regressão:** 2 testes novos em `ai-approval-decision.listener.spec.ts` · **Resultado do reteste:** Passou
+- **Risco residual:** Nenhum conhecido após a correção.
+
+---
+
+### CMCRM-P3-001 — IDOR crítico em `calendar-events`
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança
+- **Severidade:** Crítica (upgrade da classificação Alto do achador original — ver justificativa) · **Probabilidade:** Alta (exploração trivial, sem pré-requisito além de autenticação comum) · **Impacto:** Alto (leitura de agenda pessoal + escrita/exclusão destrutiva real em conta Google/Outlook de terceiro) · **Score:** —
+- **Componente:** `apps/api/src/modules/calendar-events` · **Arquivo:** `calendar-events.service.ts`, `calendar-events.controller.ts` · **Linha:** 146-177 (list/findById), 415-502 (update/remove antes do fix)
+- **Endpoint:** `GET /calendar-events`, `GET /calendar-events/:id`, `PATCH /calendar-events/:id`, `DELETE /calendar-events/:id`
+- **Descrição:** `calendar_events` é a agenda PESSOAL sincronizada da conta Google/Outlook de cada usuário (não um registro de negócio compartilhado como Companies/People). Nenhum dos 4 métodos checava `owner_user_id` — qualquer usuário autenticado da organização listava/lia/editava/apagava o evento de QUALQUER outro usuário. `DELETE`/`PATCH` tinham efeito real: resolviam o `pushTarget` a partir da conexão OAuth do DONO do evento e chamavam a API do Google/Microsoft de verdade, apagando/reescrevendo o evento na conta pessoal do dono usando os tokens dele. O código continha um comentário justificando isso por analogia com Companies/People (doc 10 §6 v1.4 achado 5) — analogia que não se sustenta: Companies/People são registros de negócio compartilhados da organização; calendário pessoal com efeito real em sistema de terceiro é uma classe de risco categoricamente diferente. **Por isso a severidade foi reclassificada para Crítica nesta matriz**, mesmo o achador original (subagente `security-reviewer`) tendo classificado como Alto.
+- **Evidência:** Prova negativa real — teste rodado ANTES do fix: 4 de 6 casos falharam, confirmando exploração (intruso lia a lista completa, buscava por id, editava e apagava evento de outro usuário, todos com 200 em vez de 404). Depois do fix: 6/6 verdes.
+- **Recomendação:** Aplicado — `resolveViewer()` novo; `list` força `owner_user_id = viewer.userId` para não-admin (ignora `ownerUserId` do query param); `findById`/`update`/`remove` checam posse antes de agir, 404 (não 403) para não vazar existência.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `64f2fb1` · **Teste de regressão:** `apps/api/test/integration/calendar-events-idor.spec.ts` (6 testes) · **Resultado do reteste:** Passou (vermelho→verde confirmado)
+- **Risco residual:** Nenhum conhecido. `org_admin` continua com visão/edição total (esperado).
+
+### CMCRM-P3-002 — `POST /cnpj-enrichment/extract` público para sempre
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança
+- **Severidade:** Alta · **Probabilidade:** Alta (qualquer cliente de rede, sem autenticação) · **Impacto:** Médio-Alto (custo real ilimitado de OpenAI, sem tenant associado, sem rastro em `ai_runs`)
+- **Componente:** `apps/api/src/modules/cnpj-enrichment` · **Arquivo:** `cnpj-enrichment.controller.ts`, `post-install-auth.guard.ts`, `cnpj-enrichment.module.ts` · **Endpoint:** `POST /cnpj-enrichment/extract`
+- **Descrição:** Endpoint chama a OpenAI de verdade (visão para extrair CNPJ de imagem) e era público para sempre, não só durante o wizard de Setup — mesma classe de bug já corrigida em `organizations/bootstrap` (Fase 14/Gate F), nunca propagada para este módulo. Só rate limit por IP (20/min, em memória) protegia.
+- **Evidência:** Leitura do código original (sem `@UseGuards` de sessão no método `extract`); confirmado pelo achador via análise estática (não executou contra OpenAI de verdade, por política).
+- **Recomendação:** Aplicada — `PostInstallAuthGuard` novo: público só enquanto `hasAnyOrganization()` for falso (mesmo padrão do bootstrap); exige `JwtAuthGuard` real depois disso. **Regressão descoberta e corrigida na própria fase:** o guard novo injeta `JwtAuthGuard` via construtor, mas `CnpjEnrichmentModule` não o declarava como provider (só importava `IdentityModule`, que não o exporta) — isso só quebrava o boot em contextos de `TestingModule` mais estreitos (ex. `approvals.spec.ts`, que monta `CompaniesModule → CnpjEnrichmentModule`), não no `AppModule` completo (ordem de resolução mascarava o problema). Descoberto rodando a suíte COMPLETA de testes (não só o spec do achado) — corrigido declarando `JwtAuthGuard` explicitamente em `providers`. Lição registrada em memória do orquestrador (`feedback_nestjs_di_guard_constructor_injection`).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `c3f0969` (fix original), `5fdf553` (fix da regressão de DI) · **Teste de regressão:** `apps/api/test/unit/post-install-auth.guard.spec.ts` (3 testes, unit puro na lógica do guard) · **Resultado do reteste:** Passou; suíte completa (61 testes/11 arquivos) verde após o segundo commit
+- **Risco residual:** `lookup` (BrasilAPI, sem custo pago) permanece público — decisão consciente, fora do escopo deste achado.
+
+### CMCRM-P3-003 — Path traversal em upload de documentos/gravações
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança
+- **Severidade:** Alta · **Probabilidade:** Alta (qualquer usuário com permissão de upload) · **Impacto:** Alto (sobrescrita de conteúdo de outro documento já escaneado, servido sob veredito de antivírus indevido)
+- **Componente:** `apps/api/src/modules/documents`, `apps/api/src/modules/meetings` · **Arquivo:** `documents.service.ts`, `meetings.service.ts`, `storage/filesystem-storage.ts` (2 cópias — `apps/api` e `infra/temporal`)
+- **Descrição:** `storageKey = documents/<id>/${input.fileName}` usava o `filename` cru do multipart (100% controlado pelo cliente) como segmento de path. Um upload com `fileName: "../<outroId>/relatorio.pdf"` sobrescrevia de verdade o arquivo de outro documento. Mesma classe de bug já corrigida no caminho IMAP (`imap-sync.ts`), nunca propagada para `documents`/`meetings`.
+- **Evidência:** Prova negativa real — teste rodado antes do fix: o segundo upload (malicioso) sobrescreveu de fato o conteúdo do primeiro documento no disco (verificado lendo o arquivo físico). Depois do fix: 2/2 verdes, conteúdo do primeiro documento preservado.
+- **Recomendação:** Aplicada — `buildStorageKey()` novo (nunca recebe `fileName`, só identificadores gerados pelo servidor). Bônus: `objectPath()` também passou a comparar com separador de diretório (não só `startsWith`), fechando bypass de prefixo irmão (achado Baixo relacionado).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `5852d0c` · **Teste de regressão:** `apps/api/test/integration/documents-path-traversal.spec.ts` (2 testes) · **Resultado do reteste:** Passou (vermelho→verde confirmado, com prova de sobrescrita real antes do fix)
+- **Risco residual:** Nenhum conhecido nos dois módulos corrigidos.
+
+### CMCRM-P3-004 — Ausência total de headers de segurança HTTP
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança
+- **Severidade:** Alta (pela combinação com token OIDC em `sessionStorage` + HTML de e-mail externo renderizado via `dangerouslySetInnerHTML`, sanitizado por DOMPurify mas sem defesa em profundidade) · **Probabilidade:** Média (exige bypass de sanitização adicional) · **Impacto:** Alto (exfiltração de sessão via XSS, clickjacking sobre ações destrutivas do CRM)
+- **Componente:** `apps/api/src/main.ts`, `apps/web/vite.config.ts`
+- **Descrição:** Probe real contra `/api/health` confirmou zero headers de segurança em toda a aplicação. `vite preview` (o que `infra/dedicated/Dockerfile.web` roda de verdade) também não emitia nenhum.
+- **Evidência:** Probe real antes/depois (`curl -D -`) documentada no relatório. Validação end-to-end: build real + `vite preview` real + Playwright headless confirmando zero violação de CSP e app renderizando normalmente.
+- **Recomendação:** Aplicada — `@fastify/helmet` na API (CSP desligada, API só serve JSON); CSP real + demais headers no `vite preview` do frontend, `connect-src` construído dinamicamente a partir da origem real de API/Keycloak via `loadEnv` (nunca hardcoded).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `da8defa` · **Teste de regressão:** `apps/api/test/integration/security-headers.spec.ts` (3 testes); validação manual do frontend documentada (build+preview+Playwright, sem teste automatizado permanente — ver limitação abaixo)
+- **Risco residual:** Token OIDC em `sessionStorage` continua acessível a XSS até migração para armazenamento em memória/BFF (achado separado, não corrigido nesta fase — ver Fase 4/5). `vite dev` (desenvolvimento, HMR) deliberadamente NÃO recebeu os headers — só a superfície real de produção (`preview`).
+
+### CMCRM-P3-005 — `withScheduler()` sem recorte de coluna nas 5 policies cross-tenant
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança
+- **Severidade:** Alta · **Probabilidade:** Baixa hoje (nenhuma exploração confirmada — os 9 call sites reais só selecionam colunas mínimas), mas o BANCO não impede um `select *` amanhã · **Impacto:** Crítico se explorado (vazaria credencial cifrada de integração de TODOS os tenants)
+- **Componente:** `packages/db/src/tenant-context.ts` · **Tabelas:** `organizations`, `integration_connections`, `integration_watches`, `integration_custom_email_connections`, `integration_calendar_connections`
+- **Descrição:** `withScheduler()` ativa 5 policies RLS permissivas (`current_setting('app.is_scheduler', true) = 'true'`) sem NENHUM recorte de coluna — dentro do bloco, `cmcrm_app` pode ler qualquer coluna de qualquer organização nessas tabelas. 9 call sites reais confirmados (5 em rota HTTP, 3 sem `JwtAuthGuard`), todos hoje disciplinados a selecionar só `id`/`organization_id`/chave de lookup — mas isso é convenção de código, não restrição de banco. O docstring da função estava desatualizado (dizia "uso conhecido: 2", eram 9).
+- **Evidência:** Revisão manual linha a linha dos 9 call sites (confirmados narrow); teste de allowlist provou pegar um uso novo fake fora da lista (adicionado e revertido durante a verificação).
+- **Recomendação — fix estrutural completo (NÃO aplicado nesta fase, registrado para Fase 4/5):** reescrever as 5 policies como views `security_barrier` de coluna restrita, revogando o grant table-wide da policy atual. Requer migração de banco dedicada + bateria de testes de RLS — fora do escopo seguro de aplicar sem uma rodada própria.
+- **Recomendação — controle compensatório aplicado nesta fase:** teste de allowlist real (`with-scheduler-allowlist.spec.ts`) que quebra o CI se qualquer arquivo fora dos 5 já revisados chamar `withScheduler()`; docstring corrigido com a lista real dos 9 call sites.
+- **Responsável:** implementador desta fase (mitigação) · fix estrutural completo requer decisão do usuário sobre quando rodar a migração de views · **Prazo:** — · **Status:** Mitigado (controle compensatório aplicado, risco estrutural NÃO eliminado — permanece Alto na matriz até a migração de views ser feita)
+- **Commit:** `926fa3e` · **Teste de regressão:** `apps/api/test/unit/with-scheduler-allowlist.spec.ts` (2 testes, prova negativa real de que pega uso novo) · **Resultado do reteste:** Passou
+- **Risco residual:** Alto, documentado explicitamente — um único `select *` novo em qualquer um dos 9 call sites, sem que alguém rode a allowlist localmente antes de commitar (o CI pega, mas só nesse ponto), ainda vazaria credencial cross-tenant. Modelo de deploy atual (1 organização por instalação dedicada) contém o impacto prático hoje; se o modelo SaaS compartilhado avançar (D3/R6), este achado sobe a bloqueante de pré-requisito.
+
+### CMCRM-P3-023 — Keycloak em `start-dev` + tráfego HTTP em claro na instalação dedicada
+
+- **Fase:** 3 · **Data:** 2026-08-11 · **Categoria:** segurança/infraestrutura
+- **Severidade:** Alta · **Probabilidade:** Média (exige acesso à mesma rede da instalação — portas hoje bindadas em `127.0.0.1`, mas o hop proxy-reverso→container real, quando existir, seria HTTP puro) · **Impacto:** Alto (interceptação de token de sessão/senha de admin em texto claro)
+- **Componente:** `infra/dedicated/docker-compose.yml` · **Descrição:** `command: ["start-dev", ...]`, `KC_HOSTNAME_STRICT_HTTPS: "false"`, `KC_HTTP_ENABLED: "true"` — `start-dev` é explicitamente não suportado em produção pelo próprio Keycloak (cache local, checagem de hostname relaxada). Pendência já citada em comentário no `Dockerfile.web` como "fica para a Fase 14 (hardening/release)" — a Fase 14 fechou sem endereçar.
+- **Evidência:** Leitura do compose + probe de dois subagentes independentes (mesma conclusão).
+- **Recomendação:** Migrar para `start --optimized` com `KC_HOSTNAME` real + `KC_PROXY_HEADERS=xforwarded`, e terminação TLS obrigatória via reverse proxy (Caddy/Traefik/Nginx) antes de qualquer instalação em cliente real.
+- **Responsável:** **Decisão do usuário/dono do produto** — esta é uma mudança de topologia de deploy (infraestrutura/release), fora do escopo de "código próprio" desta fase (item 8 do prompt da Fase 3 exclui pentest/infra ampla). Não corrigido nesta fase.
+- **Prazo:** a definir pelo usuário · **Status:** **Aberto — Alto, aguardando decisão explícita do usuário: (a) aceitar formalmente como risco conhecido de release-readiness com controle compensatório e expiração, ou (b) tratar como bloqueador de qualquer instalação em cliente real até corrigido.** Nenhum agente pode aceitar este risco sozinho (regra do programa para severidade Alta/Crítica).
+- **Commit:** — · **Teste de regressão:** N/A (mudança de infraestrutura) · **Resultado do reteste:** N/A
+- **Risco residual:** Total, até a decisão acima ser tomada e executada.
