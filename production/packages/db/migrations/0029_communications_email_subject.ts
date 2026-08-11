@@ -1,4 +1,4 @@
-import { Kysely, sql } from "kysely";
+import type { Kysely } from "kysely";
 
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 12 ("escopo ampliado 09/08/2026") —

@@ -90,8 +90,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("approvals")
     .columns(["organization_id", "related_lead_id"])
     .unique()
-    .where("status", "=", "pendente")
-    .where("category", "=", "ia")
+    .where(sql.ref("status"), "=", "pendente")
+    .where(sql.ref("category"), "=", "ia")
     .execute();
 
   await db.schema.alterTable("approval_items").addColumn("payload", "jsonb").execute();

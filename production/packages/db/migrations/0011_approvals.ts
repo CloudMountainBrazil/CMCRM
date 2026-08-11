@@ -71,7 +71,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("approvals")
     .columns(["organization_id", "related_proposal_id"])
     .unique()
-    .where("status", "=", "pendente")
+    .where(sql.ref("status"), "=", "pendente")
     .execute();
   await sql`
     create trigger approvals_set_updated_at

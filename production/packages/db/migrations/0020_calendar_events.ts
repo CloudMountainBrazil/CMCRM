@@ -71,7 +71,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .on("integration_calendar_connections")
     .column("organization_id")
     .unique()
-    .where("user_id", "is", null)
+    .where(sql.ref("user_id"), "is", null)
     .execute();
   await db.schema
     .createIndex("integration_calendar_org_user_idx")
