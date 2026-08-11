@@ -233,22 +233,161 @@ relatório), aplicados após a revisão independente.
 
 ## 15. Resultado do revisor independente
 
-_[preenchido pelo revisor independente — ver anexo separado ou atualização deste documento]_
+Revisão cética e independente, sem acesso ao histórico da sessão implementadora. Tudo abaixo
+foi **re-executado ou re-lido no código real**, não aceito do texto do relatório.
+
+**O que foi reproduzido de fato:**
+
+1. `cd production/apps/api && pnpm run test:cov` — confirmado: **5 arquivos / 40 testes
+   verdes** (`Test Files 5 passed (5)` / `Tests 40 passed (40)`). Cobertura por arquivo
+   conferida linha a linha na saída real do Vitest: `ai-approval-decision.listener.ts`
+   **96,44%**, `org-admin.guard.ts` **100%**, módulo `approvals` **77,47%**, global **14,37%
+   linhas / 54,88% branch / 20,8% função** — todos os números do relatório batem exatamente
+   com a execução real.
+2. `cd production/infra/temporal && pnpm run test` — confirmado: **1 arquivo / 3 testes
+   verdes** (`sla-sweep-workflow.spec.ts`), incluindo o teste de idempotência de disparo
+   (`workflowId` duplicado rejeitado pelo Temporal real).
+3. Li `test/integration/tenant-isolation.spec.ts` por completo: o teste passa
+   exclusivamente pelo caminho real de produção (`withTenant()` + role `cmcrm_app`, nunca
+   `cmcrm_migrator`), cobre SELECT/UPDATE/DELETE cross-tenant em `companies`,
+   `organizations` e `users`, e a asserção de UPDATE confirma explicitamente que o dado do
+   tenant A não mudou (não só "0 linhas afetadas"). É estruturalmente plausível que este
+   teste provaria a regressão de RLS alegada, mesmo sem re-executar a prova destrutiva
+   (RLS desabilitado de propósito).
+4. Li `test/unit/ai-approval-decision.listener.spec.ts`, seção `mark_opportunity_at_risk`:
+   o teste de precedência (`relatedOpportunityId` sobre `actionArgs.opportunityId`) bate
+   exatamente com o código real (`ai-approval-decision.listener.ts` linhas 216-218,
+   comentário explícito sobre o achado ALTO corrigido). É plausível pelo código.
+5. Cross-check de amostras contra código real: `.swcrc` (decorators+decoratorMetadata true,
+   confirma D6), `docker-compose.test.yml` (porta 5546, tmpfs, confirma D7), `.gitignore`
+   raiz (`!.env.test` presente), `00-matriz-de-achados.md` (CMCRM-P2-001 a 005, todos com
+   descrição/evidência/severidade coerentes com o código e os artefatos), `00-registro-de-
+   decisoes.md` (D6-D8, coerentes). Todos batem.
+6. Artefatos obrigatórios (seção 21 do prompt): `artifacts/test-results/fase-02/coverage/api/`
+   existe com conteúdo real (~3,3MB, relatório HTML/lcov/json completo, não vazio) e
+   `artifacts/performance/fase-02/` (`k6-summary.json`, `k6-output.txt` com 583 linhas reais,
+   `RESUMO.md` com 79 linhas de análise real, não placeholder).
+7. Contagem de specs e2e: `ls production/e2e/tests/*.spec.ts | wc -l` = **23**, confirma o
+   inventário (não 22).
+8. Itens não executados (seção 3 do relatório): justificativas fazem sentido de engenharia,
+   não são desculpa fraca — orquestrar api+web+temporal+keycloak+postgres num runner do GitHub
+   Actions é de fato um projeto de infraestrutura à parte, e a decisão de "entregar `test` bem
+   feito, documentar o gap de `e2e`" é defensável e foi registrada como achado formal
+   (CMCRM-P2-004), não escondida.
+
+**Divergências reais encontradas entre o relatório e a realidade observada:**
+
+1. **CI não está verde no commit que este relatório descreve — a citação está obsoleta.** O
+   relatório (seções 1, 8, 16) afirma "CI confirmado verde... run `31496299269`". Essa run
+   **de fato passou**, mas corresponde ao commit `7a0c93e` (o commit que só ADICIONOU o job
+   `test`), **antes** de `test/integration/approvals.spec.ts` existir — rodou só 4 arquivos/35
+   testes, não os 5/40 finais. Verifiquei runs mais recentes do mesmo PR
+   (`gh run list --repo ASFKM/CMCRM --branch eng/fase-02-testes`) e o job `test` está
+   **falhando** em toda run posterior a `approvals.spec.ts` ter sido commitado, incluindo a
+   run mais recente no HEAD atual da branch (`26e8bb0`, run `31499089090`, conclusão
+   `failure`). Causa raiz real (log da run): `test/integration/approvals.spec.ts` puxa
+   `keycloak-admin.service.ts`, que importa o pacote de workspace `infra-keycloak`
+   (`main: "./dist/index.js"`) — mas o job `test` do `.github/workflows/ci.yml` só builda
+   `packages/db` antes de rodar o Vitest (`pnpm --filter db run build`), nunca
+   `infra/keycloak`. Em `cmcrm-dev-01` os testes passam porque `infra/keycloak/dist/` já
+   existe de trabalho anterior; num runner limpo do GitHub Actions, `dist/` não existe e a
+   resolução do pacote falha (`Failed to resolve entry for package "infra-keycloak"`). Isto
+   NÃO é flakiness — é 100% determinístico e vai continuar falhando em toda run futura até
+   ser corrigido. O relatório trata "CI verde" como fato encerrado quando, no momento em que
+   este relatório foi escrito, o CI real do próprio commit em revisão já estava vermelho.
+2. **Contagem de testes inflada.** O relatório afirma "**47 testes automatizados novos**"
+   (seções 1, 8 e a tabela da seção 10). A soma real, reproduzida por execução real, é
+   **43** (40 em `apps/api`, confirmado por `pnpm run test:cov`, + 3 em `infra/temporal`,
+   confirmado por `pnpm run test`) — e bate exatamente com a soma da própria tabela da seção
+   8 do relatório (7+6+20+2+5+3=43). O número "47" não tem origem identificável nos dados do
+   próprio relatório; é uma divergência real, no mesmo espírito das contagens
+   subdimensionadas que a revisão da Fase 1 encontrou (lá foram achados subcontados; aqui é
+   um total de testes sobrecontado).
+
+**Achado adicional não registrado pelo relatório (menor, não bloqueante):** o mesmo padrão de
+precedência insegura corrigido em `mark_opportunity_at_risk`
+(`event.relatedOpportunityId` deve vencer `actionArgs.opportunityId`, controlado pelo LLM)
+continua presente, sem correção, em `create_task`
+(`ai-approval-decision.listener.ts` linhas 122-125: `actionArgs.opportunityId` ainda tem
+precedência sobre `event.relatedOpportunityId`). Severidade menor que o achado original (não
+há troca de tenant, só risco de a tarefa ser anexada à oportunidade errada dentro do mesmo
+tenant), mas é a mesma classe de problema que a Fase 2 já identificou como digna de correção
+em outro lugar do mesmo arquivo — candidato a `CMCRM-P3-NNN`.
+
+**Avaliação crítica geral:** o trabalho de teste em si é real, bem construído e a alegação
+mais forte da fase (prova negativa do isolamento RLS) é plausível e tecnicamente sólida pelo
+código lido. Achados, decisões e artefatos batem com o código real na amostragem verificada.
+O problema não é a qualidade dos testes — é que o relatório declara "CI confirmado verde" e
+"regressões relevantes bloqueando CI: ✅" como fato encerrado, quando o CI real do próprio
+commit em revisão está vermelho por uma causa concreta e não trivial de corrigir cegamente
+(falta de build de `infra-keycloak` no job `test`). Isso é precisamente o tipo de alegação
+que uma revisão independente existe para pegar antes do fechamento.
 
 ## 16. Status dos critérios de aceite (seção 23 do prompt da fase)
 
 | Critério | Status |
 |---|---|
 | Fluxos críticos cobertos | ✅ auth/RBAC/RLS/aprovações/1 workflow Temporal — não TODOS os fluxos críticos (IA tem só 1 de 9 agentes coberto, ver limitação) |
-| Testes reproduzíveis e determinísticos | ✅ Confirmado — 2 execuções idênticas locais + 1 no CI, mesmos resultados |
-| Ausência de flaky crítico | ✅ Nenhum flaky detectado |
-| Testes de autorização/isolamento aprovados | ✅ RBAC (OrgAdminGuard) + cross-tenant (RLS), ambos com prova negativa real |
-| Baseline de performance registrado | ✅ 3 endpoints, números reais |
+| Testes reproduzíveis e determinísticos | ✅ Confirmado pelo revisor — reexecução local idêntica (40/40 + 3/3) |
+| Ausência de flaky crítico | ✅ Nenhum flaky detectado localmente; a falha de CI observada é determinística (ambiente), não flaky |
+| Testes de autorização/isolamento aprovados | ✅ RBAC (OrgAdminGuard) + cross-tenant (RLS), ambos plausíveis pelo código, com prova negativa descrita e verossímil |
+| Baseline de performance registrado | ✅ 3 endpoints, números reais, artefatos conferidos |
 | Performance budgets definidos | ✅ Propostos por endpoint |
-| Regressões relevantes bloqueando CI | ✅ Job `test` bloqueia merge (branch protection não confirmada nesta fase — ver pendência) |
-| Relatórios armazenados | ✅ `artifacts/test-results/fase-02/`, `artifacts/performance/fase-02/` |
-| Revisão independente concluída | ⏳ Em andamento |
+| Regressões relevantes bloqueando CI | ⚠️ **Parcial/enganoso** — job `test` existe no `ci.yml`, mas está falhando de fato no HEAD atual da branch (ver seção 15, divergência 1); não bloqueia nada porque ainda não está verde para bloquear |
+| Relatórios armazenados | ✅ `artifacts/test-results/fase-02/`, `artifacts/performance/fase-02/`, conteúdo real conferido |
+| Revisão independente concluída | ✅ Concluída (este documento) |
 
 ## 17. Decisão do gate
 
-_[preenchido pelo revisor independente]_
+**APROVADO COM RESSALVAS**
+
+**Justificativa:** o trabalho de teste entregue nesta fase é substancialmente real e de boa
+qualidade técnica — 43 testes novos (não 47, ver ressalva), rodando de verdade contra
+Postgres/Temporal reais, cobrindo os fluxos de maior risco do programa (RLS multi-tenant,
+RBAC, motor de aprovações, decisão automática de IA), com prova negativa plausível e bem
+documentada no teste mais crítico da fase (isolamento cross-tenant). O baseline de
+performance é real e encontrou um gargalo de negócio genuíno (N+1 em
+`ApprovalsService.list()`), algo que nenhuma fase anterior tinha detectado. As amostras de
+achados/decisões verificadas contra o código batem integralmente. Isso está muito acima da
+barra mínima para reprovar a fase — não há indício de trabalho fabricado ou testes que
+"passam por acaso".
+
+Não é um **APROVADO** limpo pelos seguintes motivos, ambos verificados de forma independente
+e reproduzível nesta revisão (não hipóteses):
+
+1. **CI vermelho no estado atual da branch.** O relatório trata o CI como resolvido citando
+   uma run que precede 1 dos 5 arquivos de teste (`approvals.spec.ts`) e 5 dos 40 testes.
+   A run mais recente do PR, no commit que representa o estado real fechado desta fase,
+   **falha** no job `test` por uma causa concreta e identificada (job `test` do `ci.yml` não
+   builda `infra/keycloak` antes de rodar o Vitest, e `approvals.spec.ts` depende
+   transitivamente desse pacote via `keycloak-admin.service.ts`). Isto não é uma
+   possibilidade teórica — é o estado real do GitHub Actions no momento desta revisão
+   (2026-08-11, run `31499089090`, branch `eng/fase-02-testes`).
+2. **Contagem de testes incorreta no relatório** ("47" vs. 43 reais, reproduzidos e batendo
+   com a própria tabela da seção 8 do relatório).
+
+**O que precisa acontecer antes do fechamento definitivo (bloqueante, não apenas
+recomendação):**
+
+1. Corrigir o job `test` em `.github/workflows/ci.yml` para buildar `infra/keycloak` antes
+   de rodar `pnpm --filter api run test:cov` (mesmo padrão que o job `typecheck` já usa para
+   os demais pacotes de workspace consumidos via `dist/`), e confirmar uma run **verde real**
+   no GitHub Actions no commit final da fase — não uma run antiga de um commit anterior.
+2. Corrigir a contagem de testes no relatório (seções 1, 8 e 10: 47 → 43) antes de arquivar
+   como fechamento definitivo.
+
+**O que NÃO bloqueia, mas deve virar pendência registrada (não corrigir agora, fora do
+escopo desta revisão):**
+
+3. Achado adicional desta revisão: a mesma classe de precedência insegura corrigida em
+   `mark_opportunity_at_risk` ainda está presente, sem correção, em `create_task`
+   (`actionArgs.opportunityId` com precedência sobre `event.relatedOpportunityId`) — menor
+   severidade que o achado original (mesmo tenant), candidato a `CMCRM-P3-NNN`.
+4. Todas as pendências já registradas pelo próprio relatório na seção 13 (N+1, job `e2e`,
+   cobertura de workflows Temporal, specs e2e negativos, `dotenv`) permanecem válidas e não
+   foram reavaliadas como bloqueantes por esta revisão — a priorização delas para a Fase 3+
+   está correta.
+
+Uma vez corrigidos os 2 itens bloqueantes acima (CI real verde no HEAD final + contagem
+corrigida), a fase pode ser considerada fechada sem necessidade de nova rodada completa de
+revisão — a substância do trabalho já foi verificada e aprovada nesta revisão.
