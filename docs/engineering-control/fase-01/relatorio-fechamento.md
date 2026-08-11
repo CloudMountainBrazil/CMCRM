@@ -219,9 +219,14 @@ que o impediria de rodar — achado pelo revisor, corrigido no mesmo dia).
 
 ## 13. Pendências
 
-1. Abrir o PR de `eng/fase-01-qualidade` → `master` no GitHub e **confirmar visualmente que
-   os 3 jobs do CI agora rodam verdes** (o defeito que os impedia de rodar — R13 — já foi
-   corrigido; falta só a confirmação visual, bloqueada por falta de `gh` CLI nesta sessão).
+1. ~~Abrir o PR e confirmar visualmente que os 3 jobs do CI rodam verdes.~~ **Concluída.**
+   `gh` CLI encontrado já autenticado no host local desta sessão (não em `cmcrm-dev-01`,
+   nunca tinha sido checado ali antes) — PR #1 aberto
+   (`https://github.com/ASFKM/CMCRM/pull/1`), 2 defeitos reais adicionais achados e
+   corrigidos num checkout limpo do Actions (job `typecheck` não buildava `packages/db`
+   nem `infra/keycloak` antes de rodar — nunca reproduzido localmente porque o host de dev
+   já tinha os `dist/` de sessões anteriores). Os 3 jobs passaram verdes de verdade na run
+   `31493526918`.
 2. Decisão do dono do produto sobre mover `design-system` para `production/packages`
    (CMCRM-P1-017) — só recomendado, não executado.
 3. ~~Triagem dos 2 candidatos a novo risco (R11/R12) pelo revisor independente.~~ Concluída
@@ -453,7 +458,7 @@ documentação, rollback, riscos residuais) o revisor **confirma como atendidos*
 | Achados críticos de qualidade corrigidos | ✅ (nenhum Crítico; 1 Alto no código do produto corrigido; 1 Alto no próprio CI da fase, achado pelo revisor e corrigido no mesmo dia — R13) |
 | Código morto crítico removido | Parcial — 2 arquivos órfãos identificados e **documentados como não-mortos** (gap conhecido, não deletados) |
 | Duplicações relevantes reduzidas ou justificadas | ✅ (4,46%, moderado, sem cluster crítico não documentado) |
-| CI rodando e verde | ⚠️ Defeito real encontrado pelo revisor (`pnpm/action-setup@v4` sem versão) **corrigido no mesmo dia**; comandos validados localmente; **ainda não confirmado rodando verde no GitHub Actions real** (ver pendência 1 — só falta a observação visual) |
+| CI rodando e verde | ✅ **Confirmado rodando verde no GitHub Actions real** (PR #1, run `31493526918`, 11/08/2026) — 3 defeitos reais achados e corrigidos no processo (`pnpm/action-setup@v4` sem versão; `packages/db` e `infra/keycloak` sem build antes do typecheck), nenhum reproduzível localmente porque o host de dev já tinha estado acumulado |
 | Documentação atualizada | ✅ |
 | Revisão independente concluída | Ver seção 15 |
 | Rollback documentado | ✅ |
@@ -582,5 +587,30 @@ revisão:
 
 Nada disto altera o veredito **APROVADO COM RESSALVAS** do revisor — as ressalvas eram sobre
 a confiabilidade do registro e o funcionamento do CI, ambas endereçadas; o merge segue
-liberado conforme a recomendação acima, restando apenas a confirmação visual do Actions
-como item humano.
+liberado conforme a recomendação acima.
+
+### Atualização final: CI confirmado verde de verdade (11/08/2026, mesmo dia)
+
+O item 1 (única condição que o revisor considerou bloqueante) também foi fechado nesta
+sessão. `gh` CLI foi encontrado já autenticado neste host local (diferente de
+`cmcrm-dev-01`, onde de fato não há credencial — isso nunca tinha sido checado no host
+local antes). PR aberto (`https://github.com/ASFKM/CMCRM/pull/1`) e acompanhado em tempo
+real.
+
+**A primeira run real revelou 2 defeitos adicionais**, nenhum detectável localmente porque
+o host de dev acumulava estado de sessões anteriores (`dist/` de `packages/db` e
+`infra/keycloak` já existia, mascarando que nada no workflow os gerava do zero):
+- Round 1: `typecheck` falhou — `Cannot find module 'db'`.
+- Round 2 (após buildar `db`): `typecheck` falhou de novo — `Cannot find module
+  'infra-keycloak'`.
+- Round 3 (após buildar os dois): **`lint` ✓, `typecheck` ✓, `build` ✓ — os 3 jobs
+  passaram verdes numa run real do GitHub Actions** (PR #1, run `31493526918`).
+
+Cada correção foi antes **reproduzida localmente** (removendo o `dist/` correspondente e
+rodando `pnpm run typecheck` do zero, confirmando o mesmo erro do CI) e só então aplicada e
+reenviada — mesma disciplina de "não corrigir às cegas" do resto desta fase.
+
+Critério "CI rodando e verde" da seção 16: de ✅ (nunca observado) → ❌ (revisor, defeito
+real) → **✅ confirmado de verdade**. R3 e R13 atualizados para "Resolvido" em
+`00-matriz-de-riscos.md`. PR #1 permanece aberto para o usuário decidir sobre o merge —
+esta sessão não mergeia em `master` sem pedido explícito.
