@@ -54,6 +54,10 @@ const GENERIC_AUDIT_TABLES = [
 
 const UPDATE_DELETE_ONLY_AUDIT_TABLES = ["teams", "users"] as const;
 
+function auditTriggerName(table: string): string {
+  return `audit_${table}`;
+}
+
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("audit_log")
@@ -142,7 +146,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   for (const table of GENERIC_AUDIT_TABLES) {
     await sql`
-      create trigger ${sql.raw(`audit_${table}`)} after insert or update or delete on ${sql.raw(table)}
+      create trigger ${sql.raw(auditTriggerName(table))} after insert or update or delete on ${sql.raw(table)}
       for each row execute function audit_log_capture()
     `.execute(db);
   }
@@ -154,7 +158,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   for (const table of UPDATE_DELETE_ONLY_AUDIT_TABLES) {
     await sql`
-      create trigger ${sql.raw(`audit_${table}`)} after update or delete on ${sql.raw(table)}
+      create trigger ${sql.raw(auditTriggerName(table))} after update or delete on ${sql.raw(table)}
       for each row execute function audit_log_capture()
     `.execute(db);
   }
@@ -162,11 +166,15 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
 export async function down(db: Kysely<unknown>): Promise<void> {
   for (const table of UPDATE_DELETE_ONLY_AUDIT_TABLES) {
-    await sql`drop trigger if exists ${sql.raw(`audit_${table}`)} on ${sql.raw(table)}`.execute(db);
+    await sql`drop trigger if exists ${sql.raw(auditTriggerName(table))} on ${sql.raw(table)}`.execute(
+      db,
+    );
   }
   await sql`drop trigger if exists audit_company_people on company_people`.execute(db);
   for (const table of GENERIC_AUDIT_TABLES) {
-    await sql`drop trigger if exists ${sql.raw(`audit_${table}`)} on ${sql.raw(table)}`.execute(db);
+    await sql`drop trigger if exists ${sql.raw(auditTriggerName(table))} on ${sql.raw(table)}`.execute(
+      db,
+    );
   }
 
   await sql`drop function if exists audit_log_capture_company_people()`.execute(db);
