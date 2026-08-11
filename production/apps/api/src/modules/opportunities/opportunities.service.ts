@@ -441,6 +441,8 @@ export class OpportunitiesService {
           "id",
           "kind",
           "days_since_last_contact as daysSinceLastContact",
+          // Fase 21 (doc 12 §3, Tema 8 Parte A) — só preenchida para `kind: 'fechamento_atrasado'` (migration 0030).
+          "days_overdue as daysOverdue",
           "previous_owner_user_id as previousOwnerUserId",
           "new_owner_user_id as newOwnerUserId",
           "detail",

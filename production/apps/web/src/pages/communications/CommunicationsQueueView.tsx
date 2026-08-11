@@ -49,7 +49,10 @@ export interface CommunicationsQueueViewProps {
 
 export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescription, channelFilter }: CommunicationsQueueViewProps) {
   const queue = useCommunicationsQueue();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Fase 21 (doc 12 §3, Tema 8 Parte B) — deep link real do sino de notificações
+  // ("comunicação inbound nova"): `?communicationId=` abre a thread certa direto, sem
+  // depender do comportamento padrão de selecionar a 1ª da fila.
+  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("communicationId"));
   const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [draft, setDraft] = useState("");

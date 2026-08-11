@@ -20,8 +20,10 @@ import { EconomicGroupsModule } from "./modules/economic-groups/economic-groups.
 import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
 import { IntegrationsModule } from "./modules/integrations/integrations.module.js";
+import { JobsModule } from "./modules/jobs/jobs.module.js";
 import { LeadsModule } from "./modules/leads/leads.module.js";
 import { MeetingsModule } from "./modules/meetings/meetings.module.js";
+import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
@@ -83,6 +85,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     PlatformOperationsModule,
     BillingModule,
     HealthModule,
+    NotificationsModule,
+    JobsModule,
   ],
 })
 export class AppModule {}

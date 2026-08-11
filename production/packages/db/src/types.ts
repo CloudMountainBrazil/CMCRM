@@ -306,13 +306,45 @@ export interface SlaEventsTable {
   id: Generated<string>;
   organization_id: string;
   opportunity_id: string;
-  /** 'reatribuicao' | 'alerta_sla'. */
+  /** 'reatribuicao' | 'alerta_sla' | 'fechamento_atrasado' (Fase 21). */
   kind: string;
-  days_since_last_contact: number;
+  days_since_last_contact: number | null;
+  /** Fase 21 — só preenchida para `kind: 'fechamento_atrasado'` (migration 0030). */
+  days_overdue: number | null;
   previous_owner_user_id: string | null;
   new_owner_user_id: string | null;
   detail: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Fase 21 (doc 12 §3, Tema 8, Parte B) — dona: módulo `notifications` (migration 0031). */
+export interface NotificationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  /** 'aprovacao_pendente' | 'sla' | 'comunicacao_inbound' | 'integracao_sync'. */
+  kind: string;
+  title: string;
+  body: string | null;
+  route: string;
+  source_table: string | null;
+  source_id: string | null;
+  read_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Fase 21 (doc 12 §3, Tema 8, Parte C) — dado da instalação, sem `organization_id` (migration 0032). */
+export interface JobRunsTable {
+  id: Generated<string>;
+  /** 'sla_sweep' | 'imap_poll' | 'calendar_poll'. */
+  kind: string;
+  /** 'em_execucao' | 'concluido' | 'falhou'. */
+  status: ColumnType<string, string | undefined, string>;
+  total_steps: ColumnType<number, number | undefined, number>;
+  completed_steps: ColumnType<number, number | undefined, number>;
+  detail: string | null;
+  started_at: ColumnType<Date, string | undefined, never>;
+  finished_at: ColumnType<Date, string | undefined | null, string | null> | null;
 }
 
 /**
@@ -951,4 +983,6 @@ export interface Database {
   ai_saved_analyses: AiSavedAnalysesTable;
   copilot_conversations: CopilotConversationsTable;
   copilot_messages: CopilotMessagesTable;
+  notifications: NotificationsTable;
+  job_runs: JobRunsTable;
 }

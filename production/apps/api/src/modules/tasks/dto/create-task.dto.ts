@@ -2,7 +2,8 @@ import { ApiProperty } from "@nestjs/swagger";
 import { IsIn, IsISO8601, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
 
 export const TASK_PRIORITIES = ["alta", "media", "baixa"] as const;
-export const TASK_ORIGINS = ["manual", "ia", "reuniao"] as const;
+/** 'sistema' (Fase 21, doc 12 §3 Tema 8) — tarefa criada por `runSlaSweep` (fechamento atrasado), nunca por uma pessoa. */
+export const TASK_ORIGINS = ["manual", "ia", "reuniao", "sistema"] as const;
 
 export class CreateTaskDto {
   @ApiProperty()

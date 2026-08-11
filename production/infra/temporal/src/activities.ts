@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { readStoredObject } from "./storage/filesystem-storage.js";
@@ -21,8 +21,8 @@ import {
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
-import { syncCustomEmailConnection } from "./integrations/imap-sync.js";
-import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource } from "./integrations/calendar-sync.js";
+import { syncCustomEmailConnection, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
+import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
 import { resolveActorId, runAgentToolLoop, type AiProvider, type RunAiAgentInput } from "./ai/agent-runtime.js";
 import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
 
@@ -52,6 +52,81 @@ export interface SlaSweepResult {
   organizationsScanned: number;
   reassignments: number;
   alerts: number;
+  closingOverdueTasks: number;
+}
+
+/**
+ * Fase 21 (doc 12 §3, Tema 8, Parte C) — progresso REAL de um job em lote (`job_runs`,
+ * migration 0032), consumido pelo rodapé do frontend (`GET /jobs/active`). `job_runs` não tem
+ * `organization_id`/RLS (dado da instalação inteira, mesmo raciocínio de
+ * `platform_installation_status`) — `db` cru, nunca `withTenant`/`withScheduler`.
+ */
+async function startJobRun(db: Kysely<Database>, kind: string, totalSteps: number): Promise<string> {
+  const row = await db
+    .insertInto("job_runs")
+    .values({ kind, status: "em_execucao", total_steps: totalSteps, completed_steps: 0 })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+async function advanceJobRun(db: Kysely<Database>, jobRunId: string, detail?: string): Promise<void> {
+  await db
+    .updateTable("job_runs")
+    .set({ completed_steps: sql`completed_steps + 1`, ...(detail !== undefined ? { detail } : {}) })
+    .where("id", "=", jobRunId)
+    .execute();
+}
+
+async function finishJobRun(db: Kysely<Database>, jobRunId: string, status: "concluido" | "falhou", detail?: string): Promise<void> {
+  await db
+    .updateTable("job_runs")
+    .set({ status, finished_at: new Date().toISOString(), ...(detail !== undefined ? { detail } : {}) })
+    .where("id", "=", jobRunId)
+    .execute();
+}
+
+/**
+ * Fase 21 (doc 12 §3, Tema 8, Parte B) — grava notificação real para 1 usuário
+ * (`notifications`, migration 0031), na MESMA trx tenant-scoped de quem chama (nunca uma
+ * segunda transação). Usado tanto por `apps/api` (`NotificationsService`, quando há DI) quanto
+ * por Activities do Temporal (aqui) — mesmo padrão de escrita direta via Kysely já usado por
+ * `sla_events`/`tasks`/`ai_runs` a partir de uma Activity (processo separado, sem NestJS DI).
+ */
+async function notifyUser(
+  trx: Transaction<Database>,
+  organizationId: string,
+  userId: string,
+  input: { kind: string; title: string; body?: string; route: string; sourceTable?: string; sourceId?: string },
+): Promise<void> {
+  await trx
+    .insertInto("notifications")
+    .values({
+      organization_id: organizationId,
+      user_id: userId,
+      kind: input.kind,
+      title: input.title,
+      body: input.body ?? null,
+      route: input.route,
+      source_table: input.sourceTable ?? null,
+      source_id: input.sourceId ?? null,
+    })
+    .execute();
+}
+
+/**
+ * Fallback real quando a fonte não tem um dono individual resolvível (doc 12 §3 Fase 21,
+ * decisão de recorte registrada na migration 0031) — todo `org_admin` do tenant recebe.
+ */
+async function notifyOrgAdmins(
+  trx: Transaction<Database>,
+  organizationId: string,
+  input: { kind: string; title: string; body?: string; route: string; sourceTable?: string; sourceId?: string },
+): Promise<void> {
+  const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+  for (const admin of admins) {
+    await notifyUser(trx, organizationId, admin.id, input);
+  }
 }
 
 /**
@@ -59,89 +134,211 @@ export interface SlaSweepResult {
  * (`ensure-schedule.ts`), nunca via cron/polling do frontend. `withScheduler()` (packages/
  * db, novo nesta fase) é a única leitura de `organizations` fora de um tenant — enumera
  * todos os tenants para varrer; o resto roda sob `withTenant()` normal, por organização.
+ *
+ * Fase 21 (doc 12 §3, Tema 8) acrescentou 2 coisas ao MESMO sweep, sem tocar a regra de
+ * reatribuição/alerta já existente (doc 12 §3 "Não inclui" desta fase): (a) Parte A — novo
+ * `kind: 'fechamento_atrasado'` quando `expected_close_date` de uma oportunidade aberta já
+ * passou, cria uma tarefa real (`origin: 'sistema'`, novo valor de `TASK_ORIGINS`); (b) Parte
+ * B — cada `sla_events` real (os 2 já existentes + o novo) agora também gera 1 notificação
+ * real (`notifications`) para o dono da oportunidade, com fallback para todo `org_admin`
+ * quando não há dono; (c) Parte C — progresso real em `job_runs` (organizações varridas).
  */
 export async function runSlaSweep(): Promise<SlaSweepResult> {
   const db = getDb();
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+  const jobRunId = await startJobRun(db, "sla_sweep", organizations.length);
 
   let reassignments = 0;
   let alerts = 0;
+  let closingOverdueTasks = 0;
 
-  for (const org of organizations) {
-    await withTenant(db, { organizationId: org.id }, async (trx) => {
-      const stalled = await trx
-        .selectFrom("opportunities")
-        .select(["id", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
-        .where("status", "=", "aberta")
-        .where(sql<boolean>`last_contact_at < now() - (${ALERT_THRESHOLD_DAYS} || ' days')::interval`)
-        .execute();
+  try {
+    for (const org of organizations) {
+      await withTenant(db, { organizationId: org.id }, async (trx) => {
+        const stalled = await trx
+          .selectFrom("opportunities")
+          .select(["id", "name", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
+          .where("status", "=", "aberta")
+          .where(sql<boolean>`last_contact_at < now() - (${ALERT_THRESHOLD_DAYS} || ' days')::interval`)
+          .execute();
 
-      for (const opportunity of stalled) {
-        const daysSinceLastContact = Math.floor((Date.now() - new Date(opportunity.lastContactAt).getTime()) / 86_400_000);
+        for (const opportunity of stalled) {
+          const daysSinceLastContact = Math.floor((Date.now() - new Date(opportunity.lastContactAt).getTime()) / 86_400_000);
+          const opportunityRoute = `/app/opportunities?q=${encodeURIComponent(opportunity.name)}`;
 
-        if (daysSinceLastContact > REASSIGN_THRESHOLD_DAYS) {
-          const alreadyReassigned = await trx
+          if (daysSinceLastContact > REASSIGN_THRESHOLD_DAYS) {
+            const alreadyReassigned = await trx
+              .selectFrom("sla_events")
+              .select("id")
+              .where("opportunity_id", "=", opportunity.id)
+              .where("kind", "=", "reatribuicao")
+              .where("created_at", ">", opportunity.lastContactAt)
+              .executeTakeFirst();
+
+            if (!alreadyReassigned && opportunity.ownerUserId) {
+              const owner = await trx.selectFrom("users").select("team_id as teamId").where("id", "=", opportunity.ownerUserId).executeTakeFirst();
+              const team = owner?.teamId
+                ? await trx.selectFrom("teams").select("manager_user_id as managerUserId").where("id", "=", owner.teamId).executeTakeFirst()
+                : undefined;
+              const newOwnerId = team?.managerUserId;
+
+              if (newOwnerId && newOwnerId !== opportunity.ownerUserId) {
+                await trx.updateTable("opportunities").set({ owner_user_id: newOwnerId }).where("id", "=", opportunity.id).execute();
+                await trx
+                  .insertInto("sla_events")
+                  .values({
+                    organization_id: org.id,
+                    opportunity_id: opportunity.id,
+                    kind: "reatribuicao",
+                    days_since_last_contact: daysSinceLastContact,
+                    previous_owner_user_id: opportunity.ownerUserId,
+                    new_owner_user_id: newOwnerId,
+                    detail: `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${REASSIGN_THRESHOLD_DAYS})`,
+                  })
+                  .execute();
+                reassignments += 1;
+                await notifyUser(trx, org.id, newOwnerId, {
+                  kind: "sla",
+                  title: `Oportunidade reatribuída: ${opportunity.name}`,
+                  body: `Reatribuída a você após ${daysSinceLastContact} dias sem contato.`,
+                  route: opportunityRoute,
+                  sourceTable: "sla_events",
+                  sourceId: opportunity.id,
+                });
+              }
+            }
+          }
+
+          const alreadyAlerted = await trx
             .selectFrom("sla_events")
             .select("id")
             .where("opportunity_id", "=", opportunity.id)
-            .where("kind", "=", "reatribuicao")
+            .where("kind", "=", "alerta_sla")
             .where("created_at", ">", opportunity.lastContactAt)
             .executeTakeFirst();
 
-          if (!alreadyReassigned && opportunity.ownerUserId) {
-            const owner = await trx.selectFrom("users").select("team_id as teamId").where("id", "=", opportunity.ownerUserId).executeTakeFirst();
-            const team = owner?.teamId
-              ? await trx.selectFrom("teams").select("manager_user_id as managerUserId").where("id", "=", owner.teamId).executeTakeFirst()
-              : undefined;
-            const newOwnerId = team?.managerUserId;
-
-            if (newOwnerId && newOwnerId !== opportunity.ownerUserId) {
-              await trx.updateTable("opportunities").set({ owner_user_id: newOwnerId }).where("id", "=", opportunity.id).execute();
-              await trx
-                .insertInto("sla_events")
-                .values({
-                  organization_id: org.id,
-                  opportunity_id: opportunity.id,
-                  kind: "reatribuicao",
-                  days_since_last_contact: daysSinceLastContact,
-                  previous_owner_user_id: opportunity.ownerUserId,
-                  new_owner_user_id: newOwnerId,
-                  detail: `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${REASSIGN_THRESHOLD_DAYS})`,
-                })
-                .execute();
-              reassignments += 1;
+          if (!alreadyAlerted) {
+            await trx
+              .insertInto("sla_events")
+              .values({
+                organization_id: org.id,
+                opportunity_id: opportunity.id,
+                kind: "alerta_sla",
+                days_since_last_contact: daysSinceLastContact,
+                previous_owner_user_id: opportunity.ownerUserId,
+                new_owner_user_id: opportunity.ownerUserId,
+                detail: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS})`,
+              })
+              .execute();
+            alerts += 1;
+            if (opportunity.ownerUserId) {
+              await notifyUser(trx, org.id, opportunity.ownerUserId, {
+                kind: "sla",
+                title: `Alerta de SLA: ${opportunity.name}`,
+                body: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS}).`,
+                route: opportunityRoute,
+                sourceTable: "sla_events",
+                sourceId: opportunity.id,
+              });
+            } else {
+              await notifyOrgAdmins(trx, org.id, {
+                kind: "sla",
+                title: `Alerta de SLA: ${opportunity.name}`,
+                body: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS}), sem dono atribuído.`,
+                route: opportunityRoute,
+                sourceTable: "sla_events",
+                sourceId: opportunity.id,
+              });
             }
           }
         }
 
-        const alreadyAlerted = await trx
-          .selectFrom("sla_events")
-          .select("id")
-          .where("opportunity_id", "=", opportunity.id)
-          .where("kind", "=", "alerta_sla")
-          .where("created_at", ">", opportunity.lastContactAt)
-          .executeTakeFirst();
+        // --- Parte A (Fase 21): fechamento atrasado ---------------------------------------
+        // Dedupe pelo mesmo raciocínio de `reatribuicao`/`alerta_sla` acima: um evento
+        // `'fechamento_atrasado'` já gravado DEPOIS da data de fechamento estimada atual conta
+        // como "já tratado" — se o dono adiar a data (`expected_close_date` para o futuro), a
+        // oportunidade sai da consulta abaixo naturalmente (WHERE já exige data no passado).
+        const closingOverdue = await trx
+          .selectFrom("opportunities")
+          .select(["id", "name", "owner_user_id as ownerUserId", "company_id as companyId", "expected_close_date as expectedCloseDate"])
+          .where("status", "=", "aberta")
+          .where("expected_close_date", "is not", null)
+          .where(sql<boolean>`expected_close_date < current_date`)
+          .execute();
 
-        if (!alreadyAlerted) {
+        for (const opportunity of closingOverdue) {
+          if (!opportunity.expectedCloseDate) continue;
+          const alreadyFlagged = await trx
+            .selectFrom("sla_events")
+            .select("id")
+            .where("opportunity_id", "=", opportunity.id)
+            .where("kind", "=", "fechamento_atrasado")
+            .where("created_at", ">", new Date(opportunity.expectedCloseDate))
+            .executeTakeFirst();
+          if (alreadyFlagged) continue;
+
+          const daysOverdue = Math.floor((Date.now() - new Date(opportunity.expectedCloseDate).getTime()) / 86_400_000);
+          const opportunityRoute = `/app/opportunities?q=${encodeURIComponent(opportunity.name)}`;
+
           await trx
             .insertInto("sla_events")
             .values({
               organization_id: org.id,
               opportunity_id: opportunity.id,
-              kind: "alerta_sla",
-              days_since_last_contact: daysSinceLastContact,
+              kind: "fechamento_atrasado",
+              days_overdue: daysOverdue,
               previous_owner_user_id: opportunity.ownerUserId,
               new_owner_user_id: opportunity.ownerUserId,
-              detail: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS})`,
+              detail: `data de fechamento estimada (${opportunity.expectedCloseDate}) ${daysOverdue} dia(s) no passado`,
             })
             .execute();
-          alerts += 1;
+
+          const task = await trx
+            .insertInto("tasks")
+            .values({
+              organization_id: org.id,
+              title: `Revisar fechamento atrasado: ${opportunity.name}`,
+              description: `Data de fechamento estimada (${opportunity.expectedCloseDate}) já passou há ${daysOverdue} dia(s) — oportunidade continua aberta.`,
+              assignee_user_id: opportunity.ownerUserId,
+              priority: "alta",
+              company_id: opportunity.companyId,
+              opportunity_id: opportunity.id,
+              origin: "sistema",
+            })
+            .returning(["id"])
+            .executeTakeFirstOrThrow();
+          closingOverdueTasks += 1;
+
+          if (opportunity.ownerUserId) {
+            await notifyUser(trx, org.id, opportunity.ownerUserId, {
+              kind: "sla",
+              title: `Fechamento atrasado: ${opportunity.name}`,
+              body: `Tarefa real criada — ${daysOverdue} dia(s) após a data de fechamento estimada.`,
+              route: opportunityRoute,
+              sourceTable: "tasks",
+              sourceId: task.id,
+            });
+          } else {
+            await notifyOrgAdmins(trx, org.id, {
+              kind: "sla",
+              title: `Fechamento atrasado: ${opportunity.name}`,
+              body: `Tarefa real criada — ${daysOverdue} dia(s) após a data de fechamento estimada, sem dono atribuído.`,
+              route: opportunityRoute,
+              sourceTable: "tasks",
+              sourceId: task.id,
+            });
+          }
         }
-      }
-    });
+      });
+      await advanceJobRun(db, jobRunId, `${org.id}`);
+    }
+  } catch (err) {
+    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no sweep de SLA");
+    throw err;
   }
 
-  return { organizationsScanned: organizations.length, reassignments, alerts };
+  await finishJobRun(db, jobRunId, "concluido");
+  return { organizationsScanned: organizations.length, reassignments, alerts, closingOverdueTasks };
 }
 
 export interface IngestWhatsappMessageInput {
@@ -200,7 +397,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
 
     const existingThread = await trx
       .selectFrom("communications")
-      .select(["id", "status"])
+      .select(["id", "status", "assignee_user_id as assigneeUserId"])
       .where("channel", "=", "whatsapp")
       .where("contact_phone", "=", input.waId)
       .orderBy("created_at", "desc")
@@ -261,6 +458,16 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
         sent_at: occurredAtIso,
       })
       .execute();
+
+    // Fase 21 (doc 12 §3, Tema 8 Parte B) — "comunicação inbound nova" real. Rota aponta para
+    // `/app/messages` (WhatsApp, mesmo raciocínio de `nav.ts`), nunca `/app/communications`
+    // (exclusivo de e-mail desde a Fase 12 ampliada).
+    const notificationBody = { kind: "comunicacao_inbound", title: `Nova mensagem de ${input.contactName ?? input.waId}`, body: preview, route: `/app/messages?communicationId=${communicationId}`, sourceTable: "communications", sourceId: communicationId };
+    if (existingThread?.assigneeUserId) {
+      await notifyUser(trx, input.organizationId, existingThread.assigneeUserId, notificationBody);
+    } else {
+      await notifyOrgAdmins(trx, input.organizationId, notificationBody);
+    }
 
     return { communicationId, deduplicated: false, newThreadCompanyId };
   });
@@ -985,6 +1192,16 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
         await trx.updateTable("leads").set({ ai_suggestion_pending: true }).where("id", "=", input.targetId).execute();
       }
 
+      // Fase 21 (doc 12 §3, Tema 8 Parte B) — mesma notificação real de "aprovações
+      // pendentes" que `ApprovalsService.submitProposal` grava para a categoria 'comerciais'.
+      await notifyOrgAdmins(trx, organizationId, {
+        kind: "aprovacao_pendente",
+        title: `Aprovação pendente: ${summary.slice(0, 500)}`,
+        route: "/app/approvals",
+        sourceTable: "approvals",
+        sourceId: insertedApproval.id,
+      });
+
       return insertedApproval.id;
     });
 
@@ -1202,38 +1419,68 @@ export interface ImapPollResult {
   connectionsWithError: number;
 }
 
+/**
+ * Fase 21 (doc 12 §3, Tema 8) — 2 passadas: a 1ª só enumera (todas as organizações, todas as
+ * conexões) para conhecer o total real de passos ANTES de abrir o `job_runs` (Parte C, progresso
+ * real nunca fabricado); a 2ª processa e incrementa. Notificação real (Parte B) só na
+ * TRANSIÇÃO para erro (compara com `previousStatus` já armazenado — sem isso, uma conexão
+ * quebrada notificaria a cada ciclo do poll) ou quando alguma mensagem real foi ingerida.
+ */
 export async function runImapPoll(): Promise<ImapPollResult> {
   const db = getDb();
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+
+  const pending: Array<{ organizationId: string; connection: CustomEmailConnectionRow & { previousStatus: string } }> = [];
+  for (const org of organizations) {
+    const connections = await withTenant(db, { organizationId: org.id }, (trx) =>
+      trx
+        .selectFrom("integration_custom_email_connections")
+        .select(["id", "organization_id", "user_id", "imap_host", "imap_port", "imap_use_tls", "username", "password_encrypted", "last_synced_at", "status as previousStatus"])
+        .execute(),
+    );
+    for (const connection of connections) pending.push({ organizationId: org.id, connection });
+  }
+
+  const jobRunId = await startJobRun(db, "imap_poll", pending.length);
 
   let connectionsScanned = 0;
   let messagesIngested = 0;
   let connectionsWithError = 0;
 
-  for (const org of organizations) {
-    const connections = await withTenant(db, { organizationId: org.id }, (trx) =>
-      trx
-        .selectFrom("integration_custom_email_connections")
-        .select(["id", "organization_id", "imap_host", "imap_port", "imap_use_tls", "username", "password_encrypted", "last_synced_at"])
-        .execute(),
-    );
-
-    for (const connection of connections) {
+  try {
+    for (const { organizationId, connection } of pending) {
       connectionsScanned += 1;
       const result = await syncCustomEmailConnection(db, connection);
       messagesIngested += result.messagesIngested;
       if (result.status === "erro") connectionsWithError += 1;
 
-      await withTenant(db, { organizationId: org.id }, (trx) =>
-        trx
+      await withTenant(db, { organizationId }, async (trx) => {
+        await trx
           .updateTable("integration_custom_email_connections")
           .set({ status: result.status, error_message: result.errorMessage, last_synced_at: new Date().toISOString() })
           .where("id", "=", connection.id)
-          .execute(),
-      );
+          .execute();
+
+        const becameError = result.status === "erro" && connection.previousStatus !== "erro";
+        if (becameError || result.messagesIngested > 0) {
+          const notification = becameError
+            ? { kind: "integracao_sync", title: `E-mail (${connection.username}): falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
+            : { kind: "integracao_sync", title: `E-mail (${connection.username}): sincronização concluída`, body: `${result.messagesIngested} mensagem(ns) nova(s) importada(s).` };
+          if (connection.user_id) {
+            await notifyUser(trx, organizationId, connection.user_id, { ...notification, route: "/app/admin/integrations", sourceTable: "integration_custom_email_connections", sourceId: connection.id });
+          } else {
+            await notifyOrgAdmins(trx, organizationId, { ...notification, route: "/app/admin/integrations", sourceTable: "integration_custom_email_connections", sourceId: connection.id });
+          }
+        }
+      });
+      await advanceJobRun(db, jobRunId);
     }
+  } catch (err) {
+    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no poll IMAP");
+    throw err;
   }
 
+  await finishJobRun(db, jobRunId, "concluido");
   return { connectionsScanned, messagesIngested, connectionsWithError };
 }
 
@@ -1257,28 +1504,38 @@ export interface CalendarPollResult {
   connectionsWithError: number;
 }
 
+/**
+ * Fase 21 (doc 12 §3, Tema 8) — mesmo raciocínio de `runImapPoll`: total real de conexões
+ * conhecido antes de abrir o `job_runs` (Parte C). Notificação real (Parte B) só quando algum
+ * evento real foi sincronizado (`eventsUpserted > 0`) ou numa falha nova — a query já filtra
+ * `status = 'conectado'`, então uma transição para `'erro'` aqui É, por construção, uma falha
+ * NOVA (a conexão não entra de novo nesta lista enquanto continuar `'erro'`), sem precisar de
+ * `previousStatus` explícito como em `runImapPoll` (lá a query não filtra por status).
+ */
 export async function runCalendarPoll(): Promise<CalendarPollResult> {
   const db = getDb();
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
 
-  let connectionsScanned = 0;
-  let eventsUpserted = 0;
-  let eventsRemoved = 0;
-  let connectionsWithError = 0;
+  interface PendingCalendarConnection {
+    organizationId: string;
+    ownerUserId: string;
+    sync: () => Promise<CalendarSyncResult>;
+    persist: (result: CalendarSyncResult) => Promise<void>;
+    label: string;
+  }
+  const pending: PendingCalendarConnection[] = [];
 
   for (const org of organizations) {
     const workspaceConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
       trx
         .selectFrom("integration_connections")
-        .select(["id", "provider", "ms_tenant_id as msTenantId", "refresh_token_encrypted as refreshTokenEncrypted", "connected_by_user_id as connectedByUserId", "calendar_sync_cursor as calendarSyncCursor"])
+        .select(["id", "provider", "ms_tenant_id as msTenantId", "refresh_token_encrypted as refreshTokenEncrypted", "connected_by_user_id as connectedByUserId", "calendar_sync_cursor as calendarSyncCursor", "account_email as accountEmail"])
         .where("status", "=", "conectado")
         .execute(),
     );
-
     for (const connection of workspaceConnections) {
       if (!connection.refreshTokenEncrypted || !connection.connectedByUserId) continue;
       if (connection.provider !== "google" && connection.provider !== "microsoft") continue;
-      connectionsScanned += 1;
       const source: CalendarSyncSource = {
         provider: connection.provider,
         organizationId: org.id,
@@ -1288,31 +1545,32 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
         msTenantId: connection.msTenantId,
         connectionRef: { integrationConnectionId: connection.id, calendarConnectionId: null },
       };
-      const result = connection.provider === "google" ? await syncGoogleCalendarSource(db, source) : await syncMicrosoftCalendarSource(db, source);
-      eventsUpserted += result.eventsUpserted;
-      eventsRemoved += result.eventsRemoved;
-      if (result.status === "erro") connectionsWithError += 1;
-      await withTenant(db, { organizationId: org.id }, (trx) =>
-        trx
-          .updateTable("integration_connections")
-          .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: result.errorMessage })
-          .where("id", "=", connection.id)
-          .execute(),
-      );
+      pending.push({
+        organizationId: org.id,
+        ownerUserId: connection.connectedByUserId,
+        label: `Calendário (${connection.accountEmail ?? connection.provider})`,
+        sync: () => (connection.provider === "google" ? syncGoogleCalendarSource(db, source) : syncMicrosoftCalendarSource(db, source)),
+        persist: (result) =>
+          withTenant(db, { organizationId: org.id }, (trx) =>
+            trx
+              .updateTable("integration_connections")
+              .set({ calendar_sync_cursor: result.nextCursor, calendar_last_synced_at: new Date().toISOString(), calendar_sync_error_message: result.errorMessage })
+              .where("id", "=", connection.id)
+              .execute(),
+          ).then(() => undefined),
+      });
     }
 
     const standaloneConnections = await withTenant(db, { organizationId: org.id }, (trx) =>
       trx
         .selectFrom("integration_calendar_connections")
-        .select(["id", "user_id as userId", "connected_by_user_id as connectedByUserId", "refresh_token_encrypted as refreshTokenEncrypted", "sync_cursor as syncCursor"])
+        .select(["id", "user_id as userId", "connected_by_user_id as connectedByUserId", "refresh_token_encrypted as refreshTokenEncrypted", "sync_cursor as syncCursor", "account_email as accountEmail"])
         .where("status", "=", "conectado")
         .execute(),
     );
-
     for (const connection of standaloneConnections) {
       const ownerUserId = connection.userId ?? connection.connectedByUserId;
       if (!connection.refreshTokenEncrypted || !ownerUserId) continue;
-      connectionsScanned += 1;
       const source: CalendarSyncSource = {
         provider: "google",
         organizationId: org.id,
@@ -1321,19 +1579,55 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
         syncCursor: connection.syncCursor,
         connectionRef: { integrationConnectionId: null, calendarConnectionId: connection.id },
       };
-      const result = await syncGoogleCalendarSource(db, source);
-      eventsUpserted += result.eventsUpserted;
-      eventsRemoved += result.eventsRemoved;
-      if (result.status === "erro") connectionsWithError += 1;
-      await withTenant(db, { organizationId: org.id }, (trx) =>
-        trx
-          .updateTable("integration_calendar_connections")
-          .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: result.errorMessage })
-          .where("id", "=", connection.id)
-          .execute(),
-      );
+      pending.push({
+        organizationId: org.id,
+        ownerUserId,
+        label: `Calendário (${connection.accountEmail ?? "Google"})`,
+        sync: () => syncGoogleCalendarSource(db, source),
+        persist: (result) =>
+          withTenant(db, { organizationId: org.id }, (trx) =>
+            trx
+              .updateTable("integration_calendar_connections")
+              .set({ sync_cursor: result.nextCursor, last_synced_at: new Date().toISOString(), status: result.status, error_message: result.errorMessage })
+              .where("id", "=", connection.id)
+              .execute(),
+          ).then(() => undefined),
+      });
     }
   }
 
+  const jobRunId = await startJobRun(db, "calendar_poll", pending.length);
+
+  let connectionsScanned = 0;
+  let eventsUpserted = 0;
+  let eventsRemoved = 0;
+  let connectionsWithError = 0;
+
+  try {
+    for (const item of pending) {
+      connectionsScanned += 1;
+      const result = await item.sync();
+      eventsUpserted += result.eventsUpserted;
+      eventsRemoved += result.eventsRemoved;
+      if (result.status === "erro") connectionsWithError += 1;
+      await item.persist(result);
+
+      if (result.status === "erro" || result.eventsUpserted > 0) {
+        await withTenant(db, { organizationId: item.organizationId }, (trx) => {
+          const notification =
+            result.status === "erro"
+              ? { kind: "integracao_sync", title: `${item.label}: falha na sincronização`, body: result.errorMessage ?? "falha ao sincronizar." }
+              : { kind: "integracao_sync", title: `${item.label}: sincronização concluída`, body: `${result.eventsUpserted} evento(s) sincronizado(s).` };
+          return notifyUser(trx, item.organizationId, item.ownerUserId, { ...notification, route: "/app/calendar" });
+        });
+      }
+      await advanceJobRun(db, jobRunId);
+    }
+  } catch (err) {
+    await finishJobRun(db, jobRunId, "falhou", err instanceof Error ? err.message : "falha desconhecida no poll de calendário");
+    throw err;
+  }
+
+  await finishJobRun(db, jobRunId, "concluido");
   return { connectionsScanned, eventsUpserted, eventsRemoved, connectionsWithError };
 }

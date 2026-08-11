@@ -213,6 +213,8 @@ async function storeAndScanAttachment(organizationId: string, attachment: Attach
 export interface CustomEmailConnectionRow {
   id: string;
   organization_id: string;
+  /** null = conexão compartilhada da organização; preenchido = pessoal de 1 usuário (migration 0017). Fase 21 (doc 12 §3): fallback de destinatário da notificação de "sincronização concluída/falhou" quando a thread ainda não tem `assignee_user_id`. */
+  user_id: string | null;
   imap_host: string;
   imap_port: number;
   imap_use_tls: boolean;
@@ -322,7 +324,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
           let existingThread = threadRootId
             ? await trx
                 .selectFrom("communications")
-                .select(["id", "status"])
+                .select(["id", "status", "assignee_user_id as assigneeUserId"])
                 .where("channel", "=", "email")
                 .where("contact_email", "=", fromAddress)
                 .where("external_thread_id", "=", threadRootId)
@@ -334,7 +336,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
           if (!existingThread && normalizedSubject) {
             const candidates = await trx
               .selectFrom("communications")
-              .select(["id", "status", "subject"])
+              .select(["id", "status", "subject", "assignee_user_id as assigneeUserId"])
               .where("channel", "=", "email")
               .where("contact_email", "=", fromAddress)
               .orderBy("created_at", "desc")
@@ -422,6 +424,29 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
               })
               .execute();
           }
+
+          // Fase 21 (doc 12 §3, Tema 8 Parte B) — "comunicação inbound nova" real. Destinatário:
+          // responsável já atribuído à thread > dono da conexão pessoal (`connection.user_id`)
+          // > todo `org_admin` (conexão compartilhada da organização, sem responsável ainda).
+          const notificationInput = {
+            organization_id: connection.organization_id,
+            kind: "comunicacao_inbound",
+            title: `Novo e-mail de ${fromName ?? fromAddress}`,
+            body: preview,
+            route: `/app/communications?communicationId=${communicationId}`,
+            source_table: "communications",
+            source_id: communicationId,
+          };
+          const recipientUserId = existingThread?.assigneeUserId ?? connection.user_id;
+          if (recipientUserId) {
+            await trx.insertInto("notifications").values({ ...notificationInput, user_id: recipientUserId }).execute();
+          } else {
+            const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+            if (admins.length > 0) {
+              await trx.insertInto("notifications").values(admins.map((admin) => ({ ...notificationInput, user_id: admin.id }))).execute();
+            }
+          }
+
           return { ingested: true as const, newThreadCompanyId };
         });
         if (result.ingested) {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
+import { JobsFooter } from "../shell/JobsFooter.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { Sidebar } from "../shell/Sidebar.js";
 import { Topbar } from "../shell/Topbar.js";
@@ -91,6 +92,7 @@ export function AppShellLayout() {
         <main className="flex-1 overflow-y-auto">
           <Outlet />
         </main>
+        <JobsFooter />
       </div>
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <CopilotWidget user={user} open={copilotOpen} onOpenChange={setCopilotOpen} onPendingChange={setCopilotPending} />

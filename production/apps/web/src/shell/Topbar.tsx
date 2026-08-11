@@ -1,5 +1,8 @@
+import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
+import { useNavigate } from "@tanstack/react-router";
 import { ShineBorder } from "design-system";
+import { listNotifications, markNotificationRead, type NotificationDto } from "../api/notifications.js";
 import { BellIcon, CopilotIcon, HelpIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon } from "./icons";
 import type { Theme } from "./theme";
 
@@ -13,15 +16,53 @@ export interface TopbarProps {
   copilotPending: boolean;
 }
 
-const NOTIFICATIONS = [
-  { text: "Carlos Mendes respondeu sobre a proposta v3.", time: "há 12 min" },
-  { text: "Aprovação pendente: atualização da Atlas Engenharia.", time: "há 10 min" },
-  { text: "Sincronização do Google Workspace concluída.", time: "há 1 h" },
-];
-
 const CREATE_ITEMS = ["Empresa", "Oportunidade", "Tarefa", "Nota"];
 
+const NOTIFICATION_POLL_INTERVAL_MS = 20_000;
+
+function timeAgo(iso: string): string {
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return "agora";
+  if (minutes < 60) return `há ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `há ${hours} h`;
+  const days = Math.floor(hours / 24);
+  return `há ${days} d`;
+}
+
 export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCopilot, copilotOpen, copilotPending }: TopbarProps) {
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState<NotificationDto[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    function poll() {
+      listNotifications()
+        .then((result) => {
+          if (!cancelled) setNotifications(result);
+        })
+        .catch(() => undefined);
+    }
+    poll();
+    timerRef.current = window.setInterval(poll, NOTIFICATION_POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    };
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.readAt).length;
+
+  function handleNotificationClick(notification: NotificationDto) {
+    if (!notification.readAt) {
+      setNotifications((current) => current.map((n) => (n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n)));
+      markNotificationRead(notification.id).catch(() => undefined);
+    }
+    void navigate({ to: notification.route });
+  }
+
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
       <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">{pageTitle}</span>
@@ -92,31 +133,42 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
           ) : null}
         </button>
 
+        {/* Fase 21 (doc 12 §3, Tema 8 Parte B) — sino real: `GET /notifications`, substitui `const NOTIFICATIONS = [...]` hardcoded. */}
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              aria-label="Notificações"
+              aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lida(s)` : "Notificações"}
               className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
             >
               <BellIcon />
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger" />
+              {unreadCount > 0 ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger" /> : null}
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
             <DropdownMenu.Content
               align="end"
-              className="z-50 w-[300px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+              className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
             >
               <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">Notificações</div>
-              {NOTIFICATIONS.map((notification) => (
-                <div key={notification.text} className="flex gap-2 rounded-md px-2.5 py-2">
-                  <div className="flex flex-col">
-                    <span className="font-sans text-[12.5px] text-text">{notification.text}</span>
-                    <span className="font-sans text-[11px] text-text-muted">{notification.time}</span>
-                  </div>
-                </div>
-              ))}
+              {notifications.length === 0 ? (
+                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">Nenhuma notificação.</p>
+              ) : (
+                notifications.map((notification) => (
+                  <DropdownMenu.Item
+                    key={notification.id}
+                    onSelect={() => handleNotificationClick(notification)}
+                    className="flex cursor-pointer gap-2 rounded-md px-2.5 py-2 outline-none data-[highlighted]:bg-mist"
+                  >
+                    <span aria-hidden="true" className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`} />
+                    <div className="flex min-w-0 flex-col">
+                      <span className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}>{notification.title}</span>
+                      {notification.body ? <span className="truncate font-sans text-[11.5px] text-text-muted">{notification.body}</span> : null}
+                      <span className="font-sans text-[11px] text-text-muted">{timeAgo(notification.createdAt)}</span>
+                    </div>
+                  </DropdownMenu.Item>
+                ))
+              )}
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>

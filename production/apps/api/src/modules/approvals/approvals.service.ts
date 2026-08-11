@@ -241,6 +241,8 @@ export class ApprovalsService {
           )
           .execute();
 
+        await this.notifyOrgAdminsOfApproval(trx, tenantContext.organizationId, `Desconto acima do limite — Proposta v${result.proposal.version}`, insertedApproval.id);
+
         return insertedApproval.id;
       });
 
@@ -256,6 +258,34 @@ export class ApprovalsService {
   /** Mesmo padrão de `ProductsService.isUniqueCodeViolation` (Fase 8) — `approvals_org_proposal_pending_unique_idx` (migration 0011). */
   private isUniqueViolation(error: unknown): boolean {
     return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+  }
+
+  /**
+   * Fase 21 (doc 12 §3, Tema 8 Parte B) — notificação real ("aprovações pendentes"). Escrita
+   * direta em `notifications` (INSERT via Kysely, mesma trx) em vez de injetar
+   * `NotificationsModule` aqui: `approvals` não precisa de leitura/regra de negócio do módulo
+   * de notificações, só grava uma linha própria — importar o módulo inteiro para isso seria
+   * acoplamento desnecessário (mesmo raciocínio de "3 linhas simples > abstração prematura"
+   * já registrado em outras fases). Fallback para `org_admin` porque não existe hoje um
+   * "aprovador" designado por aprovação (decisão registrada na migration 0031).
+   */
+  private async notifyOrgAdminsOfApproval(trx: Transaction<Database>, organizationId: string, subject: string, approvalId: string): Promise<void> {
+    const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+    if (admins.length === 0) return;
+    await trx
+      .insertInto("notifications")
+      .values(
+        admins.map((admin) => ({
+          organization_id: organizationId,
+          user_id: admin.id,
+          kind: "aprovacao_pendente",
+          title: `Aprovação pendente: ${subject}`,
+          route: "/app/approvals",
+          source_table: "approvals",
+          source_id: approvalId,
+        })),
+      )
+      .execute();
   }
 
   /**
