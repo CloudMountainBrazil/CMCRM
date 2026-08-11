@@ -115,14 +115,19 @@ export class AiApprovalDecisionListener {
         ? new Date(Date.now() + dueInDays * 86_400_000).toISOString()
         : undefined;
 
+      // CMCRM-P3-010 (Fase 3, segurança — Médio): mesma classe de bug já corrigida em
+      // `mark_opportunity_at_risk` (achado ALTO da Fase 2, ver comentário abaixo) --
+      // `event.relatedOpportunityId` (dado confiável, já escopado, é o que o humano viu no
+      // card aprovado) precisa ter precedência sobre `actionArgs.opportunityId`
+      // (controlado pelo LLM, que por sua vez pode ser influenciado por conteúdo externo
+      // não confiável via `get_latest_inbound_message`) -- nunca o contrário.
       const task = await this.tasks.create(event.tenantContext, event.viewerEmail, {
         title,
         description,
         dueAt,
         opportunityId:
-          typeof actionArgs.opportunityId === "string"
-            ? actionArgs.opportunityId
-            : (event.relatedOpportunityId ?? undefined),
+          event.relatedOpportunityId ??
+          (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined),
         origin: "ia",
       });
 
