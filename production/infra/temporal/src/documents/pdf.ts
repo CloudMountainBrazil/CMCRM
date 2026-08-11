@@ -29,7 +29,7 @@ export async function extractPdfText(data: Buffer): Promise<ExtractedDocument> {
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
     const page = await doc.getPage(pageNumber);
     const textContent = await page.getTextContent();
-    const text = textContent.items.map((item: any) => ("str" in item ? item.str : "")).join(" ");
+    const text = textContent.items.map((item) => ("str" in item ? item.str : "")).join(" ");
 
     const separator = fullText.length > 0 ? "\n\n" : "";
     const startOffset = offset + separator.length;
