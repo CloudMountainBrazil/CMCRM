@@ -7,7 +7,7 @@
 ## 1. Resumo executivo
 
 A Fase 2 saiu de "zero testes automatizados fora de e2e" para uma pirâmide de testes real
-nos fluxos de maior risco do CMCRM: **47 testes automatizados novos**, todos rodando verdes
+nos fluxos de maior risco do CMCRM: **43 testes automatizados novos**, todos rodando verdes
 localmente e confirmados verdes numa run real do GitHub Actions (não só local). O teste mais
 importante da fase — isolamento cross-tenant via RLS — foi escrito, validado com prova
 negativa real (RLS desabilitado de propósito → 5/7 testes falharam → restaurado → 15/15
@@ -121,7 +121,7 @@ line` com comentário explicando por quê).
 
 ## 8. Testes executados
 
-**47 testes automatizados novos**, todos passando:
+**43 testes automatizados novos**, todos passando:
 
 | Suíte | Arquivo | Testes | Cobertura de linha do módulo |
 |---|---|---|---|

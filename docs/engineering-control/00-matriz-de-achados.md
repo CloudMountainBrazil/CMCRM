@@ -74,6 +74,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P2-003 | 2 | 2026-08-11 | dependência | `dotenv@17.4.2` imprime propaganda de terceiro (vestauth.com) a cada load de `.env`, inclusive no worker Temporal de produção | Baixa | apps/api, packages/db, infra/temporal, infra/keycloak (dependência `dotenv`) | Aberto (candidato Fase 3, achado incidental) | — |
 | CMCRM-P2-004 | 2 | 2026-08-11 | teste | Job `e2e` (Playwright) deliberadamente adiado do `ci.yml` — stack completa (api+web+temporal+keycloak) ainda não orquestrada em CI | Média | .github/workflows/ci.yml | Aberto (gap documentado, decisão explícita) | 7a0c93e |
 | CMCRM-P2-005 | 2 | 2026-08-11 | teste | 11 de 23 specs e2e só testam happy path, sem nenhum caso negativo/erro próprio (rejeição de sugestão de IA nunca testada em nenhum agente) | Média | production/e2e/tests | Aberto (candidato de reforço, priorizar rejeição de IA) | — |
+| CMCRM-P2-006 | 2 | 2026-08-11 | segurança | Mesmo padrão de precedência insegura de mark_opportunity_at_risk presente, sem correção, em create_task (achado do revisor independente) | Baixa | apps/api/src/modules/ai-agents/ai-approval-decision.listener.ts | Aberto | — |
 
 ---
 
@@ -306,3 +307,15 @@ arquivos** de `apps/web`.
 - **Responsável:** Fase futura de reforço e2e · **Prazo:** — · **Status:** Aberto
 - **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
 - **Risco residual:** Médio — mitigado parcialmente pelos testes unitários desta fase (`ai-approval-decision.listener.spec.ts` cobre rejeição no nível de listener, não e2e).
+
+### CMCRM-P2-006 — Mesmo padrão de precedência insegura de `mark_opportunity_at_risk` presente, sem correção, em `create_task`
+
+- **Fase:** 2 · **Data:** 2026-08-11 (achado do revisor independente) · **Categoria:** segurança
+- **Severidade:** Baixa · **Probabilidade:** Confirmada (lido no código) · **Impacto:** Baixo-Médio (tarefa criada vinculada a uma oportunidade diferente da revisada, não é ação financeira/de risco como `mark_opportunity_at_risk`) · **Score:** —
+- **Componente:** `apps/api/src/modules/ai-agents` · **Arquivo:** `ai-approval-decision.listener.ts` · **Linha:** 122-125
+- **Descrição:** No branch `create_task`, `opportunityId: typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : (event.relatedOpportunityId ?? undefined)` dá precedência a `actionArgs.opportunityId` (controlado pelo modelo de IA) sobre `event.relatedOpportunityId` (dado confiável do card de aprovação real) — mesmo padrão já identificado como ALTO e corrigido em `mark_opportunity_at_risk` (ver histórico do arquivo), mas não replicado aqui. Achado do revisor independente da Fase 2 durante a verificação dos testes de proteção do listener.
+- **Evidência:** código-fonte, linha 122-125 do arquivo citado.
+- **Recomendação:** Inverter a precedência (mesma correção já aplicada em `mark_opportunity_at_risk`): `event.relatedOpportunityId ?? (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined)`. Adicionar teste de regressão equivalente ao já existente para `mark_opportunity_at_risk` em `ai-approval-decision.listener.spec.ts`.
+- **Responsável:** Fase 3 (ou fix trivial antecipado) · **Prazo:** — · **Status:** Aberto
+- **Commit:** — · **Teste de regressão:** — · **Resultado do reteste:** N/A
+- **Risco residual:** Baixo — pior caso é uma tarefa real vinculada à oportunidade errada (mesmo tenant), não perda/vazamento de dado nem ação financeira indevida.
