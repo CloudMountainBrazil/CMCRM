@@ -33,6 +33,7 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/visitor-keys@8.67.0'
   - eslint-plugin-react-refresh@0.5.4
   - typescript-eslint@8.67.0
+  - knip@6.32.1
 # Correção de vulnerabilidades Dependabot (15 alertas, 5 high/10 moderate, achado real ao
 # empurrar o commit da Fase 1 do Gate F) — forca toda a arvore a resolver essas 4
 # dependencias transitivas/diretas para a primeira versao corrigida de cada CVE aberto,

@@ -1,0 +1,87 @@
+name: CI (production)
+
+# Escopo desta fase (Fase 1 — Qualidade, ver docs/engineering-control/00-plano-mestre.md):
+# apenas lint + typecheck + build de production/. Cada fase seguinte estende este MESMO
+# workflow em vez de criar um novo:
+#   - Fase 2 (Testes+Performance): adiciona job "test" (Vitest + coverage) e "e2e" (Playwright).
+#   - Fase 3 (Segurança): adiciona job "security" (semgrep, revisão de autorização).
+#   - Fase 5 (Vulnerabilidades): adiciona jobs "sast"/"sca"/"secrets"/"container-scan"
+#     (semgrep já da Fase 3, gitleaks, Trivy) e geração de SBOM no pipeline de release.
+#   - Fase 6 (Observabilidade): não adiciona job aqui — usa o pipeline de release (gancho
+#     da Fase 5) para publicar metadados de release nos dashboards.
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "production/**"
+      - "prototype/packages/design-system/**"
+      - ".github/workflows/ci.yml"
+  pull_request:
+    paths:
+      - "production/**"
+      - "prototype/packages/design-system/**"
+      - ".github/workflows/ci.yml"
+
+defaults:
+  run:
+    working-directory: production
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: ESLint (apps/api, apps/web, packages)
+        run: pnpm run lint
+      - name: Prettier --check
+        run: pnpm run format:check
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: tsc --noEmit em cada pacote
+        # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
+        # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
+        # recursos parecidos ou menores. Script "typecheck" da raiz já usa essa flag.
+        run: pnpm run typecheck
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Build de todos os pacotes
+        run: pnpm run build
