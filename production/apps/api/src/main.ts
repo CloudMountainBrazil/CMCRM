@@ -96,7 +96,13 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api/docs", app, document);
+  // CMCRM-P3-013 (Fase 3, segurança — Médio): estava incondicional em qualquer ambiente --
+  // probe real confirmou GET /api/docs-json (122 rotas, incluindo administrativas/bootstrap)
+  // acessível sem nenhuma autenticação. `packages/contracts` gera contra a API de DEV
+  // (NODE_ENV != production), então desligar em produção não quebra o codegen.
+  if (process.env.NODE_ENV !== "production") {
+    SwaggerModule.setup("api/docs", app, document);
+  }
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, "0.0.0.0");
