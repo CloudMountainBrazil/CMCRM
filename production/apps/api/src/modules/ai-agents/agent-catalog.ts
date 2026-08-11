@@ -29,7 +29,8 @@ export type AgentKey =
   | "qualidade-crm"
   | "gestor-comercial"
   | "inteligencia-conta"
-  | "analise-ia";
+  | "analise-ia"
+  | "copiloto";
 
 export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
 
@@ -143,6 +144,25 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["query_win_rate_series", "query_pipeline_snapshot", "query_seller_activity", "query_lead_origin_performance"],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",
+    realExecutionSupport: "full",
+  },
+  {
+    key: "copiloto",
+    name: "Copiloto",
+    description: "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário (doc 12 §3 Fase 20).",
+    targetTypes: ["none"],
+    skills: ["responder-duvida-de-produto", "consultar-dado-real-do-crm-com-escopo"],
+    tools: [
+      "copilot_list_opportunities",
+      "copilot_get_proposal",
+      "copilot_seller_performance",
+      "copilot_list_tasks",
+      "copilot_list_meetings",
+      "copilot_list_communications",
+      "copilot_search_help",
+    ],
+    baselineAutonomy: "automatico_informativo",
+    baselineActionLabel: "Resposta conversacional — automática e informativa (doc 12 §3 Fase 20)",
     realExecutionSupport: "full",
   },
 ];

@@ -267,3 +267,27 @@ export function MoreIcon(props: SVGProps<SVGSVGElement>) {
 export function OrgMark({ className }: { className?: string }) {
   return <img src={logoIcon} alt="CMCRM" className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"} />;
 }
+
+/**
+ * Copiloto flutuante (Fase 20, doc 12) — bolha de conversa com uma faísca, mesma família
+ * de traço fino dos demais ícones desta paleta (viewBox 16x16, `Icon()` local). Distinto de
+ * `AiAnalysisIcon` (faísca isolada, usada em "Inteligência - Análise de IA"): aqui a faísca
+ * fica dentro de uma bolha de chat, para deixar claro que é uma conversa, não um relatório.
+ */
+export function CopilotIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M2 3.2h12v7.4H6.6L3 14v-3.4H2z" />
+      <path d="M8 5.1l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z" />
+    </Icon>
+  );
+}
+
+/** Botão de enviar do composer do copiloto (Fase 20, doc 12) — seta simples, mesmo traço fino da paleta. */
+export function SendIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="M2 8h11.2M9 4.2L13.2 8 9 11.8" />
+    </Icon>
+  );
+}

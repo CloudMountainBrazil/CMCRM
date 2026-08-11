@@ -328,7 +328,18 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
 
                 {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
 
-                <div className="flex flex-shrink-0 flex-col gap-2 border-t border-border p-3">
+                {/*
+                 * Achado real de validação e2e (Fase 20, doc 12): este painel preenche a
+                 * altura inteira da viewport, então o botão "Enviar"/"Adicionar nota" (flex
+                 * justify-end, sem este ajuste) caía exatamente sob o botão flutuante do
+                 * copiloto (fixed, bottom-5 right-5, z-30, ~68px de zona ocupada no canto
+                 * inferior direito) e ficava com clique interceptado —
+                 * `communications-queue.spec.ts` passou a falhar de verdade ("intercepts
+                 * pointer events") assim que o copiloto foi montado globalmente em
+                 * `AppShellLayout`. `pb-[76px]` reserva espaço real acima dessa zona — única
+                 * tela do produto com um composer fixo colado ao rodapé da viewport inteira.
+                 */}
+                <div className="flex flex-shrink-0 flex-col gap-2 border-t border-border p-3 pb-[76px]">
                   <div className="flex gap-2">
                     <button
                       type="button"

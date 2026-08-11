@@ -728,8 +728,12 @@ export interface RunAiAgentActivityInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
-  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. */
+  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. Fase 20 (copiloto): também o texto do novo turno de uma conversa. */
   prompt: string | null;
+  /** Fase 20 (copiloto flutuante) — conversa dona deste turno (`copilot_conversations.id`), só usada pelo agente `copiloto`; ao concluir com sucesso, esta Activity insere a mensagem real do assistente direto em `copilot_messages` (nunca deixa isso para o polling do NestJS). */
+  conversationId?: string | null;
+  /** Fase 20 (copiloto flutuante) — histórico real de turnos anteriores da mesma conversa, só usado pelo agente `copiloto`. */
+  history?: Array<{ role: "user" | "assistant"; content: string }> | null;
 }
 
 export interface RunAiAgentActivityResult {
@@ -846,6 +850,8 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     mode: input.mode,
     requestedByUserEmail: input.requestedByUserEmail,
     prompt: input.prompt,
+    conversationId: input.conversationId ?? null,
+    history: input.history ?? null,
   };
   const outcome = await runAgentToolLoop(provider, apiKey, runtimeInput, actorId, db);
 
@@ -876,6 +882,51 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   if (outcome.status === "concluido" || input.mode === "dry_run") {
     // dry_run nunca cria aprovação/efeito real (doc 10 §3: "trace/dry-run real") mesmo que o modelo tenha proposto uma ação.
     await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outcome.output, ...commonPatch });
+
+    // Fase 20 (copiloto flutuante) — a Activity é quem sabe o texto final real e o
+    // `tool_trace` real desta execução; insere a mensagem real do assistente direto em
+    // `copilot_messages` AQUI (nunca no polling do NestJS, que só enxerga `ai_runs.status`).
+    // Só quando a execução REAL (nunca dry_run) do agente `copiloto` concluiu de verdade com
+    // uma conversa real associada — `CopilotService` nunca dispara `copiloto` em dry_run.
+    if (input.agentKey === "copiloto" && input.mode === "real" && outcome.status === "concluido" && input.conversationId) {
+      const rawSummary = typeof (outcome.output as { summary?: unknown }).summary === "string" ? (outcome.output as { summary: string }).summary : "";
+      // Achado real de validação e2e (Fase 20): quando o modelo conclui sem chamar nenhuma
+      // tool estruturada (`toolCalls.length === 0` em `agent-runtime.ts`), `summary` é
+      // `result.message.content` cru — e, em parte real das respostas capturadas, o próprio
+      // modelo escreveu o encerramento textual "no_action" / "no_action{"summary":"..."}"
+      // colado ao final da resposta natural (o modelo tratando o nome da tool terminal como
+      // texto solto, não uma function-call estruturada). Confirmado pela revisão de segurança
+      // independente: não é vazamento de prompt/tool_trace interno, é ruído de formatação do
+      // modelo — mas aparecia real na bolha do chat via Playwright, visível ao usuário final.
+      // Removido só na exibição do `copiloto` (não toca `agent-runtime.ts`/`activities.ts`
+      // para os outros 8 agentes, que nunca exibem `summary` bruto numa bolha de chat).
+      // Formato do eco varia por rodada (JSON solto, `no_action: summary: "..."`, ou só a
+      // palavra `no_action`) — confirmado real rodando a suíte 2x; por isso o corte é a
+      // partir da PRIMEIRA ocorrência da palavra `no_action` até o fim, não um formato fixo.
+      // Achado real adicional (mesma suíte, rodada seguinte): o modelo às vezes devolve a
+      // rota do link markdown com a barra escapada estilo JSON (`\/app/opportunities/x` em
+      // vez de `/app/opportunities/x`), o que faz o parser de link do `CopilotWidget.tsx`
+      // não reconhecer a rota (precisa começar literalmente por "/") e o link cair para
+      // texto plano não clicável — desescapa `\/` → `/` antes de persistir, mesma disciplina
+      // de tolerar variação de formatação do modelo sem depender só do `systemPrompt`.
+      const summary = rawSummary
+        .replace(/\\\//g, "/")
+        .replace(/\s*no_action\b[\s\S]*$/i, "")
+        .trimEnd();
+      await withTenant(db, { organizationId }, (trx) =>
+        trx
+          .insertInto("copilot_messages")
+          .values({
+            conversation_id: input.conversationId as string,
+            organization_id: organizationId,
+            role: "assistant",
+            content: summary,
+            tool_trace: JSON.stringify(outcome.toolTrace ?? []),
+          })
+          .execute(),
+      );
+    }
+
     return { status: "concluido" };
   }
 

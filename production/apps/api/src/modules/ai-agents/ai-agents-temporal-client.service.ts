@@ -15,8 +15,12 @@ export interface AiAgentRunWorkflowInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
-  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. */
+  /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. Fase 20 (copiloto): também o texto do novo turno de uma conversa. */
   prompt: string | null;
+  /** Fase 20 (copiloto flutuante) — conversa dona deste turno, só usada pelo agente `copiloto`. */
+  conversationId: string | null;
+  /** Fase 20 (copiloto flutuante) — histórico real de turnos anteriores da mesma conversa, só usado pelo agente `copiloto`. */
+  history: Array<{ role: "user" | "assistant"; content: string }> | null;
 }
 
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";

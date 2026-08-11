@@ -1,6 +1,15 @@
 import type { Kysely } from "kysely";
 import { withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
+import {
+  copilotGetProposal,
+  copilotListCommunications,
+  copilotListMeetings,
+  copilotListOpportunities,
+  copilotListTasks,
+  copilotSearchHelp,
+  copilotSellerPerformance,
+} from "./copilot-scoped-tools.js";
 
 /**
  * Fase 10 (doc 10 §3, ADR 0005) — runtime real de agente: loop de tool-calling real contra a
@@ -60,8 +69,18 @@ export interface RunAiAgentInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
-  /** Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — prompt livre em linguagem natural; só preenchido para o agente `analise-ia` (`targetType`/`targetId` nulos, sem alvo de entidade). */
+  /** Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — prompt livre em linguagem natural; só preenchido para o agente `analise-ia` (`targetType`/`targetId` nulos, sem alvo de entidade). Fase 20 (copiloto): também é o texto do novo turno do usuário. */
   prompt: string | null;
+  /** Fase 20 (copiloto flutuante) — conversa dona deste turno (`copilot_conversations.id`), só preenchida para o agente `copiloto`; usada pela Activity para persistir a mensagem real do assistente ao final. */
+  conversationId?: string | null;
+  /**
+   * Fase 20 (copiloto flutuante) — histórico real de turnos anteriores da MESMA conversa,
+   * já persistidos em `copilot_messages`, em ordem cronológica — semeado em `messages[]`
+   * ANTES do novo turno do usuário (`buildUserPrompt`), nunca substituindo-o. `undefined`/
+   * `null`/`[]` preserva o comportamento single-shot original de todo agente já existente —
+   * nenhum agente fora do `copiloto` passa isto hoje.
+   */
+  history?: Array<{ role: "user" | "assistant"; content: string }> | null;
 }
 
 interface ToolSchema {
@@ -160,6 +179,107 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       name: "query_lead_origin_performance",
       description: "Taxa de conversão e receita ganha real por origem de lead (doc 12 §3 Fase 19).",
       parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+
+  // ───────────────────────────────────────────────────────────────────────────────────────
+  // Fase 20 (copiloto flutuante) — tools com recorte real de visibilidade por perfil
+  // (`copilot-scoped-tools.ts`), prefixadas `copilot_` de propósito: NUNCA as mesmas tools
+  // org-wide acima (`query_seller_activity`/`list_open_opportunities_summary`/etc.), que não
+  // têm recorte de viewer (decisão já tomada para os agentes que já têm acesso amplo por
+  // design). Só o agente `copiloto` tem acesso a estas.
+  // ───────────────────────────────────────────────────────────────────────────────────────
+  copilot_list_opportunities: {
+    type: "function",
+    function: {
+      name: "copilot_list_opportunities",
+      description: "Lista oportunidades reais dentro do seu escopo de visibilidade (perfil/equipe), opcionalmente filtradas por nome de empresa e/ou status ('aberta'|'ganha'|'perdida'). Cada item traz uma rota real navegável.",
+      parameters: {
+        type: "object",
+        properties: {
+          companyName: { type: "string", description: "Parte do nome real da empresa a filtrar, opcional." },
+          status: { type: "string", enum: ["aberta", "ganha", "perdida"], description: "Status real a filtrar, opcional." },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_get_proposal: {
+    type: "function",
+    function: {
+      name: "copilot_get_proposal",
+      description: "Busca a(s) proposta(s) real(is) mais recente(s) de uma empresa por nome, respeitando seu escopo de visibilidade sobre a oportunidade vinculada — inclui prazo de validade (validUntil) e rota real navegável.",
+      parameters: {
+        type: "object",
+        properties: { companyName: { type: "string", description: "Nome real (ou parte) da empresa." } },
+        required: ["companyName"],
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_seller_performance: {
+    type: "function",
+    function: {
+      name: "copilot_seller_performance",
+      description:
+        "Ranking real de atividade por vendedor (reuniões/tarefas concluídas/comunicações num período, default mês corrente) — RESTRITO ao seu escopo de visibilidade (gestor: só sua equipe; vendedor/pré-vendas: só você mesmo; admin/executivo/visualizador: organização inteira). Inclui melhor e pior do ranking dentro do seu escopo.",
+      parameters: {
+        type: "object",
+        properties: {
+          periodStart: { type: "string", description: "Data inicial real, formato YYYY-MM-DD. Opcional — default início do mês corrente." },
+          periodEnd: { type: "string", description: "Data final real, formato YYYY-MM-DD. Opcional — default fim do mês corrente." },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_list_tasks: {
+    type: "function",
+    function: {
+      name: "copilot_list_tasks",
+      description: "Lista tarefas reais atribuídas a você (usuário que está conversando), opcionalmente filtradas por status.",
+      parameters: {
+        type: "object",
+        properties: { status: { type: "string", description: "Status real a filtrar, opcional (ex. 'aberta', 'concluida')." } },
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_list_meetings: {
+    type: "function",
+    function: {
+      name: "copilot_list_meetings",
+      description: "Lista reuniões reais criadas por você (usuário que está conversando), opcionalmente filtradas por status.",
+      parameters: {
+        type: "object",
+        properties: { status: { type: "string", description: "Status real a filtrar, opcional." } },
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_list_communications: {
+    type: "function",
+    function: {
+      name: "copilot_list_communications",
+      description: "Lista comunicações reais atribuídas a você (usuário que está conversando), opcionalmente filtradas por status.",
+      parameters: {
+        type: "object",
+        properties: { status: { type: "string", description: "Status real a filtrar, opcional." } },
+        additionalProperties: false,
+      },
+    },
+  },
+  copilot_search_help: {
+    type: "function",
+    function: {
+      name: "copilot_search_help",
+      description: "Busca artigos reais de ajuda do produto (como usar uma tela/fluxo do CMCRM) por palavra-chave. Chame ANTES de responder qualquer dúvida de uso do produto — nunca invente um passo que este artigo não confirma.",
+      parameters: {
+        type: "object",
+        properties: { query: { type: "string", description: "Termo de busca real, ex. 'como criar proposta'." } },
+        required: ["query"],
+        additionalProperties: false,
+      },
     },
   },
 };
@@ -975,11 +1095,62 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     });
   }
 
+  // ───────────────────────────────────────────────────────────────────────────────────────
+  // Fase 20 (copiloto flutuante) — dispatch das tools com recorte real (`copilot-scoped-
+  // tools.ts`). Todas exigem `actorId` real (o copiloto sempre roda disparado por um usuário
+  // autenticado identificável, nunca um alvo de entidade) — mesma guarda já usada por
+  // `list_my_*` acima.
+  // ───────────────────────────────────────────────────────────────────────────────────────
+
+  if (toolName === "copilot_list_opportunities") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    return copilotListOpportunities(db, organizationId, actorId, { companyName: typeof args.companyName === "string" ? args.companyName : undefined, status: typeof args.status === "string" ? args.status : undefined });
+  }
+
+  if (toolName === "copilot_get_proposal") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    if (typeof args.companyName !== "string" || !args.companyName.trim()) return { error: "companyName é obrigatório" };
+    return copilotGetProposal(db, organizationId, actorId, { companyName: args.companyName });
+  }
+
+  if (toolName === "copilot_seller_performance") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    return copilotSellerPerformance(db, organizationId, actorId, { periodStart: typeof args.periodStart === "string" ? args.periodStart : undefined, periodEnd: typeof args.periodEnd === "string" ? args.periodEnd : undefined });
+  }
+
+  if (toolName === "copilot_list_tasks") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    return copilotListTasks(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+  }
+
+  if (toolName === "copilot_list_meetings") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    return copilotListMeetings(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+  }
+
+  if (toolName === "copilot_list_communications") {
+    if (!actorId) return { error: "usuário não encontrado" };
+    return copilotListCommunications(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+  }
+
+  if (toolName === "copilot_search_help") {
+    return copilotSearchHelp({ query: typeof args.query === "string" ? args.query : undefined });
+  }
+
   return { error: `ferramenta desconhecida: ${toolName}` };
 }
 
 function buildUserPrompt(input: RunAiAgentInput): string {
   if (input.prompt && input.prompt.trim().length > 0) {
+    // Achado de revisão (pós-implementação, Fase 20): o envelope abaixo ("decida quantos
+    // gráficos/tabelas a resposta precisa") é específico do agente `analise-ia` — sem este
+    // branch, o agente `copiloto` (conversacional, nunca gera gráfico/tabela) recebia o MESMO
+    // texto de instrução, confundindo o modelo sobre o que se espera dele. Para `copiloto`,
+    // `input.prompt` é só o texto cru do novo turno — `input.history` (semeado antes deste
+    // texto, ver `runAgentToolLoop`) já traz os turnos anteriores da conversa.
+    if (input.agentKey === "copiloto") {
+      return input.prompt.trim();
+    }
     // Fase 19 (doc 12 §3, Parte B) — pedido real do usuário, em linguagem natural. Mesmo
     // `PROMPT_INJECTION_GUARDRAIL` do topo do system prompt já cobre dado vindo de tools;
     // aqui o texto vem do PRÓPRIO usuário autenticado que disparou a execução (não um
@@ -1002,6 +1173,8 @@ export interface RunAiAgentOutcome {
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
+  /** Fase 20 (copiloto flutuante) — tools reais chamadas nesta execução, na ordem em que rodaram; a Activity persiste isto em `copilot_messages.tool_trace` (transparência/debug). Vazio para as execuções que não chamam nenhuma tool antes do terminal. */
+  toolTrace?: Array<{ tool: string; args: Record<string, unknown> }>;
 }
 
 /**
@@ -1033,13 +1206,19 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
   if (definition.canSubmitAnalysis) tools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA);
   if (definition.canSubmitReport) tools.push(SUBMIT_AI_REPORT_SCHEMA);
 
+  // Fase 20 (copiloto flutuante) — `input.history` (turnos anteriores JÁ persistidos da
+  // MESMA conversa) é semeado ANTES do novo turno do usuário, nunca substituindo-o — todo
+  // agente disparado sem histórico (`undefined`/`null`/`[]`, todo agente hoje fora do
+  // `copiloto`) mantém o comportamento single-shot original desta função inalterado.
   const messages: ChatMessage[] = [
     { role: "system", content: PROMPT_INJECTION_GUARDRAIL + definition.systemPrompt },
+    ...(input.history ?? []).map((turn): ChatMessage => ({ role: turn.role, content: turn.content })),
     { role: "user", content: buildUserPrompt(input) },
   ];
 
   let totalInputTokens = 0;
   let totalOutputTokens = 0;
+  const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
 
   for (let step = 0; step < MAX_STEPS; step += 1) {
     let result: { message: ChatMessage; usage: { inputTokens: number; outputTokens: number } };
@@ -1055,6 +1234,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         tokensOutput: totalOutputTokens,
         costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
         errorMessage: err instanceof Error ? err.message : String(err),
+        toolTrace,
       };
     }
 
@@ -1074,6 +1254,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         tokensInput: totalInputTokens,
         tokensOutput: totalOutputTokens,
         costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+        toolTrace,
       };
     }
 
@@ -1098,6 +1279,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
           costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+          toolTrace,
         };
         break;
       }
@@ -1121,6 +1303,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
             tokensOutput: totalOutputTokens,
             costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
             errorMessage: `agente '${definition.key}' propôs actionType não permitido: '${String(args.actionType)}'`,
+            toolTrace,
           };
           break;
         }
@@ -1132,6 +1315,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
           costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+          toolTrace,
         };
         break;
       }
@@ -1145,6 +1329,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
           costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+          toolTrace,
         };
         break;
       }
@@ -1158,6 +1343,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
           tokensInput: totalInputTokens,
           tokensOutput: totalOutputTokens,
           costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+          toolTrace,
         };
         break;
       }
@@ -1175,6 +1361,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       }
 
       // Tool de leitura real — executa de verdade e devolve o resultado real ao modelo.
+      toolTrace.push({ tool: name, args });
       const toolResult = await executeReadTool(db, input, actorId, name, args);
       messages.push({ role: "tool", tool_call_id: toolCall.id, content: JSON.stringify(toolResult) });
     }
@@ -1197,5 +1384,6 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
     tokensInput: totalInputTokens,
     tokensOutput: totalOutputTokens,
     costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
+    toolTrace,
   };
 }

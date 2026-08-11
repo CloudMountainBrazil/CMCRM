@@ -1,0 +1,314 @@
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database } from "db";
+import { searchProductHelp } from "./product-help-articles.js";
+
+/**
+ * Fase 20 (copiloto flutuante) — tools novas do agente `copiloto`, PREFIXADAS `copilot_` de
+ * propósito (nunca reaproveitar as tools de agregação já existentes deste runtime —
+ * `query_seller_activity`/`query_pipeline_snapshot`/`query_win_rate_series`/
+ * `query_lead_origin_performance`/`list_open_opportunities_summary` — são org-wide SEM
+ * recorte por viewer, decisão já tomada para os agentes que já têm acesso amplo por design,
+ * ex. Gestor Comercial, comentário perto de `query_seller_activity` em `agent-runtime.ts`. O
+ * copiloto é usado por QUALQUER perfil, inclusive um Gestor Comercial que só deve ver o
+ * próprio time, então precisa de recorte real).
+ *
+ * `resolveCopilotViewer`/`resolveOpportunityScopeCondition` são cópia DELIBERADA de
+ * `resolveViewer`/`resolveScopeCondition` de `apps/api/src/modules/opportunities/
+ * opportunities.service.ts` — mesmo motivo de duplicação já documentado no topo de
+ * `agent-catalog.ts` (2 processos independentemente deployáveis, `apps/api`/`infra/temporal`,
+ * sem pacote de workspace compartilhado). MANTENHA EM SINCRONIA se a lógica de escopo de
+ * `opportunities` mudar — inclusive o fallback final (`return null`, visão org-wide) para
+ * qualquer perfil que não seja `gestor-comercial`/`pre-vendas` nem esteja na lista de perfis
+ * org-wide explícitos (ex. um `member` sem `permission_profile_id`) — comportamento já real
+ * em produção via `opportunities.service.ts`, só replicado aqui, não inventado.
+ */
+interface CopilotViewerScope {
+  userId: string;
+  role: string;
+  profileSlug: string | null;
+  teamId: string | null;
+}
+
+async function resolveCopilotViewer(trx: Transaction<Database>, actorUserId: string): Promise<CopilotViewerScope> {
+  const user = await trx
+    .selectFrom("users")
+    .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+    .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+    .where("users.id", "=", actorUserId)
+    .executeTakeFirst();
+  if (!user) return { userId: actorUserId, role: "member", profileSlug: null, teamId: null };
+  return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+}
+
+/** Retorna a condição SQL de escopo a aplicar num `.where()` contra `opportunities`, ou `null` se o perfil vê tudo — mesma semântica de `OpportunitiesService.resolveScopeCondition`. */
+async function resolveOpportunityScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    return null;
+  }
+  if (viewer.profileSlug === "gestor-comercial") {
+    const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+    const teamIds = managedTeams.map((t) => t.id);
+    if (teamIds.length === 0) return sql<boolean>`false`;
+    return sql<boolean>`opportunities.owner_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+  }
+  if (viewer.profileSlug === "pre-vendas") {
+    return sql<boolean>`(opportunities.owner_user_id = ${viewer.userId} or opportunities.presales_user_id = ${viewer.userId})`;
+  }
+  return null;
+}
+
+/**
+ * Escopo de vendedores para ranking de desempenho (`copilot_seller_performance`) — regra
+ * PRÓPRIA do copiloto (não existe precedente real para "quais vendedores um perfil pode ver
+ * no ranking" antes desta fase, diferente do recorte de oportunidades acima que já é real em
+ * produção): org_admin/executivo-comercial/visualizador veem a organização inteira (`null`);
+ * gestor-comercial vê só membros reais das equipes que ele gerencia (`teams.manager_user_id`);
+ * qualquer outro perfil (vendedor comum, pré-vendas, ou sem perfil) vê só a si mesmo — nunca
+ * cai no fallback org-wide usado por `resolveOpportunityScopeCondition` acima, de propósito
+ * (ranking de desempenho é mais sensível que visibilidade de uma oportunidade específica).
+ */
+async function resolveSellerScopeUserIds(trx: Transaction<Database>, viewer: CopilotViewerScope): Promise<string[] | null> {
+  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    return null;
+  }
+  if (viewer.profileSlug === "gestor-comercial") {
+    const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+    const teamIds = managedTeams.map((t) => t.id);
+    if (teamIds.length === 0) return [];
+    const members = await trx.selectFrom("users").select("id").where("team_id", "in", teamIds).execute();
+    return members.map((m) => m.id);
+  }
+  return [viewer.userId];
+}
+
+/**
+ * Achado de revisão (pós-implementação, mesma Fase 20): `TasksService`/`MeetingsService`/
+ * `CommunicationsService` (`apps/api`) JÁ TÊM `resolveScopeCondition` própria, real e em
+ * produção, no MESMO formato de `OpportunitiesService` — não é o caso de "sem recorte de
+ * equipe explícito, aplique pelo menos filtro por dono" (premissa do spec original não se
+ * confirmou lendo o código real); as 3 tools abaixo foram implementadas antes com um filtro
+ * simplificado "só o que é meu", que sub-entrega dado real para org_admin/gestor-comercial
+ * (perfis que na produção real veem toda a organização/equipe, não só o próprio usuário).
+ * Corrigido replicando EXATAMENTE a condição real de cada service dono (mesmos nomes de
+ * coluna/perfil, mesmo fallback `return null` para qualquer perfil fora da lista explícita —
+ * comportamento já real hoje, não inventado aqui).
+ */
+async function resolveTaskScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.profileSlug === "gestor-comercial") {
+    const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+    const teamIds = managedTeams.map((t) => t.id);
+    if (teamIds.length === 0) return sql<boolean>`false`;
+    return sql<boolean>`tasks.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+  }
+  if (viewer.profileSlug === "pre-vendas") {
+    return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
+  }
+  return null;
+}
+
+/** Mesmo princípio de `resolveTaskScopeCondition`, réplica exata de `MeetingsService.resolveScopeCondition` (posse direta via `created_by_user_id`, sem `assignee` em `meetings`). */
+async function resolveMeetingScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.profileSlug === "gestor-comercial") {
+    const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+    const teamIds = managedTeams.map((t) => t.id);
+    if (teamIds.length === 0) return sql<boolean>`false`;
+    return sql<boolean>`meetings.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+  }
+  if (viewer.profileSlug === "pre-vendas") {
+    return sql<boolean>`meetings.created_by_user_id = ${viewer.userId}`;
+  }
+  return null;
+}
+
+/** Mesmo princípio, réplica exata de `CommunicationsService.resolveScopeCondition`. */
+async function resolveCommunicationScopeCondition(trx: Transaction<Database>, viewer: CopilotViewerScope) {
+  if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") return null;
+  if (viewer.profileSlug === "gestor-comercial") {
+    const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+    const teamIds = managedTeams.map((t) => t.id);
+    if (teamIds.length === 0) return sql<boolean>`false`;
+    return sql<boolean>`communications.assignee_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
+  }
+  if (viewer.profileSlug === "pre-vendas") {
+    return sql<boolean>`(communications.assignee_user_id = ${viewer.userId} or communications.created_by_user_id = ${viewer.userId})`;
+  }
+  return null;
+}
+
+export async function copilotListOpportunities(
+  db: Kysely<Database>,
+  orgId: string,
+  actorUserId: string,
+  args: { companyName?: string; status?: string },
+): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let builder = trx
+      .selectFrom("opportunities")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .select([
+        "opportunities.id",
+        "opportunities.name",
+        "companies.name as companyName",
+        "opportunities.status",
+        "opportunities.value",
+        "opportunities.owner_user_id as ownerUserId",
+        "opportunities.last_contact_at as lastContactAt",
+      ]);
+
+    const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
+    if (scopeCondition) builder = builder.where(scopeCondition);
+    if (args.companyName) builder = builder.where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + args.companyName + "%"})`);
+    if (args.status) builder = builder.where("opportunities.status", "=", args.status);
+
+    const rows = await builder.orderBy("opportunities.last_contact_at", "desc").limit(20).execute();
+    if (rows.length === 0) return { note: "nenhuma oportunidade real encontrada dentro do seu escopo de visibilidade para este filtro" };
+    return rows.map((r) => ({ ...r, route: `/app/opportunities/${r.id}` }));
+  });
+}
+
+export async function copilotGetProposal(db: Kysely<Database>, orgId: string, actorUserId: string, args: { companyName: string }): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let opportunityBuilder = trx
+      .selectFrom("opportunities")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .select(["opportunities.id as opportunityId", "companies.name as companyName"])
+      .where(sql<boolean>`f_unaccent(companies.name) ilike f_unaccent(${"%" + (args.companyName ?? "") + "%"})`);
+
+    const scopeCondition = await resolveOpportunityScopeCondition(trx, viewer);
+    if (scopeCondition) opportunityBuilder = opportunityBuilder.where(scopeCondition);
+
+    const opportunities = await opportunityBuilder.execute();
+    if (opportunities.length === 0) {
+      return { error: "nenhuma oportunidade real encontrada para esta empresa dentro do seu escopo de visibilidade" };
+    }
+    const opportunityIds = opportunities.map((o) => o.opportunityId);
+    const companyNameByOpportunityId = new Map(opportunities.map((o) => [o.opportunityId, o.companyName]));
+
+    const proposals = await trx
+      .selectFrom("proposals")
+      .select(["id", "opportunity_id as opportunityId", "version", "status", "currency", "total_value as totalValue", "valid_until as validUntil", "created_at as createdAt"])
+      .where("opportunity_id", "in", opportunityIds)
+      .orderBy("created_at", "desc")
+      .limit(5)
+      .execute();
+
+    if (proposals.length === 0) {
+      return { note: "empresa real encontrada, mas sem proposta real registrada ainda", opportunities: opportunities.map((o) => ({ ...o, route: `/app/opportunities/${o.opportunityId}` })) };
+    }
+
+    return proposals.map((p) => ({
+      ...p,
+      companyName: companyNameByOpportunityId.get(p.opportunityId) ?? null,
+      route: `/app/opportunities/${p.opportunityId}`,
+    }));
+  });
+}
+
+export async function copilotSellerPerformance(db: Kysely<Database>, orgId: string, actorUserId: string, args: { periodStart?: string; periodEnd?: string }): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    const scopedUserIds = await resolveSellerScopeUserIds(trx, viewer);
+    if (scopedUserIds && scopedUserIds.length === 0) {
+      return { note: "você não gerencia nenhuma equipe cadastrada — nenhum vendedor no seu escopo de visibilidade" };
+    }
+
+    const now = new Date();
+    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+    const start = args.periodStart ? new Date(args.periodStart) : defaultStart;
+    const end = args.periodEnd ? new Date(`${args.periodEnd}T23:59:59.999Z`) : defaultEnd;
+    const inPeriod = (value: Date | string | null) => value !== null && new Date(value) >= start && new Date(value) <= end;
+    const inScope = (userId: string | null) => userId !== null && (scopedUserIds === null || scopedUserIds.includes(userId));
+
+    const [meetings, tasks, communications, users] = await Promise.all([
+      trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).execute(),
+      trx.selectFrom("tasks").select(["assignee_user_id as assigneeUserId", "status", "completed_at as completedAt"]).execute(),
+      trx.selectFrom("communications").select(["assignee_user_id as assigneeUserId", "created_at as createdAt"]).execute(),
+      trx.selectFrom("users").select(["id", "name"]).execute(),
+    ]);
+    const nameById = new Map(users.map((u) => [u.id, u.name]));
+
+    const bySeller = new Map<string, { meetingsCount: number; tasksCompletedCount: number; communicationsCount: number }>();
+    const bump = (userId: string | null, field: "meetingsCount" | "tasksCompletedCount" | "communicationsCount") => {
+      if (!inScope(userId)) return;
+      const entry = bySeller.get(userId as string) ?? { meetingsCount: 0, tasksCompletedCount: 0, communicationsCount: 0 };
+      entry[field] += 1;
+      bySeller.set(userId as string, entry);
+    };
+    for (const m of meetings) if (inPeriod(m.scheduledAt)) bump(m.createdByUserId, "meetingsCount");
+    for (const t of tasks) if (t.status === "concluida" && inPeriod(t.completedAt)) bump(t.assigneeUserId, "tasksCompletedCount");
+    for (const c of communications) if (inPeriod(c.createdAt)) bump(c.assigneeUserId, "communicationsCount");
+
+    const ranking = [...bySeller.entries()]
+      .map(([userId, counts]) => ({
+        sellerId: userId,
+        sellerName: nameById.get(userId) ?? "—",
+        ...counts,
+        totalActivity: counts.meetingsCount + counts.tasksCompletedCount + counts.communicationsCount,
+      }))
+      .sort((a, b) => b.totalActivity - a.totalActivity);
+
+    return {
+      periodStart: start.toISOString().slice(0, 10),
+      periodEnd: end.toISOString().slice(0, 10),
+      ranking,
+      best: ranking[0] ?? null,
+      worst: ranking.length > 0 ? ranking[ranking.length - 1] : null,
+      route: "/app/reports",
+    };
+  });
+}
+
+export async function copilotListTasks(db: Kysely<Database>, orgId: string, actorUserId: string, args: { status?: string }): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let builder = trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status", "company_id as companyId", "opportunity_id as opportunityId"]);
+    const scopeCondition = await resolveTaskScopeCondition(trx, viewer);
+    if (scopeCondition) builder = builder.where(scopeCondition);
+    if (args.status) builder = builder.where("status", "=", args.status);
+    const rows = await builder.orderBy("due_at", "asc").limit(20).execute();
+    if (rows.length === 0) return { note: "nenhuma tarefa real encontrada (dentro do seu escopo de visibilidade) para este filtro" };
+    return rows.map((r) => ({ ...r, route: "/app/tasks" }));
+  });
+}
+
+export async function copilotListMeetings(db: Kysely<Database>, orgId: string, actorUserId: string, args: { status?: string }): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let builder = trx.selectFrom("meetings").select(["id", "title", "status", "scheduled_at as scheduledAt", "opportunity_id as opportunityId"]);
+    const scopeCondition = await resolveMeetingScopeCondition(trx, viewer);
+    if (scopeCondition) builder = builder.where(scopeCondition);
+    if (args.status) builder = builder.where("status", "=", args.status);
+    const rows = await builder.orderBy("scheduled_at", "desc").limit(20).execute();
+    if (rows.length === 0) return { note: "nenhuma reunião real encontrada (dentro do seu escopo de visibilidade) para este filtro" };
+    return rows.map((r) => ({ ...r, route: `/app/meetings/${r.id}` }));
+  });
+}
+
+export async function copilotListCommunications(db: Kysely<Database>, orgId: string, actorUserId: string, args: { status?: string }): Promise<unknown> {
+  return withTenant(db, { organizationId: orgId }, async (trx) => {
+    const viewer = await resolveCopilotViewer(trx, actorUserId);
+    let builder = trx
+      .selectFrom("communications")
+      .select(["id", "channel", "status", "contact_name as contactName", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]);
+    const scopeCondition = await resolveCommunicationScopeCondition(trx, viewer);
+    if (scopeCondition) builder = builder.where(scopeCondition);
+    if (args.status) builder = builder.where("status", "=", args.status);
+    const rows = await builder.orderBy("last_message_at", "desc").limit(20).execute();
+    if (rows.length === 0) return { note: "nenhuma comunicação real encontrada (dentro do seu escopo de visibilidade) para este filtro" };
+    return rows.map((r) => ({ ...r, route: r.channel === "whatsapp" ? "/app/messages" : "/app/communications" }));
+  });
+}
+
+export function copilotSearchHelp(args: { query?: string }): unknown {
+  const query = args.query ?? "";
+  if (!query.trim()) return { note: "informe um termo de busca real" };
+  const results = searchProductHelp(query);
+  if (results.length === 0) return { note: "nenhum artigo de ajuda real encontrado para esta busca" };
+  return results;
+}

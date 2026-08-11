@@ -9,13 +9,30 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { AGENT_CATALOG, getAgentDefinition } from "./agent-catalog.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
-import type { RunAgentDto } from "./dto/run-agent.dto.js";
 import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
 import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 
 function maskKey(plaintext: string): string {
   if (plaintext.length <= 8) return "••••";
   return `${plaintext.slice(0, 4)}…${plaintext.slice(-4)}`;
+}
+
+/**
+ * Fase 20 (copiloto flutuante) — superset estrutural de `RunAgentDto` (o DTO de `class-
+ * validator` continua sendo a validação real do corpo do endpoint público `POST /ai-agents/
+ * :key/run`; esta interface só existe para `run()` também aceitar as chamadas internas do
+ * módulo `copilot`, que nunca passam pela validação de DTO porque não é uma rota pública —
+ * mesmo padrão de reaproveitar um método de serviço a partir de outro módulo já usado em todo
+ * o projeto, ex. `ProposalsService` chamando `OpportunitiesService.findById`).
+ * `conversationId`/`history` só são preenchidos pelo módulo `copilot`, nunca pelo DTO público.
+ */
+export interface RunAgentTriggerInput {
+  targetType?: "lead" | "opportunity" | "company";
+  targetId?: string;
+  mode?: "real" | "dry_run";
+  prompt?: string;
+  conversationId?: string;
+  history?: Array<{ role: "user" | "assistant"; content: string }>;
 }
 
 /**
@@ -169,7 +186,7 @@ export class AiAgentsService {
    * poder devolver `runId` já no HTTP síncrono) e só então inicia a Activity real via Temporal
    * — a chamada à OpenAI em si roda inteiramente na Activity (ADR 0005 §4 item 6), nunca aqui.
    */
-  async run(tenantContext: TenantContext, viewerEmail: string, agentKey: string, dto: RunAgentDto) {
+  async run(tenantContext: TenantContext, viewerEmail: string, agentKey: string, dto: RunAgentTriggerInput) {
     const definition = getAgentDefinition(agentKey);
     if (!definition) throw new NotFoundException("agente desconhecido");
 
@@ -190,7 +207,7 @@ export class AiAgentsService {
       mode,
       targetType: dto.targetType ?? null,
       targetId: dto.targetId ?? null,
-      inputSnapshot: { targetType: dto.targetType ?? null, targetId: dto.targetId ?? null, prompt: dto.prompt ?? null },
+      inputSnapshot: { targetType: dto.targetType ?? null, targetId: dto.targetId ?? null, prompt: dto.prompt ?? null, conversationId: dto.conversationId ?? null },
       createdByUserId: actor.userId,
     });
 
@@ -204,6 +221,8 @@ export class AiAgentsService {
         mode,
         requestedByUserEmail: viewerEmail,
         prompt: dto.prompt ?? null,
+        conversationId: dto.conversationId ?? null,
+        history: dto.history ?? null,
       });
     } catch (err) {
       await this.aiRuns.complete(tenantContext, run.id, {

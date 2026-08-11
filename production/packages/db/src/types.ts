@@ -883,6 +883,27 @@ export interface AiSavedAnalysesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Dono: módulo `copilot` (Fase 20 — copiloto flutuante). Conversa multi-turno pessoal do usuário com o agente `copiloto`, ver migration 0028. */
+export interface CopilotConversationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string | null;
+  title: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `copilot`. `organization_id` denormalizado (RLS própria, sem join contra `copilot_conversations`) — ver migration 0028. `role`: 'user' | 'assistant'. `tool_trace`: lista de tools reais chamadas neste turno (transparência/debug), só preenchida em mensagens do assistente. */
+export interface CopilotMessagesTable {
+  id: Generated<string>;
+  conversation_id: string;
+  organization_id: string;
+  role: ColumnType<string, string, never>;
+  content: string;
+  tool_trace: ColumnType<unknown, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -926,4 +947,6 @@ export interface Database {
   sales_targets: SalesTargetsTable;
   report_definitions: ReportDefinitionsTable;
   ai_saved_analyses: AiSavedAnalysesTable;
+  copilot_conversations: CopilotConversationsTable;
+  copilot_messages: CopilotMessagesTable;
 }
