@@ -1,0 +1,77 @@
+name: Release (SBOM + gate de vulnerabilidade)
+
+# Fase 5 (Vulnerabilidades), item 17 do plano operacional ("SBOM e dashboard por último,
+# depois que os scanners já estão produzindo achados normalizados"). Disparado por tag
+# `v*` — builda as 3 imagens reais (api/web/worker), gera SBOM CycloneDX via Syft,
+# correlaciona com Grype, publica os dois como artifact do run e bloqueia o release se
+# houver achado Crítico/Alto não suprimido (mesmo critério do job `container-scan` de
+# ci.yml — ver docs/engineering-control/fase-05/sla-e-bloqueio.md).
+#
+# Por que workflow separado de ci.yml: build de imagem é pesado (não cabe em todo PR) e a
+# semântica é diferente — ci.yml valida "esse commit pode ser mergeado", release.yml gera o
+# artefato distribuível de uma tag já mergeada. Rollback: comentar o job/workflow inteiro
+# não afeta ci.yml nem nenhum outro job (docs/engineering-control/00-estrategia-de-
+# branches.md, seção Rollback).
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch: {}
+
+jobs:
+  sbom:
+    name: sbom-e-gate (${{ matrix.image }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, web, worker]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build imagem ${{ matrix.image }}
+        # Contexto de build = raiz do repo (R8: dependência real em
+        # prototype/packages/design-system) — mesmo racional do job container-scan em
+        # ci.yml.
+        run: |
+          docker build \
+            -f production/infra/dedicated/Dockerfile.${{ matrix.image }} \
+            -t cmcrm-${{ matrix.image }}:${{ github.ref_name }} \
+            .
+
+      - name: Gerar SBOM (CycloneDX) via Syft
+        uses: anchore/sbom-action@v0.24.0
+        with:
+          image: cmcrm-${{ matrix.image }}:${{ github.ref_name }}
+          format: cyclonedx-json
+          output-file: cmcrm-${{ matrix.image }}.cdx.json
+
+      - name: Publicar SBOM como artifact do run
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-${{ matrix.image }}-${{ github.ref_name }}
+          path: cmcrm-${{ matrix.image }}.cdx.json
+          retention-days: 365
+
+      - name: Correlacionar SBOM com Grype
+        uses: anchore/scan-action@v7
+        id: grype
+        with:
+          sbom: cmcrm-${{ matrix.image }}.cdx.json
+          output-format: sarif
+          severity-cutoff: high
+          # ignore-unfixed/trivyignores não existem no Grype (é Trivy-specific) — Grype usa
+          # `.grype.yaml` para exclusões; nenhuma configurada ainda porque o baseline desta
+          # fase (artifacts/sbom/baseline-2026-08-11/*.grype.json) não achou nenhum CVE
+          # exclusivo do Grype fora do padrão já mapeado em .trivyignore.yaml/CMCRM-P5-005
+          # — se aparecer, criar .grype.yaml com o mesmo racional (escopar por path/pacote,
+          # nunca supressão global).
+          fail-build: true
+
+      - name: Publicar SARIF do Grype no GitHub Code Scanning
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: ${{ steps.grype.outputs.sarif }}
+          category: grype-${{ matrix.image }}
