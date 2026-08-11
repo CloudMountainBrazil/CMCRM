@@ -102,7 +102,7 @@ flowchart TB
 | Categoria | Ameaça | Controle existente | Veredito |
 |---|---|---|---|
 | **Spoofing** | Decisor forjar identidade para decidir aprovação | `JwtAuthGuard` (token Keycloak) + `ApprovalDeciderGuard` (checa `users.role`/perfil sob `withTenant`) | Mitigado |
-| **Tampering** | Solicitante alterar o valor do desconto DEPOIS de submetido, antes da decisão | Não observado nenhum endpoint de update de `proposal_items` pós-`submitProposal` que escape do fluxo — a ser confirmado no pentest | A validar |
+| **Tampering** | Solicitante alterar o valor do desconto DEPOIS de submetido, antes da decisão | `UpdateProposalDto` (`dto/update-proposal.dto.ts`) não expõe `items`/`discountPercent` — só `status`/`conditions`/`validUntil`/`responsibleUserId`; `ValidationPipe({whitelist:true, forbidNonWhitelisted:true})` global (`main.ts:94`) rejeita qualquer campo extra com 400. Verificado pela revisão adversarial da Fase 4. | **Mitigado** |
 | **Repudiation** | Decisor negar ter aprovado | `approval_items.decided_by_user_id`/`decided_at` gravado + `audit_log` (trigger em `approvals`/`approval_items`) | Mitigado |
 | **Information Disclosure** | Vendedor ver aprovações de outra oportunidade fora do seu escopo | `isRowInScope`/herança de visibilidade de `proposals`→`opportunities` | Mitigado (não testado neste fluxo pelo pentest ainda) |
 | **Denial of Service** | Fila de aprovações usada para exaurir workers/DB | `CMCRM-P2-001` (N+1 real, `GET /approvals` já lento, 150-400x) — flood de propostas amplifica o problema de performance existente | **Achado já conhecido, agravado pela ausência de rate limit em `POST /proposals`** |
