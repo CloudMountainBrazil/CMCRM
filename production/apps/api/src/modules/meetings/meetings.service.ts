@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -68,19 +74,37 @@ export class MeetingsService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`meetings.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -102,14 +126,19 @@ export class MeetingsService {
     return builder;
   }
 
-  async list(tenantContext: TenantContext, viewerEmail: string, filter: { companyId?: string; opportunityId?: string }) {
+  async list(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: { companyId?: string; opportunityId?: string },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = this.selectDetail(trx);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (filter.companyId) builder = builder.where("meetings.company_id", "=", filter.companyId);
-      if (filter.opportunityId) builder = builder.where("meetings.opportunity_id", "=", filter.opportunityId);
+      if (filter.opportunityId)
+        builder = builder.where("meetings.opportunity_id", "=", filter.opportunityId);
       return builder.orderBy("meetings.scheduled_at", "desc").limit(200).execute();
     });
   }
@@ -124,7 +153,9 @@ export class MeetingsService {
   async listToday(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let builder = this.selectDetail(trx).where(sql<boolean>`meetings.scheduled_at >= date_trunc('day', now()) and meetings.scheduled_at < date_trunc('day', now()) + interval '1 day'`);
+      let builder = this.selectDetail(trx).where(
+        sql<boolean>`meetings.scheduled_at >= date_trunc('day', now()) and meetings.scheduled_at < date_trunc('day', now()) + interval '1 day'`,
+      );
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       return builder.orderBy("meetings.scheduled_at", "asc").execute();
@@ -151,7 +182,11 @@ export class MeetingsService {
     }
   }
 
-  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -161,7 +196,8 @@ export class MeetingsService {
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateMeetingDto) {
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
@@ -191,9 +227,17 @@ export class MeetingsService {
    * `client.start` aqui não espera a pipeline terminar, o worker (processo separado) continua
    * mesmo se este request/aba morrer logo em seguida.
    */
-  async uploadRecording(tenantContext: TenantContext, viewerEmail: string, id: string, input: { fileName: string; declaredMimeType: string; data: Buffer }) {
+  async uploadRecording(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    input: { fileName: string; declaredMimeType: string; data: Buffer },
+  ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
-    if (input.data.length > MeetingsService.MAX_RECORDING_BYTES) throw new BadRequestException(`arquivo excede o limite de ${MeetingsService.MAX_RECORDING_BYTES} bytes`);
+    if (input.data.length > MeetingsService.MAX_RECORDING_BYTES)
+      throw new BadRequestException(
+        `arquivo excede o limite de ${MeetingsService.MAX_RECORDING_BYTES} bytes`,
+      );
 
     const meeting = await this.findById(tenantContext, viewerEmail, id);
     const storageKey = `meetings/${id}/${input.fileName}`;
@@ -207,7 +251,11 @@ export class MeetingsService {
     const updated = await withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("meetings")
-        .set({ recording_storage_key: storageKey, recording_declared_mime_type: input.declaredMimeType, status: "processando" })
+        .set({
+          recording_storage_key: storageKey,
+          recording_declared_mime_type: input.declaredMimeType,
+          status: "processando",
+        })
         .where("id", "=", id)
         .execute();
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();

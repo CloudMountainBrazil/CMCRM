@@ -35,7 +35,11 @@ export class PlatformOperationsService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async getStatus(): Promise<PlatformInstallationStatusDto | null> {
-    const row = await this.db.selectFrom("platform_installation_status").selectAll().where("id", "=", "singleton").executeTakeFirst();
+    const row = await this.db
+      .selectFrom("platform_installation_status")
+      .selectAll()
+      .where("id", "=", "singleton")
+      .executeTakeFirst();
     if (!row) return null;
 
     return {
@@ -48,11 +52,19 @@ export class PlatformOperationsService {
       block_mode: row.block_mode,
       modules: (row.modules as unknown as string[] | null) ?? [],
       plan_name: row.plan_name,
-      contract_start_date: row.contract_start_date ? new Date(row.contract_start_date).toISOString() : null,
-      contract_end_date: row.contract_end_date ? new Date(row.contract_end_date).toISOString() : null,
-      license_valid_until: row.license_valid_until ? new Date(row.license_valid_until).toISOString() : null,
+      contract_start_date: row.contract_start_date
+        ? new Date(row.contract_start_date).toISOString()
+        : null,
+      contract_end_date: row.contract_end_date
+        ? new Date(row.contract_end_date).toISOString()
+        : null,
+      license_valid_until: row.license_valid_until
+        ? new Date(row.license_valid_until).toISOString()
+        : null,
       license_verified: row.license_verified,
-      last_heartbeat_at: row.last_heartbeat_at ? new Date(row.last_heartbeat_at).toISOString() : null,
+      last_heartbeat_at: row.last_heartbeat_at
+        ? new Date(row.last_heartbeat_at).toISOString()
+        : null,
       last_heartbeat_ok: row.last_heartbeat_ok,
       last_heartbeat_error: row.last_heartbeat_error,
     };
@@ -82,7 +94,9 @@ export class PlatformOperationsService {
       plan_name: row?.plan_name ?? null,
       license_status: row?.license_status ?? null,
       ia_kb_billing: row?.ia_kb_billing ?? null,
-      last_heartbeat_at: row?.last_heartbeat_at ? new Date(row.last_heartbeat_at).toISOString() : null,
+      last_heartbeat_at: row?.last_heartbeat_at
+        ? new Date(row.last_heartbeat_at).toISOString()
+        : null,
     };
   }
 }

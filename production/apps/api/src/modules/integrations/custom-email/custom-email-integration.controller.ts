@@ -18,7 +18,9 @@ import { CustomEmailConnectionDto } from "./dto/custom-email-connection.dto.js";
 @ApiTags("integrations")
 @Controller("integrations/custom-email")
 export class CustomEmailIntegrationController {
-  constructor(@Inject(CustomEmailIntegrationService) private readonly service: CustomEmailIntegrationService) {}
+  constructor(
+    @Inject(CustomEmailIntegrationService) private readonly service: CustomEmailIntegrationService,
+  ) {}
 
   @Get("organization")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
@@ -31,8 +33,14 @@ export class CustomEmailIntegrationController {
   @Patch("organization")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Testa (handshake IMAP+SMTP real) e salva a conexão compartilhada da organização — 400 real se a credencial não autenticar" })
-  saveOrgConnection(@TenantCtx() tenantContext: TenantContext, @Body() dto: CustomEmailConnectionDto) {
+  @ApiOperation({
+    summary:
+      "Testa (handshake IMAP+SMTP real) e salva a conexão compartilhada da organização — 400 real se a credencial não autenticar",
+  })
+  saveOrgConnection(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: CustomEmailConnectionDto,
+  ) {
     return this.service.saveOrgConnection(tenantContext, dto);
   }
 
@@ -48,15 +56,25 @@ export class CustomEmailIntegrationController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Status real da conexão IMAP/SMTP pessoal do usuário autenticado" })
-  getPersonalConnection(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  getPersonalConnection(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.service.getPersonalConnection(tenantContext, viewerEmail);
   }
 
   @Patch("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Testa (handshake IMAP+SMTP real) e salva a conexão pessoal do usuário autenticado — 400 real se a credencial não autenticar" })
-  savePersonalConnection(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CustomEmailConnectionDto) {
+  @ApiOperation({
+    summary:
+      "Testa (handshake IMAP+SMTP real) e salva a conexão pessoal do usuário autenticado — 400 real se a credencial não autenticar",
+  })
+  savePersonalConnection(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CustomEmailConnectionDto,
+  ) {
     return this.service.savePersonalConnection(tenantContext, viewerEmail, dto);
   }
 
@@ -64,7 +82,10 @@ export class CustomEmailIntegrationController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Desconecta a conexão pessoal do usuário autenticado" })
-  disconnectPersonalConnection(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  disconnectPersonalConnection(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.service.disconnectPersonal(tenantContext, viewerEmail);
   }
 }

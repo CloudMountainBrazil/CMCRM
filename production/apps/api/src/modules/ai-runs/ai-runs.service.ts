@@ -71,7 +71,8 @@ export class AiRunsService {
           target_type: input.targetType ?? null,
           target_id: input.targetId ?? null,
           status: "em_execucao",
-          input_snapshot: input.inputSnapshot !== undefined ? JSON.stringify(input.inputSnapshot) : null,
+          input_snapshot:
+            input.inputSnapshot !== undefined ? JSON.stringify(input.inputSnapshot) : null,
           created_by_user_id: input.createdByUserId ?? null,
         })
         .returning(RUN_COLUMNS)
@@ -88,21 +89,34 @@ export class AiRunsService {
           status: patch.status,
           ...(patch.output !== undefined ? { output: JSON.stringify(patch.output) } : {}),
           ...(patch.evidence !== undefined ? { evidence: patch.evidence } : {}),
-          ...(patch.confidence !== undefined ? { confidence: patch.confidence === null ? null : String(patch.confidence) } : {}),
+          ...(patch.confidence !== undefined
+            ? { confidence: patch.confidence === null ? null : String(patch.confidence) }
+            : {}),
           ...(patch.tokensInput !== undefined ? { tokens_input: patch.tokensInput } : {}),
           ...(patch.tokensOutput !== undefined ? { tokens_output: patch.tokensOutput } : {}),
-          ...(patch.costUsd !== undefined ? { cost_usd: patch.costUsd === null ? null : String(patch.costUsd) } : {}),
-          ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
+          ...(patch.costUsd !== undefined
+            ? { cost_usd: patch.costUsd === null ? null : String(patch.costUsd) }
+            : {}),
+          ...(patch.relatedApprovalId !== undefined
+            ? { related_approval_id: patch.relatedApprovalId }
+            : {}),
           ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
           finished_at: new Date().toISOString(),
         })
         .where("id", "=", id)
         .execute();
-      return trx.selectFrom("ai_runs").select(RUN_COLUMNS).where("ai_runs.id", "=", id).executeTakeFirstOrThrow();
+      return trx
+        .selectFrom("ai_runs")
+        .select(RUN_COLUMNS)
+        .where("ai_runs.id", "=", id)
+        .executeTakeFirstOrThrow();
     });
   }
 
-  async list(tenantContext: TenantContext, filter: { agentKey?: string; targetType?: string; targetId?: string } = {}) {
+  async list(
+    tenantContext: TenantContext,
+    filter: { agentKey?: string; targetType?: string; targetId?: string } = {},
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx.selectFrom("ai_runs").select(RUN_COLUMNS);
       if (filter.agentKey) builder = builder.where("ai_runs.agent_key", "=", filter.agentKey);
@@ -114,7 +128,11 @@ export class AiRunsService {
 
   async findById(tenantContext: TenantContext, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const run = await trx.selectFrom("ai_runs").select(RUN_COLUMNS).where("ai_runs.id", "=", id).executeTakeFirst();
+      const run = await trx
+        .selectFrom("ai_runs")
+        .select(RUN_COLUMNS)
+        .where("ai_runs.id", "=", id)
+        .executeTakeFirst();
       if (!run) throw new NotFoundException("execução de agente não encontrada");
       return run;
     });

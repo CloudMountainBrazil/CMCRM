@@ -64,19 +64,25 @@ export function PersonDetailPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
         <h1 className="text-[19px] font-semibold text-text">{person.name}</h1>
-        <span className="font-sans text-xs text-text-soft">{[person.title, person.department].filter(Boolean).join(" · ") || "—"}</span>
+        <span className="font-sans text-xs text-text-soft">
+          {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
+        </span>
       </div>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Contato</h4>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Contato
+          </h4>
           <p className="font-sans text-xs text-text">E-mail: {person.emails[0] ?? "—"}</p>
           <p className="font-sans text-xs text-text">Telefone: {person.phones[0] ?? "—"}</p>
           <p className="font-sans text-xs text-text">Responsável: {person.ownerName ?? "—"}</p>
           <p className="font-sans text-xs text-text">Status: {person.status}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Empresas vinculadas</h4>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Empresas vinculadas
+          </h4>
           {person.companyLinks.length === 0 ? (
             <p className="font-sans text-xs text-text-muted">Nenhuma empresa vinculada ainda.</p>
           ) : (

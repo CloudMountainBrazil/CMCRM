@@ -17,8 +17,16 @@ export const setupLayoutRoute = createRoute({
 });
 
 const setupChildRoutes = [
-  createRoute({ getParentRoute: () => setupLayoutRoute, path: "/welcome", component: WelcomeStepPage }),
-  createRoute({ getParentRoute: () => setupLayoutRoute, path: "/organization", component: OrganizationStepPage }),
+  createRoute({
+    getParentRoute: () => setupLayoutRoute,
+    path: "/welcome",
+    component: WelcomeStepPage,
+  }),
+  createRoute({
+    getParentRoute: () => setupLayoutRoute,
+    path: "/organization",
+    component: OrganizationStepPage,
+  }),
 ];
 
 export const setupRouteTree = setupLayoutRoute.addChildren(setupChildRoutes);

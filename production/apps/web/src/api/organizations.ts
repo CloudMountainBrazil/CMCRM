@@ -21,7 +21,14 @@ export interface OrganizationDto {
 
 export interface BootstrapOrganizationPayload {
   admin: { nomeCompleto: string; email: string; senha: string };
-  organization: { nomeExibicao: string; razaoSocial: string; cnpj: string; pais: string; fusoHorario: string; moeda: string };
+  organization: {
+    nomeExibicao: string;
+    razaoSocial: string;
+    cnpj: string;
+    pais: string;
+    fusoHorario: string;
+    moeda: string;
+  };
   teams: { nome: string }[];
 }
 
@@ -29,7 +36,9 @@ export function getBootstrapStatus(): Promise<{ hasAnyOrganization: boolean }> {
   return apiPublicGet("/organizations/bootstrap-status");
 }
 
-export function bootstrapOrganization(payload: BootstrapOrganizationPayload): Promise<{ organizationId: string; slug: string }> {
+export function bootstrapOrganization(
+  payload: BootstrapOrganizationPayload,
+): Promise<{ organizationId: string; slug: string }> {
   return apiPublicPost("/organizations/bootstrap", payload);
 }
 
@@ -38,11 +47,15 @@ export function getMyOrganization(): Promise<OrganizationDto> {
 }
 
 /** Fase 9 (doc 10 §3): só o Administrador da Organização edita (`OrgAdminGuard` no backend). */
-export function updateApprovalSettings(payload: { discountApprovalThresholdPercent: number }): Promise<{ id: string; discountApprovalThresholdPercent: string }> {
+export function updateApprovalSettings(payload: {
+  discountApprovalThresholdPercent: number;
+}): Promise<{ id: string; discountApprovalThresholdPercent: string }> {
   return apiPatch("/organizations/me/approval-settings", payload);
 }
 
 /** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão — só `org_admin` (`OrgAdminGuard` no backend). */
-export function updateEmailSignatureTemplate(payload: { emailSignatureTemplate: string }): Promise<{ id: string; emailSignatureTemplate: string | null }> {
+export function updateEmailSignatureTemplate(payload: {
+  emailSignatureTemplate: string;
+}): Promise<{ id: string; emailSignatureTemplate: string | null }> {
   return apiPatch("/organizations/me/email-signature-template", payload);
 }

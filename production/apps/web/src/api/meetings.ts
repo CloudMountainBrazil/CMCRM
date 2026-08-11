@@ -36,7 +36,9 @@ export interface CreateMeetingPayload {
   opportunityId?: string;
 }
 
-export function listMeetings(filter: { companyId?: string; opportunityId?: string } = {}): Promise<MeetingDto[]> {
+export function listMeetings(
+  filter: { companyId?: string; opportunityId?: string } = {},
+): Promise<MeetingDto[]> {
   const params = new URLSearchParams();
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
@@ -64,10 +66,16 @@ export async function uploadMeetingRecording(meetingId: string, file: File): Pro
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
   form.set("file", file);
-  const response = await fetch(`${apiBaseUrl}/meetings/${meetingId}/recording`, { method: "POST", headers, body: form });
+  const response = await fetch(`${apiBaseUrl}/meetings/${meetingId}/recording`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
-    const message = Array.isArray(body.message) ? body.message.join("; ") : (body.message ?? `upload -> ${response.status}`);
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `upload -> ${response.status}`);
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<MeetingDto>;

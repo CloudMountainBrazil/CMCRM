@@ -49,7 +49,9 @@ export interface CreateCompanyPayload {
   isStrategic?: boolean;
 }
 
-export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & { economicGroupId?: string | null };
+export type UpdateCompanyPayload = Partial<Omit<CreateCompanyPayload, "economicGroupId">> & {
+  economicGroupId?: string | null;
+};
 
 export interface ImportCompaniesResult {
   imported: number;
@@ -69,7 +71,10 @@ export function createCompany(payload: CreateCompanyPayload): Promise<CompanyDet
   return apiPost("/companies", payload);
 }
 
-export function updateCompany(id: string, payload: UpdateCompanyPayload): Promise<CompanyDetailDto> {
+export function updateCompany(
+  id: string,
+  payload: UpdateCompanyPayload,
+): Promise<CompanyDetailDto> {
   return apiPatch(`/companies/${id}`, payload);
 }
 

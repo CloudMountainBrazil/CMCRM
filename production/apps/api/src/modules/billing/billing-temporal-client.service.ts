@@ -41,15 +41,22 @@ export class BillingTemporalClientService implements OnModuleDestroy {
 
   private async getClient(): Promise<WorkflowClient> {
     if (!this.clientPromise) {
-      this.clientPromise = Connection.connect({ address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233" }).then((connection) => {
+      this.clientPromise = Connection.connect({
+        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+      }).then((connection) => {
         this.connection = connection;
-        return new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" });
+        return new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        });
       });
     }
     return this.clientPromise;
   }
 
-  async runAiProxyTest(input: CmsaasAiProxyTestWorkflowInput): Promise<CmsaasAiProxyTestWorkflowResult> {
+  async runAiProxyTest(
+    input: CmsaasAiProxyTestWorkflowInput,
+  ): Promise<CmsaasAiProxyTestWorkflowResult> {
     const client = await this.getClient();
     return client.execute("cmsaasAiProxyTestWorkflow", {
       taskQueue: TASK_QUEUE,

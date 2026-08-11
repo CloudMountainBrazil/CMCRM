@@ -1,8 +1,16 @@
 import type { BadgeVariant } from "design-system";
 import type { TaskDto, TaskPriority, TaskStatus } from "../../api/tasks.js";
 
-export const PRIORITY_VARIANT: Record<TaskPriority, BadgeVariant> = { alta: "danger", media: "warning", baixa: "inactive" };
-export const PRIORITY_LABEL: Record<TaskPriority, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
+export const PRIORITY_VARIANT: Record<TaskPriority, BadgeVariant> = {
+  alta: "danger",
+  media: "warning",
+  baixa: "inactive",
+};
+export const PRIORITY_LABEL: Record<TaskPriority, string> = {
+  alta: "Alta",
+  media: "Média",
+  baixa: "Baixa",
+};
 
 export const STATUS_VARIANT: Record<TaskStatus, BadgeVariant> = {
   aberta: "warning",
@@ -42,8 +50,14 @@ export interface RelatedInfo {
 }
 
 export function relatedInfo(task: TaskDto): RelatedInfo {
-  if (task.opportunityId) return { label: task.opportunityName ?? "Oportunidade", to: `/app/opportunities/${task.opportunityId}` };
-  if (task.companyId) return { label: task.companyName ?? "Empresa", to: `/app/companies/${task.companyId}` };
-  if (task.personId) return { label: task.personName ?? "Pessoa", to: `/app/people/${task.personId}` };
+  if (task.opportunityId)
+    return {
+      label: task.opportunityName ?? "Oportunidade",
+      to: `/app/opportunities/${task.opportunityId}`,
+    };
+  if (task.companyId)
+    return { label: task.companyName ?? "Empresa", to: `/app/companies/${task.companyId}` };
+  if (task.personId)
+    return { label: task.personName ?? "Pessoa", to: `/app/people/${task.personId}` };
   return { label: "—", to: undefined };
 }

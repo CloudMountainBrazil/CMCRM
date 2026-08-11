@@ -30,7 +30,11 @@ export interface OrganizationsTable {
   whatsapp_phone_number_id: string | null;
   whatsapp_business_account_id: string | null;
   /** Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento — acima disto, `ProposalsService.submitForSending` bloqueia o envio direto e exige aprovação real (módulo `approvals`). Editável só por `OrgAdminGuard` (`PATCH /organizations/me/approval-settings`). */
-  discount_approval_threshold_percent: ColumnType<string, string | number | undefined, string | number>;
+  discount_approval_threshold_percent: ColumnType<
+    string,
+    string | number | undefined,
+    string | number
+  >;
   /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
   ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   ai_monthly_budget_usd: ColumnType<string, string | number | undefined, string | number>;
@@ -497,7 +501,11 @@ export interface DocumentsTable {
   num_pages: number | null;
   num_chunks: number | null;
   embedded_chunks: number | null;
-  total_embedding_cost_usd: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  total_embedding_cost_usd: ColumnType<
+    string | null,
+    string | number | null | undefined,
+    string | number | null
+  >;
   error_message: string | null;
   uploaded_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;

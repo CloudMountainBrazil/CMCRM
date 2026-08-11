@@ -31,7 +31,9 @@ export function connectMicrosoftIntegration(tenantId: string): Promise<{ authUrl
   return apiPost("/integrations/microsoft/connect", { tenantId });
 }
 
-export function disconnectIntegration(provider: IntegrationProvider): Promise<IntegrationConnectionDto> {
+export function disconnectIntegration(
+  provider: IntegrationProvider,
+): Promise<IntegrationConnectionDto> {
   return apiDelete(`/integrations/${provider}`);
 }
 
@@ -62,7 +64,9 @@ export function getCustomEmailOrgConnection(): Promise<CustomEmailConnectionSumm
   return apiGet("/integrations/custom-email/organization");
 }
 
-export function saveCustomEmailOrgConnection(dto: CustomEmailConnectionDto): Promise<CustomEmailConnectionSummaryDto> {
+export function saveCustomEmailOrgConnection(
+  dto: CustomEmailConnectionDto,
+): Promise<CustomEmailConnectionSummaryDto> {
   return apiPatch("/integrations/custom-email/organization", dto);
 }
 
@@ -74,7 +78,9 @@ export function getCustomEmailPersonalConnection(): Promise<CustomEmailConnectio
   return apiGet("/integrations/custom-email/me");
 }
 
-export function saveCustomEmailPersonalConnection(dto: CustomEmailConnectionDto): Promise<CustomEmailConnectionSummaryDto> {
+export function saveCustomEmailPersonalConnection(
+  dto: CustomEmailConnectionDto,
+): Promise<CustomEmailConnectionSummaryDto> {
   return apiPatch("/integrations/custom-email/me", dto);
 }
 

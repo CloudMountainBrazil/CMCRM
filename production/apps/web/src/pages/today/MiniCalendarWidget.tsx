@@ -32,7 +32,13 @@ export interface MiniCalendarWidgetProps {
  * mesclando `meetings` (já reais desde a Fase 6 do Gate F) e `calendar_events` (Fase
  * 11.1) numa única linha do tempo de hoje, ordenada por horário.
  */
-export function MiniCalendarWidget({ meetings, events, loading, onOpenMeeting, onOpenCalendar }: MiniCalendarWidgetProps) {
+export function MiniCalendarWidget({
+  meetings,
+  events,
+  loading,
+  onOpenMeeting,
+  onOpenCalendar,
+}: MiniCalendarWidgetProps) {
   const items: AgendaItem[] = [
     ...meetings.map((meeting) => ({
       key: `meeting:${meeting.id}`,
@@ -47,7 +53,9 @@ export function MiniCalendarWidget({ meetings, events, loading, onOpenMeeting, o
       time: event.startsAt,
       hourLabel: event.allDay ? "dia" : formatMeetingTime(event.startsAt).slice(0, 2),
       title: event.title,
-      meta: event.allDay ? `Dia todo · ${CALENDAR_SOURCE_LABEL[event.source]}` : `${formatMeetingTime(event.startsAt)} · ${CALENDAR_SOURCE_LABEL[event.source]}`,
+      meta: event.allDay
+        ? `Dia todo · ${CALENDAR_SOURCE_LABEL[event.source]}`
+        : `${formatMeetingTime(event.startsAt)} · ${CALENDAR_SOURCE_LABEL[event.source]}`,
       onAction: onOpenCalendar,
     })),
   ].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
@@ -61,7 +69,14 @@ export function MiniCalendarWidget({ meetings, events, loading, onOpenMeeting, o
           <PanelEmpty>Nenhum compromisso para hoje.</PanelEmpty>
         ) : (
           items.map((item) => (
-            <PanelRow key={item.key} avatarLabel={item.hourLabel} name={item.title} meta={item.meta} actionLabel="Ver" onAction={item.onAction} />
+            <PanelRow
+              key={item.key}
+              avatarLabel={item.hourLabel}
+              name={item.title}
+              meta={item.meta}
+              actionLabel="Ver"
+              onAction={item.onAction}
+            />
           ))
         )}
       </Panel>

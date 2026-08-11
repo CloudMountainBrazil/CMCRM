@@ -24,8 +24,10 @@ export interface AiProxyTestResultDto {
 @Injectable()
 export class BillingService {
   constructor(
-    @Inject(PlatformOperationsService) private readonly platformOperations: PlatformOperationsService,
-    @Inject(BillingTemporalClientService) private readonly temporalClient: BillingTemporalClientService,
+    @Inject(PlatformOperationsService)
+    private readonly platformOperations: PlatformOperationsService,
+    @Inject(BillingTemporalClientService)
+    private readonly temporalClient: BillingTemporalClientService,
   ) {}
 
   async getAiGovernanceStatus(): Promise<AiGovernanceStatusDto> {
@@ -55,7 +57,10 @@ export class BillingService {
         prompt: dto.prompt,
       });
     } catch (err) {
-      throw new HttpException(`falha ao chamar o CMSaaS: ${err instanceof Error ? err.message : String(err)}`, HttpStatus.BAD_GATEWAY);
+      throw new HttpException(
+        `falha ao chamar o CMSaaS: ${err instanceof Error ? err.message : String(err)}`,
+        HttpStatus.BAD_GATEWAY,
+      );
     }
 
     if (!result.ok) {

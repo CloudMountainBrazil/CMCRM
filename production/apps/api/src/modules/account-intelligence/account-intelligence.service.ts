@@ -54,12 +54,20 @@ export class AccountIntelligenceService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
-    @Inject(AccountIntelligenceTemporalClientService) private readonly temporalClient: AccountIntelligenceTemporalClientService,
+    @Inject(AccountIntelligenceTemporalClientService)
+    private readonly temporalClient: AccountIntelligenceTemporalClientService,
   ) {}
 
-  private async resolveActorId(tenantContext: TenantContext, email: string): Promise<string | null> {
+  private async resolveActorId(
+    tenantContext: TenantContext,
+    email: string,
+  ): Promise<string | null> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+      const user = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("email", "=", email)
+        .executeTakeFirst();
       return user?.id ?? null;
     });
   }
@@ -69,9 +77,16 @@ export class AccountIntelligenceService {
    * falha de rede vira `{ upserted: 0, error: "..." }`, nunca bloqueia a síntese de IA (que
    * roda mesmo sem contato novo nenhum, usando o que já existe em `people`).
    */
-  async refreshContacts(tenantContext: TenantContext, company: AccountIntelligenceCompanyRef): Promise<ContactsRefreshResult> {
+  async refreshContacts(
+    tenantContext: TenantContext,
+    company: AccountIntelligenceCompanyRef,
+  ): Promise<ContactsRefreshResult> {
     try {
-      const result = await fetchContactsFromEconodata({ taxId: company.taxId, domain: company.domain, name: company.name });
+      const result = await fetchContactsFromEconodata({
+        taxId: company.taxId,
+        domain: company.domain,
+        name: company.name,
+      });
       for (const contact of result.contacts) {
         await this.people.upsertEnrichedContact(tenantContext, company.id, {
           name: contact.name,
@@ -85,7 +100,9 @@ export class AccountIntelligenceService {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const isConfig = err instanceof EconodataNotConfiguredError;
-      this.logger[isConfig ? "warn" : "error"](`enriquecimento de contatos (Econodata) falhou para empresa ${company.id} (melhor esforço, não bloqueia a análise): ${message}`);
+      this.logger[isConfig ? "warn" : "error"](
+        `enriquecimento de contatos (Econodata) falhou para empresa ${company.id} (melhor esforço, não bloqueia a análise): ${message}`,
+      );
       return { upserted: 0, error: message };
     }
   }
@@ -96,7 +113,12 @@ export class AccountIntelligenceService {
    * `triggerType` distingue no trace real (`ai_runs.trigger_type`) se veio do botão manual
    * "Enriquecer" ou do gatilho automático (conta marcada como estratégica).
    */
-  async enrich(tenantContext: TenantContext, viewerEmail: string, company: AccountIntelligenceCompanyRef, triggerType: "manual" | "automatico" = "manual") {
+  async enrich(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    company: AccountIntelligenceCompanyRef,
+    triggerType: "manual" | "automatico" = "manual",
+  ) {
     const latest = await this.getLatest(tenantContext, company.id);
     if (latest && Date.now() - new Date(latest.createdAt).getTime() < COOLDOWN_MS) {
       throw new HttpException(
@@ -114,7 +136,11 @@ export class AccountIntelligenceService {
       mode: "real",
       targetType: "company",
       targetId: company.id,
-      inputSnapshot: { companyId: company.id, contactsUpserted: contactsResult.upserted, contactsError: contactsResult.error },
+      inputSnapshot: {
+        companyId: company.id,
+        contactsUpserted: contactsResult.upserted,
+        contactsError: contactsResult.error,
+      },
       createdByUserId: actorId,
     });
 
@@ -139,12 +165,20 @@ export class AccountIntelligenceService {
       );
     }
 
-    return { runId: run.id, contactsUpserted: contactsResult.upserted, contactsError: contactsResult.error };
+    return {
+      runId: run.id,
+      contactsUpserted: contactsResult.upserted,
+      contactsError: contactsResult.error,
+    };
   }
 
   /** Última execução real do agente para a empresa — `null` se nunca rodou. */
   async getLatest(tenantContext: TenantContext, companyId: string) {
-    const rows = await this.aiRuns.list(tenantContext, { agentKey: AGENT_KEY, targetType: "company", targetId: companyId });
+    const rows = await this.aiRuns.list(tenantContext, {
+      agentKey: AGENT_KEY,
+      targetType: "company",
+      targetId: companyId,
+    });
     return rows[0] ?? null;
   }
 }

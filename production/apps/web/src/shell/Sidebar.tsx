@@ -86,7 +86,14 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
  * multi-org por sessão, então mostra só o nome real da organização, sem
  * dropdown de troca.
  */
-export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCounts, whatsappConfigured }: SidebarProps) {
+export function Sidebar({
+  collapsed,
+  onToggleCollapse,
+  organization,
+  user,
+  navCounts,
+  whatsappConfigured,
+}: SidebarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isNarrow = useIsNarrowViewport();
@@ -155,7 +162,12 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCo
 
         <div className="mb-1 flex flex-col gap-0.5">
           {visibleNavTop.map((item) => (
-            <NavLink key={item.label} item={item} count={countFor(item)} isActive={isActive(item)} />
+            <NavLink
+              key={item.label}
+              item={item}
+              count={countFor(item)}
+              isActive={isActive(item)}
+            />
           ))}
         </div>
 
@@ -168,7 +180,12 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCo
             ) : null}
             <div className="flex flex-col gap-0.5">
               {group.items.map((item) => (
-                <NavLink key={item.label} item={item} count={countFor(item)} isActive={isActive(item)} />
+                <NavLink
+                  key={item.label}
+                  item={item}
+                  count={countFor(item)}
+                  isActive={isActive(item)}
+                />
               ))}
             </div>
           </div>
@@ -192,7 +209,9 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, user, navCo
             <span className="truncate font-sans text-[13px] font-semibold text-text">
               {user?.name ?? "Carregando…"}
             </span>
-            <span className="truncate font-sans text-[11.5px] text-text-muted">{user?.email ?? ""}</span>
+            <span className="truncate font-sans text-[11.5px] text-text-muted">
+              {user?.email ?? ""}
+            </span>
           </div>
         ) : null}
         {!effectiveCollapsed ? (

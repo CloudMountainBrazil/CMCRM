@@ -1,5 +1,15 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsArray, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, Min, MinLength } from "class-validator";
+import {
+  IsArray,
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+  MinLength,
+} from "class-validator";
 
 export class CreateOpportunityDto {
   @ApiProperty()
@@ -11,12 +21,18 @@ export class CreateOpportunityDto {
   @IsUUID()
   companyId!: string;
 
-  @ApiProperty({ required: false, description: "Se omitido, usa o pipeline default da organização" })
+  @ApiProperty({
+    required: false,
+    description: "Se omitido, usa o pipeline default da organização",
+  })
   @IsOptional()
   @IsUUID()
   pipelineId?: string;
 
-  @ApiProperty({ required: false, description: "Se omitido, usa a primeira etapa 'aberta' do pipeline" })
+  @ApiProperty({
+    required: false,
+    description: "Se omitido, usa a primeira etapa 'aberta' do pipeline",
+  })
   @IsOptional()
   @IsUUID()
   stageId?: string;

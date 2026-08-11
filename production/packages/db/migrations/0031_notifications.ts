@@ -22,7 +22,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("notifications")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("user_id", "uuid", (c) => c.notNull().references("users.id").onDelete("cascade"))
     // 'aprovacao_pendente' | 'sla' | 'comunicacao_inbound' | 'integracao_sync'.
     .addColumn("kind", "text", (c) => c.notNull())
@@ -37,14 +39,28 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("notifications_org_user_created_idx").on("notifications").columns(["organization_id", "user_id", "created_at"]).execute();
-  await db.schema.createIndex("notifications_org_user_unread_idx").on("notifications").columns(["organization_id", "user_id", "read_at"]).execute();
+  await db.schema
+    .createIndex("notifications_org_user_created_idx")
+    .on("notifications")
+    .columns(["organization_id", "user_id", "created_at"])
+    .execute();
+  await db.schema
+    .createIndex("notifications_org_user_unread_idx")
+    .on("notifications")
+    .columns(["organization_id", "user_id", "read_at"])
+    .execute();
 
   await sql`alter table notifications enable row level security`.execute(db);
   await sql`alter table notifications force row level security`.execute(db);
-  await sql`create policy notifications_select on notifications for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy notifications_insert on notifications for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy notifications_update on notifications for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy notifications_select on notifications for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy notifications_insert on notifications for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy notifications_update on notifications for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update on notifications to cmcrm_app`.execute(db);
 }
 

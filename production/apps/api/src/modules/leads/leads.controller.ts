@@ -28,14 +28,21 @@ export class LeadsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Lead real por id (404 se fora do escopo de visibilidade do perfil)" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.leads.findById(tenantContext, viewerEmail, id);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria lead real (origem manual ou de canal — webhook real de WhatsApp/formulário chega na Fase 5)" })
+  @ApiOperation({
+    summary:
+      "Cria lead real (origem manual ou de canal — webhook real de WhatsApp/formulário chega na Fase 5)",
+  })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateLeadDto) {
     return this.leads.create(tenantContext, dto);
   }
@@ -44,7 +51,12 @@ export class LeadsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Edita lead real" })
-  update(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: UpdateLeadDto) {
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: UpdateLeadDto,
+  ) {
     return this.leads.update(tenantContext, viewerEmail, id, dto);
   }
 
@@ -52,7 +64,12 @@ export class LeadsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Converte o lead em uma Oportunidade real (doc 05 §10, Roteiro C)" })
-  convert(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string, @Body() dto: ConvertLeadDto) {
+  convert(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: ConvertLeadDto,
+  ) {
     return this.leads.convert(tenantContext, viewerEmail, id, dto);
   }
 }

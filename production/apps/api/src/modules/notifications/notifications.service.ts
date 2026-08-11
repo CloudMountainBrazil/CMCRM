@@ -40,7 +40,11 @@ export class NotificationsService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   private async resolveViewerId(trx: Transaction<Database>, email: string): Promise<string> {
-    const user = await trx.selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+    const user = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", email)
+      .executeTakeFirst();
     if (!user) throw new NotFoundException("usuário autenticado não encontrado na organização");
     return user.id;
   }
@@ -66,7 +70,11 @@ export class NotificationsService {
   /** Fallback real quando a fonte não tem 1 dono individual (doc 12 §3 Fase 21, mesma decisão da migration 0031). */
   async createForOrgAdmins(tenantContext: TenantContext, input: CreateNotificationInput) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+      const admins = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("role", "=", "org_admin")
+        .execute();
       if (admins.length === 0) return;
       await trx
         .insertInto("notifications")
@@ -89,17 +97,36 @@ export class NotificationsService {
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewerId = await this.resolveViewerId(trx, viewerEmail);
-      return trx.selectFrom("notifications").select(NOTIFICATION_COLUMNS).where("user_id", "=", viewerId).orderBy("created_at", "desc").limit(50).execute();
+      return trx
+        .selectFrom("notifications")
+        .select(NOTIFICATION_COLUMNS)
+        .where("user_id", "=", viewerId)
+        .orderBy("created_at", "desc")
+        .limit(50)
+        .execute();
     });
   }
 
   async markRead(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewerId = await this.resolveViewerId(trx, viewerEmail);
-      const existing = await trx.selectFrom("notifications").select("id").where("id", "=", id).where("user_id", "=", viewerId).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("notifications")
+        .select("id")
+        .where("id", "=", id)
+        .where("user_id", "=", viewerId)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("notificação não encontrada");
-      await trx.updateTable("notifications").set({ read_at: new Date().toISOString() }).where("id", "=", id).execute();
-      return trx.selectFrom("notifications").select(NOTIFICATION_COLUMNS).where("id", "=", id).executeTakeFirstOrThrow();
+      await trx
+        .updateTable("notifications")
+        .set({ read_at: new Date().toISOString() })
+        .where("id", "=", id)
+        .execute();
+      return trx
+        .selectFrom("notifications")
+        .select(NOTIFICATION_COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
     });
   }
 }

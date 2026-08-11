@@ -1,13 +1,27 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsISO8601, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from "class-validator";
+import {
+  IsISO8601,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from "class-validator";
 
 export class CreateSalesTargetDto {
-  @ApiProperty({ required: false, description: "Alvo: vendedor (informe userId OU teamId, nunca os dois)" })
+  @ApiProperty({
+    required: false,
+    description: "Alvo: vendedor (informe userId OU teamId, nunca os dois)",
+  })
   @IsOptional()
   @IsUUID()
   userId?: string;
 
-  @ApiProperty({ required: false, description: "Alvo: equipe (informe userId OU teamId, nunca os dois)" })
+  @ApiProperty({
+    required: false,
+    description: "Alvo: equipe (informe userId OU teamId, nunca os dois)",
+  })
   @IsOptional()
   @IsUUID()
   teamId?: string;

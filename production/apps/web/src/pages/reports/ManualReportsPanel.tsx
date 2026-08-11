@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { Button, DistributionPieChart, EmptyState, Field, Input, MetricBarChart, MetricLineChart, PipelineFunnelChart, Select, SkeletonStack } from "design-system";
+import {
+  Button,
+  DistributionPieChart,
+  EmptyState,
+  Field,
+  Input,
+  MetricBarChart,
+  MetricLineChart,
+  PipelineFunnelChart,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import {
   createReportDefinition,
   deleteReportDefinition,
@@ -30,9 +41,15 @@ import { ApiError } from "../../api/client.js";
 function renderReportData(data: ReportDataDto) {
   return (
     <div className="flex flex-col gap-3">
-      {data.chartType === "funil" && data.slices ? <PipelineFunnelChart stages={data.slices} /> : null}
-      {data.chartType === "pizza" && data.slices ? <DistributionPieChart slices={data.slices} /> : null}
-      {data.chartType === "barra" ? <MetricBarChart slices={data.slices} series={data.series} /> : null}
+      {data.chartType === "funil" && data.slices ? (
+        <PipelineFunnelChart stages={data.slices} />
+      ) : null}
+      {data.chartType === "pizza" && data.slices ? (
+        <DistributionPieChart slices={data.slices} />
+      ) : null}
+      {data.chartType === "barra" ? (
+        <MetricBarChart slices={data.slices} series={data.series} />
+      ) : null}
       {data.chartType === "linha" && data.series ? <MetricLineChart series={data.series} /> : null}
       <div className="overflow-x-auto rounded-ds border border-border">
         <table className="w-full min-w-[420px] font-sans text-xs">
@@ -69,8 +86,12 @@ export function ManualReportsPanel() {
 
   const [name, setName] = useState("");
   const [metric, setMetric] = useState<ReportMetric>("pipeline_value");
-  const [dimension, setDimension] = useState<ReportDimension>(REPORT_METRIC_COMPAT.pipeline_value.defaultDimension);
-  const [chartType, setChartType] = useState<ReportChartType>(REPORT_METRIC_COMPAT.pipeline_value.chartTypes[0]!);
+  const [dimension, setDimension] = useState<ReportDimension>(
+    REPORT_METRIC_COMPAT.pipeline_value.defaultDimension,
+  );
+  const [chartType, setChartType] = useState<ReportChartType>(
+    REPORT_METRIC_COMPAT.pipeline_value.chartTypes[0]!,
+  );
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
 
@@ -88,7 +109,11 @@ export function ManualReportsPanel() {
   useEffect(() => {
     listReportDefinitions()
       .then(setDefinitions)
-      .catch((err) => setListError(err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios salvos."))
+      .catch((err) =>
+        setListError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios salvos.",
+        ),
+      )
       .finally(() => setListLoading(false));
   }, []);
 
@@ -122,7 +147,9 @@ export function ManualReportsPanel() {
       const data = await previewReportDefinition(buildDefinitionInput());
       setPreviewData(data);
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : "Não foi possível visualizar o relatório.");
+      setFormError(
+        err instanceof ApiError ? err.message : "Não foi possível visualizar o relatório.",
+      );
     } finally {
       setPreviewLoading(false);
     }
@@ -202,7 +229,10 @@ export function ManualReportsPanel() {
                   setDimension(value as ReportDimension);
                   setPreviewData(null);
                 }}
-                options={compat.dimensions.map((d) => ({ value: d, label: REPORT_DIMENSION_LABELS[d] }))}
+                options={compat.dimensions.map((d) => ({
+                  value: d,
+                  label: REPORT_DIMENSION_LABELS[d],
+                }))}
               />
             </Field>
           ) : null}
@@ -214,24 +244,59 @@ export function ManualReportsPanel() {
                 setChartType(value as ReportChartType);
                 setPreviewData(null);
               }}
-              options={compat.chartTypes.map((c) => ({ value: c, label: REPORT_CHART_TYPE_LABELS[c] }))}
+              options={compat.chartTypes.map((c) => ({
+                value: c,
+                label: REPORT_CHART_TYPE_LABELS[c],
+              }))}
             />
           </Field>
           <Field label="Nome do relatório" htmlFor="report-name">
-            <Input id="report-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Win rate por vendedor" />
+            <Input
+              id="report-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Ex.: Win rate por vendedor"
+            />
           </Field>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label={`Início do período${compat.requiresPeriod ? "" : " (opcional)"}`} htmlFor="report-period-start">
-            <Input id="report-period-start" type="date" value={periodStart} onChange={(e) => { setPeriodStart(e.target.value); setPreviewData(null); }} />
+          <Field
+            label={`Início do período${compat.requiresPeriod ? "" : " (opcional)"}`}
+            htmlFor="report-period-start"
+          >
+            <Input
+              id="report-period-start"
+              type="date"
+              value={periodStart}
+              onChange={(e) => {
+                setPeriodStart(e.target.value);
+                setPreviewData(null);
+              }}
+            />
           </Field>
-          <Field label={`Fim do período${compat.requiresPeriod ? "" : " (opcional)"}`} htmlFor="report-period-end">
-            <Input id="report-period-end" type="date" value={periodEnd} onChange={(e) => { setPeriodEnd(e.target.value); setPreviewData(null); }} />
+          <Field
+            label={`Fim do período${compat.requiresPeriod ? "" : " (opcional)"}`}
+            htmlFor="report-period-end"
+          >
+            <Input
+              id="report-period-end"
+              type="date"
+              value={periodEnd}
+              onChange={(e) => {
+                setPeriodEnd(e.target.value);
+                setPreviewData(null);
+              }}
+            />
           </Field>
         </div>
         {formError ? <p className="font-sans text-[12px] text-danger">{formError}</p> : null}
         <div className="flex gap-2">
-          <Button type="button" variant="secondary" onClick={() => void handlePreview()} disabled={previewLoading}>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void handlePreview()}
+            disabled={previewLoading}
+          >
             {previewLoading ? "Carregando…" : "Visualizar"}
           </Button>
           <Button type="button" onClick={() => void handleSave()} disabled={saving}>
@@ -248,25 +313,40 @@ export function ManualReportsPanel() {
         ) : listError ? (
           <p className="font-sans text-xs text-danger">{listError}</p>
         ) : definitions.length === 0 ? (
-          <EmptyState title="Nenhum relatório salvo ainda" description="Monte um relatório acima e clique em “Salvar relatório” para reabri-lo aqui depois." />
+          <EmptyState
+            title="Nenhum relatório salvo ainda"
+            description="Monte um relatório acima e clique em “Salvar relatório” para reabri-lo aqui depois."
+          />
         ) : (
           <ul className="flex flex-col gap-2">
             {definitions.map((def) => (
-              <li key={def.id} className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+              <li
+                key={def.id}
+                className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
                     <p className="font-sans text-[11px] text-text-muted">
                       {REPORT_METRIC_LABELS[def.metric]}
-                      {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} · {REPORT_CHART_TYPE_LABELS[def.chartType]}
+                      {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
+                      {REPORT_CHART_TYPE_LABELS[def.chartType]}
                       {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="secondary" onClick={() => void handleOpen(def.id)}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void handleOpen(def.id)}
+                    >
                       Abrir
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => void handleDelete(def.id)}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void handleDelete(def.id)}
+                    >
                       Remover
                     </Button>
                   </div>

@@ -26,7 +26,10 @@ export interface GraphSubscription {
  * real: precisa de access token real e de `notificationUrl` alcançável publicamente pelo Graph
  * (túnel HTTPS, mesma exigência do ADR 0008 §4).
  */
-export async function createSubscription(accessToken: string, input: CreateSubscriptionInput): Promise<GraphSubscription> {
+export async function createSubscription(
+  accessToken: string,
+  input: CreateSubscriptionInput,
+): Promise<GraphSubscription> {
   return graphRequest<GraphSubscription>({
     accessToken,
     method: "POST",
@@ -42,12 +45,28 @@ export async function createSubscription(accessToken: string, input: CreateSubsc
 }
 
 /** Diferente do Calendar do Google (que só "para e recria canal"), o Graph tem um verbo de renovação de verdade (`PATCH /subscriptions/{id}`). */
-export async function renewSubscription(accessToken: string, subscriptionId: string, expirationDateTime: string): Promise<GraphSubscription> {
-  return graphRequest<GraphSubscription>({ accessToken, method: "PATCH", path: `/subscriptions/${subscriptionId}`, body: { expirationDateTime } });
+export async function renewSubscription(
+  accessToken: string,
+  subscriptionId: string,
+  expirationDateTime: string,
+): Promise<GraphSubscription> {
+  return graphRequest<GraphSubscription>({
+    accessToken,
+    method: "PATCH",
+    path: `/subscriptions/${subscriptionId}`,
+    body: { expirationDateTime },
+  });
 }
 
-export async function deleteSubscription(accessToken: string, subscriptionId: string): Promise<void> {
-  await graphRequest<void>({ accessToken, method: "DELETE", path: `/subscriptions/${subscriptionId}` });
+export async function deleteSubscription(
+  accessToken: string,
+  subscriptionId: string,
+): Promise<void> {
+  await graphRequest<void>({
+    accessToken,
+    method: "DELETE",
+    path: `/subscriptions/${subscriptionId}`,
+  });
 }
 
 export function toEpochMs(expirationDateTime: string): number {

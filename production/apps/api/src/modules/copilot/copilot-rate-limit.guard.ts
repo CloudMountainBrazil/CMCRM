@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  HttpException,
+  HttpStatus,
+  Injectable,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 
 /**
@@ -20,14 +26,21 @@ export class CopilotRateLimitGuard implements CanActivate {
   private readonly hitsByViewer = new Map<string, number[]>();
 
   canActivate(context: ExecutionContext): boolean {
-    const request = context.switchToHttp().getRequest<FastifyRequest & { authClaims?: { email?: string; preferred_username?: string } }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<
+        FastifyRequest & { authClaims?: { email?: string; preferred_username?: string } }
+      >();
     const key = request.authClaims?.email ?? request.authClaims?.preferred_username ?? request.ip;
     const now = Date.now();
     const windowStart = now - WINDOW_MS;
 
     const hits = (this.hitsByViewer.get(key) ?? []).filter((timestamp) => timestamp > windowStart);
     if (hits.length >= MAX_MESSAGES_PER_WINDOW) {
-      throw new HttpException("muitas mensagens ao copiloto em pouco tempo — aguarde um instante", HttpStatus.TOO_MANY_REQUESTS);
+      throw new HttpException(
+        "muitas mensagens ao copiloto em pouco tempo — aguarde um instante",
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
     }
     hits.push(now);
     this.hitsByViewer.set(key, hits);

@@ -1,8 +1,21 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsIn, IsISO8601, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from "class-validator";
+import {
+  IsBoolean,
+  IsIn,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+  ValidateNested,
+} from "class-validator";
 
-export const CALENDAR_EVENT_TARGET_KINDS = ["integration_connection", "calendar_connection"] as const;
+export const CALENDAR_EVENT_TARGET_KINDS = [
+  "integration_connection",
+  "calendar_connection",
+] as const;
 
 /**
  * Ausente = evento manual, local-only, nunca empurrado a nenhum provedor (doc 12 Fase 11.1,

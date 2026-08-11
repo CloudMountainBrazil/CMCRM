@@ -27,7 +27,9 @@ import { sql, type Kysely } from "kysely";
 export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .alterTable("organizations")
-    .addColumn("discount_approval_threshold_percent", sql`numeric(5,2)`, (c) => c.notNull().defaultTo(10))
+    .addColumn("discount_approval_threshold_percent", sql`numeric(5,2)`, (c) =>
+      c.notNull().defaultTo(10),
+    )
     .execute();
 
   await db.schema
@@ -39,20 +41,30 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("approvals")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // 'comerciais' | 'dados' | 'comunicacao' | 'ia' — só 'comerciais' populada de verdade nesta fase.
     .addColumn("category", "text", (c) => c.notNull().defaultTo("comerciais"))
     .addColumn("subject", "text", (c) => c.notNull())
     .addColumn("requested_by_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
-    .addColumn("related_opportunity_id", "uuid", (c) => c.references("opportunities.id").onDelete("cascade"))
-    .addColumn("related_proposal_id", "uuid", (c) => c.references("proposals.id").onDelete("cascade"))
+    .addColumn("related_opportunity_id", "uuid", (c) =>
+      c.references("opportunities.id").onDelete("cascade"),
+    )
+    .addColumn("related_proposal_id", "uuid", (c) =>
+      c.references("proposals.id").onDelete("cascade"),
+    )
     .addColumn("evidence", "text")
     // 'pendente' | 'aprovada' | 'rejeitada' | 'parcial'
     .addColumn("status", "text", (c) => c.notNull().defaultTo("pendente"))
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("approvals_org_status_idx").on("approvals").columns(["organization_id", "status"]).execute();
+  await db.schema
+    .createIndex("approvals_org_status_idx")
+    .on("approvals")
+    .columns(["organization_id", "status"])
+    .execute();
   // No máximo 1 aprovação PENDENTE por proposta — segunda tentativa de submissão vira 400 real (23505), não um segundo card duplicado na fila.
   await db.schema
     .createIndex("approvals_org_proposal_pending_unique_idx")
@@ -68,19 +80,33 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   `.execute(db);
   await sql`alter table approvals enable row level security`.execute(db);
   await sql`alter table approvals force row level security`.execute(db);
-  await sql`create policy approvals_select on approvals for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approvals_insert on approvals for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approvals_update on approvals for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approvals_delete on approvals for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy approvals_select on approvals for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approvals_insert on approvals for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approvals_update on approvals for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approvals_delete on approvals for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on approvals to cmcrm_app`.execute(db);
 
   // --- approval_items ------------------------------------------------------------------------
   await db.schema
     .createTable("approval_items")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("approval_id", "uuid", (c) => c.notNull().references("approvals.id").onDelete("cascade"))
-    .addColumn("proposal_item_id", "uuid", (c) => c.references("proposal_items.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("approval_id", "uuid", (c) =>
+      c.notNull().references("approvals.id").onDelete("cascade"),
+    )
+    .addColumn("proposal_item_id", "uuid", (c) =>
+      c.references("proposal_items.id").onDelete("cascade"),
+    )
     .addColumn("label", "text", (c) => c.notNull())
     // 'pendente' | 'aprovado' | 'rejeitado'
     .addColumn("status", "text", (c) => c.notNull().defaultTo("pendente"))
@@ -88,13 +114,25 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("decided_at", "timestamptz")
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
-  await db.schema.createIndex("approval_items_org_approval_idx").on("approval_items").columns(["organization_id", "approval_id"]).execute();
+  await db.schema
+    .createIndex("approval_items_org_approval_idx")
+    .on("approval_items")
+    .columns(["organization_id", "approval_id"])
+    .execute();
   await sql`alter table approval_items enable row level security`.execute(db);
   await sql`alter table approval_items force row level security`.execute(db);
-  await sql`create policy approval_items_select on approval_items for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approval_items_insert on approval_items for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approval_items_update on approval_items for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy approval_items_delete on approval_items for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy approval_items_select on approval_items for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approval_items_insert on approval_items for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approval_items_update on approval_items for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy approval_items_delete on approval_items for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on approval_items to cmcrm_app`.execute(db);
 }
 
@@ -102,5 +140,8 @@ export async function down(db: Kysely<unknown>): Promise<void> {
   await db.schema.dropTable("approval_items").execute();
   await db.schema.dropTable("approvals").execute();
   await db.schema.alterTable("proposal_items").dropColumn("discount_approved").execute();
-  await db.schema.alterTable("organizations").dropColumn("discount_approval_threshold_percent").execute();
+  await db.schema
+    .alterTable("organizations")
+    .dropColumn("discount_approval_threshold_percent")
+    .execute();
 }

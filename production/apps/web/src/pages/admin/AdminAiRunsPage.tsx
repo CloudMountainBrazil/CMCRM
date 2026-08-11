@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
-import { getAiRun, listAiRuns, runAgent, type AgentRunMode, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
+import {
+  getAiRun,
+  listAiRuns,
+  runAgent,
+  type AgentRunMode,
+  type AgentTargetType,
+  type AiRunDto,
+} from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
@@ -49,7 +56,13 @@ export function AdminAiRunsPage() {
     let cancelled = false;
     listAiRuns()
       .then((data) => !cancelled && setRuns(data))
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Não foi possível carregar as execuções."))
+      .catch(
+        (err) =>
+          !cancelled &&
+          setError(
+            err instanceof ApiError ? err.message : "Não foi possível carregar as execuções.",
+          ),
+      )
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -106,11 +119,22 @@ export function AdminAiRunsPage() {
   }
 
   return (
-    <AdminLayout active="ia-execucoes" title="Execuções (trace)" description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção.">
+    <AdminLayout
+      active="ia-execucoes"
+      title="Execuções (trace)"
+      description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção."
+    >
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Nova execução</h4>
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Nova execução
+        </h4>
         <div className="flex flex-wrap gap-2">
-          <select id="run-agent-key" value={agentKey} onChange={(e) => setAgentKey(e.target.value)} className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text">
+          <select
+            id="run-agent-key"
+            value={agentKey}
+            onChange={(e) => setAgentKey(e.target.value)}
+            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+          >
             <option value="assistente-comercial">Assistente Comercial</option>
             <option value="comunicacao">Comunicação</option>
             <option value="reunioes">Reuniões</option>
@@ -119,18 +143,40 @@ export function AdminAiRunsPage() {
             <option value="qualidade-crm">Qualidade do CRM</option>
             <option value="gestor-comercial">Gestor Comercial</option>
           </select>
-          <select id="run-target-type" value={targetType} onChange={(e) => setTargetType(e.target.value as AgentTargetType | "")} className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text">
+          <select
+            id="run-target-type"
+            value={targetType}
+            onChange={(e) => setTargetType(e.target.value as AgentTargetType | "")}
+            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+          >
             <option value="">Sem alvo específico</option>
             <option value="lead">Lead</option>
             <option value="opportunity">Oportunidade</option>
             <option value="company">Empresa</option>
           </select>
-          <input id="run-target-id" placeholder="id do alvo (uuid, opcional)" value={targetId} onChange={(e) => setTargetId(e.target.value)} className="h-9 w-64 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
-          <select id="run-mode" value={mode} onChange={(e) => setMode(e.target.value as AgentRunMode)} className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text">
+          <input
+            id="run-target-id"
+            placeholder="id do alvo (uuid, opcional)"
+            value={targetId}
+            onChange={(e) => setTargetId(e.target.value)}
+            className="h-9 w-64 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+          />
+          <select
+            id="run-mode"
+            value={mode}
+            onChange={(e) => setMode(e.target.value as AgentRunMode)}
+            className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+          >
             <option value="dry_run">Dry-run (trace, sem efeito real)</option>
             <option value="real">Real (produção)</option>
           </select>
-          <Button id="run-trigger-button" variant="primary" className="h-9 px-3 text-xs" disabled={triggering} onClick={() => void handleTrigger()}>
+          <Button
+            id="run-trigger-button"
+            variant="primary"
+            className="h-9 px-3 text-xs"
+            disabled={triggering}
+            onClick={() => void handleTrigger()}
+          >
             {triggering ? "Executando…" : "Executar"}
           </Button>
         </div>
@@ -138,33 +184,66 @@ export function AdminAiRunsPage() {
       </div>
 
       {selected ? (
-        <div id="run-detail-panel" className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3">
+        <div
+          id="run-detail-panel"
+          className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
+        >
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[13px] font-semibold text-text">Trace da execução {selected.id.slice(0, 8)}</span>
-            <Badge variant={statusBadge(selected.status).variant}>{statusBadge(selected.status).label}</Badge>
+            <span className="font-sans text-[13px] font-semibold text-text">
+              Trace da execução {selected.id.slice(0, 8)}
+            </span>
+            <Badge variant={statusBadge(selected.status).variant}>
+              {statusBadge(selected.status).label}
+            </Badge>
           </div>
-          {selected.output?.summary ? <p className="font-sans text-xs text-text">{String(selected.output.summary)}</p> : null}
-          {selected.evidence ? <p className="rounded-ds bg-surface px-3 py-2 font-sans text-xs italic text-text-soft">Evidência: {selected.evidence}</p> : null}
-          {selected.confidence ? <p className="font-sans text-[11px] text-text-muted">Confiança: {(Number(selected.confidence) * 100).toFixed(0)}%</p> : null}
-          {selected.errorMessage ? <p className="font-sans text-[11px] text-danger">Erro: {selected.errorMessage}</p> : null}
+          {selected.output?.summary ? (
+            <p className="font-sans text-xs text-text">{String(selected.output.summary)}</p>
+          ) : null}
+          {selected.evidence ? (
+            <p className="rounded-ds bg-surface px-3 py-2 font-sans text-xs italic text-text-soft">
+              Evidência: {selected.evidence}
+            </p>
+          ) : null}
+          {selected.confidence ? (
+            <p className="font-sans text-[11px] text-text-muted">
+              Confiança: {(Number(selected.confidence) * 100).toFixed(0)}%
+            </p>
+          ) : null}
+          {selected.errorMessage ? (
+            <p className="font-sans text-[11px] text-danger">Erro: {selected.errorMessage}</p>
+          ) : null}
           <p className="font-sans text-[11px] text-text-muted">
-            Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo: {selected.mode}
+            Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
+            real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo:{" "}
+            {selected.mode}
           </p>
         </div>
       ) : null}
 
       {runs.length === 0 ? (
-        <EmptyState title="Nenhuma execução ainda" description="Dispare a primeira execução real acima." />
+        <EmptyState
+          title="Nenhuma execução ainda"
+          description="Dispare a primeira execução real acima."
+        />
       ) : (
         <div className="flex flex-col gap-1.5">
           {runs.map((run) => (
-            <button key={run.id} type="button" onClick={() => setSelected(run)} className="flex items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 py-2 text-left hover:bg-mist">
+            <button
+              key={run.id}
+              type="button"
+              onClick={() => setSelected(run)}
+              className="flex items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 py-2 text-left hover:bg-mist"
+            >
               <span className="font-sans text-xs text-text">
                 {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
               </span>
               <span className="flex items-center gap-2">
-                <span className="font-sans text-[11px] text-text-muted">{new Date(run.createdAt).toLocaleString("pt-BR")}</span>
-                <Badge variant={statusBadge(run.status).variant}>{statusBadge(run.status).label}</Badge>
+                <span className="font-sans text-[11px] text-text-muted">
+                  {new Date(run.createdAt).toLocaleString("pt-BR")}
+                </span>
+                <Badge variant={statusBadge(run.status).variant}>
+                  {statusBadge(run.status).label}
+                </Badge>
               </span>
             </button>
           ))}

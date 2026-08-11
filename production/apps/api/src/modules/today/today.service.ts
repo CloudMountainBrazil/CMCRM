@@ -8,7 +8,10 @@ import { CommunicationsService } from "../communications/communications.service.
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
-import { buildPipelineFunnel, type PipelineFunnelStageDto } from "../pipelines/pipeline-funnel.util.js";
+import {
+  buildPipelineFunnel,
+  type PipelineFunnelStageDto,
+} from "../pipelines/pipeline-funnel.util.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 
 export interface TodayTrendMetric {
@@ -92,9 +95,16 @@ export class TodayService {
   ) {}
 
   /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (`tenantContext.userId` é o `sub` do Keycloak, não `users.id`). */
-  private async resolveViewerId(tenantContext: TenantContext, email: string): Promise<string | null> {
+  private async resolveViewerId(
+    tenantContext: TenantContext,
+    email: string,
+  ): Promise<string | null> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx.selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+      const user = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", email)
+        .executeTakeFirst();
       return user?.id ?? null;
     });
   }
@@ -105,16 +115,19 @@ export class TodayService {
     const cutoffStart = new Date(`${dayKeys[0]}T00:00:00.000Z`);
     const previousWindowStart = new Date(cutoffStart.getTime() - SPARK_DAYS * 86_400_000);
 
-    const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds, allPipelines] = await Promise.all([
-      this.opportunities.list(tenantContext, viewerEmail),
-      this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
-      this.approvals.list(tenantContext, viewerEmail),
-      this.people.listCompanyIdsWithDecisionMaker(tenantContext),
-      this.pipelines.list(tenantContext),
-    ]);
+    const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds, allPipelines] =
+      await Promise.all([
+        this.opportunities.list(tenantContext, viewerEmail),
+        this.communications.getResponseTimeSamples(tenantContext, viewerEmail),
+        this.approvals.list(tenantContext, viewerEmail),
+        this.people.listCompanyIdsWithDecisionMaker(tenantContext),
+        this.pipelines.list(tenantContext),
+      ]);
 
     // --- Pipeline sob sua responsabilidade ---
-    const ownedOpen = allOpportunities.filter((o) => o.status === "aberta" && o.ownerUserId === userId);
+    const ownedOpen = allOpportunities.filter(
+      (o) => o.status === "aberta" && o.ownerUserId === userId,
+    );
     const pipelineValue = ownedOpen.reduce((sum, o) => sum + Number(o.value), 0);
     // Funil de conversão (doc 12 §3 Fase 9) — mesmo escopo "dono" de `ownedOpen`, mas inclui
     // `ganha` também (não só `aberta`) para que o estágio final do funil reflita fechamento
@@ -122,43 +135,84 @@ export class TodayService {
     // inteira do `AnalyticsService`.
     const ownedAll = allOpportunities.filter((o) => o.ownerUserId === userId);
     const defaultPipeline = allPipelines.find((p) => p.isDefault) ?? allPipelines[0];
-    const pipelineFunnel: PipelineFunnelStageDto[] = defaultPipeline ? buildPipelineFunnel(ownedAll, defaultPipeline.stages) : [];
+    const pipelineFunnel: PipelineFunnelStageDto[] = defaultPipeline
+      ? buildPipelineFunnel(ownedAll, defaultPipeline.stages)
+      : [];
     const pipelineSparkline = dayKeys.map((key) => {
       const cutoff = new Date(`${key}T23:59:59.999Z`);
-      return ownedOpen.filter((o) => new Date(o.createdAt) <= cutoff).reduce((sum, o) => sum + Number(o.value), 0);
+      return ownedOpen
+        .filter((o) => new Date(o.createdAt) <= cutoff)
+        .reduce((sum, o) => sum + Number(o.value), 0);
     });
     const pipelineFirst = pipelineSparkline[0] ?? 0;
-    const pipelineDeltaPct = pipelineFirst > 0 ? Math.round(((pipelineValue - pipelineFirst) / pipelineFirst) * 100) : undefined;
+    const pipelineDeltaPct =
+      pipelineFirst > 0
+        ? Math.round(((pipelineValue - pipelineFirst) / pipelineFirst) * 100)
+        : undefined;
 
     // --- Tempo médio de resposta ---
     const recentSamples = responseSamples.filter((s) => s.respondedAt >= cutoffStart);
-    const avgResponseHours = recentSamples.length > 0 ? recentSamples.reduce((sum, s) => sum + s.hours, 0) / recentSamples.length : 0;
+    const avgResponseHours =
+      recentSamples.length > 0
+        ? recentSamples.reduce((sum, s) => sum + s.hours, 0) / recentSamples.length
+        : 0;
     const responseSparkline = dayKeys.map((key) => {
       const daySamples = recentSamples.filter((s) => dayKey(s.respondedAt) === key);
       if (daySamples.length === 0) return avgResponseHours;
       return daySamples.reduce((sum, s) => sum + s.hours, 0) / daySamples.length;
     });
-    const previousResponseSamples = responseSamples.filter((s) => s.respondedAt < cutoffStart && s.respondedAt >= previousWindowStart);
-    const previousAvgResponseHours = previousResponseSamples.length > 0 ? previousResponseSamples.reduce((sum, s) => sum + s.hours, 0) / previousResponseSamples.length : undefined;
-    const responseDeltaPct = previousAvgResponseHours && previousAvgResponseHours > 0 ? Math.round(((avgResponseHours - previousAvgResponseHours) / previousAvgResponseHours) * 100) : undefined;
+    const previousResponseSamples = responseSamples.filter(
+      (s) => s.respondedAt < cutoffStart && s.respondedAt >= previousWindowStart,
+    );
+    const previousAvgResponseHours =
+      previousResponseSamples.length > 0
+        ? previousResponseSamples.reduce((sum, s) => sum + s.hours, 0) /
+          previousResponseSamples.length
+        : undefined;
+    const responseDeltaPct =
+      previousAvgResponseHours && previousAvgResponseHours > 0
+        ? Math.round(
+            ((avgResponseHours - previousAvgResponseHours) / previousAvgResponseHours) * 100,
+          )
+        : undefined;
 
     // --- Aprovação das recomendações de IA ---
     const iaItems = allApprovals.filter((a) => a.category === "ia").flatMap((a) => a.items);
-    const decidedItems = iaItems.filter((item) => item.status === "aprovado" || item.status === "rejeitado");
-    const approvalRateOf = (items: typeof decidedItems) => (items.length > 0 ? Math.round((items.filter((i) => i.status === "aprovado").length / items.length) * 100) : 0);
-    const recentDecided = decidedItems.filter((item) => item.decidedAt && new Date(item.decidedAt) >= cutoffStart);
-    const currentApprovalRate = approvalRateOf(recentDecided.length > 0 ? recentDecided : decidedItems);
+    const decidedItems = iaItems.filter(
+      (item) => item.status === "aprovado" || item.status === "rejeitado",
+    );
+    const approvalRateOf = (items: typeof decidedItems) =>
+      items.length > 0
+        ? Math.round((items.filter((i) => i.status === "aprovado").length / items.length) * 100)
+        : 0;
+    const recentDecided = decidedItems.filter(
+      (item) => item.decidedAt && new Date(item.decidedAt) >= cutoffStart,
+    );
+    const currentApprovalRate = approvalRateOf(
+      recentDecided.length > 0 ? recentDecided : decidedItems,
+    );
     const approvalSparkline = dayKeys.map((key) => {
-      const dayItems = decidedItems.filter((item) => item.decidedAt && dayKey(new Date(item.decidedAt)) === key);
+      const dayItems = decidedItems.filter(
+        (item) => item.decidedAt && dayKey(new Date(item.decidedAt)) === key,
+      );
       return dayItems.length > 0 ? approvalRateOf(dayItems) : currentApprovalRate;
     });
-    const previousDecided = decidedItems.filter((item) => item.decidedAt && new Date(item.decidedAt) < cutoffStart && new Date(item.decidedAt) >= previousWindowStart);
-    const previousApprovalRate = previousDecided.length > 0 ? approvalRateOf(previousDecided) : undefined;
-    const approvalDeltaPts = previousApprovalRate !== undefined ? currentApprovalRate - previousApprovalRate : undefined;
+    const previousDecided = decidedItems.filter(
+      (item) =>
+        item.decidedAt &&
+        new Date(item.decidedAt) < cutoffStart &&
+        new Date(item.decidedAt) >= previousWindowStart,
+    );
+    const previousApprovalRate =
+      previousDecided.length > 0 ? approvalRateOf(previousDecided) : undefined;
+    const approvalDeltaPts =
+      previousApprovalRate !== undefined ? currentApprovalRate - previousApprovalRate : undefined;
 
     // --- Cobertura de stakeholders ---
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
-    const coveredCount = openOpportunities.filter((o) => decisionMakerCompanyIds.has(o.companyId)).length;
+    const coveredCount = openOpportunities.filter((o) =>
+      decisionMakerCompanyIds.has(o.companyId),
+    ).length;
 
     return {
       pipelineOwned: {
@@ -193,21 +247,34 @@ export class TodayService {
    * teste é baixo (fila de exceção) — N+1 para nome do registro relacionado e confiança do
    * run aceito no mesmo espírito já registrado em `ApprovalsService.list()`.
    */
-  async getRecommendations(tenantContext: TenantContext, viewerEmail: string): Promise<TodayRecommendationDto[]> {
+  async getRecommendations(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<TodayRecommendationDto[]> {
     const allApprovals = await this.approvals.list(tenantContext, viewerEmail);
     const pending = allApprovals
       .filter((a) => a.category === "ia")
-      .flatMap((a) => a.items.filter((item) => item.status === "pendente").map((item) => ({ approval: a, item })));
+      .flatMap((a) =>
+        a.items.filter((item) => item.status === "pendente").map((item) => ({ approval: a, item })),
+      );
 
     return Promise.all(
       pending.map(async ({ approval, item }) => {
-        const payload = item.payload as { agentKey?: string; aiRunId?: string; actionArgs?: { title?: string } } | null;
+        const payload = item.payload as {
+          agentKey?: string;
+          aiRunId?: string;
+          actionArgs?: { title?: string };
+        } | null;
 
         let confidence: number | null = null;
         if (payload?.aiRunId) {
           confidence = await this.aiRuns
             .findById(tenantContext, payload.aiRunId)
-            .then((run) => (run.confidence !== null && run.confidence !== undefined ? Number(run.confidence) : null))
+            .then((run) =>
+              run.confidence !== null && run.confidence !== undefined
+                ? Number(run.confidence)
+                : null,
+            )
             .catch(() => null);
         }
 

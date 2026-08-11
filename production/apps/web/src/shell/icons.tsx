@@ -6,7 +6,14 @@ import logoIcon from "../assets/logo-icon.png";
  * para manter paridade visual com o wireframe aprovado no Gate C.
  */
 function Icon({ className, ...props }: SVGProps<SVGSVGElement>) {
-  return <svg className={className ? `icon ${className}` : "icon"} viewBox="0 0 16 16" aria-hidden="true" {...props} />;
+  return (
+    <svg
+      className={className ? `icon ${className}` : "icon"}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+      {...props}
+    />
+  );
 }
 
 export function TodayIcon(props: SVGProps<SVGSVGElement>) {
@@ -265,7 +272,13 @@ export function MoreIcon(props: SVGProps<SVGSVGElement>) {
  * por falta de uma logo própria do CMCRM na época).
  */
 export function OrgMark({ className }: { className?: string }) {
-  return <img src={logoIcon} alt="CMCRM" className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"} />;
+  return (
+    <img
+      src={logoIcon}
+      alt="CMCRM"
+      className={className ? `h-8 w-auto ${className}` : "h-8 w-auto"}
+    />
+  );
 }
 
 /**

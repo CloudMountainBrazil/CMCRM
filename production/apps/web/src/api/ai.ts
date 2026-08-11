@@ -10,7 +10,12 @@ export type AgentKey =
   | "gestor-comercial"
   | "inteligencia-conta"
   | "analise-ia";
-export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
+export type AutonomyLevel =
+  | "automatico_informativo"
+  | "pacote_aprovacao"
+  | "aprovacao_antes_envio"
+  | "sempre_humana"
+  | "n5_opcional";
 export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";
 export type AiByoProvider = "openai" | "anthropic" | "gemini";
@@ -104,7 +109,13 @@ export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
   return apiGet("/ai/org-settings");
 }
 
-export function updateOrgAiSettings(patch: { aiEnabled?: boolean; monthlyBudgetUsd?: number; byoProvider?: AiByoProvider; byoApiKey?: string; clearByoKey?: boolean }): Promise<OrgAiSettingsDto> {
+export function updateOrgAiSettings(patch: {
+  aiEnabled?: boolean;
+  monthlyBudgetUsd?: number;
+  byoProvider?: AiByoProvider;
+  byoApiKey?: string;
+  clearByoKey?: boolean;
+}): Promise<OrgAiSettingsDto> {
   return apiPatch("/ai/org-settings", patch);
 }
 
@@ -112,15 +123,23 @@ export function listAgents(): Promise<AgentDto[]> {
   return apiGet("/ai/agents");
 }
 
-export function updateAgentSettings(agentKey: string, patch: { enabled?: boolean; autonomyLevel?: AutonomyLevel }): Promise<AgentDto[]> {
+export function updateAgentSettings(
+  agentKey: string,
+  patch: { enabled?: boolean; autonomyLevel?: AutonomyLevel },
+): Promise<AgentDto[]> {
   return apiPatch(`/ai/agents/${agentKey}/settings`, patch);
 }
 
-export function runAgent(agentKey: string, payload: { targetType?: AgentTargetType; targetId?: string; mode?: AgentRunMode }): Promise<{ runId: string }> {
+export function runAgent(
+  agentKey: string,
+  payload: { targetType?: AgentTargetType; targetId?: string; mode?: AgentRunMode },
+): Promise<{ runId: string }> {
   return apiPost(`/ai/agents/${agentKey}/run`, payload);
 }
 
-export function listAiRuns(filter: { agentKey?: string; targetType?: string; targetId?: string } = {}): Promise<AiRunDto[]> {
+export function listAiRuns(
+  filter: { agentKey?: string; targetType?: string; targetId?: string } = {},
+): Promise<AiRunDto[]> {
   const params = new URLSearchParams();
   if (filter.agentKey) params.set("agentKey", filter.agentKey);
   if (filter.targetType) params.set("targetType", filter.targetType);
@@ -137,15 +156,31 @@ export function listKnowledgeEntries(): Promise<KnowledgeEntryDto[]> {
   return apiGet("/ai-knowledge");
 }
 
-export function createKnowledgeEntry(payload: { title: string; content: string; tags?: string[]; source?: string }): Promise<KnowledgeEntryDto> {
+export function createKnowledgeEntry(payload: {
+  title: string;
+  content: string;
+  tags?: string[];
+  source?: string;
+}): Promise<KnowledgeEntryDto> {
   return apiPost("/ai-knowledge", payload);
 }
 
-export function updateKnowledgeEntry(id: string, payload: { title?: string; content?: string; tags?: string[]; source?: string; archived?: boolean }): Promise<KnowledgeEntryDto> {
+export function updateKnowledgeEntry(
+  id: string,
+  payload: {
+    title?: string;
+    content?: string;
+    tags?: string[];
+    source?: string;
+    archived?: boolean;
+  },
+): Promise<KnowledgeEntryDto> {
   return apiPatch(`/ai-knowledge/${id}`, payload);
 }
 
-export function listMemoryEntries(filter: { scopeType?: string; scopeId?: string } = {}): Promise<MemoryEntryDto[]> {
+export function listMemoryEntries(
+  filter: { scopeType?: string; scopeId?: string } = {},
+): Promise<MemoryEntryDto[]> {
   const params = new URLSearchParams();
   if (filter.scopeType) params.set("scopeType", filter.scopeType);
   if (filter.scopeId) params.set("scopeId", filter.scopeId);

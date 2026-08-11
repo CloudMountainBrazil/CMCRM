@@ -117,7 +117,10 @@ export interface ClosingMetricsDto {
   lossReasons: LossReasonDto[];
 }
 
-export function getClosingMetrics(periodStart?: string, periodEnd?: string): Promise<ClosingMetricsDto> {
+export function getClosingMetrics(
+  periodStart?: string,
+  periodEnd?: string,
+): Promise<ClosingMetricsDto> {
   const params = new URLSearchParams();
   if (periodStart) params.set("periodStart", periodStart);
   if (periodEnd) params.set("periodEnd", periodEnd);
@@ -134,7 +137,10 @@ export interface SellerActivityDto {
   communicationsCount: number;
 }
 
-export function getSellerActivity(periodStart?: string, periodEnd?: string): Promise<SellerActivityDto[]> {
+export function getSellerActivity(
+  periodStart?: string,
+  periodEnd?: string,
+): Promise<SellerActivityDto[]> {
   const params = new URLSearchParams();
   if (periodStart) params.set("periodStart", periodStart);
   if (periodEnd) params.set("periodEnd", periodEnd);

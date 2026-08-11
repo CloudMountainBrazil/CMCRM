@@ -3,7 +3,8 @@ import { apiGet, apiPatch, apiPost } from "./client.js";
 // 'aguardando_aprovacao' (Fase 9, doc 10 §3): estado real entre 'rascunho' e 'enviada' quando
 // algum item excede o limite de desconto da organização — nunca client-settable via
 // `UpdateProposalPayload.status` (só `submitProposalForApproval`, módulo approvals, grava).
-export type ProposalStatus = "rascunho" | "aguardando_aprovacao" | "enviada" | "aceita" | "recusada";
+export type ProposalStatus =
+  "rascunho" | "aguardando_aprovacao" | "enviada" | "aceita" | "recusada";
 
 export interface ProposalItemDto {
   id: string;
@@ -84,6 +85,9 @@ export function createProposal(payload: CreateProposalPayload): Promise<Proposal
   return apiPost("/proposals", payload);
 }
 
-export function updateProposal(id: string, payload: UpdateProposalPayload): Promise<ProposalDetailDto> {
+export function updateProposal(
+  id: string,
+  payload: UpdateProposalPayload,
+): Promise<ProposalDetailDto> {
   return apiPatch(`/proposals/${id}`, payload);
 }

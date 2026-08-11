@@ -47,7 +47,9 @@ export interface UpdateCalendarEventPayload {
  * provedor a partir desta UI fica para quando a validação ponta a ponta real (Fase 11.1)
  * rodar — hoje já é possível via API direta (`target` no body), só não pela tela.
  */
-export function listCalendarEvents(filter: { from?: string; to?: string } = {}): Promise<CalendarEventDto[]> {
+export function listCalendarEvents(
+  filter: { from?: string; to?: string } = {},
+): Promise<CalendarEventDto[]> {
   const params = new URLSearchParams();
   if (filter.from) params.set("from", filter.from);
   if (filter.to) params.set("to", filter.to);
@@ -55,11 +57,16 @@ export function listCalendarEvents(filter: { from?: string; to?: string } = {}):
   return apiGet(`/calendar-events${query ? `?${query}` : ""}`);
 }
 
-export function createCalendarEvent(payload: CreateCalendarEventPayload): Promise<CalendarEventDto> {
+export function createCalendarEvent(
+  payload: CreateCalendarEventPayload,
+): Promise<CalendarEventDto> {
   return apiPost("/calendar-events", payload);
 }
 
-export function updateCalendarEvent(id: string, payload: UpdateCalendarEventPayload): Promise<CalendarEventDto> {
+export function updateCalendarEvent(
+  id: string,
+  payload: UpdateCalendarEventPayload,
+): Promise<CalendarEventDto> {
   return apiPatch(`/calendar-events/${id}`, payload);
 }
 

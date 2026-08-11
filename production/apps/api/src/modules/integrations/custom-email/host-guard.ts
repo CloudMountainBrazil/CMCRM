@@ -46,7 +46,13 @@ function isPrivateIpv6(ip: string): boolean {
   }
   const firstGroup = normalized.split(":")[0] ?? "";
   const firstGroupValue = parseInt(firstGroup || "0", 16);
-  if (normalized.startsWith("fe8") || normalized.startsWith("fe9") || normalized.startsWith("fea") || normalized.startsWith("feb")) return true; // fe80::/10
+  if (
+    normalized.startsWith("fe8") ||
+    normalized.startsWith("fe9") ||
+    normalized.startsWith("fea") ||
+    normalized.startsWith("feb")
+  )
+    return true; // fe80::/10
   if (firstGroupValue >= 0xfc00 && firstGroupValue <= 0xfdff) return true; // fc00::/7 (ULA)
   return false;
 }
@@ -68,7 +74,8 @@ function isPrivateIp(ip: string): boolean {
 export async function resolvePublicHost(hostname: string): Promise<string> {
   const literalVersion = isIP(hostname);
   if (literalVersion !== 0) {
-    if (isPrivateIp(hostname)) throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
+    if (isPrivateIp(hostname))
+      throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
     return hostname;
   }
 
@@ -78,9 +85,11 @@ export async function resolvePublicHost(hostname: string): Promise<string> {
   } catch {
     throw new UnsafeHostError("host não encontrado — verifique o endereço do servidor.");
   }
-  if (addresses.length === 0) throw new UnsafeHostError("host não encontrado — verifique o endereço do servidor.");
+  if (addresses.length === 0)
+    throw new UnsafeHostError("host não encontrado — verifique o endereço do servidor.");
 
   const publicAddress = addresses.find((a) => !isPrivateIp(a.address));
-  if (!publicAddress) throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
+  if (!publicAddress)
+    throw new UnsafeHostError("host não permitido (endereço de rede interna ou reservado).");
   return publicAddress.address;
 }

@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -77,18 +83,32 @@ export class ApprovalsService {
     @Inject(EventEmitter2) private readonly events: EventEmitter2,
   ) {}
 
-  private async resolveActor(trx: Transaction<Database>, email: string): Promise<{ userId: string }> {
-    const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+  private async resolveActor(
+    trx: Transaction<Database>,
+    email: string,
+  ): Promise<{ userId: string }> {
+    const user = await trx
+      .selectFrom("users")
+      .select(["id"])
+      .where("email", "=", email)
+      .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
     return { userId: user.id };
   }
 
   private selectListBuilder(trx: Transaction<Database>) {
-    return trx.selectFrom("approvals").leftJoin("users as requester", "requester.id", "approvals.requested_by_user_id").select(APPROVAL_COLUMNS);
+    return trx
+      .selectFrom("approvals")
+      .leftJoin("users as requester", "requester.id", "approvals.requested_by_user_id")
+      .select(APPROVAL_COLUMNS);
   }
 
   private selectItems(trx: Transaction<Database>, approvalId: string) {
-    return trx.selectFrom("approval_items").select(ITEM_COLUMNS).where("approval_items.approval_id", "=", approvalId).orderBy("approval_items.created_at", "asc");
+    return trx
+      .selectFrom("approval_items")
+      .select(ITEM_COLUMNS)
+      .where("approval_items.approval_id", "=", approvalId)
+      .orderBy("approval_items.created_at", "asc");
   }
 
   private deriveOverallStatus(itemStatuses: string[]): string {
@@ -112,7 +132,12 @@ export class ApprovalsService {
   private async isRowInScope(
     tenantContext: TenantContext,
     viewerEmail: string,
-    row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null; relatedCompanyId: string | null },
+    row: {
+      relatedProposalId: string | null;
+      relatedLeadId: string | null;
+      relatedOpportunityId: string | null;
+      relatedCompanyId: string | null;
+    },
   ): Promise<boolean> {
     if (row.relatedProposalId) {
       return this.proposals
@@ -144,7 +169,12 @@ export class ApprovalsService {
     return false;
   }
 
-  private scopeKey(row: { relatedProposalId: string | null; relatedLeadId: string | null; relatedOpportunityId: string | null; relatedCompanyId: string | null }): string | null {
+  private scopeKey(row: {
+    relatedProposalId: string | null;
+    relatedLeadId: string | null;
+    relatedOpportunityId: string | null;
+    relatedCompanyId: string | null;
+  }): string | null {
     if (row.relatedProposalId) return `p:${row.relatedProposalId}`;
     if (row.relatedLeadId) return `l:${row.relatedLeadId}`;
     if (row.relatedOpportunityId) return `o:${row.relatedOpportunityId}`;
@@ -161,7 +191,9 @@ export class ApprovalsService {
    * listagem, não uma busca por id).
    */
   async list(tenantContext: TenantContext, viewerEmail: string) {
-    const rows = await withTenant(this.db, tenantContext, (trx) => this.selectListBuilder(trx).orderBy("approvals.created_at", "desc").execute());
+    const rows = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectListBuilder(trx).orderBy("approvals.created_at", "desc").execute(),
+    );
 
     const scopeCache = new Map<string, boolean>();
     const visible = [];
@@ -179,18 +211,25 @@ export class ApprovalsService {
     const withItems = await Promise.all(
       visible.map(async (approval) => ({
         ...approval,
-        items: await withTenant(this.db, tenantContext, (trx) => this.selectItems(trx, approval.id).execute()),
+        items: await withTenant(this.db, tenantContext, (trx) =>
+          this.selectItems(trx, approval.id).execute(),
+        ),
       })),
     );
     return withItems;
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
-    const approval = await withTenant(this.db, tenantContext, (trx) => this.selectListBuilder(trx).where("approvals.id", "=", id).executeTakeFirst());
-    if (!approval || !this.scopeKey(approval)) throw new NotFoundException("aprovação não encontrada");
+    const approval = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectListBuilder(trx).where("approvals.id", "=", id).executeTakeFirst(),
+    );
+    if (!approval || !this.scopeKey(approval))
+      throw new NotFoundException("aprovação não encontrada");
     const inScope = await this.isRowInScope(tenantContext, viewerEmail, approval);
     if (!inScope) throw new NotFoundException("aprovação não encontrada");
-    const items = await withTenant(this.db, tenantContext, (trx) => this.selectItems(trx, id).execute());
+    const items = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectItems(trx, id).execute(),
+    );
     return { ...approval, items };
   }
 
@@ -241,12 +280,20 @@ export class ApprovalsService {
           )
           .execute();
 
-        await this.notifyOrgAdminsOfApproval(trx, tenantContext.organizationId, `Desconto acima do limite — Proposta v${result.proposal.version}`, insertedApproval.id);
+        await this.notifyOrgAdminsOfApproval(
+          trx,
+          tenantContext.organizationId,
+          `Desconto acima do limite — Proposta v${result.proposal.version}`,
+          insertedApproval.id,
+        );
 
         return insertedApproval.id;
       });
 
-      return { requiresApproval: true as const, approval: await this.findById(tenantContext, viewerEmail, created) };
+      return {
+        requiresApproval: true as const,
+        approval: await this.findById(tenantContext, viewerEmail, created),
+      };
     } catch (error) {
       if (this.isUniqueViolation(error)) {
         throw new BadRequestException("já existe uma aprovação pendente para esta proposta");
@@ -257,7 +304,12 @@ export class ApprovalsService {
 
   /** Mesmo padrão de `ProductsService.isUniqueCodeViolation` (Fase 8) — `approvals_org_proposal_pending_unique_idx` (migration 0011). */
   private isUniqueViolation(error: unknown): boolean {
-    return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "23505"
+    );
   }
 
   /**
@@ -269,8 +321,17 @@ export class ApprovalsService {
    * já registrado em outras fases). Fallback para `org_admin` porque não existe hoje um
    * "aprovador" designado por aprovação (decisão registrada na migration 0031).
    */
-  private async notifyOrgAdminsOfApproval(trx: Transaction<Database>, organizationId: string, subject: string, approvalId: string): Promise<void> {
-    const admins = await trx.selectFrom("users").select("id").where("role", "=", "org_admin").execute();
+  private async notifyOrgAdminsOfApproval(
+    trx: Transaction<Database>,
+    organizationId: string,
+    subject: string,
+    approvalId: string,
+  ): Promise<void> {
+    const admins = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "org_admin")
+      .execute();
     if (admins.length === 0) return;
     await trx
       .insertInto("notifications")
@@ -299,17 +360,29 @@ export class ApprovalsService {
    *   aguarda o listener terminar antes de responder — decisão continua síncrona do ponto de
    *   vista do usuário.
    */
-  async decideItem(tenantContext: TenantContext, viewerEmail: string, approvalId: string, itemId: string, dto: DecideApprovalItemDto) {
+  async decideItem(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    approvalId: string,
+    itemId: string,
+    dto: DecideApprovalItemDto,
+  ) {
     const approval = await this.findById(tenantContext, viewerEmail, approvalId);
     const item = approval.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item de aprovação não encontrado");
     if (item.status !== "pendente") throw new BadRequestException("item já decidido");
 
     if (approval.category === "comerciais") {
-      if (!approval.relatedProposalId || !item.proposalItemId) throw new BadRequestException("aprovação sem proposta associada");
+      if (!approval.relatedProposalId || !item.proposalItemId)
+        throw new BadRequestException("aprovação sem proposta associada");
 
       if (dto.decision === "aprovado") {
-        await this.proposals.markItemDiscountApproved(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId);
+        await this.proposals.markItemDiscountApproved(
+          tenantContext,
+          viewerEmail,
+          approval.relatedProposalId,
+          item.proposalItemId,
+        );
       } else {
         const orgThreshold = await withTenant(this.db, tenantContext, async (trx) => {
           const org = await trx
@@ -319,7 +392,13 @@ export class ApprovalsService {
             .executeTakeFirstOrThrow();
           return Number(org.threshold);
         });
-        await this.proposals.capItemDiscount(tenantContext, viewerEmail, approval.relatedProposalId, item.proposalItemId, orgThreshold);
+        await this.proposals.capItemDiscount(
+          tenantContext,
+          viewerEmail,
+          approval.relatedProposalId,
+          item.proposalItemId,
+          orgThreshold,
+        );
       }
 
       // Achado da revisão de segurança pós-implementação da Fase 9: `stillPending` NÃO pode
@@ -332,11 +411,19 @@ export class ApprovalsService {
         const actor = await this.resolveActor(trx, viewerEmail);
         await trx
           .updateTable("approval_items")
-          .set({ status: dto.decision, decided_by_user_id: actor.userId, decided_at: new Date().toISOString() })
+          .set({
+            status: dto.decision,
+            decided_by_user_id: actor.userId,
+            decided_at: new Date().toISOString(),
+          })
           .where("id", "=", itemId)
           .execute();
 
-        const rows = await trx.selectFrom("approval_items").select("status").where("approval_id", "=", approvalId).execute();
+        const rows = await trx
+          .selectFrom("approval_items")
+          .select("status")
+          .where("approval_id", "=", approvalId)
+          .execute();
         await trx
           .updateTable("approvals")
           .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
@@ -347,23 +434,36 @@ export class ApprovalsService {
 
       const stillPending = siblingStatuses.some((status) => status === "pendente");
       if (!stillPending) {
-        await this.proposals.submitForSending(tenantContext, viewerEmail, approval.relatedProposalId);
+        await this.proposals.submitForSending(
+          tenantContext,
+          viewerEmail,
+          approval.relatedProposalId,
+        );
       }
 
       return this.findById(tenantContext, viewerEmail, approvalId);
     }
 
     if (approval.category === "ia") {
-      if (!approval.relatedLeadId && !approval.relatedOpportunityId && !approval.relatedCompanyId) throw new BadRequestException("aprovação sem entidade associada");
+      if (!approval.relatedLeadId && !approval.relatedOpportunityId && !approval.relatedCompanyId)
+        throw new BadRequestException("aprovação sem entidade associada");
 
       await withTenant(this.db, tenantContext, async (trx) => {
         const actor = await this.resolveActor(trx, viewerEmail);
         await trx
           .updateTable("approval_items")
-          .set({ status: dto.decision, decided_by_user_id: actor.userId, decided_at: new Date().toISOString() })
+          .set({
+            status: dto.decision,
+            decided_by_user_id: actor.userId,
+            decided_at: new Date().toISOString(),
+          })
           .where("id", "=", itemId)
           .execute();
-        const rows = await trx.selectFrom("approval_items").select("status").where("approval_id", "=", approvalId).execute();
+        const rows = await trx
+          .selectFrom("approval_items")
+          .select("status")
+          .where("approval_id", "=", approvalId)
+          .execute();
         await trx
           .updateTable("approvals")
           .set({ status: this.deriveOverallStatus(rows.map((row) => row.status)) })
@@ -390,6 +490,8 @@ export class ApprovalsService {
       return this.findById(tenantContext, viewerEmail, approvalId);
     }
 
-    throw new BadRequestException(`decisão real ainda não implementada para a categoria '${approval.category}'`);
+    throw new BadRequestException(
+      `decisão real ainda não implementada para a categoria '${approval.category}'`,
+    );
   }
 }

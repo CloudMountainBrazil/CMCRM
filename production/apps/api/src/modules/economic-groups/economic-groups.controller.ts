@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -15,28 +26,45 @@ import { EconomicGroupsService } from "./economic-groups.service.js";
 @ApiTags("economic-groups")
 @Controller("economic-groups")
 export class EconomicGroupsController {
-  constructor(@Inject(EconomicGroupsService) private readonly economicGroups: EconomicGroupsService) {}
+  constructor(
+    @Inject(EconomicGroupsService) private readonly economicGroups: EconomicGroupsService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista grupos econômicos reais da organização; ?q= aciona busca full-text real" })
-  list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Query("q") q?: string) {
+  @ApiOperation({
+    summary: "Lista grupos econômicos reais da organização; ?q= aciona busca full-text real",
+  })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("q") q?: string,
+  ) {
     return this.economicGroups.list(tenantContext, viewerEmail, q);
   }
 
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Grupo econômico real por id, com empresas/pessoas-chave/oportunidades/atividades/documentos reais e painel agregado de inteligência de conta" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary:
+      "Grupo econômico real por id, com empresas/pessoas-chave/oportunidades/atividades/documentos reais e painel agregado de inteligência de conta",
+  })
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.economicGroups.findById(tenantContext, viewerEmail, id);
   }
 
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria grupo econômico real. Restrito a perfis com permissão de escrita." })
+  @ApiOperation({
+    summary: "Cria grupo econômico real. Restrito a perfis com permissão de escrita.",
+  })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateEconomicGroupDto) {
     return this.economicGroups.create(tenantContext, dto);
   }
@@ -44,16 +72,29 @@ export class EconomicGroupsController {
   @Patch(":id")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Edita grupo econômico real. Restrito a perfis com permissão de escrita." })
-  update(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateEconomicGroupDto) {
+  @ApiOperation({
+    summary: "Edita grupo econômico real. Restrito a perfis com permissão de escrita.",
+  })
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateEconomicGroupDto,
+  ) {
     return this.economicGroups.update(tenantContext, id, dto);
   }
 
   @Post(":id/companies")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Vincula uma empresa real ao grupo (escreve companies.economic_group_id via CompaniesService)" })
-  linkCompany(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: LinkCompanyDto) {
+  @ApiOperation({
+    summary:
+      "Vincula uma empresa real ao grupo (escreve companies.economic_group_id via CompaniesService)",
+  })
+  linkCompany(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: LinkCompanyDto,
+  ) {
     return this.economicGroups.linkCompany(tenantContext, id, dto.companyId);
   }
 
@@ -61,7 +102,11 @@ export class EconomicGroupsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Remove uma empresa do grupo (não apaga a empresa)" })
-  unlinkCompany(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Param("companyId") companyId: string) {
+  unlinkCompany(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Param("companyId") companyId: string,
+  ) {
     return this.economicGroups.unlinkCompany(tenantContext, id, companyId);
   }
 
@@ -69,7 +114,11 @@ export class EconomicGroupsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Marca uma pessoa real como estratégica para o grupo (doc 01 §7.4)" })
-  addKeyPerson(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: LinkKeyPersonDto) {
+  addKeyPerson(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: LinkKeyPersonDto,
+  ) {
     return this.economicGroups.addKeyPerson(tenantContext, id, dto);
   }
 
@@ -77,7 +126,11 @@ export class EconomicGroupsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Remove uma pessoa da lista de estratégicas do grupo" })
-  removeKeyPerson(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Param("personId") personId: string) {
+  removeKeyPerson(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Param("personId") personId: string,
+  ) {
     return this.economicGroups.removeKeyPerson(tenantContext, id, personId);
   }
 }

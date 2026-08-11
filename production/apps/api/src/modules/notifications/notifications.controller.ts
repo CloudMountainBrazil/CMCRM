@@ -15,7 +15,9 @@ export class NotificationsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Fase 21 (doc 12 §3) — notificações reais do usuário autenticado (sino do Topbar)" })
+  @ApiOperation({
+    summary: "Fase 21 (doc 12 §3) — notificações reais do usuário autenticado (sino do Topbar)",
+  })
   list(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.notifications.list(tenantContext, viewerEmail);
   }
@@ -24,7 +26,11 @@ export class NotificationsController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Marca 1 notificação real como lida (clique no sino)" })
-  markRead(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  markRead(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.notifications.markRead(tenantContext, viewerEmail, id);
   }
 }

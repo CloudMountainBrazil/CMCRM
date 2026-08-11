@@ -3,7 +3,10 @@ import { Badge, Button, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
 
-function statusBadge(status: CalendarConnectionSummaryDto["status"]): { label: string; variant: "success" | "inactive" | "danger" | "warning" } {
+function statusBadge(status: CalendarConnectionSummaryDto["status"]): {
+  label: string;
+  variant: "success" | "inactive" | "danger" | "warning";
+} {
   switch (status) {
     case "conectado":
       return { label: "Conectado", variant: "success" };
@@ -61,7 +64,11 @@ export function GoogleCalendarConnectionCard({
       const { authUrl } = await connect();
       window.location.href = authUrl;
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível iniciar a conexão com o Google Calendar.");
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível iniciar a conexão com o Google Calendar.",
+      );
       setConnecting(false);
     }
   }
@@ -72,7 +79,9 @@ export function GoogleCalendarConnectionCard({
       await disconnect();
       refetch();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível desconectar o Google Calendar.");
+      setError(
+        err instanceof ApiError ? err.message : "Não foi possível desconectar o Google Calendar.",
+      );
     } finally {
       setDisconnecting(false);
     }
@@ -98,11 +107,21 @@ export function GoogleCalendarConnectionCard({
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
-      {connection.accountEmail ? <p className="font-sans text-xs text-text-muted">Conta: {connection.accountEmail}</p> : null}
+      {connection.accountEmail ? (
+        <p className="font-sans text-xs text-text-muted">Conta: {connection.accountEmail}</p>
+      ) : null}
 
-      {banner ? <p className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}>{banner.text}</p> : null}
+      {banner ? (
+        <p
+          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+        >
+          {banner.text}
+        </p>
+      ) : null}
       {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
-      {connection.errorMessage ? <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p> : null}
+      {connection.errorMessage ? (
+        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+      ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
         {connection.status === "conectado" ? (
@@ -111,7 +130,11 @@ export function GoogleCalendarConnectionCard({
           </Button>
         ) : (
           <Button variant="primary" disabled={connecting} onClick={handleConnect}>
-            {connecting ? "Conectando…" : connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+            {connecting
+              ? "Conectando…"
+              : connection.status === "erro"
+                ? "Tentar novamente"
+                : "Conectar"}
           </Button>
         )}
       </div>

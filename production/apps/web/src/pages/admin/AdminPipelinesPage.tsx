@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Dialog, EmptyState, Field, Input, Select, SkeletonStack } from "design-system";
+import {
+  Badge,
+  Button,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   createPipeline,
@@ -30,7 +39,13 @@ interface StageDraft {
   suggestedProbability: string;
 }
 
-const EMPTY_STAGE_DRAFT: StageDraft = { name: "", type: "aberta", entryCriteria: "", exitTrigger: "", suggestedProbability: "" };
+const EMPTY_STAGE_DRAFT: StageDraft = {
+  name: "",
+  type: "aberta",
+  entryCriteria: "",
+  exitTrigger: "",
+  suggestedProbability: "",
+};
 
 /**
  * `/app/admin/pipelines` (Fase 22, doc 12 §3/§6) — CRUD real de pipeline/etapas, religando
@@ -71,7 +86,9 @@ export function AdminPipelinesPage() {
         setPipelines(data);
         setError(null);
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar os pipelines."))
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "Não foi possível carregar os pipelines."),
+      )
       .finally(() => setLoading(false));
   }
 
@@ -110,7 +127,9 @@ export function AdminPipelinesPage() {
 
   async function submitRenamePipeline() {
     if (!renamingPipelineId || !pipelineNameDraft.trim()) return;
-    const ok = await runAction(() => renamePipeline(renamingPipelineId, { name: pipelineNameDraft.trim() }));
+    const ok = await runAction(() =>
+      renamePipeline(renamingPipelineId, { name: pipelineNameDraft.trim() }),
+    );
     if (ok) {
       setRenamingPipelineId(null);
       setPipelineNameDraft("");
@@ -124,7 +143,9 @@ export function AdminPipelinesPage() {
 
   async function submitCreateStage() {
     if (!creatingStageForPipeline || !stageDraft.name.trim()) return;
-    const suggestedProbability = stageDraft.suggestedProbability.trim() ? Number(stageDraft.suggestedProbability) : undefined;
+    const suggestedProbability = stageDraft.suggestedProbability.trim()
+      ? Number(stageDraft.suggestedProbability)
+      : undefined;
     const ok = await runAction(() =>
       createStage(creatingStageForPipeline, {
         name: stageDraft.name.trim(),
@@ -143,14 +164,17 @@ export function AdminPipelinesPage() {
       type: stage.type,
       entryCriteria: stage.entryCriteria ?? "",
       exitTrigger: stage.exitTrigger ?? "",
-      suggestedProbability: stage.suggestedProbability !== null ? String(stage.suggestedProbability) : "",
+      suggestedProbability:
+        stage.suggestedProbability !== null ? String(stage.suggestedProbability) : "",
     });
     setEditingStage(stage);
   }
 
   async function submitEditStage() {
     if (!editingStage || !stageDraft.name.trim()) return;
-    const suggestedProbability = stageDraft.suggestedProbability.trim() ? Number(stageDraft.suggestedProbability) : undefined;
+    const suggestedProbability = stageDraft.suggestedProbability.trim()
+      ? Number(stageDraft.suggestedProbability)
+      : undefined;
     const ok = await runAction(() =>
       updateStage(editingStage.id, {
         name: stageDraft.name.trim(),
@@ -200,7 +224,10 @@ export function AdminPipelinesPage() {
       {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
 
       {pipelines.length === 0 ? (
-        <EmptyState title="Nenhum pipeline configurado" description="Crie o primeiro pipeline para começar a vender." />
+        <EmptyState
+          title="Nenhum pipeline configurado"
+          description="Crie o primeiro pipeline para começar a vender."
+        />
       ) : (
         <div className="flex flex-col gap-3">
           {pipelines.map((pipeline) => (
@@ -209,65 +236,116 @@ export function AdminPipelinesPage() {
               pipeline={pipeline}
               expanded={Boolean(expanded[pipeline.id])}
               busy={busy}
-              onToggleExpand={() => setExpanded((current) => ({ ...current, [pipeline.id]: !current[pipeline.id] }))}
+              onToggleExpand={() =>
+                setExpanded((current) => ({ ...current, [pipeline.id]: !current[pipeline.id] }))
+              }
               onRename={() => openRenamePipeline(pipeline)}
               onSetDefault={() => void runAction(() => setDefaultPipeline(pipeline.id))}
               onCreateStage={() => openCreateStage(pipeline.id)}
               onEditStage={openEditStage}
               onMoveStage={(stage, direction) => moveStageOrder(pipeline, stage, direction)}
-              onToggleStageActive={(stage) => void runAction(() => setStageActive(stage.id, !stage.isActive))}
+              onToggleStageActive={(stage) =>
+                void runAction(() => setStageActive(stage.id, !stage.isActive))
+              }
             />
           ))}
         </div>
       )}
 
-      <Dialog trigger={<span />} open={creatingPipeline} onOpenChange={setCreatingPipeline} title="Novo pipeline" description="Cria um pipeline vazio — adicione etapas depois de criado.">
+      <Dialog
+        trigger={<span />}
+        open={creatingPipeline}
+        onOpenChange={setCreatingPipeline}
+        title="Novo pipeline"
+        description="Cria um pipeline vazio — adicione etapas depois de criado."
+      >
         <Field label="Nome" htmlFor="pipeline-new-name">
-          <Input id="pipeline-new-name" value={pipelineNameDraft} onChange={(event) => setPipelineNameDraft(event.target.value)} placeholder="Ex.: Vendas Enterprise" />
+          <Input
+            id="pipeline-new-name"
+            value={pipelineNameDraft}
+            onChange={(event) => setPipelineNameDraft(event.target.value)}
+            placeholder="Ex.: Vendas Enterprise"
+          />
         </Field>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={() => setCreatingPipeline(false)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!pipelineNameDraft.trim() || busy} onClick={() => void submitCreatePipeline()}>
+          <Button
+            variant="primary"
+            disabled={!pipelineNameDraft.trim() || busy}
+            onClick={() => void submitCreatePipeline()}
+          >
             Criar pipeline
           </Button>
         </div>
       </Dialog>
 
-      <Dialog trigger={<span />} open={renamingPipelineId !== null} onOpenChange={(open) => !open && setRenamingPipelineId(null)} title="Renomear pipeline">
+      <Dialog
+        trigger={<span />}
+        open={renamingPipelineId !== null}
+        onOpenChange={(open) => !open && setRenamingPipelineId(null)}
+        title="Renomear pipeline"
+      >
         <Field label="Nome" htmlFor="pipeline-rename-name">
-          <Input id="pipeline-rename-name" value={pipelineNameDraft} onChange={(event) => setPipelineNameDraft(event.target.value)} />
+          <Input
+            id="pipeline-rename-name"
+            value={pipelineNameDraft}
+            onChange={(event) => setPipelineNameDraft(event.target.value)}
+          />
         </Field>
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={() => setRenamingPipelineId(null)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!pipelineNameDraft.trim() || busy} onClick={() => void submitRenamePipeline()}>
+          <Button
+            variant="primary"
+            disabled={!pipelineNameDraft.trim() || busy}
+            onClick={() => void submitRenamePipeline()}
+          >
             Salvar
           </Button>
         </div>
       </Dialog>
 
-      <Dialog trigger={<span />} open={creatingStageForPipeline !== null} onOpenChange={(open) => !open && setCreatingStageForPipeline(null)} title="Nova etapa">
+      <Dialog
+        trigger={<span />}
+        open={creatingStageForPipeline !== null}
+        onOpenChange={(open) => !open && setCreatingStageForPipeline(null)}
+        title="Nova etapa"
+      >
         <StageForm draft={stageDraft} onChange={setStageDraft} />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={() => setCreatingStageForPipeline(null)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!stageDraft.name.trim() || busy} onClick={() => void submitCreateStage()}>
+          <Button
+            variant="primary"
+            disabled={!stageDraft.name.trim() || busy}
+            onClick={() => void submitCreateStage()}
+          >
             Criar etapa
           </Button>
         </div>
       </Dialog>
 
-      <Dialog trigger={<span />} open={editingStage !== null} onOpenChange={(open) => !open && setEditingStage(null)} title="Editar etapa" description={editingStage?.name}>
+      <Dialog
+        trigger={<span />}
+        open={editingStage !== null}
+        onOpenChange={(open) => !open && setEditingStage(null)}
+        title="Editar etapa"
+        description={editingStage?.name}
+      >
         <StageForm draft={stageDraft} onChange={setStageDraft} />
         <div className="flex justify-end gap-2 pt-1">
           <Button variant="secondary" onClick={() => setEditingStage(null)}>
             Cancelar
           </Button>
-          <Button variant="primary" disabled={!stageDraft.name.trim() || busy} onClick={() => void submitEditStage()}>
+          <Button
+            variant="primary"
+            disabled={!stageDraft.name.trim() || busy}
+            onClick={() => void submitEditStage()}
+          >
             Salvar
           </Button>
         </div>
@@ -310,7 +388,12 @@ function PipelineCard({
         </div>
         <div className="flex items-center gap-1.5">
           {!pipeline.isDefault ? (
-            <Button variant="ghost" className="h-7 px-2.5 text-xs" disabled={busy} onClick={onSetDefault}>
+            <Button
+              variant="ghost"
+              className="h-7 px-2.5 text-xs"
+              disabled={busy}
+              onClick={onSetDefault}
+            >
               Tornar padrão
             </Button>
           ) : null}
@@ -321,7 +404,9 @@ function PipelineCard({
       </div>
       <p className="font-sans text-xs text-text-muted">
         {stages.length} etapa{stages.length === 1 ? "" : "s"}
-        {stages.length > 0 ? `: ${stages.map((stage) => stage.name).join(" → ")}` : " — nenhuma ainda"}
+        {stages.length > 0
+          ? `: ${stages.map((stage) => stage.name).join(" → ")}`
+          : " — nenhuma ainda"}
       </p>
       <div className="flex justify-end">
         <Button variant="secondary" onClick={onToggleExpand}>
@@ -332,19 +417,36 @@ function PipelineCard({
       {expanded ? (
         <div className="flex flex-col gap-2 border-t border-border pt-3">
           {stages.map((stage, index) => (
-            <div key={stage.id} className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2">
+            <div
+              key={stage.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border px-3 py-2"
+            >
               <div className="flex flex-col gap-0.5">
                 <div className="flex items-center gap-1.5">
                   <span className="font-sans text-xs font-medium text-text">
                     {stage.order}. {stage.name}
                   </span>
                   {!stage.isActive ? <Badge variant="inactive">Desativada</Badge> : null}
-                  {stage.suggestedProbability !== null ? <span className="font-sans text-[11px] text-text-muted">{stage.suggestedProbability}%</span> : null}
+                  {stage.suggestedProbability !== null ? (
+                    <span className="font-sans text-[11px] text-text-muted">
+                      {stage.suggestedProbability}%
+                    </span>
+                  ) : null}
                 </div>
-                {stage.entryCriteria ? <span className="font-sans text-[11px] text-text-muted">Entrada: {stage.entryCriteria}</span> : null}
+                {stage.entryCriteria ? (
+                  <span className="font-sans text-[11px] text-text-muted">
+                    Entrada: {stage.entryCriteria}
+                  </span>
+                ) : null}
               </div>
               <div className="flex items-center gap-1">
-                <Button variant="ghost" aria-label={`Mover ${stage.name} para cima`} className="h-7 w-7 p-0 text-xs" disabled={busy || index === 0} onClick={() => onMoveStage(stage, -1)}>
+                <Button
+                  variant="ghost"
+                  aria-label={`Mover ${stage.name} para cima`}
+                  className="h-7 w-7 p-0 text-xs"
+                  disabled={busy || index === 0}
+                  onClick={() => onMoveStage(stage, -1)}
+                >
                   ↑
                 </Button>
                 <Button
@@ -356,10 +458,20 @@ function PipelineCard({
                 >
                   ↓
                 </Button>
-                <Button variant="ghost" className="h-7 px-2.5 text-xs" disabled={busy} onClick={() => onEditStage(stage)}>
+                <Button
+                  variant="ghost"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={busy}
+                  onClick={() => onEditStage(stage)}
+                >
                   Editar
                 </Button>
-                <Button variant="ghost" className="h-7 px-2.5 text-xs" disabled={busy} onClick={() => onToggleStageActive(stage)}>
+                <Button
+                  variant="ghost"
+                  className="h-7 px-2.5 text-xs"
+                  disabled={busy}
+                  onClick={() => onToggleStageActive(stage)}
+                >
                   {stage.isActive ? "Desativar" : "Ativar"}
                 </Button>
               </div>
@@ -376,27 +488,60 @@ function PipelineCard({
   );
 }
 
-function StageForm({ draft, onChange }: { draft: StageDraft; onChange: (updater: (current: StageDraft) => StageDraft) => void }) {
+function StageForm({
+  draft,
+  onChange,
+}: {
+  draft: StageDraft;
+  onChange: (updater: (current: StageDraft) => StageDraft) => void;
+}) {
   return (
     <>
       <Field label="Nome" htmlFor="stage-name">
-        <Input id="stage-name" value={draft.name} onChange={(event) => onChange((current) => ({ ...current, name: event.target.value }))} placeholder="Ex.: Validação técnica" />
+        <Input
+          id="stage-name"
+          value={draft.name}
+          onChange={(event) => onChange((current) => ({ ...current, name: event.target.value }))}
+          placeholder="Ex.: Validação técnica"
+        />
       </Field>
       <Field label="Tipo" htmlFor="stage-type">
-        <Select id="stage-type" value={draft.type} onValueChange={(value) => onChange((current) => ({ ...current, type: value as PipelineStageType }))} options={STAGE_TYPE_OPTIONS} aria-label="Tipo da etapa" />
+        <Select
+          id="stage-type"
+          value={draft.type}
+          onValueChange={(value) =>
+            onChange((current) => ({ ...current, type: value as PipelineStageType }))
+          }
+          options={STAGE_TYPE_OPTIONS}
+          aria-label="Tipo da etapa"
+        />
       </Field>
       <Field label="Critério de entrada" htmlFor="stage-entry">
-        <Input id="stage-entry" value={draft.entryCriteria} onChange={(event) => onChange((current) => ({ ...current, entryCriteria: event.target.value }))} />
+        <Input
+          id="stage-entry"
+          value={draft.entryCriteria}
+          onChange={(event) =>
+            onChange((current) => ({ ...current, entryCriteria: event.target.value }))
+          }
+        />
       </Field>
       <Field label="Gatilho de saída" htmlFor="stage-exit">
-        <Input id="stage-exit" value={draft.exitTrigger} onChange={(event) => onChange((current) => ({ ...current, exitTrigger: event.target.value }))} />
+        <Input
+          id="stage-exit"
+          value={draft.exitTrigger}
+          onChange={(event) =>
+            onChange((current) => ({ ...current, exitTrigger: event.target.value }))
+          }
+        />
       </Field>
       <Field label="Probabilidade sugerida (%)" htmlFor="stage-probability">
         <Input
           id="stage-probability"
           inputMode="numeric"
           value={draft.suggestedProbability}
-          onChange={(event) => onChange((current) => ({ ...current, suggestedProbability: event.target.value }))}
+          onChange={(event) =>
+            onChange((current) => ({ ...current, suggestedProbability: event.target.value }))
+          }
           placeholder="0-100"
         />
       </Field>

@@ -107,11 +107,21 @@ export function EditCompanyDialog({ company, onUpdated }: EditCompanyDialogProps
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="edit-company-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="edit-company-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="edit-company-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Tipo" htmlFor="edit-company-type">
-          <Select id="edit-company-type" value={watch("type")} onValueChange={(value) => setValue("type", value)} options={TYPE_OPTIONS} />
+          <Select
+            id="edit-company-type"
+            value={watch("type")}
+            onValueChange={(value) => setValue("type", value)}
+            options={TYPE_OPTIONS}
+          />
         </Field>
         <Field label="Setor" htmlFor="edit-company-sector">
           <Input id="edit-company-sector" {...register("sector")} />
@@ -131,11 +141,17 @@ export function EditCompanyDialog({ company, onUpdated }: EditCompanyDialogProps
         <Field label="Próxima ação (opcional)" htmlFor="edit-company-next">
           <Input id="edit-company-next" {...register("nextAction")} />
         </Field>
-        <label htmlFor="edit-company-strategic" className="flex cursor-pointer items-center gap-2 py-1">
+        <label
+          htmlFor="edit-company-strategic"
+          className="flex cursor-pointer items-center gap-2 py-1"
+        >
           <Checkbox id="edit-company-strategic" {...register("isStrategic")} />
           <span className="font-sans text-xs text-text">
             Conta estratégica
-            <span className="ml-1 text-text-muted">— marcar dispara enriquecimento automático real de contatos + análise de IA (doc 12 Fase 16)</span>
+            <span className="ml-1 text-text-muted">
+              — marcar dispara enriquecimento automático real de contatos + análise de IA (doc 12
+              Fase 16)
+            </span>
           </span>
         </label>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}

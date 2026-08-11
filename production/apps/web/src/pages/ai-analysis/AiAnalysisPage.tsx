@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, DistributionPieChart, EmptyState, Field, Input, MetricBarChart, MetricLineChart, PipelineFunnelChart, SkeletonStack, Textarea } from "design-system";
+import {
+  Button,
+  DistributionPieChart,
+  EmptyState,
+  Field,
+  Input,
+  MetricBarChart,
+  MetricLineChart,
+  PipelineFunnelChart,
+  SkeletonStack,
+  Textarea,
+} from "design-system";
 import {
   type AiAnalysisRunDto,
   type AiReportBlock,
@@ -40,19 +51,33 @@ function renderBlock(block: AiReportBlock, index: number) {
   const columns = Array.isArray(block.table?.columns) ? block.table.columns : [];
   const rows = Array.isArray(block.table?.rows) ? block.table.rows : [];
   return (
-    <div key={block.title ?? index} className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-3.5">
+    <div
+      key={block.title ?? index}
+      className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-3.5"
+    >
       <h4 className="font-sans text-[13px] font-semibold text-text">{block.title ?? "Bloco"}</h4>
-      {block.type === "funil" && Array.isArray(block.slices) && block.slices.length > 0 ? <PipelineFunnelChart stages={block.slices} /> : null}
-      {block.type === "pizza" && Array.isArray(block.slices) && block.slices.length > 0 ? <DistributionPieChart slices={block.slices} /> : null}
-      {block.type === "barra" ? <MetricBarChart slices={block.slices} series={block.series} /> : null}
-      {block.type === "linha" && Array.isArray(block.series) && block.series.length > 0 ? <MetricLineChart series={block.series} /> : null}
+      {block.type === "funil" && Array.isArray(block.slices) && block.slices.length > 0 ? (
+        <PipelineFunnelChart stages={block.slices} />
+      ) : null}
+      {block.type === "pizza" && Array.isArray(block.slices) && block.slices.length > 0 ? (
+        <DistributionPieChart slices={block.slices} />
+      ) : null}
+      {block.type === "barra" ? (
+        <MetricBarChart slices={block.slices} series={block.series} />
+      ) : null}
+      {block.type === "linha" && Array.isArray(block.series) && block.series.length > 0 ? (
+        <MetricLineChart series={block.series} />
+      ) : null}
       {columns.length > 0 || rows.length > 0 ? (
         <div className="overflow-x-auto rounded-ds border border-border">
           <table className="w-full min-w-[360px] font-sans text-xs">
             <thead>
               <tr className="border-b border-border bg-neutral-100">
                 {columns.map((col, colIndex) => (
-                  <th key={`${col}-${colIndex}`} className="px-3 py-2 text-left font-semibold text-text-muted">
+                  <th
+                    key={`${col}-${colIndex}`}
+                    className="px-3 py-2 text-left font-semibold text-text-muted"
+                  >
                     {col}
                   </th>
                 ))}
@@ -76,16 +101,28 @@ function renderBlock(block: AiReportBlock, index: number) {
   );
 }
 
-function ResultView({ title, summary, blocks }: { title?: string; summary: string | undefined; blocks: AiReportBlock[] | undefined }) {
+function ResultView({
+  title,
+  summary,
+  blocks,
+}: {
+  title?: string;
+  summary: string | undefined;
+  blocks: AiReportBlock[] | undefined;
+}) {
   const safeBlocks = Array.isArray(blocks) ? blocks : [];
   return (
     <div className="flex flex-col gap-3">
       {title ? <h3 className="font-sans text-sm font-semibold text-text">{title}</h3> : null}
       <p className="font-sans text-[13px] text-text-soft">{summary ?? "(sem resumo)"}</p>
       {safeBlocks.length > 0 ? (
-        <div className="flex flex-col gap-3">{safeBlocks.map((block, index) => renderBlock(block, index))}</div>
+        <div className="flex flex-col gap-3">
+          {safeBlocks.map((block, index) => renderBlock(block, index))}
+        </div>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">A análise não retornou nenhum gráfico/tabela — só o resumo em texto acima.</p>
+        <p className="font-sans text-[12px] text-text-muted">
+          A análise não retornou nenhum gráfico/tabela — só o resumo em texto acima.
+        </p>
       )}
     </div>
   );
@@ -110,7 +147,11 @@ export function AiAnalysisPage() {
   useEffect(() => {
     listSavedAiAnalyses()
       .then(setSaved)
-      .catch((err) => setSavedError(err instanceof ApiError ? err.message : "Não foi possível carregar as análises salvas."))
+      .catch((err) =>
+        setSavedError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar as análises salvas.",
+        ),
+      )
       .finally(() => setSavedLoading(false));
   }, []);
 
@@ -128,7 +169,11 @@ export function AiAnalysisPage() {
           pollTimer.current = setTimeout(() => pollRun(runId), POLL_INTERVAL_MS);
         }
       })
-      .catch((err) => setRunError(err instanceof ApiError ? err.message : "Não foi possível acompanhar a análise."));
+      .catch((err) =>
+        setRunError(
+          err instanceof ApiError ? err.message : "Não foi possível acompanhar a análise.",
+        ),
+      );
   }
 
   async function handleSubmit() {
@@ -195,7 +240,10 @@ export function AiAnalysisPage() {
     <div className="flex flex-col gap-4 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Inteligência — Análise de IA</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">Peça uma análise em linguagem natural — a IA consulta o dado real da organização e monta os gráficos/tabelas que a resposta exigir.</p>
+        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          Peça uma análise em linguagem natural — a IA consulta o dado real da organização e monta
+          os gráficos/tabelas que a resposta exigir.
+        </p>
       </div>
 
       <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
@@ -210,21 +258,43 @@ export function AiAnalysisPage() {
         </Field>
         {runError ? <p className="font-sans text-[12px] text-danger">{runError}</p> : null}
         <div>
-          <Button type="button" onClick={() => void handleSubmit()} disabled={submitting || runIsBusy}>
+          <Button
+            type="button"
+            onClick={() => void handleSubmit()}
+            disabled={submitting || runIsBusy}
+          >
             {submitting || runIsBusy ? "Analisando…" : "Analisar"}
           </Button>
         </div>
 
         {runIsBusy ? <SkeletonStack widths={["100%", "80%"]} /> : null}
-        {runFailed ? <p className="font-sans text-[12px] text-danger">{run.errorMessage ?? `análise não concluída (status: ${run.status})`}</p> : null}
+        {runFailed ? (
+          <p className="font-sans text-[12px] text-danger">
+            {run.errorMessage ?? `análise não concluída (status: ${run.status})`}
+          </p>
+        ) : null}
         {run?.status === "concluido" && run.output ? (
           <div className="flex flex-col gap-3">
-            <ResultView title={run.output.title} summary={run.output.summary} blocks={run.output.blocks} />
+            <ResultView
+              title={run.output.title}
+              summary={run.output.summary}
+              blocks={run.output.blocks}
+            />
             <div className="flex items-end gap-2">
               <Field label="Nome para salvar" htmlFor="ai-analysis-save-name" className="flex-1">
-                <Input id="ai-analysis-save-name" value={saveName} onChange={(e) => setSaveName(e.target.value)} placeholder="Ex.: Win rate comparativo 2026x2025" />
+                <Input
+                  id="ai-analysis-save-name"
+                  value={saveName}
+                  onChange={(e) => setSaveName(e.target.value)}
+                  placeholder="Ex.: Win rate comparativo 2026x2025"
+                />
               </Field>
-              <Button type="button" variant="secondary" onClick={() => void handleSave()} disabled={saving}>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void handleSave()}
+                disabled={saving}
+              >
                 {saving ? "Salvando…" : "Salvar análise"}
               </Button>
             </div>
@@ -240,28 +310,45 @@ export function AiAnalysisPage() {
         ) : savedError ? (
           <p className="font-sans text-xs text-danger">{savedError}</p>
         ) : saved.length === 0 ? (
-          <EmptyState title="Nenhuma análise salva ainda" description="Faça um pedido acima e clique em “Salvar análise” para reabri-la aqui depois." />
+          <EmptyState
+            title="Nenhuma análise salva ainda"
+            description="Faça um pedido acima e clique em “Salvar análise” para reabri-la aqui depois."
+          />
         ) : (
           <ul className="flex flex-col gap-2">
             {saved.map((item) => (
-              <li key={item.id} className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+              <li
+                key={item.id}
+                className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-sans text-[13px] font-medium text-text">{item.name}</p>
                     <p className="font-sans text-[11px] text-text-muted">
-                      “{item.prompt}”{item.createdByName ? ` · criado por ${item.createdByName}` : ""}
+                      “{item.prompt}”
+                      {item.createdByName ? ` · criado por ${item.createdByName}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <Button type="button" variant="secondary" onClick={() => void handleOpenSaved(item.id)}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void handleOpenSaved(item.id)}
+                    >
                       Abrir
                     </Button>
-                    <Button type="button" variant="secondary" onClick={() => void handleDeleteSaved(item.id)}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => void handleDeleteSaved(item.id)}
+                    >
                       Remover
                     </Button>
                   </div>
                 </div>
-                {openedSaved?.id === item.id ? <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} /> : null}
+                {openedSaved?.id === item.id ? (
+                  <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
+                ) : null}
               </li>
             ))}
           </ul>

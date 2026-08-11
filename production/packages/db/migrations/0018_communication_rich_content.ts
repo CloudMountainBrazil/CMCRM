@@ -25,8 +25,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("communication_message_attachments")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("communication_message_id", "uuid", (c) => c.notNull().references("communication_messages.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("communication_message_id", "uuid", (c) =>
+      c.notNull().references("communication_messages.id").onDelete("cascade"),
+    )
     .addColumn("file_name", "text", (c) => c.notNull())
     .addColumn("content_type", "text", (c) => c.notNull())
     .addColumn("size_bytes", "bigint", (c) => c.notNull())
@@ -47,15 +51,23 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table communication_message_attachments enable row level security`.execute(db);
   await sql`alter table communication_message_attachments force row level security`.execute(db);
-  await sql`create policy communication_message_attachments_select on communication_message_attachments for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communication_message_attachments_insert on communication_message_attachments for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy communication_message_attachments_select on communication_message_attachments for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communication_message_attachments_insert on communication_message_attachments for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`
     create policy communication_message_attachments_update on communication_message_attachments for update
     using (organization_id = current_org_id())
     with check (organization_id = current_org_id())
   `.execute(db);
-  await sql`create policy communication_message_attachments_delete on communication_message_attachments for delete using (organization_id = current_org_id())`.execute(db);
-  await sql`grant select, insert, update, delete on communication_message_attachments to cmcrm_app`.execute(db);
+  await sql`create policy communication_message_attachments_delete on communication_message_attachments for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`grant select, insert, update, delete on communication_message_attachments to cmcrm_app`.execute(
+    db,
+  );
 
   // Worker de polling (imap-sync.ts) precisa gravar o anexo e atualizar o status de scan
   // dentro do mesmo ciclo de `withTenant()` por organização já usado para a mensagem — sem

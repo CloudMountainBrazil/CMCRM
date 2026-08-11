@@ -67,12 +67,18 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("created_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await sql`create index audit_log_org_created_idx on audit_log (organization_id, created_at desc)`.execute(db);
+  await sql`create index audit_log_org_created_idx on audit_log (organization_id, created_at desc)`.execute(
+    db,
+  );
 
   await sql`alter table audit_log enable row level security`.execute(db);
   await sql`alter table audit_log force row level security`.execute(db);
-  await sql`create policy audit_log_select on audit_log for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy audit_log_insert on audit_log for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy audit_log_select on audit_log for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy audit_log_insert on audit_log for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   // Sem policy de update/delete — nega por omissão (RLS forçado já impede toda escrita não
   // coberta por uma policy permissiva). Combinado ao GRANT abaixo (nunca update/delete), é a
   // garantia real de imutabilidade do ledger.

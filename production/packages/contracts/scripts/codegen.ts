@@ -10,5 +10,7 @@ mkdirSync("src/generated", { recursive: true });
 
 const apiUrl = process.env.CMCRM_API_URL ?? "http://localhost:3000/api/docs-json";
 console.log(`[codegen] ${apiUrl} -> src/generated/api.ts`);
-execFileSync("npx", ["openapi-typescript", apiUrl, "-o", "src/generated/api.ts"], { stdio: "inherit" });
+execFileSync("npx", ["openapi-typescript", apiUrl, "-o", "src/generated/api.ts"], {
+  stdio: "inherit",
+});
 console.log("[codegen] done");

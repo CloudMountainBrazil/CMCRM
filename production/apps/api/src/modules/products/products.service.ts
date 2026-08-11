@@ -45,7 +45,9 @@ export class ProductsService {
   }
 
   async findById(tenantContext: TenantContext, id: string) {
-    const product = await withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, id).executeTakeFirst());
+    const product = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectDetail(trx, id).executeTakeFirst(),
+    );
     if (!product) throw new NotFoundException("produto não encontrado");
     return product;
   }
@@ -79,7 +81,9 @@ export class ProductsService {
       });
     } catch (error) {
       if (this.isUniqueCodeViolation(error)) {
-        throw new BadRequestException(`já existe um produto com o código "${dto.code}" nesta organização`);
+        throw new BadRequestException(
+          `já existe um produto com o código "${dto.code}" nesta organização`,
+        );
       }
       throw error;
     }
@@ -88,7 +92,11 @@ export class ProductsService {
   async update(tenantContext: TenantContext, id: string, dto: UpdateProductDto) {
     try {
       return await withTenant(this.db, tenantContext, async (trx) => {
-        const existing = await trx.selectFrom("products").select(["id"]).where("id", "=", id).executeTakeFirst();
+        const existing = await trx
+          .selectFrom("products")
+          .select(["id"])
+          .where("id", "=", id)
+          .executeTakeFirst();
         if (!existing) throw new NotFoundException("produto não encontrado");
 
         await trx
@@ -111,7 +119,9 @@ export class ProductsService {
       });
     } catch (error) {
       if (this.isUniqueCodeViolation(error)) {
-        throw new BadRequestException(`já existe um produto com o código "${dto.code}" nesta organização`);
+        throw new BadRequestException(
+          `já existe um produto com o código "${dto.code}" nesta organização`,
+        );
       }
       throw error;
     }
@@ -124,7 +134,11 @@ export class ProductsService {
    */
   async remove(tenantContext: TenantContext, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("products").select(["id"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("products")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("produto não encontrado");
       await trx.deleteFrom("products").where("id", "=", id).execute();
       return { id };
@@ -132,6 +146,11 @@ export class ProductsService {
   }
 
   private isUniqueCodeViolation(error: unknown): boolean {
-    return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "23505";
+    return (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "23505"
+    );
   }
 }

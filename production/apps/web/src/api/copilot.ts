@@ -48,7 +48,9 @@ export function listCopilotConversations(): Promise<CopilotConversationSummary[]
   return apiGet("/copilot/conversations");
 }
 
-export function createCopilotConversation(title?: string): Promise<CreateCopilotConversationResult> {
+export function createCopilotConversation(
+  title?: string,
+): Promise<CreateCopilotConversationResult> {
   return apiPost("/copilot/conversations", title ? { title } : {});
 }
 
@@ -56,7 +58,10 @@ export function getCopilotConversation(id: string): Promise<CopilotConversationD
   return apiGet(`/copilot/conversations/${id}`);
 }
 
-export function sendCopilotMessage(conversationId: string, content: string): Promise<SendCopilotMessageResult> {
+export function sendCopilotMessage(
+  conversationId: string,
+  content: string,
+): Promise<SendCopilotMessageResult> {
   return apiPost(`/copilot/conversations/${conversationId}/messages`, { content });
 }
 

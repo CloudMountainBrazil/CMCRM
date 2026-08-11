@@ -1,4 +1,11 @@
-import { CanActivate, ExecutionContext, Inject, Injectable, Logger, UnauthorizedException } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -22,7 +29,9 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
       .switchToHttp()
-      .getRequest<FastifyRequest & { tenantContext?: TenantContext; authClaims?: CmcrmTokenClaims }>();
+      .getRequest<
+        FastifyRequest & { tenantContext?: TenantContext; authClaims?: CmcrmTokenClaims }
+      >();
     const header = request.headers.authorization;
     if (!header?.startsWith("Bearer ")) {
       throw new UnauthorizedException("Authorization: Bearer <token> ausente");
@@ -38,7 +47,9 @@ export class JwtAuthGuard implements CanActivate {
       // Log real do motivo (nunca o token em si) — sem isso, todo 401 é indistinguível na
       // borda (expirado? assinatura inválida? issuer errado? sem org_id?), o que dificulta
       // diagnosticar problemas de configuração Keycloak↔API em produção.
-      this.logger.warn(`token rejeitado: ${error instanceof Error ? error.message : String(error)}`);
+      this.logger.warn(
+        `token rejeitado: ${error instanceof Error ? error.message : String(error)}`,
+      );
       throw new UnauthorizedException(error instanceof Error ? error.message : "token inválido");
     }
 
@@ -59,7 +70,11 @@ export class JwtAuthGuard implements CanActivate {
     if (email) {
       try {
         actorUserId = await withTenant(this.db, { organizationId }, async (trx) => {
-          const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+          const user = await trx
+            .selectFrom("users")
+            .select(["id"])
+            .where("email", "=", email)
+            .executeTakeFirst();
           return user?.id;
         });
       } catch (error) {

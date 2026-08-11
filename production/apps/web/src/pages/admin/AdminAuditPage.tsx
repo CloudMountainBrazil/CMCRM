@@ -30,7 +30,9 @@ export function AdminAuditPage() {
   useEffect(() => {
     listAiRuns()
       .then(setRuns)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar a auditoria."))
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "Não foi possível carregar a auditoria."),
+      )
       .finally(() => setLoading(false));
   }, []);
 
@@ -43,10 +45,17 @@ export function AdminAuditPage() {
   }
 
   return (
-    <AdminLayout active="auditoria" title="Auditoria de IA" description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8).">
+    <AdminLayout
+      active="auditoria"
+      title="Auditoria de IA"
+      description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8)."
+    >
       {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
       {runs.length === 0 ? (
-        <EmptyState title="Nenhuma execução registrada ainda" description="A trilha de auditoria aparece aqui conforme agentes reais rodam." />
+        <EmptyState
+          title="Nenhuma execução registrada ainda"
+          description="A trilha de auditoria aparece aqui conforme agentes reais rodam."
+        />
       ) : (
         <div className="overflow-x-auto rounded-ds border border-border bg-surface">
           <table className="w-full font-sans text-xs">
@@ -64,16 +73,29 @@ export function AdminAuditPage() {
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id} className="border-b border-border last:border-0">
-                  <td className="px-3 py-2 text-text-muted">{new Date(run.createdAt).toLocaleString("pt-BR")}</td>
+                  <td className="px-3 py-2 text-text-muted">
+                    {new Date(run.createdAt).toLocaleString("pt-BR")}
+                  </td>
                   <td className="px-3 py-2 text-text">{run.agentKey}</td>
-                  <td className="px-3 py-2 text-text-soft">{run.targetType ? `${run.targetType}:${run.targetId?.slice(0, 8)}` : "—"}</td>
-                  <td className="max-w-xs truncate px-3 py-2 text-text-soft" title={run.evidence ?? ""}>
+                  <td className="px-3 py-2 text-text-soft">
+                    {run.targetType ? `${run.targetType}:${run.targetId?.slice(0, 8)}` : "—"}
+                  </td>
+                  <td
+                    className="max-w-xs truncate px-3 py-2 text-text-soft"
+                    title={run.evidence ?? ""}
+                  >
                     {run.evidence ?? "—"}
                   </td>
-                  <td className="px-3 py-2 text-text-soft">{run.confidence ? `${(Number(run.confidence) * 100).toFixed(0)}%` : "—"}</td>
-                  <td className="px-3 py-2 text-text-soft">US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}</td>
+                  <td className="px-3 py-2 text-text-soft">
+                    {run.confidence ? `${(Number(run.confidence) * 100).toFixed(0)}%` : "—"}
+                  </td>
+                  <td className="px-3 py-2 text-text-soft">
+                    US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}
+                  </td>
                   <td className="px-3 py-2">
-                    <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>{STATUS_BADGE[run.status]?.label ?? run.status}</Badge>
+                    <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>
+                      {STATUS_BADGE[run.status]?.label ?? run.status}
+                    </Badge>
                   </td>
                 </tr>
               ))}

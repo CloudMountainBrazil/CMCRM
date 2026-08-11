@@ -1,9 +1,23 @@
 import { apiDelete, apiGet, apiPost } from "./client.js";
 
-export const REPORT_METRICS = ["pipeline_value", "win_rate", "sales_cycle_days", "seller_activity", "lead_origin_performance", "win_rate_trend"] as const;
+export const REPORT_METRICS = [
+  "pipeline_value",
+  "win_rate",
+  "sales_cycle_days",
+  "seller_activity",
+  "lead_origin_performance",
+  "win_rate_trend",
+] as const;
 export type ReportMetric = (typeof REPORT_METRICS)[number];
 
-export const REPORT_DIMENSIONS = ["estagio", "origem", "equipe", "vendedor", "geral", "mensal"] as const;
+export const REPORT_DIMENSIONS = [
+  "estagio",
+  "origem",
+  "equipe",
+  "vendedor",
+  "geral",
+  "mensal",
+] as const;
 export type ReportDimension = (typeof REPORT_DIMENSIONS)[number];
 
 export const REPORT_CHART_TYPES = ["funil", "pizza", "barra", "linha", "tabela"] as const;
@@ -18,12 +32,42 @@ interface MetricCompat {
 
 /** Espelha `report-metrics.ts` (backend) — mesma disciplina de duplicação já usada por `agent-catalog.ts`/`activities.ts` entre processos, aqui entre frontend/backend (sem pacote de tipos compartilhado). */
 export const REPORT_METRIC_COMPAT: Record<ReportMetric, MetricCompat> = {
-  pipeline_value: { dimensions: ["estagio", "origem", "equipe", "vendedor"], defaultDimension: "estagio", chartTypes: ["funil", "pizza", "barra", "tabela"], requiresPeriod: false },
-  win_rate: { dimensions: ["vendedor", "origem", "geral"], defaultDimension: "geral", chartTypes: ["pizza", "barra", "tabela"], requiresPeriod: false },
-  sales_cycle_days: { dimensions: ["geral"], defaultDimension: "geral", chartTypes: ["barra", "tabela"], requiresPeriod: false },
-  seller_activity: { dimensions: ["vendedor"], defaultDimension: "vendedor", chartTypes: ["barra", "tabela"], requiresPeriod: false },
-  lead_origin_performance: { dimensions: ["origem"], defaultDimension: "origem", chartTypes: ["pizza", "barra", "tabela"], requiresPeriod: false },
-  win_rate_trend: { dimensions: ["mensal"], defaultDimension: "mensal", chartTypes: ["linha", "barra", "tabela"], requiresPeriod: true },
+  pipeline_value: {
+    dimensions: ["estagio", "origem", "equipe", "vendedor"],
+    defaultDimension: "estagio",
+    chartTypes: ["funil", "pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  win_rate: {
+    dimensions: ["vendedor", "origem", "geral"],
+    defaultDimension: "geral",
+    chartTypes: ["pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  sales_cycle_days: {
+    dimensions: ["geral"],
+    defaultDimension: "geral",
+    chartTypes: ["barra", "tabela"],
+    requiresPeriod: false,
+  },
+  seller_activity: {
+    dimensions: ["vendedor"],
+    defaultDimension: "vendedor",
+    chartTypes: ["barra", "tabela"],
+    requiresPeriod: false,
+  },
+  lead_origin_performance: {
+    dimensions: ["origem"],
+    defaultDimension: "origem",
+    chartTypes: ["pizza", "barra", "tabela"],
+    requiresPeriod: false,
+  },
+  win_rate_trend: {
+    dimensions: ["mensal"],
+    defaultDimension: "mensal",
+    chartTypes: ["linha", "barra", "tabela"],
+    requiresPeriod: true,
+  },
 };
 
 export const REPORT_METRIC_LABELS: Record<ReportMetric, string> = {
@@ -103,11 +147,15 @@ export function listReportDefinitions(): Promise<ReportDefinitionDto[]> {
   return apiGet("/report-definitions");
 }
 
-export function createReportDefinition(input: CreateReportDefinitionInput): Promise<ReportDefinitionDto> {
+export function createReportDefinition(
+  input: CreateReportDefinitionInput,
+): Promise<ReportDefinitionDto> {
   return apiPost("/report-definitions", input);
 }
 
-export function previewReportDefinition(input: CreateReportDefinitionInput): Promise<ReportDataDto> {
+export function previewReportDefinition(
+  input: CreateReportDefinitionInput,
+): Promise<ReportDataDto> {
   return apiPost("/report-definitions/preview", input);
 }
 

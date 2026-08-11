@@ -21,7 +21,9 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
         <span className="font-sans text-xs font-semibold text-text">{opportunity.name}</span>
       </div>
       <span className="font-sans text-[11px] text-text-muted">{opportunity.companyName}</span>
-      <span className="font-sans text-xs font-semibold text-text">{formatCurrencyBRL(opportunityValueNumber(opportunity))}</span>
+      <span className="font-sans text-xs font-semibold text-text">
+        {formatCurrencyBRL(opportunityValueNumber(opportunity))}
+      </span>
       <StatusLine opportunity={opportunity} riskLevel={riskLevel} />
       <div className="mt-1 flex items-center gap-1.5 border-t border-border pt-1.5">
         <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">
@@ -34,25 +36,47 @@ export function OpportunityCardContent({ opportunity, riskLevel }: OpportunityCa
                 .toUpperCase()
             : "—"}
         </span>
-        <span className="font-sans text-[10.5px] text-text-muted">{opportunity.presalesUserName ?? opportunity.ownerName ?? "—"}</span>
+        <span className="font-sans text-[10.5px] text-text-muted">
+          {opportunity.presalesUserName ?? opportunity.ownerName ?? "—"}
+        </span>
       </div>
     </div>
   );
 }
 
-function StatusLine({ opportunity, riskLevel }: { opportunity: OpportunityListItemDto; riskLevel: OpportunityRiskLevel }) {
+function StatusLine({
+  opportunity,
+  riskLevel,
+}: {
+  opportunity: OpportunityListItemDto;
+  riskLevel: OpportunityRiskLevel;
+}) {
   if (opportunity.status === "ganha") {
-    return <span className="font-sans text-[11px] font-medium text-success">✓ {opportunity.outcomeReason ?? "Fechada"}</span>;
+    return (
+      <span className="font-sans text-[11px] font-medium text-success">
+        ✓ {opportunity.outcomeReason ?? "Fechada"}
+      </span>
+    );
   }
   if (opportunity.status === "perdida") {
-    return <span className="font-sans text-[11px] font-medium text-danger">✕ {opportunity.outcomeReason ?? "Perdida"}</span>;
+    return (
+      <span className="font-sans text-[11px] font-medium text-danger">
+        ✕ {opportunity.outcomeReason ?? "Perdida"}
+      </span>
+    );
   }
   if (riskLevel === "alto" || riskLevel === "atencao") {
     return (
-      <span className={`font-sans text-[11px] font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}>
+      <span
+        className={`font-sans text-[11px] font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}
+      >
         ⚠ {opportunity.risks?.join(" · ") ?? "Risco identificado"}
       </span>
     );
   }
-  return <span className="font-sans text-[11px] text-text-muted">{opportunity.nextAction ?? "Sem próxima ação registrada"}</span>;
+  return (
+    <span className="font-sans text-[11px] text-text-muted">
+      {opportunity.nextAction ?? "Sem próxima ação registrada"}
+    </span>
+  );
 }

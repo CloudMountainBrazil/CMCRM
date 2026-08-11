@@ -98,10 +98,16 @@ export function claimCommunication(id: string): Promise<CommunicationDto> {
   return apiPatch(`/communications/${id}/claim`);
 }
 
-export function sendCommunicationMessage(id: string, payload: SendMessagePayload): Promise<CommunicationDto> {
+export function sendCommunicationMessage(
+  id: string,
+  payload: SendMessagePayload,
+): Promise<CommunicationDto> {
   return apiPost(`/communications/${id}/messages`, payload);
 }
 
-export function downloadCommunicationAttachment(messageId: string, attachmentId: string): Promise<{ blob: Blob; fileName: string }> {
+export function downloadCommunicationAttachment(
+  messageId: string,
+  attachmentId: string,
+): Promise<{ blob: Blob; fileName: string }> {
   return apiDownload(`/communications/messages/${messageId}/attachments/${attachmentId}`);
 }

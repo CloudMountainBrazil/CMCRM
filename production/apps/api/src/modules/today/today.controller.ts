@@ -30,7 +30,10 @@ export class TodayController {
     summary:
       "Fila real de recomendações de IA pendentes (doc 12 §3 Fase 2) — religa `approvals` categoria 'ia' (Fase 10 do Gate F) + `ai_runs` para a confiança, nenhum agente novo criado aqui.",
   })
-  getRecommendations(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  getRecommendations(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.today.getRecommendations(tenantContext, viewerEmail);
   }
 }

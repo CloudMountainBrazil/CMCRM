@@ -8,7 +8,13 @@ import {
   type CommunicationMessageDto,
 } from "../../api/communications.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
-import { EmailBodyHtml, MessageAttachments, STATUS_LABEL, STATUS_VARIANT, formatTimestamp } from "./communications-shared.js";
+import {
+  EmailBodyHtml,
+  MessageAttachments,
+  STATUS_LABEL,
+  STATUS_VARIANT,
+  formatTimestamp,
+} from "./communications-shared.js";
 
 /**
  * Fase 5 (doc 10 §3): fila real de Comunicações — evolução do `CommunicationsPage.tsx` do
@@ -47,12 +53,19 @@ export interface CommunicationsQueueViewProps {
   channelFilter?: string;
 }
 
-export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescription, channelFilter }: CommunicationsQueueViewProps) {
+export function CommunicationsQueueView({
+  pageTitle,
+  emptyTitle,
+  emptyDescription,
+  channelFilter,
+}: CommunicationsQueueViewProps) {
   const queue = useCommunicationsQueue();
   // Fase 21 (doc 12 §3, Tema 8 Parte B) — deep link real do sino de notificações
   // ("comunicação inbound nova"): `?communicationId=` abre a thread certa direto, sem
   // depender do comportamento padrão de selecionar a 1ª da fila.
-  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("communicationId"));
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("communicationId"),
+  );
   const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [draft, setDraft] = useState("");
@@ -61,7 +74,9 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
   const [sending, setSending] = useState(false);
 
   const allCommunications = queue.data ?? [];
-  const communications = channelFilter ? allCommunications.filter((c) => c.channel === channelFilter) : allCommunications;
+  const communications = channelFilter
+    ? allCommunications.filter((c) => c.channel === channelFilter)
+    : allCommunications;
   const selected = communications.find((c) => c.id === selectedId) ?? null;
 
   useEffect(() => {
@@ -105,7 +120,10 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
     if (!selected || !draft.trim()) return;
     setSending(true);
     try {
-      await sendCommunicationMessage(selected.id, { body: draft.trim(), kind: composerMode === "note" ? "note" : "text" });
+      await sendCommunicationMessage(selected.id, {
+        body: draft.trim(),
+        kind: composerMode === "note" ? "note" : "text",
+      });
       setDraft("");
       const refreshed = await listCommunicationMessages(selected.id);
       setMessages(refreshed);
@@ -147,11 +165,19 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-sans text-[13px] font-semibold text-text">{communication.contactName ?? communication.contactPhone}</span>
-                  <Badge variant={STATUS_VARIANT[communication.status]}>{STATUS_LABEL[communication.status]}</Badge>
+                  <span className="font-sans text-[13px] font-semibold text-text">
+                    {communication.contactName ?? communication.contactPhone}
+                  </span>
+                  <Badge variant={STATUS_VARIANT[communication.status]}>
+                    {STATUS_LABEL[communication.status]}
+                  </Badge>
                 </div>
-                <span className="truncate font-sans text-[12px] text-text-muted">{communication.lastMessagePreview ?? "—"}</span>
-                <span className="font-sans text-[11px] text-text-muted">{formatTimestamp(communication.lastMessageAt)}</span>
+                <span className="truncate font-sans text-[12px] text-text-muted">
+                  {communication.lastMessagePreview ?? "—"}
+                </span>
+                <span className="font-sans text-[11px] text-text-muted">
+                  {formatTimestamp(communication.lastMessageAt)}
+                </span>
               </button>
             ))}
           </div>
@@ -161,13 +187,23 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
               <>
                 <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
                   <div className="flex flex-col">
-                    <span className="font-sans text-[13px] font-semibold text-text">{selected.contactName ?? selected.contactPhone}</span>
-                    <span className="font-sans text-[11px] text-text-muted">{selected.contactPhone}</span>
+                    <span className="font-sans text-[13px] font-semibold text-text">
+                      {selected.contactName ?? selected.contactPhone}
+                    </span>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      {selected.contactPhone}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+                    <Badge variant={STATUS_VARIANT[selected.status]}>
+                      {STATUS_LABEL[selected.status]}
+                    </Badge>
                     {!selected.assigneeUserId ? (
-                      <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={handleClaim}>
+                      <Button
+                        variant="secondary"
+                        className="h-7 px-2.5 text-xs"
+                        onClick={handleClaim}
+                      >
                         Assumir
                       </Button>
                     ) : null}
@@ -178,7 +214,9 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
                   {messagesLoading ? (
                     <SkeletonStack widths={["40%", "60%", "30%"]} />
                   ) : messages.length === 0 ? (
-                    <span className="font-sans text-[12px] text-text-muted">Nenhuma mensagem nesta conversa ainda.</span>
+                    <span className="font-sans text-[12px] text-text-muted">
+                      Nenhuma mensagem nesta conversa ainda.
+                    </span>
                   ) : (
                     messages.map((message) => (
                       <div
@@ -193,11 +231,18 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
                         }`}
                       >
                         {message.bodyHtml ? (
-                          <EmailBodyHtml messageId={message.id} html={message.bodyHtml} attachments={message.attachments} />
+                          <EmailBodyHtml
+                            messageId={message.id}
+                            html={message.bodyHtml}
+                            attachments={message.attachments}
+                          />
                         ) : (
                           <p className="whitespace-pre-wrap break-words">{message.body}</p>
                         )}
-                        <MessageAttachments messageId={message.id} attachments={message.attachments} />
+                        <MessageAttachments
+                          messageId={message.id}
+                          attachments={message.attachments}
+                        />
                         <span className="mt-1 block font-sans text-[10.5px] opacity-70">
                           {formatTimestamp(message.sentAt)}
                           {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
@@ -207,7 +252,9 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
                   )}
                 </div>
 
-                {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+                {feedback ? (
+                  <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p>
+                ) : null}
 
                 {/*
                  * Achado real de validação e2e (Fase 20, doc 12): este painel preenche a
@@ -240,18 +287,32 @@ export function CommunicationsQueueView({ pageTitle, emptyTitle, emptyDescriptio
                   <textarea
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
-                    placeholder={composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"}
+                    placeholder={
+                      composerMode === "note"
+                        ? "Escreva uma nota interna…"
+                        : "Escreva uma resposta…"
+                    }
                     className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
                   />
                   <div className="flex justify-end">
-                    <Button variant="primary" disabled={sending || !draft.trim()} onClick={handleSend}>
-                      {sending ? "Enviando…" : composerMode === "note" ? "Adicionar nota" : "Enviar"}
+                    <Button
+                      variant="primary"
+                      disabled={sending || !draft.trim()}
+                      onClick={handleSend}
+                    >
+                      {sending
+                        ? "Enviando…"
+                        : composerMode === "note"
+                          ? "Adicionar nota"
+                          : "Enviar"}
                     </Button>
                   </div>
                 </div>
               </>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">Selecione uma conversa.</div>
+              <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+                Selecione uma conversa.
+              </div>
             )}
           </div>
         </div>

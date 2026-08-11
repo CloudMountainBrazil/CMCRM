@@ -57,7 +57,11 @@ export class EconomicGroupsService {
   private selectDetail(trx: Transaction<Database>, id?: string) {
     let builder = trx
       .selectFrom("economic_groups")
-      .leftJoin("companies as controlling", "controlling.id", "economic_groups.controlling_company_id")
+      .leftJoin(
+        "companies as controlling",
+        "controlling.id",
+        "economic_groups.controlling_company_id",
+      )
       .select(DETAIL_COLUMNS);
     if (id) builder = builder.where("economic_groups.id", "=", id);
     return builder;
@@ -66,7 +70,14 @@ export class EconomicGroupsService {
   async list(tenantContext: TenantContext, viewerEmail: string, query?: string) {
     const [groups, allCompanies, allOpportunities, users] = await Promise.all([
       withTenant(this.db, tenantContext, async (trx) => {
-        let builder = trx.selectFrom("economic_groups").leftJoin("companies as controlling", "controlling.id", "economic_groups.controlling_company_id").select(DETAIL_COLUMNS);
+        let builder = trx
+          .selectFrom("economic_groups")
+          .leftJoin(
+            "companies as controlling",
+            "controlling.id",
+            "economic_groups.controlling_company_id",
+          )
+          .select(DETAIL_COLUMNS);
         const trimmed = query?.trim();
         if (trimmed) {
           builder = builder.where(
@@ -83,10 +94,15 @@ export class EconomicGroupsService {
     ]);
 
     return groups.map((group) => {
-      const memberCompanies = allCompanies.filter((company) => company.economicGroupId === group.id);
+      const memberCompanies = allCompanies.filter(
+        (company) => company.economicGroupId === group.id,
+      );
       const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
       const openPipelineValue = allOpportunities
-        .filter((opportunity) => opportunity.status === "aberta" && memberCompanyIds.has(opportunity.companyId))
+        .filter(
+          (opportunity) =>
+            opportunity.status === "aberta" && memberCompanyIds.has(opportunity.companyId),
+        )
         .reduce((total, opportunity) => total + Number(opportunity.value), 0);
       return {
         ...group,
@@ -98,39 +114,44 @@ export class EconomicGroupsService {
   }
 
   async findById(tenantContext: TenantContext, viewerEmail: string, id: string) {
-    const group = await withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, id).executeTakeFirst());
+    const group = await withTenant(this.db, tenantContext, (trx) =>
+      this.selectDetail(trx, id).executeTakeFirst(),
+    );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
 
-    const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] = await Promise.all([
-      this.companies.list(tenantContext),
-      withTenant(this.db, tenantContext, (trx) =>
-        trx
-          .selectFrom("economic_group_key_people")
-          .innerJoin("people", "people.id", "economic_group_key_people.person_id")
-          .select([
-            "economic_group_key_people.id",
-            "economic_group_key_people.person_id as personId",
-            "people.name as personName",
-            "people.title as personTitle",
-            "economic_group_key_people.note",
-            "economic_group_key_people.created_at as createdAt",
-          ])
-          .where("economic_group_key_people.economic_group_id", "=", id)
-          .orderBy("economic_group_key_people.created_at", "asc")
-          .execute(),
-      ),
-      this.opportunities.list(tenantContext, viewerEmail),
-      this.activities.list(tenantContext, viewerEmail, {}),
-      this.documents.list(tenantContext, viewerEmail, {}),
-      this.usersTeams.listUsers(tenantContext),
-    ]);
+    const [allCompanies, keyPeopleLinks, allOpportunities, allActivities, allDocuments, users] =
+      await Promise.all([
+        this.companies.list(tenantContext),
+        withTenant(this.db, tenantContext, (trx) =>
+          trx
+            .selectFrom("economic_group_key_people")
+            .innerJoin("people", "people.id", "economic_group_key_people.person_id")
+            .select([
+              "economic_group_key_people.id",
+              "economic_group_key_people.person_id as personId",
+              "people.name as personName",
+              "people.title as personTitle",
+              "economic_group_key_people.note",
+              "economic_group_key_people.created_at as createdAt",
+            ])
+            .where("economic_group_key_people.economic_group_id", "=", id)
+            .orderBy("economic_group_key_people.created_at", "asc")
+            .execute(),
+        ),
+        this.opportunities.list(tenantContext, viewerEmail),
+        this.activities.list(tenantContext, viewerEmail, {}),
+        this.documents.list(tenantContext, viewerEmail, {}),
+        this.usersTeams.listUsers(tenantContext),
+      ]);
 
     const memberCompanies = allCompanies.filter((company) => company.economicGroupId === id);
     const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
 
     const groupOpportunities = allOpportunities
       .filter((opportunity) => memberCompanyIds.has(opportunity.companyId))
-      .sort((a, b) => (a.status === b.status ? Number(b.value) - Number(a.value) : a.status === "aberta" ? -1 : 1))
+      .sort((a, b) =>
+        a.status === b.status ? Number(b.value) - Number(a.value) : a.status === "aberta" ? -1 : 1,
+      )
       .slice(0, 50);
     const groupActivities = allActivities
       .filter((activity) => activity.companyId && memberCompanyIds.has(activity.companyId))
@@ -139,12 +160,19 @@ export class EconomicGroupsService {
       .filter((document) => document.companyId && memberCompanyIds.has(document.companyId))
       .slice(0, 30);
 
-    const openOpportunities = groupOpportunities.filter((opportunity) => opportunity.status === "aberta");
-    const openPipelineValue = openOpportunities.reduce((total, opportunity) => total + Number(opportunity.value), 0);
+    const openOpportunities = groupOpportunities.filter(
+      (opportunity) => opportunity.status === "aberta",
+    );
+    const openPipelineValue = openOpportunities.reduce(
+      (total, opportunity) => total + Number(opportunity.value),
+      0,
+    );
     const wonPipelineValue = groupOpportunities
       .filter((opportunity) => opportunity.status === "ganha")
       .reduce((total, opportunity) => total + Number(opportunity.value), 0);
-    const riskyOpportunitiesCount = openOpportunities.filter((opportunity) => (opportunity.risks?.length ?? 0) > 0 || !opportunity.nextAction).length;
+    const riskyOpportunitiesCount = openOpportunities.filter(
+      (opportunity) => (opportunity.risks?.length ?? 0) > 0 || !opportunity.nextAction,
+    ).length;
     const lastActivityAt = groupActivities[0]?.occurredAt ?? null;
 
     return {
@@ -157,7 +185,9 @@ export class EconomicGroupsService {
         sector: company.sector,
         type: company.type,
         relationshipStatus: company.relationshipStatus,
-        openPipelineValue: openOpportunities.filter((opportunity) => opportunity.companyId === company.id).reduce((total, opportunity) => total + Number(opportunity.value), 0),
+        openPipelineValue: openOpportunities
+          .filter((opportunity) => opportunity.companyId === company.id)
+          .reduce((total, opportunity) => total + Number(opportunity.value), 0),
       })),
       keyPeople: keyPeopleLinks,
       opportunities: groupOpportunities,
@@ -197,25 +227,37 @@ export class EconomicGroupsService {
         .returning(["id"])
         .executeTakeFirstOrThrow(),
     );
-    return withTenant(this.db, tenantContext, (trx) => this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow());
+    return withTenant(this.db, tenantContext, (trx) =>
+      this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow(),
+    );
   }
 
   async update(tenantContext: TenantContext, id: string, dto: UpdateEconomicGroupDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("economic_groups").select(["id"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("economic_groups")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("grupo econômico não encontrado");
 
       await trx
         .updateTable("economic_groups")
         .set({
           ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.controllingCompanyId !== undefined ? { controlling_company_id: dto.controllingCompanyId } : {}),
+          ...(dto.controllingCompanyId !== undefined
+            ? { controlling_company_id: dto.controllingCompanyId }
+            : {}),
           ...(dto.sector !== undefined ? { sector: dto.sector } : {}),
           ...(dto.regions !== undefined ? { regions: dto.regions } : {}),
-          ...(dto.estimatedRevenue !== undefined ? { estimated_revenue: dto.estimatedRevenue } : {}),
+          ...(dto.estimatedRevenue !== undefined
+            ? { estimated_revenue: dto.estimatedRevenue }
+            : {}),
           ...(dto.potential !== undefined ? { potential: dto.potential } : {}),
           ...(dto.classification !== undefined ? { classification: dto.classification } : {}),
-          ...(dto.responsibleUserId !== undefined ? { responsible_user_id: dto.responsibleUserId } : {}),
+          ...(dto.responsibleUserId !== undefined
+            ? { responsible_user_id: dto.responsibleUserId }
+            : {}),
           ...(dto.summary !== undefined ? { summary: dto.summary } : {}),
           ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
           ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
@@ -231,7 +273,9 @@ export class EconomicGroupsService {
 
   /** Vincula empresa ao grupo — escrita real em `companies` só via `CompaniesService` (dono da tabela). */
   async linkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
-    const group = await withTenant(this.db, tenantContext, (trx) => trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst());
+    const group = await withTenant(this.db, tenantContext, (trx) =>
+      trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
+    );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
     await this.companies.findById(tenantContext, companyId); // 404 real se a empresa não existir/for de outro tenant
     return this.companies.update(tenantContext, companyId, { economicGroupId: groupId });
@@ -240,12 +284,15 @@ export class EconomicGroupsService {
   /** Remove a empresa do grupo (não apaga a empresa) — mesma regra de escrita via `CompaniesService`. */
   async unlinkCompany(tenantContext: TenantContext, groupId: string, companyId: string) {
     const company = await this.companies.findById(tenantContext, companyId);
-    if (company.economicGroupId !== groupId) throw new NotFoundException("empresa não pertence a este grupo econômico");
+    if (company.economicGroupId !== groupId)
+      throw new NotFoundException("empresa não pertence a este grupo econômico");
     return this.companies.update(tenantContext, companyId, { economicGroupId: null });
   }
 
   async addKeyPerson(tenantContext: TenantContext, groupId: string, dto: LinkKeyPersonDto) {
-    const group = await withTenant(this.db, tenantContext, (trx) => trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst());
+    const group = await withTenant(this.db, tenantContext, (trx) =>
+      trx.selectFrom("economic_groups").select(["id"]).where("id", "=", groupId).executeTakeFirst(),
+    );
     if (!group) throw new NotFoundException("grupo econômico não encontrado");
     await this.people.findById(tenantContext, dto.personId); // 404 real se a pessoa não existir/for de outro tenant
 

@@ -29,12 +29,18 @@ export async function withTenant<T>(
   fn: (trx: Transaction<Database>) => Promise<T>,
 ): Promise<T> {
   return db.transaction().execute(async (trx) => {
-    await sql`select set_config('app.current_org_id', ${context.organizationId}, true)`.execute(trx);
-    await sql`select set_config('app.current_user_id', ${context.userId ?? null}, true)`.execute(trx);
+    await sql`select set_config('app.current_org_id', ${context.organizationId}, true)`.execute(
+      trx,
+    );
+    await sql`select set_config('app.current_user_id', ${context.userId ?? null}, true)`.execute(
+      trx,
+    );
     // Fase 11 (doc 10 §3): GUC separada para `audit_log_capture()` (migration 0013) — nunca
     // reaproveitar `app.current_user_id` acima para isso (esse carrega o sub do Keycloak, um
     // espaço de UUID diferente de `users.id`, a FK real de `audit_log.actor_user_id`).
-    await sql`select set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true)`.execute(trx);
+    await sql`select set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true)`.execute(
+      trx,
+    );
     return fn(trx);
   });
 }
@@ -56,7 +62,10 @@ export async function withTenant<T>(
  * partir de `phone_number_id` ANTES de existir sessão/tenant — mesmo select mínimo,
  * sem escrita, sem alargar RLS.
  */
-export async function withScheduler<T>(db: Kysely<Database>, fn: (trx: Transaction<Database>) => Promise<T>): Promise<T> {
+export async function withScheduler<T>(
+  db: Kysely<Database>,
+  fn: (trx: Transaction<Database>) => Promise<T>,
+): Promise<T> {
   return db.transaction().execute(async (trx) => {
     await sql`select set_config('app.is_scheduler', 'true', true)`.execute(trx);
     return fn(trx);

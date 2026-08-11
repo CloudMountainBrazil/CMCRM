@@ -91,7 +91,10 @@ export class PeopleService {
           .where(
             sql<boolean>`(people.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(people.name) % f_unaccent(${trimmed}))`,
           )
-          .orderBy(sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`, "desc");
+          .orderBy(
+            sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${trimmed}))`,
+            "desc",
+          );
       } else {
         builder = builder.orderBy("people.created_at", "desc");
       }
@@ -185,7 +188,11 @@ export class PeopleService {
 
   async update(tenantContext: TenantContext, id: string, dto: UpdatePersonDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("people").select(["id"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("people")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
 
       await trx
@@ -199,7 +206,9 @@ export class PeopleService {
           ...(dto.influence !== undefined ? { influence: dto.influence } : {}),
           ...(dto.decisionRole !== undefined ? { decision_role: dto.decisionRole } : {}),
           ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
-          ...(dto.lastInteractionAt !== undefined ? { last_interaction_at: dto.lastInteractionAt } : {}),
+          ...(dto.lastInteractionAt !== undefined
+            ? { last_interaction_at: dto.lastInteractionAt }
+            : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
         })
         .where("id", "=", id)
@@ -241,7 +250,13 @@ export class PeopleService {
   async upsertEnrichedContact(
     tenantContext: TenantContext,
     companyId: string,
-    contact: { name: string; title: string | null; emails: string[]; phones: string[]; source: string },
+    contact: {
+      name: string;
+      title: string | null;
+      emails: string[];
+      phones: string[];
+      source: string;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const email = contact.emails[0]?.toLowerCase() ?? null;
@@ -253,14 +268,22 @@ export class PeopleService {
           .select(["people.id", "people.emails"])
           .where("company_people.company_id", "=", companyId)
           .execute();
-        matchId = linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email))?.id ?? null;
+        matchId =
+          linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email))
+            ?.id ?? null;
       }
 
       const now = new Date().toISOString();
       if (matchId) {
         await trx
           .updateTable("people")
-          .set({ title: contact.title, emails: contact.emails, phones: contact.phones, enrichment_source: contact.source, enriched_at: now })
+          .set({
+            title: contact.title,
+            emails: contact.emails,
+            phones: contact.phones,
+            enrichment_source: contact.source,
+            enriched_at: now,
+          })
           .where("id", "=", matchId)
           .execute();
         return this.selectListRow(trx, matchId).executeTakeFirstOrThrow();
@@ -283,7 +306,13 @@ export class PeopleService {
 
       await trx
         .insertInto("company_people")
-        .values({ organization_id: tenantContext.organizationId, company_id: companyId, person_id: inserted.id, is_current: true, link_type: "funcionario" })
+        .values({
+          organization_id: tenantContext.organizationId,
+          company_id: companyId,
+          person_id: inserted.id,
+          is_current: true,
+          link_type: "funcionario",
+        })
         .execute();
 
       return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
@@ -312,7 +341,9 @@ export class PeopleService {
         .select(["people.id", "people.emails", "people.phones"])
         .where("company_people.company_id", "=", companyId)
         .execute();
-      const match = linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email));
+      const match = linked.find((row) =>
+        row.emails.some((existing) => existing.toLowerCase() === email),
+      );
 
       if (match) {
         if (contact.field === "phone") {
@@ -320,9 +351,17 @@ export class PeopleService {
           // descartava telefones reais já cadastrados (ex. de outra fonte/enriquecimento
           // anterior) — merge com dedup real, nunca perde dado já existente.
           const mergedPhones = Array.from(new Set([...match.phones, contact.value]));
-          await trx.updateTable("people").set({ phones: mergedPhones }).where("id", "=", match.id).execute();
+          await trx
+            .updateTable("people")
+            .set({ phones: mergedPhones })
+            .where("id", "=", match.id)
+            .execute();
         } else {
-          await trx.updateTable("people").set({ title: contact.value }).where("id", "=", match.id).execute();
+          await trx
+            .updateTable("people")
+            .set({ title: contact.value })
+            .where("id", "=", match.id)
+            .execute();
         }
         return this.selectListRow(trx, match.id).executeTakeFirstOrThrow();
       }
@@ -342,7 +381,13 @@ export class PeopleService {
 
       await trx
         .insertInto("company_people")
-        .values({ organization_id: tenantContext.organizationId, company_id: companyId, person_id: inserted.id, is_current: true, link_type: "funcionario" })
+        .values({
+          organization_id: tenantContext.organizationId,
+          company_id: companyId,
+          person_id: inserted.id,
+          is_current: true,
+          link_type: "funcionario",
+        })
         .execute();
 
       return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
@@ -351,9 +396,17 @@ export class PeopleService {
 
   async linkCompany(tenantContext: TenantContext, personId: string, dto: LinkCompanyDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const person = await trx.selectFrom("people").select(["id"]).where("id", "=", personId).executeTakeFirst();
+      const person = await trx
+        .selectFrom("people")
+        .select(["id"])
+        .where("id", "=", personId)
+        .executeTakeFirst();
       if (!person) throw new NotFoundException("pessoa não encontrada");
-      const company = await trx.selectFrom("companies").select(["id"]).where("id", "=", dto.companyId).executeTakeFirst();
+      const company = await trx
+        .selectFrom("companies")
+        .select(["id"])
+        .where("id", "=", dto.companyId)
+        .executeTakeFirst();
       if (!company) throw new NotFoundException("empresa não encontrada");
 
       await trx

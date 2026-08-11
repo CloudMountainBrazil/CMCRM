@@ -123,11 +123,29 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Código" htmlFor={`product-${product.id}-code`} error={Boolean(errors.code)} help={errors.code?.message}>
-          <Input id={`product-${product.id}-code`} error={Boolean(errors.code)} {...register("code")} />
+        <Field
+          label="Código"
+          htmlFor={`product-${product.id}-code`}
+          error={Boolean(errors.code)}
+          help={errors.code?.message}
+        >
+          <Input
+            id={`product-${product.id}-code`}
+            error={Boolean(errors.code)}
+            {...register("code")}
+          />
         </Field>
-        <Field label="Nome" htmlFor={`product-${product.id}-name`} error={Boolean(errors.name)} help={errors.name?.message}>
-          <Input id={`product-${product.id}-name`} error={Boolean(errors.name)} {...register("name")} />
+        <Field
+          label="Nome"
+          htmlFor={`product-${product.id}-name`}
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
+          <Input
+            id={`product-${product.id}-name`}
+            error={Boolean(errors.name)}
+            {...register("name")}
+          />
         </Field>
         <Field label="Descrição (opcional)" htmlFor={`product-${product.id}-description`}>
           <Input id={`product-${product.id}-description`} {...register("description")} />
@@ -138,15 +156,35 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
         <Field label="Unidade" htmlFor={`product-${product.id}-unit`}>
           <Input id={`product-${product.id}-unit`} {...register("unit")} />
         </Field>
-        <Field label="Preço de referência" htmlFor={`product-${product.id}-price`} error={Boolean(errors.referencePrice)} help={errors.referencePrice?.message}>
-          <Input id={`product-${product.id}-price`} inputMode="decimal" error={Boolean(errors.referencePrice)} {...register("referencePrice")} />
+        <Field
+          label="Preço de referência"
+          htmlFor={`product-${product.id}-price`}
+          error={Boolean(errors.referencePrice)}
+          help={errors.referencePrice?.message}
+        >
+          <Input
+            id={`product-${product.id}-price`}
+            inputMode="decimal"
+            error={Boolean(errors.referencePrice)}
+            {...register("referencePrice")}
+          />
         </Field>
         <Field label="Situação" htmlFor={`product-${product.id}-status`}>
-          <Select id={`product-${product.id}-status`} value={watch("status")} onValueChange={(value) => setValue("status", value)} options={STATUS_OPTIONS} />
+          <Select
+            id={`product-${product.id}-status`}
+            value={watch("status")}
+            onValueChange={(value) => setValue("status", value)}
+            options={STATUS_OPTIONS}
+          />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <div className="flex items-center justify-between gap-2">
-          <Button type="button" variant="secondary" disabled={deleting || submitting} onClick={() => void handleDelete()}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={deleting || submitting}
+            onClick={() => void handleDelete()}
+          >
             {deleting ? "Removendo…" : "Remover"}
           </Button>
           <Button type="submit" disabled={submitting || deleting}>

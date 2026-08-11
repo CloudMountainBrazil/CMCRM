@@ -17,7 +17,10 @@ export class OrganizationsController {
   constructor(@Inject(OrganizationsService) private readonly organizations: OrganizationsService) {}
 
   @Get("bootstrap-status")
-  @ApiOperation({ summary: "Sem guard — usado pelo frontend para decidir entre /setup (instalação nova) e /login (instalação existente)" })
+  @ApiOperation({
+    summary:
+      "Sem guard — usado pelo frontend para decidir entre /setup (instalação nova) e /login (instalação existente)",
+  })
   async bootstrapStatus() {
     return { hasAnyOrganization: await this.organizations.hasAnyOrganization() };
   }
@@ -46,7 +49,10 @@ export class OrganizationsController {
     summary:
       "Fase 5 (doc 10 §3): wiring técnico real BYO do WhatsApp Cloud API (phone_number_id/waba_id) — não persiste credencial (App Secret/Access Token seguem em env global, achado registrado na migration 0007).",
   })
-  updateWhatsappConfig(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateWhatsappConfigDto) {
+  updateWhatsappConfig(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: UpdateWhatsappConfigDto,
+  ) {
     return this.organizations.updateWhatsappConfig(tenantContext, dto);
   }
 
@@ -57,7 +63,10 @@ export class OrganizationsController {
     summary:
       "Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — acima disto, envio de proposta exige aprovação real (módulo approvals). Só o Administrador da Organização edita.",
   })
-  updateApprovalSettings(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateApprovalSettingsDto) {
+  updateApprovalSettings(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: UpdateApprovalSettingsDto,
+  ) {
     return this.organizations.updateApprovalSettings(tenantContext, dto);
   }
 
@@ -68,7 +77,10 @@ export class OrganizationsController {
     summary:
       "Modelo de assinatura de e-mail padrão da organização (placeholders {{nome}}/{{cargo}}/{{telefone}}/{{email}}/{{empresa}}, substituídos no frontend ao montar o compose) — sanitizado no servidor antes de persistir. Só o Administrador da Organização edita.",
   })
-  updateEmailSignatureTemplate(@TenantCtx() tenantContext: TenantContext, @Body() dto: UpdateEmailSignatureTemplateDto) {
+  updateEmailSignatureTemplate(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: UpdateEmailSignatureTemplateDto,
+  ) {
     return this.organizations.updateEmailSignatureTemplate(tenantContext, dto);
   }
 }

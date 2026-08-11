@@ -6,7 +6,11 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export async function extractPdfFullText(data: Buffer): Promise<string> {
-  const loadingTask = getDocument({ data: new Uint8Array(data), useSystemFonts: true, isEvalSupported: false });
+  const loadingTask = getDocument({
+    data: new Uint8Array(data),
+    useSystemFonts: true,
+    isEvalSupported: false,
+  });
   const doc = await loadingTask.promise;
 
   let fullText = "";

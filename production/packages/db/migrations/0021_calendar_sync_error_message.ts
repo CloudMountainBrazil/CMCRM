@@ -10,9 +10,13 @@ import { Kysely, sql } from "kysely";
  * dedicada, mesmo espírito de `calendar_sync_cursor`.
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await sql`alter table integration_connections add column calendar_sync_error_message text`.execute(db);
+  await sql`alter table integration_connections add column calendar_sync_error_message text`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await sql`alter table integration_connections drop column if exists calendar_sync_error_message`.execute(db);
+  await sql`alter table integration_connections drop column if exists calendar_sync_error_message`.execute(
+    db,
+  );
 }

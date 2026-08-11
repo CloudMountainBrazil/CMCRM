@@ -51,7 +51,14 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
     formState: { errors },
   } = useForm<CreateMeetingFormValues>({
     resolver: zodResolver(createMeetingSchema),
-    defaultValues: { title: "", kind: "externa", scheduledAt: "", attendeeNames: "", companyId: NONE, opportunityId: NONE },
+    defaultValues: {
+      title: "",
+      kind: "externa",
+      scheduledAt: "",
+      attendeeNames: "",
+      companyId: NONE,
+      opportunityId: NONE,
+    },
   });
 
   useEffect(() => {
@@ -77,7 +84,10 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
         kind: values.kind as "interna" | "externa",
         scheduledAt: new Date(values.scheduledAt).toISOString(),
         attendeeNames: values.attendeeNames
-          ? values.attendeeNames.split(",").map((name) => name.trim()).filter(Boolean)
+          ? values.attendeeNames
+              .split(",")
+              .map((name) => name.trim())
+              .filter(Boolean)
           : undefined,
         companyId: values.companyId || undefined,
         opportunityId: values.opportunityId || undefined,
@@ -104,14 +114,34 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Título" htmlFor="meeting-title" error={Boolean(errors.title)} help={errors.title?.message}>
+        <Field
+          label="Título"
+          htmlFor="meeting-title"
+          error={Boolean(errors.title)}
+          help={errors.title?.message}
+        >
           <Input id="meeting-title" error={Boolean(errors.title)} {...register("title")} />
         </Field>
         <Field label="Tipo" htmlFor="meeting-kind">
-          <Select id="meeting-kind" value={watch("kind")} onValueChange={(value) => setValue("kind", value)} options={KIND_OPTIONS} />
+          <Select
+            id="meeting-kind"
+            value={watch("kind")}
+            onValueChange={(value) => setValue("kind", value)}
+            options={KIND_OPTIONS}
+          />
         </Field>
-        <Field label="Data e hora" htmlFor="meeting-scheduled-at" error={Boolean(errors.scheduledAt)} help={errors.scheduledAt?.message}>
-          <Input id="meeting-scheduled-at" type="datetime-local" error={Boolean(errors.scheduledAt)} {...register("scheduledAt")} />
+        <Field
+          label="Data e hora"
+          htmlFor="meeting-scheduled-at"
+          error={Boolean(errors.scheduledAt)}
+          help={errors.scheduledAt?.message}
+        >
+          <Input
+            id="meeting-scheduled-at"
+            type="datetime-local"
+            error={Boolean(errors.scheduledAt)}
+            {...register("scheduledAt")}
+          />
         </Field>
         <Field label="Participantes (opcional, separados por vírgula)" htmlFor="meeting-attendees">
           <Input id="meeting-attendees" {...register("attendeeNames")} />
@@ -121,7 +151,10 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
             id="meeting-company"
             value={watch("companyId")}
             onValueChange={(value) => setValue("companyId", value)}
-            options={[{ value: NONE, label: "Nenhuma" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]}
+            options={[
+              { value: NONE, label: "Nenhuma" },
+              ...companies.map((c) => ({ value: c.id, label: c.name })),
+            ]}
           />
         </Field>
         <Field label="Oportunidade (opcional)" htmlFor="meeting-opportunity">
@@ -129,7 +162,10 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
             id="meeting-opportunity"
             value={watch("opportunityId")}
             onValueChange={(value) => setValue("opportunityId", value)}
-            options={[{ value: NONE, label: "Nenhuma" }, ...opportunities.map((o) => ({ value: o.id, label: o.name }))]}
+            options={[
+              { value: NONE, label: "Nenhuma" },
+              ...opportunities.map((o) => ({ value: o.id, label: o.name })),
+            ]}
           />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}

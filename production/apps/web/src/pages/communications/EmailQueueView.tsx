@@ -1,17 +1,33 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { claimCommunication, listCommunicationMessages, sendCommunicationMessage, type CommunicationMessageDto, type CommunicationStatus } from "../../api/communications.js";
+import {
+  claimCommunication,
+  listCommunicationMessages,
+  sendCommunicationMessage,
+  type CommunicationMessageDto,
+  type CommunicationStatus,
+} from "../../api/communications.js";
 import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
-import { EmailBodyHtml, MessageAttachments, STATUS_LABEL, STATUS_VARIANT, formatTimestamp } from "./communications-shared.js";
+import {
+  EmailBodyHtml,
+  MessageAttachments,
+  STATUS_LABEL,
+  STATUS_VARIANT,
+  formatTimestamp,
+} from "./communications-shared.js";
 import { RichTextEditor } from "./RichTextEditor.js";
 
 type Folder = "inbox" | "sent" | "all";
 type ComposerMode = "reply" | "forward" | "note";
 
-const FOLDER_LABEL: Record<Folder, string> = { inbox: "Caixa de entrada", sent: "Enviados", all: "Todos" };
+const FOLDER_LABEL: Record<Folder, string> = {
+  inbox: "Caixa de entrada",
+  sent: "Enviados",
+  all: "Todos",
+};
 
 function parseEmailList(raw: string): string[] {
   return raw
@@ -28,13 +44,31 @@ function htmlToPlainTextFallback(html: string): string {
     .trim();
 }
 
-function threadDisplaySubject(subject: string | null, contactName: string | null, contactEmail: string | null): string {
+function threadDisplaySubject(
+  subject: string | null,
+  contactName: string | null,
+  contactEmail: string | null,
+): string {
   return subject ?? contactName ?? contactEmail ?? "(sem assunto)";
 }
 
-function CollapsedMessageRow({ message, contactName, contactEmail, onExpand }: { message: CommunicationMessageDto; contactName: string | null; contactEmail: string | null; onExpand: () => void }) {
-  const label = message.direction === "inbound" ? (contactName ?? contactEmail ?? "Contato") : (message.authorName ?? "Você");
-  const snippet = message.kind === "note" ? `Nota interna: ${message.body ?? ""}` : (message.body ?? "");
+function CollapsedMessageRow({
+  message,
+  contactName,
+  contactEmail,
+  onExpand,
+}: {
+  message: CommunicationMessageDto;
+  contactName: string | null;
+  contactEmail: string | null;
+  onExpand: () => void;
+}) {
+  const label =
+    message.direction === "inbound"
+      ? (contactName ?? contactEmail ?? "Contato")
+      : (message.authorName ?? "Você");
+  const snippet =
+    message.kind === "note" ? `Nota interna: ${message.body ?? ""}` : (message.body ?? "");
   return (
     <button
       type="button"
@@ -45,9 +79,13 @@ function CollapsedMessageRow({ message, contactName, contactEmail, onExpand }: {
       <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[9px] font-bold text-accent">
         {label.slice(0, 2).toUpperCase()}
       </span>
-      <span className="flex-shrink-0 font-sans text-[11.5px] font-semibold text-text-soft">{label}</span>
+      <span className="flex-shrink-0 font-sans text-[11.5px] font-semibold text-text-soft">
+        {label}
+      </span>
       <span className="flex-1 truncate font-sans text-[11.5px] text-text-muted">{snippet}</span>
-      <span className="flex-shrink-0 font-sans text-[10.5px] text-text-muted">{formatTimestamp(message.sentAt)}</span>
+      <span className="flex-shrink-0 font-sans text-[10.5px] text-text-muted">
+        {formatTimestamp(message.sentAt)}
+      </span>
     </button>
   );
 }
@@ -93,7 +131,9 @@ export function EmailQueueView() {
   // Fase 21 (doc 12 §3, Tema 8 Parte B) — deep link real do sino de notificações
   // ("comunicação inbound nova"): `?communicationId=` abre a thread certa direto, sem
   // depender do comportamento padrão de selecionar a 1ª da fila.
-  const [selectedId, setSelectedId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("communicationId"));
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get("communicationId"),
+  );
   const [folder, setFolder] = useState<Folder>("inbox");
   const [statusFilter, setStatusFilter] = useState<CommunicationStatus | null>(null);
   const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
@@ -135,7 +175,11 @@ export function EmailQueueView() {
 
   useEffect(() => {
     const first = emails[0];
-    if (!queue.loading && (selectedId === null || !emails.some((e) => e.id === selectedId)) && first) {
+    if (
+      !queue.loading &&
+      (selectedId === null || !emails.some((e) => e.id === selectedId)) &&
+      first
+    ) {
       setSelectedId(first.id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `emails` é um array novo a cada render (filter); reagir a `queue.data`/`selectedId`/pasta/status evita loop
@@ -187,7 +231,11 @@ export function EmailQueueView() {
     setCcBccVisible(false);
     setCc("");
     setBcc("");
-    const displaySubject = threadDisplaySubject(selected.subject, selected.contactName, selected.contactEmail);
+    const displaySubject = threadDisplaySubject(
+      selected.subject,
+      selected.contactName,
+      selected.contactEmail,
+    );
     if (mode === "reply") {
       setTo(selected.contactEmail ?? "");
       setSubject(`Re: ${displaySubject}`);
@@ -244,7 +292,8 @@ export function EmailQueueView() {
     }
   }
 
-  const sendDisabled = sending || (composerMode === "note" ? !noteBody.trim() : !htmlToPlainTextFallback(bodyHtml));
+  const sendDisabled =
+    sending || (composerMode === "note" ? !noteBody.trim() : !htmlToPlainTextFallback(bodyHtml));
   const olderMessages = messages.slice(0, -1);
   const latestMessage = messages[messages.length - 1];
 
@@ -276,7 +325,10 @@ export function EmailQueueView() {
         </div>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5" data-testid="email-folder-rail">
+          <div
+            className="flex w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5"
+            data-testid="email-folder-rail"
+          >
             {(["inbox", "sent", "all"] as Folder[]).map((f) => (
               <button
                 key={f}
@@ -284,28 +336,39 @@ export function EmailQueueView() {
                 data-testid={`email-folder-${f}`}
                 onClick={() => setFolder(f)}
                 className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-sans text-[12.5px] ${
-                  folder === f ? "bg-mist font-semibold text-accent" : "text-text-soft hover:bg-neutral-100"
+                  folder === f
+                    ? "bg-mist font-semibold text-accent"
+                    : "text-text-soft hover:bg-neutral-100"
                 }`}
               >
                 {FOLDER_LABEL[f]}
                 <span className="font-mono text-[10.5px] text-text-muted">{folderCounts[f]}</span>
               </button>
             ))}
-            <div className="mt-2.5 px-2.5 pb-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">Status</div>
-            {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map((status) => (
-              <button
-                key={status}
-                type="button"
-                data-testid={`email-status-filter-${status}`}
-                onClick={() => setStatusFilter((current) => (current === status ? null : status))}
-                className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-[11.5px] ${
-                  statusFilter === status ? "bg-neutral-100 text-text" : "text-text-muted hover:bg-neutral-100"
-                }`}
-              >
-                <span className="h-1.5 w-1.5 flex-shrink-0 rounded-full" style={{ backgroundColor: "currentColor" }} />
-                {STATUS_LABEL[status]}
-              </button>
-            ))}
+            <div className="mt-2.5 px-2.5 pb-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+              Status
+            </div>
+            {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map(
+              (status) => (
+                <button
+                  key={status}
+                  type="button"
+                  data-testid={`email-status-filter-${status}`}
+                  onClick={() => setStatusFilter((current) => (current === status ? null : status))}
+                  className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-[11.5px] ${
+                    statusFilter === status
+                      ? "bg-neutral-100 text-text"
+                      : "text-text-muted hover:bg-neutral-100"
+                  }`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                    style={{ backgroundColor: "currentColor" }}
+                  />
+                  {STATUS_LABEL[status]}
+                </button>
+              ),
+            )}
           </div>
 
           {emails.length === 0 ? (
@@ -321,7 +384,10 @@ export function EmailQueueView() {
             </div>
           ) : (
             <>
-              <div className="flex w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-border" data-testid="email-thread-list">
+              <div
+                className="flex w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-border"
+                data-testid="email-thread-list"
+              >
                 {emails.map((communication) => (
                   <button
                     key={communication.id}
@@ -334,15 +400,25 @@ export function EmailQueueView() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate font-sans text-[13px] font-semibold text-text">
-                        {threadDisplaySubject(communication.subject, communication.contactName, communication.contactEmail)}
+                        {threadDisplaySubject(
+                          communication.subject,
+                          communication.contactName,
+                          communication.contactEmail,
+                        )}
                       </span>
-                      <Badge variant={STATUS_VARIANT[communication.status]}>{STATUS_LABEL[communication.status]}</Badge>
+                      <Badge variant={STATUS_VARIANT[communication.status]}>
+                        {STATUS_LABEL[communication.status]}
+                      </Badge>
                     </div>
                     <span className="truncate font-sans text-[12px] text-text-muted">
                       {communication.contactName ?? communication.contactEmail ?? "—"}
                     </span>
-                    <span className="truncate font-sans text-[12px] text-text-muted">{communication.lastMessagePreview ?? "—"}</span>
-                    <span className="font-sans text-[11px] text-text-muted">{formatTimestamp(communication.lastMessageAt)}</span>
+                    <span className="truncate font-sans text-[12px] text-text-muted">
+                      {communication.lastMessagePreview ?? "—"}
+                    </span>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      {formatTimestamp(communication.lastMessageAt)}
+                    </span>
                   </button>
                 ))}
               </div>
@@ -353,7 +429,11 @@ export function EmailQueueView() {
                     <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
                       <div className="flex flex-col">
                         <span className="font-sans text-[14px] font-semibold text-text">
-                          {threadDisplaySubject(selected.subject, selected.contactName, selected.contactEmail)}
+                          {threadDisplaySubject(
+                            selected.subject,
+                            selected.contactName,
+                            selected.contactEmail,
+                          )}
                         </span>
                         <span className="font-sans text-[11px] text-text-muted">
                           {selected.contactName ? `${selected.contactName} · ` : ""}
@@ -361,9 +441,15 @@ export function EmailQueueView() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+                        <Badge variant={STATUS_VARIANT[selected.status]}>
+                          {STATUS_LABEL[selected.status]}
+                        </Badge>
                         {!selected.assigneeUserId ? (
-                          <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={handleClaim}>
+                          <Button
+                            variant="secondary"
+                            className="h-7 px-2.5 text-xs"
+                            onClick={handleClaim}
+                          >
                             Assumir
                           </Button>
                         ) : null}
@@ -374,7 +460,9 @@ export function EmailQueueView() {
                       {messagesLoading ? (
                         <SkeletonStack widths={["40%", "60%", "30%"]} />
                       ) : messages.length === 0 ? (
-                        <span className="font-sans text-[12px] text-text-muted">Nenhuma mensagem nesta thread ainda.</span>
+                        <span className="font-sans text-[12px] text-text-muted">
+                          Nenhuma mensagem nesta thread ainda.
+                        </span>
                       ) : (
                         <>
                           {olderMessages.map((message) =>
@@ -386,23 +474,33 @@ export function EmailQueueView() {
                                 message={message}
                                 contactName={selected.contactName}
                                 contactEmail={selected.contactEmail}
-                                onExpand={() => setExpandedMessageIds((prev) => new Set(prev).add(message.id))}
+                                onExpand={() =>
+                                  setExpandedMessageIds((prev) => new Set(prev).add(message.id))
+                                }
                               />
                             ),
                           )}
-                          {latestMessage ? <MessageCard message={latestMessage} selected={selected} /> : null}
+                          {latestMessage ? (
+                            <MessageCard message={latestMessage} selected={selected} />
+                          ) : null}
                         </>
                       )}
                     </div>
 
-                    {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+                    {feedback ? (
+                      <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p>
+                    ) : null}
 
                     {!composerOpen ? (
                       <div className="flex flex-shrink-0 gap-2 border-t border-border p-3">
                         <Button variant="primary" onClick={() => openComposer("reply")}>
                           Responder
                         </Button>
-                        <Button variant="secondary" onClick={() => openComposer("forward")} data-testid="email-forward-button">
+                        <Button
+                          variant="secondary"
+                          onClick={() => openComposer("forward")}
+                          data-testid="email-forward-button"
+                        >
                           Encaminhar
                         </Button>
                         <Button variant="secondary" onClick={() => openComposer("note")}>
@@ -418,10 +516,27 @@ export function EmailQueueView() {
                       >
                         <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
                           <h3 className="font-sans text-[13px] font-semibold text-text">
-                            {composerMode === "note" ? "Nota interna" : composerMode === "forward" ? "Encaminhar" : "Responder"}
+                            {composerMode === "note"
+                              ? "Nota interna"
+                              : composerMode === "forward"
+                                ? "Encaminhar"
+                                : "Responder"}
                           </h3>
-                          <button type="button" onClick={() => setComposerOpen(false)} className="rounded p-1 text-text-muted hover:bg-neutral-100" aria-label="Fechar" data-testid="email-compose-close">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <button
+                            type="button"
+                            onClick={() => setComposerOpen(false)}
+                            className="rounded p-1 text-text-muted hover:bg-neutral-100"
+                            aria-label="Fechar"
+                            data-testid="email-compose-close"
+                          >
+                            <svg
+                              width="16"
+                              height="16"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                            >
                               <path d="M18 6L6 18M6 6l12 12" />
                             </svg>
                           </button>
@@ -431,10 +546,21 @@ export function EmailQueueView() {
                           {composerMode !== "note" ? (
                             <>
                               <div className="flex items-center gap-2 border-b border-border pb-2">
-                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Para</span>
-                                <Input value={to} onChange={(event) => setTo(event.target.value)} placeholder="destinatario@exemplo.com" className="flex-1" />
+                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                                  Para
+                                </span>
+                                <Input
+                                  value={to}
+                                  onChange={(event) => setTo(event.target.value)}
+                                  placeholder="destinatario@exemplo.com"
+                                  className="flex-1"
+                                />
                                 {!ccBccVisible ? (
-                                  <button type="button" onClick={() => setCcBccVisible(true)} className="flex-shrink-0 font-sans text-[11px] text-accent">
+                                  <button
+                                    type="button"
+                                    onClick={() => setCcBccVisible(true)}
+                                    className="flex-shrink-0 font-sans text-[11px] text-accent"
+                                  >
                                     Cc/Cco
                                   </button>
                                 ) : null}
@@ -442,20 +568,45 @@ export function EmailQueueView() {
                               {ccBccVisible ? (
                                 <>
                                   <div className="flex items-center gap-2 border-b border-border pb-2">
-                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Cc</span>
-                                    <Input value={cc} onChange={(event) => setCc(event.target.value)} placeholder="cc@exemplo.com" className="flex-1" />
+                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                                      Cc
+                                    </span>
+                                    <Input
+                                      value={cc}
+                                      onChange={(event) => setCc(event.target.value)}
+                                      placeholder="cc@exemplo.com"
+                                      className="flex-1"
+                                    />
                                   </div>
                                   <div className="flex items-center gap-2 border-b border-border pb-2">
-                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Cco</span>
-                                    <Input value={bcc} onChange={(event) => setBcc(event.target.value)} placeholder="cco@exemplo.com" className="flex-1" />
+                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                                      Cco
+                                    </span>
+                                    <Input
+                                      value={bcc}
+                                      onChange={(event) => setBcc(event.target.value)}
+                                      placeholder="cco@exemplo.com"
+                                      className="flex-1"
+                                    />
                                   </div>
                                 </>
                               ) : null}
                               <div className="flex items-center gap-2 border-b border-border pb-2">
-                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Assunto</span>
-                                <Input value={subject} onChange={(event) => setSubject(event.target.value)} className="flex-1" />
+                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                                  Assunto
+                                </span>
+                                <Input
+                                  value={subject}
+                                  onChange={(event) => setSubject(event.target.value)}
+                                  className="flex-1"
+                                />
                               </div>
-                              <RichTextEditor key={composerSeq} initialHtml={initialBodyHtml} onChangeHtml={setBodyHtml} ariaLabel="Corpo do e-mail" />
+                              <RichTextEditor
+                                key={composerSeq}
+                                initialHtml={initialBodyHtml}
+                                onChangeHtml={setBodyHtml}
+                                ariaLabel="Corpo do e-mail"
+                              />
                             </>
                           ) : (
                             <textarea
@@ -471,15 +622,26 @@ export function EmailQueueView() {
                           <Button variant="secondary" onClick={() => setComposerOpen(false)}>
                             Cancelar
                           </Button>
-                          <Button variant="primary" disabled={sendDisabled} onClick={handleSend} data-testid="email-send-button">
-                            {sending ? "Enviando…" : composerMode === "note" ? "Adicionar nota" : "Enviar"}
+                          <Button
+                            variant="primary"
+                            disabled={sendDisabled}
+                            onClick={handleSend}
+                            data-testid="email-send-button"
+                          >
+                            {sending
+                              ? "Enviando…"
+                              : composerMode === "note"
+                                ? "Adicionar nota"
+                                : "Enviar"}
                           </Button>
                         </div>
                       </div>
                     ) : null}
                   </>
                 ) : (
-                  <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">Selecione um e-mail.</div>
+                  <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+                    Selecione um e-mail.
+                  </div>
                 )}
               </div>
             </>
@@ -490,12 +652,23 @@ export function EmailQueueView() {
   );
 }
 
-function MessageCard({ message, selected }: { message: CommunicationMessageDto; selected: { contactName: string | null; contactEmail: string | null } }) {
+function MessageCard({
+  message,
+  selected,
+}: {
+  message: CommunicationMessageDto;
+  selected: { contactName: string | null; contactEmail: string | null };
+}) {
   return (
-    <div data-testid="email-message-card" className="rounded-md border border-border bg-surface p-3">
+    <div
+      data-testid="email-message-card"
+      className="rounded-md border border-border bg-surface p-3"
+    >
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="font-sans text-[12px] font-semibold text-text">
-          {message.direction === "inbound" ? (selected.contactName ?? selected.contactEmail ?? "Contato") : (message.authorName ?? "Você")}
+          {message.direction === "inbound"
+            ? (selected.contactName ?? selected.contactEmail ?? "Contato")
+            : (message.authorName ?? "Você")}
         </span>
         <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
           {formatTimestamp(message.sentAt)}
@@ -507,11 +680,19 @@ function MessageCard({ message, selected }: { message: CommunicationMessageDto; 
           <span className="font-semibold">Nota interna:</span> {message.body}
         </div>
       ) : message.bodyHtml ? (
-        <EmailBodyHtml messageId={message.id} html={message.bodyHtml} attachments={message.attachments} />
+        <EmailBodyHtml
+          messageId={message.id}
+          html={message.bodyHtml}
+          attachments={message.attachments}
+        />
       ) : (
-        <p className="whitespace-pre-wrap break-words font-sans text-[13px] text-text">{message.body}</p>
+        <p className="whitespace-pre-wrap break-words font-sans text-[13px] text-text">
+          {message.body}
+        </p>
       )}
-      {message.kind !== "note" ? <MessageAttachments messageId={message.id} attachments={message.attachments} /> : null}
+      {message.kind !== "note" ? (
+        <MessageAttachments messageId={message.id} attachments={message.attachments} />
+      ) : null}
     </div>
   );
 }

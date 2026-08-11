@@ -59,7 +59,16 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
     formState: { errors },
   } = useForm<CreateTaskFormValues>({
     resolver: zodResolver(createTaskSchema),
-    defaultValues: { title: "", description: "", assigneeUserId: NONE, priority: "media", dueAt: "", companyId: NONE, opportunityId: NONE, personId: NONE },
+    defaultValues: {
+      title: "",
+      description: "",
+      assigneeUserId: NONE,
+      priority: "media",
+      dueAt: "",
+      companyId: NONE,
+      opportunityId: NONE,
+      personId: NONE,
+    },
   });
 
   useEffect(() => {
@@ -114,7 +123,12 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Título" htmlFor="task-title" error={Boolean(errors.title)} help={errors.title?.message}>
+        <Field
+          label="Título"
+          htmlFor="task-title"
+          error={Boolean(errors.title)}
+          help={errors.title?.message}
+        >
           <Input id="task-title" error={Boolean(errors.title)} {...register("title")} />
         </Field>
         <Field label="Descrição (opcional)" htmlFor="task-description">
@@ -125,11 +139,19 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
             id="task-assignee"
             value={watch("assigneeUserId")}
             onValueChange={(value) => setValue("assigneeUserId", value)}
-            options={[{ value: NONE, label: "Sem responsável" }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+            options={[
+              { value: NONE, label: "Sem responsável" },
+              ...users.map((u) => ({ value: u.id, label: u.name })),
+            ]}
           />
         </Field>
         <Field label="Prioridade" htmlFor="task-priority">
-          <Select id="task-priority" value={watch("priority")} onValueChange={(value) => setValue("priority", value)} options={PRIORITY_OPTIONS} />
+          <Select
+            id="task-priority"
+            value={watch("priority")}
+            onValueChange={(value) => setValue("priority", value)}
+            options={PRIORITY_OPTIONS}
+          />
         </Field>
         <Field label="Prazo (opcional)" htmlFor="task-due">
           <Input id="task-due" type="date" {...register("dueAt")} />
@@ -139,7 +161,10 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
             id="task-company"
             value={watch("companyId")}
             onValueChange={(value) => setValue("companyId", value)}
-            options={[{ value: NONE, label: "Nenhuma" }, ...companies.map((c) => ({ value: c.id, label: c.name }))]}
+            options={[
+              { value: NONE, label: "Nenhuma" },
+              ...companies.map((c) => ({ value: c.id, label: c.name })),
+            ]}
           />
         </Field>
         <Field label="Oportunidade (opcional)" htmlFor="task-opportunity">
@@ -147,7 +172,10 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
             id="task-opportunity"
             value={watch("opportunityId")}
             onValueChange={(value) => setValue("opportunityId", value)}
-            options={[{ value: NONE, label: "Nenhuma" }, ...opportunities.map((o) => ({ value: o.id, label: o.name }))]}
+            options={[
+              { value: NONE, label: "Nenhuma" },
+              ...opportunities.map((o) => ({ value: o.id, label: o.name })),
+            ]}
           />
         </Field>
         <Field label="Pessoa (opcional)" htmlFor="task-person">
@@ -155,7 +183,10 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
             id="task-person"
             value={watch("personId")}
             onValueChange={(value) => setValue("personId", value)}
-            options={[{ value: NONE, label: "Nenhuma" }, ...people.map((p) => ({ value: p.id, label: p.name }))]}
+            options={[
+              { value: NONE, label: "Nenhuma" },
+              ...people.map((p) => ({ value: p.id, label: p.name })),
+            ]}
           />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}

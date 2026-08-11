@@ -17,7 +17,17 @@ import { TodayService } from "./today.service.js";
  * `AnalyticsModule` (Fase 11 do Gate F).
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, OpportunitiesModule, CommunicationsModule, ApprovalsModule, AiRunsModule, PeopleModule, LeadsModule, PipelinesModule],
+  imports: [
+    IdentityModule,
+    PermissionsModule,
+    OpportunitiesModule,
+    CommunicationsModule,
+    ApprovalsModule,
+    AiRunsModule,
+    PeopleModule,
+    LeadsModule,
+    PipelinesModule,
+  ],
   controllers: [TodayController],
   providers: [TodayService],
   exports: [TodayService],

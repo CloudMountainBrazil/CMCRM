@@ -1,4 +1,8 @@
-import { GraphThrottledError, parseRetryAfterSeconds, DEFAULT_THROTTLE_RETRY_SECONDS } from "./graph-errors.js";
+import {
+  GraphThrottledError,
+  parseRetryAfterSeconds,
+  DEFAULT_THROTTLE_RETRY_SECONDS,
+} from "./graph-errors.js";
 
 const GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0";
 
@@ -30,7 +34,8 @@ export async function graphRequest<T>(options: GraphRequestOptions): Promise<T> 
   });
 
   if (response.status === 429 || response.status === 503) {
-    const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after")) ?? DEFAULT_THROTTLE_RETRY_SECONDS;
+    const retryAfterSeconds =
+      parseRetryAfterSeconds(response.headers.get("retry-after")) ?? DEFAULT_THROTTLE_RETRY_SECONDS;
     throw new GraphThrottledError(response.status, retryAfterSeconds * 1000);
   }
   if (!response.ok) {

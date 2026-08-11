@@ -11,7 +11,16 @@ import { EconomicGroupsController } from "./economic-groups.controller.js";
 import { EconomicGroupsService } from "./economic-groups.service.js";
 
 @Module({
-  imports: [IdentityModule, PermissionsModule, CompaniesModule, PeopleModule, OpportunitiesModule, ActivitiesModule, DocumentsModule, UsersTeamsModule],
+  imports: [
+    IdentityModule,
+    PermissionsModule,
+    CompaniesModule,
+    PeopleModule,
+    OpportunitiesModule,
+    ActivitiesModule,
+    DocumentsModule,
+    UsersTeamsModule,
+  ],
   controllers: [EconomicGroupsController],
   providers: [EconomicGroupsService],
   exports: [EconomicGroupsService],

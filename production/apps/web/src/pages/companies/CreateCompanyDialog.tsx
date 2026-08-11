@@ -53,7 +53,16 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     formState: { errors },
   } = useForm<CreateCompanyFormValues>({
     resolver: zodResolver(createCompanySchema),
-    defaultValues: { name: "", legalName: "", sector: "", segment: "", type: "prospect", taxId: "", domain: "", relationshipStatus: "" },
+    defaultValues: {
+      name: "",
+      legalName: "",
+      sector: "",
+      segment: "",
+      type: "prospect",
+      taxId: "",
+      domain: "",
+      relationshipStatus: "",
+    },
   });
 
   function handleOpenChange(next: boolean) {
@@ -100,11 +109,21 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="company-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="company-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="company-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Tipo" htmlFor="company-type">
-          <Select id="company-type" value={watch("type")} onValueChange={(value) => setValue("type", value)} options={TYPE_OPTIONS} />
+          <Select
+            id="company-type"
+            value={watch("type")}
+            onValueChange={(value) => setValue("type", value)}
+            options={TYPE_OPTIONS}
+          />
         </Field>
         <Field label="Setor" htmlFor="company-sector">
           <Input id="company-sector" {...register("sector")} />
@@ -128,7 +147,11 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
           <Input id="company-domain" placeholder="empresa.com.br" {...register("domain")} />
         </Field>
         <Field label="Status do relacionamento (opcional)" htmlFor="company-status">
-          <Input id="company-status" placeholder="Ex.: Em prospecção" {...register("relationshipStatus")} />
+          <Input
+            id="company-status"
+            placeholder="Ex.: Em prospecção"
+            {...register("relationshipStatus")}
+          />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <Button type="submit" disabled={submitting}>

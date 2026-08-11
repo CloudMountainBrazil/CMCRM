@@ -23,7 +23,10 @@ export class MoveStageDto {
   @IsISO8601()
   expectedCloseDate?: string;
 
-  @ApiProperty({ required: false, description: "Exigido pela UI ao mover para etapa tipo 'perdida'" })
+  @ApiProperty({
+    required: false,
+    description: "Exigido pela UI ao mover para etapa tipo 'perdida'",
+  })
   @IsOptional()
   @IsString()
   outcomeReason?: string;

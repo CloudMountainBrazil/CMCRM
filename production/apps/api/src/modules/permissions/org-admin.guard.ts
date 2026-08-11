@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -26,7 +32,9 @@ export class OrgAdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
       .switchToHttp()
-      .getRequest<FastifyRequest & { tenantContext?: TenantContext; authClaims?: CmcrmTokenClaims }>();
+      .getRequest<
+        FastifyRequest & { tenantContext?: TenantContext; authClaims?: CmcrmTokenClaims }
+      >();
     const tenantContext = request.tenantContext;
     if (!tenantContext) {
       throw new ForbiddenException("sessão sem tenant identificado");
@@ -46,7 +54,11 @@ export class OrgAdminGuard implements CanActivate {
     let isOrgAdmin: boolean;
     try {
       isOrgAdmin = await withTenant(this.db, tenantContext, async (trx) => {
-        const user = await trx.selectFrom("users").select(["role"]).where("email", "=", email).executeTakeFirst();
+        const user = await trx
+          .selectFrom("users")
+          .select(["role"])
+          .where("email", "=", email)
+          .executeTakeFirst();
         return user?.role === "org_admin";
       });
     } catch {

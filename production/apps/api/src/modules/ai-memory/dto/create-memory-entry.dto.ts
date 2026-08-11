@@ -1,4 +1,13 @@
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from "class-validator";
+import {
+  IsIn,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from "class-validator";
 
 const SCOPE_TYPES = ["corporativa", "empresa", "oportunidade", "lead", "pessoal"] as const;
 

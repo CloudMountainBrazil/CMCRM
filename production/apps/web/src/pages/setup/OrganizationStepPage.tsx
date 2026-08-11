@@ -42,24 +42,73 @@ function AdminSubStep({
   });
 
   return (
-    <SetupStepCard title="Crie o administrador da instalação" onBack={onBack} formId="setup-admin-form">
+    <SetupStepCard
+      title="Crie o administrador da instalação"
+      onBack={onBack}
+      formId="setup-admin-form"
+    >
       <form
         id="setup-admin-form"
         className="grid grid-cols-1 gap-4 sm:grid-cols-2"
         noValidate
-        onSubmit={handleSubmit((values) => onSubmit({ nomeCompleto: values.nomeCompleto, email: values.email, senha: values.senha }))}
+        onSubmit={handleSubmit((values) =>
+          onSubmit({ nomeCompleto: values.nomeCompleto, email: values.email, senha: values.senha }),
+        )}
       >
-        <Field label="Nome completo" htmlFor="admin-nome" error={Boolean(errors.nomeCompleto)} help={errors.nomeCompleto?.message}>
-          <Input id="admin-nome" placeholder="Seu nome" error={Boolean(errors.nomeCompleto)} {...register("nomeCompleto")} />
+        <Field
+          label="Nome completo"
+          htmlFor="admin-nome"
+          error={Boolean(errors.nomeCompleto)}
+          help={errors.nomeCompleto?.message}
+        >
+          <Input
+            id="admin-nome"
+            placeholder="Seu nome"
+            error={Boolean(errors.nomeCompleto)}
+            {...register("nomeCompleto")}
+          />
         </Field>
-        <Field label="E-mail" htmlFor="admin-email" error={Boolean(errors.email)} help={errors.email?.message}>
-          <Input id="admin-email" type="email" placeholder="voce@empresa.com" error={Boolean(errors.email)} {...register("email")} />
+        <Field
+          label="E-mail"
+          htmlFor="admin-email"
+          error={Boolean(errors.email)}
+          help={errors.email?.message}
+        >
+          <Input
+            id="admin-email"
+            type="email"
+            placeholder="voce@empresa.com"
+            error={Boolean(errors.email)}
+            {...register("email")}
+          />
         </Field>
-        <Field label="Senha" htmlFor="admin-senha" error={Boolean(errors.senha)} help={errors.senha?.message}>
-          <Input id="admin-senha" type="password" placeholder="••••••••" error={Boolean(errors.senha)} {...register("senha")} />
+        <Field
+          label="Senha"
+          htmlFor="admin-senha"
+          error={Boolean(errors.senha)}
+          help={errors.senha?.message}
+        >
+          <Input
+            id="admin-senha"
+            type="password"
+            placeholder="••••••••"
+            error={Boolean(errors.senha)}
+            {...register("senha")}
+          />
         </Field>
-        <Field label="Confirmar" htmlFor="admin-confirmar" error={Boolean(errors.confirmarSenha)} help={errors.confirmarSenha?.message}>
-          <Input id="admin-confirmar" type="password" placeholder="••••••••" error={Boolean(errors.confirmarSenha)} {...register("confirmarSenha")} />
+        <Field
+          label="Confirmar"
+          htmlFor="admin-confirmar"
+          error={Boolean(errors.confirmarSenha)}
+          help={errors.confirmarSenha?.message}
+        >
+          <Input
+            id="admin-confirmar"
+            type="password"
+            placeholder="••••••••"
+            error={Boolean(errors.confirmarSenha)}
+            {...register("confirmarSenha")}
+          />
         </Field>
       </form>
     </SetupStepCard>
@@ -111,11 +160,31 @@ function OrganizationSubStep({
         noValidate
         onSubmit={handleSubmit((values) => onSubmit({ ...values, idioma: "pt-BR" }))}
       >
-        <Field label="Nome de exibição" htmlFor="org-nome" error={Boolean(errors.nomeExibicao)} help={errors.nomeExibicao?.message}>
-          <Input id="org-nome" placeholder="Nome da empresa" error={Boolean(errors.nomeExibicao)} {...register("nomeExibicao")} />
+        <Field
+          label="Nome de exibição"
+          htmlFor="org-nome"
+          error={Boolean(errors.nomeExibicao)}
+          help={errors.nomeExibicao?.message}
+        >
+          <Input
+            id="org-nome"
+            placeholder="Nome da empresa"
+            error={Boolean(errors.nomeExibicao)}
+            {...register("nomeExibicao")}
+          />
         </Field>
-        <Field label="Razão social" htmlFor="org-razao" error={Boolean(errors.razaoSocial)} help={errors.razaoSocial?.message}>
-          <Input id="org-razao" placeholder="Razão social Ltda." error={Boolean(errors.razaoSocial)} {...register("razaoSocial")} />
+        <Field
+          label="Razão social"
+          htmlFor="org-razao"
+          error={Boolean(errors.razaoSocial)}
+          help={errors.razaoSocial?.message}
+        >
+          <Input
+            id="org-razao"
+            placeholder="Razão social Ltda."
+            error={Boolean(errors.razaoSocial)}
+            {...register("razaoSocial")}
+          />
         </Field>
         <CnpjEnrichmentField
           id="org-cnpj"
@@ -123,13 +192,19 @@ function OrganizationSubStep({
           value={watch("cnpj")}
           onChange={(cnpj) => setValue("cnpj", cnpj, { shouldValidate: true })}
           onEnriched={(enrichment) => {
-            if (enrichment.legalName) setValue("razaoSocial", enrichment.legalName, { shouldValidate: true });
+            if (enrichment.legalName)
+              setValue("razaoSocial", enrichment.legalName, { shouldValidate: true });
           }}
           error={Boolean(errors.cnpj)}
           help={errors.cnpj?.message}
         />
         <Field label="País" htmlFor="org-pais">
-          <Select id="org-pais" value={watch("pais")} onValueChange={(value) => setValue("pais", value, { shouldValidate: true })} options={[{ value: "Brasil", label: "Brasil" }]} />
+          <Select
+            id="org-pais"
+            value={watch("pais")}
+            onValueChange={(value) => setValue("pais", value, { shouldValidate: true })}
+            options={[{ value: "Brasil", label: "Brasil" }]}
+          />
         </Field>
         <Field label="Fuso horário" htmlFor="org-fuso">
           <Select
@@ -140,7 +215,12 @@ function OrganizationSubStep({
           />
         </Field>
         <Field label="Moeda padrão" htmlFor="org-moeda">
-          <Select id="org-moeda" value={watch("moeda")} onValueChange={(value) => setValue("moeda", value, { shouldValidate: true })} options={[{ value: "BRL", label: "BRL — Real" }]} />
+          <Select
+            id="org-moeda"
+            value={watch("moeda")}
+            onValueChange={(value) => setValue("moeda", value, { shouldValidate: true })}
+            options={[{ value: "BRL", label: "BRL — Real" }]}
+          />
         </Field>
       </form>
     </SetupStepCard>
@@ -148,7 +228,9 @@ function OrganizationSubStep({
 }
 
 const teamsSchema = z.object({
-  equipes: z.array(z.object({ nome: z.string().min(1, "Informe o nome da equipe.") })).min(1, "Adicione pelo menos uma equipe."),
+  equipes: z
+    .array(z.object({ nome: z.string().min(1, "Informe o nome da equipe.") }))
+    .min(1, "Adicione pelo menos uma equipe."),
 });
 
 function TeamsSubStep({
@@ -176,20 +258,54 @@ function TeamsSubStep({
   const { fields, append, remove } = useFieldArray({ control, name: "equipes" });
 
   return (
-    <SetupStepCard title="Crie as equipes iniciais" onBack={onBack} formId="setup-teams-form" nextLabel={submitting ? "Criando organização…" : "Concluir instalação"} nextDisabled={submitting}>
-      <form id="setup-teams-form" className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmitReal)}>
+    <SetupStepCard
+      title="Crie as equipes iniciais"
+      onBack={onBack}
+      formId="setup-teams-form"
+      nextLabel={submitting ? "Criando organização…" : "Concluir instalação"}
+      nextDisabled={submitting}
+    >
+      <form
+        id="setup-teams-form"
+        className="flex flex-col gap-3"
+        noValidate
+        onSubmit={handleSubmit(onSubmitReal)}
+      >
         {fields.map((field, index) => (
           <div key={field.id} className="flex items-end gap-2">
-            <Field className="max-w-none flex-1" label={`Equipe ${index + 1}`} htmlFor={`team-${field.id}`} error={Boolean(errors.equipes?.[index]?.nome)} help={errors.equipes?.[index]?.nome?.message}>
-              <Input id={`team-${field.id}`} placeholder="Nome da equipe" error={Boolean(errors.equipes?.[index]?.nome)} {...register(`equipes.${index}.nome`)} />
+            <Field
+              className="max-w-none flex-1"
+              label={`Equipe ${index + 1}`}
+              htmlFor={`team-${field.id}`}
+              error={Boolean(errors.equipes?.[index]?.nome)}
+              help={errors.equipes?.[index]?.nome?.message}
+            >
+              <Input
+                id={`team-${field.id}`}
+                placeholder="Nome da equipe"
+                error={Boolean(errors.equipes?.[index]?.nome)}
+                {...register(`equipes.${index}.nome`)}
+              />
             </Field>
-            <Button type="button" variant="secondary" onClick={() => remove(index)} disabled={fields.length === 1}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => remove(index)}
+              disabled={fields.length === 1}
+            >
               Remover
             </Button>
           </div>
         ))}
-        {errors.equipes?.root ? <p className="font-sans text-[11px] text-danger">{errors.equipes.root.message}</p> : null}
-        <Button type="button" variant="ghost" className="self-start" onClick={() => append({ nome: "" })}>
+        {errors.equipes?.root ? (
+          <p className="font-sans text-[11px] text-danger">{errors.equipes.root.message}</p>
+        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          className="self-start"
+          onClick={() => append({ nome: "" })}
+        >
           + Adicionar equipe
         </Button>
         {submitError ? <p className="font-sans text-[12px] text-danger">{submitError}</p> : null}
@@ -206,7 +322,11 @@ function TeamsSubStep({
  * usuário automaticamente, ele entra pelo mesmo fluxo OIDC de qualquer outro usuário.
  */
 export function OrganizationStepPage() {
-  const { localIndex, next, prev, data, patchData } = useSetupStepGroup(["admin", "organization", "teams"]);
+  const { localIndex, next, prev, data, patchData } = useSetupStepGroup([
+    "admin",
+    "organization",
+    "teams",
+  ]);
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -265,7 +385,11 @@ export function OrganizationStepPage() {
           })
           .catch((error: unknown) => {
             setSubmitting(false);
-            setSubmitError(error instanceof ApiError ? error.message : "Não foi possível concluir a instalação. Tente novamente.");
+            setSubmitError(
+              error instanceof ApiError
+                ? error.message
+                : "Não foi possível concluir a instalação. Tente novamente.",
+            );
           });
       }}
     />

@@ -1,12 +1,26 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Activity, FileText, History, LayoutDashboard, MessageSquare, Package, Sparkles, Target, Users } from "lucide-react";
+import {
+  Activity,
+  FileText,
+  History,
+  LayoutDashboard,
+  MessageSquare,
+  Package,
+  Sparkles,
+  Target,
+  Users,
+} from "lucide-react";
 import { Badge, type BadgeVariant, EmptyState, SkeletonStack, Tabs } from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
 import { ApiError } from "../../api/client.js";
-import { type CommunicationDto, type CommunicationStatus, listCommunications } from "../../api/communications.js";
+import {
+  type CommunicationDto,
+  type CommunicationStatus,
+  listCommunications,
+} from "../../api/communications.js";
 import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
@@ -32,7 +46,9 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
 function AccountCard({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">{title}</h4>
+      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        {title}
+      </h4>
       {children}
     </div>
   );
@@ -52,8 +68,19 @@ function CardEmpty({ children }: { children: ReactNode }) {
 }
 
 /** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (doc 10 §2 item 9: nenhuma fase promete o que não construiu). */
-function ModuleNotBuiltYet({ moduleLabel, phaseLabel }: { moduleLabel: string; phaseLabel: string }) {
-  return <EmptyState title={`${moduleLabel} ainda não existe`} description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`} />;
+function ModuleNotBuiltYet({
+  moduleLabel,
+  phaseLabel,
+}: {
+  moduleLabel: string;
+  phaseLabel: string;
+}) {
+  return (
+    <EmptyState
+      title={`${moduleLabel} ainda não existe`}
+      description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`}
+    />
+  );
 }
 
 /**
@@ -96,7 +123,12 @@ export function CompanyDetailPage() {
     let cancelled = false;
     setLoading(true);
     setNotFound(false);
-    Promise.all([getCompany(companyId), listPeople(undefined, companyId), listOpportunities(undefined, companyId), listCommunications({ companyId })])
+    Promise.all([
+      getCompany(companyId),
+      listPeople(undefined, companyId),
+      listOpportunities(undefined, companyId),
+      listCommunications({ companyId }),
+    ])
       .then(([companyData, peopleData, opportunityData, communicationData]) => {
         if (cancelled) return;
         setCompany(companyData);
@@ -137,7 +169,10 @@ export function CompanyDetailPage() {
   if (notFound || !company) {
     return (
       <div className="flex flex-col gap-4 px-6 py-8">
-        <EmptyState title="Empresa não encontrada" description="Esta empresa não existe ou você não tem acesso a ela." />
+        <EmptyState
+          title="Empresa não encontrada"
+          description="Esta empresa não existe ou você não tem acesso a ela."
+        />
       </div>
     );
   }
@@ -157,7 +192,9 @@ export function CompanyDetailPage() {
           </div>
         </div>
         <span className="font-sans text-xs text-text-soft">
-          {[company.ownerName ? `Responsável ${company.ownerName}` : null, segmentLabel(company)].filter(Boolean).join(" · ")}
+          {[company.ownerName ? `Responsável ${company.ownerName}` : null, segmentLabel(company)]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
 
@@ -175,11 +212,18 @@ export function CompanyDetailPage() {
                   <ListRow name="CNPJ" meta={company.taxId ?? "—"} />
                   <ListRow name="Domínio" meta={company.domain ?? "—"} />
                   <ListRow name="Origem" meta={company.origin ?? "—"} />
-                  <ListRow name="Última interação" meta={formatLastInteraction(company.lastInteractionAt)} />
+                  <ListRow
+                    name="Última interação"
+                    meta={formatLastInteraction(company.lastInteractionAt)}
+                  />
                   {company.economicGroupName ? (
                     <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
-                      <button type="button" className="text-[11px] text-accent hover:underline" onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}>
+                      <button
+                        type="button"
+                        className="text-[11px] text-accent hover:underline"
+                        onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
+                      >
                         {company.economicGroupName}
                       </button>
                     </div>
@@ -191,28 +235,43 @@ export function CompanyDetailPage() {
                   {people.length === 0 ? (
                     <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
                   ) : (
-                    people.slice(0, 4).map((person) => <ListRow key={person.id} name={person.name} meta={person.title ?? undefined} />)
+                    people
+                      .slice(0, 4)
+                      .map((person) => (
+                        <ListRow
+                          key={person.id}
+                          name={person.name}
+                          meta={person.title ?? undefined}
+                        />
+                      ))
                   )}
                 </AccountCard>
                 <AccountCard title="Próximos passos">
-                  {company.nextAction ? <ListRow name={company.nextAction} meta="Empresa" /> : <CardEmpty>Nenhum próximo passo registrado.</CardEmpty>}
+                  {company.nextAction ? (
+                    <ListRow name={company.nextAction} meta="Empresa" />
+                  ) : (
+                    <CardEmpty>Nenhum próximo passo registrado.</CardEmpty>
+                  )}
                 </AccountCard>
                 <AccountCard title="Oportunidades">
                   {opportunities.length === 0 ? (
                     <CardEmpty>Nenhuma oportunidade registrada.</CardEmpty>
                   ) : (
-                    opportunities
-                      .slice(0, 4)
-                      .map((opportunity) => (
-                        <button
-                          key={opportunity.id}
-                          type="button"
-                          className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
-                          onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
-                        >
-                          <ListRow name={opportunity.name} meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
-                        </button>
-                      ))
+                    opportunities.slice(0, 4).map((opportunity) => (
+                      <button
+                        key={opportunity.id}
+                        type="button"
+                        className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
+                        onClick={() =>
+                          void navigate({ to: `/app/opportunities/${opportunity.id}` })
+                        }
+                      >
+                        <ListRow
+                          name={opportunity.name}
+                          meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
+                        />
+                      </button>
+                    ))
                   )}
                 </AccountCard>
               </div>
@@ -225,10 +284,16 @@ export function CompanyDetailPage() {
             content: (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-end">
-                  <CreatePersonDialog companyId={company.id} onCreated={(person) => setPeople((current) => [person, ...current])} />
+                  <CreatePersonDialog
+                    companyId={company.id}
+                    onCreated={(person) => setPeople((current) => [person, ...current])}
+                  />
                 </div>
                 {people.length === 0 ? (
-                  <EmptyState title="Nenhuma pessoa cadastrada" description="Esta empresa ainda não tem contatos vinculados no CMCRM." />
+                  <EmptyState
+                    title="Nenhuma pessoa cadastrada"
+                    description="Esta empresa ainda não tem contatos vinculados no CMCRM."
+                  />
                 ) : (
                   <AccountCard title="Contatos">
                     {people.map((person) => (
@@ -252,7 +317,10 @@ export function CompanyDetailPage() {
             icon: <Target />,
             content:
               opportunities.length === 0 ? (
-                <EmptyState title="Nenhuma oportunidade" description="Esta empresa ainda não tem oportunidades registradas." />
+                <EmptyState
+                  title="Nenhuma oportunidade"
+                  description="Esta empresa ainda não tem oportunidades registradas."
+                />
               ) : (
                 <AccountCard title="Oportunidades">
                   {opportunities.map((opportunity) => (
@@ -262,20 +330,31 @@ export function CompanyDetailPage() {
                       className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
                       onClick={() => void navigate({ to: `/app/opportunities/${opportunity.id}` })}
                     >
-                      <ListRow name={opportunity.name} meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`} />
+                      <ListRow
+                        name={opportunity.name}
+                        meta={`${opportunity.stageName} · ${formatCurrencyBRL(opportunityValueNumber(opportunity))}`}
+                      />
                     </button>
                   ))}
                 </AccountCard>
               ),
           },
-          { value: "atividades", label: "Atividades", icon: <Activity />, content: <ActivityTimeline companyId={company.id} /> },
+          {
+            value: "atividades",
+            label: "Atividades",
+            icon: <Activity />,
+            content: <ActivityTimeline companyId={company.id} />,
+          },
           {
             value: "comunicacoes",
             label: "Comunicações",
             icon: <MessageSquare />,
             content:
               communications.length === 0 ? (
-                <EmptyState title="Nenhuma conversa vinculada" description="Comunicações associadas a esta empresa aparecem aqui." />
+                <EmptyState
+                  title="Nenhuma conversa vinculada"
+                  description="Comunicações associadas a esta empresa aparecem aqui."
+                />
               ) : (
                 <AccountCard title="Conversas vinculadas">
                   {communications.map((communication) => (
@@ -289,17 +368,35 @@ export function CompanyDetailPage() {
                       onClick={() => void navigate({ to: "/app/communications" })}
                     >
                       <span className="flex-1 font-sans text-xs font-semibold text-text">
-                        {communication.contactName ?? communication.contactPhone} · {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
+                        {communication.contactName ?? communication.contactPhone} ·{" "}
+                        {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
                       </span>
-                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>{COMMUNICATION_STATUS_LABEL[communication.status]}</Badge>
+                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
+                        {COMMUNICATION_STATUS_LABEL[communication.status]}
+                      </Badge>
                     </button>
                   ))}
                 </AccountCard>
               ),
           },
-          { value: "documentos", label: "Documentos", icon: <FileText />, content: <DocumentsPanel companyId={company.id} /> },
-          { value: "produtos", label: "Produtos", icon: <Package />, content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" /> },
-          { value: "inteligencia", label: "Inteligência", icon: <Sparkles />, content: <AccountIntelligencePanel company={company} /> },
+          {
+            value: "documentos",
+            label: "Documentos",
+            icon: <FileText />,
+            content: <DocumentsPanel companyId={company.id} />,
+          },
+          {
+            value: "produtos",
+            label: "Produtos",
+            icon: <Package />,
+            content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" />,
+          },
+          {
+            value: "inteligencia",
+            label: "Inteligência",
+            icon: <Sparkles />,
+            content: <AccountIntelligencePanel company={company} />,
+          },
           {
             value: "historico",
             label: "Histórico",
@@ -310,13 +407,20 @@ export function CompanyDetailPage() {
                 description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
               />
             ) : auditEntries.length === 0 ? (
-              <EmptyState title="Nenhuma alteração registrada" description="O histórico de criação/edição desta empresa aparecerá aqui." />
+              <EmptyState
+                title="Nenhuma alteração registrada"
+                description="O histórico de criação/edição desta empresa aparecerá aqui."
+              />
             ) : (
               <AccountCard title="Histórico de alterações">
                 {auditEntries.map((entry) => {
                   const { summary, title } = summarizeChanges(entry.changes);
                   return (
-                    <div key={entry.id} className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0" title={title}>
+                    <div
+                      key={entry.id}
+                      className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+                      title={title}
+                    >
                       <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
                         <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
                         <span>·</span>

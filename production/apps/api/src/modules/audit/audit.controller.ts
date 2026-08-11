@@ -22,7 +22,10 @@ export class AuditController {
   @Get()
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Trilha de auditoria geral real (ledger imutável, gravado por trigger de banco), paginada, restrita ao Administrador da Organização" })
+  @ApiOperation({
+    summary:
+      "Trilha de auditoria geral real (ledger imutável, gravado por trigger de banco), paginada, restrita ao Administrador da Organização",
+  })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @Query("entityTable") entityTable?: string,

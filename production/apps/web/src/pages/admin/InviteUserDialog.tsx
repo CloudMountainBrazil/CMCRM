@@ -39,7 +39,10 @@ export function InviteUserDialog({ teams, onInvited }: InviteUserDialogProps) {
     setValue,
     watch,
     formState: { errors },
-  } = useForm<InviteFormValues>({ resolver: zodResolver(inviteSchema), defaultValues: { name: "", email: "", permissionProfileSlug: "", teamId: "" } });
+  } = useForm<InviteFormValues>({
+    resolver: zodResolver(inviteSchema),
+    defaultValues: { name: "", email: "", permissionProfileSlug: "", teamId: "" },
+  });
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -84,23 +87,54 @@ export function InviteUserDialog({ teams, onInvited }: InviteUserDialogProps) {
       {temporaryPassword ? (
         <div className="flex flex-col gap-3">
           <p className="font-sans text-xs text-text">
-            Usuário criado. Senha temporária (repasse por um canal seguro — não há envio de e-mail nesta fase):
+            Usuário criado. Senha temporária (repasse por um canal seguro — não há envio de e-mail
+            nesta fase):
           </p>
-          <code className="rounded-ds bg-neutral-100 px-2 py-1.5 font-mono text-[13px] text-text">{temporaryPassword}</code>
+          <code className="rounded-ds bg-neutral-100 px-2 py-1.5 font-mono text-[13px] text-text">
+            {temporaryPassword}
+          </code>
           <Button type="button" onClick={() => handleOpenChange(false)}>
             Concluir
           </Button>
         </div>
       ) : (
         <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-          <Field label="Nome" htmlFor="invite-name" error={Boolean(errors.name)} help={errors.name?.message}>
+          <Field
+            label="Nome"
+            htmlFor="invite-name"
+            error={Boolean(errors.name)}
+            help={errors.name?.message}
+          >
             <Input id="invite-name" error={Boolean(errors.name)} {...register("name")} />
           </Field>
-          <Field label="E-mail" htmlFor="invite-email" error={Boolean(errors.email)} help={errors.email?.message}>
-            <Input id="invite-email" type="email" error={Boolean(errors.email)} {...register("email")} />
+          <Field
+            label="E-mail"
+            htmlFor="invite-email"
+            error={Boolean(errors.email)}
+            help={errors.email?.message}
+          >
+            <Input
+              id="invite-email"
+              type="email"
+              error={Boolean(errors.email)}
+              {...register("email")}
+            />
           </Field>
-          <Field label="Perfil de acesso" htmlFor="invite-perfil" error={Boolean(errors.permissionProfileSlug)} help={errors.permissionProfileSlug?.message}>
-            <Select id="invite-perfil" value={watch("permissionProfileSlug")} onValueChange={(value) => setValue("permissionProfileSlug", value, { shouldValidate: true })} options={PERFIL_OPTIONS} placeholder="Selecione…" />
+          <Field
+            label="Perfil de acesso"
+            htmlFor="invite-perfil"
+            error={Boolean(errors.permissionProfileSlug)}
+            help={errors.permissionProfileSlug?.message}
+          >
+            <Select
+              id="invite-perfil"
+              value={watch("permissionProfileSlug")}
+              onValueChange={(value) =>
+                setValue("permissionProfileSlug", value, { shouldValidate: true })
+              }
+              options={PERFIL_OPTIONS}
+              placeholder="Selecione…"
+            />
           </Field>
           <Field label="Equipe (opcional)" htmlFor="invite-team">
             <Select

@@ -17,17 +17,32 @@ export interface RecommendationDetailPanelProps {
  * versão do protótipo era só mock, não um requisito real desta fase — removida em vez de
  * fingir persistência.
  */
-export function RecommendationDetailPanel({ recommendation, recordLabel, onOpenChange, onExecute, onDismiss }: RecommendationDetailPanelProps) {
+export function RecommendationDetailPanel({
+  recommendation,
+  recordLabel,
+  onOpenChange,
+  onExecute,
+  onDismiss,
+}: RecommendationDetailPanelProps) {
   const confidenceLabel = recommendation ? formatConfidence(recommendation.confidence) : null;
 
   return (
-    <SidePanel.Overlay open={recommendation !== null} onOpenChange={onOpenChange} title={recommendation?.title ?? ""} subtitle={recordLabel}>
+    <SidePanel.Overlay
+      open={recommendation !== null}
+      onOpenChange={onOpenChange}
+      title={recommendation?.title ?? ""}
+      subtitle={recordLabel}
+    >
       {recommendation ? (
         <>
           <SidePanel.Section>
             <SidePanel.KeyValue label="Agente" value={recommendation.agentKey ?? "—"} />
-            {recommendation.reason ? <SidePanel.KeyValue label="Motivo" value={recommendation.reason} /> : null}
-            {confidenceLabel ? <SidePanel.KeyValue label="Confiança da IA" value={confidenceLabel} /> : null}
+            {recommendation.reason ? (
+              <SidePanel.KeyValue label="Motivo" value={recommendation.reason} />
+            ) : null}
+            {confidenceLabel ? (
+              <SidePanel.KeyValue label="Confiança da IA" value={confidenceLabel} />
+            ) : null}
           </SidePanel.Section>
 
           <SidePanel.Actions>

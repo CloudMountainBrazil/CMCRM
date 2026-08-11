@@ -35,21 +35,30 @@ export class CommunicationsWebhookController {
 
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
-    @Inject(WhatsappTemporalClientService) private readonly temporalClient: WhatsappTemporalClientService,
+    @Inject(WhatsappTemporalClientService)
+    private readonly temporalClient: WhatsappTemporalClientService,
   ) {}
 
   /** Handshake de verificação (doc 09 §3): Meta chama isto UMA vez ao cadastrar a URL do webhook no App Dashboard. */
   @Get()
   @HttpCode(200)
-  verify(@Query("hub.mode") mode: string, @Query("hub.verify_token") token: string, @Query("hub.challenge") challenge: string, @Res() reply: FastifyReply) {
+  verify(
+    @Query("hub.mode") mode: string,
+    @Query("hub.verify_token") token: string,
+    @Query("hub.challenge") challenge: string,
+    @Res() reply: FastifyReply,
+  ) {
     const expected = process.env.META_WEBHOOK_VERIFY_TOKEN;
-    const tokenMatches = Boolean(expected) && Boolean(token) && timingSafeEqualStrings(token, expected as string);
+    const tokenMatches =
+      Boolean(expected) && Boolean(token) && timingSafeEqualStrings(token, expected as string);
     if (expected && mode === "subscribe" && tokenMatches) {
       this.logger.log("verificação de handshake do webhook aceita");
       reply.status(200).send(challenge);
       return;
     }
-    this.logger.warn("verificação de handshake do webhook rejeitada (verify_token não bate ou META_WEBHOOK_VERIFY_TOKEN ausente)");
+    this.logger.warn(
+      "verificação de handshake do webhook rejeitada (verify_token não bate ou META_WEBHOOK_VERIFY_TOKEN ausente)",
+    );
     reply.status(403).send();
   }
 
@@ -66,7 +75,11 @@ export class CommunicationsWebhookController {
     const appSecret = process.env.META_APP_SECRET;
     const rawBody = request.rawBody;
     const signatureHeader = request.headers["x-hub-signature-256"] as string | undefined;
-    if (!appSecret || !rawBody || !verifyWhatsappSignature(appSecret, rawBody.toString("utf8"), signatureHeader)) {
+    if (
+      !appSecret ||
+      !rawBody ||
+      !verifyWhatsappSignature(appSecret, rawBody.toString("utf8"), signatureHeader)
+    ) {
       this.logger.warn("assinatura HMAC inválida (ou META_APP_SECRET ausente) — request rejeitado");
       reply.status(401).send();
       return;
@@ -75,10 +88,16 @@ export class CommunicationsWebhookController {
     const messages = extractInboundMessages(request.body);
     for (const message of messages) {
       const organization = await withScheduler(this.db, (trx) =>
-        trx.selectFrom("organizations").select("id").where("whatsapp_phone_number_id", "=", message.phoneNumberId).executeTakeFirst(),
+        trx
+          .selectFrom("organizations")
+          .select("id")
+          .where("whatsapp_phone_number_id", "=", message.phoneNumberId)
+          .executeTakeFirst(),
       );
       if (!organization) {
-        this.logger.warn(`mensagem inbound para phone_number_id=${message.phoneNumberId} sem organização configurada (whatsapp_phone_number_id) — descartada`);
+        this.logger.warn(
+          `mensagem inbound para phone_number_id=${message.phoneNumberId} sem organização configurada (whatsapp_phone_number_id) — descartada`,
+        );
         continue;
       }
       await this.temporalClient.startIngestWorkflow({

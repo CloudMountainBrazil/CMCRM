@@ -20,14 +20,20 @@ import { approvalsListRoute } from "./routes/app/approvals/index.js";
 import { calendarRoute } from "./routes/app/calendar/index.js";
 import { communicationsRoute } from "./routes/app/communications/index.js";
 import { companiesListRoute, companyDetailRoute } from "./routes/app/companies/index.js";
-import { economicGroupDetailRoute, economicGroupsListRoute } from "./routes/app/economic-groups/index.js";
+import {
+  economicGroupDetailRoute,
+  economicGroupsListRoute,
+} from "./routes/app/economic-groups/index.js";
 import { appIndexRoute } from "./routes/app/index.js";
 import { aiAnalysisRoute } from "./routes/app/intelligence/index.js";
 import { leadDetailRoute, leadsListRoute } from "./routes/app/leads/index.js";
 import { meetingDetailRoute, meetingsListRoute } from "./routes/app/meetings/index.js";
 import { messagesRoute } from "./routes/app/messages/index.js";
 import { myAccountRoute } from "./routes/app/my-account/index.js";
-import { opportunitiesListRoute, opportunityDetailRoute } from "./routes/app/opportunities/index.js";
+import {
+  opportunitiesListRoute,
+  opportunityDetailRoute,
+} from "./routes/app/opportunities/index.js";
 import { peopleListRoute, personDetailRoute } from "./routes/app/people/index.js";
 import { productsListRoute } from "./routes/app/products/index.js";
 import { reportsListRoute } from "./routes/app/reports/index.js";

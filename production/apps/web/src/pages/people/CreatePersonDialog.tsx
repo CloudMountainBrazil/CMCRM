@@ -24,7 +24,11 @@ export interface CreatePersonDialogProps {
 }
 
 /** "Pessoas" real (Fase 2, doc 10 §3, módulo `people`) — reaproveitado tanto na lista standalone quanto na aba "Pessoas" da Empresa 360. */
-export function CreatePersonDialog({ companyId, triggerLabel = "+ Pessoa", onCreated }: CreatePersonDialogProps) {
+export function CreatePersonDialog({
+  companyId,
+  triggerLabel = "+ Pessoa",
+  onCreated,
+}: CreatePersonDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +84,12 @@ export function CreatePersonDialog({ companyId, triggerLabel = "+ Pessoa", onCre
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="person-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="person-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="person-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         <Field label="Cargo (opcional)" htmlFor="person-title">
@@ -89,8 +98,18 @@ export function CreatePersonDialog({ companyId, triggerLabel = "+ Pessoa", onCre
         <Field label="Departamento (opcional)" htmlFor="person-department">
           <Input id="person-department" {...register("department")} />
         </Field>
-        <Field label="E-mail (opcional)" htmlFor="person-email" error={Boolean(errors.email)} help={errors.email?.message}>
-          <Input id="person-email" type="email" error={Boolean(errors.email)} {...register("email")} />
+        <Field
+          label="E-mail (opcional)"
+          htmlFor="person-email"
+          error={Boolean(errors.email)}
+          help={errors.email?.message}
+        >
+          <Input
+            id="person-email"
+            type="email"
+            error={Boolean(errors.email)}
+            {...register("email")}
+          />
         </Field>
         <Field label="Telefone (opcional)" htmlFor="person-phone">
           <Input id="person-phone" {...register("phone")} />

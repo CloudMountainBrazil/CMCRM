@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -18,8 +28,14 @@ export class AiKnowledgeController {
   @Get()
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Base de conhecimento corporativo real (doc 10 §3, '/app/admin/ai/knowledge') — curadoria restrita ao Administrador da Organização" })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("includeArchived") includeArchived?: string) {
+  @ApiOperation({
+    summary:
+      "Base de conhecimento corporativo real (doc 10 §3, '/app/admin/ai/knowledge') — curadoria restrita ao Administrador da Organização",
+  })
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("includeArchived") includeArchived?: string,
+  ) {
     return this.knowledge.list(tenantContext, includeArchived === "true");
   }
 
@@ -27,15 +43,26 @@ export class AiKnowledgeController {
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Cria entrada real de conhecimento corporativo curado" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateKnowledgeEntryDto) {
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateKnowledgeEntryDto,
+  ) {
     return this.knowledge.create(tenantContext, viewerEmail, dto);
   }
 
   @Patch(":id")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Edita/arquiva entrada real de conhecimento (doc 01 §8.7: 'possibilidade de corrigir/arquivar')" })
-  update(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateKnowledgeEntryDto) {
+  @ApiOperation({
+    summary:
+      "Edita/arquiva entrada real de conhecimento (doc 01 §8.7: 'possibilidade de corrigir/arquivar')",
+  })
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateKnowledgeEntryDto,
+  ) {
     return this.knowledge.update(tenantContext, id, dto);
   }
 }

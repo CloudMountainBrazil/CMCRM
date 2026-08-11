@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -62,13 +68,19 @@ export class ReportDefinitionsService {
     const compat = METRIC_COMPAT[params.metric];
     const dimension = params.dimension ?? compat.defaultDimension;
     if (!compat.dimensions.includes(dimension)) {
-      throw new BadRequestException(`métrica '${params.metric}' não aceita a dimensão '${dimension}'`);
+      throw new BadRequestException(
+        `métrica '${params.metric}' não aceita a dimensão '${dimension}'`,
+      );
     }
     if (!compat.chartTypes.includes(params.chartType)) {
-      throw new BadRequestException(`métrica '${params.metric}' não aceita o tipo de gráfico '${params.chartType}'`);
+      throw new BadRequestException(
+        `métrica '${params.metric}' não aceita o tipo de gráfico '${params.chartType}'`,
+      );
     }
     if (compat.requiresPeriod && (!params.periodStart || !params.periodEnd)) {
-      throw new BadRequestException(`métrica '${params.metric}' exige período (periodStart/periodEnd)`);
+      throw new BadRequestException(
+        `métrica '${params.metric}' exige período (periodStart/periodEnd)`,
+      );
     }
   }
 
@@ -86,7 +98,11 @@ export class ReportDefinitionsService {
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateReportDefinitionDto) {
     this.validate(dto);
     return withTenant(this.db, tenantContext, async (trx) => {
-      const actor = await trx.selectFrom("users").select(["id"]).where("email", "=", viewerEmail).executeTakeFirst();
+      const actor = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
       const inserted = await trx
         .insertInto("report_definitions")
         .values({
@@ -121,7 +137,11 @@ export class ReportDefinitionsService {
    */
   async remove(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const definition = await trx.selectFrom("report_definitions").select(["created_by_user_id as createdByUserId"]).where("id", "=", id).executeTakeFirst();
+      const definition = await trx
+        .selectFrom("report_definitions")
+        .select(["created_by_user_id as createdByUserId"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!definition) throw new NotFoundException("relatório não encontrado");
 
       const actor = await trx
@@ -133,19 +153,35 @@ export class ReportDefinitionsService {
       const isOwner = actor?.id != null && definition.createdByUserId === actor.id;
       const isAdmin = actor?.role === "org_admin" || actor?.profileSlug === "executivo-comercial";
       if (!isOwner && !isAdmin) {
-        throw new ForbiddenException("remoção restrita a quem criou o relatório ou a Administrador/Executivo Comercial");
+        throw new ForbiddenException(
+          "remoção restrita a quem criou o relatório ou a Administrador/Executivo Comercial",
+        );
       }
 
-      const deleted = await trx.deleteFrom("report_definitions").where("id", "=", id).returning(["id"]).executeTakeFirst();
+      const deleted = await trx
+        .deleteFrom("report_definitions")
+        .where("id", "=", id)
+        .returning(["id"])
+        .executeTakeFirst();
       if (!deleted) throw new NotFoundException("relatório não encontrado");
     });
   }
 
-  async getData(tenantContext: TenantContext, viewerEmail: string, id: string): Promise<ReportDataDto> {
+  async getData(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+  ): Promise<ReportDataDto> {
     const definition = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("report_definitions")
-        .select(["metric", "dimension", "chart_type as chartType", "period_start as periodStart", "period_end as periodEnd"])
+        .select([
+          "metric",
+          "dimension",
+          "chart_type as chartType",
+          "period_start as periodStart",
+          "period_end as periodEnd",
+        ])
         .where("id", "=", id)
         .executeTakeFirst(),
     );
@@ -160,11 +196,19 @@ export class ReportDefinitionsService {
   }
 
   /** Preview real ANTES de salvar (mesma execução, sem persistir) — usuário vê o gráfico montado antes de decidir dar nome e salvar. */
-  async preview(tenantContext: TenantContext, viewerEmail: string, dto: CreateReportDefinitionDto): Promise<ReportDataDto> {
+  async preview(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateReportDefinitionDto,
+  ): Promise<ReportDataDto> {
     return this.execute(tenantContext, viewerEmail, dto);
   }
 
-  private async execute(tenantContext: TenantContext, viewerEmail: string, params: ExecuteParams): Promise<ReportDataDto> {
+  private async execute(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: ExecuteParams,
+  ): Promise<ReportDataDto> {
     this.validate(params);
     const dimension = params.dimension ?? METRIC_COMPAT[params.metric].defaultDimension;
 
@@ -177,7 +221,11 @@ export class ReportDefinitionsService {
         vendedor: overview.distributionBySeller,
       };
       const distribution = distributionByDimension[dimension] ?? overview.distributionByStage;
-      const slices: ReportSlice[] = distribution.map((d) => ({ key: d.key, label: d.label, value: round1(d.value) }));
+      const slices: ReportSlice[] = distribution.map((d) => ({
+        key: d.key,
+        label: d.label,
+        value: round1(d.value),
+      }));
       return {
         chartType: params.chartType,
         slices,
@@ -186,10 +234,17 @@ export class ReportDefinitionsService {
     }
 
     if (params.metric === "win_rate") {
-      const closing = await this.analytics.closingMetrics(tenantContext, viewerEmail, params.periodStart ?? undefined, params.periodEnd ?? undefined);
+      const closing = await this.analytics.closingMetrics(
+        tenantContext,
+        viewerEmail,
+        params.periodStart ?? undefined,
+        params.periodEnd ?? undefined,
+      );
       if (dimension === "geral") {
         const winRatePct = closing.winRate !== null ? round1(closing.winRate * 100) : 0;
-        const slices: ReportSlice[] = [{ key: "geral", label: "Win rate geral", value: winRatePct }];
+        const slices: ReportSlice[] = [
+          { key: "geral", label: "Win rate geral", value: winRatePct },
+        ];
         return {
           chartType: params.chartType,
           slices,
@@ -203,23 +258,46 @@ export class ReportDefinitionsService {
           },
         };
       }
-      const buckets: WinRateBucketDto[] = dimension === "vendedor" ? closing.winRateBySeller : closing.winRateByOrigin;
-      const slices: ReportSlice[] = buckets.map((b) => ({ key: b.key, label: b.label, value: round1(b.winRate * 100) }));
+      const buckets: WinRateBucketDto[] =
+        dimension === "vendedor" ? closing.winRateBySeller : closing.winRateByOrigin;
+      const slices: ReportSlice[] = buckets.map((b) => ({
+        key: b.key,
+        label: b.label,
+        value: round1(b.winRate * 100),
+      }));
       return {
         chartType: params.chartType,
         slices,
         table: {
-          columns: [dimension === "vendedor" ? "Vendedor" : "Origem", "Ganhas", "Perdidas", "Win rate"],
+          columns: [
+            dimension === "vendedor" ? "Vendedor" : "Origem",
+            "Ganhas",
+            "Perdidas",
+            "Win rate",
+          ],
           rows: buckets.map((b) => [b.label, b.won, b.lost, `${round1(b.winRate * 100)}%`]),
         },
       };
     }
 
     if (params.metric === "sales_cycle_days") {
-      const closing = await this.analytics.closingMetrics(tenantContext, viewerEmail, params.periodStart ?? undefined, params.periodEnd ?? undefined);
+      const closing = await this.analytics.closingMetrics(
+        tenantContext,
+        viewerEmail,
+        params.periodStart ?? undefined,
+        params.periodEnd ?? undefined,
+      );
       const slices: ReportSlice[] = [
-        { key: "ganho", label: "Ciclo médio (ganho)", value: closing.avgCycleDaysWon !== null ? round1(closing.avgCycleDaysWon) : 0 },
-        { key: "perdido", label: "Ciclo médio (perdido)", value: closing.avgCycleDaysLost !== null ? round1(closing.avgCycleDaysLost) : 0 },
+        {
+          key: "ganho",
+          label: "Ciclo médio (ganho)",
+          value: closing.avgCycleDaysWon !== null ? round1(closing.avgCycleDaysWon) : 0,
+        },
+        {
+          key: "perdido",
+          label: "Ciclo médio (perdido)",
+          value: closing.avgCycleDaysLost !== null ? round1(closing.avgCycleDaysLost) : 0,
+        },
       ];
       return {
         chartType: params.chartType,
@@ -229,30 +307,62 @@ export class ReportDefinitionsService {
     }
 
     if (params.metric === "seller_activity") {
-      const rows = await this.analytics.sellerActivity(tenantContext, viewerEmail, params.periodStart ?? undefined, params.periodEnd ?? undefined);
+      const rows = await this.analytics.sellerActivity(
+        tenantContext,
+        viewerEmail,
+        params.periodStart ?? undefined,
+        params.periodEnd ?? undefined,
+      );
       return {
         chartType: params.chartType,
         series: [
-          { key: "reunioes", label: "Reuniões", points: rows.map((r) => ({ x: r.sellerName, y: r.meetingsCount })) },
-          { key: "tarefas", label: "Tarefas concluídas", points: rows.map((r) => ({ x: r.sellerName, y: r.tasksCompletedCount })) },
-          { key: "comunicacoes", label: "Comunicações", points: rows.map((r) => ({ x: r.sellerName, y: r.communicationsCount })) },
+          {
+            key: "reunioes",
+            label: "Reuniões",
+            points: rows.map((r) => ({ x: r.sellerName, y: r.meetingsCount })),
+          },
+          {
+            key: "tarefas",
+            label: "Tarefas concluídas",
+            points: rows.map((r) => ({ x: r.sellerName, y: r.tasksCompletedCount })),
+          },
+          {
+            key: "comunicacoes",
+            label: "Comunicações",
+            points: rows.map((r) => ({ x: r.sellerName, y: r.communicationsCount })),
+          },
         ],
         table: {
           columns: ["Vendedor", "Reuniões", "Tarefas concluídas", "Comunicações"],
-          rows: rows.map((r) => [r.sellerName, r.meetingsCount, r.tasksCompletedCount, r.communicationsCount]),
+          rows: rows.map((r) => [
+            r.sellerName,
+            r.meetingsCount,
+            r.tasksCompletedCount,
+            r.communicationsCount,
+          ]),
         },
       };
     }
 
     if (params.metric === "lead_origin_performance") {
       const rows = await this.analytics.leadOriginPerformance(tenantContext, viewerEmail);
-      const slices: ReportSlice[] = rows.map((r) => ({ key: r.origin, label: r.origin, value: round1(r.conversionRate * 100) }));
+      const slices: ReportSlice[] = rows.map((r) => ({
+        key: r.origin,
+        label: r.origin,
+        value: round1(r.conversionRate * 100),
+      }));
       return {
         chartType: params.chartType,
         slices,
         table: {
           columns: ["Origem", "Leads", "Convertidos", "Taxa de conversão", "Receita ganha (R$)"],
-          rows: rows.map((r) => [r.origin, r.leadsCount, r.convertedCount, `${round1(r.conversionRate * 100)}%`, round1(r.wonValue)]),
+          rows: rows.map((r) => [
+            r.origin,
+            r.leadsCount,
+            r.convertedCount,
+            `${round1(r.conversionRate * 100)}%`,
+            round1(r.wonValue),
+          ]),
         },
       };
     }
@@ -288,7 +398,13 @@ export class ReportDefinitionsService {
 
     return {
       chartType: params.chartType,
-      series: [{ key: "win_rate", label: "Win rate", points: points.map((p) => ({ x: p.key, y: round1(p.winRate * 100) })) }],
+      series: [
+        {
+          key: "win_rate",
+          label: "Win rate",
+          points: points.map((p) => ({ x: p.key, y: round1(p.winRate * 100) })),
+        },
+      ],
       table: {
         columns: ["Mês", "Ganhas", "Perdidas", "Win rate"],
         rows: points.map((p) => [p.key, p.won, p.lost, `${round1(p.winRate * 100)}%`]),

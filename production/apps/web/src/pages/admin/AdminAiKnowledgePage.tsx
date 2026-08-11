@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
-import { createKnowledgeEntry, listKnowledgeEntries, updateKnowledgeEntry, type KnowledgeEntryDto } from "../../api/ai.js";
+import {
+  createKnowledgeEntry,
+  listKnowledgeEntries,
+  updateKnowledgeEntry,
+  type KnowledgeEntryDto,
+} from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
@@ -26,7 +31,13 @@ export function AdminAiKnowledgePage() {
     setLoading(true);
     listKnowledgeEntries()
       .then((data) => !cancelled && setEntries(data))
-      .catch((err) => !cancelled && setError(err instanceof ApiError ? err.message : "Não foi possível carregar o conhecimento."))
+      .catch(
+        (err) =>
+          !cancelled &&
+          setError(
+            err instanceof ApiError ? err.message : "Não foi possível carregar o conhecimento.",
+          ),
+      )
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -68,32 +79,76 @@ export function AdminAiKnowledgePage() {
   }
 
   return (
-    <AdminLayout active="ia-conhecimento" title="Conhecimento" description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA.">
+    <AdminLayout
+      active="ia-conhecimento"
+      title="Conhecimento"
+      description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA."
+    >
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Nova entrada</h4>
-        <input id="knowledge-title" placeholder="Título" value={title} onChange={(e) => setTitle(e.target.value)} className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
-        <textarea id="knowledge-content" placeholder="Conteúdo" value={content} onChange={(e) => setContent(e.target.value)} rows={3} className="rounded-ds border border-border bg-surface px-3 py-2 font-sans text-sm text-text" />
-        <input id="knowledge-source" placeholder="Fonte (opcional)" value={source} onChange={(e) => setSource(e.target.value)} className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text" />
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Nova entrada
+        </h4>
+        <input
+          id="knowledge-title"
+          placeholder="Título"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+        />
+        <textarea
+          id="knowledge-content"
+          placeholder="Conteúdo"
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          rows={3}
+          className="rounded-ds border border-border bg-surface px-3 py-2 font-sans text-sm text-text"
+        />
+        <input
+          id="knowledge-source"
+          placeholder="Fonte (opcional)"
+          value={source}
+          onChange={(e) => setSource(e.target.value)}
+          className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+        />
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
-        <Button variant="primary" className="self-start" disabled={saving} onClick={() => void handleCreate()}>
+        <Button
+          variant="primary"
+          className="self-start"
+          disabled={saving}
+          onClick={() => void handleCreate()}
+        >
           {saving ? "Salvando…" : "Adicionar"}
         </Button>
       </div>
 
       {entries.length === 0 ? (
-        <EmptyState title="Nenhuma entrada de conhecimento ainda" description="Adicione a primeira entrada acima." />
+        <EmptyState
+          title="Nenhuma entrada de conhecimento ainda"
+          description="Adicione a primeira entrada acima."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           {entries.map((entry) => (
-            <div key={entry.id} className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3">
+            <div
+              key={entry.id}
+              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div className="font-sans text-[13px] font-semibold text-text">{entry.title}</div>
-                <Badge variant={entry.archivedAt ? "inactive" : "success"}>{entry.archivedAt ? "Arquivada" : "Ativa"}</Badge>
+                <Badge variant={entry.archivedAt ? "inactive" : "success"}>
+                  {entry.archivedAt ? "Arquivada" : "Ativa"}
+                </Badge>
               </div>
               <p className="font-sans text-xs text-text-soft">{entry.content}</p>
-              {entry.source ? <p className="font-sans text-[11px] text-text-muted">Fonte: {entry.source}</p> : null}
+              {entry.source ? (
+                <p className="font-sans text-[11px] text-text-muted">Fonte: {entry.source}</p>
+              ) : null}
               <div>
-                <Button variant="secondary" className="h-7 px-2.5 text-[11px]" onClick={() => void handleArchiveToggle(entry)}>
+                <Button
+                  variant="secondary"
+                  className="h-7 px-2.5 text-[11px]"
+                  onClick={() => void handleArchiveToggle(entry)}
+                >
                   {entry.archivedAt ? "Reativar" : "Arquivar"}
                 </Button>
               </div>

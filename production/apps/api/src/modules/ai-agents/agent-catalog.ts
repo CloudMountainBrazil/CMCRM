@@ -32,7 +32,12 @@ export type AgentKey =
   | "analise-ia"
   | "copiloto";
 
-export type AutonomyLevel = "automatico_informativo" | "pacote_aprovacao" | "aprovacao_antes_envio" | "sempre_humana" | "n5_opcional";
+export type AutonomyLevel =
+  | "automatico_informativo"
+  | "pacote_aprovacao"
+  | "aprovacao_antes_envio"
+  | "sempre_humana"
+  | "n5_opcional";
 
 export interface AgentDefinition {
   key: AgentKey;
@@ -50,9 +55,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "assistente-comercial",
     name: "Assistente Comercial",
-    description: "Meu Dia, prioridades, busca, preparação de reunião, tarefas e próximos passos, consultas em linguagem natural sobre o CRM.",
+    description:
+      "Meu Dia, prioridades, busca, preparação de reunião, tarefas e próximos passos, consultas em linguagem natural sobre o CRM.",
     targetTypes: ["none"],
-    skills: ["priorizar-tarefas-do-dia", "resumir-carteira", "responder-consulta-em-linguagem-natural"],
+    skills: [
+      "priorizar-tarefas-do-dia",
+      "resumir-carteira",
+      "responder-consulta-em-linguagem-natural",
+    ],
     tools: ["list_my_open_tasks", "list_my_leads", "list_my_opportunities"],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
@@ -61,10 +71,16 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "comunicacao",
     name: "Comunicação",
-    description: "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio) e extrai telefone/cargo da assinatura quando divergem do já cadastrado (doc 12 §3 Fase 13).",
+    description:
+      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio) e extrai telefone/cargo da assinatura quando divergem do já cadastrado (doc 12 §3 Fase 13).",
     targetTypes: ["lead", "company"],
     skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
-    tools: ["get_company", "get_latest_inbound_message", "get_account_contacts", "list_recent_communications"],
+    tools: [
+      "get_company",
+      "get_latest_inbound_message",
+      "get_account_contacts",
+      "list_recent_communications",
+    ],
     baselineAutonomy: "aprovacao_antes_envio",
     baselineActionLabel: "Rascunho de e-mail/WhatsApp — aprovação antes do envio (doc 01 §11.2)",
     realExecutionSupport: "full",
@@ -72,7 +88,8 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "reunioes",
     name: "Reuniões",
-    description: "Briefing pré-reunião, transcrição, resumo, decisões, tarefas e follow-up, sugestões de atualização do CRM.",
+    description:
+      "Briefing pré-reunião, transcrição, resumo, decisões, tarefas e follow-up, sugestões de atualização do CRM.",
     targetTypes: ["opportunity"],
     skills: ["gerar-briefing-pre-reuniao", "extrair-decisoes-e-tarefas"],
     tools: ["list_recent_meetings"],
@@ -83,7 +100,8 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "inteligencia-oportunidade",
     name: "Inteligência de Oportunidade",
-    description: "Saúde da oportunidade, riscos, stakeholders, objeções, dados ausentes, plano de avanço, recomendação de estágio, explicação da probabilidade.",
+    description:
+      "Saúde da oportunidade, riscos, stakeholders, objeções, dados ausentes, plano de avanço, recomendação de estágio, explicação da probabilidade.",
     targetTypes: ["opportunity"],
     skills: ["avaliar-saude-da-oportunidade", "explicar-probabilidade"],
     tools: ["get_opportunity", "list_opportunity_activities"],
@@ -94,7 +112,8 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "atendimento-inicial-whatsapp",
     name: "Atendimento Inicial WhatsApp",
-    description: "Recepção, qualificação, criação de lead, coleta de dados, transferência, resposta baseada em conhecimento.",
+    description:
+      "Recepção, qualificação, criação de lead, coleta de dados, transferência, resposta baseada em conhecimento.",
     targetTypes: ["lead"],
     skills: ["qualificar-lead-inicial", "responder-com-base-em-conhecimento"],
     tools: ["get_lead"],
@@ -105,18 +124,21 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "qualidade-crm",
     name: "Qualidade do CRM",
-    description: "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
+    description:
+      "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
     targetTypes: ["lead", "company", "opportunity"],
     skills: ["detectar-dado-incompleto", "detectar-registro-sem-acao"],
     tools: ["get_lead", "get_company", "get_account_contacts"],
     baselineAutonomy: "pacote_aprovacao",
-    baselineActionLabel: "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
+    baselineActionLabel:
+      "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
     realExecutionSupport: "full",
   },
   {
     key: "gestor-comercial",
     name: "Gestor Comercial",
-    description: "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
+    description:
+      "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
     targetTypes: ["none"],
     skills: ["resumir-pipeline-em-risco", "gerar-forecast-simples"],
     tools: ["list_open_opportunities_summary"],
@@ -127,21 +149,34 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "inteligencia-conta",
     name: "Inteligência de Conta",
-    description: "Mapa de influência, estimativa de Share of Wallet e poder de compra da empresa alvo, sintetizados a partir de contatos reais + histórico real do CRM (doc 12 Fase 16).",
+    description:
+      "Mapa de influência, estimativa de Share of Wallet e poder de compra da empresa alvo, sintetizados a partir de contatos reais + histórico real do CRM (doc 12 Fase 16).",
     targetTypes: ["company"],
     skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
-    tools: ["get_company", "get_account_contacts", "list_company_opportunities", "list_recent_communications"],
+    tools: [
+      "get_company",
+      "get_account_contacts",
+      "list_company_opportunities",
+      "list_recent_communications",
+    ],
     baselineAutonomy: "automatico_informativo",
-    baselineActionLabel: "Análise de inteligência de conta — automática e informativa (doc 12 §3 Fase 16)",
+    baselineActionLabel:
+      "Análise de inteligência de conta — automática e informativa (doc 12 §3 Fase 16)",
     realExecutionSupport: "full",
   },
   {
     key: "analise-ia",
     name: "Análise de IA",
-    description: "Análise real sob pedido em linguagem natural (\"Inteligência - Análise de IA\") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).",
+    description:
+      'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).',
     targetTypes: ["none"],
     skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
-    tools: ["query_win_rate_series", "query_pipeline_snapshot", "query_seller_activity", "query_lead_origin_performance"],
+    tools: [
+      "query_win_rate_series",
+      "query_pipeline_snapshot",
+      "query_seller_activity",
+      "query_lead_origin_performance",
+    ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",
     realExecutionSupport: "full",
@@ -149,7 +184,8 @@ export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "copiloto",
     name: "Copiloto",
-    description: "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário (doc 12 §3 Fase 20).",
+    description:
+      "Assistente conversacional flutuante, multi-turno, disponível em qualquer tela — responde dúvida de uso do produto e pergunta real sobre dado do CRM dentro do escopo de visibilidade do usuário (doc 12 §3 Fase 20).",
     targetTypes: ["none"],
     skills: ["responder-duvida-de-produto", "consultar-dado-real-do-crm-com-escopo"],
     tools: [

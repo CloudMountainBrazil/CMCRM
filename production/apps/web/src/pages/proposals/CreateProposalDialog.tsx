@@ -75,7 +75,8 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
     const price = Number(product.referencePrice);
     const quantity = Number(item.quantity.replace(",", "."));
     const discount = Number(item.discountPercent.replace(",", "."));
-    if (!Number.isFinite(price) || !Number.isFinite(quantity) || !Number.isFinite(discount)) return 0;
+    if (!Number.isFinite(price) || !Number.isFinite(quantity) || !Number.isFinite(discount))
+      return 0;
     return Math.round(price * quantity * (1 - discount / 100) * 100) / 100;
   }
 
@@ -91,7 +92,9 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
         setError("Quantidade inválida em um dos itens.");
         return;
       }
-      const discountPercent = item.discountPercent.trim() ? Number(item.discountPercent.replace(",", ".")) : 0;
+      const discountPercent = item.discountPercent.trim()
+        ? Number(item.discountPercent.replace(",", "."))
+        : 0;
       if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) {
         setError("Desconto inválido (0 a 100) em um dos itens.");
         return;
@@ -144,13 +147,19 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
       >
         <div className="flex flex-col gap-2">
           {items.map((item, index) => (
-            <div key={index} className="flex items-end gap-2 rounded-ds border border-border bg-mist/40 p-2">
+            <div
+              key={index}
+              className="flex items-end gap-2 rounded-ds border border-border bg-mist/40 p-2"
+            >
               <Field label="Produto" htmlFor={`proposal-item-${index}-product`} className="flex-1">
                 <Select
                   id={`proposal-item-${index}-product`}
                   value={item.productId}
                   onValueChange={(value) => updateItem(index, { productId: value })}
-                  options={[{ value: "", label: "Selecione…" }, ...products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` }))]}
+                  options={[
+                    { value: "", label: "Selecione…" },
+                    ...products.map((p) => ({ value: p.id, label: `${p.code} — ${p.name}` })),
+                  ]}
                 />
               </Field>
               <Field label="Qtd." htmlFor={`proposal-item-${index}-qty`} className="w-16">
@@ -171,12 +180,23 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
                   className="w-full rounded-md border border-border bg-surface px-2 py-1.5 font-sans text-xs text-text outline-none focus:border-accent"
                 />
               </Field>
-              <Button type="button" variant="secondary" className="h-8 px-2 text-xs" disabled={items.length === 1} onClick={() => removeItem(index)}>
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-8 px-2 text-xs"
+                disabled={items.length === 1}
+                onClick={() => removeItem(index)}
+              >
                 Remover
               </Button>
             </div>
           ))}
-          <Button type="button" variant="secondary" className="h-7 self-start px-2 text-xs" onClick={addItem}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-7 self-start px-2 text-xs"
+            onClick={addItem}
+          >
             + Item
           </Button>
         </div>
@@ -204,11 +224,17 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
             id="proposal-responsible"
             value={responsibleUserId}
             onValueChange={setResponsibleUserId}
-            options={[{ value: "", label: "Sem responsável definido" }, ...users.map((u) => ({ value: u.id, label: u.name }))]}
+            options={[
+              { value: "", label: "Sem responsável definido" },
+              ...users.map((u) => ({ value: u.id, label: u.name })),
+            ]}
           />
         </Field>
 
-        <p className="font-sans text-[11px] text-text-muted">Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao salvar)</p>
+        <p className="font-sans text-[11px] text-text-muted">
+          Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
+          salvar)
+        </p>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Criando…" : "Criar proposta"}

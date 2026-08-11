@@ -1,13 +1,24 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, type BadgeVariant, DataTable, EmptyState, FilterBar, SkeletonStack } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  SkeletonStack,
+} from "design-system";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { formatLastInteraction } from "../companies/format.js";
 import { CreatePersonDialog } from "./CreatePersonDialog.js";
 import { decisionRoleLabel } from "./format.js";
 
-const INFLUENCE_VARIANT: Record<string, BadgeVariant> = { alta: "success", media: "warning", baixa: "inactive" };
+const INFLUENCE_VARIANT: Record<string, BadgeVariant> = {
+  alta: "success",
+  media: "warning",
+  baixa: "inactive",
+};
 const INFLUENCE_LABEL: Record<string, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
 
 /**
@@ -41,7 +52,12 @@ export function PeoplePage() {
   }, [searchQuery, generation]);
 
   const columns: ColumnDef<PersonListItemDto>[] = [
-    { id: "nome", header: "Nome", accessorFn: (row) => row.name, cell: ({ row }) => <span className="font-semibold text-text">{row.original.name}</span> },
+    {
+      id: "nome",
+      header: "Nome",
+      accessorFn: (row) => row.name,
+      cell: ({ row }) => <span className="font-semibold text-text">{row.original.name}</span>,
+    },
     { id: "cargo", header: "Cargo", accessorFn: (row) => row.title ?? "—" },
     {
       id: "empresa",
@@ -49,7 +65,11 @@ export function PeoplePage() {
       accessorFn: (row) => row.companyName ?? "—",
       cell: ({ getValue }) => <span className="text-text-muted">{getValue<string>()}</span>,
     },
-    { id: "papel", header: "Papel de decisão", accessorFn: (row) => decisionRoleLabel(row.decisionRole) },
+    {
+      id: "papel",
+      header: "Papel de decisão",
+      accessorFn: (row) => decisionRoleLabel(row.decisionRole),
+    },
     { id: "email", header: "E-mail", accessorFn: (row) => row.emails[0] ?? "—" },
     { id: "responsavel", header: "Responsável", accessorFn: (row) => row.ownerName ?? "—" },
     {
@@ -58,7 +78,9 @@ export function PeoplePage() {
       accessorFn: (row) => row.influence ?? "",
       cell: ({ row }) =>
         row.original.influence ? (
-          <Badge variant={INFLUENCE_VARIANT[row.original.influence] ?? "inactive"}>{INFLUENCE_LABEL[row.original.influence] ?? row.original.influence}</Badge>
+          <Badge variant={INFLUENCE_VARIANT[row.original.influence] ?? "inactive"}>
+            {INFLUENCE_LABEL[row.original.influence] ?? row.original.influence}
+          </Badge>
         ) : (
           <span className="text-text-muted">—</span>
         ),
@@ -67,7 +89,11 @@ export function PeoplePage() {
       id: "ultima",
       header: "Última interação",
       accessorFn: (row) => row.lastInteractionAt ?? "",
-      cell: ({ row }) => <span className="text-text-muted">{formatLastInteraction(row.original.lastInteractionAt)}</span>,
+      cell: ({ row }) => (
+        <span className="text-text-muted">
+          {formatLastInteraction(row.original.lastInteractionAt)}
+        </span>
+      ),
     },
   ];
 
@@ -77,24 +103,43 @@ export function PeoplePage() {
         <div>
           <h1 className="text-xl font-semibold text-text">Pessoas</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${people.length} ${people.length === 1 ? "registro" : "registros"}`}
+            {loading
+              ? "Carregando…"
+              : `${people.length} ${people.length === 1 ? "registro" : "registros"}`}
           </p>
         </div>
         <CreatePersonDialog onCreated={() => setGeneration((g) => g + 1)} />
       </div>
 
-      <FilterBar searchValue={searchQuery} onSearchChange={setSearchQuery} searchPlaceholder="Buscar pessoa…" searchLabel="Buscar pessoas" />
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Buscar pessoa…"
+        searchLabel="Buscar pessoas"
+      />
 
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
       ) : people.length === 0 && !searchQuery.trim() ? (
-        <EmptyState title="Nenhuma pessoa cadastrada ainda" description="Crie a primeira pessoa ou vincule contatos a partir da Empresa 360." />
+        <EmptyState
+          title="Nenhuma pessoa cadastrada ainda"
+          description="Crie a primeira pessoa ou vincule contatos a partir da Empresa 360."
+        />
       ) : people.length === 0 ? (
-        <EmptyState title="Nenhum resultado para a busca" description="Ajuste o termo buscado ou limpe a busca." />
+        <EmptyState
+          title="Nenhum resultado para a busca"
+          description="Ajuste o termo buscado ou limpe a busca."
+        />
       ) : (
-        <DataTable columns={columns} data={people} getRowId={(row) => row.id} onRowClick={(row) => navigate({ to: `/app/people/${row.id}` })} caption="Pessoas" />
+        <DataTable
+          columns={columns}
+          data={people}
+          getRowId={(row) => row.id}
+          onRowClick={(row) => navigate({ to: `/app/people/${row.id}` })}
+          caption="Pessoas"
+        />
       )}
     </div>
   );

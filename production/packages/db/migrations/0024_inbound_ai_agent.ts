@@ -10,7 +10,12 @@ import { Kysely } from "kysely";
  * oportunidade real, a aprovação também deixa de fazer sentido).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("approvals").addColumn("related_company_id", "uuid", (c) => c.references("companies.id").onDelete("cascade")).execute();
+  await db.schema
+    .alterTable("approvals")
+    .addColumn("related_company_id", "uuid", (c) =>
+      c.references("companies.id").onDelete("cascade"),
+    )
+    .execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

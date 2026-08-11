@@ -25,7 +25,12 @@ export function AdminCommercialRulesPage() {
         if (!cancelled) setThresholdInput(organization.discountApprovalThresholdPercent);
       })
       .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : "Não foi possível carregar as regras comerciais.");
+        if (!cancelled)
+          setError(
+            err instanceof ApiError
+              ? err.message
+              : "Não foi possível carregar as regras comerciais.",
+          );
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -60,10 +65,16 @@ export function AdminCommercialRulesPage() {
   }
 
   return (
-    <AdminLayout active="comercial" title="Regras comerciais" description="Limite real de desconto sem escalonamento — acima disto, o envio de uma proposta exige aprovação real (fila de Aprovações).">
+    <AdminLayout
+      active="comercial"
+      title="Regras comerciais"
+      description="Limite real de desconto sem escalonamento — acima disto, o envio de uma proposta exige aprovação real (fila de Aprovações)."
+    >
       <div className="flex max-w-sm flex-col gap-3 rounded-ds border border-border bg-surface p-4">
         <label className="flex flex-col gap-1.5">
-          <span className="font-sans text-xs font-medium text-text">Limite de desconto sem aprovação (%)</span>
+          <span className="font-sans text-xs font-medium text-text">
+            Limite de desconto sem aprovação (%)
+          </span>
           <input
             id="discount-approval-threshold"
             type="text"
@@ -75,7 +86,12 @@ export function AdminCommercialRulesPage() {
         </label>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         {saved ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
-        <Button variant="primary" className="self-start" disabled={saving} onClick={() => void handleSave()}>
+        <Button
+          variant="primary"
+          className="self-start"
+          disabled={saving}
+          onClick={() => void handleSave()}
+        >
           {saving ? "Salvando…" : "Salvar"}
         </Button>
       </div>

@@ -1,5 +1,15 @@
-import { BadGatewayException, BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { fetchCnpjFromBrasilApi, CnpjLookupNotFoundError, CnpjLookupUpstreamError } from "./brasilapi.client.js";
+import {
+  BadGatewayException,
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  fetchCnpjFromBrasilApi,
+  CnpjLookupNotFoundError,
+  CnpjLookupUpstreamError,
+} from "./brasilapi.client.js";
 import { extractPdfFullText } from "./pdf-cnpj-extractor.js";
 import { extractCnpjFromImage } from "./vision-cnpj-extractor.js";
 import { findCnpjCandidateInText, isValidCnpj, normalizeCnpj } from "./cnpj.util.js";
@@ -25,7 +35,8 @@ export class CnpjEnrichmentService {
   /** Fail-fast real (dígito verificador) antes de qualquer chamada externa — nunca gasta uma consulta com CNPJ obviamente inválido. */
   async lookup(rawCnpj: string): Promise<CnpjEnrichmentResult> {
     const digits = normalizeCnpj(rawCnpj);
-    if (!isValidCnpj(digits)) throw new BadRequestException("CNPJ inválido (dígito verificador não confere)");
+    if (!isValidCnpj(digits))
+      throw new BadRequestException("CNPJ inválido (dígito verificador não confere)");
 
     try {
       return await fetchCnpjFromBrasilApi(digits);
@@ -50,7 +61,9 @@ export class CnpjEnrichmentService {
     try {
       return await fetchCnpjFromBrasilApi(digits);
     } catch (err) {
-      this.logger.warn(`enriquecimento de CNPJ ${digits} falhou (não bloqueia o cadastro): ${err instanceof Error ? err.message : String(err)}`);
+      this.logger.warn(
+        `enriquecimento de CNPJ ${digits} falhou (não bloqueia o cadastro): ${err instanceof Error ? err.message : String(err)}`,
+      );
       return null;
     }
   }
@@ -68,18 +81,27 @@ export class CnpjEnrichmentService {
       const text = await extractPdfFullText(buffer);
       candidate = findCnpjCandidateInText(text);
       if (!candidate) {
-        throw new BadRequestException("não foi possível ler um CNPJ válido no texto do PDF — tente uma foto nítida do documento ou digite o CNPJ manualmente");
+        throw new BadRequestException(
+          "não foi possível ler um CNPJ válido no texto do PDF — tente uma foto nítida do documento ou digite o CNPJ manualmente",
+        );
       }
     } else if (IMAGE_MIME_TYPES.has(mimeType)) {
       const apiKey = process.env.OPENAI_API_KEY;
-      if (!apiKey) throw new BadGatewayException("extração de CNPJ por imagem indisponível (sem credencial de IA de plataforma configurada) — digite o CNPJ manualmente");
+      if (!apiKey)
+        throw new BadGatewayException(
+          "extração de CNPJ por imagem indisponível (sem credencial de IA de plataforma configurada) — digite o CNPJ manualmente",
+        );
       const extracted = await extractCnpjFromImage(apiKey, buffer, mimeType);
       if (!extracted || !isValidCnpj(extracted)) {
-        throw new BadRequestException("não foi possível identificar um CNPJ válido na imagem — tente uma foto mais nítida ou digite o CNPJ manualmente");
+        throw new BadRequestException(
+          "não foi possível identificar um CNPJ válido na imagem — tente uma foto mais nítida ou digite o CNPJ manualmente",
+        );
       }
       candidate = normalizeCnpj(extracted);
     } else {
-      throw new BadRequestException(`tipo de arquivo não suportado para extração de CNPJ: ${mimeType} (envie PDF ou imagem JPEG/PNG/WebP)`);
+      throw new BadRequestException(
+        `tipo de arquivo não suportado para extração de CNPJ: ${mimeType} (envie PDF ou imagem JPEG/PNG/WebP)`,
+      );
     }
 
     const enrichment = await this.lookup(candidate);

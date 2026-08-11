@@ -18,11 +18,15 @@ const IV_LENGTH_BYTES = 12;
 function loadKey(): Buffer {
   const base64Key = process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY;
   if (!base64Key) {
-    throw new Error("INTEGRATIONS_TOKEN_ENCRYPTION_KEY ausente — necessária para cifrar/decifrar tokens de integração em repouso (copiar .env.example para .env).");
+    throw new Error(
+      "INTEGRATIONS_TOKEN_ENCRYPTION_KEY ausente — necessária para cifrar/decifrar tokens de integração em repouso (copiar .env.example para .env).",
+    );
   }
   const key = Buffer.from(base64Key, "base64");
   if (key.length !== 32) {
-    throw new Error(`INTEGRATIONS_TOKEN_ENCRYPTION_KEY deve decodificar para 32 bytes (AES-256) — decodificou para ${key.length} bytes.`);
+    throw new Error(
+      `INTEGRATIONS_TOKEN_ENCRYPTION_KEY deve decodificar para 32 bytes (AES-256) — decodificou para ${key.length} bytes.`,
+    );
   }
   return key;
 }
@@ -40,10 +44,15 @@ export function decryptSecret(encoded: string): string {
   const key = loadKey();
   const [ivB64, authTagB64, ciphertextB64] = encoded.split(":");
   if (!ivB64 || !authTagB64 || !ciphertextB64) {
-    throw new Error("Formato inválido de segredo cifrado de integração (esperado iv:authTag:ciphertext).");
+    throw new Error(
+      "Formato inválido de segredo cifrado de integração (esperado iv:authTag:ciphertext).",
+    );
   }
   const decipher = createDecipheriv(ALGORITHM, key, Buffer.from(ivB64, "base64"));
   decipher.setAuthTag(Buffer.from(authTagB64, "base64"));
-  const plaintext = Buffer.concat([decipher.update(Buffer.from(ciphertextB64, "base64")), decipher.final()]);
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(ciphertextB64, "base64")),
+    decipher.final(),
+  ]);
   return plaintext.toString("utf8");
 }

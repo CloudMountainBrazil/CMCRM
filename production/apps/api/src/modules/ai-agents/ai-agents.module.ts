@@ -26,7 +26,19 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
  * ver nota de arquitetura em `approvals.service.ts`.
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, LeadsModule, OpportunitiesModule, CompaniesModule, TasksModule, AiRunsModule, AiKnowledgeModule, AiMemoryModule, CommunicationsModule, PeopleModule],
+  imports: [
+    IdentityModule,
+    PermissionsModule,
+    LeadsModule,
+    OpportunitiesModule,
+    CompaniesModule,
+    TasksModule,
+    AiRunsModule,
+    AiKnowledgeModule,
+    AiMemoryModule,
+    CommunicationsModule,
+    PeopleModule,
+  ],
   controllers: [AiAgentsController],
   providers: [AiAgentsService, AiAgentsTemporalClientService, AiApprovalDecisionListener],
   exports: [AiAgentsService],

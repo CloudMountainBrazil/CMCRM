@@ -49,7 +49,12 @@ export interface NavGroup {
 export const NAV_TOP: NavItem[] = [
   { label: "Meu Dia", path: "/app/today", icon: TodayIcon },
   { label: "Calendário", path: "/app/calendar", icon: CalendarIcon },
-  { label: "E-Mail", path: "/app/communications", icon: CommunicationsIcon, countKey: "communications" },
+  {
+    label: "E-Mail",
+    path: "/app/communications",
+    icon: CommunicationsIcon,
+    countKey: "communications",
+  },
   // Fase 11.4 Parte C (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md), correção pós-fechamento
   // 09/08/2026 (pedido explícito do proprietário do produto ao validar a fase): "Comunicações"
   // renomeado para "E-Mail" e filtrado a channel==="email" (CommunicationsPage.tsx) — decisão
@@ -58,7 +63,13 @@ export const NAV_TOP: NavItem[] = [
   // continua em formato de bolha de chat por enquanto (reaproveita CommunicationsQueueView,
   // mesmo componente de "Mensagens") — gap explícito registrado na seção 6, não resolve
   // sozinho a expectativa de "parecer um cliente de e-mail".
-  { label: "Mensagens", path: "/app/messages", icon: CommunicationsIcon, countKey: "messages", requiresWhatsapp: true },
+  {
+    label: "Mensagens",
+    path: "/app/messages",
+    icon: CommunicationsIcon,
+    countKey: "messages",
+    requiresWhatsapp: true,
+  },
 ];
 
 export const NAV_GROUPS: NavGroup[] = [

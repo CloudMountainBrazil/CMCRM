@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -17,7 +28,9 @@ export class ProductsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista o catálogo de produtos real da organização, opcionalmente filtrado por status" })
+  @ApiOperation({
+    summary: "Lista o catálogo de produtos real da organização, opcionalmente filtrado por status",
+  })
   list(@TenantCtx() tenantContext: TenantContext, @Query("status") status?: string) {
     return this.products.list(tenantContext, status);
   }
@@ -33,7 +46,10 @@ export class ProductsController {
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Cria produto real no catálogo. Restrito a perfis com permissão de escrita (403 real para Visualizador)." })
+  @ApiOperation({
+    summary:
+      "Cria produto real no catálogo. Restrito a perfis com permissão de escrita (403 real para Visualizador).",
+  })
   create(@TenantCtx() tenantContext: TenantContext, @Body() dto: CreateProductDto) {
     return this.products.create(tenantContext, dto);
   }
@@ -42,14 +58,21 @@ export class ProductsController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Edita produto real do catálogo." })
-  update(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string, @Body() dto: UpdateProductDto) {
+  update(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: UpdateProductDto,
+  ) {
     return this.products.update(tenantContext, id, dto);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Remove produto real do catálogo. Propostas já criadas preservam sua própria cópia dos dados do item." })
+  @ApiOperation({
+    summary:
+      "Remove produto real do catálogo. Propostas já criadas preservam sua própria cópia dos dados do item.",
+  })
   remove(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
     return this.products.remove(tenantContext, id);
   }

@@ -24,7 +24,9 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
   const [error, setError] = useState<string | null>(null);
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
-  const [opportunityName, setOpportunityName] = useState(lead.contactName ? `Oportunidade — ${lead.contactName}` : "");
+  const [opportunityName, setOpportunityName] = useState(
+    lead.contactName ? `Oportunidade — ${lead.contactName}` : "",
+  );
   const [value, setValue] = useState("");
 
   function handleOpenChange(next: boolean) {
@@ -86,13 +88,25 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
               setCompanyName(company.name);
             }}
           />
-          {companyName ? <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p> : null}
+          {companyName ? (
+            <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p>
+          ) : null}
         </Field>
         <Field label="Nome da oportunidade" htmlFor="convert-lead-opportunity-name">
-          <Input id="convert-lead-opportunity-name" value={opportunityName} onChange={(event) => setOpportunityName(event.target.value)} />
+          <Input
+            id="convert-lead-opportunity-name"
+            value={opportunityName}
+            onChange={(event) => setOpportunityName(event.target.value)}
+          />
         </Field>
         <Field label="Valor (opcional)" htmlFor="convert-lead-value">
-          <Input id="convert-lead-value" inputMode="decimal" placeholder="0,00" value={value} onChange={(event) => setValue(event.target.value)} />
+          <Input
+            id="convert-lead-value"
+            inputMode="decimal"
+            placeholder="0,00"
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+          />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         <div className="flex justify-end gap-2">

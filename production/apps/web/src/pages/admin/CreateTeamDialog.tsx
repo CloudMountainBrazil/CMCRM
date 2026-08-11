@@ -17,7 +17,10 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<z.infer<typeof teamSchema>>({ resolver: zodResolver(teamSchema), defaultValues: { name: "" } });
+  } = useForm<z.infer<typeof teamSchema>>({
+    resolver: zodResolver(teamSchema),
+    defaultValues: { name: "" },
+  });
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -53,7 +56,12 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <Field label="Nome" htmlFor="team-name" error={Boolean(errors.name)} help={errors.name?.message}>
+        <Field
+          label="Nome"
+          htmlFor="team-name"
+          error={Boolean(errors.name)}
+          help={errors.name?.message}
+        >
           <Input id="team-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}

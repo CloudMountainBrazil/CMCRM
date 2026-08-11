@@ -31,7 +31,11 @@ export class AiKnowledgeService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   private async resolveActorId(trx: Transaction<Database>, email: string): Promise<string | null> {
-    const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
+    const user = await trx
+      .selectFrom("users")
+      .select(["id"])
+      .where("email", "=", email)
+      .executeTakeFirst();
     return user?.id ?? null;
   }
 
@@ -45,7 +49,11 @@ export class AiKnowledgeService {
 
   async findById(tenantContext: TenantContext, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const entry = await trx.selectFrom("ai_knowledge_entries").select(COLUMNS).where("ai_knowledge_entries.id", "=", id).executeTakeFirst();
+      const entry = await trx
+        .selectFrom("ai_knowledge_entries")
+        .select(COLUMNS)
+        .where("ai_knowledge_entries.id", "=", id)
+        .executeTakeFirst();
       if (!entry) throw new NotFoundException("entrada de conhecimento não encontrada");
       return entry;
     });
@@ -55,13 +63,24 @@ export class AiKnowledgeService {
   async findRelevant(tenantContext: TenantContext, searchTerm: string, limit = 3) {
     return withTenant(this.db, tenantContext, async (trx) => {
       if (!searchTerm.trim()) {
-        return trx.selectFrom("ai_knowledge_entries").select(COLUMNS).where("ai_knowledge_entries.archived_at", "is", null).orderBy("ai_knowledge_entries.created_at", "desc").limit(limit).execute();
+        return trx
+          .selectFrom("ai_knowledge_entries")
+          .select(COLUMNS)
+          .where("ai_knowledge_entries.archived_at", "is", null)
+          .orderBy("ai_knowledge_entries.created_at", "desc")
+          .limit(limit)
+          .execute();
       }
       return trx
         .selectFrom("ai_knowledge_entries")
         .select(COLUMNS)
         .where("ai_knowledge_entries.archived_at", "is", null)
-        .where((eb) => eb.or([eb("ai_knowledge_entries.title", "ilike", `%${searchTerm}%`), eb("ai_knowledge_entries.content", "ilike", `%${searchTerm}%`)]))
+        .where((eb) =>
+          eb.or([
+            eb("ai_knowledge_entries.title", "ilike", `%${searchTerm}%`),
+            eb("ai_knowledge_entries.content", "ilike", `%${searchTerm}%`),
+          ]),
+        )
         .orderBy("ai_knowledge_entries.created_at", "desc")
         .limit(limit)
         .execute();
@@ -89,7 +108,11 @@ export class AiKnowledgeService {
 
   async update(tenantContext: TenantContext, id: string, dto: UpdateKnowledgeEntryDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const existing = await trx.selectFrom("ai_knowledge_entries").select(["id"]).where("id", "=", id).executeTakeFirst();
+      const existing = await trx
+        .selectFrom("ai_knowledge_entries")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!existing) throw new NotFoundException("entrada de conhecimento não encontrada");
       await trx
         .updateTable("ai_knowledge_entries")
@@ -98,11 +121,17 @@ export class AiKnowledgeService {
           ...(dto.content !== undefined ? { content: dto.content } : {}),
           ...(dto.tags !== undefined ? { tags: dto.tags } : {}),
           ...(dto.source !== undefined ? { source: dto.source } : {}),
-          ...(dto.archived !== undefined ? { archived_at: dto.archived ? new Date().toISOString() : null } : {}),
+          ...(dto.archived !== undefined
+            ? { archived_at: dto.archived ? new Date().toISOString() : null }
+            : {}),
         })
         .where("id", "=", id)
         .execute();
-      return trx.selectFrom("ai_knowledge_entries").select(COLUMNS).where("ai_knowledge_entries.id", "=", id).executeTakeFirstOrThrow();
+      return trx
+        .selectFrom("ai_knowledge_entries")
+        .select(COLUMNS)
+        .where("ai_knowledge_entries.id", "=", id)
+        .executeTakeFirstOrThrow();
     });
   }
 }

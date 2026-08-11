@@ -42,7 +42,11 @@ export class OrganizationsService {
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
   async hasAnyOrganization(): Promise<boolean> {
-    const row = await this.bootstrapDb.selectFrom("organizations").select("id").limit(1).executeTakeFirst();
+    const row = await this.bootstrapDb
+      .selectFrom("organizations")
+      .select("id")
+      .limit(1)
+      .executeTakeFirst();
     return row !== undefined;
   }
 
@@ -86,19 +90,30 @@ export class OrganizationsService {
    * credencial nenhuma (App Secret/Access Token continuam em env global, achado registrado
    * na migration) — só o identificador técnico que liga esta organização a um número real.
    */
-  async updateWhatsappConfig(tenantContext: TenantContext, dto: { whatsappPhoneNumberId?: string; whatsappBusinessAccountId?: string }) {
+  async updateWhatsappConfig(
+    tenantContext: TenantContext,
+    dto: { whatsappPhoneNumberId?: string; whatsappBusinessAccountId?: string },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("organizations")
         .set({
-          ...(dto.whatsappPhoneNumberId !== undefined ? { whatsapp_phone_number_id: dto.whatsappPhoneNumberId } : {}),
-          ...(dto.whatsappBusinessAccountId !== undefined ? { whatsapp_business_account_id: dto.whatsappBusinessAccountId } : {}),
+          ...(dto.whatsappPhoneNumberId !== undefined
+            ? { whatsapp_phone_number_id: dto.whatsappPhoneNumberId }
+            : {}),
+          ...(dto.whatsappBusinessAccountId !== undefined
+            ? { whatsapp_business_account_id: dto.whatsappBusinessAccountId }
+            : {}),
         })
         .where("id", "=", tenantContext.organizationId)
         .execute();
       return trx
         .selectFrom("organizations")
-        .select(["id", "whatsapp_phone_number_id as whatsappPhoneNumberId", "whatsapp_business_account_id as whatsappBusinessAccountId"])
+        .select([
+          "id",
+          "whatsapp_phone_number_id as whatsappPhoneNumberId",
+          "whatsapp_business_account_id as whatsappBusinessAccountId",
+        ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
     });
@@ -111,7 +126,10 @@ export class OrganizationsService {
    * configurável por organização (não um valor fixo sem lastro no código), só editável pelo
    * Administrador da Organização (`OrgAdminGuard`, mesmo padrão de `updateWhatsappConfig`).
    */
-  async updateApprovalSettings(tenantContext: TenantContext, dto: { discountApprovalThresholdPercent: number }) {
+  async updateApprovalSettings(
+    tenantContext: TenantContext,
+    dto: { discountApprovalThresholdPercent: number },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await trx
         .updateTable("organizations")
@@ -135,7 +153,10 @@ export class OrganizationsService {
    * profundidade mesmo sendo o admin quem digitou. String vazia normalizada para `null`
    * (mesma disciplina de "não persistir lixo" do resto do módulo).
    */
-  async updateEmailSignatureTemplate(tenantContext: TenantContext, dto: { emailSignatureTemplate?: string }) {
+  async updateEmailSignatureTemplate(
+    tenantContext: TenantContext,
+    dto: { emailSignatureTemplate?: string },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const sanitized =
         dto.emailSignatureTemplate !== undefined
@@ -184,8 +205,13 @@ export class OrganizationsService {
    * está ausente em todo ambiente real antes do release.
    */
   async bootstrap(dto: BootstrapOrganizationDto) {
-    if (process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true" && (await this.hasAnyOrganization())) {
-      throw new ConflictException("esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)");
+    if (
+      process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true" &&
+      (await this.hasAnyOrganization())
+    ) {
+      throw new ConflictException(
+        "esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)",
+      );
     }
 
     const organizationId = randomUUID();
@@ -240,8 +266,15 @@ export class OrganizationsService {
       // depende de nenhuma linha existir ainda, ao contrário de `SELECT ... FOR UPDATE`).
       await sql`select pg_advisory_xact_lock(727001)`.execute(trx);
       if (process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true") {
-        const already = await trx.selectFrom("organizations").select("id").limit(1).executeTakeFirst();
-        if (already) throw new ConflictException("esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)");
+        const already = await trx
+          .selectFrom("organizations")
+          .select("id")
+          .limit(1)
+          .executeTakeFirst();
+        if (already)
+          throw new ConflictException(
+            "esta instalação já possui uma organização — bootstrap é single-shot (doc 10 §6)",
+          );
       }
 
       await trx
@@ -267,7 +300,11 @@ export class OrganizationsService {
         })
         .execute();
 
-      await this.usersTeams.insertAdminUser(trx, { organizationId, email: dto.admin.email, name: dto.admin.nomeCompleto });
+      await this.usersTeams.insertAdminUser(trx, {
+        organizationId,
+        email: dto.admin.email,
+        name: dto.admin.nomeCompleto,
+      });
       await this.usersTeams.insertTeams(trx, organizationId, teamNames);
       // Fase 3 (doc 10 §6): todo tenant novo já nasce com o funil de vendas pronto — sem
       // isso, Oportunidades ficaria vazia até um passo manual de setup que não existe em

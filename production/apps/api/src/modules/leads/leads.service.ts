@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -61,11 +67,19 @@ export class LeadsService {
 
   /** Mesmo recorte de `OpportunitiesService`: Gestor (equipe)/Pré-vendas (vinculados) — ver doc 01 §13.3/§13.5. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`leads.owner_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -82,7 +96,11 @@ export class LeadsService {
       let builder = trx
         .selectFrom("leads")
         .leftJoin("users as owner", "owner.id", "leads.owner_user_id")
-        .leftJoin("companies as convertedCompany", "convertedCompany.id", "leads.converted_company_id")
+        .leftJoin(
+          "companies as convertedCompany",
+          "convertedCompany.id",
+          "leads.converted_company_id",
+        )
         .select(DETAIL_COLUMNS);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
@@ -94,7 +112,11 @@ export class LeadsService {
     return trx
       .selectFrom("leads")
       .leftJoin("users as owner", "owner.id", "leads.owner_user_id")
-      .leftJoin("companies as convertedCompany", "convertedCompany.id", "leads.converted_company_id")
+      .leftJoin(
+        "companies as convertedCompany",
+        "convertedCompany.id",
+        "leads.converted_company_id",
+      )
       .select(DETAIL_COLUMNS)
       .where("leads.id", "=", id);
   }
@@ -119,7 +141,11 @@ export class LeadsService {
    * `withTenant()`, RLS já filtra fora do tenant.
    */
   private async assertUserInOrg(trx: Transaction<Database>, userId: string) {
-    const row = await trx.selectFrom("users").select("id").where("id", "=", userId).executeTakeFirst();
+    const row = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("id", "=", userId)
+      .executeTakeFirst();
     if (!row) throw new BadRequestException("usuário inválido");
   }
 
@@ -182,7 +208,12 @@ export class LeadsService {
    * bidirecional que `Lead.convertedOpportunityId`/`Lead.convertedCompanyId` já modelava no
    * protótipo (`prototype/packages/mock-data/src/fixtures/leads.ts`).
    */
-  async convert(tenantContext: TenantContext, viewerEmail: string, id: string, dto: ConvertLeadDto) {
+  async convert(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: ConvertLeadDto,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let leadBuilder = trx.selectFrom("leads").select(["id", "status"]).where("id", "=", id);
@@ -202,7 +233,11 @@ export class LeadsService {
 
       await trx
         .updateTable("leads")
-        .set({ status: "convertido", converted_company_id: dto.companyId, converted_opportunity_id: opportunity.id as string })
+        .set({
+          status: "convertido",
+          converted_company_id: dto.companyId,
+          converted_opportunity_id: opportunity.id as string,
+        })
         .where("id", "=", id)
         .execute();
 
@@ -219,7 +254,11 @@ export class LeadsService {
    */
   async setAiSuggestionPending(tenantContext: TenantContext, id: string, pending: boolean) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      await trx.updateTable("leads").set({ ai_suggestion_pending: pending }).where("id", "=", id).execute();
+      await trx
+        .updateTable("leads")
+        .set({ ai_suggestion_pending: pending })
+        .where("id", "=", id)
+        .execute();
     });
   }
 }

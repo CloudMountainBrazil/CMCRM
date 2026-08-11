@@ -28,7 +28,9 @@ const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = {
   recusada: "danger",
 };
 
-export function proposalTotalValueNumber(proposal: Pick<ProposalListItemDto, "totalValue">): number {
+export function proposalTotalValueNumber(
+  proposal: Pick<ProposalListItemDto, "totalValue">,
+): number {
   const parsed = Number(proposal.totalValue);
   return Number.isFinite(parsed) ? parsed : 0;
 }
@@ -93,7 +95,9 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       },
       (err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar as propostas.");
+          setError(
+            err instanceof ApiError ? err.message : "Não foi possível carregar as propostas.",
+          );
           setLoading(false);
         }
       },
@@ -120,7 +124,11 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       const detail = await getProposal(proposal.id);
       setDetailById((current) => ({ ...current, [proposal.id]: detail }));
     } catch (err) {
-      setDetailError(err instanceof ApiError ? err.message : "Não foi possível carregar a composição da proposta.");
+      setDetailError(
+        err instanceof ApiError
+          ? err.message
+          : "Não foi possível carregar a composição da proposta.",
+      );
     } finally {
       setDetailLoadingId(null);
     }
@@ -155,7 +163,9 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       refetch();
       onSummaryChanged?.();
       if (result.requiresApproval) {
-        setInfo(`"Proposta v${proposal.version}" tem desconto acima do limite da organização — aguardando aprovação em Aprovações.`);
+        setInfo(
+          `"Proposta v${proposal.version}" tem desconto acima do limite da organização — aguardando aprovação em Aprovações.`,
+        );
       } else {
         setInfo(null);
       }
@@ -172,7 +182,9 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <span className="font-sans text-xs text-text-muted">
-          {loading ? "Carregando…" : `${proposals.length} ${proposals.length === 1 ? "proposta" : "propostas"}`}
+          {loading
+            ? "Carregando…"
+            : `${proposals.length} ${proposals.length === 1 ? "proposta" : "propostas"}`}
         </span>
         <CreateProposalDialog
           opportunityId={opportunityId}
@@ -187,29 +199,51 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : proposals.length === 0 ? (
-        <p className="font-sans text-xs text-text-muted">Nenhuma proposta criada ainda para esta oportunidade.</p>
+        <p className="font-sans text-xs text-text-muted">
+          Nenhuma proposta criada ainda para esta oportunidade.
+        </p>
       ) : (
         <div className="flex flex-col gap-2">
           {proposals.map((proposal) => (
-            <div key={proposal.id} className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5">
+            <div
+              key={proposal.id}
+              className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5"
+            >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
-                  Proposta v{proposal.version} · {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
+                  Proposta v{proposal.version} ·{" "}
+                  {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
                 </span>
-                <Badge variant={STATUS_VARIANT[proposal.status]}>{STATUS_LABEL[proposal.status]}</Badge>
+                <Badge variant={STATUS_VARIANT[proposal.status]}>
+                  {STATUS_LABEL[proposal.status]}
+                </Badge>
               </div>
               <span className="font-sans text-[11px] text-text-muted">
-                {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} · {formatValidUntil(proposal.validUntil)}
-                {proposal.responsibleUserName ? ` · responsável: ${proposal.responsibleUserName}` : ""}
+                {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} ·{" "}
+                {formatValidUntil(proposal.validUntil)}
+                {proposal.responsibleUserName
+                  ? ` · responsável: ${proposal.responsibleUserName}`
+                  : ""}
               </span>
-              {proposal.conditions ? <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span> : null}
+              {proposal.conditions ? (
+                <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span>
+              ) : null}
               {proposal.status === "aguardando_aprovacao" ? (
-                <p className="font-sans text-[11px] text-text-muted">Desconto acima do limite da organização — acompanhe a decisão real na fila de Aprovações.</p>
+                <p className="font-sans text-[11px] text-text-muted">
+                  Desconto acima do limite da organização — acompanhe a decisão real na fila de
+                  Aprovações.
+                </p>
               ) : null}
               {proposal.itemCount > 1 ? (
                 <div className="pt-1">
-                  <Button variant="secondary" className="h-7 px-2 text-xs" onClick={() => void toggleComposition(proposal)}>
-                    {expandedId === proposal.id ? "Ocultar composição" : "Ver composição de produtos"}
+                  <Button
+                    variant="secondary"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => void toggleComposition(proposal)}
+                  >
+                    {expandedId === proposal.id
+                      ? "Ocultar composição"
+                      : "Ver composição de produtos"}
                   </Button>
                   {expandedId === proposal.id ? (
                     <div className="mt-2 rounded-ds border border-border bg-neutral-50 px-3 py-3">
@@ -233,15 +267,30 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
               {proposal.status === "rascunho" || proposal.status === "enviada" ? (
                 <div className="flex justify-end gap-2 pt-1">
                   {proposal.status === "rascunho" ? (
-                    <Button variant="secondary" className="h-7 px-2 text-xs" disabled={busyId === proposal.id} onClick={() => void submitForSending(proposal)}>
+                    <Button
+                      variant="secondary"
+                      className="h-7 px-2 text-xs"
+                      disabled={busyId === proposal.id}
+                      onClick={() => void submitForSending(proposal)}
+                    >
                       {busyId === proposal.id ? "Enviando…" : "Marcar como enviada"}
                     </Button>
                   ) : (
                     <>
-                      <Button variant="secondary" className="h-7 px-2 text-xs" disabled={busyId === proposal.id} onClick={() => void advanceStatus(proposal, "recusada")}>
+                      <Button
+                        variant="secondary"
+                        className="h-7 px-2 text-xs"
+                        disabled={busyId === proposal.id}
+                        onClick={() => void advanceStatus(proposal, "recusada")}
+                      >
                         Marcar como recusada
                       </Button>
-                      <Button variant="primary" className="h-7 px-2 text-xs" disabled={busyId === proposal.id} onClick={() => void advanceStatus(proposal, "aceita")}>
+                      <Button
+                        variant="primary"
+                        className="h-7 px-2 text-xs"
+                        disabled={busyId === proposal.id}
+                        onClick={() => void advanceStatus(proposal, "aceita")}
+                      >
                         Marcar como aceita
                       </Button>
                     </>

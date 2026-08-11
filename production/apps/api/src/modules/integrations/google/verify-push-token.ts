@@ -39,6 +39,9 @@ export async function verifyGooglePushToken(
     });
     return { valid: true, payload };
   } catch (error) {
-    return { valid: false, reason: error instanceof Error ? error.message : "Falha na verificação do token." };
+    return {
+      valid: false,
+      reason: error instanceof Error ? error.message : "Falha na verificação do token.",
+    };
   }
 }

@@ -10,7 +10,19 @@ import { SalesTargetWriteGuard } from "./sales-target-write.guard.js";
 @Module({
   imports: [IdentityModule],
   controllers: [PermissionProfilesController],
-  providers: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard, SalesTargetWriteGuard],
-  exports: [PermissionProfilesService, OrgAdminGuard, BusinessWriteGuard, AiGovernanceGuard, SalesTargetWriteGuard],
+  providers: [
+    PermissionProfilesService,
+    OrgAdminGuard,
+    BusinessWriteGuard,
+    AiGovernanceGuard,
+    SalesTargetWriteGuard,
+  ],
+  exports: [
+    PermissionProfilesService,
+    OrgAdminGuard,
+    BusinessWriteGuard,
+    AiGovernanceGuard,
+    SalesTargetWriteGuard,
+  ],
 })
 export class PermissionsModule {}

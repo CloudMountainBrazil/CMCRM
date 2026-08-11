@@ -12,7 +12,10 @@ import tailwindcss from "@tailwindcss/vite";
 // via openssl com SAN para localhost/127.0.0.1/IP da rede.
 const devHttps =
   process.env.VITE_DEV_HTTPS === "true"
-    ? { cert: readFileSync(new URL("./.certs/dev-cert.pem", import.meta.url)), key: readFileSync(new URL("./.certs/dev-key.pem", import.meta.url)) }
+    ? {
+        cert: readFileSync(new URL("./.certs/dev-cert.pem", import.meta.url)),
+        key: readFileSync(new URL("./.certs/dev-key.pem", import.meta.url)),
+      }
     : undefined;
 
 export default defineConfig({

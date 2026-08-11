@@ -17,7 +17,8 @@ import { IntegrationsService } from "./integrations.service.js";
 export class IntegrationsOAuthController {
   constructor(
     @Inject(IntegrationsService) private readonly integrations: IntegrationsService,
-    @Inject(CalendarConnectionsService) private readonly calendarConnections: CalendarConnectionsService,
+    @Inject(CalendarConnectionsService)
+    private readonly calendarConnections: CalendarConnectionsService,
   ) {}
 
   /**
@@ -28,14 +29,23 @@ export class IntegrationsOAuthController {
    * primeiro (retorna `null` se o `state` não pertencer a ela) antes de cair no fluxo existente.
    */
   @Get("google/callback")
-  async googleCallback(@Query("code") code: string | undefined, @Query("state") state: string | undefined, @Res() reply: FastifyReply) {
+  async googleCallback(
+    @Query("code") code: string | undefined,
+    @Query("state") state: string | undefined,
+    @Res() reply: FastifyReply,
+  ) {
     const calendarRedirect = await this.calendarConnections.tryHandleCallback(code, state);
-    const redirectUrl = calendarRedirect ?? (await this.integrations.handleGoogleCallback(code, state));
+    const redirectUrl =
+      calendarRedirect ?? (await this.integrations.handleGoogleCallback(code, state));
     reply.status(302).redirect(redirectUrl);
   }
 
   @Get("microsoft/callback")
-  async microsoftCallback(@Query("code") code: string | undefined, @Query("state") state: string | undefined, @Res() reply: FastifyReply) {
+  async microsoftCallback(
+    @Query("code") code: string | undefined,
+    @Query("state") state: string | undefined,
+    @Res() reply: FastifyReply,
+  ) {
     const redirectUrl = await this.integrations.handleMicrosoftCallback(code, state);
     reply.status(302).redirect(redirectUrl);
   }

@@ -11,10 +11,16 @@ import type { FastifyRequest } from "fastify";
  * em cada controller que precisar resolver "quem está perguntando".
  */
 export const ViewerEmail = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {
-  const request = ctx.switchToHttp().getRequest<FastifyRequest & { authClaims?: { email?: string; preferred_username?: string } }>();
+  const request = ctx
+    .switchToHttp()
+    .getRequest<
+      FastifyRequest & { authClaims?: { email?: string; preferred_username?: string } }
+    >();
   const email = request.authClaims?.email ?? request.authClaims?.preferred_username;
   if (!email) {
-    throw new Error("authClaims.email ausente na request — JwtAuthGuard não rodou antes deste handler?");
+    throw new Error(
+      "authClaims.email ausente na request — JwtAuthGuard não rodou antes deste handler?",
+    );
   }
   return email;
 });

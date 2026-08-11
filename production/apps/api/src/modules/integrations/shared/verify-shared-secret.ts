@@ -11,7 +11,10 @@ import { timingSafeEqual } from "node:crypto";
  * ADR 0009 §4.4 (lá, por import de workspace entre 2 pacotes de spike; aqui, dentro do mesmo
  * módulo de produção).
  */
-export function verifySharedSecret(received: string | undefined, expected: string | undefined): boolean {
+export function verifySharedSecret(
+  received: string | undefined,
+  expected: string | undefined,
+): boolean {
   if (!received || !expected) return false;
   const receivedBuf = Buffer.from(received);
   const expectedBuf = Buffer.from(expected);

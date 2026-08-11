@@ -11,12 +11,16 @@ import { ReportDefinitionsService } from "./report-definitions.service.js";
 @ApiTags("report-definitions")
 @Controller("report-definitions")
 export class ReportDefinitionsController {
-  constructor(@Inject(ReportDefinitionsService) private readonly reportDefinitions: ReportDefinitionsService) {}
+  constructor(
+    @Inject(ReportDefinitionsService) private readonly reportDefinitions: ReportDefinitionsService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista relatórios manuais reais salvos pela organização (doc 12 §3 Fase 19, Parte A)" })
+  @ApiOperation({
+    summary: "Lista relatórios manuais reais salvos pela organização (doc 12 §3 Fase 19, Parte A)",
+  })
   list(@TenantCtx() tenantContext: TenantContext) {
     return this.reportDefinitions.list(tenantContext);
   }
@@ -24,32 +28,60 @@ export class ReportDefinitionsController {
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Salva uma definição real de relatório manual (métrica/dimensão/filtro/tipo de gráfico)" })
-  create(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateReportDefinitionDto) {
+  @ApiOperation({
+    summary:
+      "Salva uma definição real de relatório manual (métrica/dimensão/filtro/tipo de gráfico)",
+  })
+  create(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateReportDefinitionDto,
+  ) {
     return this.reportDefinitions.create(tenantContext, viewerEmail, dto);
   }
 
   @Post("preview")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Executa uma definição de relatório sem persistir — usado ao montar o relatório antes de salvar" })
-  preview(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Body() dto: CreateReportDefinitionDto) {
+  @ApiOperation({
+    summary:
+      "Executa uma definição de relatório sem persistir — usado ao montar o relatório antes de salvar",
+  })
+  preview(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateReportDefinitionDto,
+  ) {
     return this.reportDefinitions.preview(tenantContext, viewerEmail, dto);
   }
 
   @Get(":id/data")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Reexecuta um relatório manual já salvo e devolve o dado real atual (reabertura, doc 12 §3 Fase 19)" })
-  getData(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary:
+      "Reexecuta um relatório manual já salvo e devolve o dado real atual (reabertura, doc 12 §3 Fase 19)",
+  })
+  getData(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.reportDefinitions.getData(tenantContext, viewerEmail, id);
   }
 
   @Delete(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Remove um relatório manual salvo — restrito ao criador ou a Administrador/Executivo Comercial" })
-  remove(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary:
+      "Remove um relatório manual salvo — restrito ao criador ou a Administrador/Executivo Comercial",
+  })
+  remove(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.reportDefinitions.remove(tenantContext, viewerEmail, id);
   }
 }

@@ -1,4 +1,10 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Inject, Injectable } from "@nestjs/common";
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Inject,
+  Injectable,
+} from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -24,7 +30,14 @@ export class BusinessWriteGuard implements CanActivate {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const request = context.switchToHttp().getRequest<FastifyRequest & { tenantContext?: TenantContext; authClaims?: { email?: string; preferred_username?: string } }>();
+    const request = context
+      .switchToHttp()
+      .getRequest<
+        FastifyRequest & {
+          tenantContext?: TenantContext;
+          authClaims?: { email?: string; preferred_username?: string };
+        }
+      >();
     const tenantContext = request.tenantContext;
     if (!tenantContext) {
       throw new ForbiddenException("sessão sem tenant identificado");
@@ -47,7 +60,9 @@ export class BusinessWriteGuard implements CanActivate {
     });
 
     if (!canWrite) {
-      throw new ForbiddenException("perfil de acesso sem permissão de escrita em Empresas e Pessoas");
+      throw new ForbiddenException(
+        "perfil de acesso sem permissão de escrita em Empresas e Pessoas",
+      );
     }
     return true;
   }

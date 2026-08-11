@@ -37,17 +37,37 @@ function toGraphEventBody(event: GraphCalendarEventInput): Record<string, unknow
   };
 }
 
-export async function insertGraphCalendarEvent(accessToken: string, event: GraphCalendarEventInput): Promise<GraphCalendarEventResult> {
-  const response = await graphRequest<GraphEventResponse>({ accessToken, method: "POST", path: "/me/events", body: toGraphEventBody(event) });
+export async function insertGraphCalendarEvent(
+  accessToken: string,
+  event: GraphCalendarEventInput,
+): Promise<GraphCalendarEventResult> {
+  const response = await graphRequest<GraphEventResponse>({
+    accessToken,
+    method: "POST",
+    path: "/me/events",
+    body: toGraphEventBody(event),
+  });
   return { externalId: response.id, updatedIso: response.lastModifiedDateTime };
 }
 
-export async function updateGraphCalendarEvent(accessToken: string, externalId: string, event: GraphCalendarEventInput): Promise<GraphCalendarEventResult> {
-  const response = await graphRequest<GraphEventResponse>({ accessToken, method: "PATCH", path: `/me/events/${externalId}`, body: toGraphEventBody(event) });
+export async function updateGraphCalendarEvent(
+  accessToken: string,
+  externalId: string,
+  event: GraphCalendarEventInput,
+): Promise<GraphCalendarEventResult> {
+  const response = await graphRequest<GraphEventResponse>({
+    accessToken,
+    method: "PATCH",
+    path: `/me/events/${externalId}`,
+    body: toGraphEventBody(event),
+  });
   return { externalId: response.id, updatedIso: response.lastModifiedDateTime };
 }
 
-export async function deleteGraphCalendarEvent(accessToken: string, externalId: string): Promise<void> {
+export async function deleteGraphCalendarEvent(
+  accessToken: string,
+  externalId: string,
+): Promise<void> {
   try {
     await graphRequest<void>({ accessToken, method: "DELETE", path: `/me/events/${externalId}` });
   } catch (err) {

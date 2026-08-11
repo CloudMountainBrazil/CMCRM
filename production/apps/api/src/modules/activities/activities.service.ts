@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -55,11 +61,21 @@ export class ActivitiesService {
     const user = await trx
       .selectFrom("users")
       .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-      .select(["users.id", "users.role", "users.team_id as teamId", "permission_profiles.slug as profileSlug"])
+      .select([
+        "users.id",
+        "users.role",
+        "users.team_id as teamId",
+        "permission_profiles.slug as profileSlug",
+      ])
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
-    return { userId: user.id, role: user.role, profileSlug: user.profileSlug ?? null, teamId: user.teamId };
+    return {
+      userId: user.id,
+      role: user.role,
+      profileSlug: user.profileSlug ?? null,
+      teamId: user.teamId,
+    };
   }
 
   /**
@@ -70,11 +86,19 @@ export class ActivitiesService {
    * que o doc não descreve para este módulo.
    */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
-    if (viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial" || viewer.profileSlug === "visualizador") {
+    if (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "visualizador"
+    ) {
       return null;
     }
     if (viewer.profileSlug === "gestor-comercial") {
-      const managedTeams = await trx.selectFrom("teams").select("id").where("manager_user_id", "=", viewer.userId).execute();
+      const managedTeams = await trx
+        .selectFrom("teams")
+        .select("id")
+        .where("manager_user_id", "=", viewer.userId)
+        .execute();
       const teamIds = managedTeams.map((t) => t.id);
       if (teamIds.length === 0) return sql<boolean>`false`;
       return sql<boolean>`activities.created_by_user_id in (select id from users where team_id in (${sql.join(teamIds)}))`;
@@ -109,7 +133,8 @@ export class ActivitiesService {
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
       if (filter.companyId) builder = builder.where("activities.company_id", "=", filter.companyId);
-      if (filter.opportunityId) builder = builder.where("activities.opportunity_id", "=", filter.opportunityId);
+      if (filter.opportunityId)
+        builder = builder.where("activities.opportunity_id", "=", filter.opportunityId);
       if (filter.personId) builder = builder.where("activities.person_id", "=", filter.personId);
       return builder.orderBy("activities.occurred_at", "desc").limit(500).execute();
     });
@@ -142,7 +167,11 @@ export class ActivitiesService {
     }
   }
 
-  private async assertOpportunityRef(tenantContext: TenantContext, viewerEmail: string, opportunityId: string) {
+  private async assertOpportunityRef(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+  ) {
     try {
       await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
     } catch {
@@ -159,9 +188,12 @@ export class ActivitiesService {
   }
 
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateActivityDto) {
-    const actorScope = await withTenant(this.db, tenantContext, (trx) => this.resolveViewer(trx, viewerEmail));
+    const actorScope = await withTenant(this.db, tenantContext, (trx) =>
+      this.resolveViewer(trx, viewerEmail),
+    );
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -184,9 +216,15 @@ export class ActivitiesService {
     });
   }
 
-  async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateActivityDto) {
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateActivityDto,
+  ) {
     if (dto.companyId) await this.assertCompanyRef(tenantContext, dto.companyId);
-    if (dto.opportunityId) await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
+    if (dto.opportunityId)
+      await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
     return withTenant(this.db, tenantContext, async (trx) => {

@@ -13,7 +13,9 @@ export interface WhatsappGraphConfig {
 
 export class WhatsappNotConfiguredError extends Error {
   constructor(missing: readonly string[]) {
-    super(`WhatsApp Cloud API não configurado — variável(is) de ambiente ausente(s): ${missing.join(", ")}. Nenhuma chamada real foi feita (nenhuma credencial de WhatsApp foi provisionada ainda, ver ADR 0007 §3/doc 10 §3 Fase 5).`);
+    super(
+      `WhatsApp Cloud API não configurado — variável(is) de ambiente ausente(s): ${missing.join(", ")}. Nenhuma chamada real foi feita (nenhuma credencial de WhatsApp foi provisionada ainda, ver ADR 0007 §3/doc 10 §3 Fase 5).`,
+    );
     this.name = "WhatsappNotConfiguredError";
   }
 }
@@ -38,15 +40,25 @@ interface SendMessageApiResult {
 }
 
 /** Envio real de mensagem de sessão livre (texto) — exige janela de 24h aberta do lado da Meta (ADR 0007 §4.2, não reforçado aqui em código, documentado como responsabilidade do operador humano nesta fase). */
-export async function sendWhatsappTextMessage(config: WhatsappGraphConfig, input: { to: string; body: string }): Promise<{ waMessageId: string }> {
+export async function sendWhatsappTextMessage(
+  config: WhatsappGraphConfig,
+  input: { to: string; body: string },
+): Promise<{ waMessageId: string }> {
   const response = await fetch(graphUrl(config, `${config.phoneNumberId}/messages`), {
     method: "POST",
     headers: { Authorization: `Bearer ${config.accessToken}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", to: input.to, type: "text", text: { body: input.body } }),
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to: input.to,
+      type: "text",
+      text: { body: input.body },
+    }),
   });
   const body = (await response.json()) as SendMessageApiResult & { error?: { message?: string } };
   if (!response.ok) {
-    throw new Error(`Graph API ${response.status} ao enviar mensagem: ${body.error?.message ?? JSON.stringify(body)}`);
+    throw new Error(
+      `Graph API ${response.status} ao enviar mensagem: ${body.error?.message ?? JSON.stringify(body)}`,
+    );
   }
   const message = body.messages[0];
   if (!message) throw new Error("Graph API não retornou nenhuma mensagem no resultado do envio.");

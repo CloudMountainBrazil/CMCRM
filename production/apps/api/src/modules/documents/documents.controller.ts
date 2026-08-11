@@ -1,4 +1,14 @@
-import { BadRequestException, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 import type { TenantContext } from "db";
@@ -17,7 +27,9 @@ export class DocumentsController {
   @Get()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Lista documentos reais, opcionalmente filtrados por empresa/oportunidade" })
+  @ApiOperation({
+    summary: "Lista documentos reais, opcionalmente filtrados por empresa/oportunidade",
+  })
   list(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
@@ -30,16 +42,28 @@ export class DocumentsController {
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Documento real por id (status/extração/embeddings), 404 se fora do escopo do perfil" })
-  findById(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "Documento real por id (status/extração/embeddings), 404 se fora do escopo do perfil",
+  })
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.documents.findById(tenantContext, viewerEmail, id);
   }
 
   @Get(":id/download-url")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "URL assinada real (HMAC + expiração de 5 minutos) para o objeto em storage" })
-  getDownloadUrl(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string, @Param("id") id: string) {
+  @ApiOperation({
+    summary: "URL assinada real (HMAC + expiração de 5 minutos) para o objeto em storage",
+  })
+  getDownloadUrl(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
     return this.documents.getDownloadUrl(tenantContext, viewerEmail, id);
   }
 
@@ -55,7 +79,10 @@ export class DocumentsController {
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Upload real de documento (campo multipart 'file'); dispara storage real + scan ClamAV + extração/chunking/embeddings via Temporal" })
+  @ApiOperation({
+    summary:
+      "Upload real de documento (campo multipart 'file'); dispara storage real + scan ClamAV + extração/chunking/embeddings via Temporal",
+  })
   async upload(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,

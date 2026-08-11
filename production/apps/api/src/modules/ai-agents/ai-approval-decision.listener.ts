@@ -71,7 +71,9 @@ export class AiApprovalDecisionListener {
   async handle(event: AiApprovalDecidedEvent): Promise<void> {
     const aiRunId = event.payload?.aiRunId as string | undefined;
     if (!aiRunId) {
-      this.logger.warn(`item de aprovação 'ia' decidido sem aiRunId no payload (approvalId=${event.approvalId}, itemId=${event.itemId}) — nada para executar`);
+      this.logger.warn(
+        `item de aprovação 'ia' decidido sem aiRunId no payload (approvalId=${event.approvalId}, itemId=${event.itemId}) — nada para executar`,
+      );
       return;
     }
 
@@ -83,16 +85,25 @@ export class AiApprovalDecisionListener {
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.logger.error(`falha ao executar efeito real da decisão 'ia' (aiRunId=${aiRunId}): ${message}`);
-      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: message }).catch(() => undefined);
+      this.logger.error(
+        `falha ao executar efeito real da decisão 'ia' (aiRunId=${aiRunId}): ${message}`,
+      );
+      await this.aiRuns
+        .complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: message })
+        .catch(() => undefined);
     } finally {
       if (event.relatedLeadId) {
-        await this.leads.setAiSuggestionPending(event.tenantContext, event.relatedLeadId, false).catch(() => undefined);
+        await this.leads
+          .setAiSuggestionPending(event.tenantContext, event.relatedLeadId, false)
+          .catch(() => undefined);
       }
     }
   }
 
-  private async executeApprovedAction(event: AiApprovalDecidedEvent, aiRunId: string): Promise<void> {
+  private async executeApprovedAction(
+    event: AiApprovalDecidedEvent,
+    aiRunId: string,
+  ): Promise<void> {
     const actionType = event.payload?.actionType as string | undefined;
     const actionArgs = (event.payload?.actionArgs as Record<string, unknown> | undefined) ?? {};
 
@@ -100,17 +111,25 @@ export class AiApprovalDecisionListener {
       const title = String(actionArgs.title ?? "Tarefa sugerida por IA");
       const description = actionArgs.description ? String(actionArgs.description) : undefined;
       const dueInDays = typeof actionArgs.dueInDays === "number" ? actionArgs.dueInDays : undefined;
-      const dueAt = dueInDays ? new Date(Date.now() + dueInDays * 86_400_000).toISOString() : undefined;
+      const dueAt = dueInDays
+        ? new Date(Date.now() + dueInDays * 86_400_000).toISOString()
+        : undefined;
 
       const task = await this.tasks.create(event.tenantContext, event.viewerEmail, {
         title,
         description,
         dueAt,
-        opportunityId: typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : event.relatedOpportunityId ?? undefined,
+        opportunityId:
+          typeof actionArgs.opportunityId === "string"
+            ? actionArgs.opportunityId
+            : (event.relatedOpportunityId ?? undefined),
         origin: "ia",
       });
 
-      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { createdTaskId: task.id, title } });
+      await this.aiRuns.complete(event.tenantContext, aiRunId, {
+        status: "executado",
+        output: { createdTaskId: task.id, title },
+      });
       return;
     }
 
@@ -118,16 +137,27 @@ export class AiApprovalDecisionListener {
       const field = actionArgs.field;
       const value = typeof actionArgs.value === "string" ? actionArgs.value.trim() : "";
       if (field !== "contact_name" || !value) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: `update_lead_field: field/value real inválido (field=${String(field)})` });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: `update_lead_field: field/value real inválido (field=${String(field)})`,
+        });
         return;
       }
       const leadId = event.relatedLeadId;
       if (!leadId) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "update_lead_field: aprovação sem lead relacionado" });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: "update_lead_field: aprovação sem lead relacionado",
+        });
         return;
       }
-      const updated = await this.leads.update(event.tenantContext, event.viewerEmail, leadId, { contactName: value });
-      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { updatedField: "contact_name", value, leadId: updated.id } });
+      const updated = await this.leads.update(event.tenantContext, event.viewerEmail, leadId, {
+        contactName: value,
+      });
+      await this.aiRuns.complete(event.tenantContext, aiRunId, {
+        status: "executado",
+        output: { updatedField: "contact_name", value, leadId: updated.id },
+      });
       return;
     }
 
@@ -137,7 +167,10 @@ export class AiApprovalDecisionListener {
       // `ai.approval.decided` (aguardado antes da resposta HTTP da decisão) — cap real, mesmo
       // espírito de "um item real por ação de reunião real", nunca centenas.
       const MAX_MEETING_ACTION_ITEMS = 20;
-      const rawItems = (Array.isArray(actionArgs.items) ? actionArgs.items : []).slice(0, MAX_MEETING_ACTION_ITEMS);
+      const rawItems = (Array.isArray(actionArgs.items) ? actionArgs.items : []).slice(
+        0,
+        MAX_MEETING_ACTION_ITEMS,
+      );
       const createdTaskIds: string[] = [];
       for (const rawItem of rawItems) {
         const item = (rawItem ?? {}) as Record<string, unknown>;
@@ -145,7 +178,9 @@ export class AiApprovalDecisionListener {
         if (!title) continue;
         const description = typeof item.description === "string" ? item.description : undefined;
         const dueInDays = typeof item.dueInDays === "number" ? item.dueInDays : undefined;
-        const dueAt = dueInDays ? new Date(Date.now() + dueInDays * 86_400_000).toISOString() : undefined;
+        const dueAt = dueInDays
+          ? new Date(Date.now() + dueInDays * 86_400_000).toISOString()
+          : undefined;
         const task = await this.tasks.create(event.tenantContext, event.viewerEmail, {
           title,
           description,
@@ -156,10 +191,16 @@ export class AiApprovalDecisionListener {
         createdTaskIds.push(task.id);
       }
       if (createdTaskIds.length === 0) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "create_meeting_action_items: nenhum item real válido para criar tarefa" });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: "create_meeting_action_items: nenhum item real válido para criar tarefa",
+        });
         return;
       }
-      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { createdTaskIds } });
+      await this.aiRuns.complete(event.tenantContext, aiRunId, {
+        status: "executado",
+        output: { createdTaskIds },
+      });
       return;
     }
 
@@ -172,17 +213,31 @@ export class AiApprovalDecisionListener {
       // confiável, já escopado), executar com `actionArgs.opportunityId` tinha prioridade podia
       // gravar risco em uma oportunidade DIFERENTE da que foi de fato revisada/aprovada (mesmo
       // tenant, mas card ≠ efeito real) — nunca ler nada não confiável primeiro.
-      const opportunityId = event.relatedOpportunityId ?? (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined);
+      const opportunityId =
+        event.relatedOpportunityId ??
+        (typeof actionArgs.opportunityId === "string" ? actionArgs.opportunityId : undefined);
       if (!reason || !opportunityId) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "mark_opportunity_at_risk: reason/opportunityId real ausente" });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: "mark_opportunity_at_risk: reason/opportunityId real ausente",
+        });
         return;
       }
-      const opportunity = await this.opportunities.findById(event.tenantContext, event.viewerEmail, opportunityId);
+      const opportunity = await this.opportunities.findById(
+        event.tenantContext,
+        event.viewerEmail,
+        opportunityId,
+      );
       const risks = Array.isArray(opportunity.risks) ? (opportunity.risks as string[]) : [];
       if (!risks.includes(reason)) {
-        await this.opportunities.update(event.tenantContext, event.viewerEmail, opportunityId, { risks: [...risks, reason] });
+        await this.opportunities.update(event.tenantContext, event.viewerEmail, opportunityId, {
+          risks: [...risks, reason],
+        });
       }
-      await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "executado", output: { markedAtRiskOpportunityId: opportunityId, reason } });
+      await this.aiRuns.complete(event.tenantContext, aiRunId, {
+        status: "executado",
+        output: { markedAtRiskOpportunityId: opportunityId, reason },
+      });
       return;
     }
 
@@ -190,13 +245,23 @@ export class AiApprovalDecisionListener {
       const body = typeof actionArgs.body === "string" ? actionArgs.body.trim() : "";
       const companyId = event.relatedCompanyId;
       if (!body || !companyId) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "draft_communication_reply: body/empresa real ausente" });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: "draft_communication_reply: body/empresa real ausente",
+        });
         return;
       }
 
-      const communication = await this.communications.findLatestByCompany(event.tenantContext, companyId);
+      const communication = await this.communications.findLatestByCompany(
+        event.tenantContext,
+        companyId,
+      );
       if (!communication) {
-        await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: "draft_communication_reply: nenhuma comunicação real encontrada para a empresa" });
+        await this.aiRuns.complete(event.tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage:
+            "draft_communication_reply: nenhuma comunicação real encontrada para a empresa",
+        });
         return;
       }
 
@@ -204,28 +269,49 @@ export class AiApprovalDecisionListener {
       // `CommunicationsService.sendMessage`) só persiste a mensagem, sem chamar WhatsApp/SMTP.
       // "Aprovação antes do envio" (doc 01 §11.2) continua íntegra: o rascunho fica visível na
       // thread, o ENVIO real segue sendo uma ação humana separada pela tela de Comunicações.
-      await this.communications.sendMessage(event.tenantContext, event.viewerEmail, communication.id, { body, kind: "note" });
+      await this.communications.sendMessage(
+        event.tenantContext,
+        event.viewerEmail,
+        communication.id,
+        { body, kind: "note" },
+      );
 
       const output: Record<string, unknown> = { draftedNoteOnCommunicationId: communication.id };
 
-      const contactUpdate = actionArgs.contactUpdate as { email?: unknown; name?: unknown; field?: unknown; value?: unknown } | undefined;
-      if (contactUpdate && typeof contactUpdate.email === "string" && typeof contactUpdate.field === "string" && typeof contactUpdate.value === "string") {
+      const contactUpdate = actionArgs.contactUpdate as
+        { email?: unknown; name?: unknown; field?: unknown; value?: unknown } | undefined;
+      if (
+        contactUpdate &&
+        typeof contactUpdate.email === "string" &&
+        typeof contactUpdate.field === "string" &&
+        typeof contactUpdate.value === "string"
+      ) {
         // Achado de segurança desta fase (mesmo raciocínio ALTO já corrigido na Fase 17 para
         // `actionArgs.opportunityId`): `contactUpdate.email` vem do MODELO — nunca aplicar sem
         // conferir contra o remetente REAL confirmado no banco (`communication.contactEmail`).
         // Um e-mail alucinado/manipulado que não bate com o remetente real da mensagem lida
         // nunca grava nada — falha real e visível, não um 500 nem uma gravação silenciosa.
-        if (communication.contactEmail && communication.contactEmail.toLowerCase() === contactUpdate.email.toLowerCase() && (contactUpdate.field === "phone" || contactUpdate.field === "title")) {
-          const updatedPerson = await this.people.applyApprovedContactField(event.tenantContext, companyId, {
-            email: contactUpdate.email,
-            name: typeof contactUpdate.name === "string" ? contactUpdate.name : null,
-            field: contactUpdate.field,
-            value: contactUpdate.value,
-          });
+        if (
+          communication.contactEmail &&
+          communication.contactEmail.toLowerCase() === contactUpdate.email.toLowerCase() &&
+          (contactUpdate.field === "phone" || contactUpdate.field === "title")
+        ) {
+          const updatedPerson = await this.people.applyApprovedContactField(
+            event.tenantContext,
+            companyId,
+            {
+              email: contactUpdate.email,
+              name: typeof contactUpdate.name === "string" ? contactUpdate.name : null,
+              field: contactUpdate.field,
+              value: contactUpdate.value,
+            },
+          );
           output.updatedContactId = updatedPerson.id;
           output.updatedContactField = contactUpdate.field;
         } else {
-          this.logger.warn(`draft_communication_reply: contactUpdate.email ('${contactUpdate.email}') não bate com o remetente real da comunicação (aiRunId=${aiRunId}) — ignorado, só o rascunho foi aplicado`);
+          this.logger.warn(
+            `draft_communication_reply: contactUpdate.email ('${contactUpdate.email}') não bate com o remetente real da comunicação (aiRunId=${aiRunId}) — ignorado, só o rascunho foi aplicado`,
+          );
           output.contactUpdateIgnored = true;
         }
       }
@@ -234,6 +320,9 @@ export class AiApprovalDecisionListener {
       return;
     }
 
-    await this.aiRuns.complete(event.tenantContext, aiRunId, { status: "falha_execucao", errorMessage: `actionType real não implementado: '${actionType}'` });
+    await this.aiRuns.complete(event.tenantContext, aiRunId, {
+      status: "falha_execucao",
+      errorMessage: `actionType real não implementado: '${actionType}'`,
+    });
   }
 }

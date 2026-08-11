@@ -1,11 +1,27 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, Button, DataTable, EmptyState, FilterBar, Select, SkeletonStack } from "design-system";
+import {
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  FilterBar,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import { ApiError } from "../../api/client.js";
 import { completeTask, listTasks, type TaskDto } from "../../api/tasks.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
-import { formatDueAt, isTaskOverdue, PRIORITY_LABEL, PRIORITY_VARIANT, relatedInfo, STATUS_LABEL, STATUS_VARIANT } from "./format.js";
+import {
+  formatDueAt,
+  isTaskOverdue,
+  PRIORITY_LABEL,
+  PRIORITY_VARIANT,
+  relatedInfo,
+  STATUS_LABEL,
+  STATUS_VARIANT,
+} from "./format.js";
 
 const ALL_FILTER = "todos";
 
@@ -56,13 +72,16 @@ export function TasksPage() {
   }
 
   const filteredTasks = tasks.filter((task) => {
-    const matchesSearch = searchQuery.trim().length === 0 || task.title.toLowerCase().includes(searchQuery.trim().toLowerCase());
+    const matchesSearch =
+      searchQuery.trim().length === 0 ||
+      task.title.toLowerCase().includes(searchQuery.trim().toLowerCase());
     const matchesStatus = statusFilter === ALL_FILTER || task.status === statusFilter;
     const matchesPriority = priorityFilter === ALL_FILTER || task.priority === priorityFilter;
     return matchesSearch && matchesStatus && matchesPriority;
   });
 
-  const filtersActive = searchQuery.trim().length > 0 || statusFilter !== ALL_FILTER || priorityFilter !== ALL_FILTER;
+  const filtersActive =
+    searchQuery.trim().length > 0 || statusFilter !== ALL_FILTER || priorityFilter !== ALL_FILTER;
 
   function clearFilters() {
     setSearchQuery("");
@@ -78,7 +97,9 @@ export function TasksPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.title}</span>
-          {row.original.description ? <span className="text-[11px] text-text-muted">{row.original.description}</span> : null}
+          {row.original.description ? (
+            <span className="text-[11px] text-text-muted">{row.original.description}</span>
+          ) : null}
         </div>
       ),
     },
@@ -89,7 +110,11 @@ export function TasksPage() {
       cell: ({ row }) => {
         const related = relatedInfo(row.original);
         return related.to ? (
-          <button type="button" className="text-left font-sans text-xs text-accent hover:underline" onClick={() => navigate({ to: related.to! })}>
+          <button
+            type="button"
+            className="text-left font-sans text-xs text-accent hover:underline"
+            onClick={() => navigate({ to: related.to! })}
+          >
             {related.label}
           </button>
         ) : (
@@ -102,21 +127,33 @@ export function TasksPage() {
       id: "prioridade",
       header: "Prioridade",
       accessorFn: (row) => row.priority,
-      cell: ({ row }) => <Badge variant={PRIORITY_VARIANT[row.original.priority]}>{PRIORITY_LABEL[row.original.priority]}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={PRIORITY_VARIANT[row.original.priority]}>
+          {PRIORITY_LABEL[row.original.priority]}
+        </Badge>
+      ),
     },
     {
       id: "prazo",
       header: "Prazo",
       accessorFn: (row) => row.dueAt ?? "",
       cell: ({ row }) => (
-        <span className={isTaskOverdue(row.original) ? "font-semibold text-danger" : "text-text-muted"}>{formatDueAt(row.original.dueAt)}</span>
+        <span
+          className={isTaskOverdue(row.original) ? "font-semibold text-danger" : "text-text-muted"}
+        >
+          {formatDueAt(row.original.dueAt)}
+        </span>
       ),
     },
     {
       id: "status",
       header: "Status",
       accessorFn: (row) => row.status,
-      cell: ({ row }) => <Badge variant={STATUS_VARIANT[row.original.status]}>{STATUS_LABEL[row.original.status]}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant={STATUS_VARIANT[row.original.status]}>
+          {STATUS_LABEL[row.original.status]}
+        </Badge>
+      ),
     },
     {
       id: "acoes",
@@ -124,7 +161,11 @@ export function TasksPage() {
       accessorFn: () => "",
       cell: ({ row }) =>
         row.original.status !== "concluida" && row.original.status !== "cancelada" ? (
-          <Button variant="ghost" className="h-7 px-2.5 text-xs" onClick={() => handleComplete(row.original.id)}>
+          <Button
+            variant="ghost"
+            className="h-7 px-2.5 text-xs"
+            onClick={() => handleComplete(row.original.id)}
+          >
             Concluir
           </Button>
         ) : null,
@@ -137,7 +178,9 @@ export function TasksPage() {
         <div>
           <h1 className="text-xl font-semibold text-text">Tarefas</h1>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"}`}
+            {loading
+              ? "Carregando…"
+              : `${tasks.length} ${tasks.length === 1 ? "tarefa" : "tarefas"}`}
           </p>
         </div>
         <CreateTaskDialog
@@ -150,19 +193,30 @@ export function TasksPage() {
 
       {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
 
-      <FilterBar searchValue={searchQuery} onSearchChange={setSearchQuery} searchPlaceholder="Buscar tarefa…" searchLabel="Buscar tarefas">
+      <FilterBar
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Buscar tarefa…"
+        searchLabel="Buscar tarefas"
+      >
         <Select
           aria-label="Filtrar por status"
           value={statusFilter}
           onValueChange={setStatusFilter}
-          options={[{ value: ALL_FILTER, label: "Status: todos" }, ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label }))]}
+          options={[
+            { value: ALL_FILTER, label: "Status: todos" },
+            ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+          ]}
           className="w-44"
         />
         <Select
           aria-label="Filtrar por prioridade"
           value={priorityFilter}
           onValueChange={setPriorityFilter}
-          options={[{ value: ALL_FILTER, label: "Prioridade: todas" }, ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label }))]}
+          options={[
+            { value: ALL_FILTER, label: "Prioridade: todas" },
+            ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
+          ]}
           className="w-44"
         />
         {filtersActive ? (
@@ -177,7 +231,10 @@ export function TasksPage() {
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
       ) : filteredTasks.length === 0 && !filtersActive ? (
-        <EmptyState title="Nenhuma tarefa cadastrada ainda" description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa." />
+        <EmptyState
+          title="Nenhuma tarefa cadastrada ainda"
+          description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa."
+        />
       ) : filteredTasks.length === 0 ? (
         <EmptyState
           title="Nenhum resultado para os filtros aplicados"
@@ -189,7 +246,13 @@ export function TasksPage() {
           }
         />
       ) : (
-        <DataTable columns={columns} data={filteredTasks} getRowId={(row) => row.id} pageSize={20} caption="Tarefas" />
+        <DataTable
+          columns={columns}
+          data={filteredTasks}
+          getRowId={(row) => row.id}
+          pageSize={20}
+          caption="Tarefas"
+        />
       )}
     </div>
   );

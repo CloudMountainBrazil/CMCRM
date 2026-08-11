@@ -15,12 +15,16 @@ import { CalendarConnectionsService } from "./calendar-connections.service.js";
 @ApiTags("integrations")
 @Controller("integrations/calendar")
 export class CalendarConnectionsController {
-  constructor(@Inject(CalendarConnectionsService) private readonly service: CalendarConnectionsService) {}
+  constructor(
+    @Inject(CalendarConnectionsService) private readonly service: CalendarConnectionsService,
+  ) {}
 
   @Get("organization")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Status real da conexão Google Calendar standalone compartilhada da organização" })
+  @ApiOperation({
+    summary: "Status real da conexão Google Calendar standalone compartilhada da organização",
+  })
   getOrgConnection(@TenantCtx() tenantContext: TenantContext) {
     return this.service.getOrgConnection(tenantContext);
   }
@@ -28,7 +32,10 @@ export class CalendarConnectionsController {
   @Post("organization/connect")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Inicia o OAuth real do Google Calendar standalone (organização) — 400 real se Google não configurado" })
+  @ApiOperation({
+    summary:
+      "Inicia o OAuth real do Google Calendar standalone (organização) — 400 real se Google não configurado",
+  })
   connectOrg(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.service.connectOrg(tenantContext, viewerEmail);
   }
@@ -44,15 +51,23 @@ export class CalendarConnectionsController {
   @Get("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Status real da conexão Google Calendar standalone pessoal do usuário autenticado" })
-  getPersonalConnection(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  @ApiOperation({
+    summary: "Status real da conexão Google Calendar standalone pessoal do usuário autenticado",
+  })
+  getPersonalConnection(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.service.getPersonalConnection(tenantContext, viewerEmail);
   }
 
   @Post("me/connect")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Inicia o OAuth real do Google Calendar standalone (pessoal) — 400 real se Google não configurado" })
+  @ApiOperation({
+    summary:
+      "Inicia o OAuth real do Google Calendar standalone (pessoal) — 400 real se Google não configurado",
+  })
   connectPersonal(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
     return this.service.connectPersonal(tenantContext, viewerEmail);
   }
@@ -60,8 +75,13 @@ export class CalendarConnectionsController {
   @Delete("me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Desconecta a conexão Google Calendar standalone pessoal do usuário autenticado" })
-  disconnectPersonal(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+  @ApiOperation({
+    summary: "Desconecta a conexão Google Calendar standalone pessoal do usuário autenticado",
+  })
+  disconnectPersonal(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
     return this.service.disconnectPersonal(tenantContext, viewerEmail);
   }
 }

@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
 import { ShineBorder } from "design-system";
-import { listNotifications, markNotificationRead, type NotificationDto } from "../api/notifications.js";
+import {
+  listNotifications,
+  markNotificationRead,
+  type NotificationDto,
+} from "../api/notifications.js";
 import { BellIcon, CopilotIcon, HelpIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon } from "./icons";
 import type { Theme } from "./theme";
 
@@ -31,7 +35,15 @@ function timeAgo(iso: string): string {
   return `há ${days} d`;
 }
 
-export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCopilot, copilotOpen, copilotPending }: TopbarProps) {
+export function Topbar({
+  pageTitle,
+  onOpenSearch,
+  theme,
+  onToggleTheme,
+  onOpenCopilot,
+  copilotOpen,
+  copilotPending,
+}: TopbarProps) {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const timerRef = useRef<number | null>(null);
@@ -57,7 +69,11 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
 
   function handleNotificationClick(notification: NotificationDto) {
     if (!notification.readAt) {
-      setNotifications((current) => current.map((n) => (n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n)));
+      setNotifications((current) =>
+        current.map((n) =>
+          n.id === notification.id ? { ...n, readAt: new Date().toISOString() } : n,
+        ),
+      );
       markNotificationRead(notification.id).catch(() => undefined);
     }
     void navigate({ to: notification.route });
@@ -65,7 +81,9 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
 
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
-      <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">{pageTitle}</span>
+      <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">
+        {pageTitle}
+      </span>
 
       <button
         type="button"
@@ -74,8 +92,12 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
         className="flex h-8 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-neutral-50 px-3 font-sans text-[13px] text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
       >
         <SearchIcon className="flex-shrink-0" />
-        <span className="hidden flex-1 truncate whitespace-nowrap text-left md:inline">Buscar ou executar um comando…</span>
-        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">⌘K</span>
+        <span className="hidden flex-1 truncate whitespace-nowrap text-left md:inline">
+          Buscar ou executar um comando…
+        </span>
+        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">
+          ⌘K
+        </span>
       </button>
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">
@@ -138,11 +160,18 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lida(s)` : "Notificações"}
+              aria-label={
+                unreadCount > 0 ? `Notificações — ${unreadCount} não lida(s)` : "Notificações"
+              }
               className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
             >
               <BellIcon />
-              {unreadCount > 0 ? <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger" /> : null}
+              {unreadCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-danger"
+                />
+              ) : null}
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
@@ -150,9 +179,13 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
               align="end"
               className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
             >
-              <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">Notificações</div>
+              <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">
+                Notificações
+              </div>
               {notifications.length === 0 ? (
-                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">Nenhuma notificação.</p>
+                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">
+                  Nenhuma notificação.
+                </p>
               ) : (
                 notifications.map((notification) => (
                   <DropdownMenu.Item
@@ -160,11 +193,24 @@ export function Topbar({ pageTitle, onOpenSearch, theme, onToggleTheme, onOpenCo
                     onSelect={() => handleNotificationClick(notification)}
                     className="flex cursor-pointer gap-2 rounded-md px-2.5 py-2 outline-none data-[highlighted]:bg-mist"
                   >
-                    <span aria-hidden="true" className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`} />
+                    <span
+                      aria-hidden="true"
+                      className={`mt-1 h-1.5 w-1.5 flex-shrink-0 rounded-full ${notification.readAt ? "bg-transparent" : "bg-accent"}`}
+                    />
                     <div className="flex min-w-0 flex-col">
-                      <span className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}>{notification.title}</span>
-                      {notification.body ? <span className="truncate font-sans text-[11.5px] text-text-muted">{notification.body}</span> : null}
-                      <span className="font-sans text-[11px] text-text-muted">{timeAgo(notification.createdAt)}</span>
+                      <span
+                        className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}
+                      >
+                        {notification.title}
+                      </span>
+                      {notification.body ? (
+                        <span className="truncate font-sans text-[11.5px] text-text-muted">
+                          {notification.body}
+                        </span>
+                      ) : null}
+                      <span className="font-sans text-[11px] text-text-muted">
+                        {timeAgo(notification.createdAt)}
+                      </span>
                     </div>
                   </DropdownMenu.Item>
                 ))

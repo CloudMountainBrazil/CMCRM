@@ -76,6 +76,9 @@ export function updatePerson(id: string, payload: UpdatePersonPayload): Promise<
   return apiPatch(`/people/${id}`, payload);
 }
 
-export function linkPersonToCompany(id: string, payload: LinkCompanyPayload): Promise<{ linked: true }> {
+export function linkPersonToCompany(
+  id: string,
+  payload: LinkCompanyPayload,
+): Promise<{ linked: true }> {
   return apiPost(`/people/${id}/companies`, payload);
 }

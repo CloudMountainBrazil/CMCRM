@@ -1,12 +1,36 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { deleteCalendarEvent, insertCalendarEvent, updateCalendarEvent, type GoogleCalendarEventInput } from "../integrations/google/calendar-client.js";
-import { createGoogleOAuth2Client, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken } from "../integrations/google/oauth-client.js";
-import { deleteGraphCalendarEvent, insertGraphCalendarEvent, updateGraphCalendarEvent, type GraphCalendarEventInput } from "../integrations/microsoft/calendar-client.js";
-import { createMicrosoftConfidentialClient, loadMicrosoftOAuthEnvConfig, refreshMicrosoftAccessToken } from "../integrations/microsoft/oauth-client.js";
+import {
+  deleteCalendarEvent,
+  insertCalendarEvent,
+  updateCalendarEvent,
+  type GoogleCalendarEventInput,
+} from "../integrations/google/calendar-client.js";
+import {
+  createGoogleOAuth2Client,
+  loadGoogleOAuthEnvConfig,
+  refreshGoogleAccessToken,
+} from "../integrations/google/oauth-client.js";
+import {
+  deleteGraphCalendarEvent,
+  insertGraphCalendarEvent,
+  updateGraphCalendarEvent,
+  type GraphCalendarEventInput,
+} from "../integrations/microsoft/calendar-client.js";
+import {
+  createMicrosoftConfidentialClient,
+  loadMicrosoftOAuthEnvConfig,
+  refreshMicrosoftAccessToken,
+} from "../integrations/microsoft/oauth-client.js";
 import { decryptSecret } from "../integrations/shared/token-crypto.js";
 import type { CreateCalendarEventDto } from "./dto/create-calendar-event.dto.js";
 import type { UpdateCalendarEventDto } from "./dto/update-calendar-event.dto.js";
@@ -79,13 +103,24 @@ export class CalendarEventsService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   private async resolveViewerId(trx: Transaction<Database>, email: string): Promise<string> {
-    const user = await trx.selectFrom("users").select("id").where("email", "=", email).executeTakeFirst();
+    const user = await trx
+      .selectFrom("users")
+      .select("id")
+      .where("email", "=", email)
+      .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
     return user.id;
   }
 
-  private async resolveOrgTimezone(trx: Transaction<Database>, organizationId: string): Promise<string> {
-    const org = await trx.selectFrom("organizations").select("timezone").where("id", "=", organizationId).executeTakeFirstOrThrow();
+  private async resolveOrgTimezone(
+    trx: Transaction<Database>,
+    organizationId: string,
+  ): Promise<string> {
+    const org = await trx
+      .selectFrom("organizations")
+      .select("timezone")
+      .where("id", "=", organizationId)
+      .executeTakeFirstOrThrow();
     return org.timezone;
   }
 
@@ -108,9 +143,14 @@ export class CalendarEventsService {
     };
   }
 
-  async list(tenantContext: TenantContext, filter: { from?: string; to?: string; ownerUserId?: string }): Promise<CalendarEventSummary[]> {
+  async list(
+    tenantContext: TenantContext,
+    filter: { from?: string; to?: string; ownerUserId?: string },
+  ): Promise<CalendarEventSummary[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const from = filter.from ? new Date(filter.from) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      const from = filter.from
+        ? new Date(filter.from)
+        : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
       const to = filter.to ? new Date(filter.to) : new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
       let builder = trx
         .selectFrom("calendar_events")
@@ -126,7 +166,11 @@ export class CalendarEventsService {
 
   async findById(tenantContext: TenantContext, id: string): Promise<CalendarEventSummary> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const row = await trx.selectFrom("calendar_events").select(ROW_COLUMNS).where("id", "=", id).executeTakeFirst();
+      const row = await trx
+        .selectFrom("calendar_events")
+        .select(ROW_COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
       return this.toSummary(row as unknown as Record<string, unknown>);
     });
@@ -142,56 +186,103 @@ export class CalendarEventsService {
    * qualquer usuário da organização poder editar/excluir qualquer evento, inclusive os
    * sincronizados via conexão pessoal de outro usuário.
    */
-  private async resolvePushTarget(trx: Transaction<Database>, target: { kind: "integration_connection" | "calendar_connection"; id: string }, options?: { requireOwnerUserId?: string }): Promise<PushTarget> {
+  private async resolvePushTarget(
+    trx: Transaction<Database>,
+    target: { kind: "integration_connection" | "calendar_connection"; id: string },
+    options?: { requireOwnerUserId?: string },
+  ): Promise<PushTarget> {
     if (target.kind === "integration_connection") {
       const row = await trx
         .selectFrom("integration_connections")
-        .select(["id", "provider", "status", "ms_tenant_id as msTenantId", "refresh_token_encrypted as refreshTokenEncrypted", "connected_by_user_id as connectedByUserId"])
+        .select([
+          "id",
+          "provider",
+          "status",
+          "ms_tenant_id as msTenantId",
+          "refresh_token_encrypted as refreshTokenEncrypted",
+          "connected_by_user_id as connectedByUserId",
+        ])
         .where("id", "=", target.id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("conexão Google/Microsoft não encontrada");
-      if (row.status !== "conectado" || !row.refreshTokenEncrypted) throw new BadRequestException("conexão Google/Microsoft não está conectada");
-      if (row.provider !== "google" && row.provider !== "microsoft") throw new BadRequestException(`provider de calendário desconhecido: ${row.provider}`);
-      if (!row.connectedByUserId) throw new BadRequestException("conexão sem usuário responsável pelo connect");
-      return { provider: row.provider, integrationConnectionId: row.id, calendarConnectionId: null, ownerUserId: row.connectedByUserId, refreshTokenEncrypted: row.refreshTokenEncrypted, msTenantId: row.msTenantId };
+      if (row.status !== "conectado" || !row.refreshTokenEncrypted)
+        throw new BadRequestException("conexão Google/Microsoft não está conectada");
+      if (row.provider !== "google" && row.provider !== "microsoft")
+        throw new BadRequestException(`provider de calendário desconhecido: ${row.provider}`);
+      if (!row.connectedByUserId)
+        throw new BadRequestException("conexão sem usuário responsável pelo connect");
+      return {
+        provider: row.provider,
+        integrationConnectionId: row.id,
+        calendarConnectionId: null,
+        ownerUserId: row.connectedByUserId,
+        refreshTokenEncrypted: row.refreshTokenEncrypted,
+        msTenantId: row.msTenantId,
+      };
     }
     const row = await trx
       .selectFrom("integration_calendar_connections")
-      .select(["id", "status", "user_id as userId", "connected_by_user_id as connectedByUserId", "refresh_token_encrypted as refreshTokenEncrypted"])
+      .select([
+        "id",
+        "status",
+        "user_id as userId",
+        "connected_by_user_id as connectedByUserId",
+        "refresh_token_encrypted as refreshTokenEncrypted",
+      ])
       .where("id", "=", target.id)
       .executeTakeFirst();
     if (!row) throw new NotFoundException("conexão Google Calendar não encontrada");
-    if (row.status !== "conectado" || !row.refreshTokenEncrypted) throw new BadRequestException("conexão Google Calendar não está conectada");
-    if (options?.requireOwnerUserId && row.userId && row.userId !== options.requireOwnerUserId) throw new ForbiddenException("conexão Google Calendar pessoal pertence a outro usuário.");
+    if (row.status !== "conectado" || !row.refreshTokenEncrypted)
+      throw new BadRequestException("conexão Google Calendar não está conectada");
+    if (options?.requireOwnerUserId && row.userId && row.userId !== options.requireOwnerUserId)
+      throw new ForbiddenException("conexão Google Calendar pessoal pertence a outro usuário.");
     const ownerUserId = row.userId ?? row.connectedByUserId;
     if (!ownerUserId) throw new BadRequestException("conexão sem usuário responsável");
-    return { provider: "google", integrationConnectionId: null, calendarConnectionId: row.id, ownerUserId, refreshTokenEncrypted: row.refreshTokenEncrypted, msTenantId: null };
+    return {
+      provider: "google",
+      integrationConnectionId: null,
+      calendarConnectionId: row.id,
+      ownerUserId,
+      refreshTokenEncrypted: row.refreshTokenEncrypted,
+      msTenantId: null,
+    };
   }
 
-  private async pushToProvider(pushTarget: PushTarget, event: GoogleCalendarEventInput & GraphCalendarEventInput, op: "insert" | "update" | "delete", externalId?: string): Promise<{ externalId: string; externalUpdatedAt: string } | null> {
+  private async pushToProvider(
+    pushTarget: PushTarget,
+    event: GoogleCalendarEventInput & GraphCalendarEventInput,
+    op: "insert" | "update" | "delete",
+    externalId?: string,
+  ): Promise<{ externalId: string; externalUpdatedAt: string } | null> {
     if (pushTarget.provider === "google") {
       let config;
       try {
         config = loadGoogleOAuthEnvConfig();
       } catch (err) {
-        throw new BadRequestException(err instanceof Error ? err.message : "Google não configurado.");
+        throw new BadRequestException(
+          err instanceof Error ? err.message : "Google não configurado.",
+        );
       }
       const client = createGoogleOAuth2Client(config);
       try {
         await refreshGoogleAccessToken(client, decryptSecret(pushTarget.refreshTokenEncrypted));
       } catch (err) {
-        throw new BadRequestException(`Falha ao renovar token do Google: ${err instanceof Error ? err.message : "erro desconhecido"}`);
+        throw new BadRequestException(
+          `Falha ao renovar token do Google: ${err instanceof Error ? err.message : "erro desconhecido"}`,
+        );
       }
       if (op === "insert") {
         const result = await insertCalendarEvent(client, event);
         return { externalId: result.externalId, externalUpdatedAt: result.updatedIso };
       }
       if (op === "update") {
-        if (!externalId) throw new BadRequestException("externalId ausente para atualizar evento no Google.");
+        if (!externalId)
+          throw new BadRequestException("externalId ausente para atualizar evento no Google.");
         const result = await updateCalendarEvent(client, externalId, event);
         return { externalId: result.externalId, externalUpdatedAt: result.updatedIso };
       }
-      if (!externalId) throw new BadRequestException("externalId ausente para excluir evento no Google.");
+      if (!externalId)
+        throw new BadRequestException("externalId ausente para excluir evento no Google.");
       await deleteCalendarEvent(client, externalId);
       return null;
     }
@@ -200,45 +291,74 @@ export class CalendarEventsService {
     try {
       config = loadMicrosoftOAuthEnvConfig();
     } catch (err) {
-      throw new BadRequestException(err instanceof Error ? err.message : "Microsoft 365 não configurado.");
+      throw new BadRequestException(
+        err instanceof Error ? err.message : "Microsoft 365 não configurado.",
+      );
     }
     if (!pushTarget.msTenantId) throw new BadRequestException("conexão Microsoft sem tenant.");
     const client = createMicrosoftConfidentialClient(config, pushTarget.msTenantId);
     let accessToken: string;
     try {
-      const result = await refreshMicrosoftAccessToken(client, decryptSecret(pushTarget.refreshTokenEncrypted));
+      const result = await refreshMicrosoftAccessToken(
+        client,
+        decryptSecret(pushTarget.refreshTokenEncrypted),
+      );
       if (!result?.accessToken) throw new Error("Microsoft não devolveu access token.");
       accessToken = result.accessToken;
     } catch (err) {
-      throw new BadRequestException(`Falha ao renovar token da Microsoft: ${err instanceof Error ? err.message : "erro desconhecido"}`);
+      throw new BadRequestException(
+        `Falha ao renovar token da Microsoft: ${err instanceof Error ? err.message : "erro desconhecido"}`,
+      );
     }
     if (op === "insert") {
       const result = await insertGraphCalendarEvent(accessToken, event);
       return { externalId: result.externalId, externalUpdatedAt: result.updatedIso };
     }
     if (op === "update") {
-      if (!externalId) throw new BadRequestException("externalId ausente para atualizar evento na Microsoft.");
+      if (!externalId)
+        throw new BadRequestException("externalId ausente para atualizar evento na Microsoft.");
       const result = await updateGraphCalendarEvent(accessToken, externalId, event);
       return { externalId: result.externalId, externalUpdatedAt: result.updatedIso };
     }
-    if (!externalId) throw new BadRequestException("externalId ausente para excluir evento na Microsoft.");
+    if (!externalId)
+      throw new BadRequestException("externalId ausente para excluir evento na Microsoft.");
     await deleteGraphCalendarEvent(accessToken, externalId);
     return null;
   }
 
-  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCalendarEventDto): Promise<CalendarEventSummary> {
+  async create(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateCalendarEventDto,
+  ): Promise<CalendarEventSummary> {
     const startsAt = new Date(dto.startsAt);
     const endsAt = new Date(dto.endsAt);
-    if (endsAt.getTime() <= startsAt.getTime()) throw new BadRequestException("endsAt precisa ser depois de startsAt.");
+    if (endsAt.getTime() <= startsAt.getTime())
+      throw new BadRequestException("endsAt precisa ser depois de startsAt.");
 
-    const { viewerId, timezone, pushTarget } = await withTenant(this.db, tenantContext, async (trx) => {
-      const viewerId = await this.resolveViewerId(trx, viewerEmail);
-      const timezone = dto.timezone ?? (await this.resolveOrgTimezone(trx, tenantContext.organizationId));
-      const pushTarget = dto.target ? await this.resolvePushTarget(trx, dto.target, { requireOwnerUserId: viewerId }) : null;
-      return { viewerId, timezone, pushTarget };
-    });
+    const { viewerId, timezone, pushTarget } = await withTenant(
+      this.db,
+      tenantContext,
+      async (trx) => {
+        const viewerId = await this.resolveViewerId(trx, viewerEmail);
+        const timezone =
+          dto.timezone ?? (await this.resolveOrgTimezone(trx, tenantContext.organizationId));
+        const pushTarget = dto.target
+          ? await this.resolvePushTarget(trx, dto.target, { requireOwnerUserId: viewerId })
+          : null;
+        return { viewerId, timezone, pushTarget };
+      },
+    );
 
-    const eventInput = { title: dto.title, description: dto.description ?? null, location: dto.location ?? null, startsAt, endsAt, allDay: dto.allDay ?? false, timezone };
+    const eventInput = {
+      title: dto.title,
+      description: dto.description ?? null,
+      location: dto.location ?? null,
+      startsAt,
+      endsAt,
+      allDay: dto.allDay ?? false,
+      timezone,
+    };
 
     let source = "manual";
     let externalId: string | null = null;
@@ -249,7 +369,10 @@ export class CalendarEventsService {
 
     if (pushTarget) {
       const pushed = await this.pushToProvider(pushTarget, eventInput, "insert");
-      if (!pushed) throw new BadRequestException("provedor não devolveu confirmação real de criação do evento.");
+      if (!pushed)
+        throw new BadRequestException(
+          "provedor não devolveu confirmação real de criação do evento.",
+        );
       source = pushTarget.provider;
       externalId = pushed.externalId;
       externalUpdatedAt = pushed.externalUpdatedAt;
@@ -280,24 +403,50 @@ export class CalendarEventsService {
           timezone,
         })
         .execute();
-      const row = await trx.selectFrom("calendar_events").select(ROW_COLUMNS).where("id", "=", id).executeTakeFirstOrThrow();
+      const row = await trx
+        .selectFrom("calendar_events")
+        .select(ROW_COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
       return this.toSummary(row as unknown as Record<string, unknown>);
     });
   }
 
-  async update(tenantContext: TenantContext, id: string, dto: UpdateCalendarEventDto): Promise<CalendarEventSummary> {
+  async update(
+    tenantContext: TenantContext,
+    id: string,
+    dto: UpdateCalendarEventDto,
+  ): Promise<CalendarEventSummary> {
     const existing = await withTenant(this.db, tenantContext, async (trx) => {
       const row = await trx
         .selectFrom("calendar_events")
-        .select(["id", "source", "external_id as externalId", "integration_connection_id as integrationConnectionId", "calendar_connection_id as calendarConnectionId", "title", "description", "location", "starts_at as startsAt", "ends_at as endsAt", "all_day as allDay", "timezone"])
+        .select([
+          "id",
+          "source",
+          "external_id as externalId",
+          "integration_connection_id as integrationConnectionId",
+          "calendar_connection_id as calendarConnectionId",
+          "title",
+          "description",
+          "location",
+          "starts_at as startsAt",
+          "ends_at as endsAt",
+          "all_day as allDay",
+          "timezone",
+        ])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
-        const kind = row.integrationConnectionId ? ("integration_connection" as const) : ("calendar_connection" as const);
+        const kind = row.integrationConnectionId
+          ? ("integration_connection" as const)
+          : ("calendar_connection" as const);
         const connectionId = row.integrationConnectionId ?? row.calendarConnectionId;
-        if (!connectionId) throw new BadRequestException("evento sincronizado sem conexão associada — dado inconsistente.");
+        if (!connectionId)
+          throw new BadRequestException(
+            "evento sincronizado sem conexão associada — dado inconsistente.",
+          );
         pushTarget = await this.resolvePushTarget(trx, { kind, id: connectionId });
       }
       return { row, pushTarget };
@@ -312,12 +461,19 @@ export class CalendarEventsService {
       allDay: dto.allDay ?? existing.row.allDay,
       timezone: dto.timezone ?? existing.row.timezone,
     };
-    if (merged.endsAt.getTime() <= merged.startsAt.getTime()) throw new BadRequestException("endsAt precisa ser depois de startsAt.");
+    if (merged.endsAt.getTime() <= merged.startsAt.getTime())
+      throw new BadRequestException("endsAt precisa ser depois de startsAt.");
 
     let externalUpdatedAt: string | null = null;
     if (existing.pushTarget) {
-      if (!existing.row.externalId) throw new BadRequestException("evento sincronizado sem external_id — dado inconsistente.");
-      const pushed = await this.pushToProvider(existing.pushTarget, merged, "update", existing.row.externalId);
+      if (!existing.row.externalId)
+        throw new BadRequestException("evento sincronizado sem external_id — dado inconsistente.");
+      const pushed = await this.pushToProvider(
+        existing.pushTarget,
+        merged,
+        "update",
+        existing.row.externalId,
+      );
       externalUpdatedAt = pushed?.externalUpdatedAt ?? null;
     }
 
@@ -336,7 +492,11 @@ export class CalendarEventsService {
         })
         .where("id", "=", id)
         .execute();
-      const row = await trx.selectFrom("calendar_events").select(ROW_COLUMNS).where("id", "=", id).executeTakeFirstOrThrow();
+      const row = await trx
+        .selectFrom("calendar_events")
+        .select(ROW_COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
       return this.toSummary(row as unknown as Record<string, unknown>);
     });
   }
@@ -345,22 +505,46 @@ export class CalendarEventsService {
     const existing = await withTenant(this.db, tenantContext, async (trx) => {
       const row = await trx
         .selectFrom("calendar_events")
-        .select(["id", "source", "external_id as externalId", "integration_connection_id as integrationConnectionId", "calendar_connection_id as calendarConnectionId"])
+        .select([
+          "id",
+          "source",
+          "external_id as externalId",
+          "integration_connection_id as integrationConnectionId",
+          "calendar_connection_id as calendarConnectionId",
+        ])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
-        const kind = row.integrationConnectionId ? ("integration_connection" as const) : ("calendar_connection" as const);
+        const kind = row.integrationConnectionId
+          ? ("integration_connection" as const)
+          : ("calendar_connection" as const);
         const connectionId = row.integrationConnectionId ?? row.calendarConnectionId;
-        if (!connectionId) throw new BadRequestException("evento sincronizado sem conexão associada — dado inconsistente.");
+        if (!connectionId)
+          throw new BadRequestException(
+            "evento sincronizado sem conexão associada — dado inconsistente.",
+          );
         pushTarget = await this.resolvePushTarget(trx, { kind, id: connectionId });
       }
       return { row, pushTarget };
     });
 
     if (existing.pushTarget && existing.row.externalId) {
-      await this.pushToProvider(existing.pushTarget, { title: "", description: null, location: null, startsAt: new Date(), endsAt: new Date(), allDay: false, timezone: "UTC" }, "delete", existing.row.externalId);
+      await this.pushToProvider(
+        existing.pushTarget,
+        {
+          title: "",
+          description: null,
+          location: null,
+          startsAt: new Date(),
+          endsAt: new Date(),
+          allDay: false,
+          timezone: "UTC",
+        },
+        "delete",
+        existing.row.externalId,
+      );
     }
 
     return withTenant(this.db, tenantContext, async (trx) => {

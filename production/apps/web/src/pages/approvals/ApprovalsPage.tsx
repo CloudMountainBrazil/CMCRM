@@ -1,8 +1,20 @@
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
-import { decideApprovalItem, listApprovals, type ApprovalDto, type ApprovalItemDecision, type ApprovalStatus } from "../../api/approvals.js";
+import {
+  decideApprovalItem,
+  listApprovals,
+  type ApprovalDto,
+  type ApprovalItemDecision,
+  type ApprovalStatus,
+} from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
-import { APPROVAL_TABS, approvalsForTab, formatApprovalDate, requesterLabel, type ApprovalTab } from "./format.js";
+import {
+  APPROVAL_TABS,
+  approvalsForTab,
+  formatApprovalDate,
+  requesterLabel,
+  type ApprovalTab,
+} from "./format.js";
 
 const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVariant }> = {
   pendente: { label: "Pendente", variant: "inactive" },
@@ -46,7 +58,9 @@ export function ApprovalsPage() {
       },
       (err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar as aprovações.");
+          setError(
+            err instanceof ApiError ? err.message : "Não foi possível carregar as aprovações.",
+          );
           setLoading(false);
         }
       },
@@ -73,7 +87,9 @@ export function ApprovalsPage() {
     }
   }
 
-  const pendingCount = approvals.filter((approval) => approval.status === "pendente" || approval.status === "parcial").length;
+  const pendingCount = approvals.filter(
+    (approval) => approval.status === "pendente" || approval.status === "parcial",
+  ).length;
   const visible = approvalsForTab(approvals, tab);
 
   if (loading) {
@@ -99,7 +115,9 @@ export function ApprovalsPage() {
             role="tab"
             aria-pressed={tab === tabOption.id}
             className={`rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-colors ${
-              tab === tabOption.id ? "border-accent bg-accent text-accent-contrast" : "border-border bg-surface text-text-muted hover:bg-mist"
+              tab === tabOption.id
+                ? "border-accent bg-accent text-accent-contrast"
+                : "border-border bg-surface text-text-muted hover:bg-mist"
             }`}
             onClick={() => setTab(tabOption.id)}
           >
@@ -121,26 +139,42 @@ export function ApprovalsPage() {
         />
       ) : (
         visible.map((approval) => (
-          <div key={approval.id} className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
+          <div
+            key={approval.id}
+            className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-3.5"
+          >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-sans text-[13px] font-semibold text-text">{approval.subject}</div>
+                <div className="font-sans text-[13px] font-semibold text-text">
+                  {approval.subject}
+                </div>
                 <div className="font-sans text-[11px] text-text-muted">
                   {requesterLabel(approval)} · {formatApprovalDate(approval.createdAt)}
                 </div>
               </div>
-              <Badge variant={STATUS_BADGE[approval.status].variant}>{STATUS_BADGE[approval.status].label}</Badge>
+              <Badge variant={STATUS_BADGE[approval.status].variant}>
+                {STATUS_BADGE[approval.status].label}
+              </Badge>
             </div>
 
-            {approval.evidence ? <p className="rounded-ds bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">{approval.evidence}</p> : null}
+            {approval.evidence ? (
+              <p className="rounded-ds bg-neutral-50 px-3 py-2 font-sans text-xs italic text-text-soft">
+                {approval.evidence}
+              </p>
+            ) : null}
 
             <div className="flex flex-col gap-2">
               {approval.items.map((item) => (
-                <div key={item.id} className="flex flex-col gap-2 rounded-ds border border-border px-3 py-2">
+                <div
+                  key={item.id}
+                  className="flex flex-col gap-2 rounded-ds border border-border px-3 py-2"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-sans text-xs text-text">{item.label}</span>
                     {item.status !== "pendente" ? (
-                      <Badge variant={item.status === "aprovado" ? "success" : "danger"}>{item.status === "aprovado" ? "Aprovado" : "Rejeitado"}</Badge>
+                      <Badge variant={item.status === "aprovado" ? "success" : "danger"}>
+                        {item.status === "aprovado" ? "Aprovado" : "Rejeitado"}
+                      </Badge>
                     ) : null}
                   </div>
 
@@ -150,10 +184,16 @@ export function ApprovalsPage() {
                       a partir de dado que pode ter origem externa) sempre que existir, antes da decisão. */}
                   {item.payload?.actionArgs?.description ? (
                     <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">Conteúdo real da ação proposta</p>
-                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">{item.payload.actionArgs.description}</p>
+                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                        Conteúdo real da ação proposta
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                        {item.payload.actionArgs.description}
+                      </p>
                       {item.payload.actionArgs.dueInDays !== undefined ? (
-                        <p className="mt-1 font-sans text-[11px] text-text-muted">Prazo sugerido: {item.payload.actionArgs.dueInDays} dia(s)</p>
+                        <p className="mt-1 font-sans text-[11px] text-text-muted">
+                          Prazo sugerido: {item.payload.actionArgs.dueInDays} dia(s)
+                        </p>
                       ) : null}
                     </div>
                   ) : null}
@@ -162,14 +202,23 @@ export function ApprovalsPage() {
                       não mostrava o rascunho real (nem a atualização de contato proposta) — o
                       aprovador decidia sem ver o texto que vira nota permanente na thread nem o
                       telefone/cargo que vai sobrescrever o cadastro do contato. */}
-                  {item.payload?.actionType === "draft_communication_reply" && item.payload.actionArgs?.body ? (
+                  {item.payload?.actionType === "draft_communication_reply" &&
+                  item.payload.actionArgs?.body ? (
                     <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
-                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)</p>
-                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">{item.payload.actionArgs.body}</p>
+                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                        Rascunho real de resposta (fica como nota interna, nunca é enviado sozinho)
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                        {item.payload.actionArgs.body}
+                      </p>
                       {item.payload.actionArgs.contactUpdate ? (
                         <p className="mt-2 font-sans text-[11px] text-text-muted">
-                          Também atualiza o contato <strong>{item.payload.actionArgs.contactUpdate.email}</strong>:{" "}
-                          {item.payload.actionArgs.contactUpdate.field === "phone" ? "telefone" : "cargo"} → “{item.payload.actionArgs.contactUpdate.value}”
+                          Também atualiza o contato{" "}
+                          <strong>{item.payload.actionArgs.contactUpdate.email}</strong>:{" "}
+                          {item.payload.actionArgs.contactUpdate.field === "phone"
+                            ? "telefone"
+                            : "cargo"}{" "}
+                          → “{item.payload.actionArgs.contactUpdate.value}”
                         </p>
                       ) : null}
                     </div>

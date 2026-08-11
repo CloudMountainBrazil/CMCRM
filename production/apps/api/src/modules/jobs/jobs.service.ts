@@ -41,7 +41,16 @@ export class JobsService {
     const cutoff = new Date(Date.now() - RECENTLY_FINISHED_WINDOW_MS);
     const rows = await this.db
       .selectFrom("job_runs")
-      .select(["id", "kind", "status", "total_steps as totalSteps", "completed_steps as completedSteps", "detail", "started_at as startedAt", "finished_at as finishedAt"])
+      .select([
+        "id",
+        "kind",
+        "status",
+        "total_steps as totalSteps",
+        "completed_steps as completedSteps",
+        "detail",
+        "started_at as startedAt",
+        "finished_at as finishedAt",
+      ])
       .where((eb) => eb.or([eb("status", "=", "em_execucao"), eb("finished_at", ">", cutoff)]))
       .orderBy("started_at", "desc")
       .limit(20)
@@ -52,9 +61,16 @@ export class JobsService {
     }));
   }
 
-  async listMyActiveAiJobs(tenantContext: TenantContext, viewerEmail: string): Promise<ActiveAiJob[]> {
+  async listMyActiveAiJobs(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<ActiveAiJob[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await trx.selectFrom("users").select("id").where("email", "=", viewerEmail).executeTakeFirst();
+      const viewer = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
       if (!viewer) return [];
       const rows = await trx
         .selectFrom("ai_runs")

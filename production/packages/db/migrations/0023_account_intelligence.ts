@@ -16,7 +16,10 @@ import { Kysely } from "kysely";
  * decisão do proprietário do produto registrada no relatório desta fase).
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("companies").addColumn("is_strategic", "boolean", (c) => c.notNull().defaultTo(false)).execute();
+  await db.schema
+    .alterTable("companies")
+    .addColumn("is_strategic", "boolean", (c) => c.notNull().defaultTo(false))
+    .execute();
 
   await db.schema
     .alterTable("people")
@@ -26,6 +29,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("people").dropColumn("enrichment_source").dropColumn("enriched_at").execute();
+  await db.schema
+    .alterTable("people")
+    .dropColumn("enrichment_source")
+    .dropColumn("enriched_at")
+    .execute();
   await db.schema.alterTable("companies").dropColumn("is_strategic").execute();
 }

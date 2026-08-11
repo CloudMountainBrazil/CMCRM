@@ -1,5 +1,14 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsArray, IsIn, IsISO8601, IsNumberString, IsOptional, IsString, IsUUID, MinLength } from "class-validator";
+import {
+  IsArray,
+  IsIn,
+  IsISO8601,
+  IsNumberString,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MinLength,
+} from "class-validator";
 
 export const ECONOMIC_GROUP_POTENTIALS = ["alto", "medio", "baixo"] as const;
 
@@ -25,7 +34,10 @@ export class CreateEconomicGroupDto {
   @IsString({ each: true })
   regions?: string[];
 
-  @ApiProperty({ required: false, description: "Receita estimada (numérica, string p/ evitar perda de precisão)" })
+  @ApiProperty({
+    required: false,
+    description: "Receita estimada (numérica, string p/ evitar perda de precisão)",
+  })
   @IsOptional()
   @IsNumberString()
   estimatedRevenue?: string;

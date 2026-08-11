@@ -108,7 +108,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("teams")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     .addColumn("name", "text", (c) => c.notNull())
     .addColumn("description", "text")
     .addColumn("manager_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
@@ -119,12 +121,18 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table teams enable row level security`.execute(db);
   await sql`alter table teams force row level security`.execute(db);
-  await sql`create policy teams_select on teams for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy teams_insert on teams for insert with check (organization_id = current_org_id())`.execute(db);
+  await sql`create policy teams_select on teams for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy teams_insert on teams for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`create policy teams_update on teams for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
     db,
   );
-  await sql`create policy teams_delete on teams for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy teams_delete on teams for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on teams to cmcrm_app`.execute(db);
 
   await db.schema
@@ -137,8 +145,12 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   // A Fase 0 seedou um usuário com role="admin" (seed-dev-tenant.ts) — normaliza para o
   // vocabulário real desta fase antes do CHECK abaixo travar o valor antigo pra sempre.
   await sql`update users set role = 'org_admin' where role = 'admin'`.execute(db);
-  await sql`alter table users add constraint users_role_check check (role in ('org_admin', 'member'))`.execute(db);
-  await sql`alter table users add constraint users_status_check check (status in ('ativo', 'convite-pendente'))`.execute(db);
+  await sql`alter table users add constraint users_role_check check (role in ('org_admin', 'member'))`.execute(
+    db,
+  );
+  await sql`alter table users add constraint users_status_check check (status in ('ativo', 'convite-pendente'))`.execute(
+    db,
+  );
 
   // Role mínima de bootstrap (doc 10 §6, achado novo desta fase) — só INSERT, nada de
   // UPDATE/DELETE/DDL; nunca superusuário, nunca bypass de RLS (mesma disciplina do
@@ -175,7 +187,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   // e a policy normal de SELECT (0002) nunca bate. Só existência de linha, nenhuma outra
   // coluna sensível depende deste caminho.
   await sql`grant select on organizations to cmcrm_bootstrap`.execute(db);
-  await sql`create policy organizations_bootstrap_select on organizations for select to cmcrm_bootstrap using (true)`.execute(db);
+  await sql`create policy organizations_bootstrap_select on organizations for select to cmcrm_bootstrap using (true)`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {
@@ -188,7 +202,12 @@ export async function down(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table users drop constraint if exists users_status_check`.execute(db);
   await sql`alter table users drop constraint if exists users_role_check`.execute(db);
-  await db.schema.alterTable("users").dropColumn("status").dropColumn("permission_profile_id").dropColumn("team_id").execute();
+  await db.schema
+    .alterTable("users")
+    .dropColumn("status")
+    .dropColumn("permission_profile_id")
+    .dropColumn("team_id")
+    .execute();
 
   await db.schema.dropTable("teams").execute();
 

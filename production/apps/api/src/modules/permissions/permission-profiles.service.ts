@@ -17,10 +17,18 @@ export class PermissionProfilesService {
   }
 
   async findById(id: string) {
-    return this.db.selectFrom("permission_profiles").selectAll().where("id", "=", id).executeTakeFirst();
+    return this.db
+      .selectFrom("permission_profiles")
+      .selectAll()
+      .where("id", "=", id)
+      .executeTakeFirst();
   }
 
   async findBySlug(slug: string) {
-    return this.db.selectFrom("permission_profiles").selectAll().where("slug", "=", slug).executeTakeFirst();
+    return this.db
+      .selectFrom("permission_profiles")
+      .selectAll()
+      .where("slug", "=", slug)
+      .executeTakeFirst();
   }
 }

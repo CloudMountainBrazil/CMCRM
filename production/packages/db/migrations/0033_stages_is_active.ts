@@ -11,7 +11,10 @@ import { Kysely } from "kysely";
  * 0005 — só faltavam os métodos de escrita, não uma coluna de "pipeline ativo".
  */
 export async function up(db: Kysely<unknown>): Promise<void> {
-  await db.schema.alterTable("stages").addColumn("is_active", "boolean", (c) => c.notNull().defaultTo(true)).execute();
+  await db.schema
+    .alterTable("stages")
+    .addColumn("is_active", "boolean", (c) => c.notNull().defaultTo(true))
+    .execute();
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

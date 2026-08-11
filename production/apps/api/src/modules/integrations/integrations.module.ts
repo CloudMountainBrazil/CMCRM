@@ -13,8 +13,19 @@ import { CalendarConnectionsService } from "./calendar-connections/calendar-conn
 
 @Module({
   imports: [IdentityModule, PermissionsModule],
-  controllers: [IntegrationsController, IntegrationsOAuthController, IntegrationsWebhookController, CustomEmailIntegrationController, CalendarConnectionsController],
-  providers: [IntegrationsService, IntegrationsTemporalClientService, CustomEmailIntegrationService, CalendarConnectionsService],
+  controllers: [
+    IntegrationsController,
+    IntegrationsOAuthController,
+    IntegrationsWebhookController,
+    CustomEmailIntegrationController,
+    CalendarConnectionsController,
+  ],
+  providers: [
+    IntegrationsService,
+    IntegrationsTemporalClientService,
+    CustomEmailIntegrationService,
+    CalendarConnectionsService,
+  ],
   exports: [IntegrationsService, CustomEmailIntegrationService, CalendarConnectionsService],
 })
 export class IntegrationsModule {}

@@ -19,10 +19,21 @@ export interface SignatureFields {
  * profundidade também deste lado).
  */
 function escapeHtml(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
-const PLACEHOLDER_KEYS: (keyof SignatureFields)[] = ["nome", "cargo", "telefone", "email", "empresa"];
+const PLACEHOLDER_KEYS: (keyof SignatureFields)[] = [
+  "nome",
+  "cargo",
+  "telefone",
+  "email",
+  "empresa",
+];
 
 export function resolveEmailSignatureTemplate(template: string, fields: SignatureFields): string {
   let resolved = template;

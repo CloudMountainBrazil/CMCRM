@@ -4,7 +4,11 @@ import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
-export const ACTION_LABEL: Record<string, string> = { insert: "Criação", update: "Edição", delete: "Exclusão" };
+export const ACTION_LABEL: Record<string, string> = {
+  insert: "Criação",
+  update: "Edição",
+  delete: "Exclusão",
+};
 const PAGE_SIZE = 50;
 
 /** Radix `Select.Item` proíbe `value=""` (reservado internamente para "limpar seleção") — sentinelas não vazias, convertidas para `undefined` só na chamada da API (ver `listAuditLog`). */
@@ -44,19 +48,37 @@ const ACTION_OPTIONS = [
  * `old`/`new` (ou só as chaves presentes em criação/exclusão). Exportada (doc 12 Fase 4) para
  * reuso na aba "Histórico" da Empresa 360 — mesma formatação, sem duplicar a lógica.
  */
-export function summarizeChanges(changes: AuditLogEntryDto["changes"]): { summary: string; title: string } {
+export function summarizeChanges(changes: AuditLogEntryDto["changes"]): {
+  summary: string;
+  title: string;
+} {
   const { old: before, new: after } = changes;
   if (before && after) {
-    const keys = Object.keys(after).filter((key) => key !== "search_vector" && JSON.stringify(after[key]) !== JSON.stringify(before[key]));
-    if (keys.length === 0) return { summary: "Sem alteração de campo visível", title: JSON.stringify(changes) };
+    const keys = Object.keys(after).filter(
+      (key) =>
+        key !== "search_vector" && JSON.stringify(after[key]) !== JSON.stringify(before[key]),
+    );
+    if (keys.length === 0)
+      return { summary: "Sem alteração de campo visível", title: JSON.stringify(changes) };
     const preview = keys
       .slice(0, 3)
       .map((key) => `${key}: ${formatFieldValue(before[key])} → ${formatFieldValue(after[key])}`)
       .join("; ");
-    return { summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`, title: JSON.stringify(changes, null, 2) };
+    return {
+      summary: `${keys.length} campo(s) alterado(s) — ${preview}${keys.length > 3 ? "…" : ""}`,
+      title: JSON.stringify(changes, null, 2),
+    };
   }
-  if (after) return { summary: `Registro criado (${Object.keys(after).length} campos)`, title: JSON.stringify(changes, null, 2) };
-  if (before) return { summary: `Registro excluído (${Object.keys(before).length} campos)`, title: JSON.stringify(changes, null, 2) };
+  if (after)
+    return {
+      summary: `Registro criado (${Object.keys(after).length} campos)`,
+      title: JSON.stringify(changes, null, 2),
+    };
+  if (before)
+    return {
+      summary: `Registro excluído (${Object.keys(before).length} campos)`,
+      title: JSON.stringify(changes, null, 2),
+    };
   return { summary: "—", title: "" };
 }
 
@@ -95,7 +117,13 @@ export function AdminAuditTrailPage() {
         setEntries(result.items);
         setTotal(result.total);
       })
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Não foi possível carregar a trilha de auditoria."))
+      .catch((err) =>
+        setError(
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível carregar a trilha de auditoria.",
+        ),
+      )
       .finally(() => setLoading(false));
   }, [entityTable, action, page]);
 
@@ -108,8 +136,26 @@ export function AdminAuditTrailPage() {
       description="Ledger imutável de criação/edição/exclusão de dado real da organização — gravado por trigger de banco, nunca editável (doc 10 §3 Fase 11)."
       actions={
         <div className="flex gap-2">
-          <Select aria-label="Filtrar por tabela" value={entityTable} onValueChange={(value) => { setPage(1); setEntityTable(value); }} options={ENTITY_TABLE_OPTIONS} className="w-52" />
-          <Select aria-label="Filtrar por ação" value={action} onValueChange={(value) => { setPage(1); setAction(value); }} options={ACTION_OPTIONS} className="w-40" />
+          <Select
+            aria-label="Filtrar por tabela"
+            value={entityTable}
+            onValueChange={(value) => {
+              setPage(1);
+              setEntityTable(value);
+            }}
+            options={ENTITY_TABLE_OPTIONS}
+            className="w-52"
+          />
+          <Select
+            aria-label="Filtrar por ação"
+            value={action}
+            onValueChange={(value) => {
+              setPage(1);
+              setAction(value);
+            }}
+            options={ACTION_OPTIONS}
+            className="w-40"
+          />
         </div>
       }
     >
@@ -118,7 +164,10 @@ export function AdminAuditTrailPage() {
       ) : error ? (
         <p className="font-sans text-[12px] text-danger">{error}</p>
       ) : entries.length === 0 ? (
-        <EmptyState title="Nenhum registro de auditoria ainda" description="A trilha aparece aqui conforme empresas, oportunidades, propostas e demais dados reais são criados/editados/excluídos." />
+        <EmptyState
+          title="Nenhum registro de auditoria ainda"
+          description="A trilha aparece aqui conforme empresas, oportunidades, propostas e demais dados reais são criados/editados/excluídos."
+        />
       ) : (
         <div className="flex flex-col gap-2">
           <div className="overflow-x-auto rounded-ds border border-border bg-surface">
@@ -138,9 +187,13 @@ export function AdminAuditTrailPage() {
                   const { summary, title } = summarizeChanges(entry.changes);
                   return (
                     <tr key={entry.id} className="border-b border-border last:border-0">
-                      <td className="px-3 py-2 text-text-muted">{new Date(entry.createdAt).toLocaleString("pt-BR")}</td>
+                      <td className="px-3 py-2 text-text-muted">
+                        {new Date(entry.createdAt).toLocaleString("pt-BR")}
+                      </td>
                       <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
-                      <td className="px-3 py-2 text-text-soft">{ACTION_LABEL[entry.action] ?? entry.action}</td>
+                      <td className="px-3 py-2 text-text-soft">
+                        {ACTION_LABEL[entry.action] ?? entry.action}
+                      </td>
                       <td className="px-3 py-2 text-text-soft">{entry.entityTable}</td>
                       <td className="px-3 py-2 text-text-muted" title={entry.entityId}>
                         {entry.entityId.slice(0, 8)}…
@@ -159,10 +212,20 @@ export function AdminAuditTrailPage() {
               Página {page} de {totalPages} — {total} registro(s)
             </span>
             <div className="flex gap-1.5">
-              <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+              <Button
+                variant="secondary"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page <= 1}
+              >
                 Anterior
               </Button>
-              <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+              <Button
+                variant="secondary"
+                className="h-7 px-2.5 text-xs"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page >= totalPages}
+              >
                 Próxima
               </Button>
             </div>

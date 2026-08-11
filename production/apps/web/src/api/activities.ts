@@ -32,7 +32,11 @@ export interface CreateActivityPayload {
 
 export type UpdateActivityPayload = Partial<CreateActivityPayload>;
 
-export function listActivities(params?: { companyId?: string; opportunityId?: string; personId?: string }): Promise<ActivityDto[]> {
+export function listActivities(params?: {
+  companyId?: string;
+  opportunityId?: string;
+  personId?: string;
+}): Promise<ActivityDto[]> {
   const query = new URLSearchParams();
   if (params?.companyId) query.set("companyId", params.companyId);
   if (params?.opportunityId) query.set("opportunityId", params.opportunityId);

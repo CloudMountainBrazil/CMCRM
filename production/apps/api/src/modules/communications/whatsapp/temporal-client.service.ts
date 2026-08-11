@@ -1,5 +1,9 @@
 import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
-import { Connection, WorkflowClient, WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
+import {
+  Connection,
+  WorkflowClient,
+  WorkflowExecutionAlreadyStartedError,
+} from "@temporalio/client";
 
 /**
  * infra-temporal não é consumido como dependência de workspace (não tem build/main/types —
@@ -36,9 +40,14 @@ export class WhatsappTemporalClientService implements OnModuleDestroy {
 
   private async getClient(): Promise<WorkflowClient> {
     if (!this.clientPromise) {
-      this.clientPromise = Connection.connect({ address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233" }).then((connection) => {
+      this.clientPromise = Connection.connect({
+        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+      }).then((connection) => {
         this.connection = connection;
-        return new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" });
+        return new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        });
       });
     }
     return this.clientPromise;
@@ -61,7 +70,9 @@ export class WhatsappTemporalClientService implements OnModuleDestroy {
       });
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) {
-        this.logger.log(`workflow para wa_message_id=${input.waMessageId} já iniciado (reentrega do webhook) — ignorado`);
+        this.logger.log(
+          `workflow para wa_message_id=${input.waMessageId} já iniciado (reentrega do webhook) — ignorado`,
+        );
         return;
       }
       throw err;

@@ -48,7 +48,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await db.schema
     .createTable("communications")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
     // 'whatsapp' — único canal desta fase (doc 10 §3 Fase 5); e-mail/outros ficam para a
     // Fase 7 (doc 10 §4, dependência "7 depende de 5 — e-mail alimenta a mesma fila").
     .addColumn("channel", "text", (c) => c.notNull().defaultTo("whatsapp"))
@@ -60,7 +62,9 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     // 'aguardando_humano' nesta fase (decisão registrada, doc 10 §6 v1.7).
     .addColumn("status", "text", (c) => c.notNull().defaultTo("aguardando_humano"))
     .addColumn("company_id", "uuid", (c) => c.references("companies.id").onDelete("set null"))
-    .addColumn("opportunity_id", "uuid", (c) => c.references("opportunities.id").onDelete("set null"))
+    .addColumn("opportunity_id", "uuid", (c) =>
+      c.references("opportunities.id").onDelete("set null"),
+    )
     .addColumn("person_id", "uuid", (c) => c.references("people.id").onDelete("set null"))
     .addColumn("assignee_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
     .addColumn("created_by_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
@@ -70,26 +74,56 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("updated_at", "timestamptz", (c) => c.notNull().defaultTo(sql`now()`))
     .execute();
 
-  await db.schema.createIndex("communications_org_channel_phone_idx").on("communications").columns(["organization_id", "channel", "contact_phone"]).execute();
-  await db.schema.createIndex("communications_org_status_idx").on("communications").columns(["organization_id", "status"]).execute();
-  await db.schema.createIndex("communications_org_assignee_idx").on("communications").columns(["organization_id", "assignee_user_id"]).execute();
-  await db.schema.createIndex("communications_org_last_message_idx").on("communications").columns(["organization_id", "last_message_at"]).execute();
+  await db.schema
+    .createIndex("communications_org_channel_phone_idx")
+    .on("communications")
+    .columns(["organization_id", "channel", "contact_phone"])
+    .execute();
+  await db.schema
+    .createIndex("communications_org_status_idx")
+    .on("communications")
+    .columns(["organization_id", "status"])
+    .execute();
+  await db.schema
+    .createIndex("communications_org_assignee_idx")
+    .on("communications")
+    .columns(["organization_id", "assignee_user_id"])
+    .execute();
+  await db.schema
+    .createIndex("communications_org_last_message_idx")
+    .on("communications")
+    .columns(["organization_id", "last_message_at"])
+    .execute();
 
-  await sql`create trigger communications_set_updated_at before update on communications for each row execute function set_updated_at()`.execute(db);
+  await sql`create trigger communications_set_updated_at before update on communications for each row execute function set_updated_at()`.execute(
+    db,
+  );
   await sql`alter table communications enable row level security`.execute(db);
   await sql`alter table communications force row level security`.execute(db);
-  await sql`create policy communications_select on communications for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communications_insert on communications for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communications_update on communications for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communications_delete on communications for delete using (organization_id = current_org_id())`.execute(db);
+  await sql`create policy communications_select on communications for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communications_insert on communications for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communications_update on communications for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communications_delete on communications for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
   await sql`grant select, insert, update, delete on communications to cmcrm_app`.execute(db);
 
   // --- communication_messages ----------------------------------------------------------------
   await db.schema
     .createTable("communication_messages")
     .addColumn("id", "uuid", (c) => c.primaryKey().defaultTo(sql`gen_random_uuid()`))
-    .addColumn("organization_id", "uuid", (c) => c.notNull().references("organizations.id").onDelete("cascade"))
-    .addColumn("communication_id", "uuid", (c) => c.notNull().references("communications.id").onDelete("cascade"))
+    .addColumn("organization_id", "uuid", (c) =>
+      c.notNull().references("organizations.id").onDelete("cascade"),
+    )
+    .addColumn("communication_id", "uuid", (c) =>
+      c.notNull().references("communications.id").onDelete("cascade"),
+    )
     // 'inbound' | 'outbound'.
     .addColumn("direction", "text", (c) => c.notNull())
     // 'text' | 'template' | 'media' | 'note' (nota interna, nunca sai pro WhatsApp).
@@ -120,11 +154,21 @@ export async function up(db: Kysely<unknown>): Promise<void> {
 
   await sql`alter table communication_messages enable row level security`.execute(db);
   await sql`alter table communication_messages force row level security`.execute(db);
-  await sql`create policy communication_messages_select on communication_messages for select using (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communication_messages_insert on communication_messages for insert with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communication_messages_update on communication_messages for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(db);
-  await sql`create policy communication_messages_delete on communication_messages for delete using (organization_id = current_org_id())`.execute(db);
-  await sql`grant select, insert, update, delete on communication_messages to cmcrm_app`.execute(db);
+  await sql`create policy communication_messages_select on communication_messages for select using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communication_messages_insert on communication_messages for insert with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communication_messages_update on communication_messages for update using (organization_id = current_org_id()) with check (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`create policy communication_messages_delete on communication_messages for delete using (organization_id = current_org_id())`.execute(
+    db,
+  );
+  await sql`grant select, insert, update, delete on communication_messages to cmcrm_app`.execute(
+    db,
+  );
 }
 
 export async function down(db: Kysely<unknown>): Promise<void> {

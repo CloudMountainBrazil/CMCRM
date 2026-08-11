@@ -71,7 +71,10 @@ export function MeetingDetailPage() {
   if (!meeting) {
     return (
       <div className="px-6 py-8">
-        <EmptyState title="Reunião não encontrada" description="Verifique se o link está correto." />
+        <EmptyState
+          title="Reunião não encontrada"
+          description="Verifique se o link está correto."
+        />
       </div>
     );
   }
@@ -86,22 +89,45 @@ export function MeetingDetailPage() {
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
           </p>
         </div>
-        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>{MEETING_STATUS_LABEL[meeting.status]}</Badge>
+        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+          {MEETING_STATUS_LABEL[meeting.status]}
+        </Badge>
       </div>
 
       <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Participantes</h4>
-        <p className="mt-1 font-sans text-xs text-text">{meeting.attendeeNames.length > 0 ? meeting.attendeeNames.join(", ") : "Nenhum participante informado."}</p>
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Participantes
+        </h4>
+        <p className="mt-1 font-sans text-xs text-text">
+          {meeting.attendeeNames.length > 0
+            ? meeting.attendeeNames.join(", ")
+            : "Nenhum participante informado."}
+        </p>
       </div>
 
       {!meeting.recordingStorageKey ? (
         <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Gravação</h4>
+          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Gravação
+          </h4>
           <p className="mt-1 font-sans text-xs text-text-soft">
-            Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via Temporal.
+            Envie a gravação real da reunião para iniciar a transcrição (OpenAI whisper-1 — Deepgram
+            Nova-3, provider default com diarização, segue sem credencial) e o briefing reais via
+            Temporal.
           </p>
-          <input ref={inputRef} type="file" accept="audio/*" disabled={uploading} onChange={() => void handleFileChange()} className="mt-2 font-sans text-xs text-text" />
-          {uploading ? <p className="mt-1 font-sans text-xs text-text-muted">Enviando e iniciando o processamento real…</p> : null}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="audio/*"
+            disabled={uploading}
+            onChange={() => void handleFileChange()}
+            className="mt-2 font-sans text-xs text-text"
+          />
+          {uploading ? (
+            <p className="mt-1 font-sans text-xs text-text-muted">
+              Enviando e iniciando o processamento real…
+            </p>
+          ) : null}
         </div>
       ) : null}
 
@@ -109,20 +135,27 @@ export function MeetingDetailPage() {
 
       {meeting.status === "processando" ? (
         <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-          <p className="font-sans text-xs text-text-soft">Processando de verdade no Temporal (transcrição + briefing) — esta página pode ser fechada, o worker continua.</p>
+          <p className="font-sans text-xs text-text-soft">
+            Processando de verdade no Temporal (transcrição + briefing) — esta página pode ser
+            fechada, o worker continua.
+          </p>
         </div>
       ) : null}
 
       {meeting.status === "falha" ? (
         <div className="rounded-ds border border-danger bg-danger-bg px-3.5 py-3">
-          <p className="font-sans text-xs text-danger">{meeting.processingError ?? "Falha no processamento."}</p>
+          <p className="font-sans text-xs text-danger">
+            {meeting.processingError ?? "Falha no processamento."}
+          </p>
         </div>
       ) : null}
 
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
           <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Briefing real</h4>
+            <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              Briefing real
+            </h4>
             <p className="mt-1 font-sans text-xs text-text">{meeting.briefingSummary}</p>
             {meeting.briefingActionItems && meeting.briefingActionItems.length > 0 ? (
               <ul className="mt-2 list-disc pl-4 font-sans text-xs text-text">
@@ -131,12 +164,19 @@ export function MeetingDetailPage() {
                 ))}
               </ul>
             ) : null}
-            <p className="mt-2 font-sans text-[11px] text-text-muted">Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o provider default Deepgram Nova-3, sem diarização).</p>
+            <p className="mt-2 font-sans text-[11px] text-text-muted">
+              Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o
+              provider default Deepgram Nova-3, sem diarização).
+            </p>
           </div>
           {meeting.transcriptText ? (
             <details className="rounded-ds border border-border bg-surface px-3.5 py-3">
-              <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Transcrição completa</summary>
-              <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">{meeting.transcriptText}</p>
+              <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                Transcrição completa
+              </summary>
+              <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">
+                {meeting.transcriptText}
+              </p>
             </details>
           ) : null}
         </div>

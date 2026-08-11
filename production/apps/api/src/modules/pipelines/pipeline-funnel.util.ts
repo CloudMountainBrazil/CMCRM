@@ -33,7 +33,9 @@ export function buildPipelineFunnel(
   opportunities: PipelineFunnelOpportunityLike[],
   stages: PipelineFunnelStageDef[],
 ): PipelineFunnelStageDto[] {
-  const funnelStages = stages.filter((stage) => stage.type !== "perdida").sort((a, b) => a.order - b.order);
+  const funnelStages = stages
+    .filter((stage) => stage.type !== "perdida")
+    .sort((a, b) => a.order - b.order);
   if (funnelStages.length === 0) return [];
 
   return funnelStages.map((stage) => {
