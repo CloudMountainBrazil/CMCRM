@@ -6,6 +6,94 @@ anterior. Todo o contexto necessário está neste prompt e nos artefatos anexado
 autorização e a superfície de ataque mapeada). Leia-os antes de agir. Conclua e valide esta
 fase (gate) antes de iniciar qualquer outra.
 
+## 0. Handoff real da Fase 3 (fechada em 2026-08-11)
+
+Preencha esta seção com o que a Fase 3 realmente entregou (confirme com `git log`/execução
+real antes de confiar cegamente — pode ter mudado entre o fechamento da Fase 3 e a abertura
+desta conversa):
+
+- **Branch:** `eng/fase-03-seguranca`, empurrada para `origin` (20 commits acima de
+  `master`). PR aberto, pronto para revisão — merge NÃO feito (decisão do usuário, mesmo
+  padrão das Fases 1 e 2). **Confirme com o usuário se o merge já aconteceu** antes de
+  decidir se você trabalha a partir de `master` ou de `eng/fase-03-seguranca` diretamente.
+- **Gate: APROVADO COM RESSALVAS** (revisor de segurança independente, 2 rodadas — a
+  primeira REPROVOU por um bug bloqueante real introduzido pelo próprio implementador,
+  corrigido e revalidado ao vivo antes da segunda rodada aprovar).
+- **Matriz de autorização completa e não amostrada:** `artifacts/security/fase-03/
+  matriz-de-autorizacao.md` — 170/170 rotas de `apps/api`, guard real por rota, perfil
+  esperado. **Use isso como ponto de partida direto para os DFDs**, não remapeie do zero.
+- **34 achados de segurança registrados** (`CMCRM-P3-001` a `034`) em
+  `docs/engineering-control/00-matriz-de-achados.md` — 1 Crítico + 5 Altos (3 corrigidos, 1
+  mitigado com controle compensatório, **1 aberto exigindo decisão do usuário**) + ~28
+  Médios/Baixos (7 corrigidos, resto registrado). Leia o relatório de fechamento completo
+  (`docs/engineering-control/fase-03/relatorio-fechamento.md`) antes de modelar ameaças —
+  ele já mapeia a superfície de ataque por área.
+- **Achado mais grave da fase, já corrigido (CMCRM-P3-001, Crítico):** IDOR completo em
+  `calendar-events` — qualquer usuário da organização lia/editava/apagava o evento de
+  calendário de outro, com efeito real (apagava/reescrevia de verdade no Google/Outlook
+  pessoal do dono, via os tokens OAuth dele). **Relevante para seus casos de abuso de
+  regra de negócio:** este é o padrão mais recorrente do projeto (IDOR + guard ausente),
+  confirme se existe algum análogo em módulo que a Fase 3 não tenha coberto por amostragem
+  (ela cobriu 170/170 rotas, mas a profundidade de teste manual variou por módulo).
+- **Achado estrutural NÃO eliminado, apenas mitigado (CMCRM-P3-005, Alto):**
+  `withScheduler()` (`packages/db/src/tenant-context.ts`) ativa 5 policies RLS permissivas
+  cross-tenant sem recorte de coluna — hoje seguro por convenção de código (9 call sites,
+  todos leem só colunas mínimas), não por restrição de banco. Um `select *` novo em
+  qualquer um desses 9 pontos vazaria credencial de integração cifrada de TODOS os
+  tenants. Controle compensatório real existe (`apps/api/test/unit/
+  with-scheduler-allowlist.spec.ts`, quebra o CI se um novo call site aparecer fora da
+  lista), mas o fix estrutural completo (reescrever as policies como views
+  `security_barrier` de coluna restrita) não foi feito — **candidato real de árvore de
+  ataque desta fase** (STRIDE: Information Disclosure/Elevation of Privilege).
+- **Achado ABERTO exigindo decisão do usuário (CMCRM-P3-023, Alto):** Keycloak em
+  `start-dev` + tráfego HTTP em claro na instalação dedicada
+  (`infra/dedicated/docker-compose.yml`). Fora do escopo de "código próprio" da Fase 3
+  (mudança de topologia de deploy), mas real e documentado. **Não é responsabilidade da
+  Fase 4 corrigir isso**, mas modele a ameaça de interceptação de sessão/senha admin
+  nessa topologia mesmo assim (dado real, não hipótese) — e verifique com o usuário se uma
+  decisão já foi tomada antes de tratar como ainda pendente.
+- **Gap de processo real, exposto por um incidente real nesta própria fase
+  (CMCRM-P3-034, Médio, aberto):** nenhum teste automatizado da suíte atual detecta
+  `@Inject()` faltando em construtor Nest, porque o ambiente de teste (Vitest+SWC) emite
+  metadata de decorator que o runtime real (`tsx`/esbuild) não emite. Foi exatamente essa
+  lacuna que permitiu um bug bloqueante (endpoint retornando 500 para todo mundo) passar
+  por todos os testes automatizados da Fase 3, só pego pela revisão adversarial ao vivo
+  contra o processo real. **Não é modelagem de ameaças clássica** (é confiabilidade/
+  qualidade de wiring, não um agente malicioso), mas se você tocar `apps/api` por qualquer
+  motivo nesta fase, considere isso ao avaliar confiança no "código já revisado".
+- **Autenticação: robusta, testada com PoC ao vivo real** — a Fase 3 rodou tokens
+  adversariais de verdade contra o processo em execução (`alg=none`, confusão HS/RS, forja
+  de assinatura RS256 com `kid` real, `iss` errado, expirado) e todos foram rejeitados
+  corretamente. **Não redescubra isso** — é ponto de partida seguro para a modelagem STRIDE
+  do fluxo de autenticação (foque em Spoofing residual: sem revogação/logout forçado,
+  CMCRM-P3-024, aberto — usuário desativado no Keycloak continua com token válido por até
+  o tempo de vida do access token).
+- **Isolamento multi-tenant: 43/46 tabelas confirmadas sob `withTenant()`/RLS** por
+  enumeração exaustiva de todo ponto de acesso a banco (não amostragem). As 3 exceções
+  (`permission_profiles`, `platform_installation_status`, `job_runs`) são por decisão de
+  design (catálogo global/dado de instalação), não bug — exceto `job_runs`, que tem um
+  achado real associado (CMCRM-P3-012, Médio, aberto: `GET /jobs/active` vaza
+  `organization_id` de outros tenants e mensagem de erro crua).
+- **Allowlist de tools de IA não uniforme (CMCRM-P3-008, Médio, aberto):** as tools
+  terminais `submit_account_analysis`/`submit_ai_report` (`infra/temporal/src/ai/
+  agent-runtime.ts`) são despachadas sem checar a capability do agente, diferente das
+  tools de leitura (que checam corretamente desde a Fase 19 do doc12). **Candidato real
+  de caso de abuso desta fase:** o agente `comunicacao` lê texto de terceiro externo não
+  confiável (`get_latest_inbound_message`) — um e-mail com instrução de injeção pode
+  induzir o modelo a chamar uma dessas duas tools sem que o agente tenha essa capability,
+  suprimindo silenciosamente o fluxo de aprovação humana.
+- **Endpoints que gastam recurso pago sem teto (CMCRM-P3-014/015, Médios, abertos):**
+  `POST /billing/ai-proxy-test` sem rate limit/teto de custo; `POST /ai/agents/:agentKey/
+  run` contorna o rate limit do copiloto e o cooldown de inteligência de conta (ambos
+  existem só nas rotas dedicadas, não no caminho comum `AiAgentsService.run()`). Relevante
+  para STRIDE Denial of Service/custo real.
+- **OWASP ZAP baseline rodado** (passivo, sem autenticação, sem OpenAPI importado) —
+  confirma só a camada de headers, NÃO é prova de ausência de vulnerabilidade de
+  aplicação. Cobertura real com `zap-api-scan.py` em modo ativo contra o OpenAPI completo
+  foi deliberadamente NÃO executada na Fase 3 (scan ativo real, POST/PUT/DELETE contra
+  banco/webhooks vivos) — **candidato natural para o pentest manual autorizado desta
+  Fase 4**, já com o OpenAPI completo disponível em `/api/docs-json` (não-produção).
+
 ## 1. Identificação da fase
 Fase 4 de 6 — Modelagem de ameaças e análise manual.
 
