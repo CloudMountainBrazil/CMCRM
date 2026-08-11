@@ -8,9 +8,19 @@ name: CI (production)
 #     ADIADO — os 22 specs existentes sobem a stack inteira (api+web+temporal+keycloak),
 #     ainda não orquestrada em CI; ver gap registrado no relatório de fechamento da Fase 2 e
 #     candidato de achado na Matriz (rodar e2e continua só local/manual por enquanto).
-#   - Fase 3 (Segurança): adiciona job "security" (semgrep, revisão de autorização).
-#   - Fase 5 (Vulnerabilidades): adiciona jobs "sast"/"sca"/"secrets"/"container-scan"
-#     (semgrep já da Fase 3, gitleaks, Trivy) e geração de SBOM no pipeline de release.
+#   - Fase 3 (Segurança): rodou semgrep manualmente (Docker, baseline antes/depois,
+#     artifacts/security/fase-03/semgrep-{antes,depois}.json) mas NUNCA integrou como job de
+#     CI — confirmado lendo o relatório de fechamento da Fase 3, seção 16: "job 'security'
+#     dedicado NÃO foi adicionado ao CI nesta fase — recomendação para Fase 5". Não existia
+#     job "security" neste arquivo antes da Fase 5, apesar do que este comentário dizia.
+#   - Fase 5 (Vulnerabilidades): adiciona jobs "sast" (semgrep, reaproveitando as mesmas 4
+#     regras da Fase 3: p/typescript,p/nodejs,p/security-audit,p/owasp-top-ten), "sca"
+#     (pnpm audit, bloqueia High/Critical), "secrets" (gitleaks, diff do PR + push),
+#     "iac-scan" (Trivy config contra Dockerfiles/docker-compose.yml, todo PR) e
+#     "container-scan" (Trivy image das 3 imagens reais, só em push para master/tags —
+#     custo de build de imagem não cabe em todo PR). SBOM (Syft+Grype) fica no workflow
+#     separado `.github/workflows/release.yml`, disparado por tag — ver item 17 do plano
+#     operacional da Fase 5 ("SBOM e dashboard por último").
 #   - Fase 6 (Observabilidade): não adiciona job aqui — usa o pipeline de release (gancho
 #     da Fase 5) para publicar metadados de release nos dashboards.
 
@@ -183,3 +193,182 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build de todos os pacotes
         run: pnpm run build
+
+  # ---------------------------------------------------------------------------------------
+  # Fase 5 (Vulnerabilidades) — jobs abaixo. Cada um é independente (nenhum "needs" entre
+  # eles nem dos jobs acima) por decisão explícita de rollback (docs/engineering-control/
+  # 00-estrategia-de-branches.md, seção Rollback): desativar um scanner comentando o job
+  # nunca deve derrubar os demais.
+  # ---------------------------------------------------------------------------------------
+
+  sast:
+    name: sast (semgrep)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep:latest
+    steps:
+      - uses: actions/checkout@v4
+      # Mesmas 4 regras já validadas na Fase 3 (artifacts/security/fase-03/semgrep-depois.stderr.txt:
+      # "Rules run: 132", 0 achados após os fixes daquela fase) — baseline conhecido, não
+      # regra nova. Escopo = production/ (D1: prototype/ fora do escopo formal).
+      - name: semgrep scan (relatório completo, SARIF para o GitHub Security tab)
+        working-directory: .
+        run: |
+          semgrep scan \
+            --config=p/typescript --config=p/nodejs --config=p/security-audit --config=p/owasp-top-ten \
+            --sarif --output=semgrep.sarif \
+            production/
+        continue-on-error: true
+      - name: Publicar SARIF no GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+      # Gate de bloqueio (item 10 do plano operacional da Fase 5): severidade ERROR do
+      # semgrep mapeia para Alto/Crítico na Matriz de Achados (ver 00-matriz-de-achados.md,
+      # seção "Convenção de severidade" e SLA em docs/engineering-control/fase-05/
+      # runbook-vulnerabilidades.md). Achado ERROR novo, não triado, quebra o job — não é
+      # redundante com o passo acima (que sempre publica, mesmo com achado, para visibilidade
+      # no Security tab; este aqui decide se o PR pode ou não ser mergeado).
+      - name: Bloquear release em achado ERROR (Alto/Crítico) não triado
+        working-directory: .
+        run: |
+          semgrep scan \
+            --config=p/typescript --config=p/nodejs --config=p/security-audit --config=p/owasp-top-ten \
+            --severity=ERROR --error \
+            production/
+
+  sca:
+    name: sca (pnpm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: pnpm audit (relatório completo, não bloqueia)
+        run: pnpm audit --json > ../artifacts-sca-report.json || true
+      - name: Publicar relatório SCA como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sca-report
+          path: artifacts-sca-report.json
+          retention-days: 30
+      # Gate de bloqueio: High/Critical não triado quebra o job (item 10 do plano
+      # operacional). Achados já conhecidos/aceitos na Matriz não voltam a bloquear porque a
+      # correção real (upgrade/override/remoção) já sai do relatório do pnpm audit — a
+      # triagem da Fase 5 (CMCRM-P5-001) confirmou esse é o mesmo padrão usado nos 18 alertas
+      # Dependabot já fechados.
+      - name: Bloquear release em vulnerabilidade High/Critical não corrigida
+        run: pnpm audit --audit-level high
+
+  secrets:
+    name: secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # gitleaks-action detecta PR vs. push automaticamente e escaneia só o range de commits
+      # do evento (não o histórico inteiro) — o scan do histórico completo já rodou uma vez,
+      # fora do CI, ver artifacts/security/fase-05/gitleaks-historico-completo.json.
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: true
+
+  iac-scan:
+    name: iac-scan (trivy config)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Scan de configuração (Dockerfile + docker-compose.yml) — não builda imagem, então
+      # roda em todo PR sem custo de build. Complementa o container-scan abaixo (que builda
+      # e escaneia as imagens reais, só em push).
+      - name: Trivy config (IaC) scan
+        uses: aquasecurity/trivy-action@v0.32.0
+        with:
+          scan-type: config
+          scan-ref: production/infra/dedicated
+          format: sarif
+          output: trivy-iac.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-iac.sarif
+      - name: Bloquear release em misconfig CRITICAL/HIGH não triada
+        uses: aquasecurity/trivy-action@v0.32.0
+        with:
+          scan-type: config
+          scan-ref: production/infra/dedicated
+          exit-code: "1"
+          severity: "CRITICAL,HIGH"
+
+  container-scan:
+    name: container-scan (trivy image)
+    runs-on: ubuntu-latest
+    # Builda 3 imagens reais (api/web/worker) — custo real de build não cabe em todo PR de
+    # revisão; roda só em push para master (mesmo padrão de proteção de branch do resto do
+    # workflow) ou tag de release. PR ainda tem cobertura via iac-scan (config, sem build).
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, web, worker]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build imagem ${{ matrix.image }}
+        # working-directory: . (raiz do repo) — Dockerfiles fazem COPY do repo inteiro (R8:
+        # dependência real em prototype/packages/design-system), contexto de build tem que
+        # ser a raiz, não production/ (default do workflow).
+        working-directory: .
+        run: |
+          docker build \
+            -f production/infra/dedicated/Dockerfile.${{ matrix.image }} \
+            -t cmcrm-${{ matrix.image }}:ci \
+            .
+      # Achado real do baseline (artifacts/security/fase-05/trivy-image-*-baseline.json):
+      # scanners: vuln (não o default "vuln,secret") — o scanner de secret do Trivy contra a
+      # imagem inteira pega 2 "achados" dentro do CACHE do pnpm store (certificado de teste
+      # de um pacote terceiro para mock de STARTTLS, README de exemplo do
+      # google-auth-library com credencial fake "your-project-id") — confirmado falso
+      # positivo abrindo o conteúdo real de cada blob. Secret scanning de CÓDIGO FONTE real
+      # já é coberto pelo job "secrets" (gitleaks, histórico + diff); rodar de novo contra
+      # node_modules de terceiros não é escopo nosso e só gera ruído — mesmo racional do
+      # CMCRM-P5-005 (imagem carrega árvore de build inteira).
+      - name: Trivy image scan (${{ matrix.image }})
+        uses: aquasecurity/trivy-action@v0.32.0
+        with:
+          image-ref: cmcrm-${{ matrix.image }}:ci
+          scanners: vuln
+          format: sarif
+          output: trivy-${{ matrix.image }}.sarif
+          exit-code: "0"
+      - uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-${{ matrix.image }}.sarif
+          category: trivy-${{ matrix.image }}
+      # ignore-unfixed + .trivyignore.yaml: sem os dois, o gate NUNCA passa — 5 CVEs
+      # Crítico/Alto na imagem base node:24-slim sem fix disponível (perl-base/zlib1g) e
+      # ~17 CVEs Alto/Crítico vindos do npm/corepack empacotados dentro da imagem
+      # (ferramenta de build, nunca executada em runtime) — nenhum dos dois é um achado
+      # real de app, confirmado achado a achado. Ver CMCRM-P5-005 e .trivyignore.yaml para o
+      # racional completo, escopado por PATH (não só por CVE ID) para nunca mascarar um
+      # achado real futuro em production/node_modules.
+      - name: Bloquear release em CVE CRITICAL/HIGH não triada (${{ matrix.image }})
+        uses: aquasecurity/trivy-action@v0.32.0
+        with:
+          image-ref: cmcrm-${{ matrix.image }}:ci
+          scanners: vuln
+          exit-code: "1"
+          severity: "CRITICAL,HIGH"
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
