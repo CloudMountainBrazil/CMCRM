@@ -1,0 +1,18 @@
+title = "CMCRM gitleaks config (Fase 5)"
+
+[extend]
+useDefault = true
+
+# Achado real do teste ponta a ponta (PR #5): ao commitar o relatorio bruto do baseline de
+# gitleaks (artifacts/security/fase-05/gitleaks-historico-completo.json), o proprio arquivo
+# de EVIDENCIA virou alvo do scan seguinte -- ele contem, como texto JSON, copias dos 7
+# falsos positivos ja triados (ex. "5432/keycloak"), que o gitleaks volta a casar como
+# achado NOVO (fingerprint diferente, porque o commit/linha mudam a cada commit de
+# evidencia). Path-based allowlist evita esse loop para QUALQUER relatorio futuro em
+# artifacts/, em vez de ficar adicionando fingerprint por fingerprint no .gitleaksignore
+# (whack-a-mole). artifacts/ nunca e fonte de segredo real -- e saida de ferramenta.
+[allowlist]
+description = "Relatorios/evidencias de scan (artifacts/) -- nunca fonte de segredo real"
+paths = [
+  '''^artifacts/.*''',
+]
