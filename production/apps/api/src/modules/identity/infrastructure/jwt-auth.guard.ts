@@ -50,7 +50,12 @@ export class JwtAuthGuard implements CanActivate {
       this.logger.warn(
         `token rejeitado: ${error instanceof Error ? error.message : String(error)}`,
       );
-      throw new UnauthorizedException(error instanceof Error ? error.message : "token inválido");
+      // CMCRM-P3-006 (Fase 3, segurança — Médio): a mensagem real de `jose`/JWKS (antes
+      // repassada ao cliente) funciona como oráculo de configuração para um chamador
+      // anônimo (distingue issuer/audience/algoritmo/assinatura esperados) e, quando o
+      // JWKS remoto falha, pode carregar a URL interna do Keycloak — nunca sai na
+      // resposta, só no log acima (mesmo padrão já usado por `OrgAdminGuard`).
+      throw new UnauthorizedException("token inválido");
     }
 
     // Fase 11 (doc 10 §3): resolve o `users.id` real (Postgres) por e-mail, mesmo padrão já
