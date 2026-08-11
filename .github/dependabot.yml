@@ -1,0 +1,69 @@
+# CMCRM — configuração formal do Dependabot (Fase 5, ver docs/engineering-control/fase-05/relatorio-fechamento.md)
+#
+# Escopo: production/ (real, D1) recebe cadência semanal e agrupamento por severidade de
+# manifest; prototype/ (descartável, D1) recebe cadência mensal só para não acumular dívida
+# grande demais a ponto de travar um upgrade futuro de production/ que reaproveite
+# design-system — nunca no mesmo nível de prioridade de production/.
+version: 2
+updates:
+  # production/ — 3 manifests: raiz do workspace + apps/api + apps/web (mesmo padrão dos
+  # 18 alertas triados: alertas em qualquer um dos 3 já apareceram na prática).
+  - package-ecosystem: "npm"
+    directory: "/production"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    groups:
+      production-minor-patch:
+        applies-to: version-updates
+        update-types: ["minor", "patch"]
+      production-security:
+        applies-to: security-updates
+        patterns: ["*"]
+    labels:
+      - "dependencies"
+      - "production"
+    commit-message:
+      prefix: "[Fase5] chore(deps)"
+
+  - package-ecosystem: "npm"
+    directory: "/prototype"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      prototype-all:
+        patterns: ["*"]
+    labels:
+      - "dependencies"
+      - "prototype"
+    commit-message:
+      prefix: "[Fase5] chore(deps)"
+
+  # GitHub Actions — mesma cadência de production/, escopo pequeno (poucas actions no
+  # workflow único ci.yml), sem necessidade de agrupamento.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+      - "ci"
+    commit-message:
+      prefix: "[Fase5] chore(ci)"
+
+  # Docker — Dockerfiles de infra/dedicated (base images api/web/worker), relevante para o
+  # container scanning desta mesma fase (Trivy detecta CVE de OS package; Dependabot detecta
+  # tag de base image desatualizada — cobertura complementar, não redundante).
+  - package-ecosystem: "docker"
+    directory: "/production/infra/dedicated"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+      - "docker"
+    commit-message:
+      prefix: "[Fase5] chore(docker)"
