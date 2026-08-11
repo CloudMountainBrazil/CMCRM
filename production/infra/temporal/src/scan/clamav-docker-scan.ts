@@ -33,7 +33,7 @@ function execErrorStdout(err: unknown): string {
     : "";
 }
 
-// CMCRM-P1-007 (corrigido): o caminho DENTRO do container era fixo (`/tmp/sample`) — duas
+// CMCRM-P1-009 (corrigido): o caminho DENTRO do container era fixo (`/tmp/sample`) — duas
 // activities concorrentes (upload de documento + sync de anexo IMAP chamam a mesma função,
 // achado real em `activities.ts`/`imap-sync.ts`) escrevendo ao mesmo tempo faziam a
 // `docker cp` de uma sobrescrever o arquivo da outra antes do respectivo `clamdscan` rodar —

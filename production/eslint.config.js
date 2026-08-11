@@ -40,14 +40,17 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      // 6 funções pré-existentes já violam o limite de 15 (até 68) em módulos de risco real
-      // (aprovações/IA, comunicações) — reduzir complexidade sem teste de proteção prévio é o
-      // tipo de refatoração arriscada que a Fase 1 explicitamente evita (ver
-      // docs/engineering-control/prompts/fase-01-qualidade.md §13 item 7). "warn" mantém o
-      // achado visível sem travar o CI; achados individuais registrados em
-      // 00-matriz-de-achados.md para a Fase 2 tratar com teste de regressão antes de refatorar.
+      // 23 funções pré-existentes já violam o limite de 15 (pior caso: 88 em
+      // apps/web/src/pages/communications/EmailQueueView.tsx; 68 em
+      // apps/api/.../ai-approval-decision.listener.ts, módulo de aprovações/IA) — reduzir
+      // complexidade sem teste de proteção prévio é o tipo de refatoração arriscada que a
+      // Fase 1 explicitamente evita (ver docs/engineering-control/prompts/
+      // fase-01-qualidade.md §13 item 7). "warn" mantém o achado visível sem travar o CI;
+      // lista completa das 23 ocorrências em CMCRM-P1-014, 00-matriz-de-achados.md (contagem
+      // corrigida pelo revisor independente em 11/08/2026 — a primeira versão deste
+      // comentário e da matriz registrava só 8, contando um `tail` truncado do log de lint).
       "sonarjs/cognitive-complexity": "warn",
-      // 50 ocorrências pré-existentes em 25 arquivos de apps/web (mapeamento de
+      // 52 ocorrências pré-existentes em 24 arquivos de apps/web (mapeamento de
       // status/badge/label em JSX, achado real e mecanicamente seguro de corrigir — já
       // demonstrado e corrigido em ~20 ocorrências nesta própria fase, incl. todo apps/api).
       // Corrigir as 50 restantes uma a uma nesta fase seria desproporcional ao tempo
@@ -68,11 +71,14 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
-      // ReportsPage.tsx tem 3 ocorrências reais (filtros de período/equipe com múltiplos
+      // 31 ocorrências reais em 26 arquivos de apps/web (filtros/selects com múltiplos
       // pontos de disparo, não um único handler) — mover o `setLoading(true)` para fora do
-      // efeito exige tocar cada ponto de disparo e QA visual da página de relatórios antes de
-      // mudar o timing de re-render; TasksPage.tsx (1 disparo único) já foi corrigido nesta
-      // fase. "warn" mantém achado visível sem travar CI; ver 00-matriz-de-achados.md.
+      // efeito exige tocar cada ponto de disparo e QA visual de cada tela antes de mudar o
+      // timing de re-render; TasksPage.tsx (1 disparo único, refetch()) já foi corrigido
+      // nesta fase como prova do padrão seguro. "warn" mantém achado visível sem travar CI;
+      // lista completa em CMCRM-P1-015, 00-matriz-de-achados.md (contagem corrigida pelo
+      // revisor independente em 11/08/2026 — a primeira versão registrava só 3, só em
+      // ReportsPage.tsx).
       "react-hooks/set-state-in-effect": "warn",
     },
   },

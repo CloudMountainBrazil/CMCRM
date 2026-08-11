@@ -43,7 +43,7 @@ export interface CopilotWidgetProps {
  * começar com UMA barra — o "(?!barra)" logo após a primeira barra fecha essa brecha de
  * phishing (link com aparência de navegação interna saindo para domínio externo).
  */
-// CMCRM-P1-006 (achado aberto, ver 00-matriz-de-achados.md): sonarjs aponta backtracking
+// CMCRM-P1-016 (achado aberto, ver 00-matriz-de-achados.md): sonarjs aponta backtracking
 // superlinear (grupos `[^...]+`/`[^...]+?` adjacentes a quantificadores opcionais). Reescrever
 // a regex sem testar antes contra os 3 casos já documentados acima (link interno normal,
 // bypass "//host" bloqueado, host externo + caminho interno colapsado) arrisca reabrir a
