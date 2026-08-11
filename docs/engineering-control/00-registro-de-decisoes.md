@@ -137,16 +137,26 @@ autenticação, não a verificação de assinatura JWT em si).
 
 ---
 
-### D9 — Dashboard de vulnerabilidades: Matriz de Achados + GitHub Security tab nativo, não DefectDojo
+### D9 — Dashboard de vulnerabilidades: Matriz de Achados + artifacts de CI, não DefectDojo
 **Data:** 2026-08-11 · **Responsável:** Implementador da Fase 5
+**Correção 2026-08-11 (mesmo dia, achado real do teste ponta a ponta, PR #5):** a versão
+original desta decisão assumia que o GitHub Security tab nativo receberia os uploads SARIF
+automaticamente — **falso**. Confirmado via execução real do CI (não simulação): `github/
+codeql-action/upload-sarif` falha com "Advanced Security must be enabled for this
+repository to use code scanning" — `gh api repos/ASFKM/CMCRM` confirma
+`security_and_analysis: null`. GitHub Advanced Security é recurso pago por committer ativo
+em repositório privado, não habilitado nesta organização, e habilitá-lo é decisão de custo
+do usuário (seção 12 do prompt), não deste programa. Os 3 motivos abaixo continuam válidos
+para "não DefectDojo", mas o motivo 3 (Security tab) foi substituído por artifacts de CI —
+ver texto atualizado.
 
 A seção 14 do prompt da Fase 5 apresentava duas opções: **DefectDojo** (self-hostável,
 completo, tracking de ciclo de vida de achados, mas é mais um serviço de longa duração para
 operar — banco próprio, upgrades, backup) vs. **a própria Matriz de Achados como dashboard
 mínimo** (Markdown já existente, `00-matriz-de-achados.md`, menor custo operacional).
-Decisão: **Matriz de Achados + GitHub Security tab nativo** (populado automaticamente pelos
-uploads SARIF de `sast`/`iac-scan`/`container-scan` configurados nesta fase), sem provisionar
-DefectDojo.
+Decisão: **Matriz de Achados + relatórios SARIF/JSON publicados como artifact de cada run de
+CI** (`actions/upload-artifact`, retention 90-365 dias conforme o job), sem provisionar
+DefectDojo e sem depender de GitHub Advanced Security (indisponível hoje neste repositório).
 
 **Motivos:**
 1. **D5 já registrava a preferência por OSS self-hostável, mas condicionada a reconfirmação
@@ -163,19 +173,23 @@ DefectDojo.
    *default* na ausência de justificativa forte para o contrário (seção 14: "menor custo,
    decisão default se não houver justificativa forte para mais um serviço"). Não há
    justificativa forte hoje.
-3. **GitHub Security tab já existe e já centraliza automaticamente:** achados SARIF de
-   semgrep (`sast`), Trivy config (`iac-scan`) e Trivy image (`container-scan`) aparecem lá
-   nativamente, sem infraestrutura adicional — cobre parte real do que um dashboard faria
-   (visão consolidada, filtro por severidade, histórico). O que falta (SLA por achado,
-   aceite de risco com data de expiração, triagem humana registrada) é exatamente o que a
-   Matriz de Achados em Markdown já faz, agora com as colunas formalizadas
+3. **(Corrigido) Security tab nativo não está disponível — artifact de CI cobre o mesmo
+   papel operacional, com uma etapa manual a mais.** Achados SARIF/JSON de `sast`
+   (semgrep), `sca` (pnpm audit), `secrets` (gitleaks), `iac-scan`/`container-scan` (Trivy)
+   e `release` (Grype) são publicados como artifact de cada run (`actions/upload-artifact`)
+   — download manual em vez de visualização automática consolidada, mas sem custo
+   recorrente e sem depender de um recurso pago não habilitado. O que falta (SLA por
+   achado, aceite de risco com data de expiração, triagem humana registrada) continua sendo
+   o que a Matriz de Achados em Markdown já faz, agora com as colunas formalizadas
    (`00-matriz-de-achados.md`).
 
 **Gatilho de revisão futura:** se o volume de achados abertos simultaneamente ultrapassar
-~30 (sinal de que a Matriz em Markdown vira difícil de navegar/priorizar manualmente), ou se
-o produto avançar para o modelo SaaS multi-tenant (R6/D3) com múltiplas instalações reais
-simultâneas (hoje é 1 instalação dedicada), revisitar esta decisão — DefectDojo (ou
-alternativa equivalente) volta a ser candidato justificado nesse cenário, não hoje.
+~30 (sinal de que a Matriz em Markdown vira difícil de navegar/priorizar manualmente), se o
+produto avançar para o modelo SaaS multi-tenant (R6/D3) com múltiplas instalações reais
+simultâneas (hoje é 1 instalação dedicada), OU se o usuário decidir habilitar GitHub
+Advanced Security (custo aceito), revisitar esta decisão — DefectDojo (ou o Security tab
+nativo, se GHAS for habilitado) voltam a ser candidatos justificados nesse cenário, não
+hoje.
 
 **Alternativa avaliada e descartada:** DefectDojo — descartado por custo operacional
 recorrente desproporcional ao volume real de achados do programa hoje, e por exigir

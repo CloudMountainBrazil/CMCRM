@@ -37,15 +37,19 @@ on:
       - "prototype/packages/design-system/**"
       - ".github/workflows/ci.yml"
 
-# Achado real do teste ponta a ponta da Fase 5 (PR #5): sem isto, `github/codeql-action/
-# upload-sarif` falha com "Resource not accessible by integration" — o GITHUB_TOKEN default
-# não tem escopo para publicar SARIF no Security tab (jobs sast/iac-scan/container-scan).
-# `contents: read` é o mínimo de qualquer job que faz checkout; `actions: read` é exigido
-# pelo upload-sarif para consultar metadata do workflow run.
+# Achado real do teste ponta a ponta da Fase 5 (PR #5, 2 rodadas): 1ª correção deste bloco
+# tentou `security-events: write` para `github/codeql-action/upload-sarif` funcionar — não
+# resolveu, porque o erro real era outro: GitHub Advanced Security NÃO está habilitado
+# neste repositório privado ("Advanced Security must be enabled...", confirmado via
+# `gh api repos/ASFKM/CMCRM` → `security_and_analysis: null`; habilitar tem custo recorrente
+# por committer, decisão do usuário, não deste programa). Todos os SARIF desta fase viram
+# artifact do run (`actions/upload-artifact`), não Security tab nativo — ver D9 corrigido em
+# `00-registro-de-decisoes.md`. `security-events: write` mantido só por não ter custo/risco
+# em mantê-lo (nenhum passo o usa mais de fato); `contents: read` é o mínimo de todo job com
+# checkout.
 permissions:
   contents: read
   security-events: write
-  actions: read
 
 defaults:
   run:
@@ -229,10 +233,20 @@ jobs:
             --sarif --output=semgrep.sarif \
             production/
         continue-on-error: true
-      - name: Publicar SARIF no GitHub Code Scanning
-        uses: github/codeql-action/upload-sarif@v3
+      # Achado real do teste ponta a ponta (PR #5): github/codeql-action/upload-sarif exige
+      # GitHub Advanced Security, que NÃO está habilitado neste repositório privado
+      # ("Advanced Security must be enabled for this repository to use code scanning" —
+      # confirmado via `gh api repos/ASFKM/CMCRM`, `security_and_analysis: null`). Habilitar
+      # GHAS tem custo recorrente por committer ativo — decisão do usuário (seção 12 do
+      # prompt da fase), não decisão de agente. D9 corrigido: dashboard vira Matriz de
+      # Achados + artifact de CI (não Security tab nativo, que não existe aqui hoje).
+      - name: Publicar SARIF como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: semgrep.sarif
+          name: semgrep-sarif
+          path: semgrep.sarif
+          retention-days: 90
       # Gate de bloqueio (item 10 do plano operacional da Fase 5): severidade ERROR do
       # semgrep mapeia para Alto/Crítico na Matriz de Achados (ver 00-matriz-de-achados.md,
       # seção "Convenção de severidade" e SLA em docs/engineering-control/fase-05/
@@ -294,17 +308,24 @@ jobs:
       # (artifacts/security/fase-05/gitleaks-historico-completo.json) — sem custo, sem
       # licença. Escaneia o histórico inteiro (rápido: ~2.5s para os 228 commits atuais no
       # baseline local) via `.gitleaksignore` já commitado (7 falsos positivos triados,
-      # CMCRM-P5-002).
+      # CMCRM-P5-002) + `.gitleaks.toml` (allowlist de path para artifacts/ — achado real do
+      # teste ponta a ponta: o PRÓPRIO relatório de evidência desta fase virava alvo
+      # recursivo do scan seguinte, ver CMCRM-P5-006).
       - name: gitleaks (histórico completo do checkout)
         run: |
           docker run --rm -v ${{ github.workspace }}:/repo -w /repo \
             zricethezav/gitleaks:latest git /repo \
+            --config /repo/.gitleaks.toml \
             --report-format sarif --report-path /repo/gitleaks.sarif \
             --exit-code 1
-      - uses: github/codeql-action/upload-sarif@v3
+      # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
+      - name: Publicar SARIF como artifact do run
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: gitleaks.sarif
+          name: gitleaks-sarif
+          path: gitleaks.sarif
+          retention-days: 90
 
   iac-scan:
     name: iac-scan (trivy config)
@@ -323,9 +344,14 @@ jobs:
         run: |
           docker run --rm -v ${{ github.workspace }}:/repo aquasec/trivy:0.73.0 config \
             --format sarif --output /repo/trivy-iac.sarif /repo/production/infra/dedicated
-      - uses: github/codeql-action/upload-sarif@v3
+      # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
+      - name: Publicar SARIF como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: trivy-iac.sarif
+          name: trivy-iac-sarif
+          path: trivy-iac.sarif
+          retention-days: 90
       - name: Bloquear release em misconfig CRITICAL/HIGH não triada
         run: |
           docker run --rm -v ${{ github.workspace }}:/repo aquasec/trivy:0.73.0 config \
@@ -371,10 +397,14 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v ${{ github.workspace }}:/repo \
             aquasec/trivy:0.73.0 image --scanners vuln --format sarif \
             --output /repo/trivy-${{ matrix.image }}.sarif cmcrm-${{ matrix.image }}:ci
-      - uses: github/codeql-action/upload-sarif@v3
+      # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
+      - name: Publicar SARIF como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: trivy-${{ matrix.image }}.sarif
-          category: trivy-${{ matrix.image }}
+          name: trivy-${{ matrix.image }}-sarif
+          path: trivy-${{ matrix.image }}.sarif
+          retention-days: 90
       # ignore-unfixed + .trivyignore.yaml: sem os dois, o gate NUNCA passa — 5 CVEs
       # Crítico/Alto na imagem base node:24-slim sem fix disponível (perl-base/zlib1g) e
       # ~17 CVEs Alto/Crítico vindos do npm/corepack empacotados dentro da imagem

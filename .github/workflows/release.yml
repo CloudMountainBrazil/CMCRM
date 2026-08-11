@@ -54,6 +54,10 @@ jobs:
           path: cmcrm-${{ matrix.image }}.cdx.json
           retention-days: 365
 
+      # `.grype.yaml` (repo root, auto-detectado pelo scan-action) suprime os mesmos CVEs de
+      # npm/corepack empacotados já documentados em .trivyignore.yaml/CMCRM-P5-005 — ver o
+      # arquivo para o racional completo e a limitação conhecida (escopo por nome+tipo de
+      # pacote, não por path, mais frágil que o equivalente do Trivy).
       - name: Correlacionar SBOM com Grype
         uses: anchore/scan-action@v7
         id: grype
@@ -61,17 +65,17 @@ jobs:
           sbom: cmcrm-${{ matrix.image }}.cdx.json
           output-format: sarif
           severity-cutoff: high
-          # ignore-unfixed/trivyignores não existem no Grype (é Trivy-specific) — Grype usa
-          # `.grype.yaml` para exclusões; nenhuma configurada ainda porque o baseline desta
-          # fase (artifacts/sbom/baseline-2026-08-11/*.grype.json) não achou nenhum CVE
-          # exclusivo do Grype fora do padrão já mapeado em .trivyignore.yaml/CMCRM-P5-005
-          # — se aparecer, criar .grype.yaml com o mesmo racional (escopar por path/pacote,
-          # nunca supressão global).
           fail-build: true
 
-      - name: Publicar SARIF do Grype no GitHub Code Scanning
+      # GitHub Advanced Security NÃO está habilitado neste repositório privado (achado real
+      # do teste ponta a ponta desta fase, PR #5 — "Advanced Security must be enabled...",
+      # confirmado via `gh api repos/ASFKM/CMCRM` → `security_and_analysis: null`; habilitar
+      # tem custo recorrente por committer, decisão do usuário). SARIF vira artifact do run,
+      # não Security tab nativo — ver D9 corrigido em `00-registro-de-decisoes.md`.
+      - name: Publicar SARIF do Grype como artifact do run
         if: always()
-        uses: github/codeql-action/upload-sarif@v3
+        uses: actions/upload-artifact@v4
         with:
-          sarif_file: ${{ steps.grype.outputs.sarif }}
-          category: grype-${{ matrix.image }}
+          name: grype-${{ matrix.image }}-sarif
+          path: ${{ steps.grype.outputs.sarif }}
+          retention-days: 365

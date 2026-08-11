@@ -599,3 +599,63 @@ arquivos** de `apps/web`.
   aparecer (path muda quando `npm`/corepack deixam de existir na imagem final — nesse
   ponto os IDs suprimidos simplesmente param de aparecer, não é um risco de mascarar um
   achado NOVO, mas o arquivo deve ser limpo por higiene).
+
+### CMCRM-P5-006 — 3 defeitos reais no CI só visíveis em checkout limpo do Actions (mesmo padrão de R13)
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade/qualidade
+- **Severidade:** Alta (o programa inteiro ficaria sem 3 dos 5 gates novos da Fase 5, sem
+  aviso — os jobs falhavam sempre, mascarando qualquer achado real futuro atrás de um erro
+  de infraestrutura do próprio CI) · **Probabilidade:** Alta (eram certeza, não
+  probabilidade, até cada correção) · **Impacto:** Alto
+- **Componente:** `.github/workflows/ci.yml`
+- **Descrição:** Mesmo padrão do `CMCRM-R13` (Fase 1) — defeitos só reproduzíveis num
+  checkout limpo do GitHub Actions, nunca no host de dev. Confirmados via PR real (#5, teste
+  ponta a ponta desta fase, run `31546007945`): **(1)** `github/codeql-action/upload-sarif`
+  falhava com `403 Resource not accessible by integration` nos jobs `sast`/`iac-scan`/
+  `container-scan` — faltava bloco `permissions: security-events: write` no workflow (o
+  `GITHUB_TOKEN` default não tem esse escopo). **(2)** `gitleaks/gitleaks-action@v2.3.9`
+  falhava com `missing gitleaks license` — a action wrapper (não o gitleaks OSS em si) passou
+  a exigir `GITLEAKS_LICENSE` paga para repositórios de ORGANIZAÇÃO privada (mudança de
+  licenciamento da action, não do binário). **(3)** `aquasecurity/trivy-action@v0.32.0`
+  falhava no passo interno "Install Trivy" (`install.sh`, exit code 1) — causa raiz exata
+  não instrumentada (script de terceiro), mas 100% reproduzível no runner do Actions.
+- **Evidência:** `gh run view 31546007945 --job <id> --log` para os 3 jobs, logs completos
+  mostram os 3 erros literais citados acima. Reteste real: PR #5 run `31546464228` (ou
+  posterior) após as 3 correções.
+- **Recomendação — aplicada:** `permissions:` no nível do workflow
+  (`contents: read`/`security-events: write`/`actions: read`); `secrets` e `iac-scan`/
+  `container-scan` trocados de action wrapper para invocação direta do binário OSS via
+  Docker (`zricethezav/gitleaks:latest`, `aquasec/trivy:0.73.0`) — MESMO padrão já validado
+  manualmente nos baselines desta fase, sem custo de licença, sem dependência de script de
+  instalação de terceiro.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** PR #5 (reexecução real
+  do CI no GitHub Actions, não simulação local)
+- **Risco residual:** Nenhum smoke test automatizado detecta proativamente se uma action de
+  terceiro mudar de licença/quebrar de novo no futuro — só a próxima execução real do CI
+  revelaria. Mesma classe de risco já aceita para `R13`/Fase 1 (dependência de
+  infraestrutura de terceiro fora do controle do programa).
+
+### CMCRM-P5-007 — 3 achados reais de supply-chain (semgrep) em `production/pnpm-workspace.yaml`
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Média (WARNING do semgrep, não bloqueia o gate `--severity=ERROR`) · **Probabilidade:** Baixa (exige que um pacote comprometido seja publicado E instalado numa janela curta) · **Impacto:** Médio (proteção preventiva contra ataque de cadeia de suprimentos, não uma exploração já confirmada)
+- **Componente:** `production/pnpm-workspace.yaml`
+- **Descrição:** O job `sast` (semgrep), rodando pela primeira vez de verdade no CI real
+  (PR #5), encontrou 3 achados reais que nunca tinham sido triados (a Fase 3 rodou semgrep
+  manualmente, mas contra `production/` só até o estado daquela data — este arquivo mudou
+  desde então): `pnpm-block-exotic-sub-dependencies`, `pnpm-missing-minimum-release-age`,
+  `pnpm-trust-policy` — todos recomendando endurecer `production/pnpm-workspace.yaml`
+  contra ataques de cadeia de suprimentos via npm (dependência maliciosa recém-publicada,
+  sub-dependência "exótica" fora do registro esperado).
+- **Evidência:** `docker run ... semgrep/semgrep scan --config=p/typescript --config=p/nodejs
+  --config=p/security-audit --config=p/owasp-top-ten production/` reproduzido localmente,
+  3 findings confirmados, MEDIUM severity nos 3.
+- **Recomendação:** Verificar contra o schema real da versão do pnpm em uso (`11.17.0`) se
+  `blockExoticSubdeps`/`minimumReleaseAge`/`trustPolicy` são chaves válidas antes de
+  aplicar (não copiar cegamente a sugestão de uma regra semgrep sem confirmar contra a
+  documentação da versão real) — não aplicado nesta fase para não adicionar configuração
+  não verificada às pressas dentro do próprio teste ponta a ponta da fase.
+- **Responsável:** a definir (fase futura ou sessão dedicada) · **Prazo:** 30 dias (SLA
+  Média, ver `sla-e-bloqueio.md`) · **Status:** Aberto
+- **Commit:** — · **Teste de regressão:** N/A (achado não corrigido ainda)
