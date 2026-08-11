@@ -45,9 +45,14 @@ export class KeycloakJwtService {
   }
 
   async verify(accessToken: string): Promise<CmcrmTokenClaims> {
+    // CMCRM-P3-017 (Fase 3, segurança — Baixo, defesa em profundidade): o JWKS remoto já
+    // impede alg:none/confusão HS-RS por natureza (só contém chaves RSA), mas fixar o
+    // algoritmo aceito é barato e protege contra rotação de configuração futura no
+    // Keycloak que introduza um algoritmo simétrico no mesmo realm.
     const { payload } = await jwtVerify(accessToken, this.jwks, {
       issuer: this.issuer,
       audience: this.audience,
+      algorithms: ["RS256"],
     });
     return payload as CmcrmTokenClaims;
   }
