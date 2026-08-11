@@ -1,0 +1,24 @@
+=== apps/api ===
+- Finding files
+Processed 240 files (973ms) 
+
+✔ No circular dependency found!
+
+=== apps/web ===
+- Finding files
+Processed 207 files (996ms) (1 warning)
+
+✔ No circular dependency found!
+
+=== packages/db ===
+- Finding files
+Processed 4 files (382ms) 
+
+✔ No circular dependency found!
+
+=== packages/contracts ===
+- Finding files
+Processed 3 files (355ms) 
+
+✔ No circular dependency found!
+

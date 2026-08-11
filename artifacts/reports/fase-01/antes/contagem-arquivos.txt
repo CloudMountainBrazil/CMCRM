@@ -1,0 +1,7 @@
+apps/api/src: 234 arquivos .ts/.tsx
+apps/web/src: 175 arquivos .ts/.tsx
+packages/contracts/src: 3 arquivos .ts/.tsx
+packages/db/src: 4 arquivos .ts/.tsx
+packages/db/migrations: 34 arquivos .ts/.tsx
+infra/keycloak/src: 2 arquivos .ts/.tsx
+infra/temporal/src: 25 arquivos .ts/.tsx
