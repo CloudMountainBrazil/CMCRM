@@ -362,6 +362,8 @@ function ConnectMicrosoftDialog({
     setSubmitting(true);
     try {
       const { authUrl } = await connectMicrosoftIntegration(values.tenantId);
+      // Navegação intencional (início do fluxo OAuth) — não é mutação de estado de módulo.
+      // eslint-disable-next-line react-hooks/immutability
       window.location.href = authUrl;
     } catch (err) {
       onError(

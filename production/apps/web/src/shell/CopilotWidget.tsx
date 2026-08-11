@@ -43,11 +43,21 @@ export interface CopilotWidgetProps {
  * começar com UMA barra — o "(?!barra)" logo após a primeira barra fecha essa brecha de
  * phishing (link com aparência de navegação interna saindo para domínio externo).
  */
+// CMCRM-P1-006 (achado aberto, ver 00-matriz-de-achados.md): sonarjs aponta backtracking
+// superlinear (grupos `[^...]+`/`[^...]+?` adjacentes a quantificadores opcionais). Reescrever
+// a regex sem testar antes contra os 3 casos já documentados acima (link interno normal,
+// bypass "//host" bloqueado, host externo + caminho interno colapsado) arrisca reabrir a
+// brecha de phishing já corrigida uma vez — deferido para a Fase 2 (teste de regressão
+// primeiro), não corrigido às cegas nesta fase.
+/* eslint-disable sonarjs/super-linear-regex -- bloco (não next-line): Prettier pode quebrar
+   esta declaração em mais de uma linha e um disable-next-line pontual perderia o alvo. */
 const MARKDOWN_LINK_PATTERN =
-  /\[([^\]]+)\]\(\s*(?:https?:\/\/[^\/\s)]+)?\s*(\/(?!\/)[^\s)]+?)\s*\)/g;
+  /\[([^\]]+)\]\(\s*(?:https?:\/\/[^/\s)]+)?\s*(\/(?!\/)[^\s)]+?)\s*\)/g;
+/* eslint-enable sonarjs/super-linear-regex */
 
 function renderMessageContent(content: string): ReactNode[] {
   const nodes: ReactNode[] = [];
+  // eslint-disable-next-line sonarjs/super-linear-regex -- mesmo padrão de MARKDOWN_LINK_PATTERN acima
   const pattern = new RegExp(MARKDOWN_LINK_PATTERN);
   let lastIndex = 0;
   let key = 0;
@@ -68,7 +78,7 @@ function renderMessageContent(content: string): ReactNode[] {
     lastIndex = match.index + match[0].length;
   }
   if (lastIndex < content.length) {
-    nodes.push(<span key={key++}>{content.slice(lastIndex)}</span>);
+    nodes.push(<span key={key}>{content.slice(lastIndex)}</span>);
   }
   return nodes;
 }
@@ -186,6 +196,29 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
       }
     }
 
+    async function pollOnce() {
+      try {
+        const run = await getCopilotRun(runId);
+        if (run.status === "em_execucao") return;
+        stopPolling();
+        setPollingRunId(null);
+        setSending(false);
+        if (run.status === "erro") {
+          setError("O copiloto encontrou um erro ao responder.");
+          return;
+        }
+        const detail = await getCopilotConversation(activeConversationId);
+        setMessages(detail.messages);
+      } catch (pollError) {
+        stopPolling();
+        setPollingRunId(null);
+        setSending(false);
+        setError(
+          extractErrorMessage(pollError, "Não foi possível verificar a resposta do copiloto."),
+        );
+      }
+    }
+
     pollTimerRef.current = window.setInterval(() => {
       if (Date.now() - pollStartRef.current > POLL_TIMEOUT_MS) {
         stopPolling();
@@ -194,28 +227,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
         setError("O copiloto demorou para responder. Tente novamente em instantes.");
         return;
       }
-      getCopilotRun(runId)
-        .then((run) => {
-          if (run.status === "em_execucao") return;
-          stopPolling();
-          setPollingRunId(null);
-          setSending(false);
-          if (run.status === "erro") {
-            setError("O copiloto encontrou um erro ao responder.");
-            return;
-          }
-          return getCopilotConversation(activeConversationId).then((detail) =>
-            setMessages(detail.messages),
-          );
-        })
-        .catch((pollError) => {
-          stopPolling();
-          setPollingRunId(null);
-          setSending(false);
-          setError(
-            extractErrorMessage(pollError, "Não foi possível verificar a resposta do copiloto."),
-          );
-        });
+      void pollOnce();
     }, POLL_INTERVAL_MS);
 
     return stopPolling;
@@ -272,6 +284,32 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
     onPendingChange?.(waitingForReply);
   }, [waitingForReply, onPendingChange]);
 
+  let conversationBody: ReactNode;
+  if (loadingHistory) {
+    conversationBody = <SkeletonStack widths={["55%", "70%", "40%"]} />;
+  } else if (messages.length === 0) {
+    conversationBody = (
+      <EmptyState
+        title="Como posso ajudar?"
+        description="Pergunte sobre leads, oportunidades, tarefas ou peça um resumo do seu dia."
+      />
+    );
+  } else {
+    conversationBody = messages.map((message) => (
+      <div
+        key={message.id}
+        data-testid="copilot-message-bubble"
+        className={
+          message.role === "user"
+            ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-[13px] text-accent-contrast"
+            : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text"
+        }
+      >
+        <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content)}</p>
+      </div>
+    ));
+  }
+
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange} modal={false}>
       <RadixDialog.Portal>
@@ -312,30 +350,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
           </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-            {loadingHistory ? (
-              <SkeletonStack widths={["55%", "70%", "40%"]} />
-            ) : messages.length === 0 ? (
-              <EmptyState
-                title="Como posso ajudar?"
-                description="Pergunte sobre leads, oportunidades, tarefas ou peça um resumo do seu dia."
-              />
-            ) : (
-              messages.map((message) => (
-                <div
-                  key={message.id}
-                  data-testid="copilot-message-bubble"
-                  className={
-                    message.role === "user"
-                      ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-[13px] text-accent-contrast"
-                      : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text"
-                  }
-                >
-                  <p className="whitespace-pre-wrap break-words">
-                    {renderMessageContent(message.content)}
-                  </p>
-                </div>
-              ))
-            )}
+            {conversationBody}
             {pollingRunId ? (
               <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text-muted">
                 Digitando…

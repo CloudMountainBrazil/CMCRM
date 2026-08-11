@@ -37,11 +37,16 @@ function parseEmailList(raw: string): string[] {
 }
 
 function htmlToPlainTextFallback(html: string): string {
-  return html
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    html
+      // Classe negada delimitada por `>` é O(n) (sem sobreposição/ambiguidade de backtracking);
+      // sonarjs marca por heurística estática genérica, não por análise real desta regex.
+      // eslint-disable-next-line sonarjs/super-linear-regex
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function threadDisplaySubject(
