@@ -158,12 +158,14 @@ export class OrganizationsService {
     dto: { emailSignatureTemplate?: string },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const sanitized =
-        dto.emailSignatureTemplate !== undefined
-          ? dto.emailSignatureTemplate.trim().length > 0
-            ? sanitizeOutboundEmailHtml(dto.emailSignatureTemplate)
-            : null
-          : undefined;
+      let sanitized: string | null | undefined;
+      if (dto.emailSignatureTemplate === undefined) {
+        sanitized = undefined;
+      } else if (dto.emailSignatureTemplate.trim().length > 0) {
+        sanitized = sanitizeOutboundEmailHtml(dto.emailSignatureTemplate);
+      } else {
+        sanitized = null;
+      }
       await trx
         .updateTable("organizations")
         .set({ ...(sanitized !== undefined ? { email_signature_template: sanitized } : {}) })

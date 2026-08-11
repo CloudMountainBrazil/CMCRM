@@ -596,12 +596,14 @@ export class CommunicationsService {
         (communication.subject
           ? `Re: ${communication.subject}`
           : `Re: ${communication.contactName ?? communication.contactEmail}`);
-      const effectiveTo =
-        dto.to && dto.to.length > 0
-          ? dto.to
-          : communication.contactEmail
-            ? [communication.contactEmail]
-            : [];
+      let effectiveTo: string[];
+      if (dto.to && dto.to.length > 0) {
+        effectiveTo = dto.to;
+      } else if (communication.contactEmail) {
+        effectiveTo = [communication.contactEmail];
+      } else {
+        effectiveTo = [];
+      }
       if (effectiveTo.length === 0) {
         throw new BadRequestException(
           "nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.",

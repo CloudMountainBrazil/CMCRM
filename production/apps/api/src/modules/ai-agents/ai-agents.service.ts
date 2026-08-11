@@ -25,6 +25,15 @@ function maskKey(plaintext: string): string {
   return `${plaintext.slice(0, 4)}…${plaintext.slice(-4)}`;
 }
 
+function aiActiveKeySource(
+  byoApiKeyCiphertext: string | null,
+  platformKeyConfigured: boolean,
+): "byo" | "plataforma" | "nenhuma" {
+  if (byoApiKeyCiphertext) return "byo";
+  if (platformKeyConfigured) return "plataforma";
+  return "nenhuma";
+}
+
 /**
  * Fase 20 (copiloto flutuante) — superset estrutural de `RunAgentDto` (o DTO de `class-
  * validator` continua sendo a validação real do corpo do endpoint público `POST /ai-agents/
@@ -113,11 +122,7 @@ export class AiAgentsService {
         byoKeyMasked,
         byoConfiguredAt: org.byoConfiguredAt,
         platformKeyConfigured,
-        activeSource: org.byoApiKeyCiphertext
-          ? "byo"
-          : platformKeyConfigured
-            ? "plataforma"
-            : "nenhuma",
+        activeSource: aiActiveKeySource(org.byoApiKeyCiphertext, platformKeyConfigured),
       };
     });
   }

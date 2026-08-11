@@ -31,6 +31,12 @@ const STAGE_COLUMNS = [
   "is_active as isActive",
 ] as const;
 
+function stageTone(type: string): "success" | "danger" | null {
+  if (type === "ganha") return "success";
+  if (type === "perdida") return "danger";
+  return null;
+}
+
 /**
  * Dono de `pipelines`/`stages` (doc 10 §2 item 3). Fase 3: só leitura exposta ao frontend
  * (`GET /pipelines`) — CRUD ficou fora de escopo daquela fase, etapas de organizações novas
@@ -147,7 +153,7 @@ export class PipelinesService {
           name: dto.name,
           stage_order: insertOrder,
           type,
-          tone: type === "ganha" ? "success" : type === "perdida" ? "danger" : null,
+          tone: stageTone(type),
           entry_criteria: dto.entryCriteria ?? null,
           exit_trigger: dto.exitTrigger ?? null,
           suggested_probability: dto.suggestedProbability ?? null,
@@ -163,12 +169,7 @@ export class PipelinesService {
       await this.requireStage(trx, stageId);
       const patch = {
         ...(dto.name !== undefined ? { name: dto.name } : {}),
-        ...(dto.type !== undefined
-          ? {
-              type: dto.type,
-              tone: dto.type === "ganha" ? "success" : dto.type === "perdida" ? "danger" : null,
-            }
-          : {}),
+        ...(dto.type !== undefined ? { type: dto.type, tone: stageTone(dto.type) } : {}),
         ...(dto.entryCriteria !== undefined ? { entry_criteria: dto.entryCriteria } : {}),
         ...(dto.exitTrigger !== undefined ? { exit_trigger: dto.exitTrigger } : {}),
         ...(dto.suggestedProbability !== undefined

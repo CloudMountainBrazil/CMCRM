@@ -75,7 +75,7 @@ export class CnpjEnrichmentService {
    * (poupa o frontend de uma segunda chamada).
    */
   async extractFromDocument(mimeType: string, buffer: Buffer): Promise<CnpjExtractionResult> {
-    let candidate: string | null = null;
+    let candidate: string | null;
 
     if (mimeType === "application/pdf") {
       const text = await extractPdfFullText(buffer);

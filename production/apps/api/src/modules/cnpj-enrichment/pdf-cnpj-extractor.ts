@@ -17,7 +17,7 @@ export async function extractPdfFullText(data: Buffer): Promise<string> {
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
     const page = await doc.getPage(pageNumber);
     const textContent = await page.getTextContent();
-    const text = textContent.items.map((item: any) => ("str" in item ? item.str : "")).join(" ");
+    const text = textContent.items.map((item) => ("str" in item ? item.str : "")).join(" ");
     fullText += (fullText.length > 0 ? "\n\n" : "") + text;
   }
 

@@ -147,11 +147,16 @@ export class EconomicGroupsService {
     const memberCompanies = allCompanies.filter((company) => company.economicGroupId === id);
     const memberCompanyIds = new Set(memberCompanies.map((company) => company.id));
 
+    const compareOpportunitiesForGroupSummary = (
+      a: (typeof allOpportunities)[number],
+      b: (typeof allOpportunities)[number],
+    ) => {
+      if (a.status !== b.status) return a.status === "aberta" ? -1 : 1;
+      return Number(b.value) - Number(a.value);
+    };
     const groupOpportunities = allOpportunities
       .filter((opportunity) => memberCompanyIds.has(opportunity.companyId))
-      .sort((a, b) =>
-        a.status === b.status ? Number(b.value) - Number(a.value) : a.status === "aberta" ? -1 : 1,
-      )
+      .sort(compareOpportunitiesForGroupSummary)
       .slice(0, 50);
     const groupActivities = allActivities
       .filter((activity) => activity.companyId && memberCompanyIds.has(activity.companyId))
