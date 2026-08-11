@@ -1,7 +1,53 @@
 import { readFileSync } from "node:fs";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+
+/**
+ * CMCRM-P3-004 (Fase 3, segurança — Alto): `vite preview` (o que `infra/dedicated/
+ * Dockerfile.web` roda de verdade) não emitia NENHUM header de segurança — achado real
+ * combinado com 2 outros fatores que juntos tornam isto Alto, não Médio: (1) o access/
+ * refresh token OIDC vive em `sessionStorage` (`src/auth/oidc.ts`), acessível a qualquer
+ * JS da própria origem; (2) `communications-shared.tsx` renderiza corpo de e-mail
+ * EXTERNO (atacante controla o conteúdo) via `dangerouslySetInnerHTML` — sanitizado com
+ * DOMPurify (bom), mas um bypass de DOMPurify sem CSP nem `frame-ancestors` vira
+ * exfiltração direta de token + clickjacking sobre ações destrutivas do CRM, sem nenhum
+ * controle compensatório. `default-src 'self'` é seguro para um build de produção do Vite
+ * (sem scripts/estilos inline no HTML gerado — ver `index.html`, só o próprio bundle
+ * hasheado); `connect-src` precisa incluir a origem real da API e do Keycloak (lidas do
+ * `.env` do próprio ambiente via `loadEnv`, nunca hardcoded — origem muda por instalação).
+ */
+function originOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+function buildSecurityHeaders(mode: string): Record<string, string> {
+  const env = loadEnv(mode, process.cwd(), "");
+  const connectSrc = ["'self'", originOf(env.VITE_API_BASE_URL), originOf(env.VITE_KEYCLOAK_URL)]
+    .filter((origin): origin is string => Boolean(origin))
+    .join(" ");
+  const csp = [
+    "default-src 'self'",
+    `connect-src ${connectSrc}`,
+    "img-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+  return {
+    "Content-Security-Policy": csp,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  };
+}
 
 // HTTPS local opcional (VITE_DEV_HTTPS=true), NUNCA o padrão: a suíte e2e usa
 // baseURL http://localhost:5173 fixo (playwright.config.ts) e não deve quebrar por causa
@@ -18,11 +64,17 @@ const devHttps =
       }
     : undefined;
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     ...(devHttps ? { https: devHttps, host: true } : {}),
+  },
+  // Só no `preview` (o que `infra/dedicated` roda de verdade) — o `server` (dev/HMR) usa
+  // WebSocket/eval do próprio Vite para hot-reload, que exigiria relaxar a CSP a ponto de
+  // esvaziá-la; a superfície real de produção é `preview`/build estático atrás de proxy.
+  preview: {
+    headers: buildSecurityHeaders(mode),
   },
   // `design-system` é consumido como pacote workspace linkado (`@fs/...`, código-fonte, não
   // pré-empacotado) — o crawler de dependências do Vite parte do próprio `apps/web` e só
@@ -53,4 +105,4 @@ export default defineConfig({
     // duplicação de instância que afeta `motion`/`recharts`.
     include: ["design-system > motion/react", "design-system > recharts"],
   },
-});
+}));

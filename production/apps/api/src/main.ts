@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { readFileSync } from "node:fs";
+import fastifyHelmet from "@fastify/helmet";
 import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
@@ -44,6 +45,17 @@ async function bootstrap() {
   // §21.2). Limite de tamanho de arquivo é defesa de borda (não o critério de negócio "limite
   // do plano", que é aplicado por linha em `CompaniesService.importCsv`).
   await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+
+  // CMCRM-P3-004 (Fase 3, segurança — Alto): API sem NENHUM header de segurança HTTP até
+  // aqui (confirmado por probe real contra /api/health). `contentSecurityPolicy: false`
+  // porque esta API só serve JSON (exceto o Swagger UI em /api/docs, já restrito a
+  // NODE_ENV !== "production" — CMCRM-P3-010) — CSP de página não se aplica a respostas
+  // JSON; os headers relevantes aqui são os que protegem contra sniffing/framing/vazamento
+  // de referrer independente de content-type.
+  await app.register(fastifyHelmet, {
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "same-site" },
+  });
 
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
   // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.
