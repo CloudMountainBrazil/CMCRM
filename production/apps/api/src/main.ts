@@ -7,6 +7,7 @@ import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 
 // HTTPS local opcional (API_DEV_HTTPS=true), NUNCA o padrão — mesmo padrão/motivo de
 // `apps/web/vite.config.ts`: testar via IP da rede local em vez de localhost exige que
@@ -52,10 +53,7 @@ async function bootstrap() {
   // NODE_ENV !== "production" — CMCRM-P3-010) — CSP de página não se aplica a respostas
   // JSON; os headers relevantes aqui são os que protegem contra sniffing/framing/vazamento
   // de referrer independente de content-type.
-  await app.register(fastifyHelmet, {
-    contentSecurityPolicy: false,
-    crossOriginResourcePolicy: { policy: "same-site" },
-  });
+  await app.register(fastifyHelmet, SECURITY_HEADERS_OPTIONS);
 
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
   // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.

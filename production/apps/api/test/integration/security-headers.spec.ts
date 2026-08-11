@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { HealthModule } from "../../src/modules/health/health.module.js";
+import { SECURITY_HEADERS_OPTIONS } from "../../src/security-headers.config.js";
 
 /**
  * Regressão de CMCRM-P3-004 (Fase 3, segurança — Alto): a API não emitia NENHUM header de
@@ -21,10 +22,10 @@ describe("headers de segurança HTTP (@fastify/helmet)", () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [HealthModule] }).compile();
     app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
-    await app.register(fastifyHelmet, {
-      contentSecurityPolicy: false,
-      crossOriginResourcePolicy: { policy: "same-site" },
-    });
+    // Achado da revisão adversarial (Fase 3): usa a MESMA config exportada de `main.ts`
+    // (não uma cópia local) -- se alguém remover/alterar o helmet no bootstrap real, este
+    // teste também muda de comportamento, em vez de continuar verde por rodar em paralelo.
+    await app.register(fastifyHelmet, SECURITY_HEADERS_OPTIONS);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });

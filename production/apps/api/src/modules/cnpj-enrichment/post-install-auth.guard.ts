@@ -18,7 +18,14 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 export class PostInstallAuthGuard implements CanActivate {
   constructor(
     @Inject(KYSELY_BOOTSTRAP_DB) private readonly bootstrapDb: Kysely<Database>,
-    private readonly jwtAuthGuard: JwtAuthGuard,
+    // Achado BLOQUEANTE da revisão adversarial (Fase 3): sem `@Inject()` explícito aqui, a
+    // API roda sob `tsx`/esbuild em runtime real (NUNCA emite `design:paramtypes`, ao
+    // contrário do Vitest+SWC usado nos testes, que tem `decoratorMetadata` ligado) --
+    // `this.jwtAuthGuard` ficava `undefined` em produção/dev real, e todo POST /extract
+    // (autenticado ou não, uma vez existindo organização) quebrava com 500. Mesma
+    // convenção já documentada no repo (doc 10 §6 item 1: `@Inject()` explícito em todo
+    // construtor Nest) -- este era o único construtor do código-base que a violava.
+    @Inject(JwtAuthGuard) private readonly jwtAuthGuard: JwtAuthGuard,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
