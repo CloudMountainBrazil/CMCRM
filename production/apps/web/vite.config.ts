@@ -46,6 +46,14 @@ function buildSecurityHeaders(mode: string): Record<string, string> {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    // Achados Baixos do ZAP baseline (Fase 3): HSTS/Permissions-Policy/COOP/CORP
+    // ausentes na origem que hospeda o SPA -- mesmos valores já usados pelo helmet do
+    // lado da API (COOP/CORP), relevantes aqui porque o token OIDC vive em
+    // `sessionStorage` desta origem. HSTS é inofensivo sob HTTP puro (navegador ignora).
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-site",
   };
 }
 

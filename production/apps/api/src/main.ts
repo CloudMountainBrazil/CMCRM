@@ -55,6 +55,16 @@ async function bootstrap() {
   // de referrer independente de content-type.
   await app.register(fastifyHelmet, SECURITY_HEADERS_OPTIONS);
 
+  // Achado Baixo do ZAP baseline (Fase 3): nenhuma resposta definia `Cache-Control` --
+  // praticamente toda rota devolve dado de tenant (contato, e-mail, token de sessão
+  // indireto), então cache HTTP intermediário/navegador nunca deveria reter nada daqui.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onSend", async (_request, reply) => {
+      reply.header("Cache-Control", "no-store");
+    });
+
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
   // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.
   const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173")
