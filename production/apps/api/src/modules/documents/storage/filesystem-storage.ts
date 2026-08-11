@@ -1,6 +1,6 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { detectMimeType } from "./mime.js";
 
 /**
@@ -36,7 +36,11 @@ export interface SignedUrl {
 function objectPath(root: string, organizationId: string, key: string): string {
   const full = join(root, organizationId, key);
   const tenantRoot = join(root, organizationId);
-  if (!full.startsWith(tenantRoot)) {
+  // Achado Baixo da revisão de segurança da Fase 3 (defesa em profundidade, não explorável
+  // hoje porque `organizationId`/`key` são UUID): `startsWith` sozinho aceita um irmão de
+  // prefixo comum (ex. tenantRoot=".../abc" casaria ".../abc2/..."); comparar com o
+  // separador de diretório junto fecha essa classe de bypass também.
+  if (full !== tenantRoot && !full.startsWith(tenantRoot + sep)) {
     throw new Error(`chave de objeto inválida (fora do escopo do tenant): ${key}`);
   }
   return full;
@@ -108,4 +112,15 @@ export function verifySignedUrl(
 
 export function objectPathFor(root: string, organizationId: string, key: string): string {
   return objectPath(root, organizationId, key);
+}
+
+/**
+ * CMCRM-P3-003 (Fase 3, segurança — Alto): única forma sancionada de montar uma chave de
+ * storage a partir de entrada de upload — NUNCA incorporar `fileName`/qualquer dado do
+ * cliente na chave (isso é o que causava o path traversal corrigido nesta fase). O nome
+ * original do arquivo é responsabilidade do chamador persistir separadamente (coluna de
+ * metadado), nunca do path físico.
+ */
+export function buildStorageKey(prefix: string, id: string): string {
+  return `${prefix}/${id}/${randomUUID()}`;
 }

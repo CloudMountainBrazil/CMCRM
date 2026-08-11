@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { detectMimeType } from "./mime.js";
 
 /**
@@ -36,7 +36,11 @@ export interface SignedUrl {
 function objectPath(root: string, organizationId: string, key: string): string {
   const full = join(root, organizationId, key);
   const tenantRoot = join(root, organizationId);
-  if (!full.startsWith(tenantRoot)) {
+  // Achado Baixo da revisão de segurança da Fase 3 (defesa em profundidade, não explorável
+  // hoje porque `organizationId`/`key` são UUID): `startsWith` sozinho aceita um irmão de
+  // prefixo comum (ex. tenantRoot=".../abc" casaria ".../abc2/..."); comparar com o
+  // separador de diretório junto fecha essa classe de bypass também.
+  if (full !== tenantRoot && !full.startsWith(tenantRoot + sep)) {
     throw new Error(`chave de objeto inválida (fora do escopo do tenant): ${key}`);
   }
   return full;

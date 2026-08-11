@@ -12,7 +12,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
-import { putObject } from "../documents/storage/filesystem-storage.js";
+import { putObject, buildStorageKey } from "../documents/storage/filesystem-storage.js";
 import type { CreateMeetingDto } from "./dto/create-meeting.dto.js";
 import { MeetingsTemporalClientService } from "./meetings-temporal-client.service.js";
 
@@ -240,7 +240,9 @@ export class MeetingsService {
       );
 
     const meeting = await this.findById(tenantContext, viewerEmail, id);
-    const storageKey = `meetings/${id}/${input.fileName}`;
+    // CMCRM-P3-003 (Fase 3, segurança — Alto): mesmo achado de `DocumentsService.upload` --
+    // nome de arquivo do cliente nunca deve virar segmento de path de storage.
+    const storageKey = buildStorageKey("meetings", id);
     await putObject(getStorageRoot(), {
       organizationId: tenantContext.organizationId,
       key: storageKey,

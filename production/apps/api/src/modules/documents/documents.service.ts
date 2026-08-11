@@ -12,7 +12,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
-import { putObject, getSignedUrl } from "./storage/filesystem-storage.js";
+import { putObject, getSignedUrl, buildStorageKey } from "./storage/filesystem-storage.js";
 import { DocumentsTemporalClientService } from "./documents-temporal-client.service.js";
 
 interface ViewerScope {
@@ -209,7 +209,15 @@ export class DocumentsService {
       await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);
 
     const documentId = randomUUID();
-    const storageKey = `documents/${documentId}/${input.fileName}`;
+    // CMCRM-P3-003 (Fase 3, segurança — Alto): `input.fileName` é o `filename` cru do
+    // multipart (header `Content-Disposition`, 100% controlado pelo cliente) -- usá-lo como
+    // segmento de path permitia `../<outroDocumentId>/arquivo` sobrescrever um documento já
+    // escaneado de OUTRO registro, servindo conteúdo malicioso sob o veredito de antivírus
+    // dele (mesma classe de bug já corrigida no caminho IMAP, `imap-sync.ts`, nunca
+    // propagada para cá). Chave derivada só de identificadores gerados pelo servidor (ver
+    // `buildStorageKey`); o nome original do arquivo continua preservado na coluna
+    // `file_name` para exibição.
+    const storageKey = buildStorageKey("documents", documentId);
     const meta = await putObject(getStorageRoot(), {
       organizationId: tenantContext.organizationId,
       key: storageKey,
