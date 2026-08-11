@@ -219,4 +219,34 @@ export async function setOrgDiscountThreshold(
     .execute();
 }
 
+export interface SyntheticCalendarEventSpec {
+  ownerUserId: string;
+  title?: string;
+  startsAt?: Date;
+  endsAt?: Date;
+}
+
+/** Evento de calendário sintético, inserido direto (bypass de `CalendarEventsService.create`) — sempre `source: "manual"` para não exigir conexão OAuth real em teste (regressão de CMCRM-P3-001, Fase 3). */
+export async function createSyntheticCalendarEvent(
+  org: SyntheticOrg,
+  spec: SyntheticCalendarEventSpec,
+): Promise<string> {
+  const startsAt = spec.startsAt ?? new Date();
+  const endsAt = spec.endsAt ?? new Date(startsAt.getTime() + 60 * 60 * 1000);
+  const row = await getMigratorDb()
+    .insertInto("calendar_events")
+    .values({
+      organization_id: org.id,
+      owner_user_id: spec.ownerUserId,
+      source: "manual",
+      title: spec.title ?? "Evento sintético (teste Fase 3)",
+      starts_at: startsAt.toISOString(),
+      ends_at: endsAt.toISOString(),
+      timezone: "America/Sao_Paulo",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 export { withTenant };
