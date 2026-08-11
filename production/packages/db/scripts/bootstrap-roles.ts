@@ -63,6 +63,9 @@ async function main() {
     // ainda não rodou, a role não existe e este passo é ignorado (idempotente).
     const { rows } = await client.query("select 1 from pg_roles where rolname = 'cmcrm_bootstrap'");
     if (rows.length > 0) {
+      // Ver justificativa no topo do arquivo: senha vem de env var do operador (não de
+      // entrada de usuário), sem bind param possível nesta DDL; aspas simples escapadas.
+      // eslint-disable-next-line sonarjs/sql-queries
       await client.query(
         `alter role cmcrm_bootstrap with login password '${escapeLiteral(bootstrapPassword)}'`,
       );

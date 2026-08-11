@@ -13,6 +13,10 @@ import { isIP } from "node:net";
  */
 export class UnsafeHostError extends Error {}
 
+// As faixas abaixo SAO o controle de seguranca (bloqueio de rede interna/CGNAT/metadata de
+// nuvem no host-guard de SSRF descrito acima) — nao sao endpoint hardcoded que deveria vir
+// de config; desligar sonarjs/no-hardcoded-ip so aqui, nao no arquivo/projeto inteiro.
+/* eslint-disable sonarjs/no-hardcoded-ip */
 const PRIVATE_IPV4_RANGES: [string, number][] = [
   ["0.0.0.0", 8], // "esta rede"
   ["10.0.0.0", 8], // RFC 1918
@@ -23,6 +27,7 @@ const PRIVATE_IPV4_RANGES: [string, number][] = [
   ["192.168.0.0", 16], // RFC 1918
   ["198.18.0.0", 15], // benchmarking
 ];
+/* eslint-enable sonarjs/no-hardcoded-ip */
 
 function ipv4ToInt(ip: string): number {
   return ip.split(".").reduce((acc, octet) => (acc << 8) + Number(octet), 0) >>> 0;
