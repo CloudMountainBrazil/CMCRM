@@ -40,3 +40,14 @@ production/e2e/playwright-report
 **/.env
 **/*.env
 !**/*.env.example
+
+# Achado da auditoria de R8 (Fase 5, docs/engineering-control/00-matriz-de-riscos.md):
+# production/apps/web/.certs/{dev-cert,dev-key}.pem é um par de certificado TLS
+# auto-assinado de dev local (não rastreado no git, mas presente no filesystem de
+# cmcrm-dev-01, mesma classe de risco do achado .env acima — chave privada, mesmo que só de
+# dev, não deveria virar layer permanente de uma imagem). Padrão genérico (não só o caminho
+# atual) para cobrir qualquer chave/certificado equivalente que apareça em outro pacote no
+# futuro.
+**/*.pem
+**/*.key
+**/.certs
