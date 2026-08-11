@@ -22,7 +22,8 @@
     "keycloak:bootstrap": "pnpm --filter infra-keycloak bootstrap",
     "temporal:up": "pnpm --filter infra-temporal temporal:up",
     "temporal:worker": "pnpm --filter infra-temporal worker",
-    "temporal:ensure-schedule": "pnpm --filter infra-temporal ensure-schedule"
+    "temporal:ensure-schedule": "pnpm --filter infra-temporal ensure-schedule",
+    "prepare": "git -C .. config core.hooksPath .husky || true"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -37,5 +38,22 @@
     "prettier": "3.9.6",
     "typescript": "6.0.3",
     "typescript-eslint": "8.67.0"
+  },
+  "lint-staged": {
+    "apps/api/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "apps/web/**/*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "packages/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,js}": [
+      "prettier --write"
+    ]
   }
 }
