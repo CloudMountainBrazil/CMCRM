@@ -93,6 +93,10 @@ services:
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?defina GRAFANA_ADMIN_USER no .env local}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no .env local, nunca no compose}
+      # Item 6, painel "Bugs" -- datasource Postgres do GlitchTip (provisioning YAML
+      # expande ${GLITCHTIP_DB_PASSWORD} a partir do env do container, mesmo padrão do
+      # Grafana para não deixar segredo em texto puro no arquivo de provisioning).
+      GLITCHTIP_DB_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?defina GLITCHTIP_DB_PASSWORD no .env local, nunca no compose}
       # Item 6: dashboards provisionados por arquivo JSON (versionados no repo), nunca
       # criados manualmente via UI -- mesmo princípio de infraestrutura como código do
       # resto do programa.

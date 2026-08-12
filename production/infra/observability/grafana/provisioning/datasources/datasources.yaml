@@ -6,6 +6,7 @@ datasources:
   - name: Prometheus
     type: prometheus
     access: proxy
+    uid: prometheus
     url: http://prometheus:9090
     isDefault: true
     jsonData:
@@ -32,6 +33,23 @@ datasources:
           name: TraceID
           url: "$${__value.raw}"
           urlDisplayLabel: "Ver trace"
+
+  # Item 6 (painel "Bugs"): consulta direta ao Postgres do próprio GlitchTip (banco
+  # isolado, sem RLS multi-tenant -- diferente do Postgres de negócio do CMCRM, que exige
+  # GUC de tenant por transação e não é seguro consultar direto de um datasource genérico
+  # de conexão persistente; ver nota do painel "Indicadores de negócio").
+  - name: GlitchTip Postgres
+    type: postgres
+    access: proxy
+    uid: glitchtip-postgres
+    url: glitchtip-postgres:5432
+    database: glitchtip
+    user: glitchtip
+    secureJsonData:
+      password: ${GLITCHTIP_DB_PASSWORD}
+    jsonData:
+      sslmode: disable
+      postgresVersion: 1700
 
   - name: Tempo
     type: tempo

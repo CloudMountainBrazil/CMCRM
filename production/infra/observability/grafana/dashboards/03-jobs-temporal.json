@@ -1,0 +1,83 @@
+{
+  "title": "CMCRM — Jobs e Filas (Temporal Worker)",
+  "uid": "cmcrm-jobs-temporal",
+  "tags": ["cmcrm", "fase6"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Activities concluídas (última 1h)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "sum(count_over_time({exporter=\"OTLP\"} | json | attributes_service=`cmcrm-temporal-worker` | body=`activity concluída` [1h]))"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Activities falhadas (última 1h)",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "expr": "sum(count_over_time({exporter=\"OTLP\"} | json | attributes_service=`cmcrm-temporal-worker` | body=`activity falhou` [1h]))"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Duração média de activity (ms, última 1h)",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "avg_over_time({exporter=\"OTLP\"} | json | attributes_service=`cmcrm-temporal-worker` | body=`activity concluída` | unwrap attributes_duration_ms [1h])"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Duração de activity por tipo (p95, ms)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "quantile_over_time(0.95, {exporter=\"OTLP\"} | json | attributes_service=`cmcrm-temporal-worker` | body=`activity concluída` | unwrap attributes_duration_ms [5m]) by (attributes_activity)"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "Log ao vivo — cmcrm-temporal-worker",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "expr": "{exporter=\"OTLP\"} | json | attributes_service=`cmcrm-temporal-worker`"
+        }
+      ]
+    }
+  ]
+}

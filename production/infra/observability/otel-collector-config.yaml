@@ -47,12 +47,18 @@ processors:
     check_interval: 5s
     limit_mib: 400
     spike_limit_mib: 100
-  # Promove attributes.service (vindo do filelog) para resource.service.name.
-  resource/logs:
-    attributes:
-      - key: service.name
-        from_attribute: service
-        action: upsert
+  # Promove attributes["service"] (vindo do filelog) para resource.attributes["service.name"].
+  # Achado real (consultando a API do Loki de verdade): o processor `resource` com
+  # `from_attribute` NÃO promoveu o valor nesta versão do Collector (0.116.1) -- toda
+  # linha de log do worker (e, por tabela, algumas do api também, mesmo pipeline) saía
+  # com `service_name=unknown_service` no Loki, o `service` real ficava só dentro de
+  # `attributes`, nunca virava resource attribute. Substituído pelo processor `transform`
+  # (OTTL), forma atual suportada para mover valor de log attribute -> resource attribute.
+  transform/logs:
+    log_statements:
+      - context: log
+        statements:
+          - set(resource.attributes["service.name"], attributes["service"]) where attributes["service"] != nil
 
 exporters:
   otlp/tempo:
@@ -80,5 +86,5 @@ service:
       exporters: [prometheus, debug]
     logs:
       receivers: [otlp, filelog]
-      processors: [memory_limiter, resource/logs, batch]
+      processors: [memory_limiter, transform/logs, batch]
       exporters: [loki, debug]
