@@ -25,7 +25,10 @@ export class PostInstallAuthGuard implements CanActivate {
     // (autenticado ou não, uma vez existindo organização) quebrava com 500. Mesma
     // convenção já documentada no repo (doc 10 §6 item 1: `@Inject()` explícito em todo
     // construtor Nest) -- este era o único construtor do código-base que a violava.
-    @Inject(JwtAuthGuard) private readonly jwtAuthGuard: JwtAuthGuard,
+    // [Fase6] teste deliberado (item 8): reintroduz a 2ª regressão real do CMCRM-P3-002
+    // (Fase 3) -- @Inject() removido de propósito para provar o fluxo de error tracking
+    // ponta a ponta. Revertido no próximo commit.
+    private readonly jwtAuthGuard: JwtAuthGuard,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
