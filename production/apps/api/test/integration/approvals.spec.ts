@@ -144,9 +144,17 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .expect(400);
   });
 
-  it("aprovar o item: efeito financeiro real (discount_approved=true), proposta liberada para envio", async () => {
+  // CMCRM-P4-001 (Alto, decidido em 12/08/2026 no fechamento do programa): antes desta
+  // correção, este teste esperava 200 -- um único gestor-comercial aprovava sozinho um
+  // desconto de 25% mesmo com o teto da organização configurado em 10%, sem NENHUM segundo
+  // nível de alçada. Decisão do dono do produto: bloquear a aprovação de 1 nível para
+  // qualquer item acima do teto (não existe hoje uma segunda alçada real) -- como
+  // `submitForSending` só cria fila de aprovação para itens JÁ acima do teto, isso significa
+  // que a aprovação de 1 nível fica bloqueada por design para todo item que chega a este
+  // fluxo, até uma segunda alçada existir (fora do escopo desta correção).
+  it("aprovar o item ACIMA do teto: bloqueado (403 real), nenhum efeito financeiro aplicado", async () => {
     const pipelineStage = await createSyntheticPipelineStage(org);
-    const companyId = await createSyntheticCompany(org, "Empresa aprovação aceita");
+    const companyId = await createSyntheticCompany(org, "Empresa aprovação bloqueada");
     const opportunityId = await createSyntheticOpportunity(org, companyId, pipelineStage, "Opp 3");
     const proposal = await createSyntheticProposal(org, opportunityId, [
       { description: "Licença enterprise", unitPrice: 8000, discountPercent: 25 },
@@ -164,6 +172,66 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .patch(`/approvals/${approvalId}/items/${itemId}`)
       .set("Authorization", "Bearer fake-token")
       .send({ decision: "aprovado" })
+      .expect(403);
+
+    // Nenhum efeito parcial: item continua não aprovado, item de aprovação continua
+    // pendente, proposta continua presa em aguardando_aprovacao (nunca "enviada" às cegas).
+    const itemRow = await getMigratorDb()
+      .selectFrom("proposal_items")
+      .select(["discount_approved", "discount_percent"])
+      .where("id", "=", proposal.itemIds[0])
+      .executeTakeFirstOrThrow();
+    expect(itemRow.discount_approved).toBe(false);
+    expect(Number(itemRow.discount_percent)).toBe(25);
+
+    const proposalRow = await getMigratorDb()
+      .selectFrom("proposals")
+      .select(["status"])
+      .where("id", "=", proposal.id)
+      .executeTakeFirstOrThrow();
+    expect(proposalRow.status).toBe("aguardando_aprovacao");
+
+    const approvalItemRow = await getMigratorDb()
+      .selectFrom("approval_items")
+      .select(["status"])
+      .where("id", "=", itemId)
+      .executeTakeFirstOrThrow();
+    expect(approvalItemRow.status).toBe("pendente");
+  });
+
+  it("teto é reavaliado em tempo real, não congelado no momento do submit: elevar o teto depois libera a aprovação", async () => {
+    const pipelineStage = await createSyntheticPipelineStage(org);
+    const companyId = await createSyntheticCompany(org, "Empresa teto elevado depois");
+    const opportunityId = await createSyntheticOpportunity(org, companyId, pipelineStage, "Opp 3b");
+    const proposal = await createSyntheticProposal(org, opportunityId, [
+      { description: "Licença enterprise", unitPrice: 8000, discountPercent: 15 },
+    ]);
+
+    // Com o teto padrão da suíte (10%), 15% excede -- vira fila de aprovação real.
+    const submit = await request(app.getHttpServer())
+      .post("/approvals/proposal-submissions")
+      .set("Authorization", "Bearer fake-token")
+      .send({ proposalId: proposal.id })
+      .expect(201);
+    const approvalId = submit.body.approval.id;
+    const itemId = submit.body.approval.items[0].id;
+
+    // Sem elevar o teto, a aprovação continua bloqueada (mesmo comportamento do teste acima).
+    await request(app.getHttpServer())
+      .patch(`/approvals/${approvalId}/items/${itemId}`)
+      .set("Authorization", "Bearer fake-token")
+      .send({ decision: "aprovado" })
+      .expect(403);
+
+    // Dono da organização eleva o teto para 20% (decisão de negócio real, fora deste fluxo).
+    // A checagem em markItemDiscountApproved usa o teto ATUAL do banco, não um valor
+    // congelado no momento do submit -- por isso a mesma decisão agora é permitida.
+    await setOrgDiscountThreshold(org, 20);
+
+    await request(app.getHttpServer())
+      .patch(`/approvals/${approvalId}/items/${itemId}`)
+      .set("Authorization", "Bearer fake-token")
+      .send({ decision: "aprovado" })
       .expect(200);
 
     const itemRow = await getMigratorDb()
@@ -172,7 +240,7 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .where("id", "=", proposal.itemIds[0])
       .executeTakeFirstOrThrow();
     expect(itemRow.discount_approved).toBe(true);
-    expect(Number(itemRow.discount_percent)).toBe(25);
+    expect(Number(itemRow.discount_percent)).toBe(15);
 
     const proposalRow = await getMigratorDb()
       .selectFrom("proposals")
@@ -181,12 +249,10 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
       .executeTakeFirstOrThrow();
     expect(proposalRow.status).toBe("enviada");
 
-    // decidir o mesmo item de novo é 400 real (já decidido), nunca aplica o efeito 2x.
-    await request(app.getHttpServer())
-      .patch(`/approvals/${approvalId}/items/${itemId}`)
-      .set("Authorization", "Bearer fake-token")
-      .send({ decision: "aprovado" })
-      .expect(400);
+    // Restaura o teto padrão da suíte -- este teste não deve vazar estado para os demais
+    // (a ordem de execução do Vitest dentro de um describe não é garantida como sequencial
+    // por padrão de leitura de arquivo, então isolar é mais seguro que assumir ordem).
+    await setOrgDiscountThreshold(org, 10);
   });
 
   it("rejeitar o item: desconto real é CAPADO no limite da organização, não zerado", async () => {
