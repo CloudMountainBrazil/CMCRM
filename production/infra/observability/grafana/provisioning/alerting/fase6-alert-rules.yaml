@@ -173,6 +173,23 @@ groups:
               maxDataPoints: 43200
               range: false
               refId: A
+          # Achado real (Fase 6, item 7): uma query INSTANT do datasource Loki, mesmo
+          # agregada com sum(), não é aceita diretamente por uma condição `threshold` no
+          # Grafana Alerting -- erro real reproduzido: "invalid format of evaluation
+          # results for the alert definition C: looks like time series data, only
+          # reduced data can be alerted on." Precisa de um nó `reduce` intermediário
+          # (mesmo com um único ponto), diferente do Prometheus (cujo `instant: true`
+          # já entrega escalar aceito direto por `threshold`).
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
           - refId: C
             relativeTimeRange:
               from: 300
@@ -184,7 +201,7 @@ groups:
                     params:
                       - 2
                     type: gt
-              expression: A
+              expression: B
               intervalMs: 1000
               maxDataPoints: 43200
               refId: C
@@ -193,7 +210,7 @@ groups:
         execErrState: Error
         for: 0s
         annotations:
-          description: 'Query: sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m])) > 2 -- baseado no log estruturado do activity-logging-interceptor.ts (item 1/6 da fase).'
+          description: 'Query: sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m])) > 2 -- baseado no log estruturado do activity-logging-interceptor.ts (item 1/6 da fase). Reduce (last) intermediário exigido pelo Grafana Alerting para query instant do Loki.'
           runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-c---worker-temporal---activity-falhando-repetidamente
           summary: 'Mais de 2 falhas de activity do worker Temporal (log "activity falhou") nos últimos 5 minutos.'
         labels:
