@@ -1253,3 +1253,45 @@ arquivos** de `apps/web`.
 - **Recomendação:** nenhuma pendente — corrigido e validado nesta mesma sessão.
 - **Responsável:** Implementador (correção aplicada após revisão independente) · **Prazo:**
   — · **Status:** Corrigido
+
+
+### CMCRM-P6-016 — `container-scan` bloqueava master de verdade: `.trivyignore.yaml` não cobria a detecção duplicada por lockfile do npm bundlado
+
+- **Fase:** 6 (hotfix pós-fechamento, 12/08/2026) · **Categoria:** infraestrutura/CI
+- **Severidade:** Alta (bloqueava CI real em `master` para todo push futuro) ·
+  **Probabilidade:** Confirmada (reproduzida ao vivo) · **Impacto:** Alto (nenhum PR
+  conseguiria mesclar até corrigido — `container-scan` é obrigatório desde a Fase 5)
+- **Componente:** `.trivyignore.yaml` (raiz do repo)
+- **Descrição:** Confirma `CMCRM-P5-011` (o job `container-scan` nunca tinha rodado de
+  verdade antes do primeiro push real para `master`, disparado ao mesclar as Fases 3-6
+  nesta sessão). Na primeira execução real, os 3 jobs (api/web/worker) falharam com 7 CVEs
+  Crítico/Alto não triados, apesar de `.trivyignore.yaml` já listar exatamente esses 7 IDs
+  desde a Fase 5. Causa raiz depurada ao vivo (`--debug`, comparação do JSON bruto do
+  Trivy): cada CVE aparece DUAS VEZES no scan real — uma via detecção por arquivo
+  (`PkgPath` = caminho completo, corretamente suprimida pelas regras com `paths` já
+  existentes) e outra via detecção por LOCKFILE do próprio `npm` empacotado dentro da
+  imagem base (`PkgPath` = só o nome do pacote, sem nenhuma informação de caminho — o
+  filtro por `paths` não tem o que casar). O `.trivyignore.yaml` da Fase 5 nunca tinha sido
+  testado contra uma invocação real do job de CI (só validado localmente de forma
+  diferente) — este é o primeiro teste real do mecanismo inteiro.
+- **Evidência:** Reproduzido localmente com o comando EXATO do `ci.yml` contra as 3
+  imagens reais (`docker build` + `trivy image` com `--ignorefile`), confirmado vermelho
+  (exit 1, 7 CVEs) antes do fix e verde (exit 0) depois, nas 3 imagens. Confirmado também,
+  pacote a pacote (`pnpm why <pkg> --recursive` na árvore real da aplicação), que a versão
+  vulnerável reportada pelo Trivy NUNCA bate com a versão real resolvida pela aplicação —
+  `tar` nem é dependência da app; `brace-expansion`/`undici`/`ip-address` a app já usa
+  versão ACIMA da `FixedVersion` exigida.
+- **Correção:** 7 entradas novas em `.trivyignore.yaml`, sem `paths` (suprimem só por ID),
+  cobrindo especificamente a instância duplicada sem informação de caminho. Risco residual
+  documentado no próprio comentário do arquivo: uma supressão por ID sem `paths` também
+  esconderia um achado futuro real se a APP algum dia passasse a depender de uma versão
+  desatualizada de um destes 4 pacotes — mitigado hoje pela checagem de versão acima (a
+  app já usa versão corrigida) e pela obrigação de reconferir via `pnpm why` se o arquivo
+  for tocado de novo.
+- **Recomendação:** o fix estrutural definitivo continua sendo `CMCRM-P5-005` (Dockerfiles
+  multi-stage, sem o `npm` bundlado na imagem final) — elimina as duas fontes de detecção
+  duplicada de uma vez, tornando desnecessárias tanto as regras por `paths` quanto estas
+  novas por ID. Não aplicado nesta sessão (mesmo racional já registrado: reescrita de
+  Dockerfile de produção exige rodada de teste própria, não sob pressão de um hotfix de CI).
+- **Responsável:** implementador (correção aplicada, hotfix) · **Prazo:** — · **Status:**
+  Corrigido, prova real vermelho→verde nas 3 imagens.
