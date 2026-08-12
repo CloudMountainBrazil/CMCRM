@@ -1,0 +1,22 @@
+# Fase 6, item 7: roteia todo alerta com label `fase6_alert="true"` (as 4 regras deste
+# arquivo/pasta) para o contact point de teste. `group_wait`/`group_interval`/
+# `repeat_interval` = cooldown real (não reenvia o mesmo grupo antes de 15min).
+apiVersion: 1
+
+policies:
+  - orgId: 1
+    receiver: grafana-default-email
+    group_by:
+      - grafana_folder
+      - alertname
+    routes:
+      - receiver: fase6-webhook-teste-local
+        group_by:
+          - alertname
+        object_matchers:
+          - - fase6_alert
+            - "="
+            - "true"
+        group_wait: 10s
+        group_interval: 1m
+        repeat_interval: 15m
