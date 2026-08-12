@@ -620,10 +620,29 @@ function parseRetryAfterMs(header: string | null): number | null {
   return null;
 }
 
+/**
+ * Fase 2 (revisão de segurança, Médio #1) — o corpo bruto do erro do provedor NUNCA entra na
+ * mensagem que será persistida e exibida. Corpos de erro trazem `request_id` interno, trechos
+ * do payload enviado (dado de CRM real) e, num 401 da OpenAI, o prefixo da própria chave
+ * (`Incorrect API key provided: sk-…`). A mensagem exposta fica com provedor + status + código
+ * de erro do provedor; o corpo inteiro só vai para o log do servidor, com redação de segredo.
+ */
+function redactSecrets(text: string): string {
+  return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer <redacted>");
+}
+
 async function readError(response: Response, provider: string): Promise<ModelCallError> {
   const body = await response.text().catch(() => "");
+  let code = "";
+  try {
+    const parsed = JSON.parse(body) as { error?: { code?: string; type?: string } };
+    code = parsed.error?.code ?? parsed.error?.type ?? "";
+  } catch {
+    code = "";
+  }
+  console.error(`[ai-runtime] ${provider} HTTP ${response.status}: ${redactSecrets(body).slice(0, 500)}`);
   return new ModelCallError(
-    `${provider} falhou: ${response.status} ${body}`,
+    `${provider} falhou: HTTP ${response.status}${code ? ` (${code})` : ""}`,
     response.status,
     isRetryableStatus(response.status),
     parseRetryAfterMs(response.headers.get("retry-after")),
@@ -657,7 +676,7 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
       const jitter = Math.floor(Math.random() * MODEL_CALL_BASE_BACKOFF_MS);
       const delayMs = modelError?.retryAfterMs ?? exponential + jitter;
       onRetry?.(attempt, delayMs, err);
-      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? err.message.slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
+      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? redactSecrets(err.message).slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
       await sleep(delayMs);
     }
   }
@@ -943,6 +962,20 @@ export async function resolveActorId(db: Kysely<Database>, organizationId: strin
   });
 }
 
+/**
+ * Fase 2 (revisão de segurança, Baixo #7) — datas vêm do LLM e `new Date("qualquer coisa")`
+ * produz `Invalid Date`, que estoura em `.toISOString()`. Valida formato e faixa, e devolve
+ * erro de negócio explícito em vez de um `RangeError` cru no trace.
+ */
+function parseToolDate(value: unknown, endOfDay = false): Date | null {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const date = new Date(endOfDay ? `${value}T23:59:59.999Z` : `${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getUTCFullYear();
+  if (year < 2000 || year > 2100) return null;
+  return date;
+}
+
 /** Execução REAL de uma tool de leitura (nunca dado inventado) — cada tool consulta só o que precisa, sempre sob `withTenant()`. */
 async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const organizationId = input.organizationId;
@@ -1197,7 +1230,10 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
     const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
     const bucketUnit = args.bucket === "quarter" || args.bucket === "year" ? args.bucket : "month";
-    if (!periodStart || !periodEnd) return { error: "periodStart e periodEnd (YYYY-MM-DD) são obrigatórios" };
+    const startDate = parseToolDate(periodStart);
+    const endDate = parseToolDate(periodEnd, true);
+    if (!startDate || !endDate) return { error: "periodStart e periodEnd são obrigatórios no formato YYYY-MM-DD, entre 2000 e 2100" };
+    if (startDate > endDate) return { error: "periodStart precisa ser anterior a periodEnd" };
 
     // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
     // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
@@ -1205,8 +1241,8 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
     // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
     return withTenant(db, { organizationId }, async (trx) => {
-      const startIso = new Date(periodStart).toISOString();
-      const endIso = new Date(`${periodEnd}T23:59:59.999Z`).toISOString();
+      const startIso = startDate.toISOString();
+      const endIso = endDate.toISOString();
       const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
       const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
@@ -1281,239 +1317,6 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
         byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
         bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
       };
-    });
-  }
-
-  if (toolName === "query_seller_activity") {
-    const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
-    const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
-    const now = new Date();
-    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-    const start = periodStart ? new Date(periodStart) : defaultStart;
-    const end = periodEnd ? new Date(`${periodEnd}T23:59:59.999Z`) : defaultEnd;
-
-    // Fase 2 (doc 14 §2 item 10) — **filtro e agregação no SQL, não em JS**. A versão anterior
-    // fazia `selectFrom("meetings"/"tasks"/"communications")` SEM cláusula de período e sem
-    // agregação: trazia as três tabelas INTEIRAS da organização para o processo do worker,
-    // percorria tudo em memória e só então filtrava por data. Numa organização com histórico
-    // real isso é um full table scan triplo por chamada de tool — e o modelo chama esta tool
-    // várias vezes numa mesma análise.
-    return withTenant(db, { organizationId }, async (trx) => {
-      const startIso = start.toISOString();
-      const endIso = end.toISOString();
-
-      const rows = await sql<{
-        sellerName: string | null;
-        meetingsCount: string;
-        tasksCompletedCount: string;
-        communicationsCount: string;
-      }>`
-        with periodo as (select ${startIso}::timestamptz as inicio, ${endIso}::timestamptz as fim),
-        reunioes as (
-          select created_by_user_id as user_id, count(*) as total
-          from meetings, periodo
-          where scheduled_at between periodo.inicio and periodo.fim and created_by_user_id is not null
-          group by created_by_user_id
-        ),
-        tarefas as (
-          select assignee_user_id as user_id, count(*) as total
-          from tasks, periodo
-          where status = 'concluida' and completed_at between periodo.inicio and periodo.fim and assignee_user_id is not null
-          group by assignee_user_id
-        ),
-        comunicacoes as (
-          select assignee_user_id as user_id, count(*) as total
-          from communications, periodo
-          where created_at between periodo.inicio and periodo.fim and assignee_user_id is not null
-          group by assignee_user_id
-        )
-        select
-          u.name as "sellerName",
-          coalesce(r.total, 0) as "meetingsCount",
-          coalesce(t.total, 0) as "tasksCompletedCount",
-          coalesce(c.total, 0) as "communicationsCount"
-        from users u
-        left join reunioes r on r.user_id = u.id
-        left join tarefas t on t.user_id = u.id
-        left join comunicacoes c on c.user_id = u.id
-        where coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) > 0
-        order by coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) desc
-      `.execute(trx);
-
-      return rows.rows.map((row) => ({
-        sellerName: row.sellerName ?? "—",
-        meetingsCount: Number(row.meetingsCount),
-        tasksCompletedCount: Number(row.tasksCompletedCount),
-        communicationsCount: Number(row.communicationsCount),
-      }));
-    });
-  }
-
-  if (toolName === "query_lead_origin_performance") {
-    // Fase 2 (doc 14 §2 item 10) — antes: `leads` e `opportunities` inteiras carregadas em
-    // memória e cruzadas com um `Map` em JS. Agora: um `group by` com `left join`, que é o
-    // que o Postgres faz melhor.
-    return withTenant(db, { organizationId }, async (trx) => {
-      const rows = await sql<{
-        origin: string;
-        leadsCount: string;
-        convertedCount: string;
-        wonCount: string;
-        wonValue: string;
-      }>`
-        select
-          coalesce(nullif(btrim(l.origin), ''), 'Não informado') as origin,
-          count(*) as "leadsCount",
-          count(l.converted_opportunity_id) as "convertedCount",
-          count(*) filter (where s.type = 'ganha') as "wonCount",
-          coalesce(sum(o.value) filter (where s.type = 'ganha'), 0) as "wonValue"
-        from leads l
-        left join opportunities o on o.id = l.converted_opportunity_id
-        left join stages s on s.id = o.stage_id
-        group by 1
-        order by count(*) desc
-      `.execute(trx);
-
-      return rows.rows.map((row) => {
-        const leadsCount = Number(row.leadsCount);
-        const convertedCount = Number(row.convertedCount);
-        return {
-          origin: row.origin,
-          leadsCount,
-          convertedCount,
-          wonCount: Number(row.wonCount),
-          wonValue: Number(row.wonValue),
-          conversionRate: leadsCount > 0 ? convertedCount / leadsCount : 0,
-        };
-      });
-    });
-  }
-
-  if (toolName === "query_pipeline_snapshot") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const openOpportunities = await trx
-        .selectFrom("opportunities")
-        .innerJoin("stages", "stages.id", "opportunities.stage_id")
-        .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
-        .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
-        .where("opportunities.status", "=", "aberta")
-        .execute();
-
-      const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);
-
-      function groupBy(keyOf: (o: (typeof openOpportunities)[number]) => string | null, fallbackLabel: string) {
-        const buckets = new Map<string, number>();
-        for (const o of openOpportunities) {
-          const key = keyOf(o) ?? fallbackLabel;
-          buckets.set(key, (buckets.get(key) ?? 0) + Number(o.value));
-        }
-        return [...buckets.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
-      }
-
-      return {
-        openOpportunitiesCount: openOpportunities.length,
-        openPipelineValue,
-        byStage: groupBy((o) => o.stageName, "Sem estágio"),
-        byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
-        bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
-      };
-    });
-  }
-
-  if (toolName === "query_seller_activity") {
-    const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
-    const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
-    const now = new Date();
-    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
-    const start = periodStart ? new Date(periodStart) : defaultStart;
-    const end = periodEnd ? new Date(`${periodEnd}T23:59:59.999Z`) : defaultEnd;
-
-    // Fase 2 (doc 14 §2 item 10) — **filtro e agregação no SQL, não em JS**. A versão anterior
-    // fazia `selectFrom("meetings"/"tasks"/"communications")` SEM cláusula de período e sem
-    // agregação: trazia as três tabelas INTEIRAS da organização para o processo do worker,
-    // percorria tudo em memória e só então filtrava por data. Numa organização com histórico
-    // real isso é um full table scan triplo por chamada de tool — e o modelo chama esta tool
-    // várias vezes numa mesma análise.
-    return withTenant(db, { organizationId }, async (trx) => {
-      const startIso = start.toISOString();
-      const endIso = end.toISOString();
-
-      const rows = await sql<{
-        sellerName: string | null;
-        meetingsCount: string;
-        tasksCompletedCount: string;
-        communicationsCount: string;
-      }>`
-        with periodo as (select ${startIso}::timestamptz as inicio, ${endIso}::timestamptz as fim),
-        reunioes as (
-          select created_by_user_id as user_id, count(*) as total
-          from meetings, periodo
-          where scheduled_at between periodo.inicio and periodo.fim and created_by_user_id is not null
-          group by created_by_user_id
-        ),
-        tarefas as (
-          select assignee_user_id as user_id, count(*) as total
-          from tasks, periodo
-          where status = 'concluida' and completed_at between periodo.inicio and periodo.fim and assignee_user_id is not null
-          group by assignee_user_id
-        ),
-        comunicacoes as (
-          select assignee_user_id as user_id, count(*) as total
-          from communications, periodo
-          where created_at between periodo.inicio and periodo.fim and assignee_user_id is not null
-          group by assignee_user_id
-        )
-        select
-          u.name as "sellerName",
-          coalesce(r.total, 0) as "meetingsCount",
-          coalesce(t.total, 0) as "tasksCompletedCount",
-          coalesce(c.total, 0) as "communicationsCount"
-        from users u
-        left join reunioes r on r.user_id = u.id
-        left join tarefas t on t.user_id = u.id
-        left join comunicacoes c on c.user_id = u.id
-        where coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) > 0
-        order by coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) desc
-      `.execute(trx);
-
-      return rows.rows.map((row) => ({
-        sellerName: row.sellerName ?? "—",
-        meetingsCount: Number(row.meetingsCount),
-        tasksCompletedCount: Number(row.tasksCompletedCount),
-        communicationsCount: Number(row.communicationsCount),
-      }));
-    });
-  }
-
-  if (toolName === "query_lead_origin_performance") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const [leads, opportunities] = await Promise.all([
-        trx.selectFrom("leads").select(["origin", "converted_opportunity_id as convertedOpportunityId"]).execute(),
-        trx.selectFrom("opportunities").innerJoin("stages", "stages.id", "opportunities.stage_id").select(["opportunities.id", "opportunities.value", "stages.type as stageType"]).execute(),
-      ]);
-      const opportunityById = new Map(opportunities.map((o) => [o.id, o]));
-
-      const buckets = new Map<string, { leadsCount: number; convertedCount: number; wonCount: number; wonValue: number }>();
-      for (const lead of leads) {
-        const origin = lead.origin?.trim() || "Não informado";
-        const bucket = buckets.get(origin) ?? { leadsCount: 0, convertedCount: 0, wonCount: 0, wonValue: 0 };
-        bucket.leadsCount += 1;
-        if (lead.convertedOpportunityId) {
-          bucket.convertedCount += 1;
-          const opportunity = opportunityById.get(lead.convertedOpportunityId);
-          if (opportunity?.stageType === "ganha") {
-            bucket.wonCount += 1;
-            bucket.wonValue += Number(opportunity.value);
-          }
-        }
-        buckets.set(origin, bucket);
-      }
-
-      return [...buckets.entries()]
-        .map(([origin, b]) => ({ origin, ...b, conversionRate: b.leadsCount > 0 ? b.convertedCount / b.leadsCount : 0 }))
-        .sort((a, b) => b.leadsCount - a.leadsCount);
     });
   }
 
@@ -1809,7 +1612,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
         () => callModel(provider, apiKey, spec, messages, tools, `${runCallIdBase}-s${step}`),
-        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? err.message.slice(0, 300) : String(err) }),
+        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {
       // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),

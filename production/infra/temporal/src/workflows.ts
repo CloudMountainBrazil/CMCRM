@@ -385,7 +385,9 @@ export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInp
 
 const { extractCnpjFromImageActivity, finishCnpjOcrRunActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
-  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+  // `AiNotAllowedError` (IA desligada / orçamento estourado) é erro de política: não adianta
+  // retentar (revisão de segurança da fase, Médio #2).
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3, nonRetryableErrorTypes: ["AiNotAllowedError"] },
 });
 
 export interface CnpjOcrWorkflowInput {
@@ -398,11 +400,12 @@ export interface CnpjOcrWorkflowInput {
 export async function cnpjOcrWorkflow(input: CnpjOcrWorkflowInput): Promise<{ status: string }> {
   try {
     const { cnpj, ...extraction } = await extractCnpjFromImageActivity(input);
-    return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, cnpj, extraction });
+    return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, storageKey: input.storageKey, cnpj, extraction });
   } catch (err) {
     return await finishCnpjOcrRunActivity({
       organizationId: input.organizationId,
       runId: input.runId,
+      storageKey: input.storageKey,
       cnpj: null,
       errorMessage: err instanceof Error ? err.message : String(err),
     });

@@ -688,24 +688,22 @@ export interface ExtractCnpjFromImageResult {
 
 export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageInput): Promise<ExtractCnpjFromImageResult> {
   const db = getDb();
-  const storageRoot = getStorageRoot();
-  try {
-    await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
-    const data = await readStoredObject(storageRoot, input.organizationId, input.storageKey);
-    const { cnpj, usage, model } = await extractCnpjFromImage(requireOpenAiKey(), data, input.mimeType);
-    return {
-      cnpj,
-      model,
-      tokensInput: usage.inputTokens,
-      tokensOutput: usage.outputTokens,
-      tokensCachedInput: usage.cachedInputTokens ?? 0,
-      costUsd: usage.costUsd,
-    };
-  } finally {
-    // Melhor esforço: o arquivo temporário some mesmo se a extração falhar. O cartão CNPJ é
-    // documento do cliente — a retenção passa a ser de segundos, nunca permanente.
-    await deleteObject(storageRoot, input.organizationId, input.storageKey).catch(() => undefined);
-  }
+  // Revisão de segurança da fase (Médio #2): o arquivo NÃO é apagado aqui. Apagar num
+  // `finally` deixava o retry do Temporal inútil — a 2ª tentativa falhava com `ENOENT`,
+  // mascarando a causa real (um 429 do provedor) e expondo o caminho absoluto do storage na
+  // mensagem de erro mostrada ao usuário. A exclusão passou para o caminho TERMINAL
+  // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
+  await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
+  const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
+  const { cnpj, usage, model } = await extractCnpjFromImage(requireOpenAiKey(), data, input.mimeType);
+  return {
+    cnpj,
+    model,
+    tokensInput: usage.inputTokens,
+    tokensOutput: usage.outputTokens,
+    tokensCachedInput: usage.cachedInputTokens ?? 0,
+    costUsd: usage.costUsd,
+  };
 }
 
 /**
@@ -716,6 +714,8 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
 export interface FinishCnpjOcrRunInput {
   organizationId: string;
   runId: string;
+  /** Chave do arquivo temporário a apagar — a exclusão acontece aqui, no caminho terminal (ver `extractCnpjFromImageActivity`). */
+  storageKey?: string;
   cnpj: string | null;
   extraction?: Omit<ExtractCnpjFromImageResult, "cnpj"> | null;
   errorMessage?: string;
@@ -744,6 +744,13 @@ export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Pr
   });
 
   await addMonthlyUsage(db, input.organizationId, costUsd);
+
+  // O cartão CNPJ é documento do cliente: retenção de segundos, nunca permanente. Melhor
+  // esforço — se o worker morrer entre a extração e aqui, o arquivo fica órfão (registrado
+  // como pendência: não há varredura de órfãos para o prefixo `cnpj-ocr`).
+  if (input.storageKey) {
+    await deleteObject(getStorageRoot(), input.organizationId, input.storageKey).catch(() => undefined);
+  }
   return { status };
 }
 
@@ -1251,6 +1258,12 @@ export type SystemAiTask = "briefing-reuniao" | "transcricao-reuniao" | "ocr-cnp
 
 /** Erro de política (IA desligada / orçamento estourado). Não é falha transitória: retentar não resolve. */
 export class AiNotAllowedError extends Error {
+  /**
+   * `nonRetryable` (revisão de segurança da fase, Médio #2): IA desligada ou orçamento
+   * estourado não deixa de ser verdade porque o Temporal tentou de novo — gastar 3 tentativas
+   * nisso só atrasa a mensagem que o usuário precisa ler.
+   */
+  readonly nonRetryable = true;
   constructor(readonly reason: "ia_desativada" | "orcamento_excedido", message: string) {
     super(message);
     this.name = "AiNotAllowedError";

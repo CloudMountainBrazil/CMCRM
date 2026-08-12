@@ -38,11 +38,11 @@ function tenantContextFromRequest(request: FastifyRequest): TenantContext | null
 
 @ApiTags("cnpj-enrichment")
 @Controller("cnpj-enrichment")
-@UseGuards(SimpleRateLimitGuard)
 export class CnpjEnrichmentController {
   constructor(@Inject(CnpjEnrichmentService) private readonly enrichment: CnpjEnrichmentService) {}
 
   @Post("lookup")
+  @UseGuards(SimpleRateLimitGuard)
   @ApiOperation({
     summary:
       "Preview real de enriquecimento por CNPJ digitado (BrasilAPI) — dígito verificador validado antes de qualquer chamada externa.",
@@ -58,7 +58,7 @@ export class CnpjEnrichmentController {
    * CNPJ e descarta o buffer).
    */
   @Post("extract")
-  @UseGuards(PostInstallAuthGuard)
+  @UseGuards(SimpleRateLimitGuard, PostInstallAuthGuard)
   @ApiOperation({
     summary:
       "Extração real de CNPJ a partir de documento enviado (cartão CNPJ/comprovante). PDF: texto real, síncrono e sem custo. Imagem com sessão: OCR assíncrono no Temporal (devolve runId).",
@@ -80,6 +80,14 @@ export class CnpjEnrichmentController {
     return this.enrichment.extractFromDocument(file.mimetype, buffer);
   }
 
+  /**
+   * Revisão de segurança da Fase 2 (Médio #3): este GET fica FORA do `SimpleRateLimitGuard`.
+   * O guard conta 20 requisições por IP a cada 60s e o cliente faz um polling de até 60
+   * consultas para acompanhar a extração — o próprio fluxo se auto-derrubava com 429 depois
+   * de ~20 segundos. O endpoint exige sessão (`JwtAuthGuard`) e lê só a própria organização,
+   * então o guard anônimo (que existe para conter abuso do `lookup`/`extract` públicos) não
+   * é o controle certo aqui.
+   */
   @Get("extract/:runId")
   @UseGuards(JwtAuthGuard)
   @ApiOperation({

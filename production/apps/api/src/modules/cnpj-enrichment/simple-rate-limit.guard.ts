@@ -23,12 +23,29 @@ const WINDOW_MS = 60_000;
 @Injectable()
 export class SimpleRateLimitGuard implements CanActivate {
   private readonly hitsByIp = new Map<string, number[]>();
+  private lastSweepAt = 0;
+
+  /**
+   * Revisão de segurança da Fase 2 (Médio #3): o `Map` nunca era podado — cada IP visto
+   * ficava para sempre em memória. Varredura barata, no máximo uma vez por janela.
+   */
+  private sweep(now: number): void {
+    if (now - this.lastSweepAt < WINDOW_MS) return;
+    this.lastSweepAt = now;
+    const windowStart = now - WINDOW_MS;
+    for (const [ip, hits] of this.hitsByIp) {
+      const recent = hits.filter((timestamp) => timestamp > windowStart);
+      if (recent.length === 0) this.hitsByIp.delete(ip);
+      else this.hitsByIp.set(ip, recent);
+    }
+  }
 
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const ip = request.ip;
     const now = Date.now();
     const windowStart = now - WINDOW_MS;
+    this.sweep(now);
 
     const hits = (this.hitsByIp.get(ip) ?? []).filter((timestamp) => timestamp > windowStart);
     if (hits.length >= MAX_REQUESTS_PER_WINDOW) {

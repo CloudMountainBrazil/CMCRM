@@ -78,9 +78,14 @@ interface CnpjExtractionStatusDto {
   errorMessage: string | null;
 }
 
-/** Espaçamento e teto do polling: o OCR real leva alguns segundos; 60 tentativas × 1s cobre o pior caso do timeout da própria Activity (30s) com folga. */
-const OCR_POLL_INTERVAL_MS = 1_000;
-const OCR_POLL_MAX_ATTEMPTS = 60;
+/**
+ * Espaçamento e teto do polling. 2s × 45 cobre 90 segundos — folga sobre o timeout da própria
+ * Activity (30s) mais os retries do Temporal. O intervalo subiu de 1s para 2s na revisão de
+ * segurança da fase (Médio #3): o polling agressivo somado ao rate limit por IP derrubava o
+ * próprio fluxo com 429.
+ */
+const OCR_POLL_INTERVAL_MS = 2_000;
+const OCR_POLL_MAX_ATTEMPTS = 45;
 
 /**
  * Fase 2 (doc 14 §2 item 13) — o OCR de imagem saiu do request HTTP e virou job do Temporal,
