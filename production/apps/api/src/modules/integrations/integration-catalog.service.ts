@@ -199,7 +199,33 @@ export class IntegrationCatalogService {
       );
     }
 
-    const secretKeys = new Set((entry.fields ?? []).filter((f) => f.secret).map((f) => f.key));
+    const declared = entry.fields ?? [];
+    const secretKeys = new Set(declared.filter((f) => f.secret).map((f) => f.key));
+    const declaredKeys = new Set(declared.map((f) => f.key));
+
+    /**
+     * **Achado da revisão de segurança desta fase.** A versão anterior tinha um `else` catch-all:
+     * qualquer chave NÃO declarada no catálogo caía em `config`, que é jsonb em claro, volta em
+     * `GET /integrations/catalog` para **qualquer membro autenticado** e é copiada para
+     * `audit_log.changes` — um ledger imutável, de onde não se remove depois. Como a única
+     * integração `generic` hoje (`presales`) declara `fields: []`, 100% do que o cliente mandasse
+     * seria gravado em claro. A defesa "campo `secret` nunca entra em `config`" só protegia os
+     * campos que o catálogo conhecia.
+     *
+     * Agora chave não declarada é recusada com 400. O `ValidationPipe` global
+     * (`forbidNonWhitelisted`) não alcança o interior de um `Record<string, unknown>`, então esta é
+     * a única barreira possível.
+     */
+    const unknownKeys = Object.keys(values).filter((key) => !declaredKeys.has(key));
+    if (unknownKeys.length > 0) {
+      throw new BadRequestException(
+        `campo(s) não declarado(s) para a integração "${entry.name}": ${unknownKeys.join(", ")}` +
+          (declaredKeys.size === 0
+            ? " — esta integração não aceita nenhum campo de configuração"
+            : ` (aceitos: ${[...declaredKeys].join(", ")})`),
+      );
+    }
+
     const publicConfig: Record<string, unknown> = {};
     const secrets: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(values)) {

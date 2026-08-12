@@ -1540,9 +1540,13 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // verdade: se a OpenAI recusar de forma definitiva (401/403/404), cai para Anthropic, e depois
   // para Gemini.
   //
-  // Ordem: a preferência do modelo resolvido para a tarefa primeiro (quem o override apontar),
-  // depois as demais credenciais próprias na ordem canônica, e a chave de plataforma por último
-  // — ela é compartilhada, então usar a do cliente antes é o comportamento correto.
+  // Ordem: as credenciais próprias na ordem canônica de `AI_PROVIDERS`, e a chave de plataforma por
+  // último — ela é compartilhada, então usar a do cliente antes é o comportamento correto.
+  //
+  // ⚠ A ordem NÃO considera o override de modelo por tarefa (`ai_model_overrides`), e isso é um
+  // achado da revisão de segurança desta fase: uma organização com override para Anthropic e
+  // credencial OpenAI cadastrada roda na OpenAI. Ordenar por provedor preferido do tipo de tarefa é
+  // trabalho pendente, registrado no §4.3.
   const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
   const credentials: Array<{ provider: AiProvider; apiKey: string; origin: "byo" | "plataforma" }> = [];
 

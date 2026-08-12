@@ -6,7 +6,8 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { DataExportService } from "./data-export.service.js";
-import { HeavyRoute } from "../shared/heavy-route.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { AnonymizeContactDto } from "./dto/anonymize-contact.dto.js";
 import { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import { RejectDataSubjectRequestDto } from "./dto/reject-data-subject-request.dto.js";
@@ -28,6 +29,8 @@ export class PrivacyController {
     @Inject(DataExportService) private readonly dataExport: DataExportService,
     @Inject(PrivacyTemporalClientService)
     private readonly temporal: PrivacyTemporalClientService,
+    // Fase 3 (A10): cota de rota pesada, consumida por usuário depois da autenticação.
+    @Inject(HeavyQuotaService) private readonly heavyQuota: HeavyQuotaService,
   ) {}
 
   @Get("retention-policies")
@@ -120,12 +123,15 @@ export class PrivacyController {
   }
 
   /**
-   * Fase 3 do doc 14 (escopo 5 / A10): marcada como rota PESADA. O §4.3 item 7 descreve o motivo —
-   * esta exportação é síncrona, lê o tenant inteiro numa transação e serializa duas vezes
-   * (checksum + resposta), então alguns pedidos simultâneos derrubam o processo por memória. Até
-   * ela virar job assíncrono no Temporal, a cota apertada do rate limit é a contenção real.
+   * Fase 3 do doc 14 (escopo 5 / A10): rota PESADA. O §4.3 item 7 descreve o motivo — esta
+   * exportação é síncrona, lê o tenant inteiro numa transação e serializa duas vezes (checksum +
+   * resposta), então alguns pedidos simultâneos derrubam o processo por memória. Até ela virar job
+   * assíncrono no Temporal, a cota apertada é a contenção real.
+   *
+   * A cota é consumida DENTRO do handler, não por guard: a revisão de segurança desta fase mediu que
+   * um guard global roda antes do `JwtAuthGuard`, então um cliente sem token consumia a cota e negava
+   * esta rota para os admins do mesmo IP. Aqui já existe usuário autenticado, e a cota é por pessoa.
    */
-  @HeavyRoute()
   @Get("export")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
@@ -133,7 +139,13 @@ export class PrivacyController {
     summary:
       "Exporta todos os dados da organização em um arquivo JSON com manifesto e checksum SHA-256 verificável.",
   })
-  async exportTenant(@TenantCtx() tenantContext: TenantContext, @Res() reply: FastifyReply) {
+  async exportTenant(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Res() reply: FastifyReply,
+  ) {
+    // Antes de gastar memória: a cota é por usuário, e estoura com 429 + `retryAfterSeconds`.
+    await this.heavyQuota.consume(viewerEmail, "tenant-export");
     const file = await this.dataExport.exportTenant(tenantContext);
     const filename = `cmcrm-export-${tenantContext.organizationId}-${file.manifest.generatedAt.slice(0, 10)}.json`;
     // `Content-Disposition: attachment` para o navegador salvar em vez de renderizar um JSON

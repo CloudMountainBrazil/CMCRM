@@ -129,6 +129,16 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
           {documents.map((document) => (
             <div
               key={document.id}
+              /**
+               * Fase 3 do doc 14: identificador estável para a LISTA de documentos já persistidos,
+               * distinta da fila transitória do `FileDropzone`. Existe por um motivo concreto: com o
+               * dropzone, o nome do arquivo passa a aparecer na tela assim que ele entra na fila —
+               * **antes** de o upload terminar. Qualquer código (ou teste) que usava "nome visível"
+               * como "upload concluído" passou a seguir adiante cedo demais; o e2e de documentos
+               * fazia isso e abortava o XHR ao fechar a aba. O sinal correto de "documento existe" é
+               * uma linha desta lista.
+               */
+              data-testid="document-row"
               className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2">

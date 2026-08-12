@@ -51,20 +51,39 @@ export interface BusinessCalendar {
  * Usa `Intl` em vez de aritmética manual de offset porque só ele acerta horário de verão e
  * mudanças históricas de fuso.
  */
+/**
+ * Formatters memoizados por fuso — achado da revisão de segurança desta fase.
+ *
+ * `elapsedDays` percorre um dia por iteração, e a versão anterior instanciava um
+ * `Intl.DateTimeFormat` **dentro do laço**. Uma oportunidade com `last_contact_at` muito antigo
+ * (importação, campo retrodatado) gerava dezenas de milhares de construções de formatter dentro da
+ * transação do sweep de SLA, por oportunidade. Não era travamento — é custo puro, evitável com um
+ * formatter por fuso.
+ */
+const FORMATTER_CACHE = new Map<string, Intl.DateTimeFormat>();
+
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let formatter = FORMATTER_CACHE.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      weekday: "short",
+    });
+    FORMATTER_CACHE.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
 function zonedParts(instant: Date, timeZone: string): {
   year: number;
   month: number;
   day: number;
   isoWeekday: number;
 } {
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    weekday: "short",
-  });
-  const parts = formatter.formatToParts(instant);
+  const parts = formatterFor(timeZone).formatToParts(instant);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
   const weekdayMap: Record<string, number> = {
     Mon: 1,
@@ -126,9 +145,16 @@ export function elapsedDays(from: Date, to: Date, calendar: BusinessCalendar): n
   // dispararia, silenciosamente. Cai para dias corridos, que é o comportamento anterior.
   if (Object.keys(calendar.businessHours).length === 0) return rawDays;
 
+  /**
+   * Teto no passeio: nenhum SLA de produto se expressa em mais de ~400 dias úteis, e um
+   * `last_contact_at` retrodatado por importação não deve custar um laço de dezenas de milhares de
+   * iterações dentro da transação do sweep. Acima do teto o resultado já está muito além de
+   * qualquer limite configurável, então o valor exato não muda decisão nenhuma.
+   */
+  const MAX_WALK_DAYS = 400;
   let count = 0;
   const cursor = new Date(from.getTime());
-  for (let step = 0; step < rawDays; step += 1) {
+  for (let step = 0; step < Math.min(rawDays, MAX_WALK_DAYS); step += 1) {
     cursor.setTime(cursor.getTime() + 86_400_000);
     if (isBusinessDay(cursor, calendar)) count += 1;
   }

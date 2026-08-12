@@ -53,7 +53,13 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
 
   return (
     <div className="flex max-w-xl flex-col gap-3 rounded-ds border border-border bg-surface p-6">
-      <h2 className="font-sans text-base font-semibold text-text">{copy.title}</h2>
+      {/*
+        `h1`, não `h2`: quando o gate aparece, ele É o conteúdo principal da rota, e toda outra tela
+        do shell expõe um `h1`. Renderizar `h2` quebrava a hierarquia de cabeçalho da página (um
+        documento que começa no nível 2) e foi pego pelo e2e de navegação, que exige `h1` visível em
+        toda rota real.
+      */}
+      <h1 className="font-sans text-base font-semibold text-text">{copy.title}</h1>
       <p className="font-sans text-sm text-text-soft">{copy.body}</p>
       {canConfigure ? (
         <Link to="/app/admin/integrations" className="self-start">

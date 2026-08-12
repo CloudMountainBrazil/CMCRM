@@ -21,18 +21,28 @@ import { KYSELY_DB } from "../../db/db.module.js";
  * tenant é síncrona e carrega o tenant inteiro em memória, e *"o rate limit global que faltava para
  * conter o abuso já está no escopo da Fase 3"*. É este.
  *
- * ### Duas cotas, não uma
- * Uma cota única obrigaria escolher entre proteger o processo (teto baixo, que quebraria a UI, que
- * faz dezenas de chamadas por tela) e permitir a UI (teto alto, que não conteria nada). Então:
- * - **normal** — generosa, dimensionada para a interface (default 600/min).
- * - **pesada** — apertada, para as rotas que custam caro por requisição (default 5 por 5 min).
- *   A exportação de tenant é a primeira; qualquer rota que carregue muita coisa em memória ou
- *   dispare trabalho externo entra aqui com `@HeavyRoute()`.
+ ### Escopo deste guard
+ * Só a cota **normal**, generosa, dimensionada para a interface (default 600/min) — a UI faz
+ * dezenas de chamadas por tela. A cota **pesada** (rotas que custam caro por requisição) mora em
+ * `HeavyQuotaService`, chamada de dentro do handler, onde o usuário já está autenticado e a cota
+ * pode ser por pessoa em vez de por IP.
  *
- * ### Identidade da cota
- * Usuário autenticado quando há sessão; IP quando não há. Contar sempre por IP colocaria toda uma
- * empresa atrás de um NAT na mesma cota; contar sempre por usuário deixaria as rotas públicas
- * (bootstrap, callback OAuth) sem proteção nenhuma.
+ * ### Identidade da cota: é o IP, e isso é uma limitação real
+ * **Achado da revisão de segurança desta fase, medido:** como este guard é `APP_GUARD`, ele roda
+ * ANTES de todo guard de rota — inclusive do `JwtAuthGuard`, que é quem popula `request.authClaims`.
+ * Logo `authClaims` está **sempre** vazio aqui e a cota é sempre por IP. A versão anterior deste
+ * arquivo afirmava fazer cota por usuário; não fazia, e o teste unitário injetava `authClaims` à
+ * mão, validando um comportamento que o wiring real nunca produziu.
+ *
+ * Não tentamos ler o `sub` do bearer aqui: sem validar a assinatura, o `sub` é forjável, e usá-lo
+ * como chave de balde daria a um atacante um balde novo por token inventado — evasão trivial.
+ * Validar a assinatura dentro do limiter duplicaria a autenticação.
+ *
+ * Consequência aceita: uma empresa atrás de um NAT compartilha a cota normal. Consequência NÃO
+ * aceita, e por isso corrigida: um cliente **não autenticado** conseguia esgotar a cota de rota
+ * pesada e negar `GET /privacy/export` para os administradores que saíssem pelo mesmo IP. A cota
+ * pesada saiu deste guard e passou a ser verificada DEPOIS da autenticação, por usuário — ver
+ * `HeavyQuotaService`.
  *
  * ### Por que em memória, e qual é o limite disso
  * O contador vive no processo. Numa instalação de instância única — que é o desenho atual do CMCRM
@@ -125,20 +135,15 @@ export class GlobalRateLimitGuard implements CanActivate {
     const settings = await this.loadSettings();
     if (!settings.enabled) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<FastifyRequest & { authClaims?: { sub?: string; email?: string } }>();
+    const request = context.switchToHttp().getRequest<FastifyRequest>();
 
-    const isHeavy =
-      Reflect.getMetadata(HEAVY_ROUTE_METADATA, context.getHandler()) === true ||
-      Reflect.getMetadata(HEAVY_ROUTE_METADATA, context.getClass()) === true;
+    const windowSeconds = settings.windowSeconds;
+    const maxRequests = settings.maxRequests;
 
-    const windowSeconds = isHeavy ? settings.heavyWindowSeconds : settings.windowSeconds;
-    const maxRequests = isHeavy ? settings.heavyMaxRequests : settings.maxRequests;
-
-    const identity =
-      request.authClaims?.sub ?? request.authClaims?.email ?? request.ip ?? "desconhecido";
-    const key = `${isHeavy ? "heavy" : "normal"}:${identity}`;
+    // Ver a nota de "Identidade da cota" no topo: aqui só existe o IP, porque este guard roda antes
+    // da autenticação. `request.ip` é o peer do socket — `trustProxy` NÃO está ativado no
+    // `FastifyAdapter`, então `X-Forwarded-For` não forja esta chave.
+    const key = `normal:${request.ip ?? "desconhecido"}`;
 
     const now = Date.now();
     this.evictExpired(now);
@@ -159,9 +164,7 @@ export class GlobalRateLimitGuard implements CanActivate {
       throw new HttpException(
         {
           statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message: isHeavy
-            ? `limite de operações pesadas atingido (${maxRequests} a cada ${windowSeconds}s) — tente novamente em ${retryAfterSeconds}s`
-            : `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s) — tente novamente em ${retryAfterSeconds}s`,
+          message: `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s) — tente novamente em ${retryAfterSeconds}s`,
           retryAfterSeconds,
         },
         HttpStatus.TOO_MANY_REQUESTS,

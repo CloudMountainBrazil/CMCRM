@@ -176,6 +176,19 @@ export interface ReadUploadsOptions {
 }
 
 /**
+ * Teto AGREGADO por requisição, em bytes — achado da revisão de segurança desta fase.
+ *
+ * O limite de borda do `@fastify/multipart` e o limite por organização são **por arquivo**. Com
+ * `maxFiles = 20` e 25MB cada, uma única requisição autenticada residiria ~500MB de `Buffer` em
+ * memória (antes desta fase o mesmo endpoint lia 1 arquivo de no máximo 10MB — a fase multiplicaria
+ * o custo por 50 sem teto nenhum). Poucas requisições concorrentes esgotariam a RAM do processo.
+ *
+ * 60MB é folgado para o uso real (anexar alguns documentos de uma vez) e mantém o pior caso por
+ * requisição na casa de dezenas de MB, não de centenas.
+ */
+const MAX_AGGREGATE_BYTES = 60 * 1024 * 1024;
+
+/**
  * Lê **todos** os arquivos de uma requisição multipart, validando tipo e tamanho de cada um.
  *
  * Falha no PRIMEIRO arquivo inválido, de propósito: um lote parcialmente aceito deixaria o usuário
@@ -192,6 +205,7 @@ export async function readUploads(
   const limitBytes = await resolveUploadLimitBytes(db, tenantContext);
   const maxFiles = options.maxFiles ?? 20;
   const uploads: UploadedFile[] = [];
+  let aggregateBytes = 0;
 
   for await (const part of request.files()) {
     if (uploads.length >= maxFiles) {
@@ -206,6 +220,14 @@ export async function readUploads(
           `desta organização é ${(limitBytes / 1024 / 1024).toFixed(0)}MB`,
       );
     }
+    aggregateBytes += buffer.byteLength;
+    if (aggregateBytes > MAX_AGGREGATE_BYTES) {
+      throw new PayloadTooLargeException(
+        `o envio somado passa de ${Math.round(MAX_AGGREGATE_BYTES / 1024 / 1024)}MB — ` +
+          `divida em mais de um envio`,
+      );
+    }
+
     uploads.push({
       fileName: part.filename,
       declaredMimeType: part.mimetype,

@@ -668,6 +668,60 @@ Destaques por gravidade:
     a interface.
 
 
+24. **Revisão de segurança da Fase 3 (12/08/2026) — resultado.** Executada por agente dedicado
+    sobre `git diff 0f24978...HEAD`, com verificação ao vivo no banco e por requisições HTTP reais.
+    **Nenhum Crítico ou Alto.**
+
+    **Corrigidos nesta fase (4 Médios + 2 Baixos):**
+    - *Rate limit media por IP, não por usuário, e a cota pesada era esgotável SEM autenticação.* O
+      guard é `APP_GUARD` e roda antes do `JwtAuthGuard`, então `authClaims` está sempre vazio nele —
+      o revisor mediu `401 401 401 401 401 429 429 429` em `GET /privacy/export`, provando que o
+      limiter decidia primeiro. Um cliente anônimo negava a exportação para os admins do mesmo IP. A
+      cota pesada saiu do guard e virou `HeavyQuotaService`, consumida dentro do handler, por usuário.
+      Verificado depois da correção: **8 × 401, nenhum 429**. O teste unitário que injetava
+      `authClaims` à mão foi reescrito — ele validava um comportamento que o wiring nunca produziu.
+    - *Upload em lote sem teto agregado de memória*: 20 arquivos × 25MB = ~500MB de `Buffer` numa
+      requisição (antes da fase o mesmo endpoint lia 1 arquivo de 10MB). Agora há
+      `MAX_AGGREGATE_BYTES` (60MB) e `limits.files: 20` na borda do `@fastify/multipart`.
+    - *`integration_settings.config` aceitava chave arbitrária do cliente*, gravava em claro,
+      devolvia a qualquer membro autenticado em `GET /integrations/catalog` e copiava para
+      `audit_log.changes` (ledger imutável). O `else` era catch-all e a única integração `generic`
+      declara `fields: []`. Agora chave não declarada é 400.
+    - *A semeadura da migration 0042 podia abortar o deploy*: uma organização com teto de 70% faria
+      `tier3.max = 105`, violando o check `max_percent <= 100` e derrubando a migration com rollback.
+      Corrigido com `least(..., 100)` e `where` contra faixa vazia.
+    - *Policies de bootstrap eram `with check (true)` sem necessidade* (migration 0049). A
+      justificativa escrita estava errada: `bootstrap()` roda dentro de `withTenant`, que já define
+      `app.current_org_id`. O que faltava era só o GRANT. Restringidas a
+      `organization_id = current_org_id()`, removendo uma primitiva de escrita cross-tenant (inclusive
+      de forjar entrada no ledger de outro tenant) deixada armada para quem viesse depois.
+    - *`cmcrm_app` tinha UPDATE em `platform_settings` sem nenhuma rota que escrevesse* — quem
+      obtivesse execução de query pela role da aplicação afrouxaria `rate_limit_*` e
+      `upload_max_bytes_ceiling` de todos os tenants. Revogado (0049); o SELECT continua.
+
+    **Registrados e NÃO corrigidos:**
+    - **O gate de "Mensagens"/"Produtos e Propostas" é só de interface.** Nenhum endpoint verifica
+      `unlocked`; um membro autenticado chama a API direto com o gate desligado. Não afeta isolamento
+      de tenant (as rotas seguem com RLS e seus guards) — é empacotamento comercial. O comentário do
+      catálogo foi corrigido para dizer isso; valer no servidor exige guard novo nos módulos.
+    - **`organizations_bootstrap_select` é `using (true)` desde a migration 0003**: a role de
+      bootstrap lê TODAS as organizações. Fora do escopo desta fase, mas enfraquece o argumento de
+      minimalidade da role.
+    - **Contador de rate limit vive no processo**: com mais de uma réplica o teto efetivo é
+      `réplicas × limite`. Precisa de Redis/Postgres antes de escalar horizontalmente.
+    - **O fallback entre provedores de IA ignora `ai_model_overrides`**: uma organização com override
+      para Anthropic e credencial OpenAI cadastrada roda na OpenAI. O comentário do worker foi
+      corrigido; ordenar a lista pelo provedor preferido do tipo de tarefa é trabalho pendente.
+
+25. **`deadline_hours` das alçadas NÃO TEM EFEITO — o escalonamento por prazo não existe.** A
+    migration 0042 criou `approvals.required_tier_level/current_tier_level/deadline_at/escalated_at` e
+    o índice `approvals_pending_deadline_idx`, e o admin configura o prazo por faixa, mas **nada
+    escreve nem lê essas colunas** — nem a API nem a varredura de SLA. `deadlineFor()` foi escrito e
+    não tem chamador. O escopo do §2 pede "faixas, níveis, prazo **e escalonamento**": faixas, níveis
+    e prazo-como-configuração existem; o escalonamento não. Achado da revisão de segurança, que
+    encontrou a afirmação contrária no comentário da migration — corrigido lá. Quem implementar começa
+    do zero na varredura.
+
 21. **Ritual do §6.2 parcialmente cumprido na Fase 3.** Feitos: passo 1 (critérios de aceite —
     3 dos 5 provados por e2e real, ver abaixo), passo 3 (este documento), passo 4 (artifact
     republicado na mesma URL, marcado "em andamento"), passo 5 (commit/push/PR #12 com CI verde) e
@@ -716,7 +770,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
-| 3 | **PARCIAL — NÃO FECHADA** (escopos 1, 2, 3, 4 e a maior parte do 5 e do 6 entregues) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | verde (8 checks) | API 81/81 · worker 27/27 · e2e da fase 5/5 · typecheck limpo · lint 0 erros · build verde | **revisão de segurança dedicada NÃO executada** (o §6.2 passo 2 não foi cumprido) | 12/08/2026 | Fase 4 **coerente**, com 2 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo) |
+| 3 | **PARCIAL — NÃO FECHADA** (escopos 1, 2, 3, 4 e a maior parte do 5 e do 6 entregues) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | verde (8 checks) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) segue não executada. | 12/08/2026 | Fase 4 **coerente**, com 2 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo) |
 | 4 | não iniciada | — | — | — | — | — | — |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |

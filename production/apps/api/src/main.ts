@@ -113,7 +113,18 @@ async function bootstrap() {
    * ⚠ Mudar este número exige mudar `upload_max_bytes_ceiling` junto, senão uma organização pode
    * ser configurada com um limite que o processo corta antes de qualquer regra de negócio rodar.
    */
-  await app.register(fastifyMultipart, { limits: { fileSize: 25 * 1024 * 1024 } });
+  await app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 25 * 1024 * 1024,
+      /**
+       * Teto de BORDA para a quantidade de arquivos — achado da revisão de segurança desta fase.
+       * Sem ele, `fileSize` sozinho limita cada arquivo e nada limita quantos vêm na requisição.
+       * O teto agregado em bytes fica em `multipart-upload.ts` (`MAX_AGGREGATE_BYTES`); este aqui
+       * corta o stream antes de o handler ser chamado.
+       */
+      files: 20,
+    },
+  });
 
   // CMCRM-P3-004 (Fase 3, segurança — Alto): API sem NENHUM header de segurança HTTP até
   // aqui (confirmado por probe real contra /api/health). `contentSecurityPolicy: false`

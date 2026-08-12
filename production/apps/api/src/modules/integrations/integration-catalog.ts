@@ -55,9 +55,15 @@ export interface IntegrationDef {
   /** Campos do formulário — só para `generic` e `organization_columns`. */
   fields?: IntegrationFieldDef[];
   /**
-   * Recurso do produto que esta integração destrava. É o que liga o catálogo ao gate de menu e
-   * de rota: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera Produtos e
-   * Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   * Recurso do produto que esta integração destrava. É o que liga o catálogo ao gate de menu e de
+   * rota do FRONTEND: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera Produtos
+   * e Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   *
+   * ⚠ **É gate comercial de interface, não fronteira de dado** (precisão pedida pela revisão de
+   * segurança desta fase). Nenhum endpoint de products/proposals/messages verifica `unlocked` — um
+   * membro autenticado chama a API direto com o gate desligado. Isso não afeta isolamento de tenant
+   * (as rotas seguem com RLS e seus guards de permissão); afeta apenas o empacotamento comercial.
+   * Se algum dia o gate precisar valer no servidor, é um guard novo nos módulos, não este campo.
    */
   unlocks?: "messages" | "products_proposals";
   /**

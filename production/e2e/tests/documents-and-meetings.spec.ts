@@ -64,7 +64,18 @@ test("documento real: upload real na aba Documentos da Empresa 360, extração/c
   // extração/chunking/embeddings reais via Temporal (`documentProcessingWorkflow`).
   await page.getByRole("tab", { name: "Documentos" }).click();
   await page.setInputFiles('input[type="file"]', pdfFixturePath);
-  await expect(page.getByText("fixture.pdf")).toBeVisible({ timeout: 15_000 });
+  /**
+   * Espera a LINHA DA LISTA, não o nome do arquivo na tela.
+   *
+   * Fase 3 do doc 14: o `FileDropzone` mostra o nome do arquivo assim que ele entra na fila —
+   * **antes** de o upload terminar. Esperar por `getByText("fixture.pdf")` passou a satisfazer-se
+   * com a fila, o teste seguia adiante e o `page.close()` logo abaixo ABORTAVA o XHR em andamento
+   * (visto no log da API como `request aborted`), então o documento nunca era criado. `document-row`
+   * só existe para documento já persistido e devolvido pela API.
+   */
+  await expect(page.getByTestId("document-row").filter({ hasText: "fixture.pdf" })).toBeVisible({
+    timeout: 30_000,
+  });
 
   // Mesmo padrão de `sla-reassignment.spec.ts` (Fase 3): extrai o access token real da sessão
   // ANTES de fechar a aba — o resto do teste usa só `request` (independente da aba).

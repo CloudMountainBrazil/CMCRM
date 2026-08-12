@@ -38,6 +38,13 @@ import { Kysely, sql } from "kysely";
  * — as faixas 2 e 3 são semeadas com `greatest()` para nunca nascerem invertidas nem
  * sobrepostas, e a faixa 3 nunca nasce abaixo da 2.
  *
+ * ⚠ **E com `least(..., 100)`, achado da revisão de segurança desta fase.** O DTO antigo aceitava
+ * teto de até 100%: uma organização com 70% faria `tier3.max = 105`, violando o check
+ * `max_percent <= 100` e **abortando esta migration com rollback** — travando o upgrade da
+ * instalação, com recuperação exigindo corrigir dado à mão em produção antes de repetir o deploy.
+ * O `where` evita o caso degenerado de faixa vazia (piso já em 100), que o check
+ * `max_percent > min_percent` também recusaria.
+ *
  * **`discount_approval_threshold_percent` é REMOVIDA.** Manter a coluna ao lado das faixas
  * daria duas fontes de verdade para o mesmo número — o teto de auto-aprovação passa a ser
  * `max_percent` da faixa 1, lido pelos 4 pontos que consultavam a coluna
@@ -134,18 +141,32 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     select o.id, 1, 0, t.tier1_max, true, null, null from organizations o
       cross join lateral (select o.discount_approval_threshold_percent as tier1_max) t
     union all
-    select o.id, 2, t.tier1_max, greatest(t.tier1_max + 15, 30), false, 'approvals.decide', 24
+    select o.id, 2, t.tier1_max, least(greatest(t.tier1_max + 15, 30), 100), false,
+           'approvals.decide', 24
       from organizations o
       cross join lateral (select o.discount_approval_threshold_percent as tier1_max) t
+     -- Faixa vazia (piso ja em 100) nao e criada: o check max_percent > min_percent a recusaria.
+     where t.tier1_max < 100
     union all
-    select o.id, 3, greatest(t.tier1_max + 15, 30), greatest(t.tier1_max + 35, 50), false,
+    select o.id, 3, least(greatest(t.tier1_max + 15, 30), 100),
+           least(greatest(t.tier1_max + 35, 50), 100), false,
            'approvals.decide.exception', 48
       from organizations o
       cross join lateral (select o.discount_approval_threshold_percent as tier1_max) t
+     where least(greatest(t.tier1_max + 15, 30), 100) < 100
   `.execute(db);
 
   /**
-   * Escalonamento: a aprovação passa a saber em QUE faixa está e até quando. `deadline_at` é
+   * ⚠ **ESCALONAMENTO POR PRAZO NÃO ESTÁ IMPLEMENTADO** (achado da revisão de segurança desta
+   * fase). Estas colunas e o índice existem, e `deadline_hours` é configurável pelo admin, mas
+   * **nada escreve nem lê** `required_tier_level`/`current_tier_level`/`deadline_at`/`escalated_at`
+   * — nem a API, nem a varredura de SLA do Temporal. `ApprovalTiersService.deadlineFor()` foi
+   * escrito e não tem chamador. Ou seja: o prazo que o administrador configura hoje **não tem
+   * efeito nenhum**. O schema fica porque a decisão do dono (12/08/2026) inclui prazo e
+   * escalonamento e criar a coluna depois exigiria outra migration — mas quem implementar começa do
+   * zero na varredura. Registrado no §4.3 do doc 14.
+   *
+   * Quando existir: a aprovação sabe em QUE faixa está e até quando. `deadline_at` é
    * calculado na criação a partir do `deadline_hours` da faixa; a varredura de SLA que já roda
    * no Temporal promove `current_tier_level` para a faixa seguinte quando o prazo estoura.
    *

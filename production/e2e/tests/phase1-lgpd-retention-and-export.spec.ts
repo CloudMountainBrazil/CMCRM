@@ -188,9 +188,29 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
   expect(Object.keys(file.data)).not.toContain("integration_connections");
   expect(file.manifest.excludedTables.integration_connections).toBeTruthy();
 
-  // O tenant exportado contém o próprio usuário administrador e os 4 perfis da organização.
+  // O tenant exportado contém o próprio usuário administrador e os perfis de sistema da
+  // organização. São **5** desde a Fase 3 do doc 14: "Diretor Comercial" nasceu junto com a segunda
+  // alçada de aprovação, porque sem alguém que possua `approvals.decide.exception` a faixa de
+  // exceção seria inalcançável.
   expect(file.data.users?.length).toBeGreaterThanOrEqual(1);
-  expect(file.data.permission_profiles?.length).toBe(4);
+  expect(file.data.permission_profiles?.length).toBe(5);
+
+  /**
+   * Fase 3 do doc 14: a configuração por organização criada nesta fase **sai no export**. Sem isto,
+   * um tenant reimportado cai exatamente no estado que a fase corrigiu — sem `approval_tiers`, o
+   * teto de auto-aprovação é 0 e nenhuma alçada é decidível. Guardado também por
+   * `tenant-export-completeness.spec.ts`, que falha para qualquer tabela de tenant não classificada.
+   */
+  expect(file.data.approval_tiers?.length).toBe(3);
+  expect(file.data.taxonomy_terms?.length).toBeGreaterThan(0);
+
+  /**
+   * E as tabelas que carregam credencial cifrada **não** saem: o ciphertext é cifrado com a chave
+   * GLOBAL da instalação, então um arquivo de export fora do perímetro com aquela chave reutilizada
+   * por todos os tenants é o risco que motivou excluir as tabelas de integração na Fase 1.
+   */
+  expect(file.data.ai_credentials).toBeUndefined();
+  expect(file.data.integration_settings).toBeUndefined();
 });
 
 /**
