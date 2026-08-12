@@ -863,3 +863,196 @@ arquivos** de `apps/web`.
   `/workspace/data`, então dados gravados lá não sobrevivem a um restart do container —
   registrado aqui só para não se perder, responsabilidade de correção é de uma fase de
   infraestrutura/persistência, não desta fase de vulnerabilidades.
+
+### CMCRM-P6-001 — `pino-http`/`nestjs-pino`: `genReqId` sem efeito sob o adapter Fastify
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (não gera dado incorreto, só um `request_id` previsível/sequencial
+  em vez de UUID até o fix) · **Probabilidade:** Alta (todo boot sem o fix) · **Impacto:**
+  Médio (correlação de log/auditoria dependia de um id não previsível/único entre
+  reinícios)
+- **Componente:** `production/apps/api/src/observability/logger.module.ts`, `main.ts`
+- **Descrição:** Achado real rodando o servidor de verdade (não só `typecheck`): a opção
+  `genReqId` dentro de `pinoHttp` (padrão documentado do `nestjs-pino` para o adapter
+  Express) não tem efeito nenhum sob o adapter Fastify — quem gera `request.id` é a opção
+  `genReqId` do próprio `FastifyAdapter`. Log real mostrava `request_id: "req-1"`, `"req-
+  2"` (contador sequencial padrão do Fastify), nunca um UUID.
+- **Evidência:** `tail /tmp/cmcrm-api-dev.log` antes do fix mostrando `"request_id":"req-
+  1"`; depois do fix, UUID real (`bc10fb57-b576-4922-b84d-dfc150c0abd7`) e echo exato de
+  `x-request-id` customizado enviado via curl.
+- **Recomendação:** Aplicada — `genReqId` movido para a opção do `FastifyAdapter`
+  (`main.ts`), reaproveitando `x-request-id` do cliente quando presente; hook `onSend`
+  devolve o id ao chamador via header de resposta.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] feat(api): logs estruturados...` · **Teste de regressão:** curl real
+  pós-fix confirmado (UUID gerado sem header; echo exato com header customizado)
+
+### CMCRM-P6-002 — `autoLogging.ignore` do `pino-http` também sem efeito sob Fastify (não corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (ruído de log, sem risco de segurança/correção) · **Probabilidade:**
+  Alta · **Impacto:** Baixo (uma linha de log a mais por poll de health check)
+- **Componente:** `production/apps/api/src/observability/logger.module.ts`
+- **Descrição:** Mesma classe de limitação do `CMCRM-P6-001` — `autoLogging.ignore`
+  configurado para `/api/health` continuou gerando uma linha `request completed` por
+  chamada, confirmado rodando de verdade. Não corrigido nesta fase (baixo risco/baixo
+  valor face ao tempo restante da fase).
+- **Evidência:** `tail` do log real mostrando linha de `/api/health` mesmo com a opção
+  configurada.
+- **Recomendação:** Investigar o hook nativo do Fastify equivalente (mesmo padrão do fix de
+  `genReqId`) numa fase futura que toque observabilidade novamente.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (baixo risco, não bloqueia)
+
+### CMCRM-P6-003 — `Sentry.setupFastifyErrorHandler()` não captura exceções do pipeline do Nest
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (sem o fix, NENHUM erro 5xx real chegaria ao GlitchTip, apesar do
+  SDK estar "configurado") · **Probabilidade:** Alta (todo 5xx, sem exceção) · **Impacto:**
+  Alto se não corrigido (error tracking inteiro do backend seria decorativo)
+- **Componente:** `production/apps/api/src/common/filters/all-exceptions.filter.ts`,
+  `main.ts`
+- **Descrição:** O hook `onError` do Fastify registrado por
+  `Sentry.setupFastifyErrorHandler()` nunca roda para exceções lançadas dentro de um
+  handler do Nest — o `AllExceptionsFilter` (`@Catch()`) intercepta e já responde a
+  requisição (`response.send()`) antes de qualquer `onError` nativo do Fastify executar.
+- **Evidência:** revisão de código + teste real (script standalone com o DSN real do
+  projeto `cmcrm-api`, `Sentry.captureException()` + `Sentry.flush()`) confirmando que só a
+  chamada EXPLÍCITA em `AllExceptionsFilter` gera uma `Issue` real no GlitchTip
+  (`apps.issue_events.models.Issue`, id=1, título com marcador único
+  `FASE6_PROOF_<timestamp>`, `project=cmcrm-api`, `level=4`).
+- **Recomendação:** Aplicada — `Sentry.captureException()` explícito em
+  `AllExceptionsFilter.catch()` para todo 5xx (nunca 4xx, fluxo esperado de
+  validação/autorização).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] fix(api): AllExceptionsFilter chama Sentry.captureException()...`
+- **Teste de regressão:** issue real confirmada no Postgres do GlitchTip após o fix
+
+### CMCRM-P6-004 — Imagem oficial `glitchtip/glitchtip` escuta em `:8080`, não `:8000`
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/infraestrutura
+- **Severidade:** Baixa (erro de configuração, não de segurança) · **Probabilidade:** Alta
+  (qualquer subida seguindo a porta "documentada" nos exemplos comuns do GlitchTip) ·
+  **Impacto:** Médio (serviço "no ar" segundo `docker ps`, mas totalmente inacessível —
+  `connection refused`)
+- **Componente:** `production/infra/observability/docker-compose.yml`
+- **Descrição:** Achado real subindo o container de verdade — a imagem oficial só expõe
+  uWSGI puro em `:8080` internamente neste modo (sem nginx na frente). Mapear
+  `0.0.0.0:8000:8000` (padrão comum em exemplos/tutoriais) resultava em `curl` sem
+  resposta (`exit code 56`/timeout).
+- **Evidência:** `docker exec ... ss -tlnp`/`cat /proc/net/tcp` confirmando bind só em
+  `:1F90` (8080 decimal) dentro do container; `curl http_code=200` depois do fix
+  (`0.0.0.0:8000:8080`).
+- **Recomendação:** Aplicada — porta do container corrigida no compose.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] feat(infra): stack de observabilidade...`
+
+### CMCRM-P6-005 — OTel Collector: `service_name` incorreto (`unknown_service`) em parte dos logs do Loki (ABERTO, não corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (não afeta a integridade do dado — a linha de log chega completa e
+  correta no Loki, incluindo `attributes.service` correto dentro do corpo — só o LABEL de
+  indexação `service_name` fica errado para uma parte real das linhas) · **Probabilidade:**
+  Alta (maioria das linhas de `worker.log`, parte das de `api.log`) · **Impacto:** Médio
+  (filtro por label `{service_name="..."}` no Grafana não é confiável sozinho)
+- **Componente:** `production/infra/observability/otel-collector-config.yaml`
+- **Descrição:** O processor `resource` com `from_attribute` (config original) não promove
+  um log-record attribute para resource attribute nesta versão do Collector (0.116.1) —
+  confirmado consultando a API do Loki de verdade (`/loki/api/v1/label/service_name/
+  values` só retornava `cmcrm-api`/`unknown_service`, nunca `cmcrm-temporal-worker`).
+  Trocado pelo processor `transform` (OTTL, `set(resource.attributes[...], attributes[...])
+  where ...`), forma atualmente documentada como suportada — **mas o reteste após o fix
+  (nova requisição real, nova consulta à API do Loki) confirmou que o problema PERSISTE**:
+  entradas novas, geradas DEPOIS do redeploy do Collector com o `transform` processor,
+  continuam aparecendo como `service_name=unknown_service`. Causa raiz exata não
+  identificada dentro do tempo desta fase (hipótese não confirmada: ordem de processors
+  relativa ao `batch`, ou o exporter `loki` derivando o label de um resource attribute
+  diferente do que o `transform` está setando).
+- **Evidência:** timestamp da entrada mais recente em `{service_name="unknown_service"}`
+  batendo com o horário exato de uma requisição de teste disparada minutos após o
+  redeploy do fix.
+- **Mitigação aplicada (não é a correção raiz):** os 4 dashboards Grafana (item 6) usam
+  `| json | attributes_service="..."` (parse client-side da linha, não depende do label de
+  ingestão) em vez de `{service_name="..."}` — confirmado funcionando via
+  `/api/ds/query` do Grafana com dado real.
+- **Recomendação:** Investigar a fundo numa fase futura de observabilidade (comparar
+  versão do Collector, testar `transform` processor isolado com um payload mínimo,
+  considerar usar `resourceprocessor` com sintaxe `value` fixo por pipeline em vez de
+  `from_attribute` dinâmico caso o objetivo real seja só distinguir 2 serviços fixos).
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto
+
+### CMCRM-P6-006 — Painel "Indicadores de negócio" sem dado real (gap documentado, não fabricado)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (funcionalidade não crítica da fase, item 6 explicitamente permite
+  "reaproveite dado real do banco se fizer sentido" — decisão consciente de não forçar) ·
+  **Probabilidade:** N/A · **Impacto:** Baixo (dashboard incompleto, não incorreto)
+- **Componente:** `production/infra/observability/grafana/dashboards/04-seguranca-bugs-negocio.json`
+- **Descrição:** O banco de negócio do CMCRM (`cmcrm_prod`) usa RLS multi-tenant
+  obrigatório — toda leitura exige uma GUC de sessão (`app.current_org_id`) setada por
+  TRANSAÇÃO (`withTenant()`). O datasource Postgres do Grafana usa um pool de conexão
+  persistente compartilhado entre consultas — não há como setar essa GUC por query sem um
+  mecanismo adicional (view agregada `security_barrier` cross-tenant, ou role de leitura
+  dedicado com política própria). Nenhum dos dois foi construído nesta fase.
+- **Evidência:** painel de texto no próprio dashboard documentando o motivo, em vez de um
+  painel com dado mockado/fabricado.
+- **Recomendação:** Fase futura de dashboards de negócio deve avaliar uma view agregada
+  cross-tenant dedicada (pré-agregada, sem dado de linha individual, sem RLS) como caminho
+  seguro antes de conectar Grafana ao banco de negócio real.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (decisão consciente de não
+  fabricar dado)
+
+### CMCRM-P6-007 — `filelog` receiver sem storage extension: replay completo do arquivo de log a cada restart do Collector
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (duplicação de dado histórico no Loki, não perda/corrupção) ·
+  **Probabilidade:** Alta (todo restart/redeploy do `otel-collector`, inclusive os 2 desta
+  própria fase para aplicar os fixes acima) · **Impacto:** Baixo (retenção/custo de storage
+  do Loki cresce sem necessidade real; não afeta a corretude de uma consulta por
+  intervalo de tempo específico, já que os timestamps originais do pino são preservados)
+- **Componente:** `production/infra/observability/otel-collector-config.yaml`
+- **Descrição:** `start_at: beginning` sem uma `storage` extension configurada (`file_storage`)
+  significa que o offset de leitura de cada arquivo NÃO é persistido em disco — a cada
+  restart do container, o Collector volta a ler o arquivo inteiro desde o início.
+  Confirmado indiretamente: after o redeploy do fix do `CMCRM-P6-005`, o log do Collector
+  mostrou `"resource logs": 3, "log records": 264` — mesma contagem de linhas do primeiro
+  boot, incluindo linhas de bootstrap do Nest de minutos antes.
+- **Recomendação:** Adicionar a extension `file_storage` (`extensions: [file_storage]`,
+  volume dedicado) numa fase futura, referenciada pelo receiver `filelog` via
+  `storage: file_storage`. Não aplicada nesta fase (baixo risco, custo de storage
+  desprezível no volume de dados gerado por um host de dev único).
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto
+
+### CMCRM-P6-008 — Correlação `request_id`/`trace_id` através do worker Temporal: implementada só parcialmente (escopo reduzido conscientemente)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (gap real de escopo, não um bug) · **Probabilidade:** N/A ·
+  **Impacto:** Médio (rastreabilidade ponta a ponta de um workflow disparado por uma
+  requisição HTTP real — ex. processamento de documento — ainda não é 100% automática)
+- **Componente:** `production/apps/api/src/modules/*/​*-temporal-client.service.ts` (7
+  arquivos), `production/infra/temporal/src/workflows.ts`, `activities.ts`
+- **Descrição:** O plano original da fase pedia propagar `trace_id`/`request_id` como parte
+  do input de todo workflow disparado a partir da API, e (opcionalmente) usar
+  `@temporalio/interceptors-opentelemetry` ou `propagation.extract()`/`inject()` manual
+  para religar o span do worker como filho real do trace de origem. Dado o volume de
+  arquivos envolvidos (7 serviços de cliente Temporal duplicados por decisão de arquitetura
+  anterior — "infra-temporal não é consumido como dependência de workspace" — mais
+  `workflows.ts`/`activities.ts`) e o tempo restante da fase depois de entregar os itens
+  1/3/4(caminho direto)/5/6 com prova real, esta fase implementou e provou:
+  (a) correlação `request_id`/`trace_id` ponta a ponta no caminho DIRETO de `apps/api`
+  (requisição HTTP → `withTenant()` → `audit_log`, ver `CMCRM-P6` não aplicável, prova em
+  separado no relatório de fechamento) e (b) instrumentação OTel completa do worker
+  (traces de `pg`/HTTP de saída, log estruturado por activity). NÃO implementou: passagem
+  de `request_id`/`trace_id` como campo do input de workflow nos 7 client services, nem
+  `propagation.extract()` no lado do worker para religar spans como filhos reais através da
+  fronteira de processo Temporal.
+- **Evidência:** ausência de qualquer campo `requestId`/`traceId` nos `*Input` interfaces
+  dos 7 `*-temporal-client.service.ts` e em `workflows.ts` (confirmável por `grep`).
+- **Recomendação:** Próxima fase que tocar observabilidade deve: (1) adicionar
+  `requestId?`/`traceId?` opcionais aos `*Input` de cada workflow, populados nos 7 client
+  services a partir de `TenantContext.requestId`/`traceId` (já disponível desde a Fase 6,
+  ver `JwtAuthGuard`); (2) no worker, usar `@opentelemetry/api`
+  `propagation.extract()`/`context.with()` no início de cada activity para religar o span
+  como filho real (W3C `traceparent`, não só o valor do `trace_id` como string solta).
+- **Responsável:** — · **Prazo:** próxima fase de observabilidade · **Status:** Aberto
+  (escopo conscientemente reduzido, comunicado no relatório de fechamento, não uma omissão
+  silenciosa)
