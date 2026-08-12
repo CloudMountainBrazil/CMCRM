@@ -571,7 +571,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 
 | Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
 |---|---|---|---|---|---|---|---|
-| 1 | concluída | `eng/fase-01-conformidade-governanca` / PR #9 | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
+| 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | não iniciada | — | — | — | — | — | — |
 | 3 | não iniciada | — | — | — | — | — | — |
 | 4 | não iniciada | — | — | — | — | — | — |
