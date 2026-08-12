@@ -55,7 +55,7 @@ após as ressalvas serem corrigidas**: **APROVADO COM RESSALVAS**.
 | 10 | Bloqueio de release | ✅ Configurado E testado ao vivo (PR #5); ressalva registrada (`CMCRM-P5-008`, sem proteção de branch real) |
 | 11 | Decisão de dashboard | ✅ `D9` — Matriz + artifacts de CI (corrigida no mesmo dia: a versão original assumia GitHub Security tab, que não existe neste plano) |
 | 12 | Runbook operacional | ✅ `runbook-vulnerabilidades.md` |
-| 13 | Teste ponta a ponta | ✅ Detecção real confirmada no Actions (PR #5); correção confirmada localmente; reteste ao vivo bloqueado por stall de dispatch do GitHub Actions não diagnosticado (ver seção 6) |
+| 13 | Teste ponta a ponta | ✅ Detecção real confirmada no Actions (PR #5); correção confirmada localmente E reconfirmada ao vivo (PR #6, run `31549540220`: `sast`/`sca`/`secrets`/`iac-scan`/`lint`/`typecheck`/`test`/`build` — 8/8 verdes, `container-scan` skip esperado em PR) — ver seção 6 |
 | 14 | Revisão independente | ✅ 2 revisores (`infra-reviewer`, `security-reviewer`), achados reais corrigidos |
 | 15 | Relatório + handoff | ✅ Este documento |
 
@@ -79,12 +79,16 @@ após as ressalvas serem corrigidas**: **APROVADO COM RESSALVAS**.
   sem alterar a branch strategy do programa (D2). Mitigado pela evidência indireta de que o
   MESMO padrão Docker-direto já funciona ao vivo em 3 outros jobs desta fase.
 - **Reteste final "verde" do teste ponta a ponta em runner real** — confirmado localmente
-  (`pnpm audit` limpo após reverter o CVE), mas o GitHub Actions parou de disparar runs
-  para os pushes seguintes deste PR (~1h sem novo run, sem incidente no githubstatus.com,
-  sem run "queued"/"waiting" pendente, rate limit da API normal) — não diagnosticado até o
-  fechamento; hipótese mais provável é esgotamento de minutos incluídos do plano gratuito de
-  Actions da organização após a rajada de ~10 runs completos em menos de 1h nesta fase.
-  Ver seção 6.
+  (`pnpm audit` limpo após reverter o CVE) e, depois de um período em que o GitHub Actions
+  parou de disparar runs para os pushes do PR de teste (#5, ~1h sem novo run, sem incidente
+  no githubstatus.com, sem run "queued"/"waiting" pendente, rate limit da API normal — não
+  diagnosticado, hipótese mais provável é esgotamento de minutos incluídos do plano gratuito
+  de Actions da organização após a rajada de ~10 runs completos em menos de 1h), o dispatch
+  **voltou a funcionar sozinho** e o PR real desta fase (#6) recebeu uma run completa e
+  limpa (`31549540220`): `sast`/`sca`/`secrets`/`iac-scan`/`lint`/`typecheck`/`test`/`build`
+  — **8/8 verdes**, confirmando ao vivo que a regressão de storage (`CMCRM-P5-013`) e todas
+  as demais correções desta fase não quebraram nada. Ver seção 6 para o relato completo do
+  stall (não totalmente explicado, mas resolvido sozinho antes do fechamento).
 
 ## 4. Achados desta fase (Matriz completa: `CMCRM-P5-001` a `013`)
 
@@ -120,19 +124,22 @@ Esse padrão (revisor reproduz, não confia) já tinha sido a lição da Fase 3
 (`feedback_nestjs_di_guard_constructor_injection`) e se confirma de novo aqui — vale
 manter como prática obrigatória do programa, não só recomendação.
 
-## 6. Achado de infraestrutura externa (não resolvido, fora do controle do programa)
+## 6. Achado de infraestrutura externa (resolvido sozinho, causa raiz não confirmada)
 
 Após ~10 runs completos do CI desta fase em menos de 1h (múltiplos jobs, vários builds de
 imagem Docker), o GitHub Actions parou de disparar novos runs para pushes subsequentes no
-PR de teste (#5) — sem erro visível, sem run pendente, sem incidente de plataforma
-reportado. Investigado com as ferramentas disponíveis (rate limit de API normal, permissões
-de Actions habilitadas, workflow ativo) sem chegar à causa raiz — falta escopo `admin:org`
-no token disponível para checar uso/limite de minutos de Actions da organização, hipótese
-mais provável. **Recomendação para o usuário:** verificar em
-`https://github.com/organizations/ASFKM/settings/billing` se o plano gratuito de Actions
-atingiu o limite de minutos incluídos do ciclo atual — se sim, considerar upgrade (que
-também resolveria `CMCRM-P5-008`, proteção de branch) ou aguardar o próximo ciclo de
-faturamento antes de disparar CI pesado de novo.
+PR de teste (#5) por cerca de 1h — sem erro visível, sem run pendente, sem incidente de
+plataforma reportado. Investigado com as ferramentas disponíveis (rate limit de API normal,
+permissões de Actions habilitadas, workflow ativo) sem chegar à causa raiz — falta escopo
+`admin:org` no token disponível para checar uso/limite de minutos de Actions da
+organização, hipótese mais provável (não confirmada). **O dispatch voltou a funcionar
+sozinho** antes do fechamento desta fase: o PR real (#6, aberto após o #6 de teste ser
+fechado) recebeu uma run completa (`31549540220`) poucos minutos depois de aberto, sem
+nenhuma ação adicional além de aguardar. **Recomendação para o usuário, ainda válida como
+prevenção:** verificar em `https://github.com/organizations/ASFKM/settings/billing` se o
+plano gratuito de Actions está perto do limite de minutos incluídos do ciclo atual — se
+sim, considerar upgrade (que também resolveria `CMCRM-P5-008`, proteção de branch) antes de
+uma próxima fase que dispare CI pesado.
 
 ## 7. Ferramentas selecionadas (seção 15 do prompt — critérios)
 
@@ -223,7 +230,7 @@ regressão crítica de storage (`d5f7d16`).
 | Bloqueio de release funcionando | ✅ testado ao vivo — **com ressalva de plataforma** (`CMCRM-P5-008`) |
 | Dashboard disponível | ✅ — Matriz + artifacts (não Security tab, GHAS indisponível) |
 | Runbook criado | ✅ |
-| Teste de vulnerabilidade simulada demonstrado | ✅ detecção real; reteste final bloqueado por infra externa (seção 6) |
+| Teste de vulnerabilidade simulada demonstrado | ✅ detecção real (PR #5) + reteste final verde confirmado ao vivo (PR #6, 8/8 jobs) |
 | Revisão independente concluída | ✅ — 2 revisores, achados reais corrigidos |
 
 ## 15. Decisão do gate
@@ -263,7 +270,8 @@ migration de banco nesta fase).
   primeiro):** validar `container-scan`/`release.yml` em runner real do Actions assim que
   possível (`CMCRM-P5-011`) — checklist explícito antes da primeira tag `v*` de verdade.
 - **Pendência de decisão do usuário, não bloqueante:** `CMCRM-P5-008` (proteção de branch,
-  custo de plano pago) e o stall de Actions (seção 6, checar billing da organização).
+  custo de plano pago); stall de Actions da seção 6 se resolveu sozinho, mas recomendação
+  de checar billing da organização continua válida como prevenção.
 
 ## 18. Prompt atualizado da Fase 6
 
