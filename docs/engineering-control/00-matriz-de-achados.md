@@ -1215,3 +1215,40 @@ arquivos** de `apps/web`.
   observabilidade) — mantido como dívida técnica.
 - **Responsável:** — · **Prazo:** — · **Status:** Aberto (gap de processo, não de código;
   reconfirmação, não achado novo)
+
+
+### CMCRM-P6-015 — `audit_log.request_id` aceitava valor arbitrário do cliente sem validação (corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** segurança/observabilidade
+- **Severidade:** Média (não é vazamento de dado sensível, é integridade forense) ·
+  **Probabilidade:** Alta (qualquer requisição, inclusive não autenticada, ex. webhooks
+  públicos) · **Impacto:** Médio (enfraquece a garantia de correlação log↔auditoria que é
+  o próprio objetivo do item 4 desta fase, numa tabela tratada pelo programa como "ledger
+  imutável" desde a migration 0013)
+- **Componente:** `production/apps/api/src/main.ts` (`genReqId`), consumido por
+  `production/packages/db/src/tenant-context.ts` (GUC `app.current_request_id`) e gravado
+  em `audit_log.request_id` pela migration `0035_audit_log_correlation.ts`
+- **Descrição:** achado pelo revisor de segurança independente da Fase 6 (checagem
+  obrigatória de vazamento de dado sensível em log/trace, seção 10 do prompt): o header
+  `x-request-id` recebido do cliente era aceito sem NENHUMA validação de formato/tamanho e
+  virava diretamente o `request.id` do Fastify, que por sua vez alimenta
+  `audit_log.request_id` via `TenantContext`. Qualquer chamador (inclusive não autenticado)
+  podia gravar ali um valor arbitrário — string de tamanho livre, ou até um valor idêntico
+  ao `request_id` de outra requisição real — poluindo a capacidade de correlação forense
+  entre log e auditoria. Não é leitura cross-tenant (RLS de `SELECT` continuava intacto) e
+  não expõe dado sensível, mas reduz a confiabilidade do dado de correlação numa tabela que
+  o programa trata como prova.
+- **Correção:** `genReqId` agora valida o header recebido contra um padrão de UUID v4
+  (`UUID_V4_PATTERN`) antes de confiar nele; se não bater, gera um `randomUUID()` no
+  servidor. `apps/web` já gera `crypto.randomUUID()` para esse header
+  (`observability/trace-propagation.ts`, item 2 desta fase), então a correlação ponta a
+  ponta legítima não foi afetada — só entrada não confiável passou a ser rejeitada.
+- **Evidência:** `pnpm exec tsc --noEmit` limpo após o fix; prova real via `curl` contra o
+  servidor de dev rodando (`https://localhost:3000/api/health`): header
+  `x-request-id: nao-e-um-uuid-valido-string-arbitraria-de-teste` → resposta usa um UUID
+  gerado pelo servidor (`9a09a021-b327-45df-9777-a1086b9179e8`), diferente do valor
+  enviado; header `x-request-id: daa8efee-0403-4750-b069-9f9e6a6c3170` (UUID v4 real) →
+  ecoado de volta sem alteração — confirma que só entrada mal formada é substituída.
+- **Recomendação:** nenhuma pendente — corrigido e validado nesta mesma sessão.
+- **Responsável:** Implementador (correção aplicada após revisão independente) · **Prazo:**
+  — · **Status:** Corrigido

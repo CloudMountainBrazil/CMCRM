@@ -25,6 +25,11 @@ import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 // interception), mas cedo o bastante para cobrir qualquer exceção de bootstrap.
 initSentry();
 
+// CMCRM-P6-015: valida formato UUID v4 (o mesmo gerado por crypto.randomUUID(),
+// usado tanto pelo servidor quanto por apps/web) antes de confiar num x-request-id
+// vindo do cliente para a correlacao forense com audit_log.
+const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 // HTTPS local opcional (API_DEV_HTTPS=true), NUNCA o padrão — mesmo padrão/motivo de
 // `apps/web/vite.config.ts`: testar via IP da rede local em vez de localhost exige que
 // TODO endpoint chamado pela página seja HTTPS (a própria página já precisa ser HTTPS por
@@ -64,7 +69,15 @@ async function bootstrap() {
       genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => {
         const header = req.headers["x-request-id"];
         const incoming = Array.isArray(header) ? header[0] : header;
-        return incoming && incoming.length > 0 ? incoming : randomUUID();
+        // CMCRM-P6-015 (achado do revisor independente de seguranca da Fase 6): o valor
+        // anterior era aceito sem validacao e alimentava audit_log.request_id (ledger
+        // imutavel) via TenantContext -- qualquer chamador podia gravar ali um valor
+        // arbitrario (tamanho/formato livre, inclusive repetindo o de outra requisicao
+        // real), enfraquecendo a garantia forense de correlacao. apps/web ja gera
+        // crypto.randomUUID() (observability/trace-propagation.ts), entao validar
+        // formato UUID nao quebra a correlacao legitima -- so rejeita entrada nao
+        // confiavel, caindo para um UUID gerado no servidor.
+        return incoming && UUID_V4_PATTERN.test(incoming) ? incoming : randomUUID();
       },
     }),
     {
