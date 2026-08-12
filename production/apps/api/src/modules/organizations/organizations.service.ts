@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -7,9 +7,11 @@ import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.servic
 import { sanitizeOutboundEmailHtml } from "../communications/outbound-email-sanitize.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
+import { insertApprovalTierSeeds } from "../permissions/approval-tiers.seed.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
+import { insertTaxonomySeeds } from "./taxonomy.seed.js";
 
 // U+0300-U+036F = marcas diacríticas combinantes (resultado de normalize("NFD") separar
 // acento de letra base) — escape unicode explícito, não o caractere literal, por
@@ -68,7 +70,14 @@ export class OrganizationsService {
           "currency",
           "whatsapp_phone_number_id as whatsappPhoneNumberId",
           "whatsapp_business_account_id as whatsappBusinessAccountId",
-          "discount_approval_threshold_percent as discountApprovalThresholdPercent",
+          // Fase 3 (doc 14 §2, escopo 5) — configurações que só existiam no código/env var.
+          // `timezone`/`currency` já existiam desde a migration 0003 e nunca tiveram tela.
+          "locale",
+          "sla_reassign_threshold_days as slaReassignThresholdDays",
+          "sla_alert_threshold_days as slaAlertThresholdDays",
+          "business_hours as businessHours",
+          "business_days_only as businessDaysOnly",
+          "upload_max_bytes as uploadMaxBytes",
           "cnae_code as cnaeCode",
           "cnae_description as cnaeDescription",
           "cnae_secondary as cnaeSecondary",
@@ -123,27 +132,67 @@ export class OrganizationsService {
   }
 
   /**
-   * Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento (acima disto,
-   * `ProposalsService.submitForSending` exige aprovação real do módulo `approvals`) — sem
-   * regra pronta no Spike 5 nem número específico no doc 07 §2.19, decisão desta fase:
-   * configurável por organização (não um valor fixo sem lastro no código), só editável pelo
-   * Administrador da Organização (`OrgAdminGuard`, mesmo padrão de `updateWhatsappConfig`).
+   * Fase 9 (doc 10 §3/§6) → **reescrito na Fase 3 do doc 14** (escopo 5).
+   *
+   * O "limite real de desconto sem escalonamento" deixou de ser
+   * `organizations.discount_approval_threshold_percent` (uma coluna, um número global) e passou a
+   * ser o `max_percent` da **faixa automática** de `approval_tiers` (migration 0042) — porque um
+   * único percentual não conseguia representar "quem aprova acima do teto e até quanto", que é a
+   * pendência §4.3 item 5.
+   *
+   * Este endpoint continua existindo e continua fazendo a coisa mais próxima do que fazia: move
+   * o teto de auto-aprovação. É o atalho de um campo para o caso comum; a edição completa das
+   * faixas (aprovador, prazo, escalonamento) é `PUT /approval-tiers`.
+   *
+   * A faixa seguinte é **empurrada junto** (`min_percent` = novo teto) para as faixas nunca
+   * ficarem com um vão entre elas: com 0-10 / 10-30, subir o teto para 15 sem ajustar a segunda
+   * deixaria descontos entre 10% e 15% cobertos por duas faixas ao mesmo tempo.
    */
   async updateApprovalSettings(
     tenantContext: TenantContext,
     dto: { discountApprovalThresholdPercent: number },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const auto = await trx
+        .selectFrom("approval_tiers")
+        .select(["id", "level"])
+        .where("auto_approve", "=", true)
+        .executeTakeFirst();
+      if (!auto) {
+        throw new BadRequestException(
+          "esta organização não tem faixa de aprovação automática — edite as faixas em PUT /approval-tiers",
+        );
+      }
+
+      const next = await trx
+        .selectFrom("approval_tiers")
+        .select(["id", "max_percent as maxPercent"])
+        .where("level", "=", auto.level + 1)
+        .executeTakeFirst();
+      if (next && dto.discountApprovalThresholdPercent >= Number(next.maxPercent)) {
+        throw new BadRequestException(
+          `o teto de auto-aprovação (${dto.discountApprovalThresholdPercent}%) tem de ser menor ` +
+            `que o teto da faixa seguinte (${Number(next.maxPercent)}%)`,
+        );
+      }
+
       await trx
-        .updateTable("organizations")
-        .set({ discount_approval_threshold_percent: dto.discountApprovalThresholdPercent })
-        .where("id", "=", tenantContext.organizationId)
+        .updateTable("approval_tiers")
+        .set({ max_percent: dto.discountApprovalThresholdPercent })
+        .where("id", "=", auto.id)
         .execute();
-      return trx
-        .selectFrom("organizations")
-        .select(["id", "discount_approval_threshold_percent as discountApprovalThresholdPercent"])
-        .where("id", "=", tenantContext.organizationId)
-        .executeTakeFirstOrThrow();
+      if (next) {
+        await trx
+          .updateTable("approval_tiers")
+          .set({ min_percent: dto.discountApprovalThresholdPercent })
+          .where("id", "=", next.id)
+          .execute();
+      }
+
+      return {
+        id: tenantContext.organizationId,
+        discountApprovalThresholdPercent: String(dto.discountApprovalThresholdPercent),
+      };
     });
   }
 
@@ -321,6 +370,14 @@ export class OrganizationsService {
       // isso, Oportunidades ficaria vazia até um passo manual de setup que não existe em
       // nenhum wireframe (doc 04/05 nunca desenharam "criar pipeline" como etapa do wizard).
       await this.pipelines.seedDefaultPipeline(trx, organizationId);
+      /**
+       * Fase 3 (doc 14 §2, escopo 5): as migrations 0042/0043 semearam alçadas e taxonomias das
+       * organizações que já existiam. Sem estas duas linhas, toda organização criada depois
+       * nasceria sem faixa de aprovação (teto de auto-aprovação 0, nenhuma alçada decidível — o
+       * §4.3 item 5 de volta, só para tenants novos) e com as listas de escolha vazias.
+       */
+      await insertApprovalTierSeeds(trx, organizationId);
+      await insertTaxonomySeeds(trx, organizationId);
 
       return { organizationId, slug };
     });

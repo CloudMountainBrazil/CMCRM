@@ -116,7 +116,10 @@ describe("migration 0036: perfis de permissão por organização", () => {
         );
         expect(porOrg.rows).toHaveLength(2);
         for (const row of porOrg.rows) {
-          expect(row.total).toBe(4);
+          // Fase 3 (doc 14 §2, escopo 5): 5 perfis de sistema, não 4 — "Diretor Comercial" nasceu
+          // junto com a segunda alçada de aprovação (migration 0045), porque sem alguém que
+          // possua `approvals.decide.exception` a faixa de exceção seria inalcançável.
+          expect(row.total).toBe(5);
           expect(row.todos_sistema).toBe(true);
         }
 

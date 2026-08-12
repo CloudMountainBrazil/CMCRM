@@ -1405,8 +1405,6 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
         "ai_monthly_budget_usd as monthlyBudgetUsd",
         "ai_current_month_usage_usd as currentMonthUsageUsd",
         "ai_current_month_key as currentMonthKey",
-        "ai_byo_provider as byoProvider",
-        "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
         "ai_model_overrides as modelOverrides",
       ])
       .where("id", "=", organizationId)
@@ -1467,20 +1465,44 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   }
 
   // Fase 2 (doc 14 §2, "modelo por tarefa ... com fallback entre provedores") — credenciais
-  // REAIS disponíveis, na ordem de preferência. A BYO da organização vem primeiro; a chave de
-  // plataforma (`OPENAI_API_KEY`) entra como último recurso, e só para OpenAI, porque é a
-  // única chave compartilhada que existe. Quando a Fase 3 entregar uma credencial por provedor
-  // (D01), basta esta lista passar a ter até três entradas — o resto do fallback já funciona.
+  // REAIS disponíveis, na ordem de preferência.
+  //
+  // **Fase 3 (doc 14 §2, decisão D01) — a lista finalmente pode ter três entradas.** Até aqui a
+  // única credencial própria vivia em `organizations.ai_byo_*` (uma por organização: cadastrar a
+  // chave da Anthropic apagava a da OpenAI), então este fallback nunca tinha mais de duas
+  // opções — a BYO única e a chave de plataforma. Agora as credenciais são uma linha por
+  // provedor em `ai_credentials` (migration 0040) e o mecanismo passa a ter matéria-prima de
+  // verdade: se a OpenAI recusar de forma definitiva (401/403/404), cai para Anthropic, e depois
+  // para Gemini.
+  //
+  // Ordem: a preferência do modelo resolvido para a tarefa primeiro (quem o override apontar),
+  // depois as demais credenciais próprias na ordem canônica, e a chave de plataforma por último
+  // — ela é compartilhada, então usar a do cliente antes é o comportamento correto.
   const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
   const credentials: Array<{ provider: AiProvider; apiKey: string; origin: "byo" | "plataforma" }> = [];
-  if (org.byoApiKeyCiphertext && org.byoProvider && (AI_PROVIDERS as string[]).includes(org.byoProvider)) {
-    credentials.push({ provider: org.byoProvider as AiProvider, apiKey: decryptSecret(org.byoApiKeyCiphertext), origin: "byo" });
+
+  const ownCredentialRows = await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .selectFrom("ai_credentials")
+      .select(["provider", "api_key_ciphertext as apiKeyCiphertext"])
+      .execute(),
+  );
+  for (const provider of AI_PROVIDERS) {
+    const row = ownCredentialRows.find((candidate) => candidate.provider === provider);
+    if (!row) continue;
+    try {
+      credentials.push({ provider, apiKey: decryptSecret(row.apiKeyCiphertext), origin: "byo" });
+    } catch {
+      // Credencial cifrada com outra `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` (rotação de segredo sem
+      // recadastro). Pular é melhor que abortar a execução inteira: o fallback ainda pode
+      // atender por outro provedor, e o administrador vê o problema no "Testar conexão".
+    }
   }
   if (process.env.OPENAI_API_KEY && !credentials.some((c) => c.provider === "openai")) {
     credentials.push({ provider: "openai", apiKey: process.env.OPENAI_API_KEY, origin: "plataforma" });
   }
   if (credentials.length === 0) {
-    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem BYO nem OPENAI_API_KEY de plataforma)" } });
+    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem credencial própria por provedor nem OPENAI_API_KEY de plataforma)" } });
     return { status: "sem_provedor" };
   }
   const provider = credentials[0]!.provider;

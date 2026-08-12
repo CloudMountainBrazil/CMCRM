@@ -43,7 +43,21 @@ export const CAPABILITY_CATALOG = [
     label: "Decidir aprovações",
     category: "Aprovações",
     description:
-      "Aprovar ou recusar itens em fila de aprovação (incluindo desconto acima da alçada).",
+      "Aprovar ou recusar itens em fila de aprovação, dentro da faixa de alçada que exige esta capacidade.",
+  },
+  {
+    /**
+     * Fase 3 (doc 14 §2, escopo 5) — **segunda alçada**, a que faltava para o §4.3 item 5 deixar
+     * de ser um beco sem saída. Entra no catálogo porque existe enforcement real:
+     * `ApprovalTiersService.assertCanDecideDiscount()` a exige na faixa que a declara
+     * (`approval_tiers.required_capability`), e `ProposalsService.markItemDiscountApproved`
+     * passou a chamar essa verificação em vez de bloquear tudo acima do teto.
+     */
+    key: "approvals.decide.exception",
+    label: "Decidir aprovações de exceção",
+    category: "Aprovações",
+    description:
+      "Aprovar desconto nas faixas de alçada mais altas — acima do que a decisão de aprovação comum cobre. Sem esta capacidade, um desconto na faixa de exceção não pode ser aprovado por ninguém além do Administrador da Organização.",
   },
   {
     key: "ai.governance",

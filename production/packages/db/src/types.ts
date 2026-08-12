@@ -9,6 +9,17 @@ export interface CnaeSecondaryEntry {
   description: string;
 }
 
+/**
+ * Fase 3 (doc 14 §2, migration 0041) — horário comercial de `organizations.business_hours`.
+ * Chave = dia da semana ISO em string ("1" = segunda … "7" = domingo); **dia ausente = não é
+ * dia útil**. Horas em `HH:MM` no fuso da própria organização (`organizations.timezone`).
+ */
+export interface BusinessHoursDay {
+  start: string;
+  end: string;
+}
+export type BusinessHours = Record<string, BusinessHoursDay>;
+
 /** Endereço real devolvido pela fonte de enriquecimento (BrasilAPI) — mesmo shape em `organizations.address`/`companies.address` (migration 0022, doc 12 Fase 15). */
 export interface EnrichedAddress {
   street: string | null;
@@ -32,19 +43,42 @@ export interface OrganizationsTable {
   /** Fase 5 (doc 10 §3): wiring técnico BYO do WhatsApp Cloud API (ADR 0007 §10.3, Opção A) — único mecanismo real de resolução de tenant a partir do payload do webhook. */
   whatsapp_phone_number_id: string | null;
   whatsapp_business_account_id: string | null;
-  /** Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento — acima disto, `ProposalsService.submitForSending` bloqueia o envio direto e exige aprovação real (módulo `approvals`). Editável só por `OrgAdminGuard` (`PATCH /organizations/me/approval-settings`). */
-  discount_approval_threshold_percent: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  /**
+   * Fase 3 (doc 14 §2, migration 0041) — idioma da organização. `timezone`/`currency` já
+   * existiam desde a migration 0003 e nunca tiveram tela nem endpoint; os três passam a ser
+   * editáveis em Administração > Organização.
+   */
+  locale: ColumnType<string, string | undefined, string>;
+  /**
+   * Fase 3 (doc 14 §2, migration 0041) — SLA POR ORGANIZAÇÃO. Antes disto,
+   * `infra/temporal/src/activities.ts:44-45` lia `SLA_REASSIGN_THRESHOLD_DAYS`/
+   * `SLA_ALERT_THRESHOLD_DAYS` do processo e aplicava o mesmo número a todas as organizações
+   * do laço de varredura — um único SLA para a instalação inteira.
+   */
+  sla_reassign_threshold_days: ColumnType<number, number | undefined, number>;
+  sla_alert_threshold_days: ColumnType<number, number | undefined, number>;
+  /**
+   * Fase 3 (migration 0041) — horário comercial por dia da semana ISO (1=segunda … 7=domingo);
+   * dia ausente = não é dia útil. Só tem efeito no SLA quando `business_days_only` é true
+   * (nasce false para não alterar em silêncio o vencimento de SLA já em curso).
+   */
+  business_hours: ColumnType<BusinessHours, string | undefined, string>;
+  business_days_only: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * Fase 3 (migration 0041) — limite de upload de NEGÓCIO, em bytes (default 25MB, decisão do
+   * dono do produto em 12/08/2026). O limite de borda continua no registro do
+   * `@fastify/multipart` (um valor por processo, aplicado antes de o tenant ser conhecido);
+   * este é verificado depois de resolver a organização e nunca pode passar de
+   * `platform_settings.upload_max_bytes_ceiling`.
+   */
+  upload_max_bytes: ColumnType<number, number | undefined, number>;
   /** Fase 10 (doc 10 §3/§6): configuração real de IA por organização (doc 01 §5.3/§11.3) — produto funciona com `ai_enabled=false` (doc 00 §5 regra 9). Budget default US$ 20,00/mês, decisão sem número pronto em doc/ADR (ver migration 0012). */
   ai_enabled: ColumnType<boolean, boolean | undefined, boolean>;
   ai_monthly_budget_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   ai_current_month_usage_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   ai_current_month_key: ColumnType<string, string | undefined, string>;
-  /** BYO (doc 01 §5.3, ADR 0005 §4 item 7) — cifrado com a mesma chave AES-256-GCM de `integrations` (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). */
-  ai_byo_provider: string | null;
-  ai_byo_api_key_ciphertext: string | null;
   /** Fase 2 (doc 14 §2, migration 0039) — seleção de modelo por tipo de tarefa: `{"raciocinio": {"provider": "anthropic", "model": "claude-opus-5"}}`. `null` = catálogo padrão (`model-catalog.ts`). */
   ai_model_overrides: ColumnType<unknown, string | undefined | null, string | null>;
-  ai_byo_configured_at: ColumnType<Date, string | undefined | null, string | null>;
   /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado no bootstrap. Null até uma chamada real bem-sucedida (nunca dado inventado). */
   cnae_code: string | null;
   cnae_description: string | null;
@@ -402,6 +436,175 @@ export interface NotificationsTable {
   source_id: string | null;
   read_at: ColumnType<Date, string | undefined | null, string | null> | null;
   created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0040, decisão D01) — **uma credencial de IA por provedor**.
+ * Substitui `organizations.ai_byo_*`, que só sabia guardar UMA chave por organização (cadastrar
+ * a da Anthropic apagava a da OpenAI) e por isso deixava o fallback entre provedores da Fase 2
+ * sem matéria-prima.
+ *
+ * Write-only (D03): `api_key_ciphertext` **nunca** volta ao front. A API devolve
+ * `configured`/`maskedHint`/estado do teste. Decifrar só acontece no worker (chamada real) e no
+ * "testar conexão".
+ */
+export interface AiCredentialsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'openai' | 'anthropic' | 'gemini'. */
+  provider: string;
+  /** AES-256-GCM com `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, a mesma chave de `integrations`. */
+  api_key_ciphertext: string;
+  /** Últimos 4 caracteres, gravados no cadastro — o único resquício que pode voltar ao front. */
+  masked_hint: string | null;
+  configured_at: ColumnType<Date, string | undefined, string>;
+  configured_by_user_id: string | null;
+  /**
+   * Estado do último "testar conexão" REAL. Complementa (não substitui) `PROVIDER_VERIFICATION`:
+   * aquele é a verdade sobre o ADAPTADOR (igual em toda instalação), estes são a verdade sobre
+   * ESTA credencial nesta organização. Nulo = nunca testada.
+   */
+  last_test_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  last_test_ok: boolean | null;
+  last_test_model: string | null;
+  /** Mensagem já sanitizada — nunca o corpo cru do provedor (Médio corrigido na Fase 2). */
+  last_test_error: string | null;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Fase 3 (doc 14 §2, migration 0041) — feriados por organização, usados pelo SLA em dias úteis. */
+export interface OrganizationHolidaysTable {
+  id: Generated<string>;
+  organization_id: string;
+  holiday_date: ColumnType<Date, string, string>;
+  name: string;
+  /** Feriado fixo (mesmo dia/mês todo ano): o ano de `holiday_date` é ignorado na comparação. */
+  recurring_yearly: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0041) — configuração da INSTALAÇÃO, linha única (`id = true`),
+ * sem `organization_id` e sem RLS (mesma classe de `job_runs`, migration 0032). O rate limit
+ * global vive aqui de propósito: um tenant não deve poder afrouxar a própria cota.
+ */
+export interface PlatformSettingsTable {
+  id: ColumnType<boolean, boolean | undefined, never>;
+  rate_limit_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  rate_limit_window_seconds: ColumnType<number, number | undefined, number>;
+  rate_limit_max_requests: ColumnType<number, number | undefined, number>;
+  /** Teto separado e apertado para rotas caras (ex. a exportação síncrona do §4.3 item 7). */
+  rate_limit_heavy_max_requests: ColumnType<number, number | undefined, number>;
+  rate_limit_heavy_window_seconds: ColumnType<number, number | undefined, number>;
+  /** Teto de instalação para `organizations.upload_max_bytes`. */
+  upload_max_bytes_ceiling: ColumnType<number, number | undefined, number>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0042) — **alçadas de aprovação em faixas**. Substitui
+ * `organizations.discount_approval_threshold_percent` (um único percentual global) e corrige a
+ * pendência §4.3 item 5: antes disto, a fila de desconto **não tinha aprovação possível**,
+ * porque o único teto existente era simultaneamente o que colocava o item na fila e o que
+ * impedia aprová-lo.
+ *
+ * A faixa automática (`auto_approve`) é o teto de auto-aprovação — o que a coluna antiga era.
+ * As faixas manuais dizem QUEM decide (`required_capability`, aplicada por guard real) e em
+ * quanto tempo (`deadline_hours`), com escalonamento para a faixa seguinte quando o prazo
+ * estoura. Desconto acima da última faixa é bloqueado: nenhuma alçada o cobre.
+ */
+export interface ApprovalTiersTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 1-based e contíguo — a ordem das faixas É o nível de alçada. */
+  level: number;
+  min_percent: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  max_percent: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  auto_approve: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Chave do `CAPABILITY_CATALOG`. Null só com `auto_approve = true` (garantido por check). */
+  required_capability: string | null;
+  deadline_hours: number | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0043) — taxonomias com CRUD. Substitui cinco listas que só
+ * existiam como `as const` em DTOs (`LEAD_ORIGINS`, `COMPANY_TYPES`, `TASK_PRIORITIES`,
+ * `PROPOSAL_STATUSES`) e, no pior caso, **motivos de perda**, que não eram lista nenhuma:
+ * `opportunities.outcome_reason` é texto livre e `analytics.service.ts` agregava por string
+ * crua, então "preço" e "Preço alto" viravam duas linhas no relatório de perda.
+ */
+export interface TaxonomyTermsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'lead_origin' | 'company_type' | 'task_priority' | 'proposal_status' | 'loss_reason'. */
+  kind: string;
+  /** Valor persistido nas colunas de negócio — imutável quando `is_system`. */
+  slug: string;
+  label: string;
+  sort_order: ColumnType<number, number | undefined, number>;
+  /** Desativar preserva o histórico e tira o termo das listas de escolha. */
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Semeado a partir do enum antigo: slug imutável, não excluível. */
+  is_system: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0043) — templates de notificação. Os títulos/corpos eram strings
+ * em português cravadas no worker (`activities.ts:315`, `324`, `378`, `393`, `402`, `1697`).
+ * **Ausência de linha = texto padrão do código** (fallback deliberado: instalação nova funciona
+ * sem INSERT nenhum, e template novo do worker não fica sem texto em organização existente).
+ * Placeholders `{{...}}`, a mesma convenção de `organizations.email_signature_template`.
+ */
+export interface NotificationTemplatesTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'sla_alerta' | 'sla_reatribuicao' | 'fechamento_atrasado' | 'aprovacao_pendente' | … */
+  template_key: string;
+  /** 'in_app' hoje; 'email' pronto para quando o disparo por e-mail existir. */
+  channel: ColumnType<string, string | undefined, string>;
+  subject: string;
+  body: string | null;
+  /** Desligar volta ao texto padrão do código sem apagar o texto customizado. */
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, migration 0044, decisão D04) — armazenamento genérico do catálogo
+ * extensível de integrações. O **registry é código** (`integrations/integration-catalog.ts`);
+ * esta tabela é a opção de armazenamento para integrações de configuração simples sem tabela
+ * dedicada (hoje o gate do Pre-Sales; amanhã Read.ai, credencial Econodata por organização).
+ *
+ * Não absorve `integration_connections`/`integration_custom_email_connections`/
+ * `integration_calendar_connections` — dados de fato incompatíveis, já com tipagem e índice.
+ * E o WhatsApp continua em `organizations.whatsapp_phone_number_id` por motivo técnico duro: o
+ * webhook resolve o tenant a partir do payload ANTES de haver contexto de organização, e toda
+ * tabela desta fase tem RLS `force` filtrando por `current_org_id()`.
+ */
+export interface IntegrationSettingsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** Chave do catálogo em código (ex. 'presales'). */
+  integration_key: string;
+  /** Ligada/desligada — separado de "configurada". */
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Campos NÃO sensíveis declarados pelo catálogo. */
+  config: ColumnType<Record<string, unknown>, string | undefined, string>;
+  /** Campos sensíveis, cifrados juntos num único blob JSON. Write-only, igual ao D03. */
+  secret_ciphertext: string | null;
+  configured_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  configured_by_user_id: string | null;
+  last_test_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  last_test_ok: boolean | null;
+  /** Já sanitizada — nunca o corpo cru do fornecedor. */
+  last_test_error: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
 }
 
 /** Fase 21 (doc 12 §3, Tema 8, Parte C) — dado da instalação, sem `organization_id` (migration 0032). */
@@ -821,6 +1024,17 @@ export interface ApprovalsTable {
   evidence: string | null;
   /** 'pendente' | 'aprovada' | 'rejeitada' | 'parcial'. */
   status: ColumnType<string, string | undefined, string>;
+  /**
+   * Fase 3 (doc 14 §2, migration 0042) — alçada em que a aprovação NASCEU, pelo percentual do
+   * desconto. Não muda. Null nas aprovações criadas antes desta fase: elas nasceram sob o
+   * regime de um único teto e não há como saber a faixa sem inventar dado (§1.2 princípio 5).
+   */
+  required_tier_level: number | null;
+  /** Alçada que responde AGORA — sobe quando o prazo estoura. Ver `escalated_at`. */
+  current_tier_level: number | null;
+  /** Prazo para decidir, calculado na criação a partir do `deadline_hours` da faixa. */
+  deadline_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  escalated_at: ColumnType<Date, string | undefined | null, string | null> | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -1073,4 +1287,11 @@ export interface Database {
   job_runs: JobRunsTable;
   data_retention_policies: DataRetentionPoliciesTable;
   data_subject_requests: DataSubjectRequestsTable;
+  ai_credentials: AiCredentialsTable;
+  organization_holidays: OrganizationHolidaysTable;
+  platform_settings: PlatformSettingsTable;
+  approval_tiers: ApprovalTiersTable;
+  taxonomy_terms: TaxonomyTermsTable;
+  notification_templates: NotificationTemplatesTable;
+  integration_settings: IntegrationSettingsTable;
 }

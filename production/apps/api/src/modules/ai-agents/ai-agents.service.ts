@@ -10,7 +10,6 @@ import {
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { decryptSecret, encryptSecret } from "../integrations/shared/token-crypto.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
@@ -20,16 +19,16 @@ import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
 import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 
-function maskKey(plaintext: string): string {
-  if (plaintext.length <= 8) return "••••";
-  return `${plaintext.slice(0, 4)}…${plaintext.slice(-4)}`;
-}
-
+/**
+ * Fase 3: passou a receber "existe alguma credencial própria?" em vez do ciphertext da chave
+ * única — as credenciais viraram uma linha por provedor em `ai_credentials` (D01, migration
+ * 0040), e a chave em si nunca precisa chegar até aqui para responder qual fonte está ativa.
+ */
 function aiActiveKeySource(
-  byoApiKeyCiphertext: string | null,
+  hasOwnCredential: boolean,
   platformKeyConfigured: boolean,
 ): "byo" | "plataforma" | "nenhuma" {
-  if (byoApiKeyCiphertext) return "byo";
+  if (hasOwnCredential) return "byo";
   if (platformKeyConfigured) return "plataforma";
   return "nenhuma";
 }
@@ -87,6 +86,16 @@ export class AiAgentsService {
     });
   }
 
+  /**
+   * Fase 3 (doc 14 §2, decisão D01) — as credenciais saíram de `organizations.ai_byo_*` para a
+   * tabela `ai_credentials` (uma por provedor, migration 0040) e são servidas por
+   * `AiCredentialsService`. O que fica aqui é a configuração de IA da organização que **não** é
+   * credencial: liga/desliga, orçamento, acumulado e seleção de modelo por tarefa.
+   *
+   * `activeSource` continua existindo, mas agora deriva de "existe QUALQUER credencial própria
+   * cadastrada?" em vez de uma coluna única — é o que o fallback entre provedores da Fase 2
+   * realmente considera ao montar a lista ordenada de credenciais.
+   */
   async getOrgSettings(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const org = await trx
@@ -96,35 +105,27 @@ export class AiAgentsService {
           "ai_monthly_budget_usd as monthlyBudgetUsd",
           "ai_current_month_usage_usd as currentMonthUsageUsd",
           "ai_current_month_key as currentMonthKey",
-          "ai_byo_provider as byoProvider",
-          "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
-          "ai_byo_configured_at as byoConfiguredAt",
+          "ai_model_overrides as modelOverrides",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
 
-      let byoKeyMasked: string | null = null;
-      if (org.byoApiKeyCiphertext) {
-        try {
-          byoKeyMasked = maskKey(decryptSecret(org.byoApiKeyCiphertext));
-        } catch {
-          byoKeyMasked = "••••(erro ao decifrar)";
-        }
-      }
+      const ownCredentials = await trx.selectFrom("ai_credentials").select(["provider"]).execute();
 
       const platformKeyConfigured = Boolean(process.env.OPENAI_API_KEY);
 
       return {
         aiEnabled: org.aiEnabled,
         monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
+        // 6 casas desde a Fase 2 (migration 0039) — arredondar só na exibição.
         currentMonthUsageUsd: Number(org.currentMonthUsageUsd),
         currentMonthKey: org.currentMonthKey,
-        byoProvider: org.byoProvider,
-        byoConfigured: Boolean(org.byoApiKeyCiphertext),
-        byoKeyMasked,
-        byoConfiguredAt: org.byoConfiguredAt,
+        /** Fase 3: seleção de modelo por tipo de tarefa — coluna existia sem tela (§4.3 item 18). */
+        modelOverrides: (org.modelOverrides ?? null) as Record<string, unknown> | null,
+        /** Provedores com credencial própria cadastrada — matéria-prima do fallback da Fase 2. */
+        configuredProviders: ownCredentials.map((row) => row.provider),
         platformKeyConfigured,
-        activeSource: aiActiveKeySource(org.byoApiKeyCiphertext, platformKeyConfigured),
+        activeSource: aiActiveKeySource(ownCredentials.length > 0, platformKeyConfigured),
         // Fase 2 (doc 14 §2, "adapters não provados") — a tela precisa dizer quais provedores
         // foram REALMENTE executados contra uma credencial verdadeira e quais só existem como
         // implementação do contrato documentado.
@@ -139,14 +140,14 @@ export class AiAgentsService {
       const patch: Record<string, unknown> = {};
       if (dto.aiEnabled !== undefined) patch.ai_enabled = dto.aiEnabled;
       if (dto.monthlyBudgetUsd !== undefined) patch.ai_monthly_budget_usd = dto.monthlyBudgetUsd;
-      if (dto.clearByoKey) {
-        patch.ai_byo_provider = null;
-        patch.ai_byo_api_key_ciphertext = null;
-        patch.ai_byo_configured_at = null;
-      } else if (dto.byoApiKey) {
-        patch.ai_byo_provider = dto.byoProvider ?? "openai";
-        patch.ai_byo_api_key_ciphertext = encryptSecret(dto.byoApiKey);
-        patch.ai_byo_configured_at = new Date().toISOString();
+      /**
+       * Fase 3: `ai_model_overrides` ganhou tela (§4.3 item 18 fechado). `null` explícito volta
+       * ao catálogo padrão do worker (`model-catalog.ts`) — é a forma de desfazer um override,
+       * distinta de "não mandou o campo", que preserva o que está gravado.
+       */
+      if (dto.modelOverrides !== undefined) {
+        patch.ai_model_overrides =
+          dto.modelOverrides === null ? null : JSON.stringify(dto.modelOverrides);
       }
       if (Object.keys(patch).length > 0) {
         await trx

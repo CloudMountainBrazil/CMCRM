@@ -36,6 +36,25 @@ export const SYSTEM_PROFILE_SEEDS = [
     capabilities: ["business.write", "reports.view", "ai.governance", "approvals.decide"],
   },
   {
+    /**
+     * Fase 3 (doc 14 §2, escopo 5) — perfil NOVO, criado junto com a segunda alçada. Sem alguém
+     * que possua `approvals.decide.exception`, a faixa de exceção nasceria tão inalcançável
+     * quanto o beco sem saída do §4.3 item 5 que ela existe para corrigir: `org_admin` passa
+     * sempre por ser papel estrutural, mas depender do administrador da instalação para aprovar
+     * desconto comercial é contorno, não modelo de alçada.
+     */
+    slug: "diretor-comercial",
+    name: "Diretor Comercial",
+    job_role: "Diretor",
+    capabilities: [
+      "business.write",
+      "reports.view",
+      "sales_targets.write",
+      "approvals.decide",
+      "approvals.decide.exception",
+    ],
+  },
+  {
     slug: "pre-vendas",
     name: "Pré-vendas",
     job_role: "Pré-vendas",

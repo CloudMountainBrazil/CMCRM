@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createDb, createPool, withTenant, type Database, type TenantContext } from "db";
 import type { Kysely } from "kysely";
+import { SYSTEM_PROFILE_SEEDS } from "../../src/modules/permissions/permission-profiles.service.js";
 
 /**
  * Duas conexões deliberadamente distintas, espelhando exatamente o que a aplicação real usa
@@ -61,10 +62,57 @@ export interface SyntheticUser {
 export async function createSyntheticOrg(namePrefix: string): Promise<SyntheticOrg> {
   const id = randomUUID();
   const slug = `${namePrefix}-${id.slice(0, 8)}`;
-  await getMigratorDb()
+  const db = getMigratorDb();
+  await db
     .insertInto("organizations")
     .values({ id, name: `${namePrefix} (teste Fase 2)`, slug })
     .execute();
+
+  /**
+   * Fase 3 (doc 14 §2, escopo 5): uma organização sintética é inserida direto, sem passar pelo
+   * bootstrap real — então ela não recebe as faixas de alçada nem as taxonomias que
+   * `insertApprovalTierSeeds`/`insertTaxonomySeeds` semeiam em `POST /organizations/bootstrap`.
+   * Sem isto, todo spec que exercita desconto quebra em `beforeAll` com "no result" ao procurar
+   * a faixa automática, e specs que criam empresa/lead/tarefa passariam a depender de uma lista
+   * de escolha vazia. Semear aqui mantém a organização de teste equivalente a uma real nas
+   * tabelas de configuração — que é a premissa de todos estes testes de integração.
+   *
+   * Escada idêntica à do bootstrap (0-15 automático / 15-30 Gestor / 30-50 Diretor). Specs que
+   * precisam de outro teto usam `setOrgDiscountThreshold`/`setOrgTopTierCeiling`.
+   */
+  await db
+    .insertInto("approval_tiers")
+    .values([
+      {
+        organization_id: id,
+        level: 1,
+        min_percent: 0,
+        max_percent: 15,
+        auto_approve: true,
+        required_capability: null,
+        deadline_hours: null,
+      },
+      {
+        organization_id: id,
+        level: 2,
+        min_percent: 15,
+        max_percent: 30,
+        auto_approve: false,
+        required_capability: "approvals.decide",
+        deadline_hours: 24,
+      },
+      {
+        organization_id: id,
+        level: 3,
+        min_percent: 30,
+        max_percent: 50,
+        auto_approve: false,
+        required_capability: "approvals.decide.exception",
+        deadline_hours: 48,
+      },
+    ])
+    .execute();
+
   return { id, slug, name: namePrefix };
 }
 
@@ -257,14 +305,107 @@ export async function createSyntheticProposal(
   return { id: proposal.id, itemIds };
 }
 
+/**
+ * Fase 3 (doc 14 §2, escopo 5): o teto de auto-aprovação deixou de ser uma coluna
+ * (`organizations.discount_approval_threshold_percent`) e passou a ser o `max_percent` da faixa
+ * automática de `approval_tiers` (migration 0042). Este helper move esse teto — e empurra o
+ * `min_percent` da faixa seguinte junto, para as faixas não ficarem sobrepostas, exatamente como
+ * `OrganizationsService.updateApprovalSettings` faz na API real.
+ */
 export async function setOrgDiscountThreshold(
   org: SyntheticOrg,
   thresholdPercent: number,
 ): Promise<void> {
-  await getMigratorDb()
-    .updateTable("organizations")
-    .set({ discount_approval_threshold_percent: String(thresholdPercent) })
-    .where("id", "=", org.id)
+  const db = getMigratorDb();
+  const auto = await db
+    .selectFrom("approval_tiers")
+    .select(["id", "level"])
+    .where("organization_id", "=", org.id)
+    .where("auto_approve", "=", true)
+    .executeTakeFirstOrThrow();
+
+  await db
+    .updateTable("approval_tiers")
+    .set({ max_percent: String(thresholdPercent) })
+    .where("id", "=", auto.id)
+    .execute();
+  await db
+    .updateTable("approval_tiers")
+    .set({ min_percent: String(thresholdPercent) })
+    .where("organization_id", "=", org.id)
+    .where("level", "=", auto.level + 1)
+    .execute();
+}
+
+/**
+ * Fase 3: teto da ÚLTIMA faixa — o maior desconto que alguma alçada consegue aprovar. Acima
+ * disto o envio da proposta é recusado, porque nenhuma alçada cobre o valor.
+ */
+export async function setOrgTopTierCeiling(
+  org: SyntheticOrg,
+  ceilingPercent: number,
+): Promise<void> {
+  const db = getMigratorDb();
+  const top = await db
+    .selectFrom("approval_tiers")
+    .select(["id"])
+    .where("organization_id", "=", org.id)
+    .orderBy("level", "desc")
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("approval_tiers")
+    .set({ max_percent: String(ceilingPercent) })
+    .where("id", "=", top.id)
+    .execute();
+}
+
+/**
+ * Fase 3: atribui a um usuário sintético o perfil de sistema de um slug (ex. `gestor-comercial`,
+ * `diretor-comercial`) — é assim que um teste consegue exercitar uma faixa de alçada que exige
+ * uma capability específica, em vez de depender de `org_admin` (que passa sempre por ser papel
+ * estrutural e por isso não prova nada sobre a alçada).
+ */
+export async function assignProfileBySlug(
+  org: SyntheticOrg,
+  userId: string,
+  slug: string,
+): Promise<void> {
+  const db = getMigratorDb();
+  let profile = await db
+    .selectFrom("permission_profiles")
+    .select(["id"])
+    .where("organization_id", "=", org.id)
+    .where("slug", "=", slug)
+    .executeTakeFirst();
+
+  if (!profile) {
+    // Organização sintética não passa pelo bootstrap, então só tem os perfis que algum helper
+    // criou. Cria sob demanda a partir de `SYSTEM_PROFILE_SEEDS` — a MESMA fonte de verdade que
+    // o bootstrap usa, para o teste não afirmar sobre capacidades inventadas aqui.
+    const seed = SYSTEM_PROFILE_SEEDS.find((candidate) => candidate.slug === slug);
+    if (!seed) {
+      throw new Error(
+        `slug de perfil desconhecido em teste: ${slug} (não está em SYSTEM_PROFILE_SEEDS)`,
+      );
+    }
+    profile = await db
+      .insertInto("permission_profiles")
+      .values({
+        organization_id: org.id,
+        slug: seed.slug,
+        name: seed.name,
+        job_role: seed.job_role,
+        capabilities: JSON.stringify(seed.capabilities),
+        is_system: true,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+
+  await db
+    .updateTable("users")
+    .set({ permission_profile_id: profile.id, role: "member" })
+    .where("id", "=", userId)
     .execute();
 }
 

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPublicGet, apiPublicPost } from "./client.js";
+import { apiGet, apiPatch, apiPut, apiPublicGet, apiPublicPost } from "./client.js";
 
 export interface OrganizationDto {
   id: string;
@@ -9,8 +9,18 @@ export interface OrganizationDto {
   country: string;
   timezone: string;
   currency: string;
-  /** Fase 9 (doc 10 §3): limite real de desconto sem escalonamento — vem como string do backend (tipo `numeric` do Postgres), converta antes de formatar/comparar. */
-  discountApprovalThresholdPercent: string;
+  /**
+   * Fase 3 (doc 14 §2, escopo 5): `discountApprovalThresholdPercent` SAIU do DTO da organização
+   * — o teto de auto-aprovação virou o `maxPercent` da faixa automática de `approval_tiers`
+   * (`GET /approval-tiers`, `listApprovalTiers()` abaixo). Estas são as configurações
+   * operacionais que passaram a ter tela nesta fase.
+   */
+  locale: string;
+  slaReassignThresholdDays: number;
+  slaAlertThresholdDays: number;
+  businessHours: Record<string, { start: string; end: string }>;
+  businessDaysOnly: boolean;
+  uploadMaxBytes: number;
   /** Fase 5 (doc 10 §3): wiring real BYO do WhatsApp Cloud API — presença (não null/vazio) é o sinal real já existente de "organização configurou WhatsApp", reaproveitado pela Fase 11.4 Parte C para o gate do item de nav "Mensagens" (o backend já retornava este campo em `GET /organizations/me`, só não estava tipado no frontend). */
   whatsappPhoneNumberId: string | null;
   whatsappBusinessAccountId: string | null;
@@ -58,4 +68,28 @@ export function updateEmailSignatureTemplate(payload: {
   emailSignatureTemplate: string;
 }): Promise<{ id: string; emailSignatureTemplate: string | null }> {
   return apiPatch("/organizations/me/email-signature-template", payload);
+}
+
+/**
+ * Fase 3 (doc 14 §2, escopo 5) — faixas de alçada de aprovação. Substituem o teto único de
+ * desconto: cada faixa diz até quanto vale, quem pode decidir nela (uma capacidade real) e em
+ * quanto tempo.
+ */
+export interface ApprovalTierDto {
+  level: number;
+  minPercent: number;
+  maxPercent: number;
+  autoApprove: boolean;
+  requiredCapability: string | null;
+  deadlineHours: number | null;
+}
+
+export function listApprovalTiers(): Promise<ApprovalTierDto[]> {
+  return apiGet("/approval-tiers");
+}
+
+export function replaceApprovalTiers(
+  tiers: Array<Omit<ApprovalTierDto, "level">>,
+): Promise<ApprovalTierDto[]> {
+  return apiPut("/approval-tiers", { tiers });
 }

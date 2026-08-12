@@ -11,6 +11,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
+import { ApprovalTiersService } from "../permissions/approval-tiers.service.js";
 import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
 
@@ -69,6 +70,8 @@ export class ProposalsService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(ProductsService) private readonly products: ProductsService,
+    // Fase 3 (doc 14 §2, escopo 5) — alçadas em faixas substituem o teto único de desconto.
+    @Inject(ApprovalTiersService) private readonly approvalTiers: ApprovalTiersService,
   ) {}
 
   private async resolveViewer(
@@ -364,14 +367,32 @@ export class ProposalsService {
       );
     }
 
-    const threshold = await withTenant(this.db, tenantContext, async (trx) => {
-      const org = await trx
-        .selectFrom("organizations")
-        .select("discount_approval_threshold_percent as threshold")
-        .where("id", "=", tenantContext.organizationId)
-        .executeTakeFirstOrThrow();
-      return Number(org.threshold);
-    });
+    /**
+     * Fase 3 (doc 14 §2, escopo 5): o teto de auto-aprovação deixou de ser
+     * `organizations.discount_approval_threshold_percent` e passou a ser o `max_percent` da
+     * faixa automática de `approval_tiers` (migration 0042). Mesma semântica de antes — abaixo
+     * dele nada precisa de aprovação — mas agora há faixas acima dele com aprovador de verdade.
+     */
+    const tiers = await this.approvalTiers.list(tenantContext);
+    const threshold = tiers.find((tier) => tier.autoApprove)?.maxPercent ?? 0;
+
+    /**
+     * Novo: desconto acima da ÚLTIMA faixa não é "pendente de aprovação", é **impossível de
+     * aprovar** — nenhuma alçada o cobre. Recusar aqui, no envio, é honesto; deixar entrar na
+     * fila criaria de novo um item que só pode ser rejeitado, que é o §4.3 item 5.
+     */
+    const ceiling = this.approvalTiers.ceilingOf(tiers);
+    const uncoverable = existing.items.filter(
+      (item) => Number(item.discountPercent) > ceiling && !item.discountApproved,
+    );
+    if (uncoverable.length > 0) {
+      const worst = Math.max(...uncoverable.map((item) => Number(item.discountPercent)));
+      throw new BadRequestException(
+        `a proposta tem ${uncoverable.length} item(ns) com desconto acima da última alçada ` +
+          `configurada (maior: ${worst}%, teto: ${ceiling}%) — nenhuma alçada pode aprovar ` +
+          `esse valor. Reduza o desconto ou ajuste as faixas em Administração > Regras comerciais.`,
+      );
+    }
 
     const overItems = existing.items.filter(
       (item) => Number(item.discountPercent) > threshold && !item.discountApproved,
@@ -433,16 +454,21 @@ export class ProposalsService {
    * um controller público direto — sem endpoint HTTP próprio).
    *
    * CMCRM-P4-001 (Alto, achado na Fase 4, decidido em 12/08/2026 no fechamento do programa):
-   * antes desta correção, um único `gestor-comercial` aprovava sozinho QUALQUER desconto,
+   * antes daquela correção, um único `gestor-comercial` aprovava sozinho QUALQUER desconto,
    * incluindo 100% -- o único teto existente (`discount_approval_threshold_percent` da
    * organização) só era aplicado no caminho de REJEIÇÃO (`capItemDiscount`, abaixo), nunca no
-   * de aprovação. Decisão do dono do produto: bloquear a aprovação de 1 nível para qualquer
-   * item cujo desconto já exceda o teto da organização -- não existe hoje uma segunda alçada
-   * real (papel de diretor/VP), então "acima do teto" fica bloqueado até essa alçada existir
-   * (fora do escopo desta correção), em vez de silenciosamente permitido. Isso significa que,
-   * na prática, a aprovação de 1 nível deixa de valer para os itens que chegam a este fluxo
-   * via `submitForSending` (que já só cria pendência de aprovação quando `discountPercent >
-   * threshold`) -- comportamento intencional desta decisão, não um bug novo introduzido aqui.
+   * de aprovação. Aquele fix bloqueou a aprovação acima do teto e registrou o motivo: **não
+   * existia uma segunda alçada real**.
+   *
+   * **Fase 3 (doc 14 §2, escopo 5) — a segunda alçada existe agora, e este bloqueio sai.**
+   * O efeito colateral daquele fix era a pendência §4.3 item 5: um item só entrava na fila por
+   * exceder o teto, e aprovar acima do teto era proibido, então na prática **só era possível
+   * rejeitar** e a "aprovação parcial" da UI nunca podia ter um item aprovado. Agora quem decide
+   * é a faixa: `ApprovalTiersService.assertCanDecideDiscount()` resolve em qual faixa o desconto
+   * cai e exige a capacidade daquela faixa (`approvals.decide` na comum,
+   * `approvals.decide.exception` na de exceção). Desconto acima da última faixa continua
+   * recusado — mas agora por não existir alçada que o cubra, o que é uma regra de negócio
+   * configurável, não uma lacuna de implementação.
    */
   async markItemDiscountApproved(
     tenantContext: TenantContext,
@@ -456,22 +482,13 @@ export class ProposalsService {
     const item = proposal.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item da proposta não encontrado");
 
-    const threshold = await withTenant(this.db, tenantContext, async (trx) => {
-      const org = await trx
-        .selectFrom("organizations")
-        .select("discount_approval_threshold_percent as threshold")
-        .where("id", "=", tenantContext.organizationId)
-        .executeTakeFirstOrThrow();
-      return Number(org.threshold);
-    });
-
-    if (Number(item.discountPercent) > threshold) {
-      throw new ForbiddenException(
-        `desconto de ${item.discountPercent}% excede o teto de alçada individual da ` +
-          `organização (${threshold}%) -- requer uma segunda alçada de aprovação ainda não ` +
-          `disponível neste sistema (CMCRM-P4-001)`,
-      );
-    }
+    // Lança `ForbiddenException` quando a faixa exige uma capacidade que o ator não tem, ou
+    // quando nenhuma faixa cobre o desconto. Fail-closed, igual a `assertCapability`.
+    await this.approvalTiers.assertCanDecideDiscount(
+      tenantContext,
+      viewerEmail,
+      Number(item.discountPercent),
+    );
 
     await withTenant(this.db, tenantContext, (trx) =>
       trx

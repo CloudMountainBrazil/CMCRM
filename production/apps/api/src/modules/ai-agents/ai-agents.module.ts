@@ -12,6 +12,7 @@ import { PermissionsModule } from "../permissions/permissions.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { AiAgentsController } from "./ai-agents.controller.js";
 import { AiAgentsService } from "./ai-agents.service.js";
+import { AiCredentialsService } from "./ai-credentials.service.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
 
@@ -40,7 +41,13 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
     PeopleModule,
   ],
   controllers: [AiAgentsController],
-  providers: [AiAgentsService, AiAgentsTemporalClientService, AiApprovalDecisionListener],
-  exports: [AiAgentsService],
+  providers: [
+    AiAgentsService,
+    // Fase 3 (doc 14 §2, D01/D03) — credenciais de IA por provedor (`ai_credentials`).
+    AiCredentialsService,
+    AiAgentsTemporalClientService,
+    AiApprovalDecisionListener,
+  ],
+  exports: [AiAgentsService, AiCredentialsService],
 })
 export class AiAgentsModule {}
