@@ -13,6 +13,11 @@ name: Release (SBOM + gate de vulnerabilidade)
 # não afeta ci.yml nem nenhum outro job (docs/engineering-control/00-estrategia-de-
 # branches.md, seção Rollback).
 
+# Achado do revisor independente (infra-reviewer) da Fase 5: faltava bloco `permissions:`
+# explícito (ficava no default do token, potencialmente mais amplo que o necessário).
+permissions:
+  contents: read
+
 on:
   push:
     tags:

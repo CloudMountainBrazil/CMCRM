@@ -5,11 +5,11 @@
 | Fonte | O que cobre | Onde aparece |
 |---|---|---|
 | Dependabot (nativo GitHub) | SCA — dependências npm com CVE conhecido | Aba Security > Dependabot do repositório |
-| `sast` (semgrep) | Código próprio — padrões inseguros TS/Nest/OWASP | GitHub Security tab (SARIF) + job de CI |
+| `sast` (semgrep) | Código próprio — padrões inseguros TS/Nest/OWASP | Artifact do run de CI (SARIF) — **não** GitHub Security tab, GHAS não habilitado neste repo privado (D9 corrigido) |
 | `sca` (pnpm audit) | SCA redundante/complementar ao Dependabot, roda a cada PR (Dependabot é assíncrono/diário) | Artifact `sca-report` do run de CI |
 | `secrets` (gitleaks) | Segredo commitado (chave, token, senha) em código-fonte/histórico | Job de CI (todo PR) + `artifacts/security/fase-05/gitleaks-historico-completo.json` (baseline) |
-| `iac-scan` (Trivy config) | Misconfiguração de Dockerfile/docker-compose.yml | GitHub Security tab (SARIF) + job de CI |
-| `container-scan` (Trivy image) | CVE em pacote OS/linguagem dentro da imagem final | GitHub Security tab (SARIF) + job de CI (só push) |
+| `iac-scan` (Trivy config) | Misconfiguração de Dockerfile/docker-compose.yml | Artifact do run de CI (SARIF) |
+| `container-scan` (Trivy image) | CVE em pacote OS/linguagem dentro da imagem final | Artifact do run de CI (SARIF, só push) |
 | Release (Syft+Grype) | SBOM + correlação de CVE por release/tag | `artifacts/sbom/<tag>/` |
 
 ## 2. Processo de triagem (toda vez que uma ferramenta reporta algo novo)
@@ -85,11 +85,16 @@ Resumo: Crítica 3 dias · Alta 14 dias · Média 30 dias · Baixa 90 dias, cont
 
 ## 7. Dashboard
 
-Ver decisão registrada em `00-registro-de-decisoes.md` (D-novo desta fase). Hoje: a própria
-`00-matriz-de-achados.md` + os SARIF publicados no GitHub Security tab nativo são o
-dashboard operacional — sem serviço adicional rodando. Revisar esta decisão se o volume de
-achados abertos simultaneamente ultrapassar ~30 (sinal de que uma ferramenta dedicada como
-DefectDojo passaria a valer o custo operacional).
+Ver decisão registrada em `00-registro-de-decisoes.md` (D9, corrigida em 2026-08-11 no
+mesmo dia — GitHub Advanced Security NÃO está habilitado neste repositório privado,
+confirmado via `gh api repos/ASFKM/CMCRM` → `security_and_analysis: null`, achado real do
+teste ponta a ponta desta fase). Hoje: a própria `00-matriz-de-achados.md` + os relatórios
+SARIF/JSON publicados como **artifact de cada run de CI** (`actions/upload-artifact`,
+download manual, não visualização automática no Security tab) são o dashboard operacional
+— sem serviço adicional rodando. Revisar esta decisão se o volume de achados abertos
+simultaneamente ultrapassar ~30 (sinal de que uma ferramenta dedicada como DefectDojo
+passaria a valer o custo operacional) OU se o usuário decidir habilitar GitHub Advanced
+Security (custo recorrente aceito).
 
 ## 8. Achados conhecidos, não repetir triagem do zero
 

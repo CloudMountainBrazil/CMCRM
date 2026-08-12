@@ -29,7 +29,15 @@ EXPOSE 3000
 # USER porque todo o COPY/build anterior rodou como root (RUN pnpm install/build precisam
 # escrever em node_modules/dist; mudar o build inteiro para non-root arriscaria quebrar
 # permissão do pnpm store — só o processo em RUNTIME precisa ser non-root).
-RUN chown -R node:node /workspace/production/apps/api
+#
+# Achado Alto real do revisor independente (security-reviewer) desta mesma fase, reproduzido
+# ao vivo: FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage (api.env/worker.env) é
+# usado por documents/meetings/communications (filesystem-storage.ts) para mkdir recursivo —
+# /workspace em si nunca foi chownado (só o subdiretório apps/api), então TODO upload de
+# documento/reunião/comunicação quebrava com EACCES sob USER node. mkdir -p + chown de
+# /workspace/data ANTES do USER, sempre presente na imagem (independente de volume externo
+# estar montado ou não em /workspace/data — se estiver, o chown é idempotente sobre o mount).
+RUN mkdir -p /workspace/data && chown -R node:node /workspace/production/apps/api /workspace/data
 USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

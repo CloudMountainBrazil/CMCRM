@@ -31,11 +31,35 @@ on:
       - "production/**"
       - "prototype/packages/design-system/**"
       - ".github/workflows/ci.yml"
+      # Achado real do revisor independente (infra-reviewer) da Fase 5: os próprios
+      # arquivos de configuração dos scanners novos desta fase ficavam FORA do filtro —
+      # um PR que só ampliasse uma supressão de CVE em .trivyignore.yaml, por exemplo, não
+      # disparava CI nenhum (agravado por não haver proteção de branch neste repositório,
+      # ver CMCRM-P5-008).
+      - ".trivyignore.yaml"
+      - ".grype.yaml"
+      - ".gitleaks.toml"
+      - ".gitleaksignore"
+      - ".dockerignore"
+      - ".github/dependabot.yml"
+      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "production/**"
       - "prototype/packages/design-system/**"
       - ".github/workflows/ci.yml"
+      # Achado real do revisor independente (infra-reviewer) da Fase 5: os próprios
+      # arquivos de configuração dos scanners novos desta fase ficavam FORA do filtro —
+      # um PR que só ampliasse uma supressão de CVE em .trivyignore.yaml, por exemplo, não
+      # disparava CI nenhum (agravado por não haver proteção de branch neste repositório,
+      # ver CMCRM-P5-008).
+      - ".trivyignore.yaml"
+      - ".grype.yaml"
+      - ".gitleaks.toml"
+      - ".gitleaksignore"
+      - ".dockerignore"
+      - ".github/dependabot.yml"
+      - ".github/workflows/release.yml"
 
 # Achado real do teste ponta a ponta da Fase 5 (PR #5, 2 rodadas): 1ª correção deste bloco
 # tentou `security-events: write` para `github/codeql-action/upload-sarif` funcionar — não
@@ -407,7 +431,7 @@ jobs:
           retention-days: 90
       # ignore-unfixed + .trivyignore.yaml: sem os dois, o gate NUNCA passa — 5 CVEs
       # Crítico/Alto na imagem base node:24-slim sem fix disponível (perl-base/zlib1g) e
-      # ~17 CVEs Alto/Crítico vindos do npm/corepack empacotados dentro da imagem
+      # 7 CVEs Alto/Crítico vindos do npm/corepack empacotados dentro da imagem (contagem corrigida pelo revisor independente -- original confundia com o total de achados MEDIUM dos mesmos 4 pacotes)
       # (ferramenta de build, nunca executada em runtime) — nenhum dos dois é um achado
       # real de app, confirmado achado a achado. Ver CMCRM-P5-005 e .trivyignore.yaml para o
       # racional completo, escopado por PATH (não só por CVE ID) para nunca mascarar um
