@@ -1056,3 +1056,162 @@ arquivos** de `apps/web`.
 - **Responsável:** — · **Prazo:** próxima fase de observabilidade · **Status:** Aberto
   (escopo conscientemente reduzido, comunicado no relatório de fechamento, não uma omissão
   silenciosa)
+
+### CMCRM-P6-009 — Provisioning por arquivo do Grafana Alerting exige `for:` explícito (crash loop real)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (bloqueava o boot do Grafana inteiro, não só o alerta) ·
+  **Probabilidade:** Alta (qualquer regra exportada via API e colada em arquivo sem revisão
+  reproduz) · **Impacto:** Médio (Grafana inteiro em crash loop até o fix, não só alertas)
+- **Componente:** `production/infra/observability/grafana/provisioning/alerting/fase6-alert-rules.yaml`
+- **Descrição:** As 4 regras de alerta foram criadas primeiro via API do Grafana
+  (`/api/v1/provisioning/alert-rules`), testadas, depois exportadas via
+  `/api/v1/provisioning/alert-rules/export?format=yaml` para versionar como infra como
+  código (mesmo padrão de `datasources.yaml`/`dashboards.yaml`). A API tolera omitir `for:`
+  (default `0s`) e o export respeitou esse comportamento, omitindo o campo nas 3 regras que
+  usavam o default. Colar esse YAML no provisioning por ARQUIVO e reiniciar o Grafana causou
+  crash loop real do container inteiro: `Error: ✗ failure to map file
+  fase6-alert-rules.yaml: failure parsing rules: rule '...' failed to parse: empty duration
+  string`. O parser de arquivo é mais estrito que a API.
+- **Evidência:** `docker logs cmcrm-observability-grafana` mostrando o erro real e o
+  container em `Restarting (1)` repetido; resolvido adicionando `for: 0s` explícito nas 3
+  regras, redeploy limpo confirmado (container estável, todas as 4 regras com
+  `provenance=file`, mesmos UIDs preservados).
+- **Recomendação:** Ao exportar qualquer configuração de alerta via API do Grafana para
+  arquivo de provisioning, sempre inspecionar o YAML gerado antes de aplicar via arquivo —
+  a API e o parser de arquivo não são 100% equivalentes em quais campos toleram omissão.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `a966bdd` (regressão introduzida ao commitar o export bruto),
+  correção no mesmo commit após reteste local (antes do commit final não ficou nenhum
+  crash loop no histórico da branch)
+- **Risco residual:** Nenhum conhecido — 4 regras confirmadas `health: ok` após redeploy.
+
+### CMCRM-P6-010 — Canal de notificação dos alertas é dry-run local, não Slack/e-mail real
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** processo/decisão pendente
+- **Severidade:** Baixa (decisão consciente, não um bug) · **Probabilidade:** N/A ·
+  **Impacto:** Médio (sem canal real, um alerta em produção real não notificaria ninguém
+  fora desta sessão de teste)
+- **Componente:** `production/infra/observability/grafana/provisioning/alerting/fase6-contact-points.yaml`
+- **Descrição:** Item 12 do plano exige dry-run antes de canal real, e a sessão não tinha
+  credencial/autorização para configurar Slack/e-mail real. O contact point
+  `fase6-webhook-teste-local` aponta para um receptor HTTP local minúsculo
+  (`/tmp/fase6_webhook_receiver.py`, Python stdlib, roda só durante a janela de teste, não
+  é um serviço do `docker-compose.yml`) — prova o mecanismo de disparo ponta a ponta, mas
+  não notifica ninguém de verdade fora deste host/sessão.
+- **Evidência:** 4 alertas dispararam de verdade nesta sessão e o webhook local recebeu os
+  4 payloads (`/tmp/fase6_webhook_received.log` no host `cmcrm-dev-01`, evidência bruta no
+  relatório de fechamento).
+- **Recomendação:** Quando o usuário decidir o canal real (Slack webhook URL ou SMTP), só é
+  necessário trocar `type`/`settings` do contact point em `fase6-contact-points.yaml` — a
+  policy de roteamento e as 4 regras de alerta não precisam mudar.
+- **Responsável:** dono do produto (decisão de canal) · **Prazo:** — · **Status:** Aberto
+  (decisão consciente do usuário, não um bug)
+
+### CMCRM-P6-011 — Bug escolhido para o teste ponta a ponta do item 8: CMCRM-P3-002 (2ª regressão), não o crash de `blocks` da Fase 19
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** processo/decisão de teste
+- **Severidade:** N/A (decisão documentada, não um achado de bug) · **Probabilidade:** N/A ·
+  **Impacto:** N/A
+- **Componente:** `production/apps/api/src/modules/cnpj-enrichment/post-install-auth.guard.ts`
+- **Descrição:** O plano da fase sugeria como exemplo o crash de `blocks` ausente da Fase 19
+  (doc12, `agent-runtime.ts`/`AiAnalysisPage.tsx`), mas explicitamente permitia substituir
+  por "qualquer outro bug real já corrigido documentado na Matriz de Achados". O crash de
+  `blocks` exige um fallback de LIMITE DE PASSOS de um agente de IA real (chamada real e não
+  determinística à OpenAI, custo real, depende do modelo não chamar a tool terminal a tempo)
+  e é um crash de RENDER no browser (React), exigindo Playwright real para provar de ponta a
+  ponta. Optou-se por `CMCRM-P3-002` (Fase 3) — 2ª regressão real (`@Inject(JwtAuthGuard)`
+  ausente no construtor de `PostInstallAuthGuard`, `this.jwtAuthGuard` fica `undefined` sob
+  `tsx`/esbuild em runtime real) — 100% determinístico (só exige 1 organização já existir,
+  que já existe neste ambiente), disparável com 1 `curl` simples, zero custo de API externa,
+  do lado do backend (onde `AllExceptionsFilter`+`Sentry.captureException` já estão
+  instrumentados e provados nesta mesma fase).
+- **Evidência:** ver relatório de fechamento — captura real no GlitchTip (Issue id 2,
+  `TypeError: Cannot read properties of undefined (reading 'canActivate')`, arquivo/função
+  reais), fechamento e reabertura automática por mesmo fingerprint provados ao vivo.
+- **Recomendação:** Nenhuma — decisão de escopo de teste documentada conforme exigido.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Fechado (decisão
+  tomada e executada)
+
+### CMCRM-P6-012 — `increase()`/`rate()` do Prometheus não enxergam um único bump isolado de counter dentro da janela
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (comportamento documentado do próprio Prometheus, não um bug do
+  programa) · **Probabilidade:** Alta (qualquer alerta baseado em `increase()`/`rate()`
+  sobre uma série nova/rara sofre disso) · **Impacto:** Médio (alerta pode demorar mais que
+  o esperado para disparar quando o evento é raro/isolado, mesmo com a métrica já presente)
+- **Componente:** Alerta A (`grafana/provisioning/alerting/fase6-alert-rules.yaml`,
+  `http_server_request_duration_seconds_count`)
+- **Descrição:** Ao testar o Alerta A ao vivo, a 1ª chamada real ao endpoint com bug (item 8)
+  gerou o 1º 500 e o contador `http_server_request_duration_seconds_count{...status_code=
+  "500"}` apareceu no Prometheus com valor `1` — mas o alerta (`increase(...[5m]) > 0`) NÃO
+  disparou. Causa real: `increase()` calcula o delta ENTRE amostras dentro da janela — uma
+  série que acabou de aparecer com valor `1` e permanece `1` nas amostras seguintes (sem
+  nova ocorrência) produz delta `0`, porque o Prometheus nunca viu a transição real
+  "inexistente → 1" como uma amostra. Só depois de uma 2ª chamada ao endpoint (contador
+  1→2, delta observável entre 2 scrapes reais) o alerta disparou.
+- **Evidência:** sequência real de queries a `http://127.0.0.1:9090/api/v1/query` mostrando
+  o contador em `1` (parado) e o alerta `inactive` por ~2min, depois `2` e o alerta
+  `firing` no ciclo seguinte.
+- **Recomendação:** Documentado aqui como conhecimento operacional para quem for ajustar
+  limiares/threshold de alertas baseados em `increase()`/`rate()` no futuro — um evento
+  isolado real pode não disparar no 1º evento se for o 1º ponto da série; considerar
+  `sum(http_server_request_duration_seconds_count{...}) > 0` (contagem absoluta, não
+  delta) como alternativa para séries que só importam "aconteceu alguma vez", não "taxa".
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (conhecimento operacional
+  registrado, não requer ação de código)
+
+### CMCRM-P6-013 — Grafana Alerting exige nó `reduce` entre query instant do Loki e condição `threshold`
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (bloqueava o Alerta C de avaliar, `health: error` persistente até o
+  fix) · **Probabilidade:** Alta (qualquer alerta baseado em Loki + agregação neste Grafana
+  11.4.0 reproduz) · **Impacto:** Médio (alerta nunca dispararia, silenciosamente saudável
+  na UI exceto pelo campo `health`)
+- **Componente:** Alerta C (`grafana/provisioning/alerting/fase6-alert-rules.yaml`)
+- **Descrição:** A query `sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m]))`
+  contra o datasource Loki, com `instant: true`, alimentando direto uma condição
+  `threshold` (mesmo padrão usado com sucesso no Alerta A contra o Prometheus) resultou em
+  erro real de avaliação: `invalid format of evaluation results for the alert definition C:
+  looks like time series data, only reduced data can be alerted on`. Diferente do
+  Prometheus (cujo `instant: true` já entrega um escalar aceito direto por `threshold`), o
+  datasource Loki no Grafana Alerting sempre exige um nó `reduce` (`reducer: last` neste
+  caso) entre a query e a condição, mesmo quando o resultado já é logicamente um único
+  ponto agregado.
+- **Evidência:** `lastError` real do rule state via API (`/api/prometheus/grafana/api/v1/
+  rules`) antes do fix; depois do fix (nó `reduce` `B` inserido entre `A` e `C`), a regra
+  voltou a `health: ok` e disparou de verdade no teste seguinte (Issue de firing real +
+  webhook recebido).
+- **Recomendação:** Documentado para qualquer alerta futuro baseado em Loki neste stack —
+  sempre incluir um nó `reduce` intermediário, nunca ligar `threshold` direto numa query
+  Loki mesmo agregada com `sum()`/`count_over_time()`.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `8e713f7`
+- **Teste de regressão:** disparo real do alerta confirmado após o fix (ver relatório de
+  fechamento) · **Resultado do reteste:** Passou (health error→ok, depois firing real)
+
+### CMCRM-P6-014 — Reconfirmação ao vivo do gap `CMCRM-P3-034`: teste automatizado não pega `@Inject()` ausente
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/testes
+- **Severidade:** Baixa (gap já documentado na Fase 3, não uma regressão nova) ·
+  **Probabilidade:** Confirmada ao vivo nesta fase · **Impacto:** Médio (mesma classe de
+  bug pode voltar a passar despercebida pela suíte automatizada)
+- **Componente:** `apps/api/test/unit/post-install-auth.guard.spec.ts`
+- **Descrição:** Ao reintroduzir deliberadamente o bug `CMCRM-P3-002` (2ª regressão, item 8
+  desta fase) e rodar a suíte de teste de regressão já existente para esse guard
+  (`pnpm vitest run test/unit/post-install-auth.guard.spec.ts`) ANTES de reverter o bug, os
+  3 testes passaram normalmente — o teste não detectou o bug real que estava ativo e
+  quebrando o endpoint de verdade (confirmado por `curl` real, 500). Causa raiz já
+  documentada em `CMCRM-P3-034`: o ambiente de teste (Vitest+SWC, `decoratorMetadata`
+  ligado) resolve a dependência por TIPO mesmo sem `@Inject()` explícito; o runtime real
+  (`tsx`/esbuild) nunca emite essa metadata, então só o runtime real quebra.
+  Reconfirmado ao vivo, não uma descoberta nova.
+- **Evidência:** saída real de `vitest run` (3 passed) capturada nesta sessão com o bug
+  ativo no código, seguida da prova real de 500 via `curl` no mesmo instante.
+- **Recomendação:** A recomendação já registrada em `CMCRM-P3-034` permanece válida e
+  ganhou mais uma confirmação real: um teste de integração que sobe o `AppModule` completo
+  sob o mesmo runtime (`tsx`/esbuild, não Vitest+SWC) seria necessário para pegar esta
+  classe de bug automaticamente. Não implementado nesta fase (fora do escopo de
+  observabilidade) — mantido como dívida técnica.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (gap de processo, não de código;
+  reconfirmação, não achado novo)
