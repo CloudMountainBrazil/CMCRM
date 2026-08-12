@@ -1,16 +1,21 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiDelete, apiGet, apiPatch, apiPost } from "./client.js";
 
 export interface UserDto {
   id: string;
   name: string;
   email: string;
   role: "org_admin" | "member";
-  status: "ativo" | "convite-pendente";
+  /** Fase 1 do doc 14: ciclo de vida real — `inativo` é reversível, `removido` é terminal. */
+  status: "ativo" | "convite-pendente" | "inativo" | "removido";
   teamId: string | null;
   teamName: string | null;
+  deactivatedAt: string | null;
+  deactivationReason: string | null;
+  removedAt: string | null;
   permissionProfileId: string | null;
   permissionProfileSlug: string | null;
   permissionProfileName: string | null;
+  permissionProfileCapabilities: string[] | null;
 }
 
 export interface TeamDto {
@@ -20,21 +25,27 @@ export interface TeamDto {
   managerUserId: string | null;
   managerName: string | null;
   memberCount: number;
+  isActive: boolean;
 }
 
-export interface PermissionProfileRowDto {
+/** Capacidade do catálogo — só entra aqui o que algum guard do backend aplica de verdade. */
+export interface CapabilityDto {
+  key: string;
+  label: string;
   category: string;
-  level: string;
-  restricted?: boolean;
+  description: string;
 }
 
 export interface PermissionProfileDto {
   id: string;
   slug: string;
   name: string;
-  job_role: string | null;
-  permissions: PermissionProfileRowDto[];
-  created_at: string;
+  jobRole: string | null;
+  capabilities: string[];
+  isSystem: boolean;
+  userCount: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface InviteUserPayload {
@@ -44,8 +55,8 @@ export interface InviteUserPayload {
   teamId?: string;
 }
 
-export function listUsers(): Promise<UserDto[]> {
-  return apiGet("/users");
+export function listUsers(options: { includeInactive?: boolean } = {}): Promise<UserDto[]> {
+  return apiGet(`/users${options.includeInactive ? "?includeInactive=true" : ""}`);
 }
 
 /** Fase 12 ampliada (11/08/2026): auto-atualização do PRÓPRIO perfil (telefone/cargo, usados na assinatura de e-mail) — qualquer usuário autenticado, sem exigir `org_admin`. */
@@ -70,6 +81,31 @@ export function updateUserAssignment(
   return apiPatch(`/users/${userId}/assignment`, payload);
 }
 
+export interface DeactivateUserResult {
+  id: string;
+  status: string;
+  keycloakSessionRevoked: boolean;
+  reassigned: Record<string, number> | null;
+}
+
+export function deactivateUser(
+  userId: string,
+  payload: { reassignToUserId?: string; reason?: string },
+): Promise<DeactivateUserResult> {
+  return apiPost(`/users/${userId}/deactivate`, payload);
+}
+
+export function reactivateUser(userId: string): Promise<{ id: string; status: string }> {
+  return apiPost(`/users/${userId}/reactivate`, {});
+}
+
+export function removeUser(
+  userId: string,
+  payload: { reassignToUserId?: string },
+): Promise<DeactivateUserResult & { keycloakAccountDeleted: boolean }> {
+  return apiPost(`/users/${userId}/remove`, payload);
+}
+
 export function listTeams(): Promise<TeamDto[]> {
   return apiGet("/teams");
 }
@@ -82,6 +118,44 @@ export function createTeam(payload: {
   return apiPost("/teams", payload);
 }
 
+export function updateTeam(
+  teamId: string,
+  payload: { name?: string; description?: string | null; managerUserId?: string | null },
+): Promise<TeamDto> {
+  return apiPatch(`/teams/${teamId}`, payload);
+}
+
+export function setTeamActive(teamId: string, isActive: boolean): Promise<TeamDto> {
+  return apiPatch(`/teams/${teamId}/active`, { isActive });
+}
+
+export function deleteTeam(teamId: string): Promise<{ id: string; deleted: boolean }> {
+  return apiDelete(`/teams/${teamId}`);
+}
+
 export function listPermissionProfiles(): Promise<PermissionProfileDto[]> {
   return apiGet("/permission-profiles");
+}
+
+export function listCapabilities(): Promise<CapabilityDto[]> {
+  return apiGet("/permission-profiles/capabilities");
+}
+
+export function createPermissionProfile(payload: {
+  name: string;
+  jobRole?: string;
+  capabilities: string[];
+}): Promise<PermissionProfileDto> {
+  return apiPost("/permission-profiles", payload);
+}
+
+export function updatePermissionProfile(
+  id: string,
+  payload: { name?: string; jobRole?: string; capabilities?: string[] },
+): Promise<PermissionProfileDto> {
+  return apiPatch(`/permission-profiles/${id}`, payload);
+}
+
+export function deletePermissionProfile(id: string): Promise<{ id: string; deleted: boolean }> {
+  return apiDelete(`/permission-profiles/${id}`);
 }

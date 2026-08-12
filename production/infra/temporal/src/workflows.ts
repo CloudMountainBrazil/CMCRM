@@ -7,6 +7,23 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
+/**
+ * Fase 1 do doc 14 (LGPD): expurgo agendado. Janela maior que a da varredura de SLA — apagar
+ * anos de comunicação/documento de várias organizações é I/O pesado, e um timeout curto faria
+ * o Temporal reiniciar a activity no meio, refazendo trabalho já feito. `maximumAttempts: 2`
+ * de propósito: expurgo é destrutivo e idempotente por natureza (o que já saiu não volta),
+ * então retry agressivo não ajuda — se falhar duas vezes, o operador precisa olhar.
+ */
+const { runRetentionSweepActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 minutes",
+  retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
 const { ingestWhatsappMessage } = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 seconds",
   retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
@@ -23,6 +40,24 @@ const { ingestWhatsappMessage } = proxyActivities<typeof activities>({
  */
 export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
   return runSlaSweep();
+}
+
+/**
+ * Alvo do Schedule diário `cmcrm-retention-sweep` (`ensure-retention-schedule.ts`) e também
+ * do botão "Executar agora" da Administração, que passa `organizationId` para limitar a
+ * varredura ao próprio tenant.
+ */
+export async function retentionSweepWorkflow(
+  input: activities.RunRetentionSweepInput = {},
+): Promise<activities.RetentionSweepResult> {
+  return runRetentionSweepActivity(input);
+}
+
+/** Fase 1 do doc 14 — redação da trilha de auditoria de um titular esquecido. */
+export async function purgeSubjectAuditWorkflow(
+  input: activities.PurgeSubjectAuditInput,
+): Promise<{ auditEntriesDeleted: number }> {
+  return purgeSubjectAuditActivity(input);
 }
 
 /**

@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
 /**
@@ -123,27 +124,37 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   const itemRows = approvalCard.locator("div.rounded-ds.border").filter({ hasText: "%" });
   await expect(itemRows).toHaveCount(2);
 
-  // Item de 30% -> "Aprovar" (mantém o desconto solicitado tal qual).
+  // Item de 30% -> "Aprovar" é RECUSADO: a Fase 6 do programa de engenharia fechou
+  // CMCRM-P4-001 (`proposals.service.ts#markItemDiscountApproved`) bloqueando aprovação de
+  // desconto acima do teto de alçada da organização. Como o item só entra na fila justamente
+  // por exceder esse teto, hoje NADA que chega aqui pode ser aprovado — só rejeitado. Este
+  // teste foi escrito na Fase 9, antes daquela decisão, e afirmava o contrário; passou a
+  // falhar sem que ninguém notasse porque também não conseguia mais nem chegar até aqui (o
+  // `.env` do e2e não era carregado e a chamada ia para HTTP num servidor só-HTTPS, corrigido
+  // nesta fase). A limitação em si — fila de desconto sem nenhuma decisão de aprovação
+  // possível — está registrada como pendência no doc 14 §4.3 para decisão do dono do produto.
   await itemRows.filter({ hasText: "30%" }).getByRole("button", { name: "Aprovar" }).click();
-  await expect(itemRows.filter({ hasText: "30%" }).getByText("Aprovado")).toBeVisible();
-  // Ainda parcial — o item de 40% segue pendente.
-  await expect(approvalCard.getByText("Aprovada parcialmente")).toBeVisible();
+  await expect(page.getByText(/teto de alçada/i)).toBeVisible();
+  await expect(itemRows.filter({ hasText: "30%" }).getByText("Aprovado")).not.toBeVisible();
 
-  // Item de 40% -> "Rejeitar" (capa de volta ao limite real de 10%, nunca cancela o item).
+  // Rejeitar continua funcionando e é o caminho real: capa de volta ao limite de 10%, nunca
+  // cancela o item.
+  await itemRows.filter({ hasText: "30%" }).getByRole("button", { name: "Rejeitar" }).click();
+  await expect(itemRows.filter({ hasText: "30%" }).getByText("Rejeitado")).toBeVisible();
+
   await itemRows.filter({ hasText: "40%" }).getByRole("button", { name: "Rejeitar" }).click();
   await expect(itemRows.filter({ hasText: "40%" }).getByText("Rejeitado")).toBeVisible();
-  await expect(approvalCard.getByText("Aprovada parcialmente")).toBeVisible();
 
   // Efeito real no dado (doc 10 §3): nenhum item mais pendente -> proposta finalizada
-  // sozinha para "Enviada", com o item rejeitado CAPADO a 10% (não cancelado, não 0%) e o
-  // total recalculado pelo backend: 100*0,70 (aprovado, mantido) + 100*0,90 (capado) = 160,00.
+  // sozinha para "Enviada", com os dois itens CAPADOS a 10% (não cancelados, não 0%) e o
+  // total recalculado pelo backend: 100*0,90 + 100*0,90 = 180,00.
   await page.goto("/app/opportunities");
   await page.getByRole("group", { name: new RegExp(opportunityName) }).click();
   await page.getByRole("button", { name: "Abrir 360" }).click();
   await page.getByRole("tab", { name: "Propostas" }).click();
-  await expect(page.getByText(/Proposta v2 · R\$\s*160,00/)).toBeVisible();
+  await expect(page.getByText(/Proposta v2 · R\$\s*180,00/)).toBeVisible();
   await expect(page.getByText(/Proposta v2.*Enviada/)).toBeVisible();
 
   await page.getByRole("tab", { name: "Visão geral" }).click();
-  await expect(page.getByText(/Proposta v2 • Enviada • BRL 160\.00/)).toBeVisible();
+  await expect(page.getByText(/Proposta v2 • Enviada • BRL 180\.00/)).toBeVisible();
 });

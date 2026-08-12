@@ -14,6 +14,7 @@ export type AdminSection =
   | "ia-credenciais"
   | "ia-execucoes"
   | "privacidade"
+  | "retencao"
   | "auditoria"
   | "auditoria-geral";
 
@@ -40,6 +41,8 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
   { section: "pipelines", label: "Pipelines e etapas", path: "/app/admin/pipelines" },
   { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
+  // Fase 1 do doc 14 (LGPD): retenção, pedidos de titular e exportação do tenant.
+  { section: "retencao", label: "Dados e retenção", path: "/app/admin/data-retention" },
 ];
 
 const AI_NAV_ITEMS: AdminNavItem[] = [

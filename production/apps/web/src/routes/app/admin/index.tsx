@@ -11,6 +11,7 @@ import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRu
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
 import { AdminPipelinesPage } from "../../../pages/admin/AdminPipelinesPage.js";
+import { AdminDataRetentionPage } from "../../../pages/admin/AdminDataRetentionPage.js";
 import { AdminPrivacyPage } from "../../../pages/admin/AdminPrivacyPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
 import { appRoute } from "../shell.js";
@@ -112,4 +113,11 @@ export const adminAiAgentCommunicationTestRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/agents/communication/test",
   component: AdminAiAgentCommunicationTestPage,
+});
+
+/** Fase 1 do doc 14 — LGPD: política de retenção, pedidos de titular e exportação do tenant. */
+export const adminDataRetentionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/data-retention",
+  component: AdminDataRetentionPage,
 });

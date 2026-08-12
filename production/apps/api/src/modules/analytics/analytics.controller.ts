@@ -3,15 +3,20 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { AnalyticsService } from "./analytics.service.js";
 
 /**
- * `GET /analytics/*` (doc 10 §3 Fase 11) — só leitura agregada, mesmo padrão de guard que as
- * demais listagens do sistema (`JwtAuthGuard` global, sem guard extra — ver
- * `OpportunitiesController.list`): o recorte de visibilidade por perfil já é aplicado dentro
- * de `AnalyticsService` via o `list()` de cada módulo dono, não precisa de um segundo guard
- * aqui.
+ * `GET /analytics/*` (doc 10 §3 Fase 11) — só leitura agregada; o recorte de visibilidade por
+ * perfil já é aplicado dentro de `AnalyticsService` via o `list()` de cada módulo dono.
+ *
+ * Fase 1 do doc 14: até aqui não havia fronteira nenhuma além do JWT — qualquer usuário
+ * autenticado via todos os números da organização, embora o catálogo de perfis (doc 01
+ * §13.3/§13.5) diga "Relatórios: sem acesso" para dois dos quatro perfis. `ReportsViewGuard`
+ * torna isso configurável de verdade: a capacidade `reports.view` nasceu concedida aos 4
+ * perfis de sistema (nenhuma organização existente perde acesso), e um perfil novo criado
+ * sem ela recebe 403 real aqui.
  */
 @ApiTags("analytics")
 @Controller("analytics")
@@ -19,7 +24,7 @@ export class AnalyticsController {
   constructor(@Inject(AnalyticsService) private readonly analytics: AnalyticsService) {}
 
   @Get("pipeline-overview")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -30,7 +35,7 @@ export class AnalyticsController {
   }
 
   @Get("pipeline-risk")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -45,7 +50,7 @@ export class AnalyticsController {
   }
 
   @Get("data-quality")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -56,7 +61,7 @@ export class AnalyticsController {
   }
 
   @Get("closing-metrics")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -72,7 +77,7 @@ export class AnalyticsController {
   }
 
   @Get("seller-activity")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -88,7 +93,7 @@ export class AnalyticsController {
   }
 
   @Get("lead-origin-performance")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Taxa de conversão e receita ganha por origem de lead" })
   leadOriginPerformance(
@@ -99,7 +104,7 @@ export class AnalyticsController {
   }
 
   @Get("forecast")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

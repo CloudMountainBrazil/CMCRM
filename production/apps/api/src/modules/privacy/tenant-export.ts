@@ -1,0 +1,141 @@
+/**
+ * Contrato do arquivo de exportação de dados do tenant (Fase 1 do doc 14 §2 item 5 — até
+ * aqui só existia IMPORT de CSV, nenhuma saída).
+ *
+ * A ordem de `EXPORTED_TABLES` é a ordem de CRIAÇÃO das tabelas nas migrations, que é
+ * topologicamente válida para as chaves estrangeiras — reimportar seguindo esta lista de cima
+ * para baixo nunca esbarra numa FK cujo destino ainda não existe. A única circularidade real
+ * (`users.team_id`/`users.permission_profile_id` apontam para tabelas criadas DEPOIS de
+ * `users`) é resolvida pelo importador em duas fases, não mexendo nesta ordem.
+ */
+export const EXPORTED_TABLES = [
+  "organizations",
+  "users",
+  "teams",
+  "permission_profiles",
+  "companies",
+  "people",
+  "company_people",
+  "pipelines",
+  "stages",
+  "opportunities",
+  "opportunity_stage_history",
+  "leads",
+  "sla_events",
+  "activities",
+  "tasks",
+  "communications",
+  "communication_messages",
+  "communication_message_attachments",
+  "documents",
+  "meetings",
+  "products",
+  "proposals",
+  "proposal_items",
+  "approvals",
+  "approval_items",
+  "ai_agent_settings",
+  "ai_runs",
+  "ai_knowledge_entries",
+  "ai_memory_entries",
+  "audit_log",
+  "economic_groups",
+  "economic_group_key_people",
+  "calendar_events",
+  "sales_targets",
+  "report_definitions",
+  "ai_saved_analyses",
+  "copilot_conversations",
+  "copilot_messages",
+  "notifications",
+  "data_retention_policies",
+  "data_subject_requests",
+] as const;
+
+export type ExportedTable = (typeof EXPORTED_TABLES)[number];
+
+/**
+ * O que fica DE FORA, e por quê — a exportação é do dado do cliente, não de um backup físico
+ * do banco:
+ *
+ * - `integration_connections`, `integration_watches`, `integration_custom_email_connections`,
+ *   `integration_calendar_connections`: guardam credencial OAuth/IMAP cifrada. Um arquivo de
+ *   exportação sai do perímetro do sistema por definição (o cliente baixa e leva embora);
+ *   colocar segredo de acesso a caixa de e-mail dentro dele transformaria o recurso de
+ *   portabilidade num vazamento de credencial. Reconectar integração é passo manual do
+ *   restore, e está documentado no manifesto.
+ * - `document_chunks`: embeddings derivados do conteúdo dos documentos, reproduzíveis pelo
+ *   reprocessamento. São o maior volume do banco e não acrescentam informação nenhuma.
+ * - `job_runs`, `platform_installation_status`: dados da INSTALAÇÃO, não do tenant (nem têm
+ *   `organization_id`).
+ */
+export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  integration_connections: "contém credencial cifrada de integração",
+  integration_watches: "contém estado de credencial de integração",
+  integration_custom_email_connections: "contém credencial cifrada de e-mail",
+  integration_calendar_connections: "contém credencial cifrada de calendário",
+  document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
+  job_runs: "dado da instalação, não do tenant",
+  platform_installation_status: "dado da instalação, não do tenant",
+};
+
+/**
+ * Colunas geradas pelo Postgres, que não podem ser inseridas de volta (`tsvector` calculado).
+ * Ficam fora do arquivo para o importador não precisar conhecer exceção nenhuma.
+ */
+export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
+  people: ["search_vector"],
+  /**
+   * Achado da revisão de segurança desta fase: `organizations` é exportada com `select *` e
+   * carrega a chave de API do provedor de LLM do cliente, cifrada com a chave GLOBAL da
+   * instalação (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Um ciphertext fora do perímetro, com
+   * chave mestra reutilizada por toda a instalação, é exatamente o risco que motivou excluir
+   * `integration_connections` — a política valia para as tabelas de integração e vazava por
+   * esta coluna. No restore, a credencial de IA é reconfigurada pela Administração.
+   */
+  organizations: ["ai_byo_api_key_ciphertext"],
+};
+
+export const TENANT_EXPORT_FORMAT = "cmcrm-tenant-export";
+export const TENANT_EXPORT_VERSION = 1;
+
+export interface TenantExportManifest {
+  format: typeof TENANT_EXPORT_FORMAT;
+  version: number;
+  generatedAt: string;
+  organizationId: string;
+  organizationName: string;
+  rowCounts: Record<string, number>;
+  totalRows: number;
+  excludedTables: Record<string, string>;
+  /**
+   * SHA-256 do bloco `data` serializado de forma canônica (tabelas na ordem de
+   * `EXPORTED_TABLES`). É o que torna "arquivo íntegro" uma afirmação verificável em vez de
+   * uma promessa — o importador recusa o arquivo se o hash não bater.
+   */
+  checksumSha256: string;
+}
+
+export interface TenantExportFile {
+  manifest: TenantExportManifest;
+  data: Record<string, Record<string, unknown>[]>;
+}
+
+/**
+ * Serialização canônica usada tanto para calcular quanto para conferir o checksum: as tabelas
+ * saem sempre na ordem de `EXPORTED_TABLES` e as chaves de cada linha em ordem alfabética,
+ * para que o mesmo conteúdo produza sempre o mesmo hash, independentemente de como o driver
+ * do Postgres devolveu as colunas.
+ */
+export function canonicalizeExportData(data: Record<string, Record<string, unknown>[]>): string {
+  const ordered: Record<string, unknown[]> = {};
+  for (const table of EXPORTED_TABLES) {
+    const rows = data[table] ?? [];
+    ordered[table] = rows.map((row) => {
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(row).sort()) sorted[key] = row[key];
+      return sorted;
+    });
+  }
+  return JSON.stringify(ordered);
+}

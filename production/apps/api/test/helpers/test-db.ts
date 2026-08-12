@@ -68,14 +68,63 @@ export async function createSyntheticOrg(namePrefix: string): Promise<SyntheticO
   return { id, slug, name: namePrefix };
 }
 
+/**
+ * Fase 1 do doc 14: a permissão virou DADO (`permission_profiles.capabilities`, migration
+ * 0036) e um `member` sem perfil atribuído não tem capacidade nenhuma — recebe 403 real nos
+ * guards de escrita. Isso é o comportamento correto (o modelo antigo comparava
+ * `slug !== "visualizador"`, então "sem perfil" passava por acidente do `!==`), e não afeta
+ * dado real: no banco de dev, todos os usuários sem perfil são `org_admin`, que é papel
+ * estrutural e passa sempre.
+ *
+ * Um `member` de teste, porém, precisa refletir o usuário real — que sempre nasce com perfil,
+ * porque o convite (`POST /users/invite`) exige um. Este helper passa a garantir o perfil
+ * padrão de escrita comercial da organização sintética, para que specs de OUTROS assuntos
+ * (IDOR, aprovações) não fiquem testando permissão sem querer.
+ */
+async function ensureBusinessWriteProfile(org: SyntheticOrg): Promise<string> {
+  const existing = await getMigratorDb()
+    .selectFrom("permission_profiles")
+    .select("id")
+    .where("organization_id", "=", org.id)
+    .where("slug", "=", "executivo-comercial")
+    .executeTakeFirst();
+  if (existing) return existing.id;
+
+  const created = await getMigratorDb()
+    .insertInto("permission_profiles")
+    .values({
+      organization_id: org.id,
+      slug: "executivo-comercial",
+      name: "Executivo Comercial",
+      capabilities: JSON.stringify([
+        "business.write",
+        "reports.view",
+        "sales_targets.write",
+        "approvals.decide",
+        "ai.governance",
+      ]),
+      is_system: true,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return created.id;
+}
+
 export async function createSyntheticUser(
   org: SyntheticOrg,
   email: string,
   role: "org_admin" | "member" = "member",
 ): Promise<SyntheticUser> {
+  const permissionProfileId = role === "member" ? await ensureBusinessWriteProfile(org) : null;
   const row = await getMigratorDb()
     .insertInto("users")
-    .values({ organization_id: org.id, email, name: email, role })
+    .values({
+      organization_id: org.id,
+      email,
+      name: email,
+      role,
+      ...(permissionProfileId ? { permission_profile_id: permissionProfileId } : {}),
+    })
     .returning(["id", "email", "role"])
     .executeTakeFirstOrThrow();
   return row;

@@ -143,6 +143,19 @@ Anthropic e Gemini **nunca foram executados de verdade** (comentários `:566-575
 `:640-646`). O Gemini tem colisão provável de `tool_call_id` entre passos
 (`:711` vs `:652-655`). Provar com credencial real ou marcar como não suportado.
 
+**O que a Fase 1 mudou e esta fase precisa considerar** (ajuste do passo 6 do §6.2, 12/08)
+- `ai_runs` passou a ter **política de retenção configurável por organização**
+  (`data_retention_policies`, migration 0038). Nasce **desligada**, então nada é apagado hoje —
+  mas o acumulado mensal de custo (item 4) não pode ser calculado assumindo que `ai_runs` é
+  histórico eterno: se o admin ligar a retenção, as execuções antigas somem de verdade. Ou o
+  acumulado passa a ser materializado em outro lugar, ou a UI diz honestamente que o histórico
+  é limitado pela retenção. Vale também para o card de billing da Fase 3.
+- `ai.governance` deixou de ser "quem é gestor-comercial" e virou uma **capacidade editável por
+  perfil**. O `AiGovernanceGuard` continua protegendo os mesmos endpoints (agentes, autonomia,
+  memória, trace/custo), com o mesmo resultado para os perfis existentes; a diferença é que a
+  organização agora pode conceder ou tirar essa capacidade de qualquer perfil. Nada a mudar na
+  Fase 2 por causa disso — só não presumir que "gestor" é sinônimo de "governa a IA".
+
 **Critério de aceite**
 - 429 simulado: execução se recupera, não perde tokens, e o trace mostra o retry.
 - Cache de prompt medido: `cache_read` > 0 em execução repetida (ou justificativa
@@ -490,6 +503,65 @@ Destaques por gravidade:
 3. **Realm do Keycloak** não auditado (política de senha/sessão/MFA vive lá).
 4. **Conector genérico multi-fornecedor de inteligência de reuniões** (Fathom,
    Fireflies, Gong) — o dono optou por implementação específica do Read.ai.
+5. **Fila de aprovação de desconto não tem decisão de "aprovar" possível** (achado da Fase 1,
+   12/08). Um item só entra na fila por exceder o teto de desconto da organização, e
+   `proposals.service.ts#markItemDiscountApproved` bloqueia aprovar qualquer item acima desse
+   mesmo teto (fix de CMCRM-P4-001, Fase 6 do programa de engenharia). Resultado: na prática
+   só é possível REJEITAR (o desconto é capado no limite) — "aprovação parcial" existe na UI
+   mas nunca pode ter um item aprovado. Falta a **segunda alçada** que aquele fix já declarou
+   inexistente. **Decisão do dono do produto**: definir o modelo de alçada (quem aprova acima
+   do teto e até quanto) — a Fase 3 já vai mexer em "alçadas de aprovação com faixas, níveis,
+   prazo e escalonamento", que é o lugar natural para resolver isto. O e2e `approvals.spec.ts`
+   foi atualizado nesta fase para afirmar o comportamento real (antes afirmava o contrário e
+   nunca rodava — ver item 7).
+6. **Retenção não cobre `job_runs`, `opportunity_stage_history` e `sla_events`** — as três não
+   têm GRANT de DELETE para `cmcrm_app` e não entraram no catálogo de retenção da Fase 1 (a
+   regra adotada foi: só entra tipo de dado que a varredura sabe apagar por completo). São
+   tabelas de trilha/telemetria sem dado pessoal direto; se um dia precisarem de expurgo,
+   exigem migration de GRANT/policy própria.
+7. **Exportação do tenant é síncrona e carrega tudo em memória** (achado Médio da revisão de
+   segurança da Fase 1). `GET /privacy/export` lê o tenant inteiro numa transação, serializa
+   duas vezes (checksum + resposta) e só então envia; sem streaming, sem paginação e sem
+   limite de concorrência. Num tenant grande, alguns pedidos simultâneos derrubam o processo
+   por memória. **Recomendação**: virar job assíncrono no Temporal escrevendo NDJSON em
+   storage, entregue por URL assinada — o mesmo padrão que a varredura de retenção já usa. O
+   rate limit global de API que faltava para conter o abuso já está no escopo da **Fase 3**.
+8. **`cmcrm_retention` é mínima por tabela, não por tenant** (achado Médio). A role tem apenas
+   `select, delete` em `audit_log` e nada mais, mas a policy filtra por `current_org_id()`, uma
+   GUC definida por quem detém a conexão — quem comprometer o worker do Temporal consegue ler
+   e apagar o ledger de qualquer organização, uma de cada vez. Mitigação estrutural: expor
+   apenas uma função `SECURITY DEFINER` (`purge_audit_log(org, cutoff)`) e revogar o DELETE
+   direto. Registrado, não corrigido nesta fase — exige rodada dedicada de migração e teste.
+9. **`audit_log` é a maior concentração de dado pessoal do sistema** e continua legível por
+   `cmcrm_app`. A Fase 1 passou a redigir a trilha do titular no direito ao esquecimento, mas
+   o ledger segue guardando `to_jsonb(old)` de todas as demais operações. Cifrar ou reduzir o
+   `changes` para colunas não sensíveis é a única mitigação estrutural.
+10. **Duas policies permissivas de scheduler sem recorte de role** — a nova
+    `data_retention_policies_select_scheduler` herda a mesma classe do CMCRM-P3-005 já
+    registrado (dado pouco sensível: tipo, prazo, ligado/desligado). Segue o mesmo plano de
+    correção por views `security_barrier`.
+11. **`GET /permission-profiles` é legível por qualquer membro autenticado** (necessário para
+    a tela de convite). Expõe o mapa de permissões da organização a um `visualizador`.
+    Avaliar restringir a `org_admin` servindo a tela de convite por outro caminho.
+12. **Identidade é uma conta por realm, compartilhada entre organizações.** A Fase 1 fechou o
+    dano imediato (desligar/remover agora só desabilita ou apaga a conta quando ela pertence
+    exclusivamente àquela organização; convidar um e-mail que já é de outra é recusado), mas o
+    acoplamento permanece: o mesmo e-mail em dois tenants continua sendo uma única conta.
+    Decisão de arquitetura de identidade, fora do escopo destas 7 fases.
+13. **`approvals-real-effect.spec.ts` depende de uma decisão do LLM.** O teste
+    "Inteligência de Oportunidade marca risco real" só passa quando o modelo escolhe chamar a
+    tool `mark_opportunity_at_risk`; numa execução de suíte completa ele falhou com
+    `concluido` em vez de `aguardando_aprovacao`, e passou nas execuções isoladas seguintes.
+    Não é regressão — é ausência de determinismo. **Recomendação para a Fase 2** (que já vai
+    mexer em structured output e `strict: true`): tornar a decisão verificável sem depender de
+    sorte, por exemplo exigindo schema de saída ou fixando o caminho da tool no modo de teste.
+14. **15 specs de e2e não carregavam o `.env`** e só funcionavam por efeito colateral da ordem
+   de execução (outro spec importava `dotenv/config` no mesmo processo e populava
+   `CMCRM_API_URL_BASE` para os seguintes). O `approvals.spec.ts` — que roda antes de qualquer
+   um deles na ordem alfabética — falhava desde que a Fase 0 do doc 12 ligou HTTPS, batendo em
+   `http://localhost:3000`. Corrigido nesta fase (import explícito nos 15). **Fica a
+   recomendação**: mover o carregamento para `playwright.config.ts`, para que nenhum spec novo
+   volte a depender de ordem.
 
 ---
 
@@ -499,7 +571,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 
 | Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
 |---|---|---|---|---|---|---|---|
-| 1 | não iniciada | — | — | — | — | — | — |
+| 1 | concluída | `eng/fase-01-conformidade-governanca` / PR #9 | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | não iniciada | — | — | — | — | — | — |
 | 3 | não iniciada | — | — | — | — | — | — |
 | 4 | não iniciada | — | — | — | — | — | — |
@@ -654,6 +726,11 @@ com data de verificação.
 Os adapters Anthropic e Gemini NUNCA foram executados de verdade. Prove com credencial
 real ou marque explicitamente como não suportados na UI. O Gemini tem colisão provável
 de tool_call_id entre passos.
+
+A Fase 1 fechou e deixou UM ponto que te afeta: `ai_runs` agora tem política de retenção
+configurável por organização (migration 0038), que nasce desligada. Ao contabilizar custo
+acumulado, não presuma histórico eterno — ou materialize o acumulado, ou diga na UI que o
+histórico é limitado pela retenção. Detalhes no §2 desta fase.
 
 Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 3 — ela depende do
 custo estar contabilizado para o card de billing ser honesto).

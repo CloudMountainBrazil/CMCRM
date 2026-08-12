@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { Badge, SkeletonStack, Tabs } from "design-system";
 import {
+  listCapabilities,
   listPermissionProfiles,
   listTeams,
   listUsers,
+  type CapabilityDto,
   type PermissionProfileDto,
   type TeamDto,
   type UserDto,
@@ -12,6 +14,22 @@ import { AdminLayout } from "./AdminLayout.js";
 import { CreateTeamDialog } from "./CreateTeamDialog.js";
 import { userProfileLabel, userStatusBadge, userTeamLabel } from "./format.js";
 import { InviteUserDialog } from "./InviteUserDialog.js";
+import {
+  CreateProfileDialog,
+  DeleteProfileButton,
+  EditProfileDialog,
+} from "./PermissionProfileDialogs.js";
+import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
+import {
+  DeactivateUserDialog,
+  ReactivateUserButton,
+  RemoveUserDialog,
+} from "./UserLifecycleDialogs.js";
+
+/** Concordância de número — "1 usuários ativos" é o tipo de detalhe que denuncia tela gerada. */
+function plural(count: number, singular: string, pluralForm: string): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
 
 export interface AdminUsersPageProps {
   initialTab?: "lista" | "perfis" | "equipes";
@@ -21,6 +39,7 @@ interface AdminUsersData {
   users: UserDto[];
   teams: TeamDto[];
   accessProfiles: PermissionProfileDto[];
+  capabilities: CapabilityDto[];
   loading: boolean;
 }
 
@@ -29,17 +48,24 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
     users: [],
     teams: [],
     accessProfiles: [],
+    capabilities: [],
     loading: true,
   });
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([listUsers(), listTeams(), listPermissionProfiles()]).then(
-      ([users, teams, accessProfiles]) => {
-        if (!cancelled) setData({ users, teams, accessProfiles, loading: false });
-      },
-    );
+    // `includeInactive` aqui e só aqui: esta é a única tela cujo propósito inclui ver quem
+    // foi desligado (Fase 1 do doc 14). Todo o resto do produto continua recebendo só quem
+    // pode receber trabalho.
+    Promise.all([
+      listUsers({ includeInactive: true }),
+      listTeams(),
+      listPermissionProfiles(),
+      listCapabilities(),
+    ]).then(([users, teams, accessProfiles, capabilities]) => {
+      if (!cancelled) setData({ users, teams, accessProfiles, capabilities, loading: false });
+    });
     return () => {
       cancelled = true;
     };
@@ -49,13 +75,13 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
 }
 
 /**
- * `/app/admin/users` + `/app/admin/teams` — evolução de `AdminUsersPage.tsx` do protótipo
- * (Gate D, Fase 11): mesmas 3 abas (Usuários/Perfis de acesso/Equipes), dado real via
- * `useAdminUsersData` em vez de MSW. "Convidar usuário" e "+ Nova equipe" eram toasts fora
- * de escopo no protótipo — Fase 1 os torna reais (doc 10 §3). "Novo perfil"/"Editar
- * permissões" continuam fora de escopo (os 4 perfis são um catálogo fixo do doc 01
- * §13.3-13.6 — editá-los não é um critério desta fase), removidos em vez de virar toast
- * (doc 10 §2 item 9: nenhuma fase promete o que não construiu).
+ * `/app/admin/users` + `/app/admin/teams` — 3 abas (Usuários/Perfis de acesso/Equipes).
+ *
+ * Fase 1 do doc 14: as três abas deixaram de ser só leitura. Usuários ganharam ciclo de vida
+ * real (desativar/reativar/remover, com transferência de carteira); perfis deixaram de ser um
+ * catálogo fixo de 4 e viraram dado editável da organização, com a matriz de capacidades que
+ * os guards do backend consultam de verdade; equipes ganharam renomear, trocar gestor,
+ * desativar e excluir.
  */
 export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const data = useAdminUsersData();
@@ -69,16 +95,25 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
     );
   }
 
-  const { users, teams, accessProfiles } = data;
+  const { users, teams, accessProfiles, capabilities } = data;
+  const activeUsers = users.filter((u) => u.status === "ativo" || u.status === "convite-pendente");
   const activeProfile: PermissionProfileDto | undefined =
     accessProfiles.find((profile) => profile.id === selectedProfileId) ?? accessProfiles[0];
+  const capabilityLabel = (key: string) => capabilities.find((c) => c.key === key)?.label ?? key;
 
   return (
     <AdminLayout
       active="usuarios"
       title="Usuários e equipes"
-      description={`${users.length} usuários ativos · ${teams.length} equipes · ${accessProfiles.length} perfis de acesso`}
-      actions={<InviteUserDialog teams={teams} onInvited={data.refetch} />}
+      description={[
+        plural(activeUsers.length, "usuário ativo", "usuários ativos"),
+        plural(users.length - activeUsers.length, "desligado", "desligados"),
+        plural(teams.length, "equipe", "equipes"),
+        plural(accessProfiles.length, "perfil de acesso", "perfis de acesso"),
+      ].join(" · ")}
+      actions={
+        <InviteUserDialog teams={teams} profiles={accessProfiles} onInvited={data.refetch} />
+      }
     >
       <Tabs
         ariaLabel="Abas de Usuários e equipes"
@@ -96,6 +131,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                       <th className="px-3 py-2">Perfil</th>
                       <th className="px-3 py-2">Equipe</th>
                       <th className="px-3 py-2">Status</th>
+                      <th className="px-3 py-2 text-right">Ações</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -103,11 +139,52 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                       const badge = userStatusBadge(user);
                       return (
                         <tr key={user.id} className="border-b border-border last:border-b-0">
-                          <td className="px-3 py-2 font-medium text-text">{user.name}</td>
+                          <td className="px-3 py-2 font-medium text-text">
+                            <span className="flex flex-col">
+                              {user.name}
+                              <span className="font-normal text-text-muted">{user.email}</span>
+                            </span>
+                          </td>
                           <td className="px-3 py-2 text-text-soft">{userProfileLabel(user)}</td>
                           <td className="px-3 py-2 text-text-muted">{userTeamLabel(user)}</td>
                           <td className="px-3 py-2">
-                            <Badge variant={badge.variant}>{badge.label}</Badge>
+                            <span className="flex flex-col items-start gap-1">
+                              <Badge variant={badge.variant}>{badge.label}</Badge>
+                              {user.deactivationReason ? (
+                                <span className="text-[11px] text-text-muted">
+                                  {user.deactivationReason}
+                                </span>
+                              ) : null}
+                            </span>
+                          </td>
+                          <td className="w-px whitespace-nowrap px-3 py-2 align-top">
+                            <div className="flex justify-end gap-1.5">
+                              {user.status === "removido" ? (
+                                <span className="text-[11px] text-text-muted">—</span>
+                              ) : user.status === "inativo" ? (
+                                <>
+                                  <ReactivateUserButton user={user} onDone={data.refetch} />
+                                  <RemoveUserDialog
+                                    user={user}
+                                    users={users}
+                                    onDone={data.refetch}
+                                  />
+                                </>
+                              ) : (
+                                <>
+                                  <DeactivateUserDialog
+                                    user={user}
+                                    users={users}
+                                    onDone={data.refetch}
+                                  />
+                                  <RemoveUserDialog
+                                    user={user}
+                                    users={users}
+                                    onDone={data.refetch}
+                                  />
+                                </>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -121,51 +198,73 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
             value: "perfis",
             label: "Perfis de acesso",
             content: (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-[200px_1fr]">
-                <div className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface p-1.5">
-                  {accessProfiles.map((profile) => (
-                    <button
-                      key={profile.id}
-                      type="button"
-                      aria-current={activeProfile?.id === profile.id ? "true" : undefined}
-                      onClick={() => setSelectedProfileId(profile.id)}
-                      className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
-                    >
-                      {profile.name}
-                    </button>
-                  ))}
+              <div className="flex flex-col gap-3">
+                <div className="flex justify-end">
+                  <CreateProfileDialog capabilities={capabilities} onDone={data.refetch} />
                 </div>
-                {activeProfile ? (
-                  <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-                    <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
-                      {activeProfile.name}
-                      <Badge variant="inactive">
-                        {
-                          users.filter((user) => user.permissionProfileId === activeProfile.id)
-                            .length
-                        }{" "}
-                        usuários
-                      </Badge>
-                    </h4>
-                    <div className="flex flex-col">
-                      {activeProfile.permissions.map((row) => (
-                        <div
-                          key={row.category}
-                          className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0"
-                        >
-                          <span className="text-text">{row.category}</span>
-                          <span
-                            className={
-                              row.restricted ? "font-medium text-danger" : "text-text-muted"
-                            }
-                          >
-                            {row.level}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-[220px_1fr]">
+                  <div className="flex flex-col gap-0.5 rounded-ds border border-border bg-surface p-1.5">
+                    {accessProfiles.map((profile) => (
+                      <button
+                        key={profile.id}
+                        type="button"
+                        aria-current={activeProfile?.id === profile.id ? "true" : undefined}
+                        onClick={() => setSelectedProfileId(profile.id)}
+                        className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
+                      >
+                        {profile.name}
+                      </button>
+                    ))}
                   </div>
-                ) : null}
+                  {activeProfile ? (
+                    <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+                          {activeProfile.name}
+                          <Badge variant="inactive">
+                            {plural(activeProfile.userCount, "usuário", "usuários")}
+                          </Badge>
+                          {activeProfile.isSystem ? (
+                            <Badge variant="inactive">Perfil de sistema</Badge>
+                          ) : null}
+                        </h4>
+                        <div className="flex flex-wrap gap-1.5">
+                          <EditProfileDialog
+                            profile={activeProfile}
+                            capabilities={capabilities}
+                            onDone={data.refetch}
+                          />
+                          {activeProfile.isSystem ? null : (
+                            <DeleteProfileButton profile={activeProfile} onDone={data.refetch} />
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex flex-col">
+                        {capabilities.map((capability) => {
+                          const granted = activeProfile.capabilities.includes(capability.key);
+                          return (
+                            <div
+                              key={capability.key}
+                              className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0"
+                            >
+                              <span className="flex flex-col">
+                                <span className="text-text">{capabilityLabel(capability.key)}</span>
+                                <span className="text-[11px] text-text-muted">
+                                  {capability.category}
+                                </span>
+                              </span>
+                              <span
+                                className={granted ? "text-text-muted" : "font-medium text-danger"}
+                              >
+                                {granted ? "Permitido" : "Sem acesso"}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             ),
           },
@@ -177,21 +276,26 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                 <div className="flex justify-end">
                   <CreateTeamDialog onCreated={data.refetch} />
                 </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {teams.map((team) => (
                     <div
                       key={team.id}
                       className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface p-4"
                     >
-                      <span className="font-sans text-[13px] font-semibold text-text">
+                      <span className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
                         {team.name}
+                        {team.isActive ? null : <Badge variant="inactive">Desativada</Badge>}
                       </span>
                       <span className="font-sans text-xs text-text-muted">
-                        {team.memberCount} membros
+                        {plural(team.memberCount, "membro", "membros")}
                       </span>
                       <span className="font-sans text-xs text-text-muted">
                         Gestor: {team.managerName ?? "—"}
                       </span>
+                      <div className="mt-1.5 flex flex-wrap gap-1.5">
+                        <EditTeamDialog team={team} users={users} onDone={data.refetch} />
+                        <TeamStateActions team={team} onDone={data.refetch} />
+                      </div>
                     </div>
                   ))}
                 </div>

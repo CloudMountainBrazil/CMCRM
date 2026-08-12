@@ -4,6 +4,10 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { readStoredObject } from "./storage/filesystem-storage.js";
+import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
+
+// Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
+export type { RetentionSweepResult };
 import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
 import { extractPdfText } from "./documents/pdf.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
@@ -46,6 +50,77 @@ function getDb(): Kysely<Database> {
     dbInstance = createDb(createPool(connectionString, 5));
   }
   return dbInstance;
+}
+
+/**
+ * Pool da role `cmcrm_retention` (migration 0038) — existe só para apagar `audit_log`, que é
+ * imutável para `cmcrm_app` desde a migration 0013. Aberto sob demanda: instalação que nunca
+ * ligou retenção de auditoria nunca abre esta conexão.
+ */
+let retentionDbInstance: Kysely<Database> | undefined;
+
+function getRetentionDb(): Kysely<Database> {
+  if (!retentionDbInstance) {
+    const connectionString = process.env.RETENTION_DATABASE_URL;
+    if (!connectionString)
+      throw new Error("RETENTION_DATABASE_URL ausente (worker do Temporal precisa do mesmo .env do apps/api)");
+    retentionDbInstance = createDb(createPool(connectionString, 2));
+  }
+  return retentionDbInstance;
+}
+
+export interface RunRetentionSweepInput {
+  /** Execução manual pela Administração limita a varredura a uma organização. */
+  organizationId?: string;
+  /** Quem clicou em "Executar expurgo agora" — ausente quando é o Schedule diário. */
+  actorUserId?: string;
+}
+
+/**
+ * Fase 1 do doc 14 (LGPD): expurgo agendado. A lógica vive em `privacy/retention-sweep.ts`;
+ * aqui fica só a fronteira de activity — pools, storage e o registro de progresso em
+ * `job_runs` (mesmo padrão de `runSlaSweep`).
+ */
+export async function runRetentionSweepActivity(input: RunRetentionSweepInput = {}): Promise<RetentionSweepResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "retencao_lgpd", 1);
+  try {
+    const result = await runRetentionSweep({
+      db,
+      retentionDb: getRetentionDb(),
+      storageRoot: getStorageRoot(),
+      organizationId: input.organizationId,
+      actorUserId: input.actorUserId,
+    });
+    const total = Object.values(result.deletedByType).reduce((sum, n) => sum + n, 0);
+    const detail = `${result.organizationsScanned} organização(ões), ${total} registro(s) expurgado(s), ${result.storageObjectsDeleted} arquivo(s) removido(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    await finishJobRun(db, jobRunId, "falhou", error instanceof Error ? error.message : String(error));
+    throw error;
+  }
+}
+
+export interface PurgeSubjectAuditInput {
+  organizationId: string;
+  entityIds: string[];
+}
+
+/**
+ * Fase 1 do doc 14 — completa o direito ao esquecimento apagando a trilha de auditoria que
+ * guardava a linha ORIGINAL do titular (ver `purgeSubjectAuditTrail`). Activity separada da
+ * varredura porque é síncrona: o administrador está esperando a confirmação do pedido.
+ */
+export async function purgeSubjectAuditActivity(
+  input: PurgeSubjectAuditInput,
+): Promise<{ auditEntriesDeleted: number }> {
+  return purgeSubjectAuditTrail({
+    retentionDb: getRetentionDb(),
+    organizationId: input.organizationId,
+    entityIds: input.entityIds,
+  });
 }
 
 export interface SlaSweepResult {

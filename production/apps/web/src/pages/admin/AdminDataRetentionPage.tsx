@@ -1,0 +1,406 @@
+import { useEffect, useState } from "react";
+import { Badge, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import { ApiError } from "../../api/client.js";
+import {
+  downloadTenantExport,
+  executeDataSubjectRequest,
+  listDataSubjectRequests,
+  listRetentionPolicies,
+  rejectDataSubjectRequest,
+  runRetentionSweep,
+  upsertRetentionPolicy,
+  type DataSubjectRequestDto,
+  type RetentionPolicyDto,
+  type RetentionSweepResultDto,
+} from "../../api/privacy.js";
+import { AdminLayout } from "./AdminLayout.js";
+import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
+
+const REQUEST_KIND_LABEL: Record<string, string> = {
+  acesso: "Acesso aos dados",
+  esquecimento: "Esquecimento",
+  portabilidade: "Portabilidade",
+};
+
+const REQUEST_STATUS_BADGE: Record<
+  string,
+  { label: string; variant: "success" | "warning" | "danger" }
+> = {
+  pendente: { label: "Pendente", variant: "warning" },
+  concluido: { label: "Concluído", variant: "success" },
+  rejeitado: { label: "Rejeitado", variant: "danger" },
+};
+
+function formatDate(value: string | null): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleString("pt-BR");
+}
+
+/**
+ * `/app/admin/data-retention` — Fase 1 do doc 14. Até esta fase o repositório não tinha
+ * NENHUMA linha de LGPD/retenção; esta tela é a superfície de tudo o que a fase entregou:
+ * política por tipo de dado, execução do expurgo, pedidos de titular e exportação do tenant.
+ *
+ * Duas decisões de interface que valem registro: toda política aparece mesmo quando nunca foi
+ * configurada (com o padrão sugerido e desligada, para o admin ver o que existe sem que nada
+ * seja apagado por omissão), e as ações irreversíveis dizem em texto o que fazem antes do
+ * botão — expurgo e esquecimento não têm desfazer.
+ */
+export function AdminDataRetentionPage() {
+  const [policies, setPolicies] = useState<RetentionPolicyDto[]>([]);
+  const [requests, setRequests] = useState<DataSubjectRequestDto[]>([]);
+  // `loaded` (e não `loading`) controla o skeleton: usar o estado de carregamento a cada
+  // refetch desmontava a página inteira e o `Tabs` voltava para a primeira aba — depois de
+  // salvar uma política ou registrar um pedido, o administrador era jogado de volta ao começo.
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [generation, setGeneration] = useState(0);
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
+  const [busyType, setBusyType] = useState<string | null>(null);
+  const [sweepResult, setSweepResult] = useState<RetentionSweepResultDto | null>(null);
+  const [sweeping, setSweeping] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportInfo, setExportInfo] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([listRetentionPolicies(), listDataSubjectRequests()])
+      .then(([policyRows, requestRows]) => {
+        if (cancelled) return;
+        setPolicies(policyRows);
+        setRequests(requestRows);
+      })
+      .catch((err) => {
+        if (!cancelled)
+          setError(err instanceof ApiError ? err.message : "Não foi possível carregar.");
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [generation]);
+
+  const refetch = () => setGeneration((g) => g + 1);
+
+  async function savePolicy(policy: RetentionPolicyDto, enabled: boolean) {
+    setBusyType(policy.dataType);
+    setError(null);
+    try {
+      await upsertRetentionPolicy(policy.dataType, {
+        retentionDays: drafts[policy.dataType] ?? policy.retentionDays,
+        enabled,
+      });
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar a política.");
+    } finally {
+      setBusyType(null);
+    }
+  }
+
+  async function handleSweep() {
+    setSweeping(true);
+    setError(null);
+    setSweepResult(null);
+    try {
+      setSweepResult(await runRetentionSweep());
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível executar o expurgo.");
+    } finally {
+      setSweeping(false);
+    }
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    setError(null);
+    setExportInfo(null);
+    try {
+      const { blob, fileName } = await downloadTenantExport();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = fileName;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setExportInfo(`Arquivo gerado: ${fileName} (${(blob.size / 1024).toFixed(0)} KB)`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível exportar.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleRequestAction(request: DataSubjectRequestDto, action: "execute" | "reject") {
+    setError(null);
+    try {
+      if (action === "execute") await executeDataSubjectRequest(request.id);
+      else await rejectDataSubjectRequest(request.id);
+      refetch();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível concluir a ação.");
+    }
+  }
+
+  if (!loaded) {
+    return (
+      <AdminLayout active="retencao" title="Dados e retenção">
+        <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+
+  const enabledCount = policies.filter((p) => p.enabled).length;
+
+  return (
+    <AdminLayout
+      active="retencao"
+      title="Dados e retenção (LGPD)"
+      description={`${enabledCount} de ${policies.length} políticas de retenção ativas · ${
+        requests.filter((r) => r.status === "pendente").length
+      } ${
+        requests.filter((r) => r.status === "pendente").length === 1
+          ? "pedido de titular pendente"
+          : "pedidos de titular pendentes"
+      }`}
+    >
+      {error ? (
+        <p className="mb-3 rounded-ds border border-danger bg-danger-bg px-3 py-2 font-sans text-[12px] text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      <Tabs
+        ariaLabel="Abas de dados e retenção"
+        defaultValue="retencao"
+        items={[
+          {
+            value: "retencao",
+            label: "Retenção",
+            content: (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-surface p-4">
+                  <p className="max-w-2xl font-sans text-xs text-text-soft">
+                    A varredura roda automaticamente uma vez por dia e apaga em definitivo tudo que
+                    passou do prazo nas políticas <strong>ativas</strong>. Política desligada não
+                    apaga nada. Executar agora vale só para esta organização.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={sweeping}
+                    onClick={handleSweep}
+                  >
+                    {sweeping ? "Executando…" : "Executar expurgo agora"}
+                  </Button>
+                </div>
+
+                {sweepResult ? (
+                  <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-soft">
+                    <span className="font-semibold text-text">Resultado da varredura</span>
+                    <span>
+                      {Object.keys(sweepResult.deletedByType).length === 0
+                        ? "Nada estava fora do prazo — nenhum registro apagado."
+                        : Object.entries(sweepResult.deletedByType)
+                            .map(([type, count]) => `${count} × ${type}`)
+                            .join(" · ")}
+                    </span>
+                    <span>
+                      {sweepResult.storageObjectsDeleted} arquivo(s) removido(s) do storage
+                    </span>
+                    {sweepResult.errors.length > 0 ? (
+                      <span className="text-danger">{sweepResult.errors.join(" | ")}</span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                <div className="overflow-x-auto rounded-ds border border-border">
+                  <table className="w-full border-collapse font-sans text-xs">
+                    <thead>
+                      <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                        <th className="px-3 py-2">Tipo de dado</th>
+                        <th className="px-3 py-2">Prazo (dias)</th>
+                        <th className="px-3 py-2">Estado</th>
+                        <th className="px-3 py-2 text-right">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {policies.map((policy) => (
+                        <tr
+                          key={policy.dataType}
+                          className="border-b border-border last:border-b-0"
+                        >
+                          <td className="px-3 py-2">
+                            <span className="flex flex-col gap-0.5">
+                              <span className="font-medium text-text">{policy.label}</span>
+                              <span className="text-[11px] text-text-muted">
+                                {policy.description}
+                              </span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 align-top">
+                            <Input
+                              aria-label={`Prazo de retenção de ${policy.label}`}
+                              type="number"
+                              min={1}
+                              max={36500}
+                              className="w-24"
+                              value={String(drafts[policy.dataType] ?? policy.retentionDays)}
+                              onChange={(event) =>
+                                setDrafts((current) => ({
+                                  ...current,
+                                  [policy.dataType]: Number(event.target.value),
+                                }))
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-2 align-top">
+                            <Badge variant={policy.enabled ? "success" : "inactive"}>
+                              {policy.enabled ? "Ativa" : "Desligada"}
+                            </Badge>
+                          </td>
+                          <td className="w-px whitespace-nowrap px-3 py-2 align-top">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={busyType === policy.dataType}
+                                onClick={() => savePolicy(policy, policy.enabled)}
+                              >
+                                Salvar prazo
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                disabled={busyType === policy.dataType}
+                                onClick={() => savePolicy(policy, !policy.enabled)}
+                              >
+                                {policy.enabled ? "Desligar" : "Ativar"}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ),
+          },
+          {
+            value: "titulares",
+            label: "Pedidos de titular",
+            content: (
+              <div className="flex flex-col gap-3">
+                <div className="flex justify-end">
+                  <RegisterDataSubjectRequestDialog onDone={refetch} />
+                </div>
+                {requests.length === 0 ? (
+                  <EmptyState
+                    title="Nenhum pedido registrado"
+                    description="Pedidos de acesso, esquecimento ou portabilidade aparecem aqui assim que forem registrados."
+                  />
+                ) : (
+                  <div className="overflow-x-auto rounded-ds border border-border">
+                    <table className="w-full border-collapse font-sans text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                          <th className="px-3 py-2">Titular</th>
+                          <th className="px-3 py-2">Tipo</th>
+                          <th className="px-3 py-2">Registrado em</th>
+                          <th className="px-3 py-2">Executado em</th>
+                          <th className="px-3 py-2">Status</th>
+                          <th className="px-3 py-2 text-right">Ações</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {requests.map((request) => {
+                          const badge = REQUEST_STATUS_BADGE[request.status];
+                          return (
+                            <tr key={request.id} className="border-b border-border last:border-b-0">
+                              <td className="px-3 py-2 font-medium text-text">
+                                {request.subjectLabel}
+                                <span className="block font-normal text-text-muted">
+                                  {request.subjectType}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-text-soft">
+                                {REQUEST_KIND_LABEL[request.kind] ?? request.kind}
+                              </td>
+                              <td className="px-3 py-2 text-text-muted">
+                                {formatDate(request.createdAt)}
+                              </td>
+                              <td className="px-3 py-2 text-text-muted">
+                                {formatDate(request.executedAt)}
+                              </td>
+                              <td className="px-3 py-2">
+                                <Badge variant={badge?.variant ?? "inactive"}>
+                                  {badge?.label ?? request.status}
+                                </Badge>
+                              </td>
+                              <td className="w-px whitespace-nowrap px-3 py-2 align-top">
+                                {request.status === "pendente" ? (
+                                  <div className="flex justify-end gap-1.5">
+                                    {request.kind === "esquecimento" ? (
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => handleRequestAction(request, "execute")}
+                                      >
+                                        Executar (irreversível)
+                                      </Button>
+                                    ) : null}
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      onClick={() => handleRequestAction(request, "reject")}
+                                    >
+                                      Recusar
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  <span className="block text-right text-[11px] text-text-muted">
+                                    —
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            ),
+          },
+          {
+            value: "exportacao",
+            label: "Exportação",
+            content: (
+              <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+                <p className="max-w-2xl font-sans text-xs text-text-soft">
+                  Gera um arquivo JSON com todos os dados desta organização, um manifesto com a
+                  contagem por tabela e um checksum SHA-256 que permite verificar a integridade
+                  depois. Credenciais de integração ficam de fora de propósito — o arquivo sai do
+                  sistema e não deve carregar segredo de acesso a caixa de e-mail ou calendário.
+                </p>
+                <div>
+                  <Button type="button" disabled={exporting} onClick={handleExport}>
+                    {exporting ? "Gerando…" : "Exportar dados da organização"}
+                  </Button>
+                </div>
+                {exportInfo ? (
+                  <p className="font-sans text-[12px] text-text-soft">{exportInfo}</p>
+                ) : null}
+              </div>
+            ),
+          },
+        ]}
+      />
+    </AdminLayout>
+  );
+}

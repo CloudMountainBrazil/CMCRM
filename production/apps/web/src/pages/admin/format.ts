@@ -6,10 +6,18 @@ export interface BadgeInfo {
   variant: BadgeVariant;
 }
 
+/** Fase 1 do doc 14: `users.status` passou a ter 4 estados (migration 0037). */
 export function userStatusBadge(user: UserDto): BadgeInfo {
-  return user.status === "convite-pendente"
-    ? { label: "Convite pendente", variant: "warning" }
-    : { label: "Ativo", variant: "success" };
+  switch (user.status) {
+    case "convite-pendente":
+      return { label: "Convite pendente", variant: "warning" };
+    case "inativo":
+      return { label: "Desativado", variant: "inactive" };
+    case "removido":
+      return { label: "Removido", variant: "danger" };
+    default:
+      return { label: "Ativo", variant: "success" };
+  }
 }
 
 export function userProfileLabel(user: UserDto): string {

@@ -23,6 +23,7 @@
     "temporal:up": "pnpm --filter infra-temporal temporal:up",
     "temporal:worker": "pnpm --filter infra-temporal worker",
     "temporal:ensure-schedule": "pnpm --filter infra-temporal ensure-schedule",
+    "temporal:ensure-retention-schedule": "pnpm --filter infra-temporal ensure-retention-schedule",
     "prepare": "git -C .. config core.hooksPath .husky || true"
   },
   "devDependencies": {

@@ -15,6 +15,7 @@
     "ensure-imap-poll-schedule": "tsx scripts/ensure-imap-poll-schedule.ts",
     "trigger-imap-poll-now": "tsx scripts/trigger-imap-poll-now.ts",
     "ensure-calendar-poll-schedule": "tsx scripts/ensure-calendar-poll-schedule.ts",
+    "ensure-retention-schedule": "tsx scripts/ensure-retention-schedule.ts",
     "trigger-calendar-poll-now": "tsx scripts/trigger-calendar-poll-now.ts",
     "start:google-watch-renewal": "tsx scripts/start-google-watch-renewal.ts",
     "terminate-workflow": "tsx scripts/terminate-workflow.ts",

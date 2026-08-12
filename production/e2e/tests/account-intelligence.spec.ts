@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
 /**
@@ -64,7 +65,12 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
 
   // --- sob demanda: botão "Enriquecer" dispara o fluxo real, mesmo sem contato novo -----
   await page.getByRole("button", { name: "Enriquecer" }).click();
-  await expect(page.getByText("Concluído")).toBeVisible({ timeout: 45_000 });
+  // `getByText("Concluído")` sem escopo casa também com o rodapé de jobs ("Sincronização de
+  // calendário — concluído"), o que torna a asserção não determinística: passa ou quebra por
+  // strict mode dependendo de quais jobs rodaram antes. Escopado ao painel de Inteligência.
+  await expect(
+    page.getByRole("tabpanel").getByText("Concluído", { exact: true }),
+  ).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Disparo manual", { exact: false })).toBeVisible();
   // Visão geral real da IA (achado real desta fase: sem dado nenhum — nem contato, nem
   // oportunidade —, o modelo real às vezes responde em texto livre sem citar `evidence`
@@ -96,6 +102,11 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   await page.getByRole("tab", { name: "Inteligência" }).click();
   await expect(page.getByText("Conta estratégica — enriquecimento automático real", { exact: false })).toBeVisible();
   // Sem clicar em "Enriquecer" — a análise já foi disparada pelo servidor na transição false→true.
-  await expect(page.getByText("Concluído")).toBeVisible({ timeout: 45_000 });
+  // `getByText("Concluído")` sem escopo casa também com o rodapé de jobs ("Sincronização de
+  // calendário — concluído"), o que torna a asserção não determinística: passa ou quebra por
+  // strict mode dependendo de quais jobs rodaram antes. Escopado ao painel de Inteligência.
+  await expect(
+    page.getByRole("tabpanel").getByText("Concluído", { exact: true }),
+  ).toBeVisible({ timeout: 45_000 });
   await expect(page.getByText("Disparo automático", { exact: false })).toBeVisible();
 });

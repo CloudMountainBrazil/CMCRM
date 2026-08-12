@@ -68,12 +68,22 @@ export interface UsersTable {
   role: string;
   team_id: string | null;
   permission_profile_id: string | null;
-  /** 'ativo' | 'convite-pendente'. */
+  /**
+   * 'ativo' | 'convite-pendente' | 'inativo' | 'removido' (migration 0037). `inativo` é
+   * reversível; `removido` é terminal e vem com os dados pessoais da linha já substituídos
+   * por marcadores (a linha sobrevive porque `users.id` é FK de todo o histórico).
+   */
   status: ColumnType<string, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
   /** Migration 0034 — preenchido pelo próprio usuário em "Minha conta", usado na assinatura de e-mail. */
   phone: string | null;
   job_title: string | null;
+  /** Migration 0037 — ciclo de vida real (desativar/reativar/remover). */
+  deactivated_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  deactivated_by_user_id: string | null;
+  deactivation_reason: string | null;
+  removed_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  removed_by_user_id: string | null;
 }
 
 export interface TeamsTable {
@@ -83,20 +93,65 @@ export interface TeamsTable {
   description: string | null;
   manager_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** Migration 0037 — desativar não esconde histórico, só tira a equipe de novas atribuições. */
+  is_active: ColumnType<boolean, boolean | undefined, boolean>;
+  updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** @deprecated Texto descritivo do catálogo antigo (migration 0003), removido pela 0036. */
 export interface PermissionProfileRow {
   category: string;
   level: string;
   restricted?: boolean;
 }
 
+/**
+ * Migration 0036: deixou de ser catálogo global e virou dado da organização, com as
+ * permissões em formato de DADOS (`capabilities` — as chaves que os 4 guards leem), não mais
+ * o texto descritivo `permissions` que nenhum guard consultava.
+ */
 export interface PermissionProfilesTable {
   id: Generated<string>;
+  organization_id: string;
   slug: string;
   name: string;
   job_role: string | null;
-  permissions: ColumnType<PermissionProfileRow[], string, never>;
+  capabilities: ColumnType<string[], string, string>;
+  /** Os 4 perfis criados junto com a organização: editáveis, nunca excluíveis. */
+  is_system: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0038 — política de retenção por tipo de dado e por organização (LGPD). */
+export interface DataRetentionPoliciesTable {
+  id: Generated<string>;
+  organization_id: string;
+  data_type: string;
+  retention_days: number;
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  updated_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Migration 0038 — pedido formal do titular (art. 18 LGPD) e o que foi executado. */
+export interface DataSubjectRequestsTable {
+  id: Generated<string>;
+  organization_id: string;
+  /** 'acesso' | 'esquecimento' | 'portabilidade'. */
+  kind: string;
+  /** 'pessoa' | 'lead'. */
+  subject_type: string;
+  subject_id: string | null;
+  subject_label: string;
+  /** 'pendente' | 'concluido' | 'rejeitado'. */
+  status: ColumnType<string, string | undefined, string>;
+  requested_by_user_id: string | null;
+  executed_by_user_id: string | null;
+  executed_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  notes: string | null;
+  result: ColumnType<unknown, string | null | undefined, string | null> | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -198,6 +253,8 @@ export interface PeopleTable {
   /** doc 12 Fase 16 (migration 0023) — proveniência real de contato trazido por enriquecimento externo. 'econodata' | null. */
   enrichment_source: string | null;
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  /** Migration 0038 (LGPD) — preenchido pelo direito ao esquecimento; a linha sobrevive sem dado pessoal. */
+  anonymized_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -304,6 +361,8 @@ export interface LeadsTable {
   ambiguous_matches: ColumnType<unknown, string | undefined, string>;
   /** Fase 10 (doc 10 §3): flag neutra própria de `leads` (doc 10 prompt desta fase) — setada/limpa por `LeadsService`, nunca escrita direta por `ai-agents`. */
   ai_suggestion_pending: ColumnType<boolean, boolean | undefined, boolean>;
+  /** Migration 0038 (LGPD) — mesmo mecanismo de `people.anonymized_at`. */
+  anonymized_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -1002,4 +1061,6 @@ export interface Database {
   copilot_messages: CopilotMessagesTable;
   notifications: NotificationsTable;
   job_runs: JobRunsTable;
+  data_retention_policies: DataRetentionPoliciesTable;
+  data_subject_requests: DataSubjectRequestsTable;
 }

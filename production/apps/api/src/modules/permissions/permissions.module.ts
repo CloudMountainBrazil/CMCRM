@@ -5,6 +5,7 @@ import { BusinessWriteGuard } from "./business-write.guard.js";
 import { OrgAdminGuard } from "./org-admin.guard.js";
 import { PermissionProfilesController } from "./permission-profiles.controller.js";
 import { PermissionProfilesService } from "./permission-profiles.service.js";
+import { ReportsViewGuard } from "./reports-view.guard.js";
 import { SalesTargetWriteGuard } from "./sales-target-write.guard.js";
 
 @Module({
@@ -16,6 +17,7 @@ import { SalesTargetWriteGuard } from "./sales-target-write.guard.js";
     BusinessWriteGuard,
     AiGovernanceGuard,
     SalesTargetWriteGuard,
+    ReportsViewGuard,
   ],
   exports: [
     PermissionProfilesService,
@@ -23,6 +25,7 @@ import { SalesTargetWriteGuard } from "./sales-target-write.guard.js";
     BusinessWriteGuard,
     AiGovernanceGuard,
     SalesTargetWriteGuard,
+    ReportsViewGuard,
   ],
 })
 export class PermissionsModule {}

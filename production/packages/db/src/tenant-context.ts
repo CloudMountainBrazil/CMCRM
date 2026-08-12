@@ -104,7 +104,10 @@ export async function withTenant<T>(
  * (1×, webhook WhatsApp resolvendo `organization_id` a partir de `phone_number_id`);
  * `infra/temporal/src/activities.ts` (3×, `withScheduler()` só para enumerar
  * `organizations.id`, todo acesso a dado de negócio depois disso passa por
- * `withTenant()` por organização — `runSlaSweep`/`runImapPoll`/`runCalendarPoll`).
+ * `withTenant()` por organização — `runSlaSweep`/`runImapPoll`/`runCalendarPoll`);
+ * `infra/temporal/src/privacy/retention-sweep.ts` (1×, Fase 1 do doc 14 — enumera as
+ * políticas de retenção ligadas via a policy `data_retention_policies_select_scheduler`
+ * da migration 0038, e apaga sempre dentro de `withTenant()` por organização).
  */
 export async function withScheduler<T>(
   db: Kysely<Database>,

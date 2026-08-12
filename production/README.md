@@ -32,6 +32,37 @@ pnpm --filter web dev     # http://localhost:5173
 #    (ou pnpm --filter e2e-production test, com DEV_USER_EMAIL/DEV_USER_PASSWORD no ambiente)
 ```
 
+## Retenção de dados (LGPD) — Fase 1 do doc 14
+
+O expurgo por retenção roda como um Schedule do Temporal (uma vez por dia) e precisa de duas
+coisas configuradas uma única vez por instalação:
+
+```bash
+# 1. a role dedicada da varredura: RETENTION_DATABASE_URL em packages/db/.env e
+#    infra/temporal/.env (ver os .env.example), depois
+pnpm --filter db migrate:up          # cria a role na migration 0038
+pnpm --filter db bootstrap:roles     # sincroniza a senha do .env
+
+# 2. o agendamento diário
+pnpm --filter infra-temporal ensure-retention-schedule
+```
+
+`cmcrm_retention` existe por um motivo específico: `audit_log` é imutável para a role da
+aplicação desde a migration 0013 (só `select, insert`, sem policy de update/delete), e reter
+trilha de auditoria é requisito de conformidade. Em vez de dar DELETE a `cmcrm_app` — o que
+desfaria a garantia de imutabilidade do ledger para o sistema inteiro — a varredura abre um
+pool separado cuja única permissão é apagar linha de `audit_log`, e ainda assim só dentro do
+tenant corrente.
+
+Nenhuma política nasce ligada: enquanto o administrador de cada organização não configurar
+prazo e ativar em **Administração → Dados e retenção**, a varredura não apaga nada.
+
+Para restaurar um tenant a partir de um arquivo de `GET /privacy/export`:
+
+```bash
+pnpm --filter db exec tsx scripts/import-tenant-export.ts <arquivo.json> [--database-url=…]
+```
+
 ## Estrutura
 
 ```

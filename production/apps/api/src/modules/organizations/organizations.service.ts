@@ -6,6 +6,7 @@ import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { sanitizeOutboundEmailHtml } from "../communications/outbound-email-sanitize.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
@@ -38,6 +39,8 @@ export class OrganizationsService {
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
+    @Inject(PermissionProfilesService)
+    private readonly permissionProfiles: PermissionProfilesService,
   ) {}
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
@@ -302,6 +305,12 @@ export class OrganizationsService {
         })
         .execute();
 
+      // Fase 1 do doc 14: os 4 perfis de acesso deixaram de ser catálogo global e passaram a
+      // ser dado da organização (migration 0036) — todo tenant novo precisa nascer com eles,
+      // senão "Perfis de acesso" abre vazia e nenhum convite consegue atribuir perfil.
+      // Antes do usuário admin de propósito: `insertAdminUser` não referencia perfil, mas a
+      // ordem deixa explícito que o catálogo da organização existe desde o primeiro INSERT.
+      await this.permissionProfiles.insertSystemProfiles(trx, organizationId);
       await this.usersTeams.insertAdminUser(trx, {
         organizationId,
         email: dto.admin.email,
