@@ -28,7 +28,7 @@ justificativa — nunca uma supressão "muda" sem registro (mesmo princípio do
 
 | Job | Ferramenta | O que bloqueia | O que não bloqueia (só relatório) |
 |---|---|---|---|
-| `sast` | semgrep | Severidade `ERROR` (mapeia Alto/Crítico) | `WARNING`/`INFO` — vão para o GitHub Security tab via SARIF, revisão assíncrona |
+| `sast` | semgrep | Severidade `ERROR` (mapeia Alto/Crítico) | `WARNING`/`INFO` — SARIF publicado como artifact do run (não Security tab — GHAS não habilitado, ver D9), revisão assíncrona |
 | `sca` | pnpm audit | `--audit-level high` (High/Critical) | Moderate/Low — relatório publicado como artifact do run |
 | `secrets` | gitleaks | Qualquer achado novo (não presente em `.gitleaksignore`) | — (secret é sempre bloqueante por natureza; não existe "secret Baixo" nesta matriz) |
 | `iac-scan` | Trivy config | `CRITICAL,HIGH` | `MEDIUM/LOW` — SARIF publicado |
@@ -40,7 +40,7 @@ justificativa — nunca uma supressão "muda" sem registro (mesmo princípio do
 Confirmado no baseline real (`artifacts/security/fase-05/trivy-image-api-baseline.json`):
 sem esses dois filtros, o gate NUNCA passaria — 5 CVEs Crítico/Alto na imagem base
 `node:24-slim` (`perl-base`, `zlib1g`) não têm fix disponível hoje (não é omissão nossa,
-é o próprio fornecedor da imagem base), e outras ~17 CVEs Alto/Crítico vêm de
+é o próprio fornecedor da imagem base), e outras 7 CVEs Alto/Crítico vêm de
 `npm`/`corepack` empacotados dentro da imagem (ferramenta de build, nunca executada em
 runtime — ver CMCRM-P5-005). Um gate que nunca pode passar não é um gate, é ruído que
 treina a equipe a ignorar o CI. `ignore-unfixed` é padrão de mercado (mesmo usado no

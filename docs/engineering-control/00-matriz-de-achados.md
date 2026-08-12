@@ -562,17 +562,23 @@ arquivos** de `apps/web`.
   depois `pnpm install` (sem `--prod`, instala TODAS as devDependencies do workspace:
   ESLint, TypeScript, Vitest, Playwright, knip, jscpd, depcheck, madge, husky) e nunca
   fazem `pnpm prune`/segundo stage. Confirmado no baseline Trivy da imagem `cmcrm-api`
-  (`artifacts/security/fase-05/trivy-image-api-baseline.json`): 6 CRITICAL + 23 HIGH.
-  Investigação achado-a-achado: 5 CRITICAL são CVE sem fix disponível na imagem base
-  `node:24-slim` (Debian `perl-base`/`zlib1g`, não é omissão do programa); as ~18
-  CRITICAL/HIGH restantes (`tar`, `undici`, `ip-address`, `brace-expansion`) vêm 100% de
+  (`artifacts/security/fase-05/trivy-image-api-baseline.json`): 6 CRITICAL + 23 HIGH = 29
+  no total. **Contagem corrigida pelo revisor independente (security-reviewer) desta
+  fase** — a versão original deste parágrafo dizia "~18 CRITICAL/HIGH restantes" vindo de
+  npm/corepack, confundindo com o total de achados MEDIUM desses mesmos 4 pacotes.
+  Recontagem programática real (`FixedVersion` presente = candidato a supressão;
+  ausente = sem fix do fornecedor): **22 dos 29 (5 CRITICAL + 17 HIGH) são CVE sem fix
+  disponível** na imagem base `node:24-slim` (Debian `perl-base`/`zlib1g` e outros pacotes
+  de sistema — não é omissão do programa, cobertos por `--ignore-unfixed`); **os outros 7
+  (1 CRITICAL + 6 HIGH)** — `tar`, `undici`, `ip-address`, `brace-expansion` — vêm 100% de
   `usr/local/lib/node_modules/npm/**` (npm empacotado dentro da imagem base, com SUAS
   PRÓPRIAS deps vendorizadas desatualizadas) e `root/.cache/node/corepack/**` (cache do
   binário `pnpm.mjs`, que também vendoriza `tar`/`undici`) — nunca a árvore real de
   dependências da aplicação (`production/pnpm-lock.yaml` já usa as versões corrigidas de
-  todos os 4 pacotes, confirmado por grep). Trivy secret-scan da imagem também reportou 2
-  falsos positivos (certificado de teste + README de exemplo de `google-auth-library`)
-  pela mesma causa raiz — conteúdo de pacotes de terceiros nunca executado em runtime.
+  todos os 4 pacotes, confirmado por grep; `tar` nem é dependência direta ou transitiva
+  real). Trivy secret-scan da imagem também reportou 2 falsos positivos (certificado de
+  teste + README de exemplo de `google-auth-library`) pela mesma causa raiz — conteúdo de
+  pacotes de terceiros nunca executado em runtime.
 - **Evidência:** `artifacts/security/fase-05/trivy-image-{api,web}-baseline.json` (achado
   bruto, 6 CRITICAL/23 HIGH cada), investigação de `PkgPath` de cada achado confirmando
   100% dos fixáveis fora da árvore real da aplicação.
@@ -659,3 +665,170 @@ arquivos** de `apps/web`.
 - **Responsável:** a definir (fase futura ou sessão dedicada) · **Prazo:** 30 dias (SLA
   Média, ver `sla-e-bloqueio.md`) · **Status:** Aberto
 - **Commit:** — · **Teste de regressão:** N/A (achado não corrigido ainda)
+
+### CMCRM-P5-008 — Bloqueio de CI é só visual: sem proteção de branch real (plano GitHub Free)
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade/processo
+- **Severidade:** Alta (todo o desenho de "bloqueio de release para achado Crítico/Alto não
+  triado", item central do critério de aceite da fase, depende 100% de disciplina humana —
+  nada na plataforma impede um merge/push com CI vermelho) · **Probabilidade:** Média
+  (exige alguém ignorar deliberadamente ou por descuido um X vermelho) · **Impacto:** Alto
+  (anula o propósito do gate se não for conhecido/respeitado)
+- **Componente:** configuração do repositório GitHub `ASFKM/CMCRM` (fora do código)
+- **Descrição:** Achado do revisor independente (`infra-reviewer`). `gh api
+  repos/ASFKM/CMCRM/branches/master` → `"protected": false`; `gh api
+  repos/ASFKM/CMCRM/branches/master/protection` → `403` ("Upgrade to GitHub Pro or make
+  this repository public" — branch protection/required status checks em repositório
+  privado exige plano pago); `gh api orgs/ASFKM` confirma plano `free`. Nenhum documento de
+  `docs/engineering-control/` mencionava esse limite antes deste achado.
+- **Evidência:** comandos `gh api` acima, reproduzidos ao vivo pelo revisor independente.
+- **Recomendação:** Documentar formalmente o limite (feito, esta entrada); se o usuário
+  quiser bloqueio real de plataforma (não só convenção), a opção é upgrade de plano
+  (GitHub Team/Pro) — decisão de custo do usuário, fora do escopo de execução desta fase.
+  Mitigação sem custo: a rotina de PR (revisor humano lê o resultado do CI antes de
+  aprovar) continua sendo o controle real até uma decisão de plano ser tomada.
+- **Responsável:** decisão do usuário (custo) · **Prazo:** — · **Status:** Aberto —
+  registrado como risco residual explícito, não é um bug corrigível em código
+- **Commit:** — · **Teste de regressão:** N/A
+
+### CMCRM-P5-009 — Filtro de `paths` do CI não cobria os próprios arquivos de config de segurança
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Média-Alta (agravado pelo CMCRM-P5-008 — um PR que só tocasse
+  `.trivyignore.yaml` não disparava CI nenhum, e mesmo se disparasse e falhasse, nada
+  impede o merge) · **Probabilidade:** Baixa · **Impacto:** Médio
+- **Componente:** `.github/workflows/ci.yml` (bloco `on.pull_request.paths`/`on.push.paths`)
+- **Descrição:** Achado do revisor independente. `.trivyignore.yaml`, `.grype.yaml`,
+  `.gitleaks.toml`, `.gitleaksignore`, `.dockerignore`, `.github/dependabot.yml` e
+  `.github/workflows/release.yml` ficavam fora do filtro de paths (só `production/**`,
+  `prototype/packages/design-system/**` e `.github/workflows/ci.yml` disparavam o CI).
+- **Evidência:** `.github/workflows/ci.yml:27-38` (versão anterior à correção).
+- **Recomendação:** Aplicada — os 7 arquivos adicionados ao filtro de `paths` de ambos os
+  triggers (`push`/`pull_request`).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** próximo PR que toque
+  qualquer um dos 7 arquivos deve disparar CI (não testado ao vivo por limite de tempo —
+  candidato de verificação para o próximo PR real que os tocar)
+
+### CMCRM-P5-010 — Trivy `config` não suporta `docker-compose.yml` (nenhuma versão) — "IaC scan de docker-compose" nunca existiu de fato
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade/qualidade
+- **Severidade:** Média (gap de cobertura real, não vulnerabilidade explorável — os 4
+  `docker-compose.yml` de produção nunca tiveram misconfiguração nenhuma verificada por
+  ferramenta automatizada, nem antes nem depois desta fase) · **Probabilidade:** — · **Impacto:** Médio
+- **Componente:** `.github/workflows/ci.yml` (job `iac-scan`)
+- **Descrição:** Investigando o achado do revisor independente sobre `iac-scan` não cobrir
+  `production/infra/keycloak`/`infra/temporal`/`packages/db`, descoberto algo mais
+  fundamental: **o Trivy `config` (scanner de misconfiguração) simplesmente não suporta
+  `docker-compose.yml` como formato, em nenhuma versão** — `docker run aquasec/trivy:0.73.0
+  config --help` lista `--misconfig-scanners` com o conjunto fixo `[azure-arm,
+  cloudformation, dockerfile, helm, kubernetes, terraform, terraformplan-json,
+  terraformplan-snapshot, ansible]` — **sem `docker-compose`/`compose`**. Confirmado
+  reproduzindo contra o PRÓPRIO `production/infra/dedicated/docker-compose.yml` (já
+  supostamente "coberto" desde o início da fase): `Detected config files num=0`, mesmo
+  apontando o comando diretamente para o arquivo. `0.73.0` é a versão mais recente
+  disponível (`aquasec/trivy:latest` resolve para a mesma). O prompt da Fase 5 (item 6 do
+  plano operacional, "Trivy nas 3 imagens + docker-compose.yml/IaC") partia de uma premissa
+  sobre a ferramenta que não é verdadeira — `iac-scan`, desde o commit original desta fase,
+  **sempre escaneou só os 3 Dockerfiles**, nunca nenhum `docker-compose.yml`, incluindo o
+  de `infra/dedicated`.
+- **Evidência:** `docker run aquasec/trivy:0.73.0 config --help` (lista de scanners);
+  `docker run ... config /repo/production/infra/dedicated/docker-compose.yml` → `num=0`
+  reproduzido ao vivo.
+- **Recomendação:** Documentação de `ci.yml`/`sla-e-bloqueio.md` corrigida para não afirmar
+  cobertura de `docker-compose.yml` que não existe. Cobertura real de misconfiguração de
+  `docker-compose.yml` (bind mounts perigosos, portas expostas, capacidades excessivas,
+  falta de `read_only`, etc.) fica como gap conhecido — candidato de ferramenta nova para
+  fase futura (ex. Checkov, que tem suporte a compose, ou reescrever os compose como parte
+  de uma migração para Kubernetes/Helm, já cotada no ADR de topologia do Gate E — nesse
+  caso o Trivy `helm`/`kubernetes` scanner passaria a cobrir de verdade). Não expandido
+  nesta fase para não adicionar ferramenta nova sem avaliação própria de critérios de
+  seleção (seção 15 do prompt).
+- **Responsável:** a definir (fase futura) · **Prazo:** — · **Status:** Aberto (gap de
+  ferramenta documentado, não corrigível dentro do escopo desta fase sem adicionar tooling
+  novo)
+- **Commit:** ver relatório de fechamento (correção de documentação) · **Teste de
+  regressão:** N/A
+
+### CMCRM-P5-011 — `container-scan`/`release.yml` nunca tinham rodado de verdade no GitHub Actions
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Alta até confirmação — mesma classe do CMCRM-P5-006 (3 jobs já
+  encontraram defeito real só visível em checkout limpo do Actions; `container-scan` usa a
+  MESMA técnica Docker-direto já corrigida nos outros, risco reduzido mas não
+  confirmado) · **Probabilidade:** — · **Impacto:** Alto se houver defeito não descoberto
+- **Componente:** `.github/workflows/ci.yml` (job `container-scan`), `.github/workflows/release.yml`
+- **Descrição:** Achado do revisor independente. `container-scan` só roda em `push` para
+  `master` (nunca aconteceu ainda, branch da fase não mergeada); `release.yml` só dispara
+  por tag `v*` (nenhuma tag criada) OU `workflow_dispatch` manual. Toda a "prova" de que o
+  gate de imagem passa vinha de execução manual local em `cmcrm-dev-01`, nunca de um runner
+  real do Actions (disco/rede/acesso a `docker.sock` são diferentes).
+- **Evidência/Recomendação:** disparo manual de `release.yml` via `gh workflow run
+  release.yml --ref eng/fase-05-vulnerabilidades` (usa o trigger `workflow_dispatch` já
+  presente no arquivo) para validar de verdade antes do fechamento — ver resultado na seção
+  de teste ponta a ponta do relatório de fechamento.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** [a atualizar com o
+  resultado do disparo manual]
+
+### CMCRM-P5-012 — `.env` no contexto de build Docker nunca tinha um registro formal na Matriz (retroativo)
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Alta (segredos reais — chaves de API/OAuth/criptografia — ficariam
+  gravados numa layer permanente de imagem se alguém rodasse `docker build` manualmente na
+  raiz do repo em `cmcrm-dev-01` antes desta fase) · **Probabilidade:** Baixa hoje
+  (`.dockerignore` já cobre `**/.env`/`**/*.env` — mas a correção original NUNCA tinha ID
+  na Matriz, quebrando a regra de rastreabilidade do próprio programa) · **Impacto:** Crítico se explorado
+- **Componente:** `.dockerignore`
+- **Descrição:** Achado do revisor independente (`security-reviewer`). O comentário atual
+  do `.dockerignore` já dizia "Achado HIGH da revisão de segurança independente desta
+  fase" para a exclusão de `.env`/`*.env`, mas nunca existiu um `CMCRM-P5-NNN`
+  correspondente — só o achado de severidade menor (chave TLS de dev, `CMCRM-P5-003`) foi
+  registrado. Confirmado pelo revisor (nomes de variável apenas, nenhum valor exposto) que
+  os 6 `.env` reais do host (`apps/api`, `apps/web`, `infra/keycloak`, `infra/temporal`,
+  `packages/db`, `e2e`) contêm classes de segredo de alto valor real:
+  `OPENAI_API_KEY`, `META_APP_SECRET`, `GOOGLE_OAUTH_CLIENT_SECRET`,
+  `MS_OAUTH_CLIENT_SECRET`, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` (chave de criptografia em
+  repouso de credenciais IMAP/SMTP armazenadas), `SIGNED_URL_HMAC_SECRET`,
+  `KEYCLOAK_ADMIN_PASSWORD`, senhas de banco. Mesma classe de risco já rastreada para esta
+  organização (`feedback_docker_build_context_and_secrets` na memória do orquestrador).
+- **Evidência:** comentário pré-existente em `.dockerignore` (linha do bloco `**/.env`);
+  confirmação do revisor independente via nomes de variável (sem imprimir valor).
+- **Recomendação:** Este registro formal na Matriz É a correção (a exclusão em si já
+  estava aplicada desde antes desta fase — o gap era só de rastreabilidade/processo, não
+  de código). Nenhuma ação de código adicional necessária.
+- **Responsável:** implementador desta fase (registro retroativo) · **Prazo:** — · **Status:** Corrigido (rastreabilidade regularizada; proteção técnica já existia)
+- **Commit:** — (a exclusão já estava commitada; este é só o registro na Matriz) · **Teste de regressão:** N/A
+
+### CMCRM-P5-013 — Regressão real: `USER node` quebrava upload de documentos/reuniões/comunicações (achado do revisor independente)
+
+- **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
+- **Severidade:** Alto (regressão funcional real introduzida pela própria correção de
+  segurança desta fase — CMCRM-P5-004 — não pega pelo smoke test manual da própria fase)
+  · **Probabilidade:** Alta (todo upload real de documento/reunião/comunicação na
+  instalação dedicada quebraria) · **Impacto:** Alto (funcionalidade real quebrada)
+- **Componente:** `production/infra/dedicated/Dockerfile.{api,worker}`
+- **Descrição:** Achado do revisor independente (`security-reviewer`), reproduzido ao
+  vivo. `FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage`
+  (`api.env:10`/`worker.env:4`) é usado por `documents.service.ts`/`meetings.service.ts`/
+  `communications.service.ts` via `filesystem-storage.ts:49` (`mkdir` recursivo) — mas o
+  `chown` do CMCRM-P5-004 só cobria `/workspace/production/apps/api`
+  (resp. `/workspace/production/infra/temporal`), nunca `/workspace/data` nem `/workspace`
+  em si (ambos root). PoC do revisor: `docker run --rm --entrypoint node cmcrm-api ... -e
+  "require('fs').mkdirSync('/workspace/data/documents-storage/test-org', {recursive:true})"`
+  → `EACCES: permission denied`.
+- **Evidência:** PoC do revisor (vermelho); reproduzido pelo implementador após o fix
+  (verde): `mkdir` funcionou como usuário `node` — ver seção de evidências do relatório de
+  fechamento.
+- **Recomendação:** Aplicada — `mkdir -p /workspace/data && chown -R node:node
+  /workspace/production/apps/api /workspace/data` (e equivalente no worker) ANTES do
+  `USER node`, nos dois Dockerfiles.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver relatório de fechamento · **Teste de regressão:** PoC do revisor
+  reexecutado após o fix, confirmado verde (build real + `mkdirSync` real como `node`)
+- **Risco residual:** Nenhum teste automatizado no CI verifica este caminho (mesma lacuna
+  já registrada em `CMCRM-P5-004`: sem smoke test de boot automatizado). O revisor também
+  apontou, à parte (fora do escopo de segurança desta fase — bug pré-existente de
+  durabilidade, não introduzido aqui): `docker-compose.yml` não monta volume nenhum para
+  `/workspace/data`, então dados gravados lá não sobrevivem a um restart do container —
+  registrado aqui só para não se perder, responsabilidade de correção é de uma fase de
+  infraestrutura/persistência, não desta fase de vulnerabilidades.
