@@ -41,20 +41,35 @@ services:
     image: quay.io/keycloak/keycloak:26.4
     container_name: cmcrm-dedicated-keycloak
     restart: unless-stopped
-    command: ["start-dev", "--features=organization"]
+    # CMCRM-P3-023 (Alto, achado na Fase 3, decidido em 12/08/2026 no fechamento do
+    # programa): `start-dev` nunca deveria rodar num alvo de instalacao dedicada, mesmo
+    # numa simulacao de fidelidade local como esta -- usa configuracoes relaxadas por
+    # design do proprio Keycloak (nao recomendado para producao pela documentacao
+    # oficial). `start` (modo producao) + `--proxy-headers=xforwarded` assume que a
+    # instalacao real do cliente ja tem terminacao TLS externa (proxy reverso/tunnel,
+    # confirmado pelo dono do produto) na frente de toda a stack -- Keycloak continua
+    # servindo HTTP internamente (correto atras de um proxy que ja termina TLS), mas
+    # passa a confiar nos headers X-Forwarded-* desse proxy para tratar a conexao do
+    # cliente final como HTTPS (cookies com Secure, redirect URIs corretas). Sem um
+    # proxy real na frente (ex. rodando este compose isolado, como nesta simulacao),
+    # Keycloak fica acessivel só via HTTP em 127.0.0.1 mesmo (nunca exposto na rede) --
+    # correto para teste local, mas NUNCA a topologia de uma instalacao real de cliente.
+    command: ["start", "--features=organization", "--proxy-headers=xforwarded"]
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
       KC_DB_USERNAME: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
       KC_DB_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
-      KC_HOSTNAME: localhost
-      KC_HOSTNAME_PORT: "8380"
-      KC_HOSTNAME_STRICT_HTTPS: "false"
+      # Default "localhost" preservado só para a simulacao de fidelidade local (Spike 12).
+      # Numa instalacao real, KEYCLOAK_HOSTNAME deve apontar para o dominio publicado
+      # atras do proxy TLS do cliente -- nunca usar o default numa instalacao real.
+      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-localhost}
+      KC_HOSTNAME_PORT: ${KEYCLOAK_HOSTNAME_PORT:-8380}
       KC_HTTP_ENABLED: "true"
       KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env local}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
     ports:
-      - "127.0.0.1:8380:8080"
+      - "127.0.0.1:${KEYCLOAK_HOSTNAME_PORT:-8380}:8080"
     depends_on:
       postgres:
         condition: service_healthy
@@ -145,7 +160,7 @@ services:
       context: ../../..
       dockerfile: production/infra/dedicated/Dockerfile.web
       args:
-        VITE_KEYCLOAK_URL: http://localhost:8380
+        VITE_KEYCLOAK_URL: http://${KEYCLOAK_HOSTNAME:-localhost}:${KEYCLOAK_HOSTNAME_PORT:-8380}
         VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-cmcrm}
         VITE_KEYCLOAK_CLIENT_ID: cmcrm-web
         VITE_API_BASE_URL: http://localhost:3200/api

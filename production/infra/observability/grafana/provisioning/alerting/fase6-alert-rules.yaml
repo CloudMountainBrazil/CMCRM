@@ -1,0 +1,220 @@
+# Fase 6, item 7 (doc 10 §3): 4 alertas reais no Grafana Alerting nativo, usando os
+# datasources já provisionados em datasources.yaml (Prometheus/Loki/GlitchTip Postgres).
+# Cada um foi disparado de verdade nesta fase antes de ser considerado "pronto" (evidência
+# no relatório de fechamento) -- runbook de resposta de cada um em
+# docs/engineering-control/fase-06/runbooks.md. Pasta "Fase 6 - Alertas" é criada
+# automaticamente pelo provisioning se não existir (redeploy limpo do Grafana já sobe com
+# tudo isto pronto, mesmo princípio de infra como código do resto do stack).
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: fase6-errortracking
+    folder: Fase 6 - Alertas
+    interval: 1m
+    rules:
+      - uid: bfuwx9q1atc00b
+        title: "GlitchTip - novo erro (fingerprint novo) capturado"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: glitchtip-postgres
+            model:
+              format: table
+              intervalMs: 1000
+              maxDataPoints: 43200
+              rawSql: SELECT count(*)::float AS value FROM issue_events_issue WHERE first_seen >= now() - interval '10 minutes' AND is_deleted = false
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          description: "Query direta no Postgres do GlitchTip (datasource já provisionado, item 6): first_seen >= now() - 10m."
+          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-d---glitchtip---novo-erro-fingerprint-novo-capturado
+          summary: "Pelo menos 1 issue nova (fingerprint novo) capturada pelo GlitchTip nos últimos 10 minutos."
+        labels:
+          componente: glitchtip
+          fase6_alert: "true"
+          severidade: media
+        isPaused: false
+
+  - orgId: 1
+    name: fase6-http
+    folder: Fase 6 - Alertas
+    interval: 1m
+    rules:
+      - uid: cfuwx9pyqf37ka
+        title: "API - Taxa de erro HTTP 5xx acima do limiar"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 0
+                    type: gt
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          description: 'Query: sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) > 0'
+          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-a---api---taxa-de-erro-http-5xx-acima-do-limiar
+          summary: "Pelo menos 1 requisição HTTP 5xx em apps/api nos últimos 5 minutos."
+        labels:
+          componente: apps-api
+          fase6_alert: "true"
+          severidade: alta
+        isPaused: false
+
+      - uid: dfuwx9pzmvrpcd
+        title: "API - Endpoint /api/health indisponível"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: probe_success{instance="https://192.168.3.197:3000/api/health"}
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          - refId: C
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 1
+                    type: lt
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: Alerting
+        execErrState: Alerting
+        for: 30s
+        annotations:
+          description: 'Query: probe_success{instance="https://192.168.3.197:3000/api/health"} < 1. noData também dispara (ausência de sonda = tão grave quanto sonda falhando).'
+          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-b---api---endpoint-apihealth-indisponivel
+          summary: "Sonda HTTP (blackbox_exporter) não recebeu 200 de https://192.168.3.197:3000/api/health."
+        labels:
+          componente: apps-api
+          fase6_alert: "true"
+          severidade: critica
+        isPaused: false
+
+  - orgId: 1
+    name: fase6-worker
+    folder: Fase 6 - Alertas
+    interval: 1m
+    rules:
+      - uid: afuwx9q0gujuob
+        title: "Worker Temporal - activity falhando repetidamente"
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              expr: sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m]))
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              range: false
+              refId: A
+          # Achado real (Fase 6, item 7): uma query INSTANT do datasource Loki, mesmo
+          # agregada com sum(), não é aceita diretamente por uma condição `threshold` no
+          # Grafana Alerting -- erro real reproduzido: "invalid format of evaluation
+          # results for the alert definition C: looks like time series data, only
+          # reduced data can be alerted on." Precisa de um nó `reduce` intermediário
+          # (mesmo com um único ponto), diferente do Prometheus (cujo `instant: true`
+          # já entrega escalar aceito direto por `threshold`).
+          - refId: B
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 2
+                    type: gt
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          description: 'Query: sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m])) > 2 -- baseado no log estruturado do activity-logging-interceptor.ts (item 1/6 da fase). Reduce (last) intermediário exigido pelo Grafana Alerting para query instant do Loki.'
+          runbook_url: https://github.com/ASFKM/CMCRM/blob/eng/fase-06-observabilidade/docs/engineering-control/fase-06/runbooks.md#alerta-c---worker-temporal---activity-falhando-repetidamente
+          summary: 'Mais de 2 falhas de activity do worker Temporal (log "activity falhou") nos últimos 5 minutos.'
+        labels:
+          componente: worker-temporal
+          fase6_alert: "true"
+          severidade: alta
+        isPaused: false

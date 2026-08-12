@@ -1,0 +1,235 @@
+name: cmcrm-observability
+
+# Fase 6 (doc 10 §3, programa de engenharia, D5): stack de observabilidade self-hostada
+# real -- Grafana + Loki + Tempo + Prometheus atrás de um OTel Collector, + GlitchTip
+# (error tracking compatível com SDK do Sentry) -- tudo no mesmo host `cmcrm-dev-01`
+# (decisão explícita do usuário: aumentar recursos do host primeiro em vez de um LXC
+# novo). Projeto Compose isolado (rede/volumes próprios, `cmcrm-observability`), mesmo
+# padrão de isolamento de `infra/temporal`/`infra/keycloak`/`infra/dedicated`. Portas
+# escolhidas evitando as já em uso no host (TwentyCRM :3100, `cmcrm-dedicated-api` :3200,
+# `cmcrm-dedicated-web` :4273, Postgres :5545/5546/5547/5648, Temporal :7233/7333,
+# Temporal UI :8082/8183, Keycloak :8280/8380/8443, `apps/api`/`apps/web` dev :3000/5173)
+# -- ver relatório de fechamento da fase para a lista completa.
+
+services:
+  # ---------------------------------------------------------------------------------
+  # Coleta/roteamento
+  # ---------------------------------------------------------------------------------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    container_name: cmcrm-observability-otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+      # Fase 6, item 1/3: mesmo diretório onde `apps/api`/`infra/temporal` escrevem log
+      # estruturado (`LOG_FILE_PATH`/equivalente do worker) -- somente leitura aqui, só
+      # os processos reais escrevem.
+      - ../../data/logs:/var/log/cmcrm:ro
+    ports:
+      - "127.0.0.1:4317:4317" # OTLP gRPC (apps/api, infra/temporal)
+      - "127.0.0.1:4318:4318" # OTLP HTTP
+    depends_on:
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks:
+      - cmcrm_observability
+
+  # ---------------------------------------------------------------------------------
+  # Backends de telemetria
+  # ---------------------------------------------------------------------------------
+  tempo:
+    image: grafana/tempo:2.7.0
+    container_name: cmcrm-observability-tempo
+    restart: unless-stopped
+    user: root # evita achado de permissão de volume local (mesma classe do CMCRM-P5-013) -- ver relatório
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - cmcrm_observability_tempo:/var/tempo
+    ports:
+      - "127.0.0.1:3201:3200" # API HTTP do Tempo (debug/consulta direta; Grafana usa a rede interna)
+    networks:
+      - cmcrm_observability
+
+  loki:
+    image: grafana/loki:3.3.2
+    container_name: cmcrm-observability-loki
+    restart: unless-stopped
+    user: root
+    command: ["-config.file=/etc/loki-config.yaml"]
+    volumes:
+      - ./loki-config.yaml:/etc/loki-config.yaml:ro
+      - cmcrm_observability_loki:/loki
+    ports:
+      - "127.0.0.1:3101:3100" # evita a porta 3100 (TwentyCRM já usa nesse host)
+    networks:
+      - cmcrm_observability
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: cmcrm-observability-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      # Necessário para o Tempo metrics-generator (service-graph/span-metrics, item 6)
+      # empurrar métricas via remote_write -- sem isso, Prometheus rejeita com 404.
+      - "--web.enable-remote-write-receiver"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - cmcrm_observability_prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - cmcrm_observability
+
+  # Fase 6, item 7: sonda HTTP real para o alerta "endpoint indisponível" (`/api/health`).
+  # `apps/api`/`apps/web`/worker rodam como processo direto no host (fora do Docker, doc
+  # 10 §3), então o Prometheus não tem como fazer `up{}` neles via scrape nativo --
+  # blackbox_exporter é o padrão da própria comunidade Prometheus para esse caso (sonda
+  # HTTP pull, resultado vira métrica `probe_success` escrapeada normalmente). Container
+  # consegue alcançar `192.168.3.197:3000` (IP real da LAN do host) pela rede bridge do
+  # projeto -- confirmado rodando um container de teste na mesma rede antes de commitar.
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: cmcrm-observability-blackbox-exporter
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox-exporter.yml"]
+    volumes:
+      - ./blackbox-exporter.yml:/etc/blackbox/blackbox-exporter.yml:ro
+    ports:
+      - "127.0.0.1:9115:9115"
+    networks:
+      - cmcrm_observability
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: cmcrm-observability-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?defina GRAFANA_ADMIN_USER no .env local}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no .env local, nunca no compose}
+      # Item 6, painel "Bugs" -- datasource Postgres do GlitchTip (provisioning YAML
+      # expande ${GLITCHTIP_DB_PASSWORD} a partir do env do container, mesmo padrão do
+      # Grafana para não deixar segredo em texto puro no arquivo de provisioning).
+      GLITCHTIP_DB_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?defina GLITCHTIP_DB_PASSWORD no .env local, nunca no compose}
+      # Item 6: dashboards provisionados por arquivo JSON (versionados no repo), nunca
+      # criados manualmente via UI -- mesmo princípio de infraestrutura como código do
+      # resto do programa.
+      GF_INSTALL_PLUGINS: ""
+    volumes:
+      - cmcrm_observability_grafana:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "0.0.0.0:3300:3000" # único serviço exposto fora do loopback -- UI para o dono navegar de qualquer host da LAN
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    networks:
+      - cmcrm_observability
+
+  # ---------------------------------------------------------------------------------
+  # Item 5: GlitchTip (error tracking, SDK compatível com Sentry)
+  # ---------------------------------------------------------------------------------
+  glitchtip-postgres:
+    image: postgres:17
+    container_name: cmcrm-observability-glitchtip-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: glitchtip
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: ${GLITCHTIP_DB_PASSWORD:?defina GLITCHTIP_DB_PASSWORD no .env local, nunca no compose}
+    volumes:
+      - cmcrm_observability_glitchtip_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip -d glitchtip"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_observability
+
+  glitchtip-redis:
+    image: redis:7-alpine
+    container_name: cmcrm-observability-glitchtip-redis
+    restart: unless-stopped
+    networks:
+      - cmcrm_observability
+
+  # Roda as migrations do GlitchTip e sai (`restart: "no"`) -- `web`/`worker` dependem
+  # de conclusão bem-sucedida antes de subir.
+  glitchtip-migrate:
+    image: glitchtip/glitchtip:v4.2.3
+    container_name: cmcrm-observability-glitchtip-migrate
+    restart: "no"
+    command: ["./manage.py", "migrate"]
+    environment: &glitchtip-env
+      DATABASE_URL: postgres://glitchtip:${GLITCHTIP_DB_PASSWORD:?defina GLITCHTIP_DB_PASSWORD no .env local, nunca no compose}@glitchtip-postgres:5432/glitchtip
+      REDIS_URL: redis://glitchtip-redis:6379/0
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:?defina GLITCHTIP_SECRET_KEY no .env local, nunca no compose}
+      # Sem HTTPS próprio nesta fase (host de dev, mesmo padrão de `infra/dedicated`) --
+      # `GLITCHTIP_DOMAIN` usa a porta publicada abaixo.
+      GLITCHTIP_DOMAIN: http://192.168.3.197:8000
+      DEFAULT_FROM_EMAIL: glitchtip@cmcrm.local
+      CELERY_WORKER_AUTOSCALE: "1,1"
+      ENABLE_OPEN_USER_REGISTRATION: "false"
+    depends_on:
+      glitchtip-postgres:
+        condition: service_healthy
+    networks:
+      - cmcrm_observability
+
+  glitchtip:
+    image: glitchtip/glitchtip:v4.2.3
+    container_name: cmcrm-observability-glitchtip
+    restart: unless-stopped
+    environment: *glitchtip-env
+    ports:
+      # Achado real (rodando o container de verdade): a imagem oficial só escuta em
+      # :8080 internamente (uWSGI puro, sem nginx na frente neste modo) -- mapear :8000
+      # (porta "documentada" comumente usada em exemplos do GlitchTip) para o :8000 do
+      # container dava connection refused. Porta do HOST continua 8000 (UI navegável
+      # pelo dono em http://192.168.3.197:8000), só o lado do container mudou.
+      - "0.0.0.0:8000:8080"
+    depends_on:
+      glitchtip-migrate:
+        condition: service_completed_successfully
+      glitchtip-redis:
+        condition: service_started
+    networks:
+      - cmcrm_observability
+
+  glitchtip-worker:
+    image: glitchtip/glitchtip:v4.2.3
+    container_name: cmcrm-observability-glitchtip-worker
+    restart: unless-stopped
+    command: ["./bin/run-celery-with-beat.sh"]
+    environment: *glitchtip-env
+    depends_on:
+      glitchtip-migrate:
+        condition: service_completed_successfully
+      glitchtip-redis:
+        condition: service_started
+    networks:
+      - cmcrm_observability
+
+networks:
+  cmcrm_observability:
+    name: cmcrm_observability
+
+volumes:
+  cmcrm_observability_grafana:
+    name: cmcrm_observability_grafana
+  cmcrm_observability_prometheus:
+    name: cmcrm_observability_prometheus
+  cmcrm_observability_loki:
+    name: cmcrm_observability_loki
+  cmcrm_observability_tempo:
+    name: cmcrm_observability_tempo
+  cmcrm_observability_glitchtip_pg:
+    name: cmcrm_observability_glitchtip_pg

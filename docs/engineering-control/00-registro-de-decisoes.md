@@ -195,3 +195,45 @@ hoje.
 recorrente desproporcional ao volume real de achados do programa hoje, e por exigir
 aprovação explícita do usuário (seção 12 do prompt) que não foi solicitada nem necessária
 dado o critério de decisão default já presente no próprio prompt da fase.
+
+### D10 — CMCRM-P3-023: Keycloak em modo produção, TLS terminado externamente
+**Data:** 2026-08-12 · **Responsável:** dono do produto
+
+`start-dev` do Keycloak na instalação dedicada (achado da Fase 3, Alto) corrigido para
+`start` (modo produção) + `--proxy-headers=xforwarded`, confiando em terminação TLS externa
+já existente na instalação real do cliente (fora deste repositório) -- não foi adicionado um
+proxy reverso novo ao `docker-compose.yml`, apenas corrigida a configuração do próprio
+Keycloak para operar corretamente atrás de um proxy que já existe. `KC_HOSTNAME` deixou de
+ser hardcoded para `localhost`, tornando-se configurável via `KEYCLOAK_HOSTNAME`/
+`KEYCLOAK_HOSTNAME_PORT` (default preservado só para a simulação de fidelidade local em
+`cmcrm-dev-01`). Provado ao vivo: `docker compose up` real de `postgres`+`keycloak` isolados,
+healthcheck `healthy`, log confirmando `Profile prod activated`.
+
+**Alternativa avaliada e descartada:** adicionar um proxy reverso (Caddy/Nginx) diretamente
+ao `docker-compose.yml` da instalação dedicada -- descartada porque o usuário confirmou que
+a instalação real já tem essa camada externamente; adicionar um segundo proxy duplicaria
+responsabilidade sem necessidade.
+
+### D11 — CMCRM-P4-001: alçada de aprovação bloqueia acima do teto da organização, sem criar segunda alçada nova
+**Data:** 2026-08-12 · **Responsável:** dono do produto
+
+Motor de aprovações (achado da Fase 4, Alto) sem teto de magnitude na aprovação -- um único
+`gestor-comercial` aprovava qualquer desconto, até 100%. Decisão do usuário: em vez de
+construir uma segunda alçada real (papel de diretor/VP, fila de segundo nível -- escopo
+maior, não construído), reaproveitar o campo já existente `discount_approval_threshold_percent`
+como teto também no caminho de APROVAÇÃO (antes só era aplicado na rejeição). Efeito
+colateral aceito conscientemente: como a fila de aprovação só existe para itens que já
+excedem esse teto, a aprovação de 1 nível fica bloqueada por design para todo item que chega
+a esse fluxo -- não há mais como um único `gestor-comercial` aprovar nada acima do teto até
+uma segunda alçada real ser construída (item de backlog novo, fora do escopo desta
+correção). Corrigido em `markItemDiscountApproved()`, prova real: 403 quando acima do teto,
+200 quando o teto é elevado depois pelo dono da organização (reavaliação em tempo real, não
+congelada no momento do submit) -- `apps/api/test/integration/approvals.spec.ts`, 6/6 verde.
+
+**Alternativa avaliada e descartada:** reutilizar o mesmo `discount_approval_threshold_percent`
+como teto de disparo E de aprovação simultaneamente sem bloquear nada -- descartada na
+primeira tentativa de implementação por ser logicamente inconsistente (todo item que chega à
+fila já excede esse valor por definição; aplicar o mesmo número como teto de aprovação
+tornaria a aprovação sempre bloqueada de qualquer forma, mas sem a clareza de ser uma decisão
+deliberada -- corrigido antes de implementar, não depois).
+

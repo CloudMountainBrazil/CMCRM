@@ -1,0 +1,68 @@
+{
+  "title": "CMCRM — Segurança, Bugs e Indicadores de Negócio",
+  "uid": "cmcrm-seguranca-bugs-negocio",
+  "tags": ["cmcrm", "fase6"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "1m",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Issues abertas no GlitchTip (24h)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "glitchtip-postgres" },
+      "targets": [
+        {
+          "rawSql": "select count(*) from issue_events_issue where last_seen > now() - interval '24 hours' and status = 0",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Issues recentes (GlitchTip) — título, nível, ocorrências",
+      "gridPos": { "h": 10, "w": 16, "x": 8, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "glitchtip-postgres" },
+      "targets": [
+        {
+          "rawSql": "select i.title, i.level, i.count as occurrences, p.name as project, i.last_seen from issue_events_issue i join projects_project p on p.id = i.project_id order by i.last_seen desc limit 20",
+          "format": "table"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "text",
+      "title": "Segurança (Fase 5)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 6 },
+      "options": {
+        "mode": "markdown",
+        "content": "## Dashboard de segurança/vulnerabilidades\n\nNão existe URL de serviço de segurança separada (D9, `docs/engineering-control/00-registro-de-decisoes.md`) — o dashboard real é o arquivo Markdown versionado no repositório:\n\n`docs/engineering-control/00-matriz-de-achados.md`\n\n+ relatórios SARIF/JSON publicados como artifact de cada run de CI (`.github/workflows/ci.yml`), retention 90–365 dias.\n\nAcesse via `gh` CLI ou clonando o repositório — não há link clicável real para colar aqui (decisão consciente, não um placeholder esquecido)."
+      }
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "GlitchTip — acesso",
+      "gridPos": { "h": 4, "w": 8, "x": 16, "y": 10 },
+      "options": {
+        "mode": "markdown",
+        "content": "UI completa (agrupamento, atribuição, resolução de issue): **http://192.168.3.197:8000** — login com a conta criada em `infra/observability` (ver relatório de fechamento da Fase 6)."
+      }
+    },
+    {
+      "id": 5,
+      "type": "text",
+      "title": "Indicadores de negócio (pipeline/aprovações) — gap real, não fabricado",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "options": {
+        "mode": "markdown",
+        "content": "### Por que este painel não tem dado real ainda\n\nO banco de negócio do CMCRM (`cmcrm_prod`) usa **RLS multi-tenant obrigatório**: toda leitura exige uma GUC de sessão (`app.current_org_id`) setada por transação (`withTenant()`, `packages/db`). O datasource Postgres do Grafana usa um **pool de conexão persistente e compartilhado entre todos os usuários do dashboard** — não há como setar essa GUC por consulta sem um mecanismo adicional (view `security_barrier` cross-tenant agregada, ou um role de leitura com política própria de agregação), e nenhum dos dois foi construído nesta fase (ver relatório de fechamento).\n\n**Decisão desta fase:** não fabricar um painel com dado fake/mockado só para preencher a lista. Registrado como achado real (`CMCRM-P6-00X`, ver Matriz de Achados) — próxima fase que tocar dashboards de negócio deve avaliar uma view agregada cross-tenant dedicada (sem RLS, já pré-agregada, sem dado de linha individual) como caminho seguro."
+      }
+    }
+  ]
+}

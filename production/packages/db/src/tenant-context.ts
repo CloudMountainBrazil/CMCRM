@@ -14,6 +14,16 @@ export interface TenantContext {
    * `audit_log.actor_user_id` via `audit_log_capture()` (migration 0013).
    */
   actorUserId?: string;
+  /**
+   * Fase 6, item 4 (doc 10 §3): correlação de auditoria com log estruturado/tracing.
+   * Opcionais e propagados por `set_config(..., true)` (transaction-local, mesmo padrão
+   * de `actorUserId`) — ausentes em jobs de sistema/scheduler (varredura de SLA, polling
+   * de e-mail/calendário), que não se originam de uma requisição HTTP com `request_id`
+   * próprio; `audit_log.request_id`/`trace_id` (migration 0014) gravam `null` nesse caso,
+   * mesmo comportamento já estabelecido para `actor_user_id` nulo.
+   */
+  requestId?: string;
+  traceId?: string;
 }
 
 /**
@@ -39,6 +49,17 @@ export async function withTenant<T>(
     // reaproveitar `app.current_user_id` acima para isso (esse carrega o sub do Keycloak, um
     // espaço de UUID diferente de `users.id`, a FK real de `audit_log.actor_user_id`).
     await sql`select set_config('app.current_actor_user_id', ${context.actorUserId ?? null}, true)`.execute(
+      trx,
+    );
+    // Fase 6, item 4 (doc 10 §3): GUCs próprias (nunca reaproveitar
+    // `app.current_actor_user_id`, mesmo raciocínio do comentário acima) — lidas por
+    // `audit_log_capture()`/`audit_log_capture_company_people()` (migration 0014) para
+    // gravar `audit_log.request_id`/`trace_id`, tornando uma linha de auditoria
+    // rastreável até o log estruturado/trace daquela requisição e vice-versa.
+    await sql`select set_config('app.current_request_id', ${context.requestId ?? null}, true)`.execute(
+      trx,
+    );
+    await sql`select set_config('app.current_trace_id', ${context.traceId ?? null}, true)`.execute(
       trx,
     );
     return fn(trx);

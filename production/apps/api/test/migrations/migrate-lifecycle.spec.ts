@@ -30,7 +30,7 @@ function lifecycleUrl(): string {
   return url.toString();
 }
 
-describe("migrations: up() e down() de verdade, todas as 34", () => {
+describe("migrations: up() e down() de verdade, todas as 35", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -58,7 +58,7 @@ describe("migrations: up() e down() de verdade, todas as 34", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 34 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 35 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -68,7 +68,7 @@ describe("migrations: up() e down() de verdade, todas as 34", () => {
     try {
       const { error, results } = await migrator.migrateToLatest();
       expect(error).toBeUndefined();
-      expect(results?.length).toBe(34);
+      expect(results?.length).toBe(35);
       expect(results?.every((r) => r.status === "Success")).toBe(true);
 
       const tables = await db
@@ -87,7 +87,7 @@ describe("migrations: up() e down() de verdade, todas as 34", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 34 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 35 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -104,7 +104,7 @@ describe("migrations: up() e down() de verdade, todas as 34", () => {
         undone += results.length;
         if (undone > 40) throw new Error("loop de down() não convergiu — possível bug no teste");
       }
-      expect(undone).toBe(34);
+      expect(undone).toBe(35);
 
       const tables = await db
         .selectFrom("information_schema.tables" as never)

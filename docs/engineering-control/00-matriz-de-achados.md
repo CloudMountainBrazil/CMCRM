@@ -97,7 +97,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P3-020 | 3 | 2026-08-11 | segurança | Sem rate limiting global na API (só 2 guards locais) | Média | apps/api/src/main.ts | Aberto | — |
 | CMCRM-P3-021 | 3 | 2026-08-11 | segurança | Push do Google Pub/Sub não verifica identidade do chamador (`email`/`email_verified`) | Média | apps/api/.../integrations/google/verify-push-token.ts | Aberto | — |
 | CMCRM-P3-022 | 3 | 2026-08-11 | segurança/infra | ClamAV inoperante na topologia dedicada (`docker exec` incompatível com `Dockerfile.worker`) | Média | infra/dedicated, infra/temporal/src/scan | Aberto (infra — precisa decisão de arquitetura) | — |
-| CMCRM-P3-023 | 3 | 2026-08-11 | segurança/infra | Keycloak em `start-dev` + tráfego HTTP em claro na instalação dedicada | **Alta** | infra/dedicated/docker-compose.yml | Aberto — **exige aceite formal do usuário ou correção de infraestrutura dedicada em fase própria** | — |
+| CMCRM-P3-023 | 3 | 2026-08-11 | segurança/infra | Keycloak em `start-dev` + tráfego HTTP em claro na instalação dedicada | **Alta** | infra/dedicated/docker-compose.yml | **Corrigido 12/08** — decisão do usuário: `start` (modo produção) + `--proxy-headers=xforwarded`, TLS externo já existe na instalação real | ver seção detalhada |
 | CMCRM-P3-024 | 3 | 2026-08-11 | segurança | Sem revogação/logout forçado — guard não checa `users.status` | Média | apps/api/.../jwt-auth.guard.ts | Aberto | — |
 | CMCRM-P3-025 | 3 | 2026-08-11 | segurança | Ingest IMAP sem teto de tamanho/quantidade de anexos por mensagem | Média | infra/temporal/src/integrations/imap-sync.ts | Aberto | — |
 | CMCRM-P3-026 | 3 | 2026-08-11 | segurança | `oauth_state` sem expiração e sem consumo atômico | Baixa | apps/api/src/modules/integrations | Aberto | — |
@@ -109,7 +109,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P3-032 | 3 | 2026-08-11 | segurança | Status HTTP inconsistente em falha de verificação de token (400 em vez de 401 em 1 caminho de erro) | Baixa | apps/api/.../jwt-auth.guard.ts | Aberto | — |
 | CMCRM-P3-033 | 3 | 2026-08-11 | segurança | `Map` de rate limit sem expurgo periódico (cnpj-enrichment/copilot) — cresce sem limite contra IP rotativo | Baixa | apps/api/.../simple-rate-limit.guard.ts, copilot-rate-limit.guard.ts | Aberto | — |
 | CMCRM-P3-034 | 3 | 2026-08-11 | teste/processo | Nenhum teste automatizado pega `@Inject()` faltando em construtor Nest — Vitest+SWC emite `decoratorMetadata`, o runtime real (`tsx`/esbuild) não; achado real da revisão adversarial (ver CMCRM-P3-002) | Média | apps/api (todo o workspace) | Aberto (recomendação para Fase 4/5: regra de lint dedicada ou smoke test de boot real do `main.ts` no CI) | — |
-| CMCRM-P4-001 | 4 | 2026-08-11 | ameaça/segurança | AB-1 — motor de aprovações sem alçada em camadas: `markItemDiscountApproved()` aprova desconto de qualquer magnitude (até 100%) sem checar `discount_approval_threshold_percent`; só o caminho de REJEIÇÃO capa ao limite da organização | Alta | apps/api/src/modules/proposals/proposals.service.ts:436-454, approvals/approvals.service.ts:378-384 | Aberto — **exige decisão explícita do usuário** (mudança de regra de negócio financeira, mesmo padrão do CMCRM-P3-023) | — |
+| CMCRM-P4-001 | 4 | 2026-08-11 | ameaça/segurança | AB-1 — motor de aprovações sem alçada em camadas: `markItemDiscountApproved()` aprova desconto de qualquer magnitude (até 100%) sem checar `discount_approval_threshold_percent`; só o caminho de REJEIÇÃO capa ao limite da organização | Alta | apps/api/src/modules/proposals/proposals.service.ts:436-454, approvals/approvals.service.ts:378-384 | **Corrigido 12/08** — decisão do usuário: bloquear aprovação de 1 nível acima do teto da organização (sem segunda alçada real ainda) | ver seção detalhada |
 | CMCRM-P4-002 | 4 | 2026-08-11 | ameaça/segurança | AB-3 — reconfirmação do CMCRM-P3-021 com cadeia de exploração completa (token OIDC do Google Pub/Sub verificado sem checar `email`/`email_verified`) via modelagem de ameaças; ver árvore/STRIDE em `modelo-de-ameacas.md` | Média | apps/api/src/modules/integrations/google/verify-push-token.ts | Aberto (mesmo achado do CMCRM-P3-021 — sem ID novo de correção, referência cruzada) | — |
 
 ---
@@ -427,10 +427,10 @@ arquivos** de `apps/web`.
 - **Componente:** `infra/dedicated/docker-compose.yml` · **Descrição:** `command: ["start-dev", ...]`, `KC_HOSTNAME_STRICT_HTTPS: "false"`, `KC_HTTP_ENABLED: "true"` — `start-dev` é explicitamente não suportado em produção pelo próprio Keycloak (cache local, checagem de hostname relaxada). Pendência já citada em comentário no `Dockerfile.web` como "fica para a Fase 14 (hardening/release)" — a Fase 14 fechou sem endereçar.
 - **Evidência:** Leitura do compose + probe de dois subagentes independentes (mesma conclusão).
 - **Recomendação:** Migrar para `start --optimized` com `KC_HOSTNAME` real + `KC_PROXY_HEADERS=xforwarded`, e terminação TLS obrigatória via reverse proxy (Caddy/Traefik/Nginx) antes de qualquer instalação em cliente real.
-- **Responsável:** **Decisão do usuário/dono do produto** — esta é uma mudança de topologia de deploy (infraestrutura/release), fora do escopo de "código próprio" desta fase (item 8 do prompt da Fase 3 exclui pentest/infra ampla). Não corrigido nesta fase.
-- **Prazo:** a definir pelo usuário · **Status:** **Aberto — Alto, aguardando decisão explícita do usuário: (a) aceitar formalmente como risco conhecido de release-readiness com controle compensatório e expiração, ou (b) tratar como bloqueador de qualquer instalação em cliente real até corrigido.** Nenhum agente pode aceitar este risco sozinho (regra do programa para severidade Alta/Crítica).
-- **Commit:** — · **Teste de regressão:** N/A (mudança de infraestrutura) · **Resultado do reteste:** N/A
-- **Risco residual:** Total, até a decisão acima ser tomada e executada.
+- **Responsável:** dono do produto (decisão tomada) + implementador (correção aplicada) · **Prazo:** — · **Status:** **Corrigido, 12/08/2026.** Decisão explícita do usuário no fechamento do programa: opção (b) rejeitada implicitamente -- não há mais `start-dev` em nenhum cenário; confirmado que a instalação real do cliente já tem proxy reverso com terminação TLS externa na frente de toda a stack (fora deste repositório), então o fix não precisou adicionar um proxy novo ao compose.
+- **Correção aplicada:** `infra/dedicated/docker-compose.yml` -- `command` trocado de `["start-dev", "--features=organization"]` para `["start", "--features=organization", "--proxy-headers=xforwarded"]`; `KC_HOSTNAME`/`KC_HOSTNAME_PORT` passam a ser configuráveis via `KEYCLOAK_HOSTNAME`/`KEYCLOAK_HOSTNAME_PORT` (default `localhost`/`8380` preservado só para a simulação de fidelidade local, nunca para instalação real); `KC_HOSTNAME_STRICT_HTTPS: "false"` removido (contradizia o objetivo da correção); `VITE_KEYCLOAK_URL` do serviço `web` segue a mesma configuração. `infra/dedicated/api.env` anotado (não versionado, gitignored) explicando que `KEYCLOAK_ISSUER_URL` deve acompanhar o hostname real numa instalação de cliente.
+- **Commit:** ver commit desta sessão em `eng/fase-06-observabilidade` · **Teste de regressão:** N/A (config de infraestrutura, não há suíte automatizada para isso) · **Resultado do reteste:** **Provado ao vivo** -- subiu `postgres`+`keycloak` de verdade via `docker compose up`, healthcheck real ficou `healthy`, log do container confirmou `Profile prod activated` (sem nenhuma menção a "development mode"), stack derrubada depois (`docker compose down`) para não deixar recurso órfão no host de dev.
+- **Risco residual:** Baixo -- depende de a instalação real do cliente de fato configurar `KEYCLOAK_HOSTNAME`/`KEYCLOAK_HOSTNAME_PORT` para o domínio real e manter o proxy TLS externo como confirmado; se um deploy real usar o default `localhost` por engano, o Keycloak ainda roda em modo produção (não volta a `start-dev`), mas o hostname ficaria incorreto -- documentado nos comentários do compose.
 
 ### CMCRM-P4-001 — Motor de aprovações sem alçada em camadas (AB-1)
 
@@ -439,10 +439,11 @@ arquivos** de `apps/web`.
 - **Componente:** `apps/api/src/modules/proposals/proposals.service.ts` (`markItemDiscountApproved`, linhas 436-454) · `apps/api/src/modules/approvals/approvals.service.ts` (`decideItem`, linhas 378-384)
 - **Descrição:** `ApprovalDeciderGuard` restringe corretamente QUEM pode decidir uma aprovação (`org_admin` ou `gestor-comercial`), mas nenhum código verifica O QUÊ está sendo aprovado — `markItemDiscountApproved()` só marca `discount_approved = true`, sem comparar contra nenhum teto adicional. Só o caminho de REJEIÇÃO (`capItemDiscount()`) aplica `discount_approval_threshold_percent` da organização. `@Max(100)` no DTO só é validado na criação da proposta pelo solicitante, não na decisão.
 - **Evidência:** Prova real de execução — `apps/api/test/integration/approvals.spec.ts` (suíte já existente desde a Fase 2/3, rodada ao vivo nesta fase, 5/5 passou): teste `"aprovar o item..."` decide `aprovado` um item de 25% com threshold da organização em 10% e confirma `discount_percent` permanece 25 (não capado). Ver `artifacts/security/fase-04/pentest-manual.md` seção 1.
-- **Recomendação:** Decisão de produto necessária — (a) se o comportamento é intencional (qualquer `gestor-comercial` tem alçada ilimitada), documentar formalmente como decisão de negócio, não como risco aceito; (b) se não, adicionar um segundo nível de alçada por magnitude do desconto (ex. acima de X% exige `org_admin`, não só `gestor-comercial`).
-- **Responsável:** dono do produto (decisão) · **Prazo:** a definir · **Status:** Aberto — aguardando decisão explícita do usuário (nenhum agente pode aceitar risco Alto sozinho, mesma regra já usada para CMCRM-P3-023)
-- **Commit:** — · **Teste de regressão:** já existe (`approvals.spec.ts`, não escrito nesta fase, só reconhecido como prova do achado) · **Resultado do reteste:** Passou (mas prova o comportamento ATUAL, não uma correção)
-- **Risco residual:** Total, até a decisão acima ser tomada.
+- **Decisão do usuário (12/08/2026, fechamento do programa):** opção (b) mitigada de forma conservadora -- em vez de criar uma segunda alçada real nova (papel de diretor/VP, fora de escopo), bloquear a aprovação de 1 nível para qualquer item que já exceda `discount_approval_threshold_percent` da organização. Como `submitForSending` só cria fila de aprovação para itens JÁ acima do teto, isso significa que, na prática, nenhum `gestor-comercial` aprova sozinho nada que chegue a este fluxo, até uma segunda alçada real existir -- efeito colateral aceito conscientemente pelo usuário, não um bug introduzido pela correção.
+- **Correção aplicada:** `markItemDiscountApproved()` (`apps/api/src/modules/proposals/proposals.service.ts`) agora busca o item + o `discount_approval_threshold_percent` atual da organização e lança `ForbiddenException` (403) se `discountPercent > threshold`, antes de qualquer efeito no banco -- checagem em tempo real (não um valor congelado no momento do submit).
+- **Responsável:** dono do produto (decisão) + implementador (correção aplicada) · **Prazo:** — · **Status:** **Corrigido, 12/08/2026.**
+- **Commit:** ver commit desta sessão em `eng/fase-06-observabilidade` · **Teste de regressão:** `apps/api/test/integration/approvals.spec.ts` reescrito -- teste antigo que esperava 200/aprovação de 25% com teto 10% agora espera 403 real + confirma NENHUM efeito parcial (item não aprovado, proposta continua `aguardando_aprovacao`, item de aprovação continua `pendente`); teste novo prova que o teto é reavaliado em tempo real (eleva o teto de 10%→20% DEPOIS do submit, mesma decisão que antes dava 403 agora dá 200) · **Resultado do reteste:** 6/6 testes verdes (`approvals.spec.ts`), 64/64 na suíte completa de `apps/api`.
+- **Risco residual:** Baixo -- a aprovação de 1 nível fica efetivamente desabilitada para itens acima do teto até uma segunda alçada real ser construída (item novo de backlog, não coberto por esta correção); risco de negócio de "ninguém consegue aprovar desconto alto" é uma escolha deliberada do dono do produto, não um gap técnico.
 
 ### CMCRM-P4-002 — Reconfirmação do CMCRM-P3-021 via modelagem de ameaças (AB-3)
 
@@ -863,3 +864,392 @@ arquivos** de `apps/web`.
   `/workspace/data`, então dados gravados lá não sobrevivem a um restart do container —
   registrado aqui só para não se perder, responsabilidade de correção é de uma fase de
   infraestrutura/persistência, não desta fase de vulnerabilidades.
+
+### CMCRM-P6-001 — `pino-http`/`nestjs-pino`: `genReqId` sem efeito sob o adapter Fastify
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (não gera dado incorreto, só um `request_id` previsível/sequencial
+  em vez de UUID até o fix) · **Probabilidade:** Alta (todo boot sem o fix) · **Impacto:**
+  Médio (correlação de log/auditoria dependia de um id não previsível/único entre
+  reinícios)
+- **Componente:** `production/apps/api/src/observability/logger.module.ts`, `main.ts`
+- **Descrição:** Achado real rodando o servidor de verdade (não só `typecheck`): a opção
+  `genReqId` dentro de `pinoHttp` (padrão documentado do `nestjs-pino` para o adapter
+  Express) não tem efeito nenhum sob o adapter Fastify — quem gera `request.id` é a opção
+  `genReqId` do próprio `FastifyAdapter`. Log real mostrava `request_id: "req-1"`, `"req-
+  2"` (contador sequencial padrão do Fastify), nunca um UUID.
+- **Evidência:** `tail /tmp/cmcrm-api-dev.log` antes do fix mostrando `"request_id":"req-
+  1"`; depois do fix, UUID real (`bc10fb57-b576-4922-b84d-dfc150c0abd7`) e echo exato de
+  `x-request-id` customizado enviado via curl.
+- **Recomendação:** Aplicada — `genReqId` movido para a opção do `FastifyAdapter`
+  (`main.ts`), reaproveitando `x-request-id` do cliente quando presente; hook `onSend`
+  devolve o id ao chamador via header de resposta.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] feat(api): logs estruturados...` · **Teste de regressão:** curl real
+  pós-fix confirmado (UUID gerado sem header; echo exato com header customizado)
+
+### CMCRM-P6-002 — `autoLogging.ignore` do `pino-http` também sem efeito sob Fastify (não corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (ruído de log, sem risco de segurança/correção) · **Probabilidade:**
+  Alta · **Impacto:** Baixo (uma linha de log a mais por poll de health check)
+- **Componente:** `production/apps/api/src/observability/logger.module.ts`
+- **Descrição:** Mesma classe de limitação do `CMCRM-P6-001` — `autoLogging.ignore`
+  configurado para `/api/health` continuou gerando uma linha `request completed` por
+  chamada, confirmado rodando de verdade. Não corrigido nesta fase (baixo risco/baixo
+  valor face ao tempo restante da fase).
+- **Evidência:** `tail` do log real mostrando linha de `/api/health` mesmo com a opção
+  configurada.
+- **Recomendação:** Investigar o hook nativo do Fastify equivalente (mesmo padrão do fix de
+  `genReqId`) numa fase futura que toque observabilidade novamente.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (baixo risco, não bloqueia)
+
+### CMCRM-P6-003 — `Sentry.setupFastifyErrorHandler()` não captura exceções do pipeline do Nest
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (sem o fix, NENHUM erro 5xx real chegaria ao GlitchTip, apesar do
+  SDK estar "configurado") · **Probabilidade:** Alta (todo 5xx, sem exceção) · **Impacto:**
+  Alto se não corrigido (error tracking inteiro do backend seria decorativo)
+- **Componente:** `production/apps/api/src/common/filters/all-exceptions.filter.ts`,
+  `main.ts`
+- **Descrição:** O hook `onError` do Fastify registrado por
+  `Sentry.setupFastifyErrorHandler()` nunca roda para exceções lançadas dentro de um
+  handler do Nest — o `AllExceptionsFilter` (`@Catch()`) intercepta e já responde a
+  requisição (`response.send()`) antes de qualquer `onError` nativo do Fastify executar.
+- **Evidência:** revisão de código + teste real (script standalone com o DSN real do
+  projeto `cmcrm-api`, `Sentry.captureException()` + `Sentry.flush()`) confirmando que só a
+  chamada EXPLÍCITA em `AllExceptionsFilter` gera uma `Issue` real no GlitchTip
+  (`apps.issue_events.models.Issue`, id=1, título com marcador único
+  `FASE6_PROOF_<timestamp>`, `project=cmcrm-api`, `level=4`).
+- **Recomendação:** Aplicada — `Sentry.captureException()` explícito em
+  `AllExceptionsFilter.catch()` para todo 5xx (nunca 4xx, fluxo esperado de
+  validação/autorização).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] fix(api): AllExceptionsFilter chama Sentry.captureException()...`
+- **Teste de regressão:** issue real confirmada no Postgres do GlitchTip após o fix
+
+### CMCRM-P6-004 — Imagem oficial `glitchtip/glitchtip` escuta em `:8080`, não `:8000`
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/infraestrutura
+- **Severidade:** Baixa (erro de configuração, não de segurança) · **Probabilidade:** Alta
+  (qualquer subida seguindo a porta "documentada" nos exemplos comuns do GlitchTip) ·
+  **Impacto:** Médio (serviço "no ar" segundo `docker ps`, mas totalmente inacessível —
+  `connection refused`)
+- **Componente:** `production/infra/observability/docker-compose.yml`
+- **Descrição:** Achado real subindo o container de verdade — a imagem oficial só expõe
+  uWSGI puro em `:8080` internamente neste modo (sem nginx na frente). Mapear
+  `0.0.0.0:8000:8000` (padrão comum em exemplos/tutoriais) resultava em `curl` sem
+  resposta (`exit code 56`/timeout).
+- **Evidência:** `docker exec ... ss -tlnp`/`cat /proc/net/tcp` confirmando bind só em
+  `:1F90` (8080 decimal) dentro do container; `curl http_code=200` depois do fix
+  (`0.0.0.0:8000:8080`).
+- **Recomendação:** Aplicada — porta do container corrigida no compose.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `[Fase6] feat(infra): stack de observabilidade...`
+
+### CMCRM-P6-005 — OTel Collector: `service_name` incorreto (`unknown_service`) em parte dos logs do Loki (ABERTO, não corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (não afeta a integridade do dado — a linha de log chega completa e
+  correta no Loki, incluindo `attributes.service` correto dentro do corpo — só o LABEL de
+  indexação `service_name` fica errado para uma parte real das linhas) · **Probabilidade:**
+  Alta (maioria das linhas de `worker.log`, parte das de `api.log`) · **Impacto:** Médio
+  (filtro por label `{service_name="..."}` no Grafana não é confiável sozinho)
+- **Componente:** `production/infra/observability/otel-collector-config.yaml`
+- **Descrição:** O processor `resource` com `from_attribute` (config original) não promove
+  um log-record attribute para resource attribute nesta versão do Collector (0.116.1) —
+  confirmado consultando a API do Loki de verdade (`/loki/api/v1/label/service_name/
+  values` só retornava `cmcrm-api`/`unknown_service`, nunca `cmcrm-temporal-worker`).
+  Trocado pelo processor `transform` (OTTL, `set(resource.attributes[...], attributes[...])
+  where ...`), forma atualmente documentada como suportada — **mas o reteste após o fix
+  (nova requisição real, nova consulta à API do Loki) confirmou que o problema PERSISTE**:
+  entradas novas, geradas DEPOIS do redeploy do Collector com o `transform` processor,
+  continuam aparecendo como `service_name=unknown_service`. Causa raiz exata não
+  identificada dentro do tempo desta fase (hipótese não confirmada: ordem de processors
+  relativa ao `batch`, ou o exporter `loki` derivando o label de um resource attribute
+  diferente do que o `transform` está setando).
+- **Evidência:** timestamp da entrada mais recente em `{service_name="unknown_service"}`
+  batendo com o horário exato de uma requisição de teste disparada minutos após o
+  redeploy do fix.
+- **Mitigação aplicada (não é a correção raiz):** os 4 dashboards Grafana (item 6) usam
+  `| json | attributes_service="..."` (parse client-side da linha, não depende do label de
+  ingestão) em vez de `{service_name="..."}` — confirmado funcionando via
+  `/api/ds/query` do Grafana com dado real.
+- **Recomendação:** Investigar a fundo numa fase futura de observabilidade (comparar
+  versão do Collector, testar `transform` processor isolado com um payload mínimo,
+  considerar usar `resourceprocessor` com sintaxe `value` fixo por pipeline em vez de
+  `from_attribute` dinâmico caso o objetivo real seja só distinguir 2 serviços fixos).
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto
+
+### CMCRM-P6-006 — Painel "Indicadores de negócio" sem dado real (gap documentado, não fabricado)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (funcionalidade não crítica da fase, item 6 explicitamente permite
+  "reaproveite dado real do banco se fizer sentido" — decisão consciente de não forçar) ·
+  **Probabilidade:** N/A · **Impacto:** Baixo (dashboard incompleto, não incorreto)
+- **Componente:** `production/infra/observability/grafana/dashboards/04-seguranca-bugs-negocio.json`
+- **Descrição:** O banco de negócio do CMCRM (`cmcrm_prod`) usa RLS multi-tenant
+  obrigatório — toda leitura exige uma GUC de sessão (`app.current_org_id`) setada por
+  TRANSAÇÃO (`withTenant()`). O datasource Postgres do Grafana usa um pool de conexão
+  persistente compartilhado entre consultas — não há como setar essa GUC por query sem um
+  mecanismo adicional (view agregada `security_barrier` cross-tenant, ou role de leitura
+  dedicado com política própria). Nenhum dos dois foi construído nesta fase.
+- **Evidência:** painel de texto no próprio dashboard documentando o motivo, em vez de um
+  painel com dado mockado/fabricado.
+- **Recomendação:** Fase futura de dashboards de negócio deve avaliar uma view agregada
+  cross-tenant dedicada (pré-agregada, sem dado de linha individual, sem RLS) como caminho
+  seguro antes de conectar Grafana ao banco de negócio real.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (decisão consciente de não
+  fabricar dado)
+
+### CMCRM-P6-007 — `filelog` receiver sem storage extension: replay completo do arquivo de log a cada restart do Collector
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (duplicação de dado histórico no Loki, não perda/corrupção) ·
+  **Probabilidade:** Alta (todo restart/redeploy do `otel-collector`, inclusive os 2 desta
+  própria fase para aplicar os fixes acima) · **Impacto:** Baixo (retenção/custo de storage
+  do Loki cresce sem necessidade real; não afeta a corretude de uma consulta por
+  intervalo de tempo específico, já que os timestamps originais do pino são preservados)
+- **Componente:** `production/infra/observability/otel-collector-config.yaml`
+- **Descrição:** `start_at: beginning` sem uma `storage` extension configurada (`file_storage`)
+  significa que o offset de leitura de cada arquivo NÃO é persistido em disco — a cada
+  restart do container, o Collector volta a ler o arquivo inteiro desde o início.
+  Confirmado indiretamente: after o redeploy do fix do `CMCRM-P6-005`, o log do Collector
+  mostrou `"resource logs": 3, "log records": 264` — mesma contagem de linhas do primeiro
+  boot, incluindo linhas de bootstrap do Nest de minutos antes.
+- **Recomendação:** Adicionar a extension `file_storage` (`extensions: [file_storage]`,
+  volume dedicado) numa fase futura, referenciada pelo receiver `filelog` via
+  `storage: file_storage`. Não aplicada nesta fase (baixo risco, custo de storage
+  desprezível no volume de dados gerado por um host de dev único).
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto
+
+### CMCRM-P6-008 — Correlação `request_id`/`trace_id` através do worker Temporal: implementada só parcialmente (escopo reduzido conscientemente)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (gap real de escopo, não um bug) · **Probabilidade:** N/A ·
+  **Impacto:** Médio (rastreabilidade ponta a ponta de um workflow disparado por uma
+  requisição HTTP real — ex. processamento de documento — ainda não é 100% automática)
+- **Componente:** `production/apps/api/src/modules/*/​*-temporal-client.service.ts` (7
+  arquivos), `production/infra/temporal/src/workflows.ts`, `activities.ts`
+- **Descrição:** O plano original da fase pedia propagar `trace_id`/`request_id` como parte
+  do input de todo workflow disparado a partir da API, e (opcionalmente) usar
+  `@temporalio/interceptors-opentelemetry` ou `propagation.extract()`/`inject()` manual
+  para religar o span do worker como filho real do trace de origem. Dado o volume de
+  arquivos envolvidos (7 serviços de cliente Temporal duplicados por decisão de arquitetura
+  anterior — "infra-temporal não é consumido como dependência de workspace" — mais
+  `workflows.ts`/`activities.ts`) e o tempo restante da fase depois de entregar os itens
+  1/3/4(caminho direto)/5/6 com prova real, esta fase implementou e provou:
+  (a) correlação `request_id`/`trace_id` ponta a ponta no caminho DIRETO de `apps/api`
+  (requisição HTTP → `withTenant()` → `audit_log`, ver `CMCRM-P6` não aplicável, prova em
+  separado no relatório de fechamento) e (b) instrumentação OTel completa do worker
+  (traces de `pg`/HTTP de saída, log estruturado por activity). NÃO implementou: passagem
+  de `request_id`/`trace_id` como campo do input de workflow nos 7 client services, nem
+  `propagation.extract()` no lado do worker para religar spans como filhos reais através da
+  fronteira de processo Temporal.
+- **Evidência:** ausência de qualquer campo `requestId`/`traceId` nos `*Input` interfaces
+  dos 7 `*-temporal-client.service.ts` e em `workflows.ts` (confirmável por `grep`).
+- **Recomendação:** Próxima fase que tocar observabilidade deve: (1) adicionar
+  `requestId?`/`traceId?` opcionais aos `*Input` de cada workflow, populados nos 7 client
+  services a partir de `TenantContext.requestId`/`traceId` (já disponível desde a Fase 6,
+  ver `JwtAuthGuard`); (2) no worker, usar `@opentelemetry/api`
+  `propagation.extract()`/`context.with()` no início de cada activity para religar o span
+  como filho real (W3C `traceparent`, não só o valor do `trace_id` como string solta).
+- **Responsável:** — · **Prazo:** próxima fase de observabilidade · **Status:** Aberto
+  (escopo conscientemente reduzido, comunicado no relatório de fechamento, não uma omissão
+  silenciosa)
+
+### CMCRM-P6-009 — Provisioning por arquivo do Grafana Alerting exige `for:` explícito (crash loop real)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (bloqueava o boot do Grafana inteiro, não só o alerta) ·
+  **Probabilidade:** Alta (qualquer regra exportada via API e colada em arquivo sem revisão
+  reproduz) · **Impacto:** Médio (Grafana inteiro em crash loop até o fix, não só alertas)
+- **Componente:** `production/infra/observability/grafana/provisioning/alerting/fase6-alert-rules.yaml`
+- **Descrição:** As 4 regras de alerta foram criadas primeiro via API do Grafana
+  (`/api/v1/provisioning/alert-rules`), testadas, depois exportadas via
+  `/api/v1/provisioning/alert-rules/export?format=yaml` para versionar como infra como
+  código (mesmo padrão de `datasources.yaml`/`dashboards.yaml`). A API tolera omitir `for:`
+  (default `0s`) e o export respeitou esse comportamento, omitindo o campo nas 3 regras que
+  usavam o default. Colar esse YAML no provisioning por ARQUIVO e reiniciar o Grafana causou
+  crash loop real do container inteiro: `Error: ✗ failure to map file
+  fase6-alert-rules.yaml: failure parsing rules: rule '...' failed to parse: empty duration
+  string`. O parser de arquivo é mais estrito que a API.
+- **Evidência:** `docker logs cmcrm-observability-grafana` mostrando o erro real e o
+  container em `Restarting (1)` repetido; resolvido adicionando `for: 0s` explícito nas 3
+  regras, redeploy limpo confirmado (container estável, todas as 4 regras com
+  `provenance=file`, mesmos UIDs preservados).
+- **Recomendação:** Ao exportar qualquer configuração de alerta via API do Grafana para
+  arquivo de provisioning, sempre inspecionar o YAML gerado antes de aplicar via arquivo —
+  a API e o parser de arquivo não são 100% equivalentes em quais campos toleram omissão.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `a966bdd` (regressão introduzida ao commitar o export bruto),
+  correção no mesmo commit após reteste local (antes do commit final não ficou nenhum
+  crash loop no histórico da branch)
+- **Risco residual:** Nenhum conhecido — 4 regras confirmadas `health: ok` após redeploy.
+
+### CMCRM-P6-010 — Canal de notificação dos alertas é dry-run local, não Slack/e-mail real
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** processo/decisão pendente
+- **Severidade:** Baixa (decisão consciente, não um bug) · **Probabilidade:** N/A ·
+  **Impacto:** Médio (sem canal real, um alerta em produção real não notificaria ninguém
+  fora desta sessão de teste)
+- **Componente:** `production/infra/observability/grafana/provisioning/alerting/fase6-contact-points.yaml`
+- **Descrição:** Item 12 do plano exige dry-run antes de canal real, e a sessão não tinha
+  credencial/autorização para configurar Slack/e-mail real. O contact point
+  `fase6-webhook-teste-local` aponta para um receptor HTTP local minúsculo
+  (`/tmp/fase6_webhook_receiver.py`, Python stdlib, roda só durante a janela de teste, não
+  é um serviço do `docker-compose.yml`) — prova o mecanismo de disparo ponta a ponta, mas
+  não notifica ninguém de verdade fora deste host/sessão.
+- **Evidência:** 4 alertas dispararam de verdade nesta sessão e o webhook local recebeu os
+  4 payloads (`/tmp/fase6_webhook_received.log` no host `cmcrm-dev-01`, evidência bruta no
+  relatório de fechamento).
+- **Recomendação:** Quando o usuário decidir o canal real (Slack webhook URL ou SMTP), só é
+  necessário trocar `type`/`settings` do contact point em `fase6-contact-points.yaml` — a
+  policy de roteamento e as 4 regras de alerta não precisam mudar.
+- **Responsável:** dono do produto (decisão de canal) · **Prazo:** — · **Status:** Aberto
+  (decisão consciente do usuário, não um bug)
+
+### CMCRM-P6-011 — Bug escolhido para o teste ponta a ponta do item 8: CMCRM-P3-002 (2ª regressão), não o crash de `blocks` da Fase 19
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** processo/decisão de teste
+- **Severidade:** N/A (decisão documentada, não um achado de bug) · **Probabilidade:** N/A ·
+  **Impacto:** N/A
+- **Componente:** `production/apps/api/src/modules/cnpj-enrichment/post-install-auth.guard.ts`
+- **Descrição:** O plano da fase sugeria como exemplo o crash de `blocks` ausente da Fase 19
+  (doc12, `agent-runtime.ts`/`AiAnalysisPage.tsx`), mas explicitamente permitia substituir
+  por "qualquer outro bug real já corrigido documentado na Matriz de Achados". O crash de
+  `blocks` exige um fallback de LIMITE DE PASSOS de um agente de IA real (chamada real e não
+  determinística à OpenAI, custo real, depende do modelo não chamar a tool terminal a tempo)
+  e é um crash de RENDER no browser (React), exigindo Playwright real para provar de ponta a
+  ponta. Optou-se por `CMCRM-P3-002` (Fase 3) — 2ª regressão real (`@Inject(JwtAuthGuard)`
+  ausente no construtor de `PostInstallAuthGuard`, `this.jwtAuthGuard` fica `undefined` sob
+  `tsx`/esbuild em runtime real) — 100% determinístico (só exige 1 organização já existir,
+  que já existe neste ambiente), disparável com 1 `curl` simples, zero custo de API externa,
+  do lado do backend (onde `AllExceptionsFilter`+`Sentry.captureException` já estão
+  instrumentados e provados nesta mesma fase).
+- **Evidência:** ver relatório de fechamento — captura real no GlitchTip (Issue id 2,
+  `TypeError: Cannot read properties of undefined (reading 'canActivate')`, arquivo/função
+  reais), fechamento e reabertura automática por mesmo fingerprint provados ao vivo.
+- **Recomendação:** Nenhuma — decisão de escopo de teste documentada conforme exigido.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Fechado (decisão
+  tomada e executada)
+
+### CMCRM-P6-012 — `increase()`/`rate()` do Prometheus não enxergam um único bump isolado de counter dentro da janela
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (comportamento documentado do próprio Prometheus, não um bug do
+  programa) · **Probabilidade:** Alta (qualquer alerta baseado em `increase()`/`rate()`
+  sobre uma série nova/rara sofre disso) · **Impacto:** Médio (alerta pode demorar mais que
+  o esperado para disparar quando o evento é raro/isolado, mesmo com a métrica já presente)
+- **Componente:** Alerta A (`grafana/provisioning/alerting/fase6-alert-rules.yaml`,
+  `http_server_request_duration_seconds_count`)
+- **Descrição:** Ao testar o Alerta A ao vivo, a 1ª chamada real ao endpoint com bug (item 8)
+  gerou o 1º 500 e o contador `http_server_request_duration_seconds_count{...status_code=
+  "500"}` apareceu no Prometheus com valor `1` — mas o alerta (`increase(...[5m]) > 0`) NÃO
+  disparou. Causa real: `increase()` calcula o delta ENTRE amostras dentro da janela — uma
+  série que acabou de aparecer com valor `1` e permanece `1` nas amostras seguintes (sem
+  nova ocorrência) produz delta `0`, porque o Prometheus nunca viu a transição real
+  "inexistente → 1" como uma amostra. Só depois de uma 2ª chamada ao endpoint (contador
+  1→2, delta observável entre 2 scrapes reais) o alerta disparou.
+- **Evidência:** sequência real de queries a `http://127.0.0.1:9090/api/v1/query` mostrando
+  o contador em `1` (parado) e o alerta `inactive` por ~2min, depois `2` e o alerta
+  `firing` no ciclo seguinte.
+- **Recomendação:** Documentado aqui como conhecimento operacional para quem for ajustar
+  limiares/threshold de alertas baseados em `increase()`/`rate()` no futuro — um evento
+  isolado real pode não disparar no 1º evento se for o 1º ponto da série; considerar
+  `sum(http_server_request_duration_seconds_count{...}) > 0` (contagem absoluta, não
+  delta) como alternativa para séries que só importam "aconteceu alguma vez", não "taxa".
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (conhecimento operacional
+  registrado, não requer ação de código)
+
+### CMCRM-P6-013 — Grafana Alerting exige nó `reduce` entre query instant do Loki e condição `threshold`
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/observabilidade
+- **Severidade:** Média (bloqueava o Alerta C de avaliar, `health: error` persistente até o
+  fix) · **Probabilidade:** Alta (qualquer alerta baseado em Loki + agregação neste Grafana
+  11.4.0 reproduz) · **Impacto:** Médio (alerta nunca dispararia, silenciosamente saudável
+  na UI exceto pelo campo `health`)
+- **Componente:** Alerta C (`grafana/provisioning/alerting/fase6-alert-rules.yaml`)
+- **Descrição:** A query `sum(count_over_time({exporter="OTLP"} |= "activity falhou" [5m]))`
+  contra o datasource Loki, com `instant: true`, alimentando direto uma condição
+  `threshold` (mesmo padrão usado com sucesso no Alerta A contra o Prometheus) resultou em
+  erro real de avaliação: `invalid format of evaluation results for the alert definition C:
+  looks like time series data, only reduced data can be alerted on`. Diferente do
+  Prometheus (cujo `instant: true` já entrega um escalar aceito direto por `threshold`), o
+  datasource Loki no Grafana Alerting sempre exige um nó `reduce` (`reducer: last` neste
+  caso) entre a query e a condição, mesmo quando o resultado já é logicamente um único
+  ponto agregado.
+- **Evidência:** `lastError` real do rule state via API (`/api/prometheus/grafana/api/v1/
+  rules`) antes do fix; depois do fix (nó `reduce` `B` inserido entre `A` e `C`), a regra
+  voltou a `health: ok` e disparou de verdade no teste seguinte (Issue de firing real +
+  webhook recebido).
+- **Recomendação:** Documentado para qualquer alerta futuro baseado em Loki neste stack —
+  sempre incluir um nó `reduce` intermediário, nunca ligar `threshold` direto numa query
+  Loki mesmo agregada com `sum()`/`count_over_time()`.
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido
+- **Commit:** `8e713f7`
+- **Teste de regressão:** disparo real do alerta confirmado após o fix (ver relatório de
+  fechamento) · **Resultado do reteste:** Passou (health error→ok, depois firing real)
+
+### CMCRM-P6-014 — Reconfirmação ao vivo do gap `CMCRM-P3-034`: teste automatizado não pega `@Inject()` ausente
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** qualidade/testes
+- **Severidade:** Baixa (gap já documentado na Fase 3, não uma regressão nova) ·
+  **Probabilidade:** Confirmada ao vivo nesta fase · **Impacto:** Médio (mesma classe de
+  bug pode voltar a passar despercebida pela suíte automatizada)
+- **Componente:** `apps/api/test/unit/post-install-auth.guard.spec.ts`
+- **Descrição:** Ao reintroduzir deliberadamente o bug `CMCRM-P3-002` (2ª regressão, item 8
+  desta fase) e rodar a suíte de teste de regressão já existente para esse guard
+  (`pnpm vitest run test/unit/post-install-auth.guard.spec.ts`) ANTES de reverter o bug, os
+  3 testes passaram normalmente — o teste não detectou o bug real que estava ativo e
+  quebrando o endpoint de verdade (confirmado por `curl` real, 500). Causa raiz já
+  documentada em `CMCRM-P3-034`: o ambiente de teste (Vitest+SWC, `decoratorMetadata`
+  ligado) resolve a dependência por TIPO mesmo sem `@Inject()` explícito; o runtime real
+  (`tsx`/esbuild) nunca emite essa metadata, então só o runtime real quebra.
+  Reconfirmado ao vivo, não uma descoberta nova.
+- **Evidência:** saída real de `vitest run` (3 passed) capturada nesta sessão com o bug
+  ativo no código, seguida da prova real de 500 via `curl` no mesmo instante.
+- **Recomendação:** A recomendação já registrada em `CMCRM-P3-034` permanece válida e
+  ganhou mais uma confirmação real: um teste de integração que sobe o `AppModule` completo
+  sob o mesmo runtime (`tsx`/esbuild, não Vitest+SWC) seria necessário para pegar esta
+  classe de bug automaticamente. Não implementado nesta fase (fora do escopo de
+  observabilidade) — mantido como dívida técnica.
+- **Responsável:** — · **Prazo:** — · **Status:** Aberto (gap de processo, não de código;
+  reconfirmação, não achado novo)
+
+
+### CMCRM-P6-015 — `audit_log.request_id` aceitava valor arbitrário do cliente sem validação (corrigido)
+
+- **Fase:** 6 · **Data:** 2026-08-12 · **Categoria:** segurança/observabilidade
+- **Severidade:** Média (não é vazamento de dado sensível, é integridade forense) ·
+  **Probabilidade:** Alta (qualquer requisição, inclusive não autenticada, ex. webhooks
+  públicos) · **Impacto:** Médio (enfraquece a garantia de correlação log↔auditoria que é
+  o próprio objetivo do item 4 desta fase, numa tabela tratada pelo programa como "ledger
+  imutável" desde a migration 0013)
+- **Componente:** `production/apps/api/src/main.ts` (`genReqId`), consumido por
+  `production/packages/db/src/tenant-context.ts` (GUC `app.current_request_id`) e gravado
+  em `audit_log.request_id` pela migration `0035_audit_log_correlation.ts`
+- **Descrição:** achado pelo revisor de segurança independente da Fase 6 (checagem
+  obrigatória de vazamento de dado sensível em log/trace, seção 10 do prompt): o header
+  `x-request-id` recebido do cliente era aceito sem NENHUMA validação de formato/tamanho e
+  virava diretamente o `request.id` do Fastify, que por sua vez alimenta
+  `audit_log.request_id` via `TenantContext`. Qualquer chamador (inclusive não autenticado)
+  podia gravar ali um valor arbitrário — string de tamanho livre, ou até um valor idêntico
+  ao `request_id` de outra requisição real — poluindo a capacidade de correlação forense
+  entre log e auditoria. Não é leitura cross-tenant (RLS de `SELECT` continuava intacto) e
+  não expõe dado sensível, mas reduz a confiabilidade do dado de correlação numa tabela que
+  o programa trata como prova.
+- **Correção:** `genReqId` agora valida o header recebido contra um padrão de UUID v4
+  (`UUID_V4_PATTERN`) antes de confiar nele; se não bater, gera um `randomUUID()` no
+  servidor. `apps/web` já gera `crypto.randomUUID()` para esse header
+  (`observability/trace-propagation.ts`, item 2 desta fase), então a correlação ponta a
+  ponta legítima não foi afetada — só entrada não confiável passou a ser rejeitada.
+- **Evidência:** `pnpm exec tsc --noEmit` limpo após o fix; prova real via `curl` contra o
+  servidor de dev rodando (`https://localhost:3000/api/health`): header
+  `x-request-id: nao-e-um-uuid-valido-string-arbitraria-de-teste` → resposta usa um UUID
+  gerado pelo servidor (`9a09a021-b327-45df-9777-a1086b9179e8`), diferente do valor
+  enviado; header `x-request-id: daa8efee-0403-4750-b069-9f9e6a6c3170` (UUID v4 real) →
+  ecoado de volta sem alteração — confirma que só entrada mal formada é substituída.
+- **Recomendação:** nenhuma pendente — corrigido e validado nesta mesma sessão.
+- **Responsável:** Implementador (correção aplicada após revisão independente) · **Prazo:**
+  — · **Status:** Corrigido

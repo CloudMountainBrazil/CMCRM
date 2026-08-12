@@ -1,0 +1,23 @@
+# Fase 6, item 7 (doc 10 §3): contact point de TESTE (webhook local), nunca canal real
+# (Slack/e-mail) -- decisão explícita do programa (item 12): alerta que notificaria canal
+# real precisa de dry-run primeiro. Troca para Slack/e-mail real fica pendente de
+# credencial/decisão do usuário (ver CMCRM-P6-010 na Matriz de Achados). Redeploy do
+# Grafana já vem com este contact point pronto (infra como código, mesmo princípio do
+# datasources.yaml/dashboards.yaml).
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: fase6-webhook-teste-local
+    receivers:
+      - uid: ffuwx5tk3dxxcf
+        type: webhook
+        settings:
+          httpMethod: POST
+          # Receptor HTTP minúsculo (Python stdlib, /tmp/fase6_webhook_receiver.py) que só
+          # roda no host durante a janela de teste desta fase -- NÃO é um serviço de longa
+          # duração da infra, por isso não está no docker-compose.yml. Se este contact point
+          # for reutilizado fora de uma janela de teste, o webhook vai falhar com connection
+          # refused (comportamento esperado e seguro -- nunca finge sucesso).
+          url: http://192.168.3.197:9099/webhook/grafana-alerts
+        disableResolveMessage: false

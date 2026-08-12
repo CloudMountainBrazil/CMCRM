@@ -430,8 +430,19 @@ export class ProposalsService {
 
   /**
    * Efeito real de uma decisão 'aprovado' (Fase 9, chamado por `ApprovalsService`, nunca por
-   * um controller público direto — sem endpoint HTTP próprio). Mantém o desconto solicitado
-   * tal qual (a aprovação É a autorização), só marca a flag que `submitForSending` consulta.
+   * um controller público direto — sem endpoint HTTP próprio).
+   *
+   * CMCRM-P4-001 (Alto, achado na Fase 4, decidido em 12/08/2026 no fechamento do programa):
+   * antes desta correção, um único `gestor-comercial` aprovava sozinho QUALQUER desconto,
+   * incluindo 100% -- o único teto existente (`discount_approval_threshold_percent` da
+   * organização) só era aplicado no caminho de REJEIÇÃO (`capItemDiscount`, abaixo), nunca no
+   * de aprovação. Decisão do dono do produto: bloquear a aprovação de 1 nível para qualquer
+   * item cujo desconto já exceda o teto da organização -- não existe hoje uma segunda alçada
+   * real (papel de diretor/VP), então "acima do teto" fica bloqueado até essa alçada existir
+   * (fora do escopo desta correção), em vez de silenciosamente permitido. Isso significa que,
+   * na prática, a aprovação de 1 nível deixa de valer para os itens que chegam a este fluxo
+   * via `submitForSending` (que já só cria pendência de aprovação quando `discountPercent >
+   * threshold`) -- comportamento intencional desta decisão, não um bug novo introduzido aqui.
    */
   async markItemDiscountApproved(
     tenantContext: TenantContext,
@@ -439,11 +450,29 @@ export class ProposalsService {
     proposalId: string,
     itemId: string,
   ) {
-    await this.assertOpportunityReadAccess(
-      tenantContext,
-      viewerEmail,
-      (await this.findById(tenantContext, viewerEmail, proposalId)).opportunityId,
-    );
+    const proposal = await this.findById(tenantContext, viewerEmail, proposalId);
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, proposal.opportunityId);
+
+    const item = proposal.items.find((candidate) => candidate.id === itemId);
+    if (!item) throw new NotFoundException("item da proposta não encontrado");
+
+    const threshold = await withTenant(this.db, tenantContext, async (trx) => {
+      const org = await trx
+        .selectFrom("organizations")
+        .select("discount_approval_threshold_percent as threshold")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      return Number(org.threshold);
+    });
+
+    if (Number(item.discountPercent) > threshold) {
+      throw new ForbiddenException(
+        `desconto de ${item.discountPercent}% excede o teto de alçada individual da ` +
+          `organização (${threshold}%) -- requer uma segunda alçada de aprovação ainda não ` +
+          `disponível neste sistema (CMCRM-P4-001)`,
+      );
+    }
+
     await withTenant(this.db, tenantContext, (trx) =>
       trx
         .updateTable("proposal_items")

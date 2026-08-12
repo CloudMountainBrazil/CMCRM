@@ -1,0 +1,48 @@
+# Fase 6, item 3 (doc 10 §3): Tempo single-binary, storage local em disco (mesmo
+# princípio self-hostável de `loki-config.yaml`). Recebe OTLP do Collector (nunca direto
+# de `apps/api`/`infra/temporal` -- o Collector é o único emissor OTLP real da rede
+# interna do compose, ver `otel-collector-config.yaml`).
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+ingester:
+  max_block_duration: 5m
+
+compactor:
+  compaction:
+    block_retention: 720h
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/traces
+    wal:
+      path: /var/tempo/wal
+
+# Habilita o gerador de métricas (RED: rate/errors/duration por serviço) a partir dos
+# spans recebidos -- alimenta o painel de "saúde geral"/latência do Grafana (item 6) sem
+# precisar que `apps/api` calcule essas métricas por conta própria.
+metrics_generator:
+  registry:
+    external_labels:
+      source: tempo
+  storage:
+    path: /var/tempo/generator/wal
+    remote_write:
+      - url: http://prometheus:9090/api/v1/write
+        send_exemplars: true
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [service-graphs, span-metrics]
