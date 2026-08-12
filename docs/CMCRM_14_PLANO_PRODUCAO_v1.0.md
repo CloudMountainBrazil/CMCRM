@@ -722,13 +722,23 @@ Destaques por gravidade:
     encontrou a afirmação contrária no comentário da migration — corrigido lá. Quem implementar começa
     do zero na varredura.
 
-21. **Ritual do §6.2 parcialmente cumprido na Fase 3.** Feitos: passo 1 (critérios de aceite —
-    3 dos 5 provados por e2e real, ver abaixo), passo 3 (este documento), passo 4 (artifact
-    republicado na mesma URL, marcado "em andamento"), passo 5 (commit/push/PR #12 com CI verde) e
-    passo 6 (coerência da Fase 4, declarada no §5). **Faltou o passo 2**: a suíte e2e completa (45+
-    specs) não foi executada e **não houve revisão de segurança dedicada** — e esta fase mexeu em
-    guard de autorização (alçadas), em armazenamento de credencial e em upload de arquivo, que são
-    exatamente as três áreas onde uma revisão independente vale mais.
+21. **Ritual do §6.2 CUMPRIDO na Fase 3 — o que falta nela é escopo, não ritual.** Passo 1
+    (critérios de aceite — 3 dos 5 provados por e2e real, ver abaixo), passo 2 (testes do raio de
+    impacto: 14 specs existentes além dos 5 da fase, mais **revisão de segurança dedicada**
+    executada em 12/08/2026 — nenhum Crítico/Alto, 4 Médios e 3 Baixos corrigidos), passo 3 (este
+    documento), passo 4 (artifact republicado na mesma URL), passo 5 (commit/push/PR #12 com CI
+    verde) e passo 6 (coerência da Fase 4, declarada no §5).
+
+    A suíte e2e completa (45+ specs) **não** foi executada e isso deixou de ser pendência: por
+    decisão do dono do produto em 12/08/2026 ela roda apenas na Fase 7 (§6.2 passo 2). A revisão de
+    segurança, que é o que realmente importava aqui — a fase mexeu em guard de autorização
+    (alçadas), em armazenamento de credencial e em upload de arquivo —, foi feita e achou uma falha
+    real que os testes não achariam: a cota de rota pesada era esgotável **sem autenticação**,
+    porque um `APP_GUARD` roda antes do `JwtAuthGuard` (detalhe no item 24).
+
+    O que mantém a fase aberta é o **item 20 desta lista** (taxonomias/templates ainda sem CRUD,
+    anexo no compose de e-mail, dropzone em 2 dos 5 pontos, `ai_model_overrides` sem tela) e o
+    escalonamento por prazo das alçadas (item 25).
 
     Dos 5 critérios de aceite do §2: **provados por e2e** — WhatsApp configurável pela UI com item
     de menu aparecendo e rota bloqueada quando não; SLA de uma organização não afetando outra (duas
@@ -770,7 +780,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
-| 3 | **PARCIAL — NÃO FECHADA** (escopos 1, 2, 3, 4 e a maior parte do 5 e do 6 entregues) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | verde (8 checks) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) segue não executada. | 12/08/2026 | Fase 4 **coerente**, com 2 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo) |
+| 3 | **PARCIAL — NÃO FECHADA, por ESCOPO** (escopos 1, 2, 3 e 4 entregues; do 5 e do 6 falta o que está no §4.3 item 20 — o ritual do §6.2 está cumprido) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | verde (8 checks) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) **deixou de ser gate de fase intermediária** — passou a rodar apenas na Fase 7, por decisão do dono em 12/08/2026 (§6.2 passo 2). | 12/08/2026 | Fase 4 **coerente**, com 2 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo) |
 | 4 | não iniciada | — | — | — | — | — | — |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |
@@ -826,7 +836,16 @@ Nenhuma fase está fechada sem os 6 passos. Execute na ordem.
 1. **Provar os critérios de aceite** do §2 da sua fase, um a um, com evidência real.
    Para UI: screenshots em múltiplos breakpoints com crítica visual de verdade
    (alinhamento, espaçamento, consistência) — "renderizou" não é validação.
-2. **Suíte completa + revisão de segurança.** Nenhum Alto/Crítico aberto ao fechar.
+2. **Testes do raio de impacto + revisão de segurança.** Rode os testes unitários, os e2e que a
+   própria fase escreveu e os specs existentes que o seu diff pode ter afetado, mais uma revisão
+   de segurança dedicada. Nenhum Alto/Crítico aberto ao fechar.
+
+   ⚠ **A suíte e2e COMPLETA (45+ specs) roda apenas na ÚLTIMA fase (Fase 7)**, como parte da
+   validação final do programa — decisão do dono do produto em 12/08/2026. Motivo: são ~2h de
+   execução, com chamada real de IA em vários specs, e o raio de impacto de uma fase é conhecido e
+   testável de forma direcionada. Consequência prática: em fase intermediária, suíte completa não
+   executada **não é pendência de fechamento** e não deve ser registrada como tal no §4.3; na
+   Fase 7, falha nela bloqueia o fechamento do **programa**.
 3. **Atualizar este documento**: preencher a linha da fase no §5 (status, commit/PR,
    testes, segurança, data, observações) e registrar no §4.3 qualquer pendência nova.
 4. **Republicar o artifact** do §7 — mesma URL, marcando a fase como concluída e
@@ -1112,9 +1131,15 @@ Sua fase ataca o maior atrito do CRM — o vendedor como digitador:
 
 Transcrição de reunião com cliente é dado pessoal — encaixe na retenção da Fase 1.
 
-Encerre pelo ritual do §6.2. No passo 6, como não há Fase 8, faça o balanço final:
-releia o §4.3 e o §5 inteiros e produza a lista do que ficou aberto no programa,
-com recomendação de próximo passo para cada item.
+Encerre pelo ritual do §6.2. Duas coisas são exclusivas desta fase por ser a última:
+- No passo 2, rode a SUÍTE E2E COMPLETA (45+ specs, ~2h, chamada real de IA em vários).
+  As fases 1-6 rodaram só o próprio raio de impacto por decisão do dono (12/08/2026);
+  é aqui que o conjunto é provado. Reserve o tempo no planejamento e trate falha como
+  bloqueio de fechamento do PROGRAMA. Falha em spec de fase anterior é achado real —
+  registre no §4.3 e conserte, não relativize.
+- No passo 6, como não há Fase 8, faça o balanço final: releia o §4.3 e o §5 inteiros e
+  produza a lista do que ficou aberto no programa, com recomendação de próximo passo
+  para cada item.
 ```
 
 ---
