@@ -1,17 +1,10 @@
-import {
-  BadRequestException,
-  Body,
-  Controller,
-  Get,
-  Inject,
-  Param,
-  Post,
-  Query,
-  Req,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { readSingleUpload } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -24,7 +17,11 @@ import { MeetingsService } from "./meetings.service.js";
 @ApiTags("meetings")
 @Controller("meetings")
 export class MeetingsController {
-  constructor(@Inject(MeetingsService) private readonly meetings: MeetingsService) {}
+  constructor(
+    @Inject(MeetingsService) private readonly meetings: MeetingsService,
+    // Fase 3: limite de upload por organização exige o banco.
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
@@ -95,12 +92,15 @@ export class MeetingsController {
     @Param("id") id: string,
     @Req() request: FastifyRequest,
   ) {
-    const file = await request.file();
-    if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
-    const buffer = await file.toBuffer();
+    /**
+     * Fase 3 (doc 14 §2, escopo 6 / A6): allowlist de tipo (gravação) e limite de tamanho **por
+     * organização** em vez dos 10MB cravados em `main.ts`.
+     */
+    const file = await readSingleUpload(request, this.db, tenantContext, "gravacao");
+    const buffer = file.data;
     return this.meetings.uploadRecording(tenantContext, viewerEmail, id, {
-      fileName: file.filename,
-      declaredMimeType: file.mimetype,
+      fileName: file.fileName,
+      declaredMimeType: file.declaredMimeType,
       data: buffer,
     });
   }

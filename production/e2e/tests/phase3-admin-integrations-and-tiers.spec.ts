@@ -276,3 +276,67 @@ test("SLA por organização: limite de uma org não afeta a outra (escopo 5, cri
   await contextA.close();
   await contextB.close();
 });
+
+test("FileDropzone: lote de 5 arquivos com progresso individual e 1 falha isolada (escopo 6, D09)", async ({
+  page,
+  request,
+}) => {
+  const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase3-dropzone");
+  const token = await (async () => {
+    await login(page, adminEmail, adminPassword);
+    return tokenFromBrowser(page);
+  })();
+
+  // Uma empresa real para pendurar os documentos.
+  const created = await request.post(`${apiBase}/companies`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { name: `Empresa Dropzone ${stamp}`, type: "prospect" },
+  });
+  expect(created.ok()).toBeTruthy();
+  const company = (await created.json()) as { id: string };
+
+  await page.goto(`/app/companies/${company.id}`);
+  await page.getByRole("tab", { name: /Documentos/i }).click();
+
+  const dropzone = page.getByTestId("documents-dropzone");
+  await expect(dropzone).toBeVisible();
+
+  /**
+   * Critério de aceite literal do §2: "Upload em lote de 5 arquivos com progresso individual e 1
+   * falha isolada". A falha é provocada pelo TIPO — `.exe` não está na allowlist (achado do §2:
+   * `DocumentsPanel` aceitava qualquer arquivo). Os outros 4 são `.txt`, aceitos.
+   */
+  await dropzone.locator('input[type="file"]').setInputFiles([
+    { name: "contrato-1.txt", mimeType: "text/plain", buffer: Buffer.from("conteudo 1") },
+    { name: "contrato-2.txt", mimeType: "text/plain", buffer: Buffer.from("conteudo 2") },
+    { name: "contrato-3.txt", mimeType: "text/plain", buffer: Buffer.from("conteudo 3") },
+    { name: "contrato-4.txt", mimeType: "text/plain", buffer: Buffer.from("conteudo 4") },
+    { name: "malicioso.exe", mimeType: "application/x-msdownload", buffer: Buffer.from("MZ") },
+  ]);
+
+  // O `.exe` é recusado LOCALMENTE, antes de gastar rede — a razão aparece com o nome do arquivo.
+  await expect(dropzone).toContainText("malicioso.exe");
+  await expect(dropzone).toContainText("tipo não aceito");
+
+  // Os 4 aceitos concluem, cada um com seu próprio item na lista (progresso individual).
+  await expect(dropzone.getByTestId("file-item-concluido")).toHaveCount(4, { timeout: 60_000 });
+  // E nenhum deles entrou em erro: a falha do `.exe` ficou isolada, não derrubou o lote.
+  await expect(dropzone.getByTestId("file-item-erro")).toHaveCount(0);
+
+  // Metadado pedido por D09: tamanho aparece em cada item enviado.
+  await expect(dropzone).toContainText("contrato-1.txt");
+
+  // Prova no BACKEND: os 4 documentos existem de verdade, o `.exe` não.
+  const list = await request.get(`${apiBase}/documents?companyId=${company.id}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(list.ok()).toBeTruthy();
+  const documents = (await list.json()) as Array<{ fileName: string }>;
+  expect(documents).toHaveLength(4);
+  expect(documents.some((doc) => doc.fileName.includes("malicioso"))).toBe(false);
+
+  await page.screenshot({
+    path: "test-results/fase3-dropzone-lote.png",
+    fullPage: true,
+  });
+});

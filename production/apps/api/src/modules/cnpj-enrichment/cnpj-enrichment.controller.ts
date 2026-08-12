@@ -11,6 +11,10 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { readSingleUpload } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
 import { LookupCnpjDto } from "./dto/lookup-cnpj.dto.js";
@@ -39,7 +43,11 @@ function tenantContextFromRequest(request: FastifyRequest): TenantContext | null
 @ApiTags("cnpj-enrichment")
 @Controller("cnpj-enrichment")
 export class CnpjEnrichmentController {
-  constructor(@Inject(CnpjEnrichmentService) private readonly enrichment: CnpjEnrichmentService) {}
+  constructor(
+    @Inject(CnpjEnrichmentService) private readonly enrichment: CnpjEnrichmentService,
+    // Fase 3: limite de upload por organização exige o banco.
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+  ) {}
 
   @Post("lookup")
   @UseGuards(SimpleRateLimitGuard)
@@ -64,20 +72,30 @@ export class CnpjEnrichmentController {
       "Extração real de CNPJ a partir de documento enviado (cartão CNPJ/comprovante). PDF: texto real, síncrono e sem custo. Imagem com sessão: OCR assíncrono no Temporal (devolve runId).",
   })
   async extract(@Req() request: FastifyRequest) {
-    const file = await request.file();
-    if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
-    const buffer = await file.toBuffer();
+    /**
+     * Fase 3 (doc 14 §2, escopo 6 / A6): allowlist de tipo (cartão CNPJ é imagem ou PDF) e limite
+     * de tamanho por organização em vez dos 10MB cravados em `main.ts`.
+     *
+     * O tenant é resolvido ANTES de ler o arquivo porque este endpoint também atende o wizard de
+     * Setup, que roda sem organização nenhuma (pendência §4.3 item 17). Sem tenant, o limite que
+     * vale é o teto da instalação.
+     */
+    const tenantContext = tenantContextFromRequest(request);
+    const file = await readSingleUpload(request, this.db, tenantContext, "imagem");
+    const buffer = file.data;
 
     // Fase 2 (doc 14 §2 item 13) — o OCR de IMAGEM sai do request HTTP. Só o caminho sem
-    // organização (wizard de Setup, antes de a primeira organização existir) segue síncrono:
-    // sem tenant não há `ai_runs` para registrar o custo nem sessão para acompanhar o job.
-    // PDF continua síncrono para todo mundo — é regex sobre o texto do próprio arquivo, não
-    // custa nada e responde na hora.
-    const tenantContext = tenantContextFromRequest(request);
-    if (tenantContext && file.mimetype !== "application/pdf") {
-      return this.enrichment.startAsyncImageExtraction(tenantContext, file.mimetype, buffer);
+    // organização (wizard de Setup) segue síncrono: sem tenant não há `ai_runs` para registrar o
+    // custo nem sessão para acompanhar o job. PDF continua síncrono para todo mundo — é regex
+    // sobre o texto do próprio arquivo, não custa nada e responde na hora.
+    if (tenantContext && file.declaredMimeType !== "application/pdf") {
+      return this.enrichment.startAsyncImageExtraction(
+        tenantContext,
+        file.declaredMimeType,
+        buffer,
+      );
     }
-    return this.enrichment.extractFromDocument(file.mimetype, buffer);
+    return this.enrichment.extractFromDocument(file.declaredMimeType, buffer);
   }
 
   /**

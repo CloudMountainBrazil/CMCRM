@@ -22,6 +22,13 @@ export interface ShellOrganization {
   slug: string;
   /** Fase 12 ampliada (11/08/2026): modelo de assinatura de e-mail padrão (migration 0034). */
   emailSignatureTemplate: string | null;
+  /**
+   * Fase 3 do doc 14 (escopo 6 / auditoria A6): limite de upload da organização, em bytes. Era
+   * `10 * 1024 * 1024` cravado em `main.ts` e invisível para a tela — o usuário só descobria o
+   * limite quando o envio falhava. Agora o `FileDropzone` recusa antes de gastar rede e mostra o
+   * número real desta organização.
+   */
+  uploadMaxBytes: number;
 }
 
 export interface NavCounts {
@@ -110,6 +117,7 @@ export function useShellData(): ShellData {
           name: organization.name,
           slug: organization.slug,
           emailSignatureTemplate: organization.emailSignatureTemplate,
+          uploadMaxBytes: organization.uploadMaxBytes,
         },
         user: session.user
           ? {

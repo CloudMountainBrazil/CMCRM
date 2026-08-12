@@ -1,16 +1,10 @@
-import {
-  BadRequestException,
-  Controller,
-  Get,
-  Inject,
-  Param,
-  Post,
-  Query,
-  Req,
-  UseGuards,
-} from "@nestjs/common";
+import { Controller, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { readUploads } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -22,7 +16,11 @@ import { DocumentsService } from "./documents.service.js";
 @ApiTags("documents")
 @Controller("documents")
 export class DocumentsController {
-  constructor(@Inject(DocumentsService) private readonly documents: DocumentsService) {}
+  constructor(
+    @Inject(DocumentsService) private readonly documents: DocumentsService,
+    // Fase 3: o limite de upload e a allowlist são resolvidos por organização, o que exige o banco.
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
@@ -90,15 +88,27 @@ export class DocumentsController {
     @Query("companyId") companyId?: string,
     @Query("opportunityId") opportunityId?: string,
   ) {
-    const file = await request.file();
-    if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
-    const buffer = await file.toBuffer();
-    return this.documents.upload(tenantContext, viewerEmail, {
-      fileName: file.filename,
-      declaredMimeType: file.mimetype,
-      data: buffer,
-      companyId,
-      opportunityId,
-    });
+    /**
+     * Fase 3 (doc 14 §2, escopo 6): passou a aceitar **lote** e a aplicar **allowlist**. Antes era
+     * `await request.file()` — o primeiro arquivo, resto do corpo descartado — e **qualquer tipo de
+     * arquivo** era aceito (achado explícito do §2). O limite de tamanho agora é o da organização
+     * (A6), não os 10MB cravados em `main.ts`.
+     */
+    const uploads = await readUploads(request, this.db, tenantContext, { profile: "documento" });
+    const created = [];
+    for (const upload of uploads) {
+      created.push(
+        await this.documents.upload(tenantContext, viewerEmail, {
+          fileName: upload.fileName,
+          declaredMimeType: upload.declaredMimeType,
+          data: upload.data,
+          companyId,
+          opportunityId,
+        }),
+      );
+    }
+    // Um arquivo devolve o objeto (contrato antigo, o frontend existente não muda); vários
+    // devolvem a lista.
+    return created.length === 1 ? created[0] : created;
   }
 }

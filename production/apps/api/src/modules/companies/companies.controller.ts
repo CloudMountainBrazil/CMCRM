@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
@@ -13,6 +12,10 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { readSingleUpload } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -31,6 +34,8 @@ export class CompaniesController {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(AccountIntelligenceService)
     private readonly accountIntelligence: AccountIntelligenceService,
+    // Fase 3: limite de upload por organização exige o banco.
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
   ) {}
 
   @Get()
@@ -130,9 +135,12 @@ export class CompaniesController {
       "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo",
   })
   async importCsv(@TenantCtx() tenantContext: TenantContext, @Req() request: FastifyRequest) {
-    const file = await request.file();
-    if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
-    const buffer = await file.toBuffer();
+    /**
+     * Fase 3 (doc 14 §2, escopo 6 / A6): allowlist de tipo (só CSV) e limite de tamanho **por
+     * organização** em vez dos 10MB cravados em `main.ts`.
+     */
+    const file = await readSingleUpload(request, this.db, tenantContext, "planilha");
+    const buffer = file.data;
     return this.companies.importCsv(tenantContext, buffer.toString("utf-8"));
   }
 }

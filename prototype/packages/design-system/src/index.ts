@@ -23,3 +23,4 @@ export * from "./components/Textarea/Textarea";
 export * from "./components/Checkbox/Checkbox";
 export * from "./components/ShineBorder/ShineBorder";
 export * from "./components/EventManager/EventManager";
+export * from "./components/FileDropzone/FileDropzone";
