@@ -50,6 +50,20 @@ export const EXPORTED_TABLES = [
   "notifications",
   "data_retention_policies",
   "data_subject_requests",
+  /**
+   * Fase 3 do doc 14 — configuração de tenant criada nesta fase. **Precisa** sair no export: um
+   * tenant restaurado sem `approval_tiers` cai exatamente no estado que a Fase 3 corrigiu (teto de
+   * auto-aprovação 0, nenhuma alçada decidível), e sem `taxonomy_terms` as listas de escolha da
+   * interface nascem vazias.
+   *
+   * A ordem aqui é a de CRIAÇÃO nas migrations (é a ordem em que o importador insere, respeitando
+   * as FKs): `approval_tiers` e `taxonomy_terms` vêm de 0042/0043, e `organization_holidays` de
+   * 0041 — todas dependem só de `organizations`, que é a primeira da lista.
+   */
+  "organization_holidays",
+  "approval_tiers",
+  "taxonomy_terms",
+  "notification_templates",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -74,6 +88,16 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   integration_watches: "contém estado de credencial de integração",
   integration_custom_email_connections: "contém credencial cifrada de e-mail",
   integration_calendar_connections: "contém credencial cifrada de calendário",
+  /**
+   * Fase 3 do doc 14: mesma política das tabelas de integração acima. `ai_credentials` guarda a
+   * chave de API do provedor de LLM do cliente e `integration_settings` guarda o blob cifrado de
+   * segredos de integração — os dois cifrados com a chave GLOBAL da instalação
+   * (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Ciphertext fora do perímetro, com chave mestra
+   * reutilizada por toda a instalação, é o risco que motivou excluir as outras. No restore, as
+   * credenciais são recadastradas pela Administração.
+   */
+  ai_credentials: "contém credencial cifrada de provedor de IA",
+  integration_settings: "contém segredo cifrado de integração",
   document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
   job_runs: "dado da instalação, não do tenant",
   platform_installation_status: "dado da instalação, não do tenant",
@@ -86,14 +110,18 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
 export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
   people: ["search_vector"],
   /**
-   * Achado da revisão de segurança desta fase: `organizations` é exportada com `select *` e
-   * carrega a chave de API do provedor de LLM do cliente, cifrada com a chave GLOBAL da
-   * instalação (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Um ciphertext fora do perímetro, com
-   * chave mestra reutilizada por toda a instalação, é exatamente o risco que motivou excluir
-   * `integration_connections` — a política valia para as tabelas de integração e vazava por
-   * esta coluna. No restore, a credencial de IA é reconfigurada pela Administração.
+   * Achado da revisão de segurança da Fase 1: `organizations` é exportada com `select *` e
+   * carregava a chave de API do provedor de LLM do cliente (`ai_byo_api_key_ciphertext`), cifrada
+   * com a chave GLOBAL da instalação. Um ciphertext fora do perímetro, com chave mestra reutilizada
+   * por toda a instalação, é o risco que motivou excluir `integration_connections`.
+   *
+   * **Fase 3 do doc 14**: aquela coluna foi REMOVIDA (migration 0040) — as credenciais viraram uma
+   * linha por provedor em `ai_credentials`, que está excluída como TABELA em
+   * `EXCLUDED_TABLES_REASON` acima. A entrada aqui deixou de ter alvo e sai, para ninguém ler esta
+   * lista e concluir que a proteção continua sendo por coluna: ela agora é por tabela.
+   *
+   * ⚠ Se um dia uma coluna de segredo voltar a `organizations`, é aqui que ela entra.
    */
-  organizations: ["ai_byo_api_key_ciphertext"],
 };
 
 export const TENANT_EXPORT_FORMAT = "cmcrm-tenant-export";

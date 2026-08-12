@@ -26,7 +26,17 @@ import { Client } from "pg";
 const EXPORT_FORMAT = "cmcrm-tenant-export";
 const SUPPORTED_VERSION = 1;
 
-/** Mesma ordem de `apps/api/src/modules/privacy/tenant-export.ts` — topológica por FK. */
+/**
+ * Mesma ordem de `apps/api/src/modules/privacy/tenant-export.ts` — topológica por FK.
+ *
+ * ⚠ **Esta lista é uma cópia deliberada e tem de ficar em sincronia.** O checksum do arquivo é
+ * calculado serializando o bloco `data` NA ORDEM desta lista; uma tabela nova só no lado do
+ * exportador faz o importador serializar em ordem diferente e **recusar o arquivo por checksum**,
+ * com a mensagem enganosa de "truncado ou corrompido em trânsito" — foi exatamente o que aconteceu
+ * ao adicionar as tabelas da Fase 3 e o que o teste de roundtrip pegou. A duplicação existe porque
+ * este script é um utilitário de operador em `packages/db`, que não importa de `apps/api`; o guarda
+ * real é o teste `tenant-export-roundtrip.spec.ts`, que falha no instante em que as duas divergem.
+ */
 const TABLE_ORDER = [
   "organizations",
   "users",
@@ -69,6 +79,11 @@ const TABLE_ORDER = [
   "notifications",
   "data_retention_policies",
   "data_subject_requests",
+  // Fase 3 do doc 14 — configuração de tenant (migrations 0041/0042/0043).
+  "organization_holidays",
+  "approval_tiers",
+  "taxonomy_terms",
+  "notification_templates",
 ] as const;
 
 /**
