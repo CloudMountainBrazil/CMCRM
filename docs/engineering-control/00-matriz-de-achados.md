@@ -82,7 +82,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P3-005 | 3 | 2026-08-11 | segurança | `withScheduler()` ativa 5 policies RLS cross-tenant sem recorte de coluna | Alta | packages/db/src/tenant-context.ts | Mitigado (controle compensatório, não eliminado estruturalmente) | 926fa3e |
 | CMCRM-P3-006 | 3 | 2026-08-11 | segurança | Mensagem interna do `jose`/JWKS vazada em erro 401 (oráculo de config + URL interna do Keycloak) | Média | apps/api/.../jwt-auth.guard.ts | Corrigido | 57b50d1 |
 | CMCRM-P3-007 | 3 | 2026-08-11 | segurança | `BusinessWriteGuard`/`AiGovernanceGuard`/`ApprovalDeciderGuard` sem fail-closed explícito em erro de banco | Média | apps/api/src/modules/permissions, approvals | Corrigido | 27d18ea |
-| CMCRM-P3-008 | 3 | 2026-08-11 | segurança | Allowlist de tools de IA não uniforme — `submit_account_analysis`/`submit_ai_report` despachadas sem checar capability do agente | Média | infra/temporal/src/ai/agent-runtime.ts | Aberto | — |
+| CMCRM-P3-008 | 3 | 2026-08-11 | segurança | Allowlist de tools de IA não uniforme — `submit_account_analysis`/`submit_ai_report` despachadas sem checar capability do agente | Média | infra/temporal/src/ai/agent-runtime.ts | Corrigido na Fase 4 (ver AB-2, `artifacts/security/fase-04/modelo-de-ameacas.md`) | 772c5e6 |
 | CMCRM-P3-009 | 3 | 2026-08-11 | segurança | `GET /companies/:id/account-intelligence` devolve linha crua de `ai_runs` (campos técnicos) entre usuários do mesmo tenant | Média | apps/api/src/modules/companies, ai-analysis | Aberto | — |
 | CMCRM-P3-010 | 3 | 2026-08-11 | segurança | Precedência insegura em `create_task` (mesma classe já corrigida em `mark_opportunity_at_risk`) | Média | apps/api/.../ai-approval-decision.listener.ts | Corrigido | fcc61f7 |
 | CMCRM-P3-011 | 3 | 2026-08-11 | segurança | `GET /billing/ai-governance` vaza dado financeiro cross-tenant (`platform_installation_status` sem RLS, acessível a qualquer autenticado) | Média | apps/api/src/modules/billing | Aberto | — |
@@ -109,6 +109,8 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P3-032 | 3 | 2026-08-11 | segurança | Status HTTP inconsistente em falha de verificação de token (400 em vez de 401 em 1 caminho de erro) | Baixa | apps/api/.../jwt-auth.guard.ts | Aberto | — |
 | CMCRM-P3-033 | 3 | 2026-08-11 | segurança | `Map` de rate limit sem expurgo periódico (cnpj-enrichment/copilot) — cresce sem limite contra IP rotativo | Baixa | apps/api/.../simple-rate-limit.guard.ts, copilot-rate-limit.guard.ts | Aberto | — |
 | CMCRM-P3-034 | 3 | 2026-08-11 | teste/processo | Nenhum teste automatizado pega `@Inject()` faltando em construtor Nest — Vitest+SWC emite `decoratorMetadata`, o runtime real (`tsx`/esbuild) não; achado real da revisão adversarial (ver CMCRM-P3-002) | Média | apps/api (todo o workspace) | Aberto (recomendação para Fase 4/5: regra de lint dedicada ou smoke test de boot real do `main.ts` no CI) | — |
+| CMCRM-P4-001 | 4 | 2026-08-11 | ameaça/segurança | AB-1 — motor de aprovações sem alçada em camadas: `markItemDiscountApproved()` aprova desconto de qualquer magnitude (até 100%) sem checar `discount_approval_threshold_percent`; só o caminho de REJEIÇÃO capa ao limite da organização | Alta | apps/api/src/modules/proposals/proposals.service.ts:436-454, approvals/approvals.service.ts:378-384 | Aberto — **exige decisão explícita do usuário** (mudança de regra de negócio financeira, mesmo padrão do CMCRM-P3-023) | — |
+| CMCRM-P4-002 | 4 | 2026-08-11 | ameaça/segurança | AB-3 — reconfirmação do CMCRM-P3-021 com cadeia de exploração completa (token OIDC do Google Pub/Sub verificado sem checar `email`/`email_verified`) via modelagem de ameaças; ver árvore/STRIDE em `modelo-de-ameacas.md` | Média | apps/api/src/modules/integrations/google/verify-push-token.ts | Aberto (mesmo achado do CMCRM-P3-021 — sem ID novo de correção, referência cruzada) | — |
 
 ---
 
@@ -429,3 +431,23 @@ arquivos** de `apps/web`.
 - **Prazo:** a definir pelo usuário · **Status:** **Aberto — Alto, aguardando decisão explícita do usuário: (a) aceitar formalmente como risco conhecido de release-readiness com controle compensatório e expiração, ou (b) tratar como bloqueador de qualquer instalação em cliente real até corrigido.** Nenhum agente pode aceitar este risco sozinho (regra do programa para severidade Alta/Crítica).
 - **Commit:** — · **Teste de regressão:** N/A (mudança de infraestrutura) · **Resultado do reteste:** N/A
 - **Risco residual:** Total, até a decisão acima ser tomada e executada.
+
+### CMCRM-P4-001 — Motor de aprovações sem alçada em camadas (AB-1)
+
+- **Fase:** 4 · **Data:** 2026-08-11 · **Categoria:** ameaça/segurança
+- **Severidade:** Alta · **Probabilidade:** Alta (nenhuma exploração técnica necessária — qualquer `gestor-comercial` legítimo já pode) · **Impacto:** Alto (efeito financeiro direto, até 100% de desconto) · **Score:** —
+- **Componente:** `apps/api/src/modules/proposals/proposals.service.ts` (`markItemDiscountApproved`, linhas 436-454) · `apps/api/src/modules/approvals/approvals.service.ts` (`decideItem`, linhas 378-384)
+- **Descrição:** `ApprovalDeciderGuard` restringe corretamente QUEM pode decidir uma aprovação (`org_admin` ou `gestor-comercial`), mas nenhum código verifica O QUÊ está sendo aprovado — `markItemDiscountApproved()` só marca `discount_approved = true`, sem comparar contra nenhum teto adicional. Só o caminho de REJEIÇÃO (`capItemDiscount()`) aplica `discount_approval_threshold_percent` da organização. `@Max(100)` no DTO só é validado na criação da proposta pelo solicitante, não na decisão.
+- **Evidência:** Prova real de execução — `apps/api/test/integration/approvals.spec.ts` (suíte já existente desde a Fase 2/3, rodada ao vivo nesta fase, 5/5 passou): teste `"aprovar o item..."` decide `aprovado` um item de 25% com threshold da organização em 10% e confirma `discount_percent` permanece 25 (não capado). Ver `artifacts/security/fase-04/pentest-manual.md` seção 1.
+- **Recomendação:** Decisão de produto necessária — (a) se o comportamento é intencional (qualquer `gestor-comercial` tem alçada ilimitada), documentar formalmente como decisão de negócio, não como risco aceito; (b) se não, adicionar um segundo nível de alçada por magnitude do desconto (ex. acima de X% exige `org_admin`, não só `gestor-comercial`).
+- **Responsável:** dono do produto (decisão) · **Prazo:** a definir · **Status:** Aberto — aguardando decisão explícita do usuário (nenhum agente pode aceitar risco Alto sozinho, mesma regra já usada para CMCRM-P3-023)
+- **Commit:** — · **Teste de regressão:** já existe (`approvals.spec.ts`, não escrito nesta fase, só reconhecido como prova do achado) · **Resultado do reteste:** Passou (mas prova o comportamento ATUAL, não uma correção)
+- **Risco residual:** Total, até a decisão acima ser tomada.
+
+### CMCRM-P4-002 — Reconfirmação do CMCRM-P3-021 via modelagem de ameaças (AB-3)
+
+- **Fase:** 4 · **Data:** 2026-08-11 · **Categoria:** ameaça/segurança
+- **Descrição:** Sem achado novo de código — a Fase 4 reconstruiu a cadeia de exploração completa (STRIDE + árvore de ataque, `modelo-de-ameacas.md`) do achado já registrado como `CMCRM-P3-021`: o endpoint `/api/integrations/google/pubsub` verifica assinatura/issuer/audience do JWT OIDC do Google Pub/Sub mas nunca o claim `email`/`email_verified`, permitindo que qualquer titular de conta Google obtenha um token válido com a audience esperada (padrão de risco documentado pela própria Google Cloud para push authentication).
+- **Evidência:** Leitura de código (`verify-push-token.ts`) + prova negativa real (`curl` contra o endpoint em dev, 401 confirmado — env não configurada). Ver `pentest-manual.md` seção 3.
+- **Recomendação:** Mesma do CMCRM-P3-021 — comparar `payload.email`/`email_verified` contra a service account esperada antes de ativar a integração Google Workspace em qualquer instalação dedicada real.
+- **Status:** Aberto (referência cruzada ao CMCRM-P3-021, sem novo ID de correção necessário).

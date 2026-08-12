@@ -1321,6 +1321,25 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       }
 
       if (name === "submit_account_analysis") {
+        // CMCRM-P3-008 (Fase 3, Médio) / AB-2 (Fase 4, modelo de ameaças): esta tool
+        // terminal era despachada sem checar se o agente em execução é realmente o dono
+        // dela — diferente de `propose_suggestion` (checa `allowedActionTypes`) e das
+        // tools de leitura (checa `definition.tools.includes(name)`, ~15 linhas abaixo).
+        // Como o resultado grava `status: "concluido"` DIRETO em `account_intelligence`,
+        // sem passar pela fila de aprovação humana, um agente diferente de
+        // `inteligencia-conta` chamando esta tool (bug de provider, ou prompt injection
+        // bem-sucedida via dado de terceiro não confiável, ex. `get_latest_inbound_message`
+        // do agente `comunicacao`) conseguia inserir conteúdo não revisado como se fosse
+        // uma análise de conta concluída. Mesma allowlist já aplicada nos outros 2 pontos,
+        // replicada aqui.
+        if (!definition.canSubmitAnalysis) {
+          messages.push({
+            role: "tool",
+            tool_call_id: toolCall.id,
+            content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
+          });
+          continue;
+        }
         terminalOutcome = {
           status: "concluido",
           output: { summary: args.summary, influenceMap: args.influenceMap ?? [], sowEstimate: args.sowEstimate, purchasingPower: args.purchasingPower },
@@ -1335,6 +1354,16 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       }
 
       if (name === "submit_ai_report") {
+        // Mesmo achado/correção de `submit_account_analysis` acima (CMCRM-P3-008 / AB-2),
+        // aplicado ao terminal exclusivo do agente `analise-ia`.
+        if (!definition.canSubmitReport) {
+          messages.push({
+            role: "tool",
+            tool_call_id: toolCall.id,
+            content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
+          });
+          continue;
+        }
         terminalOutcome = {
           status: "concluido",
           output: { title: args.title, summary: args.summary, blocks: args.blocks ?? [] },
