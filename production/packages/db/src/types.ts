@@ -860,6 +860,9 @@ export interface AuditLogTable {
   entity_id: string;
   changes: ColumnType<unknown, string, never>;
   created_at: ColumnType<Date, string | undefined, never>;
+  /** Fase 6, item 4 (migration 0035) — correlação com log estruturado/tracing; `null` para escritas de job de sistema/scheduler ou com `OTEL_SDK_DISABLED=true`. */
+  request_id: string | null;
+  trace_id: string | null;
 }
 
 /** Dono: módulo `platform-operations` (doc 10 §3 Fase 12) — snapshot cacheado do heartbeat real contra o CMSaaS (ADR 0011 §6), sempre 1 única linha (`id = 'singleton'`). Sem `organization_id`/RLS de propósito (migration 0014: dado da instalação, não de um tenant). */

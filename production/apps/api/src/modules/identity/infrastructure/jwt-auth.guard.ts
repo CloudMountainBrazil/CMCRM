@@ -10,6 +10,7 @@ import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
+import { getCurrentTraceId } from "../../../observability/trace-propagation.js";
 import { KeycloakJwtService, type CmcrmTokenClaims } from "./keycloak-jwt.service.js";
 
 /**
@@ -90,7 +91,21 @@ export class JwtAuthGuard implements CanActivate {
       }
     }
 
-    request.tenantContext = { organizationId, userId: claims.sub, actorUserId };
+    // Fase 6, item 4 (doc 10 §3): `request.id` já foi gerado pelo pino (`genReqId`,
+    // `observability/logger.module.ts`) antes de o Fastify sequer invocar o pipeline do
+    // Nest, e o span HTTP ativo do OTel (`observability/tracing.ts`) já existe antes de
+    // Guards rodarem — os dois já estão disponíveis aqui, sem precisar de nenhum mecanismo
+    // adicional de propagação. Propagados via `TenantContext` para toda a pilha que já
+    // recebe esse objeto (`withTenant()` grava as GUCs correspondentes, migration 0014
+    // correlaciona com `audit_log`; os `*-temporal-client.service.ts` anexam ao input do
+    // workflow).
+    request.tenantContext = {
+      organizationId,
+      userId: claims.sub,
+      actorUserId,
+      requestId: request.id,
+      traceId: getCurrentTraceId(),
+    };
     request.authClaims = claims;
     return true;
   }
