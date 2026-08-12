@@ -1427,13 +1427,6 @@ export interface ImapPollResult {
  * quebrada notificaria a cada ciclo do poll) ou quando alguma mensagem real foi ingerida.
  */
 export async function runImapPoll(): Promise<ImapPollResult> {
-  // [Fase6] teste deliberado (item 7, alerta "activity falhando repetidamente"): throw
-  // controlado por env var, nunca ativo por padrão -- prova o alerta do Loki disparando
-  // de verdade contra uma falha real de activity, sem tocar em conta IMAP real de
-  // nenhuma organização. Revertido (removido) no commit seguinte ao teste.
-  if (process.env.FASE6_TEST_FORCE_ACTIVITY_FAILURE === "runImapPoll") {
-    throw new Error("[Fase6 teste] falha forcada de activity para provar alerta de worker Temporal (item 7)");
-  }
   const db = getDb();
   const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
 
