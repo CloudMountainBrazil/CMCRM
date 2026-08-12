@@ -6,6 +6,16 @@ import { AiAgentsService } from "../ai-agents/ai-agents.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { CreateCopilotConversationDto } from "./dto/create-copilot-conversation.dto.js";
 
+/**
+ * Fase 2 (doc 14 §2 item 3) — janela de contexto do copiloto. 20 turnos ≈ 10 idas e voltas,
+ * suficiente para o modelo manter o fio de uma conversa de trabalho e pequeno o bastante para
+ * o custo por turno ficar limitado. Não há número pronto em doc/ADR: decisão desta fase,
+ * registrada no relatório de fechamento.
+ */
+const COPILOT_HISTORY_WINDOW = 20;
+/** Teto por mensagem dentro da janela (≈ 6 mil tokens no pior caso) — evita que um único colar de documento anule a janela. */
+const COPILOT_MESSAGE_MAX_CHARS = 24_000;
+
 const AGENT_KEY = "copiloto";
 
 const CONVERSATION_COLUMNS = [
@@ -141,17 +151,35 @@ export class CopilotService {
     const actor = await this.resolveActor(tenantContext, viewerEmail);
     const conversation = await this.findOwnedConversation(tenantContext, actor.userId, id);
 
+    // Fase 2 do plano de produção (doc 14 §2 item 3) — **janela de contexto do copiloto**.
+    //
+    // Até aqui a conversa INTEIRA era carregada e reenviada a cada turno, sem limite nenhum:
+    // o custo de uma conversa longa cresce quadraticamente (turno N reenvia N-1 turnos), e uma
+    // conversa de trabalho de um dia inteiro chegava a reenviar dezenas de milhares de tokens
+    // por mensagem. Agora vale uma janela deslizante dos turnos mais recentes.
+    //
+    // A janela é pelos ÚLTIMOS turnos (não pelos primeiros): num copiloto conversacional o que
+    // importa para a próxima resposta é o contexto recente. `LIMIT` + ordenação descendente no
+    // banco, reordenado depois — nunca trazer tudo para cortar em JS, que resolveria o custo
+    // do modelo e manteria o custo da consulta.
     const priorMessages = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("copilot_messages")
         .select(["role", "content"])
         .where("conversation_id", "=", id)
-        .orderBy("created_at", "asc")
+        .orderBy("created_at", "desc")
+        .limit(COPILOT_HISTORY_WINDOW)
         .execute(),
     );
-    const history = priorMessages.map((m) => ({
+    const history = priorMessages.reverse().map((m) => ({
       role: m.role as "user" | "assistant",
-      content: m.content,
+      // Uma única mensagem enorme (usuário colando um documento) sozinha estoura a janela;
+      // o corte por caractere é grosseiro de propósito — o objetivo é um teto, não uma
+      // sumarização (que custaria outra chamada de modelo para economizar tokens).
+      content:
+        m.content.length > COPILOT_MESSAGE_MAX_CHARS
+          ? `${m.content.slice(0, COPILOT_MESSAGE_MAX_CHARS)}… [mensagem truncada para caber na janela de contexto]`
+          : m.content,
     }));
 
     await withTenant(this.db, tenantContext, async (trx) => {

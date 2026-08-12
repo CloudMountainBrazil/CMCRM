@@ -32,7 +32,8 @@ interface AiAgentRunWorkflowInput {
  * existente, não um caminho novo); nenhuma tool usada pelo agente `comunicacao` depende de
  * `actorId` (só as tools `list_my_*` de outros agentes usam).
  */
-const SYSTEM_TRIGGER_EMAIL = "sistema-comunicacao@cmcrm.internal";
+/** Remetente sintético das execuções disparadas pelo próprio sistema (sem pessoa por trás). Exportado desde a Fase 2 (doc 14 §2 item 5): `runAiAgentActivity` usa este valor para reconhecer gatilho AUTOMÁTICO e barrar agentes com autonomia 'sempre_humana'. */
+export const SYSTEM_TRIGGER_EMAIL = "sistema-comunicacao@cmcrm.internal";
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
 
 let clientPromise: Promise<WorkflowClient> | undefined;

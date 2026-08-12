@@ -3,6 +3,7 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { CnpjEnrichmentController } from "./cnpj-enrichment.controller.js";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
+import { CnpjOcrTemporalClientService } from "./cnpj-ocr-temporal-client.service.js";
 import { PostInstallAuthGuard } from "./post-install-auth.guard.js";
 import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
 
@@ -16,7 +17,13 @@ import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
   // descoberto rodando `test/integration/approvals.spec.ts` (que monta `CompaniesModule` ->
   // `CnpjEnrichmentModule` de verdade): sem esta linha, o boot do módulo falha
   // ("Nest can't resolve dependencies of PostInstallAuthGuard").
-  providers: [CnpjEnrichmentService, SimpleRateLimitGuard, JwtAuthGuard, PostInstallAuthGuard],
+  providers: [
+    CnpjEnrichmentService,
+    CnpjOcrTemporalClientService,
+    SimpleRateLimitGuard,
+    JwtAuthGuard,
+    PostInstallAuthGuard,
+  ],
   exports: [CnpjEnrichmentService],
 })
 export class CnpjEnrichmentModule {}

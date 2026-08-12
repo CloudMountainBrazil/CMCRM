@@ -137,7 +137,13 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
     }
 
     const { numPages, chunks } = await extractAndChunkDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
-    const { vectors, totalCostUsd } = await embedDocumentChunksActivity({ texts: chunks.map((c) => c.text) });
+    const { vectors, totalCostUsd } = await embedDocumentChunksActivity({
+      texts: chunks.map((c) => c.text),
+      // Fase 2 (doc 14 §2 item 4) — o custo de embeddings passa a entrar no acumulado mensal
+      // de IA, não só na coluna do próprio documento.
+      organizationId: input.organizationId,
+      documentId: input.documentId,
+    });
 
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
@@ -203,11 +209,16 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
       organizationId: input.organizationId,
       storageKey: input.storageKey,
       declaredMimeType: input.declaredMimeType,
+      // Fase 2 (doc 14 §2 item 4) — alvo real do custo de transcrição em `ai_runs`.
+      meetingId: input.meetingId,
     });
     const briefing = await generateMeetingBriefingActivity({
       title: input.title,
       attendeeNames: input.attendeeNames,
       transcript: transcription.text,
+      // Fase 2 — sem estes dois o briefing não tinha como checar orçamento nem registrar custo.
+      organizationId: input.organizationId,
+      meetingId: input.meetingId,
     });
     await persistMeetingResultActivity({
       organizationId: input.organizationId,
@@ -350,13 +361,52 @@ export async function ingestMicrosoftNotificationWorkflow(input: activities.Inge
 // `proxyActivities` abaixo) quando o worker voltar, sem o usuário precisar disparar de novo.
 // =============================================================================================
 
+// Fase 2 (doc 14 §2 item 1) — o retry abaixo sempre existiu, mas NUNCA disparava: a Activity
+// tratava qualquer falha de IA internamente, gravava `ai_runs.status = 'falha'` e retornava
+// normalmente. Desde esta fase uma falha transitória (429/5xx que sobreviveu às 3 tentativas
+// com backoff do próprio loop) SOBE como exceção, e este retry passa a ter efeito real.
+// `maximumAttempts` sobe de 2 para 3 e o intervalo inicial de 5s para 15s: o caso típico é
+// rate limit do provedor, que não passa em 5 segundos. `startToCloseTimeout` sobe para 5
+// minutos porque o loop agora pode gastar até 8 passos de 30s mais os backoffs internos.
 const { runAiAgentActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
-  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
 export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
   return runAiAgentActivity(input);
+}
+
+// =============================================================================================
+// Fase 2 (doc 14 §2 item 13) — OCR de CNPJ. Saiu do request HTTP (onde bloqueava a conexão por
+// até 30s, sem retry, sem orçamento e sem medir custo) para cá. O endpoint devolve o `runId`
+// na hora e o navegador acompanha por `GET /cnpj-enrichment/extract/:runId`.
+// =============================================================================================
+
+const { extractCnpjFromImageActivity, finishCnpjOcrRunActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+export interface CnpjOcrWorkflowInput {
+  organizationId: string;
+  runId: string;
+  storageKey: string;
+  mimeType: string;
+}
+
+export async function cnpjOcrWorkflow(input: CnpjOcrWorkflowInput): Promise<{ status: string }> {
+  try {
+    const { cnpj, ...extraction } = await extractCnpjFromImageActivity(input);
+    return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, cnpj, extraction });
+  } catch (err) {
+    return await finishCnpjOcrRunActivity({
+      organizationId: input.organizationId,
+      runId: input.runId,
+      cnpj: null,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 // =============================================================================================

@@ -2,15 +2,19 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Inject,
+  Param,
   Post,
   Req,
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { TenantContext } from "db";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
 import { LookupCnpjDto } from "./dto/lookup-cnpj.dto.js";
+import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { PostInstallAuthGuard } from "./post-install-auth.guard.js";
 import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
 
@@ -22,6 +26,16 @@ import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
  * segurança): ganhou `PostInstallAuthGuard`, público só enquanto NENHUMA organização
  * existir (mesmo padrão de `organizations/bootstrap`), exigindo sessão real depois disso.
  */
+/**
+ * Fase 2 (doc 14 §2 item 13) — `PostInstallAuthGuard` deixa passar sem sessão SÓ enquanto
+ * nenhuma organização existe (wizard de Setup); depois disso exige JWT e `JwtAuthGuard`
+ * popula `request.tenantContext`. Esta função é o que distingue os dois casos sem lançar:
+ * com tenant, o OCR de imagem vira job assíncrono no Temporal; sem tenant, segue síncrono.
+ */
+function tenantContextFromRequest(request: FastifyRequest): TenantContext | null {
+  return (request as FastifyRequest & { tenantContext?: TenantContext }).tenantContext ?? null;
+}
+
 @ApiTags("cnpj-enrichment")
 @Controller("cnpj-enrichment")
 @UseGuards(SimpleRateLimitGuard)
@@ -47,12 +61,34 @@ export class CnpjEnrichmentController {
   @UseGuards(PostInstallAuthGuard)
   @ApiOperation({
     summary:
-      "Extração real de CNPJ a partir de documento enviado (cartão CNPJ/comprovante) — texto de PDF ou OCR de visão para imagem — já devolve o enriquecimento.",
+      "Extração real de CNPJ a partir de documento enviado (cartão CNPJ/comprovante). PDF: texto real, síncrono e sem custo. Imagem com sessão: OCR assíncrono no Temporal (devolve runId).",
   })
   async extract(@Req() request: FastifyRequest) {
     const file = await request.file();
     if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
     const buffer = await file.toBuffer();
+
+    // Fase 2 (doc 14 §2 item 13) — o OCR de IMAGEM sai do request HTTP. Só o caminho sem
+    // organização (wizard de Setup, antes de a primeira organização existir) segue síncrono:
+    // sem tenant não há `ai_runs` para registrar o custo nem sessão para acompanhar o job.
+    // PDF continua síncrono para todo mundo — é regex sobre o texto do próprio arquivo, não
+    // custa nada e responde na hora.
+    const tenantContext = tenantContextFromRequest(request);
+    if (tenantContext && file.mimetype !== "application/pdf") {
+      return this.enrichment.startAsyncImageExtraction(tenantContext, file.mimetype, buffer);
+    }
     return this.enrichment.extractFromDocument(file.mimetype, buffer);
+  }
+
+  @Get("extract/:runId")
+  @UseGuards(JwtAuthGuard)
+  @ApiOperation({
+    summary: "Estado real da extração assíncrona de CNPJ por OCR (Fase 2, doc 14 §2 item 13).",
+  })
+  async extractStatus(@Req() request: FastifyRequest, @Param("runId") runId: string) {
+    const tenantContext = tenantContextFromRequest(request);
+    if (!tenantContext)
+      throw new BadRequestException("sessão necessária para consultar a extração");
+    return this.enrichment.getExtractionStatus(tenantContext, runId);
   }
 }

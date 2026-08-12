@@ -3,7 +3,7 @@ import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
-import { readStoredObject } from "./storage/filesystem-storage.js";
+import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
@@ -12,7 +12,8 @@ import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
 import { extractPdfText } from "./documents/pdf.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { embedTexts } from "./documents/embeddings.js";
-import { generateMeetingBriefing } from "./documents/briefing.js";
+import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
+import { extractCnpjFromImage } from "./ai/cnpj-vision.js";
 import { transcribeWithOpenAiWhisper } from "./transcription/openai-whisper.js";
 import { createGoogleOAuth2Client, getGmailProfileEmailAddress, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken, watchCalendar, watchGmail } from "./integrations/google-adapter.js";
 import {
@@ -27,7 +28,9 @@ import {
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
 import { syncCustomEmailConnection, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
-import { resolveActorId, runAgentToolLoop, type AiProvider, type RunAiAgentInput } from "./ai/agent-runtime.js";
+import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
+import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
+import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
 
 /**
@@ -626,10 +629,122 @@ export interface EmbedDocumentChunksResult {
 }
 
 /** Embeddings reais via OpenAI `text-embedding-3-small` (ADR 0010 §4.6), mesma credencial do Spike 5. */
-export async function embedDocumentChunksActivity(input: { texts: string[] }): Promise<EmbedDocumentChunksResult> {
+export async function embedDocumentChunksActivity(input: { texts: string[]; organizationId?: string; documentId?: string | null }): Promise<EmbedDocumentChunksResult> {
   if (input.texts.length === 0) return { vectors: [], totalCostUsd: 0 };
+
+  // Fase 2 (doc 14 §2 item 4): o custo de embeddings já era calculado e persistido na PRÓPRIA
+  // linha do documento (`documents.total_embedding_cost_usd`), mas nunca no acumulado mensal
+  // de IA — o painel de orçamento não o enxergava. Passa a registrar como execução de sistema.
+  const db = input.organizationId ? getDb() : null;
+  if (db && input.organizationId) await assertAiAllowance(db, input.organizationId, "embeddings-documento");
+
   const { vectors, usage } = await embedTexts(requireOpenAiKey(), input.texts);
+
+  if (db && input.organizationId) {
+    await recordSystemAiRun(db, input.organizationId, {
+      task: "embeddings-documento",
+      targetType: "document",
+      targetId: input.documentId ?? null,
+      provider: "openai",
+      model: "text-embedding-3-small",
+      tokensInput: usage.inputTokens,
+      costUsd: usage.costUsd,
+      summary: { chunks: input.texts.length },
+    });
+  }
+
   return { vectors, totalCostUsd: usage.costUsd };
+}
+
+/**
+ * Fase 2 (doc 14 §2 item 13) — **OCR de CNPJ movido para Activity do Temporal**.
+ *
+ * Até esta fase o OCR rodava DENTRO do request HTTP (`CnpjEnrichmentService.extractFromDocument`,
+ * chamado direto pelo controller): contrariava a regra do próprio repositório — "chamada a
+ * provider de IA só dentro de Activity" (ADR 0005 §4 item 6) —, bloqueava a conexão por até 30
+ * segundos, não tinha retry, não checava `ai_enabled` nem orçamento, e o custo não era medido
+ * em lugar nenhum. Aqui ele ganha as quatro coisas de uma vez.
+ *
+ * O arquivo chega pelo storage (mesmo caminho de documentos/gravações) e é APAGADO ao final,
+ * com sucesso ou com falha: o cartão CNPJ é documento do cliente e não há motivo para retê-lo
+ * depois da extração (a decisão original de "nunca persistir o arquivo" continua valendo — só
+ * passou a ser uma retenção de segundos, não zero).
+ */
+export interface ExtractCnpjFromImageInput {
+  organizationId: string;
+  runId: string;
+  storageKey: string;
+  mimeType: string;
+}
+
+export interface ExtractCnpjFromImageResult {
+  cnpj: string | null;
+  model: string;
+  tokensInput: number;
+  tokensOutput: number;
+  tokensCachedInput: number;
+  costUsd: number;
+}
+
+export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageInput): Promise<ExtractCnpjFromImageResult> {
+  const db = getDb();
+  const storageRoot = getStorageRoot();
+  try {
+    await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
+    const data = await readStoredObject(storageRoot, input.organizationId, input.storageKey);
+    const { cnpj, usage, model } = await extractCnpjFromImage(requireOpenAiKey(), data, input.mimeType);
+    return {
+      cnpj,
+      model,
+      tokensInput: usage.inputTokens,
+      tokensOutput: usage.outputTokens,
+      tokensCachedInput: usage.cachedInputTokens ?? 0,
+      costUsd: usage.costUsd,
+    };
+  } finally {
+    // Melhor esforço: o arquivo temporário some mesmo se a extração falhar. O cartão CNPJ é
+    // documento do cliente — a retenção passa a ser de segundos, nunca permanente.
+    await deleteObject(storageRoot, input.organizationId, input.storageKey).catch(() => undefined);
+  }
+}
+
+/**
+ * Fecha a execução de OCR na MESMA linha de `ai_runs` que a API criou ao aceitar o upload —
+ * é essa linha que o `GET /cnpj-enrichment/extract/:runId` consulta. Uma única linha por
+ * extração, com o custo real, em vez de uma linha de job e outra de custo.
+ */
+export interface FinishCnpjOcrRunInput {
+  organizationId: string;
+  runId: string;
+  cnpj: string | null;
+  extraction?: Omit<ExtractCnpjFromImageResult, "cnpj"> | null;
+  errorMessage?: string;
+}
+
+export async function finishCnpjOcrRunActivity(input: FinishCnpjOcrRunInput): Promise<{ status: string }> {
+  const db = getDb();
+  const costUsd = input.extraction?.costUsd ?? 0;
+  const status = input.errorMessage ? "falha" : input.cnpj ? "concluido" : "sem_resultado";
+
+  await finishAiRun(db, input.organizationId, input.runId, {
+    status,
+    output: { cnpj: input.cnpj, encontrou: Boolean(input.cnpj) },
+    ...(input.extraction
+      ? {
+          tokensInput: input.extraction.tokensInput,
+          tokensOutput: input.extraction.tokensOutput,
+          tokensCachedInput: input.extraction.tokensCachedInput,
+          provider: "openai",
+          model: input.extraction.model,
+          pricingSource: "catalog",
+          costUsd,
+        }
+      : {}),
+    ...(input.errorMessage ? { errorMessage: input.errorMessage.slice(0, 1000) } : {}),
+  });
+
+  await addMonthlyUsage(db, input.organizationId, costUsd);
+  return { status };
 }
 
 export interface PersistDocumentResultInput {
@@ -703,6 +818,8 @@ export interface TranscribeMeetingRecordingInput {
   organizationId: string;
   storageKey: string;
   declaredMimeType: string;
+  /** Fase 2 — alvo real do custo registrado em `ai_runs` (doc 14 §2 item 4). */
+  meetingId?: string | null;
 }
 
 export interface TranscribeMeetingRecordingResult {
@@ -720,8 +837,26 @@ export interface TranscribeMeetingRecordingResult {
  * default — diarização e o provider default seguem pendentes de credencial Deepgram.
  */
 export async function transcribeMeetingRecordingActivity(input: TranscribeMeetingRecordingInput): Promise<TranscribeMeetingRecordingResult> {
+  // Fase 2 (doc 14 §2 item 4): permissão e orçamento verificados ANTES de mandar o áudio —
+  // até aqui a transcrição rodava mesmo com a IA desligada na organização.
+  const db = getDb();
+  await assertAiAllowance(db, input.organizationId, "transcricao-reuniao");
+
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
   const { text, durationSeconds, usage } = await transcribeWithOpenAiWhisper(requireOpenAiKey(), data, input.declaredMimeType);
+
+  // Fase 2: `usage.costUsd` era calculado e devolvido, e ninguém gravava — o gasto real de
+  // transcrição não existia em `ai_runs` nem no acumulado mensal.
+  await recordSystemAiRun(db, input.organizationId, {
+    task: "transcricao-reuniao",
+    targetType: "meeting",
+    targetId: input.meetingId ?? null,
+    provider: "openai",
+    model: "whisper-1",
+    costUsd: usage.costUsd,
+    summary: { durationSeconds, characters: text.length },
+  });
+
   return { text, provider: "openai:whisper-1", durationSeconds, costUsd: usage.costUsd };
 }
 
@@ -729,11 +864,31 @@ export interface GenerateBriefingInput {
   title: string;
   attendeeNames: string[];
   transcript: string;
+  /** Fase 2 (doc 14 §2 item 4) — sem a organização não havia como checar orçamento nem registrar o custo; era exatamente por isso que o briefing saía de graça no painel e caro na fatura. */
+  organizationId: string;
+  meetingId?: string | null;
 }
 
 /** Briefing real via chamada direta à OpenAI Chat Completions (ADR 0010, doc 10 §3 Fase 6). */
 export async function generateMeetingBriefingActivity(input: GenerateBriefingInput): Promise<{ summary: string; actionItems: string[] }> {
-  const { briefing } = await generateMeetingBriefing(requireOpenAiKey(), input);
+  const db = getDb();
+  await assertAiAllowance(db, input.organizationId, "briefing-reuniao");
+
+  const { briefing, usage } = await generateMeetingBriefing(requireOpenAiKey(), input);
+
+  // Fase 2: o `usage` real (tokens de entrada/saída + custo) era simplesmente descartado aqui.
+  await recordSystemAiRun(db, input.organizationId, {
+    task: "briefing-reuniao",
+    targetType: "meeting",
+    targetId: input.meetingId ?? null,
+    provider: "openai",
+    model: BRIEFING_MODEL,
+    tokensInput: usage.inputTokens,
+    tokensOutput: usage.outputTokens,
+    costUsd: usage.costUsd,
+    summary: { actionItems: briefing.actionItems.length, summaryChars: briefing.summary.length },
+  });
+
   return briefing;
 }
 
@@ -1029,9 +1184,157 @@ interface FinishRunPatch {
   confidence?: number | null;
   tokensInput?: number;
   tokensOutput?: number;
+  /** Fase 2 (migration 0039) — cache de prompt e proveniência real do custo. */
+  tokensCachedInput?: number;
+  tokensCacheWrite?: number;
+  provider?: string;
+  model?: string;
+  pricingSource?: string;
   costUsd?: number;
   relatedApprovalId?: string;
   errorMessage?: string;
+}
+
+/**
+ * Fase 2 — soma ao acumulado mensal real da organização. Extraído para função porque agora há
+ * QUATRO caminhos que gastam dinheiro de IA e precisam somar do mesmo jeito: agente, briefing
+ * de reunião, transcrição e OCR de CNPJ. Antes só o agente somava — os outros três descartavam
+ * o `usage` e o painel de orçamento reportava menos do que a fatura (doc 14 §4.1 item 2).
+ */
+async function addMonthlyUsage(db: Kysely<Database>, organizationId: string, costUsd: number): Promise<void> {
+  if (!(costUsd > 0)) return;
+  await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .updateTable("organizations")
+      .set({ ai_current_month_usage_usd: sql`ai_current_month_usage_usd + ${costUsd}` })
+      .where("id", "=", organizationId)
+      .execute(),
+  );
+}
+
+/** Autonomia baseline por agente (espelha `apps/api/src/modules/ai-agents/agent-catalog.ts`, doc 01 §11.2) — usada quando a organização nunca editou o nível. */
+const BASELINE_AUTONOMY_BY_AGENT: Record<string, string> = {
+  "assistente-comercial": "automatico_informativo",
+  comunicacao: "aprovacao_antes_envio",
+  reunioes: "pacote_aprovacao",
+  "inteligencia-oportunidade": "pacote_aprovacao",
+  "atendimento-inicial-whatsapp": "n5_opcional",
+  "qualidade-crm": "pacote_aprovacao",
+  "gestor-comercial": "automatico_informativo",
+  "inteligencia-conta": "automatico_informativo",
+  "analise-ia": "automatico_informativo",
+  copiloto: "automatico_informativo",
+};
+
+/** `organizations.ai_model_overrides` chega como jsonb; conteúdo inválido é ignorado (cai no catálogo padrão) em vez de derrubar a execução. */
+function parseModelOverrides(raw: unknown): ModelOverrides | null {
+  if (!raw || typeof raw !== "object") return null;
+  return raw as ModelOverrides;
+}
+
+// =============================================================================================
+// Fase 2 (doc 14 §2 item 4) — CUSTO DE IA QUE NÃO É DE AGENTE
+//
+// Achado do plano (§4.1 item 2): "Painel de orçamento de IA subestima o gasto — briefing,
+// transcrição e OCR não são contabilizados". Era literal: `generateMeetingBriefingActivity`
+// recebia `usage` de volta da OpenAI e retornava só o briefing; `transcribeMeetingRecording
+// Activity` calculava `costUsd` e ninguém gravava; o OCR de CNPJ não media nada. Nenhum dos
+// três checava `ai_enabled` nem o orçamento mensal — a organização podia estar com a IA
+// desligada e continuar sendo cobrada por transcrição.
+//
+// As três (mais embeddings) passam a: (1) verificar permissão ANTES de chamar o provedor, e
+// (2) gravar uma linha real em `ai_runs`, com `agent_key` reservado `sistema:<tarefa>`, que é
+// o mesmo lugar de onde o painel de orçamento e o card de billing da Fase 3 leem.
+// =============================================================================================
+
+export type SystemAiTask = "briefing-reuniao" | "transcricao-reuniao" | "ocr-cnpj" | "embeddings-documento";
+
+/** Erro de política (IA desligada / orçamento estourado). Não é falha transitória: retentar não resolve. */
+export class AiNotAllowedError extends Error {
+  constructor(readonly reason: "ia_desativada" | "orcamento_excedido", message: string) {
+    super(message);
+    this.name = "AiNotAllowedError";
+  }
+}
+
+/**
+ * Mesmo controle que `runAiAgentActivity` já aplicava antes de chamar o modelo (doc 06 §11.6,
+ * ADR 0005 §3.7) — agora compartilhado com as tarefas de sistema, que não o tinham. Inclui o
+ * reset real do acumulado quando vira o mês (`ai_current_month_key`).
+ */
+async function assertAiAllowance(db: Kysely<Database>, organizationId: string, task: SystemAiTask): Promise<void> {
+  const org = await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .selectFrom("organizations")
+      .select(["ai_enabled as aiEnabled", "ai_monthly_budget_usd as monthlyBudgetUsd", "ai_current_month_usage_usd as currentMonthUsageUsd", "ai_current_month_key as currentMonthKey"])
+      .where("id", "=", organizationId)
+      .executeTakeFirstOrThrow(),
+  );
+
+  if (!org.aiEnabled) {
+    throw new AiNotAllowedError("ia_desativada", `IA desativada pela organização (organizations.ai_enabled=false) — tarefa '${task}' não executada`);
+  }
+
+  const currentMonthKey = new Date().toISOString().slice(0, 7);
+  let currentUsage = Number(org.currentMonthUsageUsd);
+  if (org.currentMonthKey !== currentMonthKey) {
+    currentUsage = 0;
+    await withTenant(db, { organizationId }, (trx) =>
+      trx.updateTable("organizations").set({ ai_current_month_usage_usd: "0", ai_current_month_key: currentMonthKey }).where("id", "=", organizationId).execute(),
+    );
+  }
+  const budget = Number(org.monthlyBudgetUsd);
+  if (currentUsage >= budget) {
+    throw new AiNotAllowedError("orcamento_excedido", `orçamento mensal de IA (US$ ${budget.toFixed(2)}) já atingido este mês — tarefa '${task}' não executada`);
+  }
+}
+
+/**
+ * Grava a execução de sistema em `ai_runs` e soma ao acumulado mensal. É a única forma de o
+ * painel de orçamento parar de mentir: sem esta linha, o dinheiro sai da fatura e não aparece
+ * em lugar nenhum do produto.
+ */
+async function recordSystemAiRun(
+  db: Kysely<Database>,
+  organizationId: string,
+  params: {
+    task: SystemAiTask;
+    targetType: string | null;
+    targetId: string | null;
+    provider: string;
+    model: string;
+    tokensInput?: number;
+    tokensOutput?: number;
+    tokensCachedInput?: number;
+    costUsd: number;
+    summary: Record<string, unknown>;
+  },
+): Promise<void> {
+  await withTenant(db, { organizationId }, (trx) =>
+    trx
+      .insertInto("ai_runs")
+      .values({
+        organization_id: organizationId,
+        agent_key: `sistema:${params.task}`,
+        trigger_type: "sistema",
+        mode: "real",
+        target_type: params.targetType,
+        target_id: params.targetId,
+        status: "concluido",
+        input_snapshot: JSON.stringify({ task: params.task, targetType: params.targetType, targetId: params.targetId }),
+        output: JSON.stringify(params.summary),
+        tokens_input: params.tokensInput ?? 0,
+        tokens_output: params.tokensOutput ?? 0,
+        tokens_cached_input: params.tokensCachedInput ?? 0,
+        cost_usd: String(params.costUsd),
+        provider: params.provider,
+        model: params.model,
+        pricing_source: "catalog",
+        finished_at: new Date().toISOString(),
+      })
+      .execute(),
+  );
+  await addMonthlyUsage(db, organizationId, params.costUsd);
 }
 
 async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: string, patch: FinishRunPatch): Promise<void> {
@@ -1045,6 +1348,11 @@ async function finishAiRun(db: Kysely<Database>, organizationId: string, runId: 
         ...(patch.confidence !== undefined ? { confidence: patch.confidence === null ? null : String(patch.confidence) } : {}),
         ...(patch.tokensInput !== undefined ? { tokens_input: patch.tokensInput } : {}),
         ...(patch.tokensOutput !== undefined ? { tokens_output: patch.tokensOutput } : {}),
+        ...(patch.tokensCachedInput !== undefined ? { tokens_cached_input: patch.tokensCachedInput } : {}),
+        ...(patch.tokensCacheWrite !== undefined ? { tokens_cache_write: patch.tokensCacheWrite } : {}),
+        ...(patch.provider !== undefined ? { provider: patch.provider } : {}),
+        ...(patch.model !== undefined ? { model: patch.model } : {}),
+        ...(patch.pricingSource !== undefined ? { pricing_source: patch.pricingSource } : {}),
         ...(patch.costUsd !== undefined ? { cost_usd: String(patch.costUsd) } : {}),
         ...(patch.relatedApprovalId !== undefined ? { related_approval_id: patch.relatedApprovalId } : {}),
         ...(patch.errorMessage !== undefined ? { error_message: patch.errorMessage } : {}),
@@ -1086,10 +1394,44 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
         "ai_current_month_key as currentMonthKey",
         "ai_byo_provider as byoProvider",
         "ai_byo_api_key_ciphertext as byoApiKeyCiphertext",
+        "ai_model_overrides as modelOverrides",
       ])
       .where("id", "=", organizationId)
       .executeTakeFirstOrThrow(),
   );
+
+  // Fase 2 (doc 14 §2 itens 5 e 11) — governança do agente ANTES de qualquer chamada paga.
+  // `ai_agent_settings` guarda o liga/desliga por agente e o nível de autonomia; quando não há
+  // linha, valem os defaults (habilitado, autonomia baseline do catálogo).
+  const agentSettings = await withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("ai_agent_settings").select(["enabled", "autonomy_level as autonomyLevel"]).where("agent_key", "=", input.agentKey).executeTakeFirst(),
+  );
+  const agentEnabled = agentSettings?.enabled ?? true;
+  const autonomyLevel = agentSettings?.autonomyLevel ?? BASELINE_AUTONOMY_BY_AGENT[input.agentKey] ?? null;
+
+  // Item 11: o disparo AUTOMÁTICO (`ai-agent-trigger.ts`) não passava por
+  // `AiAgentsService.run()` e por isso ignorava o toggle por agente — um agente desligado na
+  // Administração continuava rodando e gastando a cada mensagem inbound. A checagem passa a
+  // existir aqui, no único caminho por onde TODA execução passa (manual e automática).
+  if (!agentEnabled) {
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "bloqueado_configuracao",
+      output: { reason: `o agente '${input.agentKey}' está desabilitado para esta organização (ai_agent_settings.enabled=false)` },
+    });
+    return { status: "bloqueado_configuracao" };
+  }
+
+  // Item 5: autonomia 'sempre_humana' impede que o agente seja acionado por gatilho automático
+  // — só execução pedida por uma pessoa roda (e, mesmo assim, sem poder propor ação: o loop
+  // não oferece `propose_suggestion`). Custo zero: barrado antes de qualquer chamada.
+  const isAutomaticTrigger = input.requestedByUserEmail === SYSTEM_TRIGGER_EMAIL;
+  if (autonomyLevel === "sempre_humana" && isAutomaticTrigger) {
+    await finishAiRun(db, organizationId, input.runId, {
+      status: "bloqueado_autonomia",
+      output: { reason: `autonomia 'sempre_humana': o agente '${input.agentKey}' só executa quando uma pessoa solicita`, autonomyLevel },
+    });
+    return { status: "bloqueado_autonomia" };
+  }
 
   if (!org.aiEnabled) {
     await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "IA desativada pela organização (organizations.ai_enabled=false)" } });
@@ -1111,16 +1453,25 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     return { status: "orcamento_excedido" };
   }
 
-  const apiKey = org.byoApiKeyCiphertext ? decryptSecret(org.byoApiKeyCiphertext) : process.env.OPENAI_API_KEY;
-  if (!apiKey) {
+  // Fase 2 (doc 14 §2, "modelo por tarefa ... com fallback entre provedores") — credenciais
+  // REAIS disponíveis, na ordem de preferência. A BYO da organização vem primeiro; a chave de
+  // plataforma (`OPENAI_API_KEY`) entra como último recurso, e só para OpenAI, porque é a
+  // única chave compartilhada que existe. Quando a Fase 3 entregar uma credencial por provedor
+  // (D01), basta esta lista passar a ter até três entradas — o resto do fallback já funciona.
+  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
+  const credentials: Array<{ provider: AiProvider; apiKey: string; origin: "byo" | "plataforma" }> = [];
+  if (org.byoApiKeyCiphertext && org.byoProvider && (AI_PROVIDERS as string[]).includes(org.byoProvider)) {
+    credentials.push({ provider: org.byoProvider as AiProvider, apiKey: decryptSecret(org.byoApiKeyCiphertext), origin: "byo" });
+  }
+  if (process.env.OPENAI_API_KEY && !credentials.some((c) => c.provider === "openai")) {
+    credentials.push({ provider: "openai", apiKey: process.env.OPENAI_API_KEY, origin: "plataforma" });
+  }
+  if (credentials.length === 0) {
     await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem BYO nem OPENAI_API_KEY de plataforma)" } });
     return { status: "sem_provedor" };
   }
-  // Fix 3 (painel de fidelidade) — a chave de plataforma (`OPENAI_API_KEY`) só existe para
-  // OpenAI, então o fallback de plataforma é sempre "openai"; o provedor só varia quando a
-  // organização configurou uma BYO key própria.
-  const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
-  const provider: AiProvider = org.byoApiKeyCiphertext && org.byoProvider && (AI_PROVIDERS as string[]).includes(org.byoProvider) ? (org.byoProvider as AiProvider) : "openai";
+  const provider = credentials[0]!.provider;
+  const modelOverrides = parseModelOverrides(org.modelOverrides);
 
   const actorId = await resolveActorId(db, organizationId, input.requestedByUserEmail);
   const runtimeInput: RunAiAgentInput = {
@@ -1135,35 +1486,94 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     conversationId: input.conversationId ?? null,
     history: input.history ?? null,
   };
-  const outcome = await runAgentToolLoop(provider, apiKey, runtimeInput, actorId, db);
+  const loopOptions = { modelOverrides, autonomyLevel };
 
-  // Uso mensal real atualizado mesmo em dry_run/no_action — tokens reais foram gastos com o provider.
-  if (outcome.costUsd > 0) {
-    await withTenant(db, { organizationId }, (trx) =>
-      trx
-        .updateTable("organizations")
-        .set({ ai_current_month_usage_usd: sql`ai_current_month_usage_usd + ${outcome.costUsd}` })
-        .where("id", "=", organizationId)
-        .execute(),
-    );
+  /**
+   * Fase 2 (doc 14 §2 itens 1 e 6, e "fallback entre provedores"):
+   *
+   * - `dry_run` roda seco, sem tocar em provedor nenhum (custo zero comprovável).
+   * - Em modo real, tenta as credenciais disponíveis em ordem. Um erro DEFINITIVO do provedor
+   *   (401/403/404: chave inválida, modelo inexistente) faz cair para o próximo provedor —
+   *   é o caso em que trocar de provedor resolve. Um erro TRANSITÓRIO que sobreviveu às 3
+   *   tentativas com backoff do próprio loop (429/5xx) NÃO cai para o próximo: sobe como
+   *   exceção para o Temporal retentar a Activity inteira mais tarde, que é o comportamento
+   *   que o retry do workflow sempre esperou e nunca recebia (a Activity gravava 'falha' e
+   *   retornava normalmente, então o retry jamais disparava).
+   * - Os tokens já pagos numa tentativa que falhou não somem: `partialOutcome` carrega o
+   *   usage acumulado e ele é somado ao acumulado mensal antes de propagar o erro.
+   */
+  let outcome: RunAiAgentOutcome;
+  if (input.mode === "dry_run") {
+    outcome = await runAgentDryRun(provider, runtimeInput, actorId, db, loopOptions);
+  } else {
+    let lastDefinitiveError: unknown = null;
+    let selected: RunAiAgentOutcome | null = null;
+    for (const credential of credentials) {
+      try {
+        selected = await runAgentToolLoop(credential.provider, credential.apiKey, runtimeInput, actorId, db, loopOptions);
+        break;
+      } catch (err) {
+        const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
+        if (partial && partial.costUsd > 0) await addMonthlyUsage(db, organizationId, partial.costUsd);
+
+        const status = err instanceof ModelCallError ? err.status : null;
+        const transient = err instanceof ModelCallError ? err.retryable : true;
+        if (transient) {
+          // Deixa o Temporal retentar (`workflows.ts` já configura o retry da Activity).
+          await finishAiRun(db, organizationId, input.runId, {
+            status: "em_execucao",
+            errorMessage: `falha transitória em ${credential.provider} (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
+          });
+          throw err;
+        }
+        console.warn(`[ai-runtime] provedor ${credential.provider} recusou definitivamente (HTTP ${status ?? "?"}); tentando o próximo provedor disponível`);
+        lastDefinitiveError = err;
+      }
+    }
+    if (!selected) {
+      const message = lastDefinitiveError instanceof Error ? lastDefinitiveError.message : String(lastDefinitiveError);
+      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "nenhum provedor de IA disponível atendeu a execução" }, errorMessage: message.slice(0, 1000) });
+      return { status: "falha" };
+    }
+    outcome = selected;
   }
+
+  // Uso mensal real atualizado mesmo em no_action — tokens reais foram gastos com o provider.
+  // (Em `dry_run` o custo é zero por construção, não por descarte.)
+  if (outcome.costUsd > 0) await addMonthlyUsage(db, organizationId, outcome.costUsd);
 
   const commonPatch = {
     evidence: outcome.evidence,
     confidence: outcome.confidence,
     tokensInput: outcome.tokensInput,
     tokensOutput: outcome.tokensOutput,
+    // Fase 2 — provedor/modelo/cache reais gravados na execução: sem isto, com fallback entre
+    // provedores e modelo por tarefa, seria impossível reconstruir de onde veio cada custo.
+    tokensCachedInput: outcome.tokensCachedInput,
+    tokensCacheWrite: outcome.tokensCacheWrite,
+    provider: outcome.provider,
+    model: outcome.model,
+    pricingSource: outcome.pricingSource,
     costUsd: outcome.costUsd,
   };
+  // O trace de retentativas entra no output da execução — é a evidência visível de que o
+  // retry disparou (critério de aceite do doc 14 §2: "o trace mostra o retry").
+  const outputWithTrace = outcome.retryTrace?.length ? { ...outcome.output, retryTrace: outcome.retryTrace } : outcome.output;
 
   if (outcome.status === "falha") {
-    await finishAiRun(db, organizationId, input.runId, { status: "falha", output: outcome.output, errorMessage: outcome.errorMessage, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, { status: "falha", output: outputWithTrace, errorMessage: outcome.errorMessage, ...commonPatch });
     return { status: "falha" };
+  }
+
+  // Fase 2 (doc 14 §2 item 7): truncamento tem status próprio e NÃO é sucesso.
+  if (outcome.status === "truncado") {
+    await finishAiRun(db, organizationId, input.runId, { status: "truncado", output: outputWithTrace, errorMessage: outcome.errorMessage, ...commonPatch });
+    return { status: "truncado" };
   }
 
   if (outcome.status === "concluido" || input.mode === "dry_run") {
     // dry_run nunca cria aprovação/efeito real (doc 10 §3: "trace/dry-run real") mesmo que o modelo tenha proposto uma ação.
-    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outcome.output, ...commonPatch });
+    await finishAiRun(db, organizationId, input.runId, { status: "concluido", output: outputWithTrace, ...commonPatch });
 
     // Fase 20 (copiloto flutuante) — a Activity é quem sabe o texto final real e o
     // `tool_trace` real desta execução; insere a mensagem real do assistente direto em

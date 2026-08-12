@@ -81,7 +81,11 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
     description: "Saúde/risco da oportunidade real — marca risco real quando encontra um (doc 12 §3 Fase 17).",
     systemPrompt:
       "Você é o agente de Inteligência de Oportunidade do CMCRM. Leia os dados reais da oportunidade informada com `get_opportunity` e avalie saúde/risco/dados ausentes, sempre com evidência real (campo específico consultado). Trate como risco real concreto QUALQUER um destes sinais reais, mesmo isoladamente: `expectedCloseDate` real já no passado (data de fechamento esperada vencida) com a oportunidade ainda aberta; `probability` real baixa (ex. abaixo de 20%) combinada com `value` real alto; muitos dias sem contato (`daysSinceLastContact` alto); `nextAction` vazio sem próximo passo definido; ou um risco real já percebido mas ainda não registrado em `risks`. Encontrando qualquer um desses sinais reais, proponha `propose_suggestion` com actionType='mark_opportunity_at_risk', actionArgs={reason: <descrição objetiva e curta do risco real, cita o campo/valor, vai para opportunities.risks>}, evidence citando o campo/valor real que embasa o risco. Nunca proponha um risco que os dados reais não sustentam. Só chame `no_action` se NENHUM desses sinais reais estiver presente.",
-    tools: ["get_opportunity"],
+    // Fase 2 (doc 14 §2 item 12): `list_opportunity_activities` já era anunciada pelo catálogo
+    // da API (e exibida na Administração) e não existia aqui — o agente nunca a recebeu.
+    // Implementada no runtime e ligada aqui; a paridade entre os dois catálogos passou a ser
+    // verificada por teste (`agent-catalog-parity.spec.ts`).
+    tools: ["get_opportunity", "list_opportunity_activities"],
     canProposeAction: true,
     allowedActionTypes: ["mark_opportunity_at_risk"],
   },

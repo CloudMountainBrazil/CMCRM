@@ -64,6 +64,35 @@ export function lookupCnpj(cnpj: string): Promise<CnpjEnrichmentDto> {
   });
 }
 
+/** Resposta do POST quando o backend enfileirou o OCR no Temporal (Fase 2, doc 14 §2 item 13). */
+interface CnpjExtractionJobDto {
+  runId: string;
+  status: "processando";
+}
+
+interface CnpjExtractionStatusDto {
+  runId: string;
+  status: "processando" | "concluido" | "sem_resultado" | "falha";
+  cnpj: string | null;
+  enrichment: CnpjEnrichmentDto | null;
+  errorMessage: string | null;
+}
+
+/** Espaçamento e teto do polling: o OCR real leva alguns segundos; 60 tentativas × 1s cobre o pior caso do timeout da própria Activity (30s) com folga. */
+const OCR_POLL_INTERVAL_MS = 1_000;
+const OCR_POLL_MAX_ATTEMPTS = 60;
+
+/**
+ * Fase 2 (doc 14 §2 item 13) — o OCR de imagem saiu do request HTTP e virou job do Temporal,
+ * então esta função pode receber DUAS formas de resposta:
+ *
+ * - `{cnpj, enrichment}` — resultado pronto (PDF, sempre; e imagem no wizard de Setup, que
+ *   roda sem organização e por isso continua síncrono);
+ * - `{runId, status: "processando"}` — job enfileirado; aqui acompanhamos até terminar.
+ *
+ * A assinatura pública não muda: quem chama continua recebendo o resultado final. O que muda é
+ * que a conexão HTTP não fica mais presa por até 30 segundos esperando a OpenAI.
+ */
 export async function extractCnpjFromDocument(file: File): Promise<CnpjExtractionDto> {
   // `getActiveUser()` só para não quebrar o fluxo autenticado (Empresas do CRM) — o wizard
   // de Setup (sem sessão) segue funcionando normalmente sem token.
@@ -72,5 +101,31 @@ export async function extractCnpjFromDocument(file: File): Promise<CnpjExtractio
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
   form.set("file", file);
-  return publicRequest("/cnpj-enrichment/extract", { method: "POST", headers, body: form });
+  const started = await publicRequest<CnpjExtractionDto | CnpjExtractionJobDto>(
+    "/cnpj-enrichment/extract",
+    {
+      method: "POST",
+      headers,
+      body: form,
+    },
+  );
+
+  if (!("runId" in started)) return started;
+
+  for (let attempt = 0; attempt < OCR_POLL_MAX_ATTEMPTS; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, OCR_POLL_INTERVAL_MS));
+    const status = await publicRequest<CnpjExtractionStatusDto>(
+      `/cnpj-enrichment/extract/${started.runId}`,
+      { method: "GET", headers },
+    );
+    if (status.status === "processando") continue;
+    if (status.status === "concluido" && status.cnpj && status.enrichment) {
+      return { cnpj: status.cnpj, enrichment: status.enrichment };
+    }
+    throw new ApiError(422, status.errorMessage ?? "não foi possível extrair o CNPJ deste arquivo");
+  }
+  throw new ApiError(
+    504,
+    "a extração do CNPJ demorou mais que o esperado — tente novamente ou digite o CNPJ manualmente",
+  );
 }

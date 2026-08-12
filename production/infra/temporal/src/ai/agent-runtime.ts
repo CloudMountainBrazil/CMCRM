@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 import { withTenant, type Database } from "db";
 import { getAgentRuntimeDefinition } from "./agent-catalog.js";
 import {
@@ -28,26 +28,24 @@ import {
  * `AiRunsService`/`ApprovalsService` diretamente.
  */
 
-export type AiProvider = "openai" | "anthropic" | "gemini";
+export type { AiProvider } from "./model-catalog.js";
+import {
+  computeCostUsd,
+  resolveModelSpec,
+  taskTypeForAgent,
+  type AiProvider,
+  type ModelOverrides,
+  type ModelSpec,
+  type ResolvedModel,
+  type TokenUsage,
+} from "./model-catalog.js";
 
-// Fix 3 (painel de fidelidade, achado real do proprietário do produto: "Credenciais de IA só
-// aceita OpenAI, está incompleto") — modelo barato/rápido de cada provedor, mesmo critério já
-// usado para escolher gpt-4o-mini (ADR 0005). Preços em USD por 1M tokens: OpenAI confirmado
-// (mesmo valor já usado por `briefing.ts`); Anthropic/Gemini são os preços públicos vigentes
-// dos respectivos modelos "mini/flash" no momento desta implementação — SEM chamada real
-// verificando-os (nenhuma credencial Anthropic/Gemini disponível nesta sessão para provar
-// ponta a ponta, mesmo padrão já registrado para as integrações Google/Microsoft na Fase 7)
-// — revisar contra a fatura real na primeira execução real de cada provedor.
-const MODEL_BY_PROVIDER: Record<AiProvider, string> = {
-  openai: "gpt-4o-mini",
-  anthropic: "claude-haiku-4-5-20251001",
-  gemini: "gemini-2.5-flash",
-};
-const PRICING_PER_1M: Record<AiProvider, { input: number; output: number }> = {
-  openai: { input: 0.15, output: 0.6 },
-  anthropic: { input: 0.8, output: 4.0 },
-  gemini: { input: 0.3, output: 2.5 },
-};
+/**
+ * Fase 2 (doc 14 §2) — a tabela de preços e a escolha de modelo saíram daqui para
+ * `model-catalog.ts`, onde cada preço tem procedência e data de verificação
+ * (`PRICING_VERIFIED_AT`). O comentário antigo neste ponto admitia que os preços de
+ * Anthropic/Gemini nunca haviam sido conferidos — era literalmente o achado do plano.
+ */
 // Controles reais (doc 06 §11.6, ADR 0005 §3.7 "checkBeforeStep roda antes de qualquer chamada de modelo"):
 // nenhum número pronto em doc/ADR para o limite de passos/timeout de execução de agente de produção —
 // decisão desta fase, registrada no relatório: 5 passos (1 chamada inicial + até 4 tool calls de
@@ -58,8 +56,26 @@ const PRICING_PER_1M: Record<AiProvider, { input: number; output: number }> = {
 // antes do terminal — com 4 passos e o modelo chamando uma tool por turno (comportamento real
 // observado, não hipotético), o loop batia no "limite de passos atingido" ANTES de propor nada,
 // mesmo quando o modelo seguia as instruções corretamente.
-const MAX_STEPS = 5;
+// Fase 2 (doc 14 §2 item 7 — "Revisar MAX_STEPS = 5"): elevado para 8. O motivo do 5 era o
+// agente Comunicação precisar de 3 tools de leitura antes do terminal com UMA tool por turno;
+// desde a Fase 2 as tool calls do MESMO turno rodam em paralelo, mas o modelo continua livre
+// para pedir uma por turno, e os agentes analíticos (`analise-ia`) chamam legitimamente 4+
+// consultas antes de `submit_ai_report`. 8 mantém o controle de budget real (nenhuma execução
+// vira loop infinito) sem truncar execução que estava seguindo as instruções corretamente —
+// e, desde esta fase, truncar deixou de ser gravado como sucesso (ver o fim de
+// `runAgentToolLoop`), então um limite baixo demais fica VISÍVEL em vez de silencioso.
+const MAX_STEPS = 8;
 const STEP_TIMEOUT_MS = 30_000;
+
+/**
+ * Fase 2 (doc 14 §2 item 1) — retry real com backoff no caminho de IA. Antes desta fase um
+ * 429 abortava a execução inteira e os tokens já pagos nos passos anteriores eram perdidos.
+ * 3 tentativas por chamada de modelo, backoff exponencial com jitter, e `Retry-After`
+ * respeitado quando o provedor manda (o adaptador Microsoft do repo já fazia isso; a IA não).
+ */
+const MODEL_CALL_MAX_ATTEMPTS = 3;
+const MODEL_CALL_BASE_BACKOFF_MS = 1_000;
+const MODEL_CALL_MAX_BACKOFF_MS = 20_000;
 
 export interface RunAiAgentInput {
   runId: string;
@@ -85,7 +101,60 @@ export interface RunAiAgentInput {
 
 interface ToolSchema {
   type: "function";
-  function: { name: string; description: string; parameters: Record<string, unknown> };
+  function: { name: string; description: string; parameters: Record<string, unknown>; strict?: boolean };
+}
+
+/**
+ * Fase 2 (doc 14 §2 item 9) — **structured output com `strict: true`**.
+ *
+ * `strict` só é aceito quando o schema é totalmente fechado: TODA propriedade precisa estar em
+ * `required` e todo objeto precisa de `additionalProperties: false`. Vários schemas deste
+ * arquivo têm campos legitimamente opcionais (`query_seller_activity.periodStart`,
+ * `actionArgs.*`, que varia por `actionType`). Em vez de reescrever quinze schemas à mão — e
+ * arriscar divergência silenciosa entre o schema anunciado e o validado — a conversão é feita
+ * aqui, mecanicamente, no formato que o próprio provedor documenta para campo opcional sob
+ * strict: o campo entra em `required` e seu tipo vira união com `null`.
+ *
+ * Aplicado recursivamente em objetos e em `items` de array. Idempotente: um schema que já é
+ * strict-compatível passa inalterado.
+ */
+function toStrictSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  if (schema.type !== "object" || typeof schema.properties !== "object" || schema.properties === null) {
+    if (schema.type === "array" && typeof schema.items === "object" && schema.items !== null) {
+      return { ...schema, items: toStrictSchema(schema.items as Record<string, unknown>) };
+    }
+    return schema;
+  }
+
+  const properties = schema.properties as Record<string, Record<string, unknown>>;
+  const previouslyRequired = new Set(Array.isArray(schema.required) ? (schema.required as string[]) : []);
+  const nextProperties: Record<string, Record<string, unknown>> = {};
+
+  for (const [name, prop] of Object.entries(properties)) {
+    const converted = toStrictSchema(prop);
+    if (previouslyRequired.has(name)) {
+      nextProperties[name] = converted;
+      continue;
+    }
+    // Opcional → nullable + obrigatório. `enum` ganha `null` como valor válido junto, senão o
+    // provedor rejeita o par (tipo aceita null, enum não lista null).
+    const type = converted.type;
+    const nullableType = Array.isArray(type) ? (type.includes("null") ? type : [...type, "null"]) : typeof type === "string" ? [type, "null"] : type;
+    const nullableEnum = Array.isArray(converted.enum) && !converted.enum.includes(null) ? [...converted.enum, null] : converted.enum;
+    nextProperties[name] = { ...converted, ...(nullableType ? { type: nullableType } : {}), ...(nullableEnum ? { enum: nullableEnum } : {}) };
+  }
+
+  return {
+    ...schema,
+    properties: nextProperties,
+    required: Object.keys(nextProperties),
+    additionalProperties: false,
+  };
+}
+
+/** Argumento nulo sob `strict` significa "não informado" — o executor de tool nunca deve ver a chave. */
+function dropNullArgs(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null));
 }
 
 const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
@@ -101,6 +170,15 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       name: "get_company",
       description:
         "Lê os dados reais da empresa ligada ao alvo (a própria empresa, se o alvo for uma empresa; a empresa convertida, se o alvo for um lead já convertido) — inclui o enriquecimento real por CNPJ (CNAE/ramo de atuação, situação cadastral, porte), quando disponível (doc 12 Fase 15).",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  list_opportunity_activities: {
+    type: "function",
+    function: {
+      name: "list_opportunity_activities",
+      description:
+        "Lista as atividades reais já registradas na oportunidade alvo (ligação, e-mail, reunião, nota) — assunto, tipo, quando aconteceu e há quantos dias. Use para avaliar ritmo real de acompanhamento e silêncio prolongado antes de afirmar qualquer risco.",
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
@@ -501,11 +579,6 @@ const SUBMIT_AI_REPORT_SCHEMA: ToolSchema = {
   },
 };
 
-function costUsd(provider: AiProvider, inputTokens: number, outputTokens: number): number {
-  const pricing = PRICING_PER_1M[provider];
-  return Math.round(((inputTokens / 1_000_000) * pricing.input + (outputTokens / 1_000_000) * pricing.output) * 1_000_000) / 1_000_000;
-}
-
 interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string | null;
@@ -513,41 +586,136 @@ interface ChatMessage {
   tool_call_id?: string;
 }
 
-type ModelCallResult = { message: ChatMessage; usage: { inputTokens: number; outputTokens: number } };
+type ModelCallResult = { message: ChatMessage; usage: TokenUsage };
 
 /**
- * Fix 3 (painel de fidelidade) — despacha para o adaptador real do provedor configurado
- * (BYO ou plataforma, sempre "openai" no fallback de plataforma — só `OPENAI_API_KEY` existe
- * como chave compartilhada). O restante do loop (`runAgentToolLoop`) só conhece o formato
- * canônico `ChatMessage` (moldado na Chat Completions API da OpenAI); cada adaptador traduz
- * para/do formato de fio real do seu provedor — o loop em si nunca muda por provedor.
+ * Fase 2 (doc 14 §2 item 1) — erro de chamada de modelo classificado. O que decide se vale a
+ * pena tentar de novo é o STATUS HTTP real do provedor, não o texto da mensagem: 429 (rate
+ * limit), 408/409 e 5xx são transitórios; 400/401/403/404 são definitivos e um retry só
+ * queimaria tempo. `retryAfterMs` vem do header `Retry-After` quando o provedor o envia.
  */
-async function callModel(provider: AiProvider, apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
-  if (provider === "anthropic") return callAnthropic(apiKey, messages, tools);
-  if (provider === "gemini") return callGemini(apiKey, messages, tools);
-  return callOpenAi(apiKey, messages, tools);
+export class ModelCallError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+    readonly retryable: boolean,
+    readonly retryAfterMs: number | null,
+  ) {
+    super(message);
+    this.name = "ModelCallError";
+  }
 }
 
-/** Chamada real e direta à API de Chat Completions da OpenAI com function-calling — `fetch` puro, sem SDK (mesma decisão de `briefing.ts`). Tools NUNCA levam `execute` embutido (ADR 0005 §4 item 3) — a execução real acontece aqui, no runtime, nunca dentro do provider. */
-async function callOpenAi(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 409 || status === 429 || status >= 500;
+}
+
+/** `Retry-After` aceita segundos OU uma data HTTP — os dois formatos aparecem em provedores reais. */
+function parseRetryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MODEL_CALL_MAX_BACKOFF_MS);
+  const date = Date.parse(header);
+  if (!Number.isNaN(date)) return Math.max(0, Math.min(date - Date.now(), MODEL_CALL_MAX_BACKOFF_MS));
+  return null;
+}
+
+async function readError(response: Response, provider: string): Promise<ModelCallError> {
+  const body = await response.text().catch(() => "");
+  return new ModelCallError(
+    `${provider} falhou: ${response.status} ${body}`,
+    response.status,
+    isRetryableStatus(response.status),
+    parseRetryAfterMs(response.headers.get("retry-after")),
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Fase 2 (doc 14 §2 item 1) — retry real com backoff exponencial + jitter, respeitando
+ * `Retry-After`. Envolve UMA chamada de modelo: os tokens dos passos anteriores do loop
+ * continuam contabilizados pelo chamador, que é justamente o que se perdia antes (a exceção
+ * subia até `runAgentToolLoop` e a execução inteira era descartada num 429 transitório).
+ *
+ * Timeout de chamada (`AbortError`) também é retryável: é indistinguível, do lado do cliente,
+ * de uma lentidão momentânea do provedor.
+ */
+async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallResult>, onRetry?: (attempt: number, delayMs: number, err: unknown) => void): Promise<ModelCallResult> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= MODEL_CALL_MAX_ATTEMPTS; attempt += 1) {
+    try {
+      return await attemptFn();
+    } catch (err) {
+      lastError = err;
+      const isAbort = err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError");
+      const modelError = err instanceof ModelCallError ? err : null;
+      const retryable = modelError ? modelError.retryable : isAbort || err instanceof TypeError; // TypeError = falha de rede do fetch
+      if (!retryable || attempt === MODEL_CALL_MAX_ATTEMPTS) throw err;
+
+      const exponential = Math.min(MODEL_CALL_BASE_BACKOFF_MS * 2 ** (attempt - 1), MODEL_CALL_MAX_BACKOFF_MS);
+      const jitter = Math.floor(Math.random() * MODEL_CALL_BASE_BACKOFF_MS);
+      const delayMs = modelError?.retryAfterMs ?? exponential + jitter;
+      onRetry?.(attempt, delayMs, err);
+      console.warn(`[ai-runtime] ${label}: tentativa ${attempt}/${MODEL_CALL_MAX_ATTEMPTS} falhou (${err instanceof Error ? err.message.slice(0, 200) : String(err)}); nova tentativa em ${delayMs}ms`);
+      await sleep(delayMs);
+    }
+  }
+  throw lastError;
+}
+
+/**
+ * Fix 3 (painel de fidelidade) — despacha para o adaptador real do provedor configurado.
+ * O restante do loop (`runAgentToolLoop`) só conhece o formato canônico `ChatMessage`
+ * (moldado na Chat Completions API da OpenAI); cada adaptador traduz para/do formato de fio
+ * real do seu provedor — o loop em si nunca muda por provedor.
+ *
+ * Fase 2: recebe o `ModelSpec` resolvido (`model-catalog.ts`) em vez de olhar um mapa fixo de
+ * modelo por provedor, e recebe `callIdPrefix` para o Gemini, que não devolve id de tool call
+ * (ver `callGemini`).
+ */
+async function callModel(provider: AiProvider, apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string): Promise<ModelCallResult> {
+  if (provider === "anthropic") return callAnthropic(apiKey, spec, messages, tools);
+  if (provider === "gemini") return callGemini(apiKey, spec, messages, tools, callIdPrefix);
+  return callOpenAi(apiKey, spec, messages, tools);
+}
+
+/**
+ * Chamada real e direta à API de Chat Completions da OpenAI com function-calling — `fetch`
+ * puro, sem SDK (mesma decisão de `briefing.ts`). Tools NUNCA levam `execute` embutido
+ * (ADR 0005 §4 item 3) — a execução real acontece aqui, no runtime, nunca dentro do provider.
+ *
+ * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: a OpenAI cacheia sozinha, sem nenhum
+ * marcador na requisição, qualquer prefixo repetido ≥1024 tokens (`promptCacheMinTokens` do
+ * catálogo). O que faz o cache funcionar é a ORDEM: guardrail + system prompt + schemas de
+ * tools são idênticos byte a byte entre execuções do mesmo agente e vêm primeiro; só o alvo
+ * da execução varia, e vem por último. Isso já é verdade em `runAgentToolLoop`. O retorno
+ * real vem em `usage.prompt_tokens_details.cached_tokens` e é o que prova a economia.
+ */
+async function callOpenAi(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
   try {
     const response = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL_BY_PROVIDER.openai, messages, tools, tool_choice: "auto" }),
+      body: JSON.stringify({ model: spec.model, messages, tools, tool_choice: "auto", parallel_tool_calls: true }),
       signal: controller.signal,
     });
-    if (!response.ok) {
-      throw new Error(`OpenAI chat completions (ai-agents) falhou: ${response.status} ${await response.text()}`);
-    }
+    if (!response.ok) throw await readError(response, "OpenAI chat completions (ai-agents)");
     const body = (await response.json()) as {
       choices: Array<{ message: ChatMessage }>;
-      usage: { prompt_tokens: number; completion_tokens: number };
+      usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
     };
     const message = body.choices[0]?.message ?? { role: "assistant", content: "" };
-    return { message, usage: { inputTokens: body.usage.prompt_tokens, outputTokens: body.usage.completion_tokens } };
+    return {
+      message,
+      usage: {
+        inputTokens: body.usage.prompt_tokens,
+        outputTokens: body.usage.completion_tokens,
+        cachedInputTokens: body.usage.prompt_tokens_details?.cached_tokens ?? 0,
+      },
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -561,6 +729,7 @@ interface AnthropicContentBlock {
   input?: Record<string, unknown>;
   tool_use_id?: string;
   content?: string;
+  cache_control?: { type: "ephemeral" };
 }
 
 /**
@@ -568,12 +737,21 @@ interface AnthropicContentBlock {
  * próprio (não uma mensagem de role "system" dentro de `messages`), não existe role "tool"
  * (resultado de tool vira mensagem role "user" com um bloco `tool_result`), e chamadas de tool
  * do modelo vêm como blocos `tool_use` dentro do `content` da mensagem assistant (não um campo
- * `tool_calls` separado). Convertido aqui, nas duas pontas, para o `ChatMessage` canônico —
- * SEM chamada real contra uma credencial Anthropic verdadeira nesta sessão (nenhuma disponível
- * para testar; mesma limitação registrada para as integrações Fase 7), então este adaptador
- * segue o contrato documentado da API mas ainda não foi provado ponta a ponta.
+ * `tool_calls` separado). Convertido aqui, nas duas pontas, para o `ChatMessage` canônico.
+ *
+ * ⚠ **Ainda NÃO provado com credencial real** (`PROVIDER_VERIFICATION.anthropic` em
+ * `model-catalog.ts`): segue o contrato documentado da Messages API, e a UI de credenciais
+ * marca o provedor como não verificado enquanto isso for verdade (doc 14 §2, "Escopo —
+ * adapters não provados").
+ *
+ * Fase 2 (doc 14 §2 item 2) — **cache de prompt**: diferente da OpenAI/Gemini, a Anthropic
+ * exige marcador explícito. O breakpoint vai no ÚLTIMO bloco de system (a ordem de render é
+ * `tools` → `system` → `messages`, então um único breakpoint ali cacheia tools + system
+ * juntos, que é exatamente o prefixo estável de todo agente). ⚠ O mínimo cacheável varia por
+ * modelo (`spec.promptCacheMinTokens`): em `claude-haiku-4-5` são 4096 tokens e um prefixo
+ * menor NÃO cacheia — sem erro nenhum, só `cache_read_input_tokens: 0`.
  */
-async function callAnthropic(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+async function callAnthropic(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
   try {
@@ -603,20 +781,30 @@ async function callAnthropic(apiKey: string, messages: ChatMessage[], tools: Too
       wireMessages.push({ role: m.role === "assistant" ? "assistant" : "user", content: m.content ?? "" });
     }
 
+    // `strict: true` (doc 14 §2 item 9) não existe na Anthropic com esse nome; o equivalente
+    // real é o mesmo schema fechado (`additionalProperties: false` + `required`), que as
+    // definições em `READ_TOOL_SCHEMAS`/terminais já usam.
     const anthropicTools = tools.map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
 
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({ model: MODEL_BY_PROVIDER.anthropic, max_tokens: 1024, system: systemText, messages: wireMessages, tools: anthropicTools }),
+      body: JSON.stringify({
+        model: spec.model,
+        max_tokens: 4096,
+        // Breakpoint único no fim do system: cacheia `tools` + `system` de uma vez (ver o
+        // comentário do cabeçalho da função). Volátil (o alvo da execução) fica em `messages`,
+        // depois do breakpoint, e nunca invalida o prefixo.
+        system: [{ type: "text", text: systemText, cache_control: { type: "ephemeral" } }],
+        messages: wireMessages,
+        tools: anthropicTools,
+      }),
       signal: controller.signal,
     });
-    if (!response.ok) {
-      throw new Error(`Anthropic messages (ai-agents) falhou: ${response.status} ${await response.text()}`);
-    }
+    if (!response.ok) throw await readError(response, "Anthropic messages (ai-agents)");
     const body = (await response.json()) as {
       content: AnthropicContentBlock[];
-      usage: { input_tokens: number; output_tokens: number };
+      usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
     };
     const textParts = body.content.filter((b) => b.type === "text").map((b) => b.text ?? "");
     const toolUseBlocks = body.content.filter((b) => b.type === "tool_use");
@@ -625,7 +813,18 @@ async function callAnthropic(apiKey: string, messages: ChatMessage[], tools: Too
       content: textParts.length > 0 ? textParts.join("\n") : null,
       tool_calls: toolUseBlocks.length > 0 ? toolUseBlocks.map((b) => ({ id: b.id ?? "", type: "function", function: { name: b.name ?? "", arguments: JSON.stringify(b.input ?? {}) } })) : undefined,
     };
-    return { message, usage: { inputTokens: body.usage.input_tokens, outputTokens: body.usage.output_tokens } };
+    return {
+      message,
+      usage: {
+        // Na Anthropic `input_tokens` já EXCLUI o que veio do cache — somamos de volta para
+        // que `inputTokens` signifique a mesma coisa nos três provedores (total de entrada),
+        // e `computeCostUsd` desconte a parte cacheada pelo preço de cache.
+        inputTokens: body.usage.input_tokens + (body.usage.cache_read_input_tokens ?? 0),
+        outputTokens: body.usage.output_tokens,
+        cachedInputTokens: body.usage.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: body.usage.cache_creation_input_tokens ?? 0,
+      },
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -640,11 +839,26 @@ interface GeminiPart {
 /**
  * Google Gemini `generateContent` — outro formato de fio próprio: roles "user"/"model" (não
  * "assistant"), `system` vira `systemInstruction` fora de `contents`, e resultado de tool
- * volta como role "function" com uma parte `functionResponse` (não role "tool"). Mesma
- * ressalva do adaptador Anthropic: implementado contra o contrato documentado da API, sem
- * credencial Gemini real disponível nesta sessão para provar ponta a ponta.
+ * volta como role "function" com uma parte `functionResponse` (não role "tool").
+ *
+ * ⚠ **Ainda NÃO provado com credencial real** (`PROVIDER_VERIFICATION.gemini`) — mesma
+ * ressalva do adaptador Anthropic.
+ *
+ * Fase 2 (doc 14 §2, "Escopo — adapters não provados") — **colisão de `tool_call_id`
+ * corrigida**. O Gemini não devolve id de chamada de tool: o adaptador sintetizava
+ * `gemini-call-${i}` com `i` reiniciando em 0 a CADA passo do loop. Duas tools diferentes em
+ * passos diferentes recebiam o mesmo id, e `toolNameByCallId` (montado varrendo o histórico
+ * inteiro) passava a resolver o nome errado — o modelo recebia o resultado de uma tool
+ * rotulado com o nome de outra, silenciosamente. Agora o id carrega um prefixo único por
+ * PASSO (`callIdPrefix`, gerado em `runAgentToolLoop`), então nunca se repete dentro de uma
+ * execução. O `Map` também passa a ser preenchido na ordem do histórico, mantendo a última
+ * definição de cada id — que agora é sempre a única.
+ *
+ * Cache de prompt: o Gemini faz "implicit caching" sozinho a partir de
+ * `spec.promptCacheMinTokens` (2048 nos modelos 2.5), sem marcador nenhum na requisição; o
+ * retorno vem em `usageMetadata.cachedContentTokenCount`.
  */
-async function callGemini(apiKey: string, messages: ChatMessage[], tools: ToolSchema[]): Promise<ModelCallResult> {
+async function callGemini(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string): Promise<ModelCallResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STEP_TIMEOUT_MS);
   try {
@@ -687,18 +901,16 @@ async function callGemini(apiKey: string, messages: ChatMessage[], tools: ToolSc
 
     const geminiTools = [{ functionDeclarations: tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters })) }];
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL_BY_PROVIDER.gemini}:generateContent`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${spec.model}:generateContent`, {
       method: "POST",
       headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: systemText }] }, contents, tools: geminiTools }),
       signal: controller.signal,
     });
-    if (!response.ok) {
-      throw new Error(`Gemini generateContent (ai-agents) falhou: ${response.status} ${await response.text()}`);
-    }
+    if (!response.ok) throw await readError(response, "Gemini generateContent (ai-agents)");
     const body = (await response.json()) as {
       candidates: Array<{ content: { parts: GeminiPart[] } }>;
-      usageMetadata: { promptTokenCount: number; candidatesTokenCount: number };
+      usageMetadata: { promptTokenCount: number; candidatesTokenCount: number; cachedContentTokenCount?: number };
     };
     const parts = body.candidates[0]?.content?.parts ?? [];
     const textParts = parts.filter((p) => p.text).map((p) => p.text as string);
@@ -708,10 +920,17 @@ async function callGemini(apiKey: string, messages: ChatMessage[], tools: ToolSc
       content: textParts.length > 0 ? textParts.join("\n") : null,
       tool_calls:
         functionCalls.length > 0
-          ? functionCalls.map((p, i) => ({ id: `gemini-call-${i}`, type: "function", function: { name: p.functionCall?.name ?? "", arguments: JSON.stringify(p.functionCall?.args ?? {}) } }))
+          ? functionCalls.map((p, i) => ({ id: `${callIdPrefix}-${i}`, type: "function", function: { name: p.functionCall?.name ?? "", arguments: JSON.stringify(p.functionCall?.args ?? {}) } }))
           : undefined,
     };
-    return { message, usage: { inputTokens: body.usageMetadata.promptTokenCount, outputTokens: body.usageMetadata.candidatesTokenCount } };
+    return {
+      message,
+      usage: {
+        inputTokens: body.usageMetadata.promptTokenCount,
+        outputTokens: body.usageMetadata.candidatesTokenCount,
+        cachedInputTokens: body.usageMetadata.cachedContentTokenCount ?? 0,
+      },
+    };
   } finally {
     clearTimeout(timeout);
   }
@@ -829,6 +1048,34 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
       }
       if (!companyId) return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
       return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(5).execute();
+    });
+  }
+
+  if (toolName === "list_opportunity_activities") {
+    // Fase 2 (doc 14 §2 item 12) — **catálogos duplicados sincronizados**. Esta tool era
+    // anunciada por `apps/api/src/modules/ai-agents/agent-catalog.ts` (e portanto exibida na
+    // Administração, em "Habilidades e ferramentas") mas NÃO existia no runtime: o agente
+    // Inteligência de Oportunidade nunca a recebeu, e se o modelo a chamasse cairia no
+    // "ferramenta desconhecida". Em vez de apagar a linha do catálogo da API, a tool foi
+    // implementada de verdade — é informação legítima para avaliar risco. O teste
+    // `agent-catalog-parity.spec.ts` passa a impedir que os dois catálogos divirjam de novo.
+    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+    return withTenant(db, { organizationId }, async (trx) => {
+      const activities = await trx
+        .selectFrom("activities")
+        .select(["id", "kind", "subject", "notes", "occurred_at as occurredAt"])
+        .where("opportunity_id", "=", input.targetId as string)
+        .orderBy("occurred_at", "desc")
+        .limit(20)
+        .execute();
+      return activities.map((activity) => ({
+        id: activity.id,
+        kind: activity.kind,
+        subject: activity.subject,
+        notes: activity.notes,
+        occurredAt: activity.occurredAt,
+        daysAgo: Math.floor((Date.now() - new Date(activity.occurredAt).getTime()) / 86_400_000),
+      }));
     });
   }
 
@@ -952,50 +1199,56 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     const bucketUnit = args.bucket === "quarter" || args.bucket === "year" ? args.bucket : "month";
     if (!periodStart || !periodEnd) return { error: "periodStart e periodEnd (YYYY-MM-DD) são obrigatórios" };
 
+    // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
+    // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
+    // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
+    // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
+    // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
     return withTenant(db, { organizationId }, async (trx) => {
-      const closed = await trx
-        .selectFrom("opportunities")
-        .innerJoin("stages", "stages.id", "opportunities.stage_id")
-        .select(["opportunities.id", "stages.type as stageType"])
-        .where("opportunities.status", "in", ["ganha", "perdida"])
-        .execute();
-      if (closed.length === 0) return { buckets: [] };
+      const startIso = new Date(periodStart).toISOString();
+      const endIso = new Date(`${periodEnd}T23:59:59.999Z`).toISOString();
+      const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
-      const transitions = await trx
-        .selectFrom("opportunity_stage_history as osh")
-        .innerJoin("stages as closing_stage", "closing_stage.id", "osh.to_stage_id")
-        .select(["osh.opportunity_id as opportunityId", "osh.changed_at as changedAt"])
-        .where("osh.opportunity_id", "in", closed.map((o) => o.id))
-        .where("closing_stage.type", "in", ["ganha", "perdida"])
-        .execute();
+      const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
+        with fechadas as (
+          select o.id, s.type as stage_type
+          from opportunities o
+          join stages s on s.id = o.stage_id
+          where o.status in ('ganha', 'perdida')
+        ),
+        fechamento as (
+          select osh.opportunity_id, min(osh.changed_at) as closed_at
+          from opportunity_stage_history osh
+          join stages closing_stage on closing_stage.id = osh.to_stage_id
+          join fechadas f on f.id = osh.opportunity_id
+          where closing_stage.type in ('ganha', 'perdida')
+          group by osh.opportunity_id
+        )
+        select
+          date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
+          count(*) filter (where fechadas.stage_type = 'ganha') as won,
+          count(*) filter (where fechadas.stage_type = 'perdida') as lost
+        from fechamento
+        join fechadas on fechadas.id = fechamento.opportunity_id
+        where fechamento.closed_at between ${startIso}::timestamptz and ${endIso}::timestamptz
+        group by 1
+        order by 1
+      `.execute(trx);
 
-      const closedAtByOpportunity = new Map<string, Date>();
-      for (const t of transitions) {
-        const current = closedAtByOpportunity.get(t.opportunityId);
-        if (!current || t.changedAt < current) closedAtByOpportunity.set(t.opportunityId, t.changedAt);
-      }
-
-      const start = new Date(periodStart);
-      const end = new Date(`${periodEnd}T23:59:59.999Z`);
-      const buckets = new Map<string, { won: number; lost: number }>();
-      for (const o of closed) {
-        const closedAt = closedAtByOpportunity.get(o.id);
-        if (!closedAt || closedAt < start || closedAt > end) continue;
-        let bucketKey: string;
-        if (bucketUnit === "year") bucketKey = `${closedAt.getUTCFullYear()}`;
-        else if (bucketUnit === "quarter") bucketKey = `${closedAt.getUTCFullYear()}-T${Math.floor(closedAt.getUTCMonth() / 3) + 1}`;
-        else bucketKey = `${closedAt.getUTCFullYear()}-${String(closedAt.getUTCMonth() + 1).padStart(2, "0")}`;
-        const bucket = buckets.get(bucketKey) ?? { won: 0, lost: 0 };
-        if (o.stageType === "ganha") bucket.won += 1;
-        else if (o.stageType === "perdida") bucket.lost += 1;
-        buckets.set(bucketKey, bucket);
-      }
+      const bucketKeyOf = (date: Date): string => {
+        const year = date.getUTCFullYear();
+        if (bucketUnit === "year") return `${year}`;
+        if (bucketUnit === "quarter") return `${year}-T${Math.floor(date.getUTCMonth() / 3) + 1}`;
+        return `${year}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+      };
 
       return {
         bucket: bucketUnit,
-        buckets: [...buckets.entries()]
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([bucketKey, b]) => ({ bucketKey, won: b.won, lost: b.lost, winRate: b.won + b.lost > 0 ? b.won / (b.won + b.lost) : 0 })),
+        buckets: rows.rows.map((row) => {
+          const won = Number(row.won);
+          const lost = Number(row.lost);
+          return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
+        }),
       };
     });
   }
@@ -1040,28 +1293,197 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
     const start = periodStart ? new Date(periodStart) : defaultStart;
     const end = periodEnd ? new Date(`${periodEnd}T23:59:59.999Z`) : defaultEnd;
 
+    // Fase 2 (doc 14 §2 item 10) — **filtro e agregação no SQL, não em JS**. A versão anterior
+    // fazia `selectFrom("meetings"/"tasks"/"communications")` SEM cláusula de período e sem
+    // agregação: trazia as três tabelas INTEIRAS da organização para o processo do worker,
+    // percorria tudo em memória e só então filtrava por data. Numa organização com histórico
+    // real isso é um full table scan triplo por chamada de tool — e o modelo chama esta tool
+    // várias vezes numa mesma análise.
     return withTenant(db, { organizationId }, async (trx) => {
-      const [meetings, tasks, communications] = await Promise.all([
-        trx.selectFrom("meetings").select(["created_by_user_id as createdByUserId", "scheduled_at as scheduledAt"]).execute(),
-        trx.selectFrom("tasks").select(["assignee_user_id as assigneeUserId", "status", "completed_at as completedAt"]).execute(),
-        trx.selectFrom("communications").select(["assignee_user_id as assigneeUserId", "created_at as createdAt"]).execute(),
-      ]);
-      const users = await trx.selectFrom("users").select(["id", "name"]).execute();
-      const nameById = new Map(users.map((u) => [u.id, u.name]));
-      const inPeriod = (value: Date | string | null) => value !== null && new Date(value) >= start && new Date(value) <= end;
+      const startIso = start.toISOString();
+      const endIso = end.toISOString();
 
-      const bySeller = new Map<string, { meetingsCount: number; tasksCompletedCount: number; communicationsCount: number }>();
-      const bump = (userId: string | null, field: "meetingsCount" | "tasksCompletedCount" | "communicationsCount") => {
-        if (!userId) return;
-        const entry = bySeller.get(userId) ?? { meetingsCount: 0, tasksCompletedCount: 0, communicationsCount: 0 };
-        entry[field] += 1;
-        bySeller.set(userId, entry);
+      const rows = await sql<{
+        sellerName: string | null;
+        meetingsCount: string;
+        tasksCompletedCount: string;
+        communicationsCount: string;
+      }>`
+        with periodo as (select ${startIso}::timestamptz as inicio, ${endIso}::timestamptz as fim),
+        reunioes as (
+          select created_by_user_id as user_id, count(*) as total
+          from meetings, periodo
+          where scheduled_at between periodo.inicio and periodo.fim and created_by_user_id is not null
+          group by created_by_user_id
+        ),
+        tarefas as (
+          select assignee_user_id as user_id, count(*) as total
+          from tasks, periodo
+          where status = 'concluida' and completed_at between periodo.inicio and periodo.fim and assignee_user_id is not null
+          group by assignee_user_id
+        ),
+        comunicacoes as (
+          select assignee_user_id as user_id, count(*) as total
+          from communications, periodo
+          where created_at between periodo.inicio and periodo.fim and assignee_user_id is not null
+          group by assignee_user_id
+        )
+        select
+          u.name as "sellerName",
+          coalesce(r.total, 0) as "meetingsCount",
+          coalesce(t.total, 0) as "tasksCompletedCount",
+          coalesce(c.total, 0) as "communicationsCount"
+        from users u
+        left join reunioes r on r.user_id = u.id
+        left join tarefas t on t.user_id = u.id
+        left join comunicacoes c on c.user_id = u.id
+        where coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) > 0
+        order by coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) desc
+      `.execute(trx);
+
+      return rows.rows.map((row) => ({
+        sellerName: row.sellerName ?? "—",
+        meetingsCount: Number(row.meetingsCount),
+        tasksCompletedCount: Number(row.tasksCompletedCount),
+        communicationsCount: Number(row.communicationsCount),
+      }));
+    });
+  }
+
+  if (toolName === "query_lead_origin_performance") {
+    // Fase 2 (doc 14 §2 item 10) — antes: `leads` e `opportunities` inteiras carregadas em
+    // memória e cruzadas com um `Map` em JS. Agora: um `group by` com `left join`, que é o
+    // que o Postgres faz melhor.
+    return withTenant(db, { organizationId }, async (trx) => {
+      const rows = await sql<{
+        origin: string;
+        leadsCount: string;
+        convertedCount: string;
+        wonCount: string;
+        wonValue: string;
+      }>`
+        select
+          coalesce(nullif(btrim(l.origin), ''), 'Não informado') as origin,
+          count(*) as "leadsCount",
+          count(l.converted_opportunity_id) as "convertedCount",
+          count(*) filter (where s.type = 'ganha') as "wonCount",
+          coalesce(sum(o.value) filter (where s.type = 'ganha'), 0) as "wonValue"
+        from leads l
+        left join opportunities o on o.id = l.converted_opportunity_id
+        left join stages s on s.id = o.stage_id
+        group by 1
+        order by count(*) desc
+      `.execute(trx);
+
+      return rows.rows.map((row) => {
+        const leadsCount = Number(row.leadsCount);
+        const convertedCount = Number(row.convertedCount);
+        return {
+          origin: row.origin,
+          leadsCount,
+          convertedCount,
+          wonCount: Number(row.wonCount),
+          wonValue: Number(row.wonValue),
+          conversionRate: leadsCount > 0 ? convertedCount / leadsCount : 0,
+        };
+      });
+    });
+  }
+
+  if (toolName === "query_pipeline_snapshot") {
+    return withTenant(db, { organizationId }, async (trx) => {
+      const openOpportunities = await trx
+        .selectFrom("opportunities")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+        .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
+        .where("opportunities.status", "=", "aberta")
+        .execute();
+
+      const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);
+
+      function groupBy(keyOf: (o: (typeof openOpportunities)[number]) => string | null, fallbackLabel: string) {
+        const buckets = new Map<string, number>();
+        for (const o of openOpportunities) {
+          const key = keyOf(o) ?? fallbackLabel;
+          buckets.set(key, (buckets.get(key) ?? 0) + Number(o.value));
+        }
+        return [...buckets.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+      }
+
+      return {
+        openOpportunitiesCount: openOpportunities.length,
+        openPipelineValue,
+        byStage: groupBy((o) => o.stageName, "Sem estágio"),
+        byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
+        bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
       };
-      for (const m of meetings) if (inPeriod(m.scheduledAt)) bump(m.createdByUserId, "meetingsCount");
-      for (const t of tasks) if (t.status === "concluida" && inPeriod(t.completedAt)) bump(t.assigneeUserId, "tasksCompletedCount");
-      for (const c of communications) if (inPeriod(c.createdAt)) bump(c.assigneeUserId, "communicationsCount");
+    });
+  }
 
-      return [...bySeller.entries()].map(([userId, counts]) => ({ sellerName: nameById.get(userId) ?? "—", ...counts }));
+  if (toolName === "query_seller_activity") {
+    const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
+    const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
+    const now = new Date();
+    const defaultStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const defaultEnd = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 23, 59, 59, 999));
+    const start = periodStart ? new Date(periodStart) : defaultStart;
+    const end = periodEnd ? new Date(`${periodEnd}T23:59:59.999Z`) : defaultEnd;
+
+    // Fase 2 (doc 14 §2 item 10) — **filtro e agregação no SQL, não em JS**. A versão anterior
+    // fazia `selectFrom("meetings"/"tasks"/"communications")` SEM cláusula de período e sem
+    // agregação: trazia as três tabelas INTEIRAS da organização para o processo do worker,
+    // percorria tudo em memória e só então filtrava por data. Numa organização com histórico
+    // real isso é um full table scan triplo por chamada de tool — e o modelo chama esta tool
+    // várias vezes numa mesma análise.
+    return withTenant(db, { organizationId }, async (trx) => {
+      const startIso = start.toISOString();
+      const endIso = end.toISOString();
+
+      const rows = await sql<{
+        sellerName: string | null;
+        meetingsCount: string;
+        tasksCompletedCount: string;
+        communicationsCount: string;
+      }>`
+        with periodo as (select ${startIso}::timestamptz as inicio, ${endIso}::timestamptz as fim),
+        reunioes as (
+          select created_by_user_id as user_id, count(*) as total
+          from meetings, periodo
+          where scheduled_at between periodo.inicio and periodo.fim and created_by_user_id is not null
+          group by created_by_user_id
+        ),
+        tarefas as (
+          select assignee_user_id as user_id, count(*) as total
+          from tasks, periodo
+          where status = 'concluida' and completed_at between periodo.inicio and periodo.fim and assignee_user_id is not null
+          group by assignee_user_id
+        ),
+        comunicacoes as (
+          select assignee_user_id as user_id, count(*) as total
+          from communications, periodo
+          where created_at between periodo.inicio and periodo.fim and assignee_user_id is not null
+          group by assignee_user_id
+        )
+        select
+          u.name as "sellerName",
+          coalesce(r.total, 0) as "meetingsCount",
+          coalesce(t.total, 0) as "tasksCompletedCount",
+          coalesce(c.total, 0) as "communicationsCount"
+        from users u
+        left join reunioes r on r.user_id = u.id
+        left join tarefas t on t.user_id = u.id
+        left join comunicacoes c on c.user_id = u.id
+        where coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) > 0
+        order by coalesce(r.total, 0) + coalesce(t.total, 0) + coalesce(c.total, 0) desc
+      `.execute(trx);
+
+      return rows.rows.map((row) => ({
+        sellerName: row.sellerName ?? "—",
+        meetingsCount: Number(row.meetingsCount),
+        tasksCompletedCount: Number(row.tasksCompletedCount),
+        communicationsCount: Number(row.communicationsCount),
+      }));
     });
   }
 
@@ -1170,11 +1592,117 @@ export interface RunAiAgentOutcome {
   confidence: number | null;
   tokensInput: number;
   tokensOutput: number;
+  /** Fase 2 — tokens servidos do cache de prompt; `> 0` é a PROVA de que o cache está funcionando (doc 14 §2, critério de aceite). */
+  tokensCachedInput: number;
+  /** Fase 2 — tokens gravados no cache nesta execução (só a Anthropic cobra separado). */
+  tokensCacheWrite: number;
+  /** Fase 2 — provedor/modelo que realmente atendeu (pode não ser o primário, se houve fallback). */
+  provider: AiProvider;
+  model: string;
+  pricingSource: "catalog" | "fallback";
   costUsd: number;
   approvalCreated?: { approvalId: string; itemId: string };
   errorMessage?: string;
   /** Fase 20 (copiloto flutuante) — tools reais chamadas nesta execução, na ordem em que rodaram; a Activity persiste isto em `copilot_messages.tool_trace` (transparência/debug). Vazio para as execuções que não chamam nenhuma tool antes do terminal. */
   toolTrace?: Array<{ tool: string; args: Record<string, unknown> }>;
+  /** Fase 2 — cada nova tentativa de chamada de modelo (429/5xx/timeout) fica registrada aqui e vai para o trace da execução: é o que prova, no critério de aceite, que o retry disparou. */
+  retryTrace?: Array<{ step: number; attempt: number; delayMs: number; error: string }>;
+}
+
+/** Fase 2 — opções resolvidas pela Activity (que conhece a organização) e repassadas ao loop. */
+export interface AgentLoopOptions {
+  /** `organizations.ai_model_overrides` — seleção de modelo por tipo de tarefa. */
+  modelOverrides?: ModelOverrides | null;
+  /** Nível efetivo de autonomia do agente nesta organização (`ai_agent_settings.autonomy_level` ou o baseline do catálogo). */
+  autonomyLevel?: string | null;
+}
+
+/** Tools que ENCERRAM a execução — um argumento malformado numa delas não tem como ser corrigido no passo seguinte. */
+const TERMINAL_TOOL_NAMES = new Set(["no_action", "propose_suggestion", "submit_account_analysis", "submit_ai_report"]);
+
+/**
+ * Fase 2 (doc 14 §2 item 6) — **`dry_run` para de gastar dinheiro real**.
+ *
+ * Até esta fase o modo `dry_run` (o "testar agente" da Administração) fazia exatamente a mesma
+ * coisa que o modo real: chamava o provedor, pagava os tokens, e só descartava o efeito no
+ * final — quem clicava em "testar" era cobrado sem saber. Agora `dry_run` é uma execução SECA:
+ *
+ * - **não há nenhuma chamada a provedor** e, portanto, custo zero (o critério de aceite pede
+ *   exatamente isto: acumulado mensal idêntico antes e depois);
+ * - as tools de LEITURA rodam de verdade contra o Postgres (dado real, custo zero) — é o que
+ *   dá valor ao teste: o admin vê o que o agente enxergaria daquele alvo, não um mock;
+ * - o resultado informa o provedor/modelo que a execução REAL usaria e as tools disponíveis
+ *   naquele nível de autonomia.
+ *
+ * Trade-off registrado: o teste não exercita mais o julgamento do modelo. Quem quiser isso
+ * roda em modo real e paga — que é o comportamento honesto, e agora explícito na UI.
+ */
+export async function runAgentDryRun(provider: AiProvider, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
+  const taskType = taskTypeForAgent(input.agentKey);
+  const resolved = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
+  const base = {
+    evidence: null,
+    confidence: null,
+    tokensInput: 0,
+    tokensOutput: 0,
+    tokensCachedInput: 0,
+    tokensCacheWrite: 0,
+    provider,
+    model: resolved.spec.model,
+    pricingSource: resolved.pricingSource,
+    costUsd: 0,
+  } as const;
+
+  const definition = getAgentRuntimeDefinition(input.agentKey);
+  if (!definition) return { ...base, status: "falha", output: {}, errorMessage: `agente desconhecido: ${input.agentKey}` };
+
+  const readOnlyByAutonomy = options.autonomyLevel === "sempre_humana";
+  const availableTools = [
+    ...definition.tools,
+    "no_action",
+    ...(definition.canProposeAction && !readOnlyByAutonomy ? ["propose_suggestion"] : []),
+    ...(definition.canSubmitAnalysis ? ["submit_account_analysis"] : []),
+    ...(definition.canSubmitReport ? ["submit_ai_report"] : []),
+  ];
+
+  // Só as tools sem parâmetro obrigatório rodam sozinhas — as que exigem argumento (ex.
+  // `query_win_rate_series` precisa de período) dependeriam de uma decisão do modelo, que o
+  // dry_run deliberadamente não faz.
+  const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
+  const readSamples: Record<string, unknown> = {};
+  for (const toolName of definition.tools) {
+    const schema = READ_TOOL_SCHEMAS[toolName];
+    const required = (schema?.function.parameters as { required?: string[] } | undefined)?.required ?? [];
+    if (required.length > 0) {
+      readSamples[toolName] = { skipped: "tool exige argumentos que só o modelo decidiria — não executada no dry_run" };
+      continue;
+    }
+    toolTrace.push({ tool: toolName, args: {} });
+    try {
+      readSamples[toolName] = await executeReadTool(db, input, actorId, toolName, {});
+    } catch (err) {
+      readSamples[toolName] = { error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  return {
+    ...base,
+    status: "concluido",
+    output: {
+      dryRun: true,
+      summary: `Execução de teste (dry_run) — nenhuma chamada a provedor de IA foi feita e nenhum custo foi gerado. Em modo real esta execução usaria ${provider}/${resolved.spec.model} (tarefa: ${taskType}).`,
+      provider,
+      model: resolved.spec.model,
+      taskType,
+      autonomyLevel: options.autonomyLevel ?? null,
+      availableTools,
+      systemPrompt: PROMPT_INJECTION_GUARDRAIL + definition.systemPrompt,
+      userPrompt: buildUserPrompt(input),
+      readSamples,
+      blocks: [],
+    },
+    toolTrace,
+  };
 }
 
 /**
@@ -1195,16 +1723,51 @@ const PROMPT_INJECTION_GUARDRAIL =
  * `no_action` ou `propose_suggestion` (ou, se esgotar os passos, encerra com um resumo real
  * de "limite de passos atingido" — controle real, não decorativo, ADR 0005 §3.7).
  */
-export async function runAgentToolLoop(provider: AiProvider, apiKey: string, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>): Promise<RunAiAgentOutcome> {
+export async function runAgentToolLoop(provider: AiProvider, apiKey: string, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
+  const taskType = taskTypeForAgent(input.agentKey);
+  const resolved: ResolvedModel = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
+  const spec = resolved.spec;
+  const emptyOutcomeBase = {
+    tokensInput: 0,
+    tokensOutput: 0,
+    tokensCachedInput: 0,
+    tokensCacheWrite: 0,
+    provider,
+    model: spec.model,
+    pricingSource: resolved.pricingSource,
+    costUsd: 0,
+  } as const;
+
   const definition = getAgentRuntimeDefinition(input.agentKey);
   if (!definition) {
-    return { status: "falha", output: {}, evidence: null, confidence: null, tokensInput: 0, tokensOutput: 0, costUsd: 0, errorMessage: `agente desconhecido: ${input.agentKey}` };
+    return { status: "falha", output: {}, evidence: null, confidence: null, ...emptyOutcomeBase, errorMessage: `agente desconhecido: ${input.agentKey}` };
   }
 
-  const tools: ToolSchema[] = [...definition.tools.map((name) => READ_TOOL_SCHEMAS[name]).filter((schema): schema is ToolSchema => Boolean(schema)), NO_ACTION_SCHEMA];
-  if (definition.canProposeAction) tools.push(PROPOSE_SUGGESTION_SCHEMA);
-  if (definition.canSubmitAnalysis) tools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA);
-  if (definition.canSubmitReport) tools.push(SUBMIT_AI_REPORT_SCHEMA);
+  // Fase 2 (doc 14 §2 item 5) — `autonomy_level` com EFEITO REAL. Antes desta fase o campo era
+  // configurável na Administração e `grep autonomy infra/temporal/` retornava zero. Semântica
+  // adotada (registrada no doc 14 §5 desta fase, escolhida para não mudar o comportamento de
+  // nenhum agente no seu nível baseline atual):
+  //   • 'sempre_humana' — o agente vira SOMENTE LEITURA: perde `propose_suggestion`, então não
+  //     consegue criar item nenhum na fila de aprovação, e execuções por gatilho AUTOMÁTICO
+  //     nem chegam a chamar o modelo (barradas antes, em `runAiAgentActivity`, custo zero).
+  //   • demais níveis — comportamento atual preservado (proposta sempre vai para a fila).
+  // O nível efetivo entra no trace da execução, para o admin ver por que o agente se comportou
+  // daquele jeito.
+  const readOnlyByAutonomy = options.autonomyLevel === "sempre_humana";
+
+  const declaredTools: ToolSchema[] = [...definition.tools.map((name) => READ_TOOL_SCHEMAS[name]).filter((schema): schema is ToolSchema => Boolean(schema)), NO_ACTION_SCHEMA];
+  if (definition.canProposeAction && !readOnlyByAutonomy) declaredTools.push(PROPOSE_SUGGESTION_SCHEMA);
+  if (definition.canSubmitAnalysis) declaredTools.push(SUBMIT_ACCOUNT_ANALYSIS_SCHEMA);
+  if (definition.canSubmitReport) declaredTools.push(SUBMIT_AI_REPORT_SCHEMA);
+
+  // Fase 2 (doc 14 §2 item 9) — `strict: true` em todas as tools, com o schema convertido
+  // mecanicamente para a forma que o modo strict exige (ver `toStrictSchema`). Isto tira do
+  // prompt a responsabilidade de "por favor devolva os campos certos": o provedor passa a
+  // garantir o formato na geração.
+  const tools: ToolSchema[] = declaredTools.map((tool) => ({
+    type: "function",
+    function: { ...tool.function, parameters: toStrictSchema(tool.function.parameters), strict: true },
+  }));
 
   // Fase 20 (copiloto flutuante) — `input.history` (turnos anteriores JÁ persistidos da
   // MESMA conversa) é semeado ANTES do novo turno do usuário, nunca substituindo-o — todo
@@ -1216,71 +1779,99 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
     { role: "user", content: buildUserPrompt(input) },
   ];
 
-  let totalInputTokens = 0;
-  let totalOutputTokens = 0;
+  const usageTotal: TokenUsage = { inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 };
   const toolTrace: Array<{ tool: string; args: Record<string, unknown> }> = [];
+  const retryTrace: Array<{ step: number; attempt: number; delayMs: number; error: string }> = [];
+  /** Prefixo único por execução — base do id sintético de tool call do Gemini (ver `callGemini`). */
+  const runCallIdBase = `${input.runId}-${Date.now().toString(36)}`;
+
+  /** Fechamento comum de todo retorno: custo calculado do usage acumulado, com preço do modelo real. */
+  const finish = (patch: Partial<RunAiAgentOutcome> & { status: string; output: Record<string, unknown> }): RunAiAgentOutcome => ({
+    evidence: null,
+    confidence: null,
+    ...patch,
+    tokensInput: usageTotal.inputTokens,
+    tokensOutput: usageTotal.outputTokens,
+    tokensCachedInput: usageTotal.cachedInputTokens ?? 0,
+    tokensCacheWrite: usageTotal.cacheWriteTokens ?? 0,
+    provider,
+    model: spec.model,
+    pricingSource: resolved.pricingSource,
+    costUsd: computeCostUsd(spec, usageTotal),
+    toolTrace,
+  });
 
   for (let step = 0; step < MAX_STEPS; step += 1) {
-    let result: { message: ChatMessage; usage: { inputTokens: number; outputTokens: number } };
+    let result: ModelCallResult;
     try {
-      result = await callModel(provider, apiKey, messages, tools);
+      // Fase 2 (doc 14 §2 item 1): retry real por chamada. O que já foi gasto nos passos
+      // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
+      result = await callWithRetry(
+        `${input.agentKey} passo ${step + 1}`,
+        () => callModel(provider, apiKey, spec, messages, tools, `${runCallIdBase}-s${step}`),
+        (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? err.message.slice(0, 300) : String(err) }),
+      );
     } catch (err) {
-      return {
-        status: "falha",
-        output: {},
-        evidence: null,
-        confidence: null,
-        tokensInput: totalInputTokens,
-        tokensOutput: totalOutputTokens,
-        costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-        errorMessage: err instanceof Error ? err.message : String(err),
-        toolTrace,
-      };
+      // Depois de esgotar as tentativas, o erro SOBE para a Activity (`runAiAgentActivity`),
+      // que decide entre tentar outro provedor (fallback) e lançar de verdade para o retry do
+      // Temporal. Antes desta fase isto virava um outcome 'falha' silencioso e o retry do
+      // workflow nunca disparava (doc 14 §2 item 1).
+      const failure = err instanceof ModelCallError ? err : new ModelCallError(err instanceof Error ? err.message : String(err), null, false, null);
+      throw Object.assign(failure, {
+        partialOutcome: finish({ status: "falha", output: {}, errorMessage: failure.message, retryTrace }),
+      });
     }
 
-    totalInputTokens += result.usage.inputTokens;
-    totalOutputTokens += result.usage.outputTokens;
+    usageTotal.inputTokens += result.usage.inputTokens;
+    usageTotal.outputTokens += result.usage.outputTokens;
+    usageTotal.cachedInputTokens = (usageTotal.cachedInputTokens ?? 0) + (result.usage.cachedInputTokens ?? 0);
+    usageTotal.cacheWriteTokens = (usageTotal.cacheWriteTokens ?? 0) + (result.usage.cacheWriteTokens ?? 0);
 
     const toolCalls = result.message.tool_calls ?? [];
     if (toolCalls.length === 0) {
       // Modelo respondeu sem chamar nenhuma tool terminal — trata como informativo real (mesmo texto vira o resumo), nunca inventa uma sugestão que o modelo não propôs explicitamente.
       // `blocks: []` (achado real, Fase 19): mesmo motivo do fallback de MAX_STEPS abaixo —
       // o frontend do agente `analise-ia` assume `output.blocks` presente em status "concluido".
-      return {
-        status: "concluido",
-        output: { summary: result.message.content ?? "", blocks: [] },
-        evidence: null,
-        confidence: null,
-        tokensInput: totalInputTokens,
-        tokensOutput: totalOutputTokens,
-        costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-        toolTrace,
-      };
+      return finish({ status: "concluido", output: { summary: result.message.content ?? "", blocks: [] }, retryTrace });
     }
 
     messages.push({ role: "assistant", content: result.message.content ?? null, tool_calls: toolCalls });
 
     let terminalOutcome: RunAiAgentOutcome | null = null;
-    for (const toolCall of toolCalls) {
+    /**
+     * Fase 2 (doc 14 §2 item 8) — tool calls do MESMO turno rodam em paralelo. A execução em
+     * série custava a soma das latências de cada consulta ao Postgres; o modelo pede várias
+     * leituras independentes por turno justamente para poderem correr juntas. A ORDEM das
+     * mensagens `tool_result` continua sendo a ordem em que o modelo pediu (o resultado é
+     * remontado pelo índice), então o histórico enviado de volta é idêntico ao do caminho
+     * serial — só o tempo de parede muda.
+     */
+    const pendingReads: Array<{ index: number; name: string; args: Record<string, unknown>; toolCallId: string }> = [];
+    const resolvedMessages: Array<ChatMessage | null> = toolCalls.map(() => null);
+
+    for (const [index, toolCall] of toolCalls.entries()) {
       const name = toolCall.function.name;
-      let args: Record<string, unknown> = {};
+      let args: Record<string, unknown>;
       try {
-        args = JSON.parse(toolCall.function.arguments || "{}");
-      } catch {
-        args = {};
+        args = dropNullArgs(JSON.parse(toolCall.function.arguments || "{}") as Record<string, unknown>);
+      } catch (err) {
+        // Fase 2 (doc 14 §2 item 9): falha de parse deixa de ser engolida com `args = {}`.
+        // Antes, um argumento malformado virava silenciosamente "chamada sem argumento" e a
+        // tool rodava com os defaults — resultado errado apresentado como certo. Agora o erro
+        // volta AO MODELO como resultado de tool (ele pode corrigir no passo seguinte) e fica
+        // no trace; se era uma tool terminal, a execução falha de forma visível.
+        const detail = `argumentos inválidos para '${name}': ${err instanceof Error ? err.message : String(err)}`;
+        if (TERMINAL_TOOL_NAMES.has(name)) {
+          terminalOutcome = finish({ status: "falha", output: {}, errorMessage: detail, retryTrace });
+          break;
+        }
+        toolTrace.push({ tool: name, args: { erro: detail } });
+        resolvedMessages[index] = { role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ error: detail }) };
+        continue;
       }
 
       if (name === "no_action") {
-        terminalOutcome = {
-          status: "concluido",
-          output: { summary: args.summary ?? "" },
-          evidence: null,
-          confidence: null,
-          tokensInput: totalInputTokens,
-          tokensOutput: totalOutputTokens,
-          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-          toolTrace,
-        };
+        terminalOutcome = finish({ status: "concluido", output: { summary: args.summary ?? "" }, retryTrace });
         break;
       }
 
@@ -1294,29 +1885,33 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         // (`allowedActionTypes`, `agent-catalog.ts`) — nunca cria uma aprovação para um
         // `actionType` fora do que aquele agente está autorizado a propor.
         if (!proposedActionType || !(definition.allowedActionTypes ?? []).includes(proposedActionType)) {
-          terminalOutcome = {
+          terminalOutcome = finish({
             status: "falha",
             output: {},
-            evidence: null,
-            confidence: null,
-            tokensInput: totalInputTokens,
-            tokensOutput: totalOutputTokens,
-            costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
             errorMessage: `agente '${definition.key}' propôs actionType não permitido: '${String(args.actionType)}'`,
-            toolTrace,
-          };
+            retryTrace,
+          });
           break;
         }
-        terminalOutcome = {
+        // Fase 2 (doc 14 §2 item 5): com autonomia 'sempre_humana' a tool nem é oferecida ao
+        // modelo; esta é a defesa em profundidade para o caso de o modelo chamá-la mesmo assim
+        // (mesma disciplina já usada para `allowedActionTypes` e para as tools de leitura).
+        if (readOnlyByAutonomy) {
+          terminalOutcome = finish({
+            status: "falha",
+            output: {},
+            errorMessage: `agente '${definition.key}' está com autonomia 'sempre_humana' e não pode propor ações`,
+            retryTrace,
+          });
+          break;
+        }
+        terminalOutcome = finish({
           status: "proposto",
           output: { summary: args.summary, actionType: args.actionType, actionArgs: args.actionArgs },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
           confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
-          tokensInput: totalInputTokens,
-          tokensOutput: totalOutputTokens,
-          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-          toolTrace,
-        };
+          retryTrace,
+        });
         break;
       }
 
@@ -1333,23 +1928,20 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         // uma análise de conta concluída. Mesma allowlist já aplicada nos outros 2 pontos,
         // replicada aqui.
         if (!definition.canSubmitAnalysis) {
-          messages.push({
+          resolvedMessages[index] = {
             role: "tool",
             tool_call_id: toolCall.id,
             content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
-          });
+          };
           continue;
         }
-        terminalOutcome = {
+        terminalOutcome = finish({
           status: "concluido",
           output: { summary: args.summary, influenceMap: args.influenceMap ?? [], sowEstimate: args.sowEstimate, purchasingPower: args.purchasingPower },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
           confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
-          tokensInput: totalInputTokens,
-          tokensOutput: totalOutputTokens,
-          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-          toolTrace,
-        };
+          retryTrace,
+        });
         break;
       }
 
@@ -1357,23 +1949,20 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
         // Mesmo achado/correção de `submit_account_analysis` acima (CMCRM-P3-008 / AB-2),
         // aplicado ao terminal exclusivo do agente `analise-ia`.
         if (!definition.canSubmitReport) {
-          messages.push({
+          resolvedMessages[index] = {
             role: "tool",
             tool_call_id: toolCall.id,
             content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }),
-          });
+          };
           continue;
         }
-        terminalOutcome = {
+        terminalOutcome = finish({
           status: "concluido",
           output: { title: args.title, summary: args.summary, blocks: args.blocks ?? [] },
           evidence: typeof args.evidence === "string" ? args.evidence : null,
           confidence: typeof args.confidence === "number" ? Math.max(0, Math.min(1, args.confidence)) : null,
-          tokensInput: totalInputTokens,
-          tokensOutput: totalOutputTokens,
-          costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-          toolTrace,
-        };
+          retryTrace,
+        });
         break;
       }
 
@@ -1385,34 +1974,58 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       // uma mesmo assim. Mesma allowlist já aplicada a `allowedActionTypes` (Fase 17) para
       // `propose_suggestion`, replicada aqui para tools de leitura.
       if (!definition.tools.includes(name)) {
-        messages.push({ role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }) });
+        resolvedMessages[index] = { role: "tool", tool_call_id: toolCall.id, content: JSON.stringify({ error: `tool '${name}' fora do escopo do agente '${definition.key}'` }) };
         continue;
       }
 
-      // Tool de leitura real — executa de verdade e devolve o resultado real ao modelo.
+      // Tool de leitura real — enfileirada para rodar em paralelo com as outras deste turno.
       toolTrace.push({ tool: name, args });
-      const toolResult = await executeReadTool(db, input, actorId, name, args);
-      messages.push({ role: "tool", tool_call_id: toolCall.id, content: JSON.stringify(toolResult) });
+      pendingReads.push({ index, name, args, toolCallId: toolCall.id });
     }
+
+    if (pendingReads.length > 0) {
+      const results = await Promise.all(
+        pendingReads.map(async (read) => {
+          try {
+            return await executeReadTool(db, input, actorId, read.name, read.args);
+          } catch (err) {
+            // Erro de UMA tool não derruba as demais nem a execução: volta ao modelo como
+            // resultado de erro (mesma disciplina de `is_error` do protocolo de tool use).
+            return { error: `falha ao executar '${read.name}': ${err instanceof Error ? err.message : String(err)}` };
+          }
+        }),
+      );
+      results.forEach((toolResult, i) => {
+        const read = pendingReads[i]!;
+        resolvedMessages[read.index] = { role: "tool", tool_call_id: read.toolCallId, content: JSON.stringify(toolResult) };
+      });
+    }
+
+    // Ordem preservada: as mensagens de resultado entram na MESMA ordem em que o modelo pediu.
+    for (const message of resolvedMessages) if (message) messages.push(message);
 
     if (terminalOutcome) return terminalOutcome;
   }
 
-  // Achado real (Fase 19, revisão pós-implementação): este fallback genérico não incluía
-  // `blocks: []` — para o agente `analise-ia`, cujo frontend (`AiAnalysisPage.tsx`) assume
-  // `output.blocks` sempre presente quando `status==='concluido'`, isso quebrava a tela com
-  // "Cannot read properties of undefined (reading 'map')" sempre que o limite de passos era
-  // atingido antes de uma chamada real a `submit_ai_report` (reproduzido de verdade: prompt
-  // real "win rate geral... e ciclo médio de vendas" contra a organização CloudMountain).
-  // `blocks: []` é inofensivo para os outros agentes (nenhum outro lê essa chave).
-  return {
-    status: "concluido",
-    output: { summary: "limite de passos atingido antes de uma conclusão — controle real de budget (doc 06 §11.6), não uma falha.", blocks: [] },
-    evidence: null,
-    confidence: null,
-    tokensInput: totalInputTokens,
-    tokensOutput: totalOutputTokens,
-    costUsd: costUsd(provider, totalInputTokens, totalOutputTokens),
-    toolTrace,
-  };
+  // Fase 2 (doc 14 §2 item 7) — **execução truncada deixa de contar como sucesso**.
+  //
+  // Até esta fase o esgotamento de `MAX_STEPS` era gravado com `status: "concluido"` e um
+  // resumo que dizia, textualmente, "não é uma falha". Era: o agente parou sem entregar o que
+  // foi pedido, o usuário via uma execução verde, e ninguém era avisado de que a resposta não
+  // existia — o custo, esse sim, foi cobrado. Agora o status é 'truncado' (status próprio, não
+  // 'falha': não houve erro nenhum, houve limite atingido — a distinção importa para o
+  // Temporal não ficar retentando algo que vai truncar de novo).
+  //
+  // `blocks: []` continua presente: o frontend do agente `analise-ia` (`AiAnalysisPage.tsx`)
+  // assume `output.blocks` e quebrava com "Cannot read properties of undefined" sem isto
+  // (achado real da Fase 19). Inofensivo para os demais agentes.
+  return finish({
+    status: "truncado",
+    output: {
+      summary: `limite de ${MAX_STEPS} passos atingido antes de o agente concluir — a execução foi interrompida e a resposta está incompleta.`,
+      blocks: [],
+    },
+    errorMessage: `limite de passos (${MAX_STEPS}) atingido sem chamada a uma tool terminal`,
+    retryTrace,
+  });
 }

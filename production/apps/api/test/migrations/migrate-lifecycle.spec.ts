@@ -68,7 +68,7 @@ describe("migrations: up() e down() de verdade, todas as 38", () => {
     try {
       const { error, results } = await migrator.migrateToLatest();
       expect(error).toBeUndefined();
-      expect(results?.length).toBe(38);
+      expect(results?.length).toBe(39);
       expect(results?.every((r) => r.status === "Success")).toBe(true);
 
       const tables = await db
@@ -104,7 +104,7 @@ describe("migrations: up() e down() de verdade, todas as 38", () => {
         undone += results.length;
         if (undone > 40) throw new Error("loop de down() não convergiu — possível bug no teste");
       }
-      expect(undone).toBe(38);
+      expect(undone).toBe(39);
 
       const tables = await db
         .selectFrom("information_schema.tables" as never)

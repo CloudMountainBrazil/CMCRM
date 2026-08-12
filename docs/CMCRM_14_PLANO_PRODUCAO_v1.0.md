@@ -212,6 +212,38 @@ Anthropic e Gemini **nunca foram executados de verdade** (comentários `:566-575
    ⚠ Progresso real exige XHR ou stream — `fetch` simples não reporta progresso de upload.
    ⚠ `DocumentsPanel` hoje aceita **qualquer** tipo de arquivo — definir allowlist.
 
+**O que a Fase 2 mudou e esta fase precisa considerar** (ajuste do passo 6 do §6.2, 12/08)
+- **O card de billing precisa somar as execuções de SISTEMA, não só as de agente.** A Fase 2
+  passou a registrar em `ai_runs` o custo de briefing de reunião, transcrição, OCR de CNPJ e
+  embeddings, com `agent_key` no formato reservado `sistema:<tarefa>` (`sistema:briefing-reuniao`,
+  `sistema:transcricao-reuniao`, `sistema:ocr-cnpj`, `sistema:embeddings-documento`). Um card que
+  filtrar só pelos 10 agentes do catálogo volta a subestimar o gasto — que é exatamente o defeito
+  que a Fase 2 corrigiu.
+- **`ai_runs` ganhou colunas de proveniência de custo** (migration 0039): `provider`, `model`,
+  `tokens_cached_input`, `tokens_cache_write`, `pricing_source`. Com modelo por tarefa e fallback
+  entre provedores, o card deve mostrar POR ONDE o dinheiro saiu, não só quanto. `pricing_source =
+  'fallback'` significa preço estimado (modelo fora do catálogo conferido) e deve aparecer como
+  estimativa, nunca como valor exato.
+- **`organizations.ai_current_month_usage_usd` passou de `numeric(10,2)` para `numeric(14,6)`**
+  (achado real do e2e da Fase 2: uma execução custa ~US$ 0,0004 e somava 0,00 no acumulado — o
+  painel reportava zero mesmo com o custo corretamente medido). A UI do card deve arredondar só
+  na EXIBIÇÃO; o dado tem 6 casas.
+- **"Testar conexão" é o mecanismo que fecha a pendência dos adapters não provados.** A Fase 2
+  entregou Anthropic e Gemini marcados como NÃO VERIFICADOS na tela de credenciais
+  (`PROVIDER_VERIFICATION`, duplicado em `apps/api/src/modules/ai-agents/provider-verification.ts`
+  e `infra/temporal/src/ai/model-catalog.ts`). Ligue o resultado do teste real a esse indicador em
+  vez de criar um segundo estado paralelo.
+- **O fallback entre provedores já existe e espera as 3 credenciais.** `runAiAgentActivity` monta
+  uma lista ordenada de credenciais disponíveis e cai para a próxima quando o provedor recusa de
+  forma definitiva (401/403/404). Hoje a lista tem no máximo duas entradas (a BYO única + a chave
+  de plataforma OpenAI); quando a Fase 3 entregar uma credencial por provedor (D01), basta
+  popular a lista — o resto do mecanismo não muda.
+- **Existe uma coluna nova sem tela: `organizations.ai_model_overrides`** (jsonb) — seleção de
+  modelo por tipo de tarefa (`extracao`/`redacao`/`raciocinio`/`embeddings`/`transcricao`). A
+  Administração é o lugar natural dessa tela; registrado em §4.3 enquanto não existir.
+- **O limite de upload (item 5) agora também governa o OCR de CNPJ**, que passou a gravar o
+  arquivo no storage do tenant antes de processar no Temporal (e apagá-lo em seguida).
+
 **Critério de aceite**
 - As 3 credenciais de IA gerenciáveis, chave nunca retornando ao front, teste real
   batendo no provedor, tudo em audit_log.
@@ -563,6 +595,34 @@ Destaques por gravidade:
    recomendação**: mover o carregamento para `playwright.config.ts`, para que nenhum spec novo
    volte a depender de ordem.
 
+15. **Adapters Anthropic e Gemini seguem NÃO verificados** (Fase 2, 12/08). Ambos foram
+    revisados e corrigidos nesta fase — o Gemini teve a colisão real de `tool_call_id` entre
+    passos consertada (o id sintético reiniciava em 0 a cada passo e o mapa nome↔id passava a
+    resolver a tool errada), o Anthropic ganhou cache de prompt explícito e contabilização de
+    `cache_read`/`cache_creation` — mas **nenhum dos dois foi executado contra uma credencial
+    real**: não havia chave Anthropic nem Google no ambiente. Estão marcados como NÃO
+    VERIFICADOS na tela de Credenciais de IA. Fecha-se com o "Testar conexão" real da **Fase 3**,
+    ou antes disso bastando uma credencial de cada provedor.
+16. **`dry_run` deixou de exercitar o julgamento do modelo** (Fase 2, decisão registrada). Para
+    parar de gastar dinheiro real, o modo de teste virou execução SECA: monta o prompt real,
+    roda as tools de leitura de verdade contra o Postgres (dado real, custo zero) e informa
+    provedor/modelo que a execução real usaria — mas não chama o provedor. Quem quiser testar a
+    decisão do modelo roda em modo real e paga, agora sabendo disso. Se a Administração quiser
+    um "teste com custo" explícito no futuro, é uma tela nova, não uma volta atrás.
+17. **O OCR de CNPJ do wizard de Setup continua síncrono e sem contabilização** (Fase 2, item
+    13). O OCR saiu do request HTTP para uma Activity do Temporal em todo o uso do CRM, mas o
+    wizard de Setup roda ANTES de a primeira organização existir: sem tenant não há `ai_runs`
+    para registrar custo nem sessão para acompanhar um job assíncrono. Aquele caminho segue
+    chamando a OpenAI dentro do request. É uma execução por instalação, com a chave da
+    plataforma. Resolver exige decidir a quem cobrar o custo pré-organização.
+18. **`organizations.ai_model_overrides` não tem tela** (Fase 2). A seleção de modelo por tipo
+    de tarefa é configurável por organização no banco e respeitada pelo runtime, mas só editável
+    por SQL. Lugar natural: a Administração da **Fase 3**.
+19. **Nenhum agente usa embeddings/transcrição como "tipo de tarefa" ainda.** O catálogo de
+    modelos da Fase 2 já classifica os cinco tipos, mas `embeddings` e `transcricao` são
+    resolvidos direto pelas activities de documento/reunião, não pelo `AGENT_TASK_TYPE`. Sem
+    impacto hoje; vira dívida se um agente passar a precisar de RAG próprio.
+
 ---
 
 ## §5 — Registro de fechamento por fase
@@ -746,6 +806,14 @@ Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 3, §3, §
 §6.1 e §6.2 (ritual de fechamento, obrigatório).
 Rode `git log --oneline -15` e confirme no §5 que a Fase 2 fechou — o card de billing
 depende do custo de IA estar contabilizado corretamente.
+
+A Fase 2 fechou e deixou seis pontos que te afetam diretamente (detalhe no §2 desta fase):
+o custo de briefing/transcrição/OCR/embeddings agora vive em `ai_runs` com `agent_key`
+`sistema:<tarefa>` e o card de billing precisa somá-lo; `ai_runs` ganhou
+provider/model/cache/pricing_source; o acumulado mensal virou numeric(14,6); "testar conexão"
+é o que fecha a pendência dos adapters Anthropic/Gemini marcados como NÃO VERIFICADOS; o
+fallback entre provedores já existe e só espera as 3 credenciais; e `ai_model_overrides`
+(seleção de modelo por tarefa) existe como coluna e ainda não tem tela.
 
 Sua fase tira da variável de ambiente tudo o que um admin deveria configurar:
 1. Credenciais de IA: uma por provider (3), write-only, testar conexão real, só admin,

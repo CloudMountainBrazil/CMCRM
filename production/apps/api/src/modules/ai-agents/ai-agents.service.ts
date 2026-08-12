@@ -58,6 +58,8 @@ export interface RunAgentTriggerInput {
  * e inicia o workflow Temporal, doc 10 §6: "chamada a provider de IA só dentro de Activity",
  * nunca aqui). Nunca chama a OpenAI diretamente (isso mora só na Activity, `infra/temporal`).
  */
+import { PROVIDER_VERIFICATION } from "./provider-verification.js";
+
 @Injectable()
 export class AiAgentsService {
   constructor(
@@ -123,6 +125,10 @@ export class AiAgentsService {
         byoConfiguredAt: org.byoConfiguredAt,
         platformKeyConfigured,
         activeSource: aiActiveKeySource(org.byoApiKeyCiphertext, platformKeyConfigured),
+        // Fase 2 (doc 14 §2, "adapters não provados") — a tela precisa dizer quais provedores
+        // foram REALMENTE executados contra uma credencial verdadeira e quais só existem como
+        // implementação do contrato documentado.
+        providerVerification: PROVIDER_VERIFICATION,
       };
     });
   }

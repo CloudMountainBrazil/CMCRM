@@ -42,6 +42,8 @@ export interface OrganizationsTable {
   /** BYO (doc 01 §5.3, ADR 0005 §4 item 7) — cifrado com a mesma chave AES-256-GCM de `integrations` (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). */
   ai_byo_provider: string | null;
   ai_byo_api_key_ciphertext: string | null;
+  /** Fase 2 (doc 14 §2, migration 0039) — seleção de modelo por tipo de tarefa: `{"raciocinio": {"provider": "anthropic", "model": "claude-opus-5"}}`. `null` = catálogo padrão (`model-catalog.ts`). */
+  ai_model_overrides: ColumnType<unknown, string | undefined | null, string | null>;
   ai_byo_configured_at: ColumnType<Date, string | undefined | null, string | null>;
   /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado no bootstrap. Null até uma chamada real bem-sucedida (nunca dado inventado). */
   cnae_code: string | null;
@@ -868,6 +870,14 @@ export interface AiRunsTable {
   tokens_input: number | null;
   tokens_output: number | null;
   cost_usd: string | null;
+  /** Fase 2 (doc 14 §2, migration 0039) — provedor/modelo que REALMENTE atendeu a execução (com fallback entre provedores, deixa de ser dedutível da configuração da organização). `null` em execuções anteriores à migration. */
+  provider: string | null;
+  model: string | null;
+  /** Fase 2 — cache de prompt tem preço próprio; sem estas colunas o token cacheado seria cobrado ao preço cheio de entrada. */
+  tokens_cached_input: ColumnType<number, number | undefined, number>;
+  tokens_cache_write: ColumnType<number, number | undefined, number>;
+  /** Fase 2 — 'catalog' (preço conferido para este modelo) | 'fallback' (estimativa a partir do modelo base do tipo de tarefa). */
+  pricing_source: string | null;
   related_approval_id: string | null;
   error_message: string | null;
   created_by_user_id: string | null;
