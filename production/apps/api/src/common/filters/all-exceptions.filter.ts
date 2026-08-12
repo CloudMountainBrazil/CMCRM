@@ -6,19 +6,25 @@ import {
   HttpStatus,
   Inject,
 } from "@nestjs/common";
+import * as Sentry from "@sentry/node";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { PinoLogger } from "nestjs-pino";
 
 /**
  * Fase 6 (doc 10 §3): filtro global de exceção — hoje uma exceção não tratada em produção
  * só é visível via acesso manual ao host/console (achado do prompt desta fase). Este
- * filtro garante DUAS coisas para toda exceção que escapa de um handler: (1) uma linha de
- * log estruturado com os campos mínimos do programa (nunca o corpo da requisição — só
- * `request_id`/`route`/`method`/`status_code`, mesma allowlist do interceptor HTTP), e (2)
- * (item 5) repasse ao GlitchTip via `@sentry/node`, que já instala seu próprio hook global
- * de captura de exceção não tratada — este filtro cobre o caminho do Nest especificamente
- * (exceções lançadas dentro de um handler HTTP, que o hook global do Sentry sozinho não
- * vê porque o Fastify as intercepta antes).
+ * filtro garante DUAS coisas para toda exceção 5xx que escapa de um handler: (1) uma
+ * linha de log estruturado com os campos mínimos do programa (nunca o corpo da
+ * requisição — só `request_id`/`route`/`method`/`status_code`, mesma allowlist do
+ * `logger.module.ts`), e (2) (item 5) `Sentry.captureException()` explícito.
+ *
+ * Achado real (rodando de verdade, GlitchTip no ar): `Sentry.setupFastifyErrorHandler()`
+ * (registrado condicionalmente em `main.ts`) sozinho NÃO captura exceções lançadas dentro
+ * de um handler do Nest -- este filtro `@Catch()` intercepta e responde a requisição
+ * (`response.send()`) ANTES de qualquer `onError` hook nativo do Fastify rodar, então o
+ * hook do Sentry nunca chega a ver a exceção nesse caminho. O hook do Fastify continua
+ * útil para erros que nunca chegam ao pipeline do Nest (ex. erro de parsing de body,
+ * plugin); a chamada explícita abaixo é o caminho real para os 5xx do Nest.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -60,6 +66,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         logFields,
         exception instanceof Error ? exception.stack : String(exception),
       );
+      // Fingerprint/agrupamento automático do GlitchTip por stack trace (comportamento
+      // padrão do SDK, compatível com Sentry) -- `release`/`environment` já vêm de
+      // `initSentry()` (main.ts). Só 5xx (erro real de aplicação) -- 4xx é fluxo
+      // esperado de validação/autorização, nunca deveria virar "issue" no error tracker.
+      Sentry.captureException(exception, {
+        contexts: { request: logFields },
+      });
     } else {
       this.logger.warn(
         logFields,
