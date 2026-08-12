@@ -31,6 +31,35 @@
 # ignora por path quando o path bate) e o achado deve virar um `CMCRM-P5-NNN` novo, real.
 
 vulnerabilities:
+
+  # CMCRM-P6-016 (achado real, 12/08/2026, primeira execucao real do job container-scan
+  # apos o primeiro push para master do programa -- confirma CMCRM-P5-011: este job nunca
+  # tinha rodado de verdade antes). Causa raiz depurada ao vivo (nao suposta): cada um dos
+  # 7 CVEs acima aparece DUAS VEZES no scan real do Trivy 0.73.0 -- uma via deteccao por
+  # arquivo (PkgPath = caminho completo, ex.
+  # usr/local/lib/node_modules/npm/node_modules/tar/package.json, corretamente suprimida
+  # pelas regras com "paths" acima, confirmado via --debug: "Ignored id=... target=...")
+  # e outra via deteccao por LOCKFILE do proprio npm bundlado (PkgPath = so o nome do
+  # pacote, sem NENHUMA informacao de caminho -- glob de path nao tem o que casar).
+  # Confirmado pacote a pacote, comparando a versao REAL resolvida pela aplicacao (`pnpm
+  # why <pkg> --recursive` em producao/) contra a versao vulneravel reportada pelo Trivy:
+  # nenhuma bate -- ou o pacote nem existe na arvore real (tar), ou a app ja usa uma
+  # versao ACIMA da FixedVersion reportada (brace-expansion 5.0.9 > 5.0.7 exigido;
+  # undici 8.10.0 > 8.5.0 exigido; ip-address 10.4.0 > 10.3.1 exigido). As 7 entradas sem
+  # "paths" abaixo suprimem especificamente esses 7 IDs -- risco residual: se um dia a
+  # PROPRIA app baixar uma versao desatualizada de um destes 4 pacotes, a supressao por ID
+  # (sem path) tambem esconderia esse achado real. Mitigado pela checagem de versao acima
+  # (a app ja usa versao corrigida hoje) e pela obrigacao de reconferir via `pnpm why` se
+  # este arquivo for tocado de novo. Fix definitivo real continua sendo o mesmo de
+  # CMCRM-P5-005 (reescrita multi-stage), que elimina o npm bundlado da imagem final e
+  # torna TODO este arquivo desnecessario.
+  - id: CVE-2026-13149 # brace-expansion (dup sem path, npm bundlado -- app usa 5.0.9, ja corrigida)
+  - id: CVE-2026-14257
+  - id: CVE-2026-69152
+  - id: CVE-2026-69192 # ip-address (dup sem path, npm bundlado -- app usa 10.4.0, ja corrigida)
+  - id: CVE-2026-59873 # tar (dup sem path, npm bundlado -- app nem depende de tar)
+  - id: CVE-2026-59874
+  - id: CVE-2026-12151 # undici (dup sem path, npm bundlado -- app usa 8.10.0, ja corrigida)
   - id: CVE-2026-59873 # tar — npm/corepack bundlado, não app
     paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
   - id: CVE-2026-59874
