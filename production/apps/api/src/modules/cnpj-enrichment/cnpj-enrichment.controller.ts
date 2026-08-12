@@ -11,14 +11,16 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
 import { CnpjEnrichmentService } from "./cnpj-enrichment.service.js";
 import { LookupCnpjDto } from "./dto/lookup-cnpj.dto.js";
+import { PostInstallAuthGuard } from "./post-install-auth.guard.js";
 import { SimpleRateLimitGuard } from "./simple-rate-limit.guard.js";
 
 /**
- * doc 10 §6 item 1: `@Inject()` explícito em todo construtor Nest. Sem `JwtAuthGuard` — os 2
- * cadastros que consomem este módulo (wizard de Setup e "+ Empresa") incluem o caso
- * deliberadamente SEM sessão (bootstrap de organização, mesma situação de
- * `organizations/bootstrap-status`); rate limit real (`SimpleRateLimitGuard`) no lugar de
- * autenticação para conter custo/abuso (doc 12 Fase 15).
+ * doc 10 §6 item 1: `@Inject()` explícito em todo construtor Nest. `lookup` continua sem
+ * `JwtAuthGuard` (consulta gratuita à BrasilAPI, precisa funcionar no wizard de Setup sem
+ * sessão); rate limit real (`SimpleRateLimitGuard`) no lugar de autenticação para conter
+ * abuso. `extract` chama a OpenAI de verdade (custo real) — CMCRM-P3-002 (Fase 3,
+ * segurança): ganhou `PostInstallAuthGuard`, público só enquanto NENHUMA organização
+ * existir (mesmo padrão de `organizations/bootstrap`), exigindo sessão real depois disso.
  */
 @ApiTags("cnpj-enrichment")
 @Controller("cnpj-enrichment")
@@ -42,6 +44,7 @@ export class CnpjEnrichmentController {
    * CNPJ e descarta o buffer).
    */
   @Post("extract")
+  @UseGuards(PostInstallAuthGuard)
   @ApiOperation({
     summary:
       "Extração real de CNPJ a partir de documento enviado (cartão CNPJ/comprovante) — texto de PDF ou OCR de visão para imagem — já devolve o enriquecimento.",

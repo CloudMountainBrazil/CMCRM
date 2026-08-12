@@ -45,17 +45,28 @@ export class AiGovernanceGuard implements CanActivate {
       throw new ForbiddenException("token sem e-mail identificável");
     }
 
-    const canView = await withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx
-        .selectFrom("users")
-        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-        .select(["users.role", "permission_profiles.slug as profileSlug"])
-        .where("users.email", "=", email)
-        .executeTakeFirst();
-      if (!user) return false;
-      if (user.role === "org_admin") return true;
-      return user.profileSlug === "gestor-comercial";
-    });
+    let canView: boolean;
+    try {
+      canView = await withTenant(this.db, tenantContext, async (trx) => {
+        const user = await trx
+          .selectFrom("users")
+          .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+          .select(["users.role", "permission_profiles.slug as profileSlug"])
+          .where("users.email", "=", email)
+          .executeTakeFirst();
+        if (!user) return false;
+        if (user.role === "org_admin") return true;
+        return user.profileSlug === "gestor-comercial";
+      });
+    } catch {
+      // CMCRM-P3-007 (Fase 3, segurança — Médio): sem este try/catch, um erro de banco na
+      // checagem escapava como exceção não tratada (nunca fail-open, mas vazava mensagem
+      // crua do driver Postgres ao cliente) — mesmo padrão fail-closed já usado em
+      // `OrgAdminGuard` desde a revisão de segurança pós-Fase-11, nunca propagado aos
+      // outros 3 guards de permissão do catálogo. Nunca exercitado por teste automatizado
+      // até esta fase (a Fase 2 só cobriu `OrgAdminGuard`).
+      throw new ForbiddenException("não foi possível verificar permissão de governança de IA");
+    }
 
     if (!canView) {
       throw new ForbiddenException(

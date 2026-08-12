@@ -45,17 +45,28 @@ export class BusinessWriteGuard implements CanActivate {
       throw new ForbiddenException("token sem e-mail identificável");
     }
 
-    const canWrite = await withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx
-        .selectFrom("users")
-        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-        .select(["users.role", "permission_profiles.slug as profileSlug"])
-        .where("users.email", "=", email)
-        .executeTakeFirst();
-      if (!user) return false;
-      if (user.role === "org_admin") return true;
-      return user.profileSlug !== "visualizador";
-    });
+    let canWrite: boolean;
+    try {
+      canWrite = await withTenant(this.db, tenantContext, async (trx) => {
+        const user = await trx
+          .selectFrom("users")
+          .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+          .select(["users.role", "permission_profiles.slug as profileSlug"])
+          .where("users.email", "=", email)
+          .executeTakeFirst();
+        if (!user) return false;
+        if (user.role === "org_admin") return true;
+        return user.profileSlug !== "visualizador";
+      });
+    } catch {
+      // CMCRM-P3-007 (Fase 3, segurança — Médio): sem este try/catch, um erro de banco na
+      // checagem escapava como exceção não tratada (nunca fail-open, mas vazava mensagem
+      // crua do driver Postgres ao cliente) — mesmo padrão fail-closed já usado em
+      // `OrgAdminGuard` desde a revisão de segurança pós-Fase-11, nunca propagado aos
+      // outros 3 guards de permissão do catálogo. Nunca exercitado por teste automatizado
+      // até esta fase (a Fase 2 só cobriu `OrgAdminGuard`).
+      throw new ForbiddenException("não foi possível verificar permissão de escrita");
+    }
 
     if (!canWrite) {
       throw new ForbiddenException(

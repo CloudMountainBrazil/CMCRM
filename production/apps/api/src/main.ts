@@ -1,11 +1,13 @@
 import "reflect-metadata";
 import { readFileSync } from "node:fs";
+import fastifyHelmet from "@fastify/helmet";
 import fastifyMultipart from "@fastify/multipart";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module.js";
+import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
 
 // HTTPS local opcional (API_DEV_HTTPS=true), NUNCA o padrão — mesmo padrão/motivo de
 // `apps/web/vite.config.ts`: testar via IP da rede local em vez de localhost exige que
@@ -44,6 +46,24 @@ async function bootstrap() {
   // §21.2). Limite de tamanho de arquivo é defesa de borda (não o critério de negócio "limite
   // do plano", que é aplicado por linha em `CompaniesService.importCsv`).
   await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+
+  // CMCRM-P3-004 (Fase 3, segurança — Alto): API sem NENHUM header de segurança HTTP até
+  // aqui (confirmado por probe real contra /api/health). `contentSecurityPolicy: false`
+  // porque esta API só serve JSON (exceto o Swagger UI em /api/docs, já restrito a
+  // NODE_ENV !== "production" — CMCRM-P3-010) — CSP de página não se aplica a respostas
+  // JSON; os headers relevantes aqui são os que protegem contra sniffing/framing/vazamento
+  // de referrer independente de content-type.
+  await app.register(fastifyHelmet, SECURITY_HEADERS_OPTIONS);
+
+  // Achado Baixo do ZAP baseline (Fase 3): nenhuma resposta definia `Cache-Control` --
+  // praticamente toda rota devolve dado de tenant (contato, e-mail, token de sessão
+  // indireto), então cache HTTP intermediário/navegador nunca deveria reter nada daqui.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onSend", async (_request, reply) => {
+      reply.header("Cache-Control", "no-store");
+    });
 
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
   // rede local ao mesmo tempo) — split defensivo, comportamento de origem única inalterado.
@@ -84,7 +104,13 @@ async function bootstrap() {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup("api/docs", app, document);
+  // CMCRM-P3-013 (Fase 3, segurança — Médio): estava incondicional em qualquer ambiente --
+  // probe real confirmou GET /api/docs-json (122 rotas, incluindo administrativas/bootstrap)
+  // acessível sem nenhuma autenticação. `packages/contracts` gera contra a API de DEV
+  // (NODE_ENV != production), então desligar em produção não quebra o codegen.
+  if (process.env.NODE_ENV !== "production") {
+    SwaggerModule.setup("api/docs", app, document);
+  }
 
   const port = Number(process.env.PORT ?? 3000);
   await app.listen(port, "0.0.0.0");

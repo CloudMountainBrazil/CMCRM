@@ -21,11 +21,15 @@ import { CreateCalendarEventDto } from "./dto/create-calendar-event.dto.js";
 import { UpdateCalendarEventDto } from "./dto/update-calendar-event.dto.js";
 
 /**
- * Fase 11.1 (doc 12): API direta — a tela `/app/calendar` é a Fase 11.2. Sem recorte fino de
- * visibilidade por perfil nesta fase (mesmo padrão de adiar sem caso de uso real para testar
- * contra já usado em Companies/People, doc 10 §6 v1.4 achado 5): qualquer usuário autenticado
- * da organização lista/cria/edita/exclui qualquer evento — RLS garante só o isolamento entre
- * organizações, não entre usuários da mesma organização.
+ * Fase 11.1 (doc 12): API direta — a tela `/app/calendar` é a Fase 11.2.
+ *
+ * CMCRM-P3-001 (Fase 3, segurança): a analogia original com Companies/People (doc 10 §6
+ * v1.4 achado 5, "recorte fino adiado sem caso de uso real") não se sustenta aqui —
+ * Companies/People são registros de negócio compartilhados da organização; calendar_events
+ * é a agenda PESSOAL sincronizada da conta Google/Outlook de cada usuário, e editar/excluir
+ * aqui reescreve/apaga de verdade o evento na conta pessoal do dono via os tokens OAuth
+ * dele. Corrigido: list/findById/update/remove agora exigem posse (`owner_user_id`) ou
+ * `org_admin` — ver `CalendarEventsService.resolveViewer()`.
  */
 @ApiTags("calendar-events")
 @Controller("calendar-events")
@@ -40,19 +44,24 @@ export class CalendarEventsController {
   })
   list(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("from") from?: string,
     @Query("to") to?: string,
     @Query("ownerUserId") ownerUserId?: string,
   ) {
-    return this.service.list(tenantContext, { from, to, ownerUserId });
+    return this.service.list(tenantContext, viewerEmail, { from, to, ownerUserId });
   }
 
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "Evento de calendário real por id" })
-  findById(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.service.findById(tenantContext, id);
+  findById(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.service.findById(tenantContext, viewerEmail, id);
   }
 
   @Post()
@@ -79,10 +88,11 @@ export class CalendarEventsController {
   })
   update(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
     @Body() dto: UpdateCalendarEventDto,
   ) {
-    return this.service.update(tenantContext, id, dto);
+    return this.service.update(tenantContext, viewerEmail, id, dto);
   }
 
   @Delete(":id")
@@ -92,7 +102,11 @@ export class CalendarEventsController {
     summary:
       "Exclui evento real — se sincronizado, exclui no provedor real antes de excluir localmente",
   })
-  remove(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.service.remove(tenantContext, id);
+  remove(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.service.remove(tenantContext, viewerEmail, id);
   }
 }

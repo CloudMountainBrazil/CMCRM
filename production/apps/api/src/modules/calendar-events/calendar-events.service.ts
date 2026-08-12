@@ -112,6 +112,23 @@ export class CalendarEventsService {
     return user.id;
   }
 
+  /**
+   * CMCRM-P3-001 (Fase 3, segurança): resolve id+role do usuário autenticado para aplicar
+   * recorte de posse em list/findById/update/remove — ver docstring da classe.
+   */
+  private async resolveViewer(
+    trx: Transaction<Database>,
+    email: string,
+  ): Promise<{ userId: string; role: string }> {
+    const user = await trx
+      .selectFrom("users")
+      .select(["id", "role"])
+      .where("email", "=", email)
+      .executeTakeFirst();
+    if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    return { userId: user.id, role: user.role };
+  }
+
   private async resolveOrgTimezone(
     trx: Transaction<Database>,
     organizationId: string,
@@ -145,9 +162,11 @@ export class CalendarEventsService {
 
   async list(
     tenantContext: TenantContext,
+    viewerEmail: string,
     filter: { from?: string; to?: string; ownerUserId?: string },
   ): Promise<CalendarEventSummary[]> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
       const from = filter.from
         ? new Date(filter.from)
         : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
@@ -158,20 +177,32 @@ export class CalendarEventsService {
         .where("starts_at", "<", to)
         .where("ends_at", ">", from)
         .where("status", "=", "confirmado");
-      if (filter.ownerUserId) builder = builder.where("owner_user_id", "=", filter.ownerUserId);
+      // CMCRM-P3-001 (Fase 3): agenda PESSOAL, não registro de negócio compartilhado — quem
+      // não é org_admin só pode listar a própria agenda, mesmo pedindo outro `ownerUserId`.
+      const ownerUserId = viewer.role === "org_admin" ? filter.ownerUserId : viewer.userId;
+      if (ownerUserId) builder = builder.where("owner_user_id", "=", ownerUserId);
       const rows = await builder.orderBy("starts_at", "asc").limit(500).execute();
       return rows.map((r) => this.toSummary(r as unknown as Record<string, unknown>));
     });
   }
 
-  async findById(tenantContext: TenantContext, id: string): Promise<CalendarEventSummary> {
+  async findById(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+  ): Promise<CalendarEventSummary> {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
       const row = await trx
         .selectFrom("calendar_events")
         .select(ROW_COLUMNS)
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
+      // CMCRM-P3-001 (Fase 3): 404 (não 403) para não vazar a existência do evento de
+      // outro usuário — mesmo padrão de não vazar existência já usado em documents/meetings.
+      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
+        throw new NotFoundException("evento de calendário não encontrado");
       return this.toSummary(row as unknown as Record<string, unknown>);
     });
   }
@@ -181,10 +212,10 @@ export class CalendarEventsService {
    * corpo da requisição (achado de segurança real, revisão independente Fase 11.1: sem essa
    * checagem, um usuário podia apontar `target.id` para a conexão pessoal de OUTRO usuário e
    * escrever na conta Google dele). `update()`/`remove()` resolvem `target` a partir da
-   * conexão já gravada no evento existente (não escolhida pelo chamador) e continuam sem essa
-   * checagem de propósito — o design já aceito (controller, doc 10 §6 v1.4 achado 5) é
-   * qualquer usuário da organização poder editar/excluir qualquer evento, inclusive os
-   * sincronizados via conexão pessoal de outro usuário.
+   * conexão já gravada no evento existente (não escolhida pelo chamador) — e, desde
+   * CMCRM-P3-001 (Fase 3), só chegam a este ponto depois que o controller/service já validou
+   * posse do evento (dono real ou `org_admin`), então não podem mais ser usados para escrever
+   * na conexão pessoal de outro usuário por essa via.
    */
   private async resolvePushTarget(
     trx: Transaction<Database>,
@@ -414,14 +445,17 @@ export class CalendarEventsService {
 
   async update(
     tenantContext: TenantContext,
+    viewerEmail: string,
     id: string,
     dto: UpdateCalendarEventDto,
   ): Promise<CalendarEventSummary> {
     const existing = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
       const row = await trx
         .selectFrom("calendar_events")
         .select([
           "id",
+          "owner_user_id as ownerUserId",
           "source",
           "external_id as externalId",
           "integration_connection_id as integrationConnectionId",
@@ -437,6 +471,10 @@ export class CalendarEventsService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
+      // CMCRM-P3-001 (Fase 3): sem isto, qualquer usuário da organização reescrevia — e
+      // reescrevia de volta no Google/Outlook PESSOAL do dono — o evento de outro usuário.
+      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
+        throw new NotFoundException("evento de calendário não encontrado");
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
         const kind = row.integrationConnectionId
@@ -501,12 +539,18 @@ export class CalendarEventsService {
     });
   }
 
-  async remove(tenantContext: TenantContext, id: string): Promise<{ id: string }> {
+  async remove(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+  ): Promise<{ id: string }> {
     const existing = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
       const row = await trx
         .selectFrom("calendar_events")
         .select([
           "id",
+          "owner_user_id as ownerUserId",
           "source",
           "external_id as externalId",
           "integration_connection_id as integrationConnectionId",
@@ -515,6 +559,10 @@ export class CalendarEventsService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!row) throw new NotFoundException("evento de calendário não encontrado");
+      // CMCRM-P3-001 (Fase 3): sem isto, qualquer usuário da organização apagava — e
+      // apagava de verdade no Google/Outlook PESSOAL do dono — o evento de outro usuário.
+      if (viewer.role !== "org_admin" && row.ownerUserId !== viewer.userId)
+        throw new NotFoundException("evento de calendário não encontrado");
       let pushTarget: PushTarget | null = null;
       if (row.source !== "manual") {
         const kind = row.integrationConnectionId

@@ -103,6 +103,42 @@ describe("AiApprovalDecisionListener", () => {
         expect.objectContaining({ status: "executado" }),
       );
     });
+
+    it("CMCRM-P3-010 (Fase 3): relatedOpportunityId (dado confiável) tem precedência sobre actionArgs.opportunityId (controlado pelo LLM)", async () => {
+      await listener.handle(
+        makeEvent({
+          relatedOpportunityId: "opp-confiavel",
+          payload: {
+            aiRunId: "run-1",
+            actionType: "create_task",
+            actionArgs: { title: "Tarefa sugerida", opportunityId: "opp-forjada-pelo-llm" },
+          },
+        }),
+      );
+      expect(services.tasks.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ opportunityId: "opp-confiavel" }),
+      );
+    });
+
+    it("sem relatedOpportunityId, usa actionArgs.opportunityId como fallback real", async () => {
+      await listener.handle(
+        makeEvent({
+          relatedOpportunityId: null,
+          payload: {
+            aiRunId: "run-1",
+            actionType: "create_task",
+            actionArgs: { title: "Tarefa sugerida", opportunityId: "opp-fallback" },
+          },
+        }),
+      );
+      expect(services.tasks.create).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ opportunityId: "opp-fallback" }),
+      );
+    });
   });
 
   describe("actionType update_lead_field", () => {
