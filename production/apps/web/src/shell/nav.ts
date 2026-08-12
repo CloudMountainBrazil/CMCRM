@@ -30,6 +30,12 @@ export interface NavItem {
   requiresManageTeam?: boolean;
   /** Fase 11.4 Parte C: item só aparece com WhatsApp Cloud API real configurado na organização (`whatsappConfigured`, `useSession.ts`) — mesmo padrão de gate condicional de `requiresManageTeam`. */
   requiresWhatsapp?: boolean;
+  /**
+   * Fase 3 do doc 14 (escopo 4, decisão D21): item só aparece com a integração Pre-Sales
+   * habilitada em Administração > Integrações. Mesmo mecanismo de `requiresWhatsapp`, alimentado
+   * por `unlocked.productsProposals` do catálogo de integrações.
+   */
+  requiresPresales?: boolean;
 }
 
 export interface NavGroup {
@@ -95,8 +101,10 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "Leads", path: "/app/leads", icon: LeadsIcon, countKey: "leads" },
       { label: "Oportunidades", path: "/app/opportunities", icon: OpportunitiesIcon },
       { label: "Pipeline", path: "/app/opportunities", icon: PipelineIcon },
-      { label: "Produtos", path: "/app/products", icon: ProductsIcon },
-      { label: "Propostas", path: "/app/proposals", icon: ProposalsIcon },
+      // Fase 3 do doc 14 (escopo 4, D21): Produtos e Propostas só aparecem com a integração
+      // Pre-Sales habilitada — o catálogo de produtos e a geração de proposta vêm dela.
+      { label: "Produtos", path: "/app/products", icon: ProductsIcon, requiresPresales: true },
+      { label: "Propostas", path: "/app/proposals", icon: ProposalsIcon, requiresPresales: true },
     ],
   },
   {

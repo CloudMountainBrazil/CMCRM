@@ -11,6 +11,7 @@ import { insertApprovalTierSeeds } from "../permissions/approval-tiers.seed.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
+import type { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
 import { insertTaxonomySeeds } from "./taxonomy.seed.js";
 
 // U+0300-U+036F = marcas diacríticas combinantes (resultado de normalize("NFD") separar
@@ -125,6 +126,110 @@ export class OrganizationsService {
           "id",
           "whatsapp_phone_number_id as whatsappPhoneNumberId",
           "whatsapp_business_account_id as whatsappBusinessAccountId",
+        ])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Fase 3 do plano de produção (doc 14 §2, escopo 5 / auditoria A3, A4, A6, A7) — grava as
+   * configurações operacionais que antes só existiam em variável de ambiente ou cravadas no
+   * código. `OrgAdminGuard` no controller.
+   *
+   * As validações que não cabem no DTO moram aqui porque dependem de contexto que o
+   * `class-validator` não tem: o teto de instalação (uma linha de `platform_settings`), a base de
+   * fusos do runtime, e a forma interna do jsonb de horário comercial.
+   */
+  async updateOperationalSettings(tenantContext: TenantContext, dto: UpdateOperationalSettingsDto) {
+    // A4: valida a forma do horário comercial. Um jsonb malformado aqui viraria SLA contando
+    // errado em silêncio no worker, que é o tipo de bug que só aparece semanas depois.
+    if (dto.businessHours !== undefined) {
+      for (const [day, hours] of Object.entries(dto.businessHours)) {
+        if (!/^[1-7]$/.test(day)) {
+          throw new BadRequestException(
+            `dia inválido em businessHours: "${day}" (esperado "1" a "7", ISO: 1=segunda, 7=domingo)`,
+          );
+        }
+        const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (
+          typeof hours !== "object" ||
+          hours === null ||
+          !timePattern.test(String(hours.start)) ||
+          !timePattern.test(String(hours.end))
+        ) {
+          throw new BadRequestException(
+            `horário inválido no dia "${day}": esperado { start: "HH:MM", end: "HH:MM" }`,
+          );
+        }
+        if (hours.end <= hours.start) {
+          throw new BadRequestException(
+            `no dia "${day}", o fim (${hours.end}) tem de ser depois do início (${hours.start})`,
+          );
+        }
+      }
+    }
+
+    // A7: fuso conferido contra a base de fusos do próprio runtime — uma lista fixa aqui ficaria
+    // desatualizada, e um fuso inválido gravado quebraria a contagem de dias úteis do worker.
+    if (dto.timezone !== undefined) {
+      try {
+        new Intl.DateTimeFormat("en-CA", { timeZone: dto.timezone });
+      } catch {
+        throw new BadRequestException(`fuso horário desconhecido: ${dto.timezone}`);
+      }
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // A6: o limite de negócio nunca pode passar do teto de borda do processo — acima dele o
+      // `@fastify/multipart` corta o upload antes de qualquer regra de negócio rodar, e a tela
+      // prometeria um limite que o servidor não honra.
+      if (dto.uploadMaxBytes !== undefined) {
+        const platform = await trx
+          .selectFrom("platform_settings")
+          .select(["upload_max_bytes_ceiling as ceiling"])
+          .executeTakeFirst();
+        const ceiling = platform?.ceiling ?? 25 * 1024 * 1024;
+        if (dto.uploadMaxBytes > ceiling) {
+          throw new BadRequestException(
+            `limite de upload (${Math.round(dto.uploadMaxBytes / 1024 / 1024)}MB) acima do teto ` +
+              `desta instalação (${Math.round(ceiling / 1024 / 1024)}MB)`,
+          );
+        }
+      }
+
+      const patch: Record<string, unknown> = {};
+      if (dto.slaAlertThresholdDays !== undefined)
+        patch.sla_alert_threshold_days = dto.slaAlertThresholdDays;
+      if (dto.slaReassignThresholdDays !== undefined)
+        patch.sla_reassign_threshold_days = dto.slaReassignThresholdDays;
+      if (dto.businessHours !== undefined) patch.business_hours = JSON.stringify(dto.businessHours);
+      if (dto.businessDaysOnly !== undefined) patch.business_days_only = dto.businessDaysOnly;
+      if (dto.uploadMaxBytes !== undefined) patch.upload_max_bytes = dto.uploadMaxBytes;
+      if (dto.timezone !== undefined) patch.timezone = dto.timezone;
+      if (dto.currency !== undefined) patch.currency = dto.currency;
+      if (dto.locale !== undefined) patch.locale = dto.locale;
+
+      if (Object.keys(patch).length > 0) {
+        await trx
+          .updateTable("organizations")
+          .set(patch)
+          .where("id", "=", tenantContext.organizationId)
+          .execute();
+      }
+
+      return trx
+        .selectFrom("organizations")
+        .select([
+          "id",
+          "timezone",
+          "currency",
+          "locale",
+          "sla_alert_threshold_days as slaAlertThresholdDays",
+          "sla_reassign_threshold_days as slaReassignThresholdDays",
+          "business_hours as businessHours",
+          "business_days_only as businessDaysOnly",
+          "upload_max_bytes as uploadMaxBytes",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();

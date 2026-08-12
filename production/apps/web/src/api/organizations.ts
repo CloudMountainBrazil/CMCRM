@@ -93,3 +93,23 @@ export function replaceApprovalTiers(
 ): Promise<ApprovalTierDto[]> {
   return apiPut("/approval-tiers", { tiers });
 }
+
+/**
+ * Fase 3 (doc 14 §2, escopo 3 / decisão D10) — **o chamador que faltava.** Este endpoint existe no
+ * backend desde a Fase 5 (`PATCH /organizations/me/whatsapp-config`) e nenhuma tela o chamava, por
+ * isso `whatsappConfigured` nunca virava true pela interface e o item de menu "Mensagens" — que já
+ * tinha gate — era inalcançável na prática.
+ *
+ * `phone_number_id` é o dado mínimo: é por ele que o webhook de entrada descobre a qual
+ * organização pertence uma mensagem recebida. Sem ele, mensagem que chega é descartada.
+ */
+export function updateWhatsappConfig(payload: {
+  whatsappPhoneNumberId?: string;
+  whatsappBusinessAccountId?: string;
+}): Promise<{
+  id: string;
+  whatsappPhoneNumberId: string | null;
+  whatsappBusinessAccountId: string | null;
+}> {
+  return apiPatch("/organizations/me/whatsapp-config", payload);
+}

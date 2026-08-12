@@ -1,0 +1,180 @@
+/**
+ * Fase 3 do plano de produção (doc 14 §2, escopo 2 / decisão D04) — **catálogo genérico
+ * extensível de integrações**: "nova integração é uma entrada, não uma tela".
+ *
+ * O registry é CÓDIGO, não tabela. Cada entrada declara aba, rótulo, campos e — o ponto de
+ * projeto — **onde o estado dela mora** (`storage`). Isso é o que permite um catálogo uniforme
+ * sem fundir dados que não são fundíveis: as três tabelas de conexão que já existem
+ * (`integration_connections` OAuth, `integration_custom_email_connections` IMAP/SMTP,
+ * `integration_calendar_connections`) têm forma própria porque os dados são de fato
+ * incompatíveis, e o WhatsApp precisa de uma coluna indexada em `organizations` por um motivo
+ * técnico duro (ver abaixo). O registry delega em vez de absorver.
+ *
+ * ### As três estratégias de armazenamento
+ *
+ * - `connection_table` — a integração já tem tabela dedicada e serviço próprio
+ *   (Google/Microsoft OAuth, e-mail IMAP). O catálogo só descreve e aponta; quem configura
+ *   continua sendo o fluxo existente (OAuth redirect, formulário de IMAP).
+ * - `organization_columns` — o estado vive em colunas de `organizations`. Hoje só o WhatsApp, e
+ *   por uma razão que **não é preferência**: o webhook de entrada resolve o tenant a partir do
+ *   `phone_number_id` do payload **antes de existir contexto de organização**
+ *   (`communications-webhook.controller.ts`). Toda tabela nova desta fase tem RLS `force`
+ *   filtrando por `current_org_id()` — uma consulta que precisa DESCOBRIR a organização não pode
+ *   viver atrás dessa policy, é um impasse circular. A coluna indexada é o índice de resolução.
+ * - `generic` — `integration_settings` (migration 0044): jsonb de configuração + blob cifrado de
+ *   segredos. É a estratégia para integrações de configuração simples sem tabela dedicada. Hoje
+ *   o gate do Pre-Sales; amanhã Read.ai (§4.3 item 4) ou a credencial Econodata por organização
+ *   (D05, Fase 4) — sem migration nova para cada uma.
+ *
+ * ### Como adicionar uma integração
+ * Uma entrada aqui. Se ela usa `generic`, não há mais nada: a tela renderiza os campos, o serviço
+ * grava, o segredo é cifrado, o `audit_log` recebe a operação com o segredo removido, e o gate de
+ * menu/rota funciona a partir de `configured`. Nenhum arquivo novo, nenhuma migration.
+ */
+
+export type IntegrationTab = "email" | "calendario" | "outras";
+
+export type IntegrationStorage = "connection_table" | "organization_columns" | "generic";
+
+export interface IntegrationFieldDef {
+  key: string;
+  label: string;
+  /** `secret: true` nunca volta ao front e é gravado no blob cifrado, nunca em `config`. */
+  secret?: boolean;
+  required?: boolean;
+  placeholder?: string;
+  help?: string;
+}
+
+export interface IntegrationDef {
+  key: string;
+  name: string;
+  tab: IntegrationTab;
+  description: string;
+  storage: IntegrationStorage;
+  /** Campos do formulário — só para `generic` e `organization_columns`. */
+  fields?: IntegrationFieldDef[];
+  /**
+   * Recurso do produto que esta integração destrava. É o que liga o catálogo ao gate de menu e
+   * de rota: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera Produtos e
+   * Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   */
+  unlocks?: "messages" | "products_proposals";
+  /**
+   * Quando a integração não está pronta para uso real, isto é dito na tela em vez de oferecer um
+   * formulário que grava configuração para um caminho que não existe (doc 14 §1.2 princípio 5).
+   */
+  unavailableReason?: string;
+}
+
+export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
+  // --- aba E-mail --------------------------------------------------------------------------
+  {
+    key: "google_email",
+    name: "Gmail / Google Workspace",
+    tab: "email",
+    description:
+      "Sincroniza a caixa de entrada e permite responder pelo CRM. Conectado por OAuth — a autorização é feita na própria Google, o CRM nunca vê a senha.",
+    storage: "connection_table",
+  },
+  {
+    key: "microsoft_email",
+    name: "Outlook / Microsoft 365",
+    tab: "email",
+    description:
+      "Mesma sincronização de caixa de entrada e envio, via OAuth da Microsoft. Também alimenta a tela de E-mail no estilo Outlook.",
+    storage: "connection_table",
+  },
+  {
+    key: "custom_email",
+    name: "E-mail próprio (IMAP/SMTP)",
+    tab: "email",
+    description:
+      "Para provedores sem OAuth: servidor, porta, TLS e credencial. A senha é cifrada e nunca retorna à tela.",
+    storage: "connection_table",
+  },
+
+  // --- aba Calendário ----------------------------------------------------------------------
+  {
+    key: "google_calendar",
+    name: "Google Calendar",
+    tab: "calendario",
+    description:
+      "Traz compromissos para o Calendário do CRM e cria eventos a partir dele. Escopo restrito a `calendar.events` — o CRM não lê nada além da agenda.",
+    storage: "connection_table",
+  },
+  {
+    key: "microsoft_calendar",
+    name: "Calendário do Microsoft 365",
+    tab: "calendario",
+    description:
+      "Mesma sincronização de agenda, pela Graph API. Renovação de assinatura de webhook automática. Na Microsoft o consentimento é o MESMO do e-mail: conectar Outlook já habilita o calendário, e desconectar remove os dois.",
+    storage: "connection_table",
+  },
+
+  // --- aba Outras integrações --------------------------------------------------------------
+  {
+    /**
+     * Fase 3 (doc 14 §2, escopo 3 / decisão D10) — **o formulário que faltava**. O endpoint
+     * `PATCH /organizations/me/whatsapp-config` existia desde a Fase 5 e **nenhuma UI o
+     * chamava**, então `whatsappConfigured` nunca virava true pela interface e o item de menu
+     * "Mensagens" (que já tinha o gate `requiresWhatsapp`) era inalcançável na prática. O
+     * recurso estava construído e trancado por fora.
+     */
+    key: "whatsapp",
+    name: "WhatsApp Cloud API",
+    tab: "outras",
+    description:
+      "Recebe e responde mensagens de WhatsApp dentro do CRM. Configuração BYO (ADR 0007 §10.3): a conta é do cliente, direto na API oficial da Meta, sem BSP intermediário. Configurar isto libera o item de menu Mensagens.",
+    storage: "organization_columns",
+    unlocks: "messages",
+    fields: [
+      {
+        key: "whatsappPhoneNumberId",
+        label: "Phone Number ID",
+        required: true,
+        placeholder: "123456789012345",
+        help: "Identificador do número no WhatsApp Business. É por ele que o webhook descobre a qual organização a mensagem pertence — sem ele, mensagem recebida é descartada.",
+      },
+      {
+        key: "whatsappBusinessAccountId",
+        label: "WhatsApp Business Account ID",
+        required: false,
+        placeholder: "098765432109876",
+        help: "Opcional. Usado para consultar templates e limites da conta.",
+      },
+    ],
+  },
+  {
+    /**
+     * Fase 3 (doc 14 §2, escopo 4 / decisão D21) — o **gate** de Produtos e Propostas. A
+     * integração em si é pendência declarada (§4.3 item 1: contrato de API, direção do
+     * sincronismo, autenticação e dono do catálogo em aberto), então este formulário **não
+     * sincroniza nada** — ele registra a intenção e destrava os menus, que é exatamente o que o
+     * escopo pede ("menu + guard de rota, mesmo mecanismo do WhatsApp; a integração em si fica
+     * como pendência, não se implementa agora").
+     *
+     * Oferecer campos de URL e token aqui daria a impressão de que configurar faz o CRM falar com
+     * o Pre-Sales, o que seria mentira. Então há um único campo de confirmação e um aviso.
+     */
+    key: "presales",
+    name: "Pre-Sales Compliance Platform",
+    tab: "outras",
+    description:
+      "Catálogo de produtos e geração de propostas vêm do Pre-Sales. Habilitar isto libera os itens de menu Produtos e Propostas no CRM.",
+    storage: "generic",
+    unlocks: "products_proposals",
+    unavailableReason:
+      "A sincronização com o Pre-Sales ainda não existe (pendência registrada no §4.3 item 1 do plano de produção: contrato de API, direção do sincronismo, autenticação e dono do catálogo seguem em aberto). Habilitar aqui apenas libera as telas de Produtos e Propostas com os dados que já vivem no CRM — nada é importado nem enviado.",
+    fields: [],
+  },
+];
+
+export function findIntegration(key: string): IntegrationDef | undefined {
+  return INTEGRATION_CATALOG.find((entry) => entry.key === key);
+}
+
+/** Chaves que usam `integration_settings` — as únicas que este módulo grava genericamente. */
+export const GENERIC_INTEGRATION_KEYS: readonly string[] = INTEGRATION_CATALOG.filter(
+  (entry) => entry.storage === "generic",
+).map((entry) => entry.key);

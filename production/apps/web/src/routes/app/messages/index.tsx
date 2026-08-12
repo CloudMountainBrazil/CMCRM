@@ -1,9 +1,19 @@
 import { createRoute } from "@tanstack/react-router";
 import { MessagesPage } from "../../../pages/messages/MessagesPage.js";
+import { IntegrationGate } from "../../../shell/IntegrationGate.js";
 import { appRoute } from "../shell.js";
 
 export const messagesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/messages",
-  component: MessagesPage,
+  /**
+   * Fase 3 do doc 14 (escopo 3, D10): guard de rota real. Esconder o item de menu não impede
+   * acesso por URL, link salvo ou notificação antiga — sem este gate a tela abriria vazia e
+   * pareceria produto quebrado, em vez de dizer que falta configurar o WhatsApp.
+   */
+  component: () => (
+    <IntegrationGate requires="messages">
+      <MessagesPage />
+    </IntegrationGate>
+  ),
 });

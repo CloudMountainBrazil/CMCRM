@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { signOut } from "../auth/oidc.js";
@@ -14,6 +14,11 @@ export interface SidebarProps {
   navCounts: NavCounts;
   /** Fase 11.4 Parte C: gate real de `NavItem.requiresWhatsapp` ("Mensagens"), mesmo padrão de `requiresManageTeam`. */
   whatsappConfigured: boolean;
+  /**
+   * Fase 3 do doc 14 (escopo 4, D21): gate real de `NavItem.requiresPresales` (Produtos e
+   * Propostas), alimentado por `unlocked.productsProposals` do catálogo de integrações.
+   */
+  presalesConfigured: boolean;
 }
 
 /**
@@ -93,16 +98,29 @@ export function Sidebar({
   user,
   navCounts,
   whatsappConfigured,
+  presalesConfigured,
 }: SidebarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isNarrow = useIsNarrowViewport();
   const effectiveCollapsed = collapsed || isNarrow;
 
-  const visibleNavTop = useMemo(
-    () => NAV_TOP.filter((item) => !item.requiresWhatsapp || whatsappConfigured),
-    [whatsappConfigured],
+  /**
+   * Fase 3 do doc 14: um único predicado de gate para TODOS os itens, em vez de filtrar só o
+   * `NAV_TOP`. Antes desta fase os grupos (`NAV_GROUPS`) não passavam por filtro nenhum — o que
+   * bastava enquanto só "Mensagens" tinha gate, e deixaria Produtos/Propostas visíveis sem a
+   * integração se o filtro não fosse generalizado aqui.
+   */
+  const isNavItemVisible = useCallback(
+    (item: NavItem) => {
+      if (item.requiresWhatsapp && !whatsappConfigured) return false;
+      if (item.requiresPresales && !presalesConfigured) return false;
+      return true;
+    },
+    [whatsappConfigured, presalesConfigured],
   );
+
+  const visibleNavTop = useMemo(() => NAV_TOP.filter(isNavItemVisible), [isNavItemVisible]);
 
   const canonicalLabelForPath = useMemo(() => {
     const map = new Map<string, string>();
@@ -179,7 +197,7 @@ export function Sidebar({
               </div>
             ) : null}
             <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
+              {group.items.filter(isNavItemVisible).map((item) => (
                 <NavLink
                   key={item.label}
                   item={item}

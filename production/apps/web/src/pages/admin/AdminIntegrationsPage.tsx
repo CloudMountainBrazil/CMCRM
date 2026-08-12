@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
+import { Badge, Button, Dialog, Field, Input, SkeletonStack, Tabs } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   clearCalendarCallbackFlags,
@@ -24,7 +24,9 @@ import {
 } from "../../api/integrations.js";
 import { CustomEmailConnectionCard } from "../integrations/CustomEmailConnectionCard.js";
 import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConnectionCard.js";
+import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
@@ -117,6 +119,12 @@ function formatDateTime(iso: string | null): string {
  * ausente) — nunca finge sucesso.
  */
 export function AdminIntegrationsPage() {
+  /**
+   * Fase 3 do doc 14: só o Administrador da Organização escreve integração (`OrgAdminGuard` no
+   * backend). A tela desabilita os campos para os demais em vez de deixar salvar e receber 403.
+   */
+  const { user } = useShellData();
+  const isOrgAdmin = user?.role === "org_admin";
   const data = useIntegrationsData();
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
   const [calendarBanner, setCalendarBanner] = useState<{
@@ -139,7 +147,6 @@ export function AdminIntegrationsPage() {
       });
       clearCalendarCallbackFlags();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -206,7 +213,7 @@ export function AdminIntegrationsPage() {
     <AdminLayout
       active="integracoes"
       title="Integrações"
-      description="Conecte e-mail e agenda reais da sua organização."
+      description="Conecte e-mail, agenda e outros serviços da sua organização."
     >
       {banner ? (
         <div
@@ -215,103 +222,147 @@ export function AdminIntegrationsPage() {
           {banner.text}
         </div>
       ) : null}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        {data.connections.map((connection) => {
-          const badge = statusBadge(connection.status);
-          const error = connectError[connection.provider] || connection.errorMessage;
-          const isBusy = connectingProvider === connection.provider;
-          return (
-            <div
-              key={connection.provider}
-              data-testid={`integration-${connection.provider}`}
-              className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-sans text-[13px] font-semibold text-text">
-                    {PROVIDER_LABEL[connection.provider]}
-                  </span>
-                  <span className="font-sans text-xs text-text-muted">
-                    {PROVIDER_ACCOUNT_LABEL[connection.provider]}
-                  </span>
-                </div>
-                <Badge variant={badge.variant}>{badge.label}</Badge>
-              </div>
-
-              {connection.accountEmail ? (
-                <p className="font-sans text-xs text-text-muted">
-                  Conta: {connection.accountEmail}
-                </p>
-              ) : null}
-
-              {connection.watches.length > 0 ? (
-                <div className="flex flex-col gap-1 border-t border-border pt-2">
-                  {connection.watches.map((watch) => (
+      {/*
+        Fase 3 do doc 14 (escopo 2, decisão D04): a tela passou a ser dividida em
+        E-mail / Calendário / Outras integrações. Antes era um grid único misturando conexão de
+        e-mail com conexão de agenda, e não havia lugar nenhum para uma integração que não fosse
+        OAuth — por isso o formulário do WhatsApp nunca existiu e o menu "Mensagens" ficou
+        inalcançável (escopo 3).
+      */}
+      <Tabs
+        ariaLabel="Abas de integrações"
+        defaultValue="email"
+        items={[
+          {
+            value: "email",
+            label: "E-mail",
+            content: (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {data.connections.map((connection) => {
+                  const badge = statusBadge(connection.status);
+                  const error = connectError[connection.provider] || connection.errorMessage;
+                  const isBusy = connectingProvider === connection.provider;
+                  return (
                     <div
-                      key={watch.resource}
-                      className="flex items-center justify-between gap-2 font-sans text-[11px] text-text-muted"
+                      key={connection.provider}
+                      data-testid={`integration-${connection.provider}`}
+                      className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4"
                     >
-                      <span>{RESOURCE_LABEL[watch.resource] ?? watch.resource}</span>
-                      <span className={watch.lastRenewalError ? "text-danger" : undefined}>
-                        {watch.lastRenewalError
-                          ? watch.lastRenewalError
-                          : `renovado até ${formatDateTime(watch.watchExpiresAt)}`}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-sans text-[13px] font-semibold text-text">
+                            {PROVIDER_LABEL[connection.provider]}
+                          </span>
+                          <span className="font-sans text-xs text-text-muted">
+                            {PROVIDER_ACCOUNT_LABEL[connection.provider]}
+                          </span>
+                        </div>
+                        <Badge variant={badge.variant}>{badge.label}</Badge>
+                      </div>
+
+                      {connection.accountEmail ? (
+                        <p className="font-sans text-xs text-text-muted">
+                          Conta: {connection.accountEmail}
+                        </p>
+                      ) : null}
+
+                      {connection.watches.length > 0 ? (
+                        <div className="flex flex-col gap-1 border-t border-border pt-2">
+                          {connection.watches.map((watch) => (
+                            <div
+                              key={watch.resource}
+                              className="flex items-center justify-between gap-2 font-sans text-[11px] text-text-muted"
+                            >
+                              <span>{RESOURCE_LABEL[watch.resource] ?? watch.resource}</span>
+                              <span className={watch.lastRenewalError ? "text-danger" : undefined}>
+                                {watch.lastRenewalError
+                                  ? watch.lastRenewalError
+                                  : `renovado até ${formatDateTime(watch.watchExpiresAt)}`}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      {error ? (
+                        <p className="break-words font-sans text-[11px] text-danger">{error}</p>
+                      ) : null}
+
+                      <div className="flex justify-end gap-2 pt-1">
+                        {connection.status === "conectado" ? (
+                          <Button
+                            variant="secondary"
+                            disabled={isBusy}
+                            onClick={() => disconnect(connection.provider)}
+                          >
+                            {isBusy ? "Desconectando…" : "Desconectar"}
+                          </Button>
+                        ) : connection.provider === "google" ? (
+                          <Button variant="primary" disabled={isBusy} onClick={connectGoogle}>
+                            {isBusy
+                              ? "Conectando…"
+                              : connection.status === "erro"
+                                ? "Tentar novamente"
+                                : "Conectar"}
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            disabled={isBusy}
+                            onClick={() => setMicrosoftDialogOpen(true)}
+                          >
+                            {connection.status === "erro" ? "Tentar novamente" : "Conectar"}
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {error ? (
-                <p className="break-words font-sans text-[11px] text-danger">{error}</p>
-              ) : null}
-
-              <div className="flex justify-end gap-2 pt-1">
-                {connection.status === "conectado" ? (
-                  <Button
-                    variant="secondary"
-                    disabled={isBusy}
-                    onClick={() => disconnect(connection.provider)}
-                  >
-                    {isBusy ? "Desconectando…" : "Desconectar"}
-                  </Button>
-                ) : connection.provider === "google" ? (
-                  <Button variant="primary" disabled={isBusy} onClick={connectGoogle}>
-                    {isBusy
-                      ? "Conectando…"
-                      : connection.status === "erro"
-                        ? "Tentar novamente"
-                        : "Conectar"}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    disabled={isBusy}
-                    onClick={() => setMicrosoftDialogOpen(true)}
-                  >
-                    {connection.status === "erro" ? "Tentar novamente" : "Conectar"}
-                  </Button>
-                )}
+                  );
+                })}
+                <CustomEmailConnectionCard
+                  title="E-mail personalizado (IMAP/SMTP)"
+                  description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365"
+                  getConnection={getCustomEmailOrgConnection}
+                  saveConnection={saveCustomEmailOrgConnection}
+                  disconnectConnection={disconnectCustomEmailOrgConnection}
+                />
               </div>
-            </div>
-          );
-        })}
-        <CustomEmailConnectionCard
-          title="E-mail personalizado (IMAP/SMTP)"
-          description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365"
-          getConnection={getCustomEmailOrgConnection}
-          saveConnection={saveCustomEmailOrgConnection}
-          disconnectConnection={disconnectCustomEmailOrgConnection}
-        />
-        <GoogleCalendarConnectionCard
-          title="Google Calendar (sem Workspace)"
-          description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365 (o Google Workspace acima já cobre calendário)"
-          getConnection={getOrgCalendarConnection}
-          connect={connectOrgCalendar}
-          disconnect={disconnectOrgCalendar}
-          banner={calendarBanner}
-        />
-      </div>
+            ),
+          },
+          {
+            value: "calendario",
+            label: "Calendário",
+            content: (
+              <div className="flex flex-col gap-3">
+                <p className="max-w-2xl font-sans text-xs text-text-soft">
+                  Conectar Google Workspace ou Microsoft 365 na aba <strong>E-mail</strong> já cobre
+                  o calendário daquela conta — na Microsoft o consentimento é o mesmo para e-mail e
+                  agenda. A conexão abaixo é para quem usa uma conta Google comum, sem Workspace.
+                </p>
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <GoogleCalendarConnectionCard
+                    title="Google Calendar (sem Workspace)"
+                    description="Compartilhado pela organização — para quem não usa Google Workspace nem Microsoft 365 (o Google Workspace acima já cobre calendário)"
+                    getConnection={getOrgCalendarConnection}
+                    connect={connectOrgCalendar}
+                    disconnect={disconnectOrgCalendar}
+                    banner={calendarBanner}
+                  />
+                </div>
+              </div>
+            ),
+          },
+          {
+            value: "outras",
+            label: "Outras integrações",
+            content: (
+              <OtherIntegrationsTab
+                canConfigure={isOrgAdmin}
+                onConfigured={() => window.location.reload()}
+              />
+            ),
+          },
+        ]}
+      />
 
       <ConnectMicrosoftDialog
         open={microsoftDialogOpen}

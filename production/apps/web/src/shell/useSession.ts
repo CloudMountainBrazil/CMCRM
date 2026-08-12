@@ -4,6 +4,7 @@ import { listApprovals } from "../api/approvals.js";
 import { listCommunications } from "../api/communications.js";
 import { listLeads } from "../api/leads.js";
 import { getMyOrganization } from "../api/organizations.js";
+import { getIntegrationCatalog } from "../api/integrations.js";
 
 export interface ShellUser {
   id: string;
@@ -36,6 +37,11 @@ export interface ShellData {
   navCounts: NavCounts;
   /** Fase 11.4 Parte C: sinal real (não mock) de que a organização tem WhatsApp Cloud API wireado — `organization.whatsappPhoneNumberId` já existe no backend desde a Fase 5, só não estava exposto no frontend. Gate condicional do item de nav "Mensagens" (mesmo padrão de `requiresManageTeam` já usado para "Administração"). */
   whatsappConfigured: boolean;
+  /**
+   * Fase 3 do doc 14 (escopo 4, D21) — integração Pre-Sales habilitada. Gate de Produtos e
+   * Propostas no menu e nas rotas, mesmo mecanismo de `whatsappConfigured`.
+   */
+  presalesConfigured: boolean;
   loading: boolean;
 }
 
@@ -77,6 +83,7 @@ export function useShellData(): ShellData {
     user: null,
     navCounts: EMPTY_COUNTS,
     whatsappConfigured: false,
+    presalesConfigured: false,
   });
 
   useEffect(() => {
@@ -87,7 +94,15 @@ export function useShellData(): ShellData {
       listCommunications({ status: "aguardando_humano" }),
       listApprovals(),
       listLeads(),
-    ]).then(([session, organization, communications, approvals, leads]) => {
+      /**
+       * Fase 3 do doc 14 (escopo 3/4): o catálogo de integrações é a fonte única dos gates de
+       * navegação. `whatsappConfigured` passa a vir daqui em vez de ser deduzido de
+       * `organization.whatsappPhoneNumberId` no frontend — quem decide o que conta como
+       * "configurado" é o backend (para o WhatsApp, ter `phone_number_id`, sem o qual o webhook
+       * não resolve o tenant), e duplicar essa regra na tela é como ela sai de sincronia.
+       */
+      getIntegrationCatalog(),
+    ]).then(([session, organization, communications, approvals, leads, catalog]) => {
       if (cancelled) return;
       setData({
         organization: {
@@ -112,7 +127,8 @@ export function useShellData(): ShellData {
           leads: leads.length,
           messages: communications.filter((item) => item.channel === "whatsapp").length,
         },
-        whatsappConfigured: Boolean(organization.whatsappPhoneNumberId),
+        whatsappConfigured: catalog.unlocked.messages,
+        presalesConfigured: catalog.unlocked.productsProposals,
       });
     });
     return () => {

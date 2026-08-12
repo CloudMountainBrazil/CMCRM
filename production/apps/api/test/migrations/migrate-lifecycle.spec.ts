@@ -7,7 +7,7 @@ import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Testa `up()` E `down()` das 46 migrations de verdade (plano operacional item 7 da Fase 2)
+ * Testa `up()` E `down()` das 48 migrations de verdade (plano operacional item 7 da Fase 2)
  * — roda contra um banco Postgres NOVO, dedicado só a este spec (`cmcrm_test_migrations_
  * lifecycle`, criado/derrubado aqui), nunca o `cmcrm_test` compartilhado pelos outros specs
  * (que outros arquivos desta suíte dependem ter o schema presente — `migrateDown` até o
@@ -30,7 +30,7 @@ function lifecycleUrl(): string {
   return url.toString();
 }
 
-describe("migrations: up() e down() de verdade, todas as 46", () => {
+describe("migrations: up() e down() de verdade, todas as 48", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -58,7 +58,7 @@ describe("migrations: up() e down() de verdade, todas as 46", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 46 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 48 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -68,7 +68,7 @@ describe("migrations: up() e down() de verdade, todas as 46", () => {
     try {
       const { error, results } = await migrator.migrateToLatest();
       expect(error).toBeUndefined();
-      expect(results?.length).toBe(46);
+      expect(results?.length).toBe(48);
       expect(results?.every((r) => r.status === "Success")).toBe(true);
 
       const tables = await db
@@ -76,7 +76,7 @@ describe("migrations: up() e down() de verdade, todas as 46", () => {
         .select(["table_name" as never])
         .where("table_schema" as never, "=", "public")
         .execute();
-      // 46 migrations criam bem mais que 46 tabelas (várias por migration) — só confirma
+      // 48 migrations criam bem mais que 48 tabelas (várias por migration) — só confirma
       // que o schema real foi criado, não conta exata (frágil a mudanças futuras de schema).
       expect((tables as { table_name: string }[]).length).toBeGreaterThan(20);
       expect((tables as { table_name: string }[]).some((t) => t.table_name === "companies")).toBe(
@@ -87,7 +87,7 @@ describe("migrations: up() e down() de verdade, todas as 46", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 46 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 48 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -104,7 +104,7 @@ describe("migrations: up() e down() de verdade, todas as 46", () => {
         undone += results.length;
         if (undone > 50) throw new Error("loop de down() não convergiu — possível bug no teste");
       }
-      expect(undone).toBe(46);
+      expect(undone).toBe(48);
 
       const tables = await db
         .selectFrom("information_schema.tables" as never)

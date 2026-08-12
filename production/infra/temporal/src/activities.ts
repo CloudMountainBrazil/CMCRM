@@ -32,6 +32,7 @@ import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type 
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
+import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
@@ -41,8 +42,22 @@ import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
  * (premissa operacional backend-first do doc 07 §2.19: "nenhuma execução longa pode depender
  * da aba do navegador continuar aberta"). Thresholds default idênticos ao spike original.
  */
-const REASSIGN_THRESHOLD_DAYS = Number(process.env.SLA_REASSIGN_THRESHOLD_DAYS ?? 14);
-const ALERT_THRESHOLD_DAYS = Number(process.env.SLA_ALERT_THRESHOLD_DAYS ?? 7);
+/**
+ * Fase 3 do plano de produção (doc 14 §2, escopo 5 / auditoria A3) — **o SLA passou a ser por
+ * organização**. Estas duas constantes deixaram de ser o limite aplicado e viraram apenas o
+ * FALLBACK de instalação: `runSlaSweep` lê `organizations.sla_reassign_threshold_days`/
+ * `sla_alert_threshold_days` (migration 0041) de cada tenant no laço.
+ *
+ * O que havia antes: `SLA_REASSIGN_THRESHOLD_DAYS`/`SLA_ALERT_THRESHOLD_DAYS` do processo,
+ * aplicadas com o MESMO número a todas as organizações varridas. Numa instalação multi-tenant,
+ * um único SLA para todos os clientes não é configuração — é acidente.
+ *
+ * Continuam existindo porque uma coluna pode chegar nula numa organização inserida fora do
+ * bootstrap (script de carga, restore parcial), e nesse caso cair no default histórico é melhor
+ * que dividir por `undefined` e nunca disparar SLA nenhum.
+ */
+const FALLBACK_REASSIGN_THRESHOLD_DAYS = Number(process.env.SLA_REASSIGN_THRESHOLD_DAYS ?? 14);
+const FALLBACK_ALERT_THRESHOLD_DAYS = Number(process.env.SLA_ALERT_THRESHOLD_DAYS ?? 7);
 
 let dbInstance: Kysely<Database> | undefined;
 
@@ -223,7 +238,21 @@ async function notifyOrgAdmins(
  */
 export async function runSlaSweep(): Promise<SlaSweepResult> {
   const db = getDb();
-  const organizations = await withScheduler(db, (trx) => trx.selectFrom("organizations").select("id").execute());
+  // Fase 3: a varredura passa a carregar a configuração de SLA de cada organização — limites,
+  // horário comercial, fuso e o liga/desliga de dias úteis (migration 0041).
+  const organizations = await withScheduler(db, (trx) =>
+    trx
+      .selectFrom("organizations")
+      .select([
+        "id",
+        "timezone",
+        "sla_reassign_threshold_days as slaReassignThresholdDays",
+        "sla_alert_threshold_days as slaAlertThresholdDays",
+        "business_hours as businessHours",
+        "business_days_only as businessDaysOnly",
+      ])
+      .execute(),
+  );
   const jobRunId = await startJobRun(db, "sla_sweep", organizations.length);
 
   let reassignments = 0;
@@ -232,19 +261,55 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
 
   try {
     for (const org of organizations) {
+      // Fase 3 (A3/A4): limites e calendário DESTA organização, não do processo.
+      const reassignThresholdDays = Number(org.slaReassignThresholdDays ?? FALLBACK_REASSIGN_THRESHOLD_DAYS);
+      const alertThresholdDays = Number(org.slaAlertThresholdDays ?? FALLBACK_ALERT_THRESHOLD_DAYS);
+
       await withTenant(db, { organizationId: org.id }, async (trx) => {
+        /**
+         * Feriados só são lidos quando a organização de fato conta em dias úteis — para uma
+         * instalação com centenas de tenants, uma consulta extra por organização em algo que
+         * ninguém ligou seria custo puro no sweep.
+         */
+        const holidays = org.businessDaysOnly
+          ? await trx
+              .selectFrom("organization_holidays")
+              .select(["holiday_date as holidayDate", "recurring_yearly as recurringYearly"])
+              .execute()
+          : [];
+        const calendar: BusinessCalendar = {
+          businessDaysOnly: org.businessDaysOnly,
+          businessHours: (org.businessHours ?? {}) as BusinessHours,
+          holidays: holidays as unknown as HolidayRow[],
+          timezone: org.timezone,
+        };
+
+        /**
+         * O pré-filtro em SQL continua em DIAS CORRIDOS de propósito: em dias úteis o mesmo
+         * intervalo cobre sempre um número maior ou igual de dias corridos, então filtrar por
+         * `alertThresholdDays` corridos nunca descarta uma oportunidade que a contagem em dias
+         * úteis consideraria vencida. É um filtro conservador (pode trazer linhas a mais, nunca a
+         * menos) e o corte exato acontece abaixo, com o calendário da organização.
+         */
         const stalled = await trx
           .selectFrom("opportunities")
           .select(["id", "name", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"])
           .where("status", "=", "aberta")
-          .where(sql<boolean>`last_contact_at < now() - (${ALERT_THRESHOLD_DAYS} || ' days')::interval`)
+          .where(sql<boolean>`last_contact_at < now() - (${alertThresholdDays} || ' days')::interval`)
           .execute();
 
         for (const opportunity of stalled) {
-          const daysSinceLastContact = Math.floor((Date.now() - new Date(opportunity.lastContactAt).getTime()) / 86_400_000);
+          const daysSinceLastContact = elapsedDays(
+            new Date(opportunity.lastContactAt),
+            new Date(),
+            calendar,
+          );
+          // Com dias úteis ligado, o pré-filtro em dias corridos pode ter trazido uma
+          // oportunidade que ainda não venceu (fim de semana/feriado no meio) — descarta aqui.
+          if (daysSinceLastContact < alertThresholdDays) continue;
           const opportunityRoute = `/app/opportunities?q=${encodeURIComponent(opportunity.name)}`;
 
-          if (daysSinceLastContact > REASSIGN_THRESHOLD_DAYS) {
+          if (daysSinceLastContact > reassignThresholdDays) {
             const alreadyReassigned = await trx
               .selectFrom("sla_events")
               .select("id")
@@ -271,7 +336,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
                     days_since_last_contact: daysSinceLastContact,
                     previous_owner_user_id: opportunity.ownerUserId,
                     new_owner_user_id: newOwnerId,
-                    detail: `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${REASSIGN_THRESHOLD_DAYS})`,
+                    detail: `reatribuída ao gestor da equipe após ${daysSinceLastContact} dias sem contato (limite: ${reassignThresholdDays})`,
                   })
                   .execute();
                 reassignments += 1;
@@ -305,7 +370,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
                 days_since_last_contact: daysSinceLastContact,
                 previous_owner_user_id: opportunity.ownerUserId,
                 new_owner_user_id: opportunity.ownerUserId,
-                detail: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS})`,
+                detail: `${daysSinceLastContact} dias sem contato (limite: ${alertThresholdDays})`,
               })
               .execute();
             alerts += 1;
@@ -313,7 +378,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
               await notifyUser(trx, org.id, opportunity.ownerUserId, {
                 kind: "sla",
                 title: `Alerta de SLA: ${opportunity.name}`,
-                body: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS}).`,
+                body: `${daysSinceLastContact} dias sem contato (limite: ${alertThresholdDays}).`,
                 route: opportunityRoute,
                 sourceTable: "sla_events",
                 sourceId: opportunity.id,
@@ -322,7 +387,7 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
               await notifyOrgAdmins(trx, org.id, {
                 kind: "sla",
                 title: `Alerta de SLA: ${opportunity.name}`,
-                body: `${daysSinceLastContact} dias sem contato (limite: ${ALERT_THRESHOLD_DAYS}), sem dono atribuído.`,
+                body: `${daysSinceLastContact} dias sem contato (limite: ${alertThresholdDays}), sem dono atribuído.`,
                 route: opportunityRoute,
                 sourceTable: "sla_events",
                 sourceId: opportunity.id,
