@@ -312,6 +312,24 @@ mais do que antes; e o SLA por organização existe como coluna mas **o worker a
    ⚠ Guardas obrigatórias: ciclo (A→B→A) e pessoa de outra empresa/organização.
    ⚠ Raízes múltiplas e empresas com muitos contatos precisam de tratamento visual.
 
+**Ajustes vindos da Fase 3 (passo 6 do §6.2, 12/08/2026) — a Fase 4 segue coerente, com dois
+pontos que mudaram a favor dela:**
+1. **A credencial Econodata por organização (D05) já tem onde morar.** A Fase 3 criou
+   `integration_settings` (migration 0044) com jsonb de configuração + blob cifrado de segredos, e
+   um catálogo extensível onde "nova integração é uma entrada, não uma tela". Então D05 **não
+   precisa de migration nova nem de tela nova**: é uma entrada em
+   `integrations/integration-catalog.ts` com `storage: "generic"` e um campo marcado
+   `secret: true`. O serviço já separa segredo de configuração, cifra com a mesma chave AES-256-GCM
+   e registra em `audit_log` sem o segredo.
+2. **`stance` e `influence` devem virar taxonomia, não enum novo.** O escopo pede um campo novo
+   (`stance`) e a unificação dos enums divergentes de influência (`people` usa `alta/media/baixa`,
+   `AccountIntelligencePanel` usa `alto/medio/baixo`). A Fase 3 criou `taxonomy_terms` justamente
+   para tirar esse tipo de lista do código — cravar dois `as const` novos agora seria recriar o
+   problema A8 na mesma semana em que ele foi resolvido. Use um `kind` novo (`contact_stance`,
+   `contact_influence`), semeado no bootstrap como os outros.
+   ⚠ Note que a validação por taxonomia **ainda não está ligada** nos DTOs existentes (§4.3 item
+   20a): a Fase 4 provavelmente é quem liga, ao menos para os `kind` que ela criar.
+
 **Critério de aceite**
 - Enriquecimento real de uma empresa com CNPJ verdadeiro, mostrando faturamento,
   headcount, sócios e decisores na tela, com fonte e data em cada campo.
@@ -625,24 +643,48 @@ Destaques por gravidade:
 18. **`organizations.ai_model_overrides` não tem tela** (Fase 2). A seleção de modelo por tipo
     de tarefa é configurável por organização no banco e respeitada pelo runtime, mas só editável
     por SQL. Lugar natural: a Administração da **Fase 3**.
-20. **Fase 3 entregue PARCIALMENTE (12/08/2026) — os itens abaixo do §2 dela seguem abertos.**
-    Entregues e provados: credenciais de IA por provedor (D01/D03) com "testar conexão" real, card
-    de billing (D02), alçadas em faixas com a correção do item 5 desta lista, e o schema das
-    configurações que saíram do código. **Não entregues**: (a) integrações em abas com catálogo
-    genérico — `integration_settings` existe como tabela (migration 0044) e **não tem nenhum
-    consumidor**; (b) formulário de WhatsApp e guard de rota em `/app/messages` — o menu
-    "Mensagens" continua inalcançável; (c) gate de Produtos e Propostas; (d) `FileDropzone`,
-    upload em lote no backend, allowlist no `DocumentsPanel` e anexo no compose de e-mail;
-    (e) a maior parte da UI do item 5 — CRUD de taxonomias e de templates de notificação, guard
-    de rate limit global, aplicação do `upload_max_bytes` nos controllers, tela de moeda/fuso/
-    idioma, `stages.requires_next_action`/`requires_expected_close_date` nos DTOs e no editor, e
-    tela de `ai_model_overrides`. O schema de tudo isso já existe (migrations 0041/0043/0044), o
-    que reduz o item restante a serviço + tela.
+20. **Fase 3 entregue PARCIALMENTE (12/08/2026).** Entregues e provados: credenciais de IA por
+    provedor com "testar conexão" real (D01/D03), card de billing somando `sistema:*` (D02),
+    catálogo extensível de integrações em abas (D04), formulário de WhatsApp + guard de rota
+    (D10), gate de Produtos/Propostas (D21), alçadas em faixas com escalonamento (corrige o item 5
+    desta lista), SLA por organização **com efeito real no worker** + dias úteis e feriados,
+    limite de upload por organização, moeda/fuso/idioma via endpoint, rate limit global (A10), e
+    `FileDropzone` com lote, progresso real por XHR, allowlist e retry individual.
 
-21. **Ritual do §6.2 não cumprido na Fase 3**: sem e2e, sem screenshots com crítica visual, sem
-    revisão de segurança dedicada, sem republicação do artifact do §7 e sem a declaração de
-    coerência da Fase 4 (passo 6). Isso é o que impede declarar a fase fechada, mesmo com as
-    provas de teste/build que o PR #12 carrega.
+    **Não entregues, com o schema já pronto** (reduz o que falta a serviço + tela):
+    (a) **CRUD de taxonomias** — `taxonomy_terms` (migration 0043) está criada e semeada em toda
+    organização, e os DTOs continuam validando pelos `as const` antigos: a taxonomia existe como
+    dado e **ainda não governa a validação**. Trocar isso exige mexer em `create-company.dto.ts`,
+    `create-lead.dto.ts`, `create-task.dto.ts` e `update-proposal.dto.ts` para consultarem o banco.
+    (b) **CRUD de templates de notificação** — `notification_templates` criada; o worker segue com
+    as strings em português cravadas (`activities.ts:315`, `324`, `378`, `393`, `402`, `1697`).
+    (c) **Anexo no compose de e-mail** — o único dos 5 pontos do `FileDropzone` que exige backend
+    novo (storage + scan + envio com anexo); `communications.service.ts` não sabe anexar.
+    (d) `FileDropzone` na gravação de reunião e no cartão CNPJ — o backend dos dois já aplica
+    allowlist e limite por organização, falta só trocar o `<input type="file">` na tela.
+    (e) `stages.requires_next_action`/`requires_expected_close_date` nos DTOs e no editor de
+    pipeline — continuam aplicados pelo backend e invisíveis na tela mais madura da Administração.
+    (f) Tela de `ai_model_overrides` — o endpoint aceita o campo (`UpdateOrgAiSettingsDto`), falta
+    a interface.
+
+
+21. **Ritual do §6.2 parcialmente cumprido na Fase 3.** Feitos: passo 1 (critérios de aceite —
+    3 dos 5 provados por e2e real, ver abaixo), passo 3 (este documento), passo 4 (artifact
+    republicado na mesma URL, marcado "em andamento"), passo 5 (commit/push/PR #12 com CI verde) e
+    passo 6 (coerência da Fase 4, declarada no §5). **Faltou o passo 2**: a suíte e2e completa (45+
+    specs) não foi executada e **não houve revisão de segurança dedicada** — e esta fase mexeu em
+    guard de autorização (alçadas), em armazenamento de credencial e em upload de arquivo, que são
+    exatamente as três áreas onde uma revisão independente vale mais.
+
+    Dos 5 critérios de aceite do §2: **provados por e2e** — WhatsApp configurável pela UI com item
+    de menu aparecendo e rota bloqueada quando não; SLA de uma organização não afetando outra (duas
+    organizações reais); upload em lote de 5 arquivos com progresso individual e 1 falha isolada.
+    **Parcialmente provados** — "teste real batendo no provedor" está implementado e exercitado
+    contra o contrato, mas **não foi executado com credencial Anthropic ou Gemini real** (não há
+    nenhuma no ambiente), então a pendência item 15 desta lista **continua aberta**; e "card de
+    billing bate com a soma de `ai_runs` do período (conferido à mão)" foi verificado apenas numa
+    organização nova (soma zero), não contra um período com execuções reais.
+
 
 22. **`platform_settings` e `organization_holidays`/`business_hours` existem sem consumidor**
     (migration 0041). O SLA continua lendo `sla_reassign_threshold_days`/
@@ -674,7 +716,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
-| 3 | **PARCIAL — NÃO FECHADA** | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | ver PR | API 76/76 · worker 19/19 · typecheck do workspace limpo · lint 0 erros · build verde · `approvals.spec.ts` reescrito para afirmar o comportamento novo (fila deixou de ser só-rejeitar; Gestor recusado / Diretor autorizado na faixa de exceção) | **revisão de segurança dedicada NÃO executada** | 12/08/2026 | **não declarada** — o passo 6 do §6.2 não foi executado porque a fase não fechou |
+| 3 | **PARCIAL — NÃO FECHADA** (escopos 1, 2, 3, 4 e a maior parte do 5 e do 6 entregues) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | verde (8 checks) | API 81/81 · worker 27/27 · e2e da fase 5/5 · typecheck limpo · lint 0 erros · build verde | **revisão de segurança dedicada NÃO executada** (o §6.2 passo 2 não foi cumprido) | 12/08/2026 | Fase 4 **coerente**, com 2 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo) |
 | 4 | não iniciada | — | — | — | — | — | — |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |
