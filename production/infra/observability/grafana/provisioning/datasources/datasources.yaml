@@ -1,0 +1,53 @@
+# Fase 6, item 6 (doc 10 §3): datasources provisionados por arquivo (infra como código),
+# nunca cadastrados manualmente via UI -- redeploy do Grafana já vem com tudo configurado.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      exemplarTraceIdDestinations:
+        - name: trace_id
+          datasourceUid: tempo
+
+  - name: Loki
+    type: loki
+    access: proxy
+    uid: loki
+    url: http://loki:3100
+    jsonData:
+      # Correlação log -> trace (item 4/6): toda linha de log tem trace_id -- deriva um
+      # link clicável direto pro trace correspondente no Tempo. Achado real (consultando
+      # a API do Loki de verdade): o exporter `loki` do OTel Collector reformata o log
+      # para o modelo de dado de OTel Logs (`{"body":..., "traceid":"...", ...}`), não o
+      # JSON cru do pino (`trace_id` com underscore) -- regex ajustada ao formato real
+      # armazenado, não ao formato do arquivo de origem.
+      derivedFields:
+        - datasourceUid: tempo
+          matcherRegex: '"traceid":"(\w+)"'
+          name: TraceID
+          url: "$${__value.raw}"
+          urlDisplayLabel: "Ver trace"
+
+  - name: Tempo
+    type: tempo
+    access: proxy
+    uid: tempo
+    url: http://tempo:3200
+    jsonData:
+      # Correlação trace -> log (item 4/6, sentido inverso do derivedField do Loki
+      # acima): a partir de um span no Tempo, pula direto pros logs daquele trace_id.
+      tracesToLogsV2:
+        datasourceUid: loki
+        filterByTraceID: true
+        tags: [{ key: "service.name", value: "service" }]
+      tracesToMetrics:
+        datasourceUid: prometheus
+      serviceMap:
+        datasourceUid: prometheus
+      nodeGraph:
+        enabled: true

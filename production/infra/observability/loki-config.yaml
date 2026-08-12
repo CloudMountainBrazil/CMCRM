@@ -1,0 +1,44 @@
+# Fase 6, item 3 (doc 10 §3): Loki single-binary, storage local em disco (sem S3/GCS --
+# mesmo princípio self-hostável/sem custo recorrente, D5). Schema TSDB (recomendado a
+# partir do Loki 3.x, substitui boltdb-shipper).
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2024-01-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+limits_config:
+  # D5/programa de baixo custo -- host único de dev, sem necessidade de retenção longa;
+  # ajustável via env se um dia for para um ambiente maior.
+  retention_period: 720h
+  reject_old_samples: true
+  reject_old_samples_max_age: 168h
+  ingestion_rate_mb: 16
+  ingestion_burst_size_mb: 32
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem

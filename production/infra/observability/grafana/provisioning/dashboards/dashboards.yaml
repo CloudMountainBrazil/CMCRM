@@ -1,0 +1,16 @@
+# Fase 6, item 6 (doc 10 §3): aponta para os JSONs versionados em `grafana/dashboards/`
+# (bind-mount `/var/lib/grafana/dashboards`, ver docker-compose.yml) -- nenhum dashboard
+# criado manualmente via UI, todos vêm do repositório.
+apiVersion: 1
+
+providers:
+  - name: cmcrm
+    orgId: 1
+    folder: "CMCRM"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

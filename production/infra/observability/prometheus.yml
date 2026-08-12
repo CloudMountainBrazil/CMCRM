@@ -1,0 +1,15 @@
+# Fase 6, item 3 (doc 10 §3): scrape das métricas que o OTel Collector expõe (pull,
+# exporter `prometheus` em `otel-collector-config.yaml`) -- métricas de negócio/HTTP/
+# runtime de `apps/api` chegam aqui via OTLP->Collector->(este scrape), nunca API
+# expondo `/metrics` diretamente (mantém um único caminho de telemetria, OTLP).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

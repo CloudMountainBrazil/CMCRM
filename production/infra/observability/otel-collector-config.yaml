@@ -1,0 +1,84 @@
+# Fase 6, item 3 (doc 10 §3): OTel Collector na frente de tudo -- recebe OTLP
+# (traces+métricas) de `apps/api`/`infra/temporal` (rodando fora do Docker, direto no
+# host `cmcrm-dev-01`, por isso os receivers abaixo escutam em 0.0.0.0 dentro do
+# container mas só ficam expostos ao host em 127.0.0.1, nunca à rede) + tail de log
+# estruturado (arquivo JSON escrito pelo pino, "driver direto do pino/arquivo" --
+# alternativa explicitamente aceita ao Promtail) e roteia: traces -> Tempo, métricas ->
+# exporter Prometheus (pull), logs -> Loki.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  # Lê os arquivos JSON-lines escritos por `pino` (`apps/api`, `LOG_FILE_PATH`) e pelo
+  # logger leve do worker Temporal (`infra/temporal`, mesmo formato/campos mínimos do
+  # programa) -- montados em /var/log/cmcrm (bind mount read-only, ver docker-compose.yml).
+  filelog:
+    include:
+      - /var/log/cmcrm/*.log
+    start_at: beginning
+    include_file_path: true
+    operators:
+      - type: json_parser
+        timestamp:
+          parse_from: attributes.time
+          layout_type: epoch
+          layout: ms
+      - type: severity_parser
+        parse_from: attributes.level
+        mapping:
+          debug: 20
+          info: 30
+          warn: 40
+          error: [50, 60]
+      - type: move
+        from: attributes.msg
+        to: body
+      # Promove `service` do JSON do pino para o resource attribute `service.name` --
+      # mesma chave semântica usada pelos traces/métricas via OTel SDK (`tracing.ts`),
+      # necessária para o Grafana correlacionar logs<->traces<->métricas pelo serviço.
+
+processors:
+  batch: {}
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 400
+    spike_limit_mib: 100
+  # Promove attributes.service (vindo do filelog) para resource.service.name.
+  resource/logs:
+    attributes:
+      - key: service.name
+        from_attribute: service
+        action: upsert
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+  # Exporter "prometheus" = o Collector vira, ele mesmo, um alvo de scrape (pull) --
+  # `prometheus.yml` (item 3) faz o scrape em otel-collector:8889.
+  prometheus:
+    endpoint: 0.0.0.0:8889
+  loki:
+    endpoint: http://loki:3100/loki/api/v1/push
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp/tempo, debug]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [prometheus, debug]
+    logs:
+      receivers: [otlp, filelog]
+      processors: [memory_limiter, resource/logs, batch]
+      exporters: [loki, debug]

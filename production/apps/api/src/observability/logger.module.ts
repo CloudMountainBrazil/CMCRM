@@ -1,6 +1,5 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
-import { trace } from "@opentelemetry/api";
 import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
 
 /**
@@ -26,9 +25,30 @@ import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
         const isProd = config.get<string>("NODE_ENV") === "production";
+        const level = config.get<string>("LOG_LEVEL") ?? "info";
+        // Fase 6, item 3 (doc 10 §3): "driver direto do pino/arquivo" -- alternativa
+        // explicitamente aceita ao Promtail. Quando setada (mesma convenção de path
+        // ABSOLUTO de `FILESYSTEM_STORAGE_ROOT`, `.env.example`), toda linha também é
+        // gravada em JSON puro neste arquivo, lido pelo `filelog` receiver do OTel
+        // Collector (`infra/observability/otel-collector-config.yaml`) e roteado ao
+        // Loki. Ausente = sem esse destino extra (stdout continua funcionando
+        // normalmente) -- aditivo e desativável, mesmo princípio do resto da fase.
+        const logFilePath = config.get<string>("LOG_FILE_PATH");
+        const targets = [
+          isProd
+            ? { target: "pino/file", options: { destination: 1 }, level } // stdout em JSON puro
+            : {
+                target: "pino-pretty",
+                options: { singleLine: true, translateTime: "HH:MM:ss.l" },
+                level,
+              },
+          ...(logFilePath
+            ? [{ target: "pino/file", options: { destination: logFilePath, mkdir: true }, level }]
+            : []),
+        ];
         return {
           pinoHttp: {
-            level: config.get<string>("LOG_LEVEL") ?? "info",
+            level,
             // Constante do processo (nunca configurável por env) — distingue este serviço
             // de `cmcrm-temporal-worker` no mesmo backend Loki/Grafana (item 3/6).
             base: { service: "cmcrm-api" },
@@ -36,14 +56,15 @@ import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
             // efeito -- quem gera `request.id` é a opção `genReqId` do próprio
             // `FastifyAdapter` (`main.ts`); `nestjs-pino` só herda o id já existente.
             // Mantido comentado como registro do achado (não removido silenciosamente).
-            // Correlação com tracing (item 2): span ativo do OTel SDK durante o
-            // request/response do Fastify — presente sempre que OTEL_SDK_DISABLED !=
-            // "true". Ausente (SDK desligado) não quebra o log, só falta o campo.
-            customProps: () => {
-              const span = trace.getActiveSpan();
-              const traceId = span?.spanContext().traceId;
-              return traceId ? { trace_id: traceId } : {};
-            },
+            //
+            // `trace_id`/`span_id`/`trace_flags`: NÃO precisou de `customProps` manual --
+            // achado real (log real já saía com o campo): `@opentelemetry/
+            // auto-instrumentations-node` inclui `@opentelemetry/instrumentation-pino`,
+            // que injeta esses 3 campos automaticamente em toda chamada de log via um
+            // `mixin` do próprio pino, sempre que houver um span ativo (item 2). Uma
+            // tentativa inicial de também injetar `trace_id` via `customProps` aqui
+            // causava chave duplicada na linha de log (`"trace_id":"...","trace_id":"..."`
+            // -- JSON válido, mas sinal de redundância) -- removida.
             customAttributeKeys: {
               req: "request",
               res: "response",
@@ -87,13 +108,10 @@ import { LoggerModule as PinoLoggerModule } from "nestjs-pino";
             },
             // pino-pretty só em dev (nunca em produção — formato de linha única "bonito"
             // custa CPU e não é o formato que o collector/Loki espera; produção grava JSON
-            // puro, igual ao resto do programa OSS/self-hostável, D5).
-            transport: isProd
-              ? undefined
-              : {
-                  target: "pino-pretty",
-                  options: { singleLine: true, translateTime: "HH:MM:ss.l" },
-                },
+            // puro, igual ao resto do programa OSS/self-hostável, D5). Multi-target: além
+            // do stdout (pretty ou JSON conforme ambiente), grava também em arquivo quando
+            // `LOG_FILE_PATH` está setada (ver comentário acima).
+            transport: { targets },
             // Rotas de infraestrutura não geram uma linha de log por poll (health check
             // de container/monitor bateria seria ruído puro em alto volume).
             autoLogging: {
