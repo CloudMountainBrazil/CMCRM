@@ -1,7 +1,10 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
+import { APP_FILTER } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
+import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { DbModule } from "./db/db.module.js";
+import { ObservabilityLoggerModule } from "./observability/logger.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
 import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
 import { CalendarEventsModule } from "./modules/calendar-events/calendar-events.module.js";
@@ -49,6 +52,10 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     // `approvals.service.ts`. Global (`isGlobal` default do `forRoot()`), nenhum outro
     // módulo precisa reimportar para usar `@OnEvent`/`EventEmitter2`.
     EventEmitterModule.forRoot(),
+    // Fase 6 (doc 10 §3): logs estruturados globais — precisa vir cedo (antes dos módulos
+    // de negócio) só por convenção de leitura, `nestjs-pino` já é global por si
+    // (`Global()` interno do pacote), a ordem aqui não afeta o boot.
+    ObservabilityLoggerModule,
     DbModule,
     IdentityModule,
     PermissionsModule,
@@ -87,6 +94,12 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     HealthModule,
     NotificationsModule,
     JobsModule,
+  ],
+  providers: [
+    // Fase 6 (doc 10 §3): toda exceção não tratada por um handler passa a gerar uma linha
+    // de log estruturado (nunca só o `console.error` implícito do Nest) — ver
+    // `all-exceptions.filter.ts`.
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })
 export class AppModule {}

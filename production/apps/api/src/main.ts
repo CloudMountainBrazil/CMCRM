@@ -1,4 +1,11 @@
+// Fase 6, item 2 (doc 10 §3): PRECISA ser o primeiro import do processo — o SDK do
+// OpenTelemetry instrumenta módulos (pg/http/fastify) interceptando o carregamento deles;
+// se algum desses módulos já tiver sido carregado por um import anterior, a instrumentação
+// não o alcança mais. Desativável via `OTEL_SDK_DISABLED=true` sem novo deploy (ver
+// `observability/tracing.ts`).
+import "./observability/tracing.js";
 import "reflect-metadata";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import fastifyHelmet from "@fastify/helmet";
 import fastifyMultipart from "@fastify/multipart";
@@ -6,8 +13,17 @@ import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import { Logger } from "nestjs-pino";
+import * as Sentry from "@sentry/node";
 import { AppModule } from "./app.module.js";
+import { initSentry } from "./observability/sentry.js";
 import { SECURITY_HEADERS_OPTIONS } from "./security-headers.config.js";
+
+// Fase 6, item 5 (doc 10 §3): mesma razão do tracing acima -- inicializar o quanto antes
+// para capturar o máximo de contexto; diferente do tracing, não precisa ser
+// necessariamente o PRIMEIRO import (Sentry não faz patch de módulo por require
+// interception), mas cedo o bastante para cobrir qualquer exceção de bootstrap.
+initSentry();
 
 // HTTPS local opcional (API_DEV_HTTPS=true), NUNCA o padrão — mesmo padrão/motivo de
 // `apps/web/vite.config.ts`: testar via IP da rede local em vez de localhost exige que
@@ -34,12 +50,40 @@ async function bootstrap() {
   // qualquer parse — `request.rawBody` fica disponível no app inteiro.
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter(httpsOptions ? { https: httpsOptions } : {}),
+    new FastifyAdapter({
+      ...(httpsOptions ? { https: httpsOptions } : {}),
+      // Fase 6, item 1 (doc 10 §3, achado real desta fase): `pino-http`/`nestjs-pino` NÃO
+      // gera o `request.id` sob o adapter Fastify -- quem gera é o próprio Fastify (via
+      // esta opção do server), e o `nestjs-pino` só correlaciona com o `request.id` que já
+      // existe; configurar `genReqId` só dentro de `pinoHttp` (como a doc do pacote sugere
+      // para o adapter Express) fica sem efeito aqui -- confirmado rodando o servidor de
+      // verdade (log real mostrava `request_id: "req-1"`, o contador sequencial padrão do
+      // Fastify, não um UUID). Reaproveita `x-request-id` recebido do cliente
+      // (`apps/web`/chamada externa) quando presente, mesmo princípio de correlação
+      // ponta a ponta do item 4.
+      genReqId: (req: { headers: Record<string, string | string[] | undefined> }) => {
+        const header = req.headers["x-request-id"];
+        const incoming = Array.isArray(header) ? header[0] : header;
+        return incoming && incoming.length > 0 ? incoming : randomUUID();
+      },
+    }),
     {
-      logger: ["error", "warn", "log"],
+      // Fase 6, item 1 (doc 10 §3): substitui o logger padrão do Nest (`console`) por
+      // pino (`ObservabilityLoggerModule`, ver `app.module.ts`) -- `bufferLogs: true`
+      // retém as linhas de log do próprio bootstrap até `app.useLogger()` ser chamado logo
+      // abaixo, para não perdê-las nem misturar formato (console vs. JSON estruturado).
+      bufferLogs: true,
       rawBody: true,
     },
   );
+  app.useLogger(app.get(Logger));
+
+  // Fase 6, item 5: hook de erro do Fastify que repassa toda exceção não capturada ao
+  // GlitchTip (SDK compatível com Sentry) -- no-op seguro se `GLITCHTIP_DSN` não estiver
+  // configurada (initSentry() não inicializou o SDK, ver observability/sentry.ts).
+  if (process.env.GLITCHTIP_DSN) {
+    Sentry.setupFastifyErrorHandler(app.getHttpAdapter().getInstance());
+  }
 
   // Fase 2 (doc 10 §3): primeiro upload real da API (import de CSV de Empresas) — plugin
   // Fastify nativo, não Multer/`@nestjs/platform-express` (fora da stack Fastify, doc 06
@@ -61,8 +105,12 @@ async function bootstrap() {
   app
     .getHttpAdapter()
     .getInstance()
-    .addHook("onSend", async (_request, reply) => {
+    .addHook("onSend", async (request, reply) => {
       reply.header("Cache-Control", "no-store");
+      // Fase 6, item 1/4: devolve o `request_id` desta requisição ao chamador -- permite
+      // ao usuário/suporte reportar um erro citando o valor exato que aparece no log
+      // estruturado/na linha de auditoria correspondente.
+      reply.header("x-request-id", request.id);
     });
 
   // WEB_ORIGIN aceita uma lista separada por vírgula (ex. acesso via localhost E via IP da
