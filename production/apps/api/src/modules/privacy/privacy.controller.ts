@@ -6,6 +6,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { DataExportService } from "./data-export.service.js";
+import { HeavyRoute } from "../shared/heavy-route.decorator.js";
 import { AnonymizeContactDto } from "./dto/anonymize-contact.dto.js";
 import { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
 import { RejectDataSubjectRequestDto } from "./dto/reject-data-subject-request.dto.js";
@@ -118,6 +119,13 @@ export class PrivacyController {
     return this.privacy.anonymizeContact(tenantContext, dto.subjectType, dto.subjectId);
   }
 
+  /**
+   * Fase 3 do doc 14 (escopo 5 / A10): marcada como rota PESADA. O §4.3 item 7 descreve o motivo —
+   * esta exportação é síncrona, lê o tenant inteiro numa transação e serializa duas vezes
+   * (checksum + resposta), então alguns pedidos simultâneos derrubam o processo por memória. Até
+   * ela virar job assíncrono no Temporal, a cota apertada do rate limit é a contenção real.
+   */
+  @HeavyRoute()
   @Get("export")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()

@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiUpload } from "./client.js";
+import { apiGet, apiPatch, apiPost, apiUpload, apiUploadWithProgress } from "./client.js";
 
 export interface CompanyListItemDto {
   id: string;
@@ -80,4 +80,16 @@ export function updateCompany(
 
 export function importCompaniesCsv(file: File): Promise<ImportCompaniesResult> {
   return apiUpload("/companies/import", file);
+}
+
+/**
+ * Fase 3 (doc 14 §2, escopo 6) — import de CSV com progresso real, para o `FileDropzone`. O backend
+ * passou a aplicar allowlist (só CSV) e o limite de upload da organização em vez dos 10MB cravados
+ * em `main.ts`.
+ */
+export function importCompaniesCsvWithProgress(
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<ImportCompaniesResult> {
+  return apiUploadWithProgress<ImportCompaniesResult>("/companies/import", file, onProgress);
 }

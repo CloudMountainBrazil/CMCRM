@@ -1,7 +1,7 @@
-import { useRef, useState } from "react";
-import { Button, Dialog } from "design-system";
-import { ApiError } from "../../api/client.js";
-import { importCompaniesCsv, type ImportCompaniesResult } from "../../api/companies.js";
+import { useState } from "react";
+import { Button, Dialog, FileDropzone } from "design-system";
+import { useShellData } from "../../shell/useSession.js";
+import { importCompaniesCsvWithProgress, type ImportCompaniesResult } from "../../api/companies.js";
 
 export interface ImportCompaniesDialogProps {
   onImported: () => void;
@@ -16,36 +16,16 @@ export interface ImportCompaniesDialogProps {
  * não com um toast de faz de conta, quando o arquivo excede o limite.
  */
 export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps) {
+  // Fase 3 (A6): limite real desta organização, não um número cravado no código.
+  const { organization } = useShellData();
+  const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
   const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ImportCompaniesResult | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
     if (!next) {
-      setError(null);
       setResult(null);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  }
-
-  async function handleFileChange() {
-    const file = inputRef.current?.files?.[0];
-    if (!file) return;
-    setSubmitting(true);
-    setError(null);
-    setResult(null);
-    try {
-      const outcome = await importCompaniesCsv(file);
-      setResult(outcome);
-      onImported();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível importar o arquivo.");
-    } finally {
-      setSubmitting(false);
-      if (inputRef.current) inputRef.current.value = "";
     }
   }
 
@@ -62,18 +42,26 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
       onOpenChange={handleOpenChange}
     >
       <div className="flex flex-col gap-3">
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".csv,text/csv"
-          disabled={submitting}
-          onChange={() => void handleFileChange()}
-          className="font-sans text-xs text-text"
+        {/*
+          Fase 3 do doc 14 (escopo 6, D09): era um `<input type="file">` solto, sem progresso — e um
+          CSV de milhares de linhas leva tempo suficiente para a ausência de barra parecer travamento.
+        */}
+        <FileDropzone
+          data-testid="import-companies-dropzone"
+          accept={[".csv"]}
+          maxBytes={uploadMaxBytes}
+          maxFiles={1}
+          label="Arraste o CSV aqui ou clique para escolher"
+          upload={(file, onProgress) =>
+            importCompaniesCsvWithProgress(file, onProgress).then((imported) => {
+              setResult(imported);
+              // Recarrega a lista de empresas da tela — sem isto o import acontece de verdade e a
+              // tabela continua mostrando o estado anterior.
+              onImported();
+              return imported;
+            })
+          }
         />
-        {submitting ? (
-          <p className="font-sans text-xs text-text-muted">Enviando e processando…</p>
-        ) : null}
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         {result ? (
           <div className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5">
             <p className="font-sans text-xs text-text">

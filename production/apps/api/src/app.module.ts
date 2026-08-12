@@ -1,7 +1,8 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
+import { GlobalRateLimitGuard } from "./modules/shared/global-rate-limit.guard.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { DbModule } from "./db/db.module.js";
 import { ObservabilityLoggerModule } from "./observability/logger.module.js";
@@ -102,6 +103,16 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     // de log estruturado (nunca só o `console.error` implícito do Nest) — ver
     // `all-exceptions.filter.ts`.
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    /**
+     * Fase 3 do doc 14 (escopo 5 / auditoria A10) — **rate limit global**, que não existia: havia
+     * dois guards ad-hoc protegendo uma rota cada (CNPJ e copiloto) e todo o resto da API era
+     * ilimitado. Registrado como `APP_GUARD` justamente para valer em toda rota por default, em vez
+     * de depender de alguém lembrar de anotar cada controller novo.
+     *
+     * Rotas caras usam `@HeavyRoute()` e caem numa cota muito mais apertada — a exportação de
+     * tenant é a primeira (§4.3 item 7).
+     */
+    { provide: APP_GUARD, useClass: GlobalRateLimitGuard },
   ],
 })
 export class AppModule {}
