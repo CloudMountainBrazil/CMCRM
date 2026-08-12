@@ -244,6 +244,13 @@ Anthropic e Gemini **nunca foram executados de verdade** (comentários `:566-575
 - **O limite de upload (item 5) agora também governa o OCR de CNPJ**, que passou a gravar o
   arquivo no storage do tenant antes de processar no Temporal (e apagá-lo em seguida).
 
+**Estado em 12/08/2026 — entrega PARCIAL, fase NÃO fechada.** Itens 1 e o schema do 5 estão
+entregues e provados (PR #12). Itens 2, 3, 4, 6 e a UI do 5 seguem abertos, detalhados no §4.3
+item 20. Dois ajustes que quem continuar precisa saber: a faixa 1 das alçadas foi ancorada no
+teto real de cada organização (10%), não nos 15% do desenho, para nenhuma passar a auto-aprovar
+mais do que antes; e o SLA por organização existe como coluna mas **o worker ainda lê a env var**
+(§4.3 item 22).
+
 **Critério de aceite**
 - As 3 credenciais de IA gerenciáveis, chave nunca retornando ao front, teste real
   batendo no provedor, tudo em audit_log.
@@ -618,6 +625,40 @@ Destaques por gravidade:
 18. **`organizations.ai_model_overrides` não tem tela** (Fase 2). A seleção de modelo por tipo
     de tarefa é configurável por organização no banco e respeitada pelo runtime, mas só editável
     por SQL. Lugar natural: a Administração da **Fase 3**.
+20. **Fase 3 entregue PARCIALMENTE (12/08/2026) — os itens abaixo do §2 dela seguem abertos.**
+    Entregues e provados: credenciais de IA por provedor (D01/D03) com "testar conexão" real, card
+    de billing (D02), alçadas em faixas com a correção do item 5 desta lista, e o schema das
+    configurações que saíram do código. **Não entregues**: (a) integrações em abas com catálogo
+    genérico — `integration_settings` existe como tabela (migration 0044) e **não tem nenhum
+    consumidor**; (b) formulário de WhatsApp e guard de rota em `/app/messages` — o menu
+    "Mensagens" continua inalcançável; (c) gate de Produtos e Propostas; (d) `FileDropzone`,
+    upload em lote no backend, allowlist no `DocumentsPanel` e anexo no compose de e-mail;
+    (e) a maior parte da UI do item 5 — CRUD de taxonomias e de templates de notificação, guard
+    de rate limit global, aplicação do `upload_max_bytes` nos controllers, tela de moeda/fuso/
+    idioma, `stages.requires_next_action`/`requires_expected_close_date` nos DTOs e no editor, e
+    tela de `ai_model_overrides`. O schema de tudo isso já existe (migrations 0041/0043/0044), o
+    que reduz o item restante a serviço + tela.
+
+21. **Ritual do §6.2 não cumprido na Fase 3**: sem e2e, sem screenshots com crítica visual, sem
+    revisão de segurança dedicada, sem republicação do artifact do §7 e sem a declaração de
+    coerência da Fase 4 (passo 6). Isso é o que impede declarar a fase fechada, mesmo com as
+    provas de teste/build que o PR #12 carrega.
+
+22. **`platform_settings` e `organization_holidays`/`business_hours` existem sem consumidor**
+    (migration 0041). O SLA continua lendo `sla_reassign_threshold_days`/
+    `sla_alert_threshold_days`? **Não** — o worker segue usando as env vars
+    `SLA_REASSIGN_THRESHOLD_DAYS`/`SLA_ALERT_THRESHOLD_DAYS` de `activities.ts:44-45`. As colunas
+    por organização foram criadas e tipadas, mas **a varredura de SLA ainda não as lê**, então o
+    achado A3 ("SLA por organização") está pela metade: configurável no banco, sem efeito.
+    Mesma situação para horário comercial e feriados. Quem fechar a Fase 3 tem de ligar isso no
+    worker, senão a tela vai mentir.
+
+23. **Migration 0046 é uma rede permanente, não um remendo pontual.** Ela existe porque 23
+    organizações reais nasceram sem faixas de alçada na janela entre `migrate:up` e o deploy da
+    API no `cmcrm-dev-01`. O mesmo intervalo existe em produção. Toda migration futura que semeie
+    configuração por organização precisa do par (seed no bootstrap + backfill idempotente), ou
+    reabre a mesma classe de bug.
+
 19. **Nenhum agente usa embeddings/transcrição como "tipo de tarefa" ainda.** O catálogo de
     modelos da Fase 2 já classifica os cinco tipos, mas `embeddings` e `transcricao` são
     resolvidos direto pelas activities de documento/reunião, não pelo `AGENT_TASK_TYPE`. Sem
@@ -633,7 +674,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
-| 3 | não iniciada | — | — | — | — | — | — |
+| 3 | **PARCIAL — NÃO FECHADA** | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (draft) | ver PR | API 76/76 · worker 19/19 · typecheck do workspace limpo · lint 0 erros · build verde · `approvals.spec.ts` reescrito para afirmar o comportamento novo (fila deixou de ser só-rejeitar; Gestor recusado / Diretor autorizado na faixa de exceção) | **revisão de segurança dedicada NÃO executada** | 12/08/2026 | **não declarada** — o passo 6 do §6.2 não foi executado porque a fase não fechou |
 | 4 | não iniciada | — | — | — | — | — | — |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |
