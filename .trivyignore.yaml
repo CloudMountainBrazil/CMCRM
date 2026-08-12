@@ -1,0 +1,69 @@
+# CMCRM — .trivyignore.yaml (Fase 5)
+#
+# Achado real confirmado no baseline Trivy da imagem cmcrm-api:fase5-baseline
+# (artifacts/security/fase-05/trivy-image-api-baseline.json) e registrado como
+# CMCRM-P5-005 (Alto) na Matriz de Achados: os Dockerfiles atuais (single-stage) copiam a
+# árvore de build inteira para a imagem "de produção" — incluindo o npm que já vem
+# empacotado dentro de `node:24-slim` (com SUAS PRÓPRIAS dependências vendorizadas
+# desatualizadas: tar/undici/ip-address/brace-expansion) e o cache do corepack
+# (`root/.cache/node/corepack/**`, o binário `pnpm.mjs` também vendoriza tar/undici).
+#
+# Confirmado por inspeção do PkgPath de cada achado abaixo: 100% deles apontam para
+# `usr/local/lib/node_modules/npm/**` ou `root/.cache/node/corepack/**` — nunca para
+# `workspace/production/node_modules/**` (a árvore de dependências REAL da aplicação).
+# Confirmado também que `production/pnpm-lock.yaml` não depende de `tar` (0 ocorrências) e
+# usa `ip-address@10.4.0`/`undici@8.10.0` (ambos já acima da FixedVersion reportada aqui) —
+# nenhum destes CVEs é explorável via código da aplicação em execução; o npm/pnpm bundlado
+# nunca é invocado depois do build.
+#
+# Fix estrutural real (NÃO aplicado nesta fase, mesmo padrão do CMCRM-P3-005 — mitigação
+# aqui, correção estrutural como item futuro por ser reescrita de Dockerfile com risco real
+# de quebrar a instalação dedicada, exige rodada de teste própria): reescrever as 3
+# Dockerfiles como multi-stage build (stage builder roda install+build; stage final parte de
+# `node:24-slim` limpo e copia só `dist/` + `node_modules` prunado, sem `npm`/corepack
+# cache). Revisar este arquivo quando isso acontecer — a lista abaixo deixa de ser
+# necessária no dia em que a imagem final não tiver mais `usr/local/lib/node_modules/npm`
+# nem `root/.cache/node/corepack` em nenhuma layer.
+#
+# Revisão obrigatória: a cada scan de release (SBOM/Grype), conferir se o PkgPath de
+# qualquer novo achado destes 4 pacotes continua nos dois prefixos acima — se algum
+# aparecer em `workspace/production/node_modules`, ESTE ARQUIVO NÃO O SUPRIME (Trivy só
+# ignora por path quando o path bate) e o achado deve virar um `CMCRM-P5-NNN` novo, real.
+
+vulnerabilities:
+  - id: CVE-2026-59873 # tar — npm/corepack bundlado, não app
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-59874
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-59871
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-59875
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: GHSA-r292-9mhp-454m
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-13149 # brace-expansion — npm bundlado, não app (app já usa versão corrigida)
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-14257
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-69152
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-69192 # ip-address — npm bundlado, não app (app usa 10.4.0, já corrigida)
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-54272
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-69198
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-12151 # undici — npm/corepack bundlado, não app (app usa 8.10.0, já corrigida)
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-15157
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-16728
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-16729
+    paths: ["usr/local/lib/node_modules/npm/**", "root/.cache/node/corepack/**"]
+  - id: CVE-2026-9679
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-11525
+    paths: ["usr/local/lib/node_modules/npm/**"]
+  - id: CVE-2026-6733
+    paths: ["usr/local/lib/node_modules/npm/**"]

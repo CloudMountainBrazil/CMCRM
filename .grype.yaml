@@ -1,0 +1,61 @@
+# CMCRM — .grype.yaml (Fase 5)
+#
+# Equivalente ao .trivyignore.yaml para o workflow de release (Syft+Grype), mesmo racional
+# do CMCRM-P5-005: os 3 Dockerfiles são single-stage e carregam npm/corepack empacotados
+# (com suas próprias deps vendorizadas desatualizadas) para dentro da imagem — nenhum dos
+# CVEs abaixo é da árvore real de dependências da aplicação (`production/pnpm-lock.yaml`
+# já usa as versões corrigidas de todos os pacotes listados, confirmado por grep antes de
+# escrever este arquivo).
+#
+# LIMITAÇÃO CONHECIDA (documentar, não esconder): ao contrário do `.trivyignore.yaml`
+# (escopado por PATH real dentro da imagem), o formato de ignore do Grype aqui escopa por
+# nome+tipo de pacote, não por path — mais frágil. Se um dia `tar`/`undici`/`ip-address`/
+# `brace-expansion` virarem dependência REAL vulnerável de `production/pnpm-lock.yaml` (não
+# só do npm/corepack empacotado), este arquivo suprimiria esse achado real também até ser
+# revisado manualmente. Mitigação: revisar este arquivo a cada bump de nenhuma dessas 4
+# libs aparecer mais aqui quando o fix estrutural (multi-stage build, CMCRM-P5-005) sair —
+# nesse dia, apagar o arquivo inteiro e conferir se o gate ainda passa limpo.
+ignore:
+  # Equivalente a --ignore-unfixed do Trivy: CVE sem correção disponível do fornecedor
+  # (ex. perl-base/zlib1g da imagem base node:24-slim/Debian) nunca bloqueia sozinho.
+  - fix-state: "not-fixed"
+
+  - vulnerability: CVE-2026-59873
+    package: { name: tar, type: npm }
+  - vulnerability: CVE-2026-59874
+    package: { name: tar, type: npm }
+  - vulnerability: CVE-2026-59871
+    package: { name: tar, type: npm }
+  - vulnerability: CVE-2026-59875
+    package: { name: tar, type: npm }
+  - vulnerability: GHSA-r292-9mhp-454m
+    package: { name: tar, type: npm }
+
+  - vulnerability: CVE-2026-13149
+    package: { name: brace-expansion, type: npm }
+  - vulnerability: CVE-2026-14257
+    package: { name: brace-expansion, type: npm }
+  - vulnerability: CVE-2026-69152
+    package: { name: brace-expansion, type: npm }
+
+  - vulnerability: CVE-2026-69192
+    package: { name: ip-address, type: npm }
+  - vulnerability: CVE-2026-54272
+    package: { name: ip-address, type: npm }
+  - vulnerability: CVE-2026-69198
+    package: { name: ip-address, type: npm }
+
+  - vulnerability: CVE-2026-12151
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-15157
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-16728
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-16729
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-9679
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-11525
+    package: { name: undici, type: npm }
+  - vulnerability: CVE-2026-6733
+    package: { name: undici, type: npm }

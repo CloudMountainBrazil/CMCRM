@@ -1,0 +1,16 @@
+# CMCRM — .gitleaksignore (Fase 5)
+#
+# Fingerprints triados manualmente após o scan do histórico completo (228 commits,
+# artifacts/security/fase-05/gitleaks-historico-completo.json). Os 7 achados abaixo são
+# falsos positivos confirmados (fragmento de path, porta+nome de banco em connection
+# string, nome de variável de ambiente) — nenhum segredo real. Nenhum novo fingerprint deve
+# ser adicionado aqui sem registro correspondente em
+# docs/engineering-control/00-matriz-de-achados.md (CMCRM-P5-002) justificando o motivo.
+
+4492fe11e4d73573712fc471d762a0dc5c9e4fff:docs/engineering-control/00-matriz-de-achados.md:generic-api-key:95
+535b4ac1a563ba09bc71f1963ac5222442713a15:docs/engineering-control/00-matriz-de-achados.md:generic-api-key:95
+535b4ac1a563ba09bc71f1963ac5222442713a15:docs/engineering-control/00-matriz-de-achados.md:generic-api-key:108
+b0dbcbf5795912f141bcfc5c9cde29110e096276:artifacts/reports/fase-01/antes/build.txt:generic-api-key:35
+693c6da2f20c63b1411e0e411f508076115ac41c:production/infra/temporal/.env.example:generic-api-key:29
+3acefced3ecf435e5b751ca66ec40e159ef7dc16:production/infra/keycloak/docker-compose.yml:generic-api-key:33
+3d88e9be294d41c62a613ff5e6f7835944f72355:prototype/packages/spike-03-keycloak/docker-compose.yml:generic-api-key:29

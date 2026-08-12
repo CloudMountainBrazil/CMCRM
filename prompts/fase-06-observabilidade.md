@@ -6,6 +6,83 @@ anterior. Todo o contexto necessário está neste prompt e nos artefatos anexado
 agir. Esta é a **última fase** do programa — ao fechá-la, produza o Relatório Final
 Consolidado em vez de um handoff para uma próxima fase.
 
+## 0. Handoff real da Fase 5 (fechada em 2026-08-12)
+
+Preencha esta seção com o que a Fase 5 realmente entregou (confirme com `git log`/execução
+real antes de confiar cegamente — pode ter mudado entre o fechamento da Fase 5 e a abertura
+desta conversa):
+
+- **Branch:** `eng/fase-05-vulnerabilidades`, a partir de `eng/fase-04-ameacas` (que por sua
+  vez ainda não está mergeada em `master` — **confirme o estado do merge de todas antes de
+  decidir a partir de qual branch trabalhar**; `master` hoje NÃO tem os fixes das Fases
+  3/4/5). Empurrada para `origin`, PR aberto contra `eng/fase-04-ameacas`, pronto para
+  revisão — merge NÃO feito (mesmo padrão de todas as fases anteriores).
+- **Gate: APROVADO COM RESSALVAS** (revisor de segurança independente, condicionado à
+  correção de uma regressão crítica encontrada por ele mesmo — ver abaixo).
+- **Pipeline de CI/CD de segurança completo e testado ao vivo**: `.github/workflows/ci.yml`
+  ganhou 5 jobs novos (`sast`=semgrep, `sca`=pnpm audit, `secrets`=gitleaks,
+  `iac-scan`=Trivy config, `container-scan`=Trivy image) + `.github/workflows/release.yml`
+  novo (SBOM via Syft + Grype, dispara por tag `v*`). **Um teste ponta a ponta real** (CVE
+  simulado num PR real, #5) confirmou detecção ao vivo no GitHub Actions e encontrou 3
+  defeitos reais de infraestrutura de CI só visíveis em checkout limpo do Actions
+  (permissões de SARIF, licenciamento pago do `gitleaks-action`, falha de instalação do
+  `trivy-action`) — todos corrigidos.
+- **Achado crítico real, corrigido com prova vermelho→verde:** `CMCRM-P5-013` — a própria
+  correção de segurança desta fase (migrar os 3 Dockerfiles de `root` para `USER node`)
+  quebrava upload de documentos/reuniões/comunicações (`FILESYSTEM_STORAGE_ROOT=/workspace/
+  data/documents-storage`, nunca chownado para o novo usuário). Encontrado pelo revisor
+  independente, não pelo implementador — reforça a prática de revisão adversarial com
+  reprodução real, não leitura de documentação.
+- **Achado estrutural real, não corrigido nesta fase, relevante para a Fase 6:**
+  `CMCRM-P5-011` — `container-scan` (só dispara em `push` para `master`) e `release.yml`
+  (só dispara por tag `v*` ou `workflow_dispatch`) **nunca rodaram num runner real do
+  GitHub Actions** — o GitHub só registra um workflow como disparável depois que ele existe
+  no branch `master`. Isso só se resolve automaticamente no primeiro merge/tag real — **se
+  a Fase 6 for a primeira a mergear para `master`, valide esses dois workflows em runner
+  real ANTES de confiar neles para qualquer dashboard/alerta de release.**
+- **Achado de infraestrutura externa, não resolvido:** após uma rajada de ~10 runs
+  completos de CI nesta fase (múltiplos jobs, vários builds de imagem Docker) em menos de
+  1h, o GitHub Actions parou de disparar novos runs para pushes subsequentes — sem erro
+  visível, sem incidente de plataforma, sem run pendente. Hipótese mais provável (não
+  confirmada, falta escopo `admin:org` no token disponível): esgotamento de minutos
+  incluídos do plano gratuito de Actions da organização. **Se a Fase 6 também gerar muito
+  CI (dashboards/alertas costumam ter workflow de validação), cheque
+  `https://github.com/organizations/ASFKM/settings/billing` antes de disparar rajadas
+  grandes.**
+- **Achado real sobre limite de plataforma:** `CMCRM-P5-008` — este repositório está no
+  plano GitHub Free; branch protection/required status checks exigem plano pago. O
+  "bloqueio de release" desta fase é hoje só CI vermelho + convenção humana, não uma trava
+  de plataforma real. Decisão de upgrade de plano é do usuário, não resolvida por nenhuma
+  fase até agora — relevante se a Fase 6 também depender de gates de CI para dashboards
+  "obrigatórios".
+- **Gap de ferramenta real, documentado (não fabricado):** `CMCRM-P5-010` — Trivy `config`
+  (scanner de misconfiguração) **não suporta `docker-compose.yml` em nenhuma versão**
+  (confirmado via `--help`, só `[azure-arm, cloudformation, dockerfile, helm, kubernetes,
+  terraform, terraformplan-json, terraformplan-snapshot, ansible]`). Os 4
+  `docker-compose.yml` de produção (`infra/dedicated`, `infra/keycloak`, `infra/temporal`,
+  `packages/db`) nunca tiveram misconfiguração verificada por ferramenta nenhuma. Se a Fase
+  6 instrumentar esses containers, considere isso: zero validação automatizada de
+  configuração deles até hoje.
+- **Imagens Docker prontas para instrumentação:** as 3 imagens (api/web/worker) agora rodam
+  como usuário não-root (`node`), com `HEALTHCHECK` real em `api`/`web` (via `/api/health` e
+  `/`) — `worker` deliberadamente sem HEALTHCHECK (confirmado que não expõe porta
+  HTTP/métricas nenhuma, não fabricado). Ponto de partida real para métricas de container.
+- **SBOM real gerado para `web`/`worker`** (`artifacts/sbom/baseline-2026-08-11/`); `api`
+  pendente do primeiro `release.yml` real em runner do Actions (bloqueado localmente por
+  falta de memória no host de dev, não um problema do pipeline em si).
+- **Dashboard de vulnerabilidades:** **não existe URL própria** — é a Matriz de Achados em
+  Markdown (`docs/engineering-control/00-matriz-de-achados.md`) + relatórios SARIF/JSON
+  publicados como artifact de cada run de CI (retention 90-365 dias). GitHub Advanced
+  Security **não está habilitado** neste repositório privado (decisão `D9`,
+  `00-registro-de-decisoes.md`) — não linkar para um "Security tab" que não existe. Se a
+  Fase 6 quiser linkar o dashboard de vulnerabilidades a partir de um dashboard de
+  saúde/segurança novo, o link correto é para o arquivo Markdown no repositório, não para
+  uma URL de serviço externo.
+- **Metodologia validada nesta fase, reaproveitável:** revisão adversarial com REPRODUÇÃO
+  real (SSH + Docker + `gh api`), não confiança na documentação, pegou uma regressão
+  funcional crítica e um erro de contagem que uma leitura pura não pegaria — mesma lição já
+  registrada na Fase 3, reconfirmada aqui.
+
 ## 1. Identificação da fase
 Fase 6 de 6 (última) — Logs, observabilidade e análise de bugs.
 
