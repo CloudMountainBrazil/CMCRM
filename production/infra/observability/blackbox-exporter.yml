@@ -1,0 +1,13 @@
+# Fase 6, item 7 (alerta "endpoint indisponível"): módulo mínimo do blackbox_exporter,
+# usado só para provar de verdade que o /api/health real responde 2xx. `insecure_skip_verify`
+# porque `apps/api` roda em dev com HTTPS de certificado local não confiável por CA pública
+# (mesmo padrão usado pelo restante do stack de observabilidade neste host).
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      valid_status_codes: [200]
+      method: GET
+      tls_config:
+        insecure_skip_verify: true

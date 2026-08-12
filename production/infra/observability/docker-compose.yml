@@ -86,6 +86,25 @@ services:
     networks:
       - cmcrm_observability
 
+  # Fase 6, item 7: sonda HTTP real para o alerta "endpoint indisponível" (`/api/health`).
+  # `apps/api`/`apps/web`/worker rodam como processo direto no host (fora do Docker, doc
+  # 10 §3), então o Prometheus não tem como fazer `up{}` neles via scrape nativo --
+  # blackbox_exporter é o padrão da própria comunidade Prometheus para esse caso (sonda
+  # HTTP pull, resultado vira métrica `probe_success` escrapeada normalmente). Container
+  # consegue alcançar `192.168.3.197:3000` (IP real da LAN do host) pela rede bridge do
+  # projeto -- confirmado rodando um container de teste na mesma rede antes de commitar.
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: cmcrm-observability-blackbox-exporter
+    restart: unless-stopped
+    command: ["--config.file=/etc/blackbox/blackbox-exporter.yml"]
+    volumes:
+      - ./blackbox-exporter.yml:/etc/blackbox/blackbox-exporter.yml:ro
+    ports:
+      - "127.0.0.1:9115:9115"
+    networks:
+      - cmcrm_observability
+
   grafana:
     image: grafana/grafana:11.4.0
     container_name: cmcrm-observability-grafana
