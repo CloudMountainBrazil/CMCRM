@@ -1,0 +1,847 @@
+# CMCRM — Doc 14: Plano de Produção v1.0
+
+**Status**: aprovado pelo dono do produto em 12/08/2026
+**Origem**: conversa de levantamento (16 itens + 2 auditorias independentes)
+**Painel de acompanhamento**: ver §7
+**Regra de ouro**: nenhuma fase fecha sem prova real. Nada de mock, nada de "deve
+funcionar". Se não foi provado, o relatório de fechamento diz que não foi provado.
+
+---
+
+## §1 — Visão e princípios
+
+### 1.1 O que este plano é
+O CMCRM tem muita funcionalidade construída e **não está pronto para produção**. Duas
+auditorias independentes (Administração e runtime de IA) confirmaram lacunas
+estruturais — não de acabamento, mas de ausência: não é possível desativar um usuário,
+não existe uma linha de código de LGPD/retenção, e o painel de orçamento de IA reporta
+menos do que a fatura real.
+
+Este documento sequencia a correção em **7 fases**, cada uma executada em **uma conversa
+nova**. O §6 traz o prompt de abertura de cada fase.
+
+### 1.2 Princípios inegociáveis
+1. **Bloqueadores de produção primeiro.** Conformidade e governança antes de recurso novo.
+2. **Bug corrigido na fase que toca a área.** Não há fase de "limpeza" — quem constrói
+   sobre uma base quebrada, conserta primeiro.
+3. **IA sugere, usuário confirma.** Nenhuma ação da IA executa sozinha sem confirmação
+   explícita, exceto onde o admin configurar autonomia maior.
+4. **Determinístico antes de LLM.** O que dá para calcular no banco, calcula-se no banco.
+   LLM só onde há raciocínio real. Isso vale dinheiro e confiabilidade.
+5. **Honestidade sobre dado ausente.** Card sem dado suficiente diz isso. Nunca inventa.
+6. **Proveniência sempre.** Todo dado enriquecido ou gerado por IA mostra origem e data.
+7. **Nenhuma pendência atravessa fase em silêncio.** Toda fase termina verificando se a
+   fase seguinte continua coerente com o que foi entregue — e corrigindo o plano dela
+   quando não continua. O ritual está no §6.2, passo 6.
+
+### 1.3 Ambiente
+- Host: `cmcrm-dev-01` (192.168.3.197), usuário `sakae`, chave `openai_ops_ed25519`
+- Repo: `~/projects/cmcrm` — subprojeto ativo `production/`
+- Branch base: `master` (HEAD na abertura: `b3c6f8a`)
+- Design system: `prototype/packages/design-system` (workspace glob, **nunca copiar**)
+- Stack: NestJS/Fastify + React/Vite + PostgreSQL (RLS) + Temporal + Keycloak + Kysely
+
+---
+
+## §2 — As 7 fases
+
+### Fase 1 — Conformidade, governança e ciclo de vida
+**Por que primeiro**: são os três bloqueadores absolutos de produção. Nenhum cliente
+sério assina um CRM em que não se desliga um funcionário e que não tem política de dados.
+
+**Escopo**
+1. **Ciclo de vida de usuário**: desativar, reativar e remover usuário.
+   Hoje `users.status` só aceita `ativo`/`convite-pendente` (migration 0003:151) e o
+   controller só tem GET / `PATCH me` / `POST invite` / `PATCH :id/assignment`.
+   Inclui: revogação de sessão no Keycloak, reatribuição de carteira do usuário
+   desativado, e bloqueio de login.
+2. **Perfis de permissão editáveis**. Hoje são 4 perfis fixos (migration 0003:51-101),
+   tabela **sem `organization_id` e sem RLS**, e a autorização real está hardcoded por
+   slug em `business-write.guard.ts:59`, `ai-governance.guard.ts:59`,
+   `sales-target-write.guard.ts:51`, `approvals/approval-decider.guard.ts:53-54`.
+   Entregar: perfis por organização, permissões como **dados** (não texto descritivo),
+   guards lendo do banco, CRUD na Administração.
+3. **Equipes**: renomear, trocar gestor, desativar, excluir (hoje só criam).
+4. **LGPD e retenção** — hoje **zero linhas** no repositório inteiro:
+   política de retenção configurável por tipo de dado, expurgo agendado,
+   anonimização de contato, atendimento a direito ao esquecimento, retenção de
+   `audit_log` (hoje cresce indefinidamente).
+5. **Exportação de dados** do tenant (não existe nenhuma; só há import de CSV).
+
+**Critério de aceite**
+- Usuário desativado não consegue autenticar e some das listas de atribuição — provado e2e.
+- Um 5º perfil é criado pela UI, restringe um módulo de verdade, e o guard respeita —
+  provado e2e com dois usuários de perfis diferentes.
+- Expurgo roda e apaga dado real de teste; audit_log registra a operação.
+- Export gera arquivo íntegro e reimportável.
+- Suite completa verde + revisão de segurança sem Alto/Crítico aberto.
+
+**Riscos**
+- Mexer em guards de autorização é a mudança mais perigosa do plano inteiro. Exige teste
+  com múltiplos perfis e revisão de segurança dedicada.
+- Migração dos 4 perfis existentes para o modelo novo sem quebrar organizações atuais.
+
+---
+
+### Fase 2 — Runtime de IA: custo, confiabilidade e modelo por tarefa
+**Por que agora**: o sistema está gastando dinheiro que não contabiliza, e todas as fases
+seguintes constroem em cima do runtime de IA. Consertar depois significa refazer.
+
+**Escopo — correções (todas verificadas na auditoria)**
+1. **Retry com backoff** no caminho de IA. Hoje um 429 aborta a execução
+   (`agent-runtime.ts:1226-1239`), a activity grava `falha` **sem lançar exceção**
+   (`activities.ts:1084-1087`) e o retry do Temporal (`workflows.ts:318-321`) nunca
+   dispara — os tokens já pagos são perdidos. Tratar `Retry-After` (o adapter Microsoft
+   já faz isso; a IA não).
+2. **Cache de prompt**. Hoje zero (`grep cache_control` = 0). Guardrail + system prompt
+   + todos os schemas de tools são reenviados em cada um dos até 5 passos.
+   ⚠ Verificar o mínimo cacheável do modelo escolhido antes de prometer economia
+   (varia por modelo; em alguns é 4096 tokens, e prefixo menor não cacheia).
+3. **Janela de contexto do copiloto**. Hoje `copilot.service.ts:144-151` carrega a
+   conversa inteira, sem limite — custo cresce quadraticamente.
+4. **Contabilizar TODO custo de IA**: briefing de reunião descarta `usage`
+   (`activities.ts:661-662`), transcrição descarta `costUsd`, OCR de CNPJ não mede nada.
+   Nenhum checa `ai_enabled` nem orçamento. **O painel de orçamento mente hoje.**
+5. **`autonomy_level` passa a ter efeito real.** Hoje é configurável na UI e
+   `grep autonomy` em `infra/temporal/` retorna **zero**.
+6. **`dry_run` para de gastar dinheiro real** (`activities.ts:1065`).
+7. **Execução truncada deixa de contar como sucesso** (`agent-runtime.ts:1408-1417`).
+   Revisar `MAX_STEPS = 5`.
+8. **Tool calls em paralelo** (`agent-runtime.ts:1264-1396` roda em série).
+9. **Structured output com `strict: true`** nos agentes; falha de parse deixa de ser
+   engolida (`:1266-1271`) e vira erro visível no trace.
+10. **Tools analíticas param de fazer full table scan** (`query_seller_activity`,
+    `query_win_rate_series`, `query_lead_origin_performance`) — filtro no SQL, não em JS.
+11. **Disparo automático do `comunicacao` respeita o toggle** (`ai-agent-trigger.ts:58-94`
+    hoje bypassa `ai-agents.service.ts:238`).
+12. **Catálogos duplicados sincronizados** — `list_opportunity_activities` é anunciada
+    pela API e exibida na UI, e não existe no runtime.
+13. **OCR de CNPJ movido para Activity do Temporal** (hoje roda dentro do request HTTP,
+    contrariando a regra do próprio repo, bloqueando por até 30s).
+
+**Escopo — modelo por tarefa**
+Hoje TODA tarefa usa o mesmo modelo barato, um por provedor
+(`agent-runtime.ts:41-45`), sem distinção entre extrair um CNPJ e analisar uma conta.
+Entregar: **seleção de modelo por tipo de tarefa**, configurável, com fallback entre
+provedores (hoje inexistente).
+
+Eixo de decisão (validar preço/disponibilidade na implementação — muda rápido):
+| Tipo de tarefa | Perfil | Exemplos no CMCRM |
+|---|---|---|
+| Extração/classificação estruturada | modelo rápido e barato | OCR de CNPJ, extração de assinatura, qualificação inicial de lead |
+| Redação assistida | intermediário | rascunho de e-mail, resumo de reunião, digest |
+| Raciocínio e análise | modelo forte | inteligência de conta, análise de IA, previsão, copiloto multi-turno |
+| Embeddings / transcrição | especializado | RAG de documentos, gravação de reunião |
+
+⚠ **Consultar as referências de API (`claude-api`, `openai-api`, `gemini-api`) na hora
+de implementar — nunca decidir de memória.** Registrar a tabela de preços real no código,
+com data de verificação (a atual nunca foi conferida contra fatura, por admissão própria
+em `agent-runtime.ts:33-40`).
+
+**Escopo — adapters não provados**
+Anthropic e Gemini **nunca foram executados de verdade** (comentários `:566-575`,
+`:640-646`). O Gemini tem colisão provável de `tool_call_id` entre passos
+(`:711` vs `:652-655`). Provar com credencial real ou marcar como não suportado.
+
+**Critério de aceite**
+- 429 simulado: execução se recupera, não perde tokens, e o trace mostra o retry.
+- Cache de prompt medido: `cache_read` > 0 em execução repetida (ou justificativa
+  documentada de por que o prefixo não atinge o mínimo do modelo).
+- Custo de briefing, transcrição e OCR aparece em `ai_runs` e no acumulado mensal.
+- Mudar `autonomy_level` na UI muda o comportamento do agente — provado e2e.
+- `dry_run` executa sem custo — provado com o acumulado antes/depois.
+- Adapter de cada provedor suportado provado com credencial real, ou marcado
+  explicitamente como não suportado na UI.
+
+---
+
+### Fase 3 — Administração completa e catálogo de integrações
+**Escopo**
+1. **Credenciais de IA** (item 1): uma por provider (OpenAI/Anthropic/Gemini), lista
+   sempre mostrando os 3; chave write-only (nunca volta ao front); "Testar conexão"
+   real; restrito a admin da org; toda operação em `audit_log`.
+   **Card de billing** com faturado-plataforma (CMSaaS `cycle_billed_cost_usd`) e
+   estimado-chave-própria (`ai_runs.cost_usd`) lado a lado, total e barra de orçamento.
+   → depende da Fase 2 (custo contabilizado corretamente).
+2. **Integrações com abas** (item 2): E-mail / Calendário / Outras integrações.
+   "Outras" é um **catálogo genérico extensível** (registry) — nova integração é uma
+   entrada, não uma tela.
+3. **Formulário de WhatsApp** (item 5) — o endpoint existe
+   (`PATCH /organizations/me/whatsapp-config`), **nenhuma UI chama**, então
+   `whatsappConfigured` nunca vira true pela interface e o menu "Mensagens" é
+   inalcançável. Entra no catálogo. **Mais guard de rota** em `/app/messages`.
+4. **Gate de Produtos e Propostas** (item 10): só aparecem com a integração PreSales
+   configurada; menu + guard de rota, mesmo mecanismo do WhatsApp.
+   A integração em si fica como **pendência registrada** (§4.3), não se implementa agora.
+5. **Configurações que hoje só existem no código** (auditoria A3-A10):
+   - SLA **por organização** (hoje env var global para toda a instalação:
+     `activities.ts:37-38`, aplicada no loop de todas as orgs)
+   - Horário comercial e feriados (hoje SLA conta dias corridos)
+   - Alçadas de aprovação com faixas, níveis, prazo e escalonamento
+     (hoje um único percentual global)
+   - Limite de upload (hoje 10MB fixo em `main.ts:105`) — **confirmar 25MB com o dono**
+   - Moeda, fuso e idioma (colunas existem em 0003:28-30, sem tela e sem endpoint;
+     `BRL` hardcoded em 4 serviços e cravado no tipo do Meu Dia)
+   - Taxonomias com CRUD: origens de lead, tipos de empresa, prioridades, status de
+     proposta, **motivos de perda** (hoje texto livre agregado por string —
+     `analytics.service.ts:332-335`)
+   - Templates de notificação (hoje strings hardcoded em português no worker)
+   - Rate limit global de API (hoje inexistente)
+   - `stages.requires_next_action` / `requires_expected_close_date`: são **aplicados**
+     (`opportunities.service.ts:486-488`) e **não existem nos DTOs nem no editor** —
+     a tela mais madura da Administração não configura a única regra que o backend impõe
+6. **Componente `FileDropzone`** no design system (item 4): drag-and-drop **e** botão,
+   envio em lote, barra de progresso por arquivo, lista de enviados com metadados,
+   validação de tipo/tamanho, erro e retry por arquivo, acessível por teclado.
+   Aplicado nos 5 pontos: documentos, gravação de reunião, import CSV, cartão CNPJ e
+   **anexo no compose de e-mail** (que hoje não existe — `EmailQueueView.tsx:117`).
+   ⚠ Lote exige mudança no backend: os controllers leem um campo multipart único `'file'`.
+   ⚠ Progresso real exige XHR ou stream — `fetch` simples não reporta progresso de upload.
+   ⚠ `DocumentsPanel` hoje aceita **qualquer** tipo de arquivo — definir allowlist.
+
+**Critério de aceite**
+- As 3 credenciais de IA gerenciáveis, chave nunca retornando ao front, teste real
+  batendo no provedor, tudo em audit_log.
+- Card de billing bate com a soma de `ai_runs` do período (conferido à mão).
+- WhatsApp configurável pela UI → item "Mensagens" aparece; rota bloqueada quando não.
+- SLA configurado numa org não afeta outra — provado com duas organizações.
+- Upload em lote de 5 arquivos com progresso individual e 1 falha isolada.
+
+---
+
+### Fase 4 — Dados de empresa e contato
+**Escopo**
+1. **Econodata corrigida e real** (item 2). A API foi **validada em 12/08** e o código
+   atual está 100% quebrado — 4 erros fatais:
+   | # | Código atual | Real (HTTP 200 confirmado) |
+   |---|---|---|
+   | 1 | header `x-api-token` | **`Authorization: Bearer`** (o atual dá 401 sempre) |
+   | 2 | body `{cnpj}` | **`{"criterios":{"cnpj":"..."}}`** |
+   | 3 | não envia seleção | **`"incluir":[...]`** obrigatório, senão volta vazio |
+   | 4 | `body.decisores[]` | **`body.empresa.contatosAvancados.decisores.itens[]`** |
+   Campos do decisor também errados: o real é `{nome, cargos[] (ARRAY), tipo,
+   nivelDecisao, classificacaoMacro[], classificacaoMicro[], emails (array|null),
+   urlFoto, redesSociais[], dataDado}` — `cargo`→`cargos[]`, `email`→`emails[]`, e
+   **`telefone` não existe** no decisor. **Paginação obrigatória** (`total`, `temMais`).
+   5 buckets validados: `cadastro`, `estrategico`, `perfilNegocio`, `contatosBasicos`,
+   `contatosAvancados`. Doc: econodata-tecnologia.github.io/api-v4-docs
+   ⚠ Chave `ek_live_...` está em `production/.env` e **passou pelo histórico do chat —
+   ROTACIONAR antes de produção.**
+   ⚠ Cada chamada consome cota real: pedir buckets sob demanda, com teto configurável.
+2. **Orquestrador único de enriquecimento**: hoje BrasilAPI (`cnpj-enrichment/`) e
+   Econodata (`account-intelligence/`) são módulos independentes com colunas duplicadas
+   em `companies` e `leads`. Unificar com **proveniência por campo** (fonte + data +
+   confiança). A Econodata devolve `origem` de cada dado (ex.: headcount "Linkedin",
+   faturamento "Documentos financeiros") — usar isso.
+   **Regra dura: nunca sobrescrever campo editado à mão pelo usuário.**
+3. **Histórico e re-enriquecimento**: versionar cada enriquecimento, sinalizar dado
+   velho, reprocessar. Disparo **manual + agendado periódico + teto de cota**
+   (não automático na criação).
+4. **Visualização** (item 3): hoje `selectDetail()` já devolve `cnaeCode`,
+   `registrationStatus`, `companySize`, `address`, `enrichedAt` etc. no
+   `GET /companies/:id` — e o `CompanyDetailDto` do front **não declara nenhum**, e o
+   card "Dados da empresa" não mostra nenhum. O dado é buscado, gravado, trafegado e
+   **descartado na UI**. Entregar: **card próprio** na ficha + colunas/filtros na lista.
+   Situação cadastral irregular é risco comercial — destaque visual.
+5. **Pessoas enriquecidas** (item 6): a aba Pessoas hoje mostra só nome + cargo,
+   ignorando e-mail, telefone, departamento e influência que **já vêm da API**.
+   Campos novos: data de nascimento (⚠ LGPD — entra na retenção da Fase 1) e entrada na
+   empresa; LinkedIn, foto, idioma, fuso; força de relacionamento (coluna
+   `relationship_strength` **existe e não é usada em lugar nenhum**), responsável,
+   canal preferido, notas; assistente/gatekeeper (nome, telefone, e-mail).
+6. **Postura como dimensão nova** (`stance`: sponsor/neutro/ofensor/…), mantendo
+   `influence` (alta/media/baixa) e `decision_role`.
+   ⚠ `decision_role` já tem o valor **"patrocinador"** (= sponsor) — renomear o rótulo
+   para não colidir na tela.
+   ⚠ Unificar os enums divergentes: `people` usa `alta/media/baixa`,
+   `AccountIntelligencePanel` usa `alto/medio/baixo`.
+7. **Aba HIERARQUIA (organograma)**: campo "reporta a" (self-FK) manual + **sugestão
+   automática** por cargo/nível que o usuário confirma.
+   ⚠ Guardas obrigatórias: ciclo (A→B→A) e pessoa de outra empresa/organização.
+   ⚠ Raízes múltiplas e empresas com muitos contatos precisam de tratamento visual.
+
+**Critério de aceite**
+- Enriquecimento real de uma empresa com CNPJ verdadeiro, mostrando faturamento,
+  headcount, sócios e decisores na tela, com fonte e data em cada campo.
+- Campo editado à mão sobrevive a um re-enriquecimento — provado.
+- Organograma monta a partir de dados reais e recusa ciclo.
+- Cota respeitada: consumo visível e bloqueio ao atingir o teto.
+
+---
+
+### Fase 5 — Pipeline, oportunidades, metas e relatórios
+**Escopo**
+1. **Separar Oportunidades de Pipeline** (item 9). Hoje `nav.ts:96-97` aponta os dois
+   para o **mesmo path** `/app/opportunities` — são dois itens de menu para uma tela.
+   - **Pipeline** vira visão **gerencial**: previsão de fechamento, conversão etapa a
+     etapa, gargalos com tempo médio, comparação entre pipelines e por vendedor.
+     Sem arrastar card.
+   - **Oportunidades** mantém Kanban + tabela.
+2. **Multi-pipeline funcional por tipo de negócio**. Hoje é inútil: o próprio código
+   admite que "o Kanban continua deliberadamente dirigido só pelo pipeline padrão" e que
+   criar um pipeline novo **não muda nada**. Entregar: tipo associado ao pipeline
+   (nova venda / renovação / expansão), oportunidade caindo no pipeline certo pelo tipo,
+   substituindo `resolveDefaultPipelineAndStage`.
+   ⚠ Definir regra de migração das oportunidades existentes (hoje todas no padrão).
+3. **IA na tela de Pipeline**: gargalos e negócios parados, previsão com probabilidade
+   explicada, higiene do funil (reusar o agente `qualidade-crm`), sugestão de próxima
+   etapa.
+   ⚠ **Pré-requisito**: gargalo e tempo-médio-na-etapa exigem **histórico de transição
+   de etapa**. Verificar se `audit_log` cobre; se não, criar tabela dedicada — e ser
+   honesto de que a métrica só fica confiável após acumular histórico.
+4. **Metas multi-métrica** (item 11). Hoje `sales_targets` só tem `amount` + `currency`
+   — meta exclusivamente monetária. Generalizar para `metric_key` + `unit` +
+   `target_value` + `direction` (ciclo de venda e tempo de resposta são "menor é
+   melhor") + `parent_target_id` (cascata) + `source` (líder/pessoal).
+   4 grupos de métricas: resultado, atividade (leading), pipeline, qualidade.
+   **Cascata** organização → equipe → vendedor, com quanto falta alocar.
+   **Metas pessoais** que o próprio usuário define, visíveis só para ele, fora do
+   forecast oficial — e exibidas como indicadores no Meu Dia (Fase 6).
+   IA: projeção do período, risco por vendedor com causa, sugestão de meta,
+   "o que fazer para bater a meta".
+5. **Pipeline em risco e Qualidade dos dados** (item 12): hoje `nav.ts:106-107` aponta
+   ambos para `/app/reports` **sem selecionar a aba** — por isso "não tem nada". O
+   conteúdo existe nas abas `pipeline-risco` e `qualidade-dados`. Corrigir o link
+   (aba via query string; hoje `ReportsPage` não lê a aba da URL) e **enriquecer**:
+   severidade, impacto financeiro, responsável, ação em lote, evolução no tempo,
+   IA priorizando o que corrigir primeiro.
+
+**Critério de aceite**
+- Menu sem itens duplicados; cada item leva ao lugar certo.
+- Criar oportunidade de renovação a coloca no pipeline de renovação automaticamente.
+- Meta de reuniões e meta de taxa de vitória convivem com meta de receita, cada uma
+  apurada corretamente, incluindo uma métrica "menor é melhor".
+- Cascata soma e sinaliza o não distribuído.
+- "Qualidade dos dados" abre na aba certa com severidade e ação em lote funcionando.
+
+---
+
+### Fase 6 — Inteligência de conta, Meu Dia e Análise de IA
+**Escopo**
+1. **Aba Inteligência** (item 7) — 4 grupos, 13 recursos:
+   - **Base**: sumário executivo com data e fonte; SOW estruturado (% , potencial,
+     atual, gap — hoje é string livre); buying power justificado (hoje badge sem porquê,
+     agora ligado a faturamento/porte reais da Fase 4); mapa de influência ligado ao
+     organograma.
+   - **Saúde e risco**: health score 0-100 com fatores explicados; riscos e alertas
+     (situação cadastral irregular, conta com um único contato, decisor **ofensor** sem
+     plano, oportunidade parada, silêncio prolongado).
+   - **Ação e contexto**: próximas melhores ações com botão de executar (sugere, usuário
+     confirma); "o que mudou desde sua última visita"; briefing pré-reunião.
+   - **Conversa e comparação**: temas/objeções/sentimento; Q&A em linguagem natural com
+     escopo travado na conta; whitespace de cross-sell pelo catálogo de produtos;
+     benchmark contra contas similares.
+   ⚠ **Pré-requisito**: ampliar as tools do `inteligencia-conta` — hoje só tem 4
+   (`get_company`, `get_account_contacts`, `list_company_opportunities`,
+   `list_recent_communications`) e não enxerga reuniões, documentos/RAG, tarefas nem
+   propostas. Sem isso os grupos de ação e comparação não têm matéria-prima.
+   ⚠ **Whitespace depende do catálogo de produtos**, que a Fase 3 colocou atrás do gate
+   do PreSales — resolver a dependência (mesmo gate ou fonte alternativa).
+   ⚠ Hoje `sowEstimate`/`purchasingPower`/`influenceMap` são **opcionais** e o modelo
+   pode responder só texto — a tela fica vazia de forma imprevisível. Exigir schema.
+   **Geração**: UMA chamada estruturada com todas as seções + cache, invalidado por
+   evento (nova comunicação, mudança de estágio), idade (>7 dias) ou botão. Abrir a
+   conta lê cache = custo zero. **Health score, riscos e digest são determinísticos —
+   calcular no banco, sem LLM.**
+2. **Meu Dia como centro de operação** (item 8) — 4 blocos:
+   - **Central de pendências**: aprovações de TODAS as categorias (hoje só `ia`;
+     desconto com valor/alçada/prazo não aparece), tarefas vencidas, SLA estourado,
+     fechamentos atrasados, comunicações aguardando resposta.
+   - **Painel comercial com gráficos**: meta do mês (medidor), evolução do pipeline
+     (linha), funil, distribuição por origem (pizza). A infra existe:
+     `BarChart`/`LineChart`/`PieChart`/`FunnelChart`/`Sparkline`/`StatTile`/`MeterTile`
+     e tokens `--chart-1..6`.
+   - **Briefing do dia por IA**: 3 linhas, 1 chamada/dia/usuário em cache.
+   - **Foco e contas em risco**: 3 oportunidades do dia com o porquê + contas cujo
+     health score caiu (reusa o motor da aba Inteligência).
+   - **Adapta ao papel**: vendedor vê o próprio; gestor vê equipe, ranking e onde
+     intervir. **Layout fixo com blocos que o usuário liga/desliga**, preferência salva.
+   - Indicadores das **metas pessoais** da Fase 5.
+   ⚠ Hoje já são 7 hooks independentes; somando blocos vira uma dezena de requisições.
+   **Criar endpoint agregador** — é a tela mais usada do CRM.
+3. **Análise de IA redesenhada** (item 13). Hoje é literalmente um `Textarea` + um botão
+   "Analisar" — folha em branco. Entregar: layout novo (resultado protagonista,
+   sugestões e salvas na lateral, campo ancorado), galeria de análises prontas,
+   sugestões a partir do dado real (**detecção determinística de variação; IA só
+   redige**), refinamento conversacional (reusar o mecanismo do copiloto), reaproveitar
+   e agendar (com guarda de orçamento).
+   ⚠ O agente `analise-ia` tem só 4 tools — ampliar, senão a galeria promete o que
+   não entrega.
+
+**Critério de aceite**
+- Abrir uma conta duas vezes não gera custo na segunda (cache provado).
+- Health score muda quando um fator real muda, e os fatores são exibidos.
+- Aprovação de desconto aparece no Meu Dia e é decidida ali.
+- Gestor e vendedor veem blocos diferentes — provado com dois usuários.
+- Análise de IA: clicar num card da galeria produz gráfico real.
+- Antes/depois de screenshot em 3 breakpoints, com crítica visual real (não só "renderizou").
+
+---
+
+### Fase 7 — Automação e produtividade
+**Escopo**
+1. **O CRM se preenche sozinho** (item 15, eixo 1):
+   - **Reunião → CRM**: hoje a IA extrai action items e eles **morrem como texto**
+     (`briefing.ts:43` pede `{summary, actionItems}`, `workflows.ts:184` grava em
+     `briefing_action_items`, `MeetingDetailPage.tsx:160` só renderiza a lista).
+     Passar a criar tarefas reais, contatos novos, objeções na conta e sugestão de
+     mudança de estágio — com confirmação.
+   - **E-mail → CRM**: compromissos, troca de decisor, sinal de risco, tarefa.
+   - **Nota de voz**: áudio curto pós-visita atualiza a oportunidade (reusa o pipeline
+     de transcrição das reuniões).
+2. **Read.ai** (item 16): integração específica, no catálogo da Fase 3, credencial por
+   organização. Webhook com **verificação de assinatura obrigatória**.
+   Traz: resumo + transcrição + capítulos; action items → tarefas reais;
+   participantes → contatos; tópicos e perguntas-chave → objeções da conta.
+   ⚠ **Ponto crítico: casar a reunião com a empresa/oportunidade certa** (domínio de
+   e-mail, evento de calendário, participante cadastrado). Prever fila de "reuniões não
+   associadas" para resolução manual — é onde integrações assim falham.
+   ⚠ **Decisão do dono: guardar as duas análises (Read.ai e CMCRM) e comparar.**
+   Isso paga IA em dobro. Definir critério e prazo de saída: após N reuniões, escolher
+   a fonte vencedora e desligar a outra. Sem isso vira custo recorrente esquecido.
+   ⚠ Transcrição de reunião com cliente é dado pessoal — entra na retenção da Fase 1.
+3. **Operação mais rápida** (item 15, eixo 2):
+   - **Busca global (Cmd+K) com ações** — não existe nada hoje. `search_vector` já
+     existe em `people`; verificar cobertura em companies/opportunities/leads.
+   - **Ações em massa e edição inline** nas listas.
+   - **Deduplicação assistida** de empresas e pessoas — não existe módulo nenhum.
+     ⚠ Merge é destrutivo: exige preview, reversibilidade e audit_log.
+4. **Confiança na IA** (item 15, eixo 3):
+   - **Desfazer** em um clique para toda ação da IA.
+   - **Proveniência padronizada** (converge com a Fase 4).
+   - **Digest proativo** matinal por e-mail/WhatsApp, degradando com elegância quando
+     o canal não estiver configurado.
+
+**Critério de aceite**
+- Uma reunião real vira tarefa real atribuída, provado ponta a ponta.
+- Cmd+K encontra empresa, pessoa e oportunidade e executa uma ação.
+- Merge de duplicata é revertido com sucesso.
+- Digest chega pelo canal configurado.
+
+---
+
+## §3 — Decisões do dono do produto (registro normativo)
+
+| # | Tema | Decisão |
+|---|---|---|
+| D01 | Credenciais de IA | Uma por provider (até 3), lista sempre mostrando os 3 |
+| D02 | Billing de IA | Faturado-plataforma e estimado-chave-própria lado a lado |
+| D03 | Segurança de credencial | Write-only + testar conexão + só admin + audit_log |
+| D04 | Integrações | Catálogo genérico extensível (registry) |
+| D05 | Credencial Econodata | Por organização, cifrada no banco (sai do `.env`) |
+| D06 | Enriquecimento | 4 frentes: mais dados, decisores→Pessoas, histórico, proveniência |
+| D07 | Disparo de enriquecimento | Manual + agendado + teto de cota (NÃO automático) |
+| D08 | Dados enriquecidos | Ficha **e** lista, em **card próprio** |
+| D09 | Uploads | Drag-and-drop + botão + lote + progresso + lista com metadados |
+| D10 | Menu Mensagens | Já implementado; falta UI de config e guard de rota |
+| D11 | Postura de contato | Campo NOVO, mantendo `influence` e `decision_role` |
+| D12 | Hierarquia | Manual + sugestão automática confirmada pelo usuário |
+| D13 | Campos de contato | Datas, redes, relacionamento, assistente — todos os 4 grupos |
+| D14 | Aba Inteligência | Todos os 4 grupos (13 recursos) |
+| D15 | Geração de inteligência | 1 chamada estruturada + cache por evento/idade/botão |
+| D16 | Autonomia da IA | Sugere e pré-preenche; **nada executa sem confirmação** |
+| D17 | Meu Dia | 4 blocos; adapta ao papel; blocos liga/desliga com preferência salva |
+| D18 | Pipeline vs Oportunidades | Pipeline = gerencial; Oportunidades = Kanban+tabela |
+| D19 | Multi-pipeline | Por tipo de negócio, automático |
+| D20 | IA no Pipeline | Gargalos, previsão, higiene, sugestão de etapa |
+| D21 | Produtos e Propostas | Só com integração PreSales; integração fica pendente |
+| D22 | Metas | 4 grupos de métricas + cascata + metas pessoais no Meu Dia |
+| D23 | Risco/Qualidade | Corrigir link para a aba certa e enriquecer a aba |
+| D24 | Análise de IA | Redesenho completo + galeria + sugestões + refino + agendar |
+| D25 | Ordem das fases | Bloqueadores de produção primeiro |
+| D26 | Bugs das auditorias | Distribuídos nas fases temáticas (sem fase 0) |
+| D27 | Registro | Doc versionado + artifact + prompt de handoff por fase |
+| D28 | Read.ai | Implementação específica; guardar as duas análises e comparar |
+| D29 | Sugestões próprias | Os 3 eixos aprovados (preenchimento, velocidade, confiança) |
+
+---
+
+## §4 — Achados críticos e pendências
+
+### 4.1 Bugs confirmados que a implementação DEVE corrigir
+Ver Fase 2 (13 itens de runtime de IA) e Fase 4 (4 erros fatais da Econodata).
+Destaques por gravidade:
+1. Econodata **nunca funcionou** — header e payload errados, 401 sempre.
+2. Painel de orçamento de IA **subestima o gasto** — briefing, transcrição e OCR não
+   são contabilizados.
+3. `autonomy_level` é configurável e **não tem efeito nenhum**.
+4. Sem retry: um 429 transitório **perde os tokens já pagos**.
+5. `dry_run` **gasta dinheiro real**.
+6. Execução truncada é gravada como **sucesso**.
+7. Não é possível **desativar um usuário** (compliance).
+8. **Zero código de LGPD/retenção/exportação**.
+9. Action items de reunião são **descartados**.
+10. `list_opportunity_activities` é exibida na UI e **não existe**.
+
+### 4.2 Armadilhas de nomenclatura
+- `opportunities.presales_user_id` é **pré-vendas como papel de usuário interno**, NÃO
+  tem relação com o produto Pre-Sales Compliance Platform. Quase toda ocorrência de
+  "presales" no repo é esse campo.
+- `decision_role` = "patrocinador" ≠ `stance` = "sponsor" (D11).
+- Enums de influência divergentes entre `people` e `AccountIntelligencePanel`.
+
+### 4.3 Pendências registradas (fora do escopo destas 7 fases)
+1. **Integração com o Pre-Sales Compliance Platform** (`commercial-assistant-ai`,
+   host `home-comercial-01` 192.168.3.166). Perguntas em aberto: contrato de API,
+   direção do sincronismo, autenticação, quem é dono do catálogo de produtos, o que
+   acontece com produtos/propostas já cadastrados. Gate F Fase 13 já estava bloqueada
+   por pré-requisito externo (ADR 0011).
+2. **Rotação da chave Econodata** `ek_live_...` — passou pelo histórico de chat.
+3. **Realm do Keycloak** não auditado (política de senha/sessão/MFA vive lá).
+4. **Conector genérico multi-fornecedor de inteligência de reuniões** (Fathom,
+   Fireflies, Gong) — o dono optou por implementação específica do Read.ai.
+
+---
+
+## §5 — Registro de fechamento por fase
+
+Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
+
+| Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
+|---|---|---|---|---|---|---|---|
+| 1 | não iniciada | — | — | — | — | — | — |
+| 2 | não iniciada | — | — | — | — | — | — |
+| 3 | não iniciada | — | — | — | — | — | — |
+| 4 | não iniciada | — | — | — | — | — | — |
+| 5 | não iniciada | — | — | — | — | — | — |
+| 6 | não iniciada | — | — | — | — | — | — |
+| 7 | não iniciada | — | — | — | — | — | — |
+
+A coluna **"Coerência da fase seguinte"** recebe a declaração do passo 6 do §6.2:
+*"coerente"* ou *"ajustei X, Y, Z porque…"*. Linha sem essa coluna preenchida = fase
+não fechada.
+
+**O que todo fechamento precisa conter**: arquivos alterados, testes executados com
+resultado real, resultado da revisão de segurança, validação visual quando houver UI,
+link do PR e status da CI, riscos conhecidos, pendências abertas, e a declaração de
+coerência. Mais a atualização deste doc, do artifact e do repositório no GitHub —
+os 6 passos do §6.2.
+
+---
+
+## §6 — Prompts de abertura por fase
+
+Cada fase roda numa conversa nova. Cole o bloco da fase (§6.3) — ele já referencia o
+contexto comum (§6.1) e o ritual de fechamento (§6.2), que a própria conversa lerá aqui.
+
+### 6.1 Contexto comum a todas as fases
+
+**Ambiente**
+- Host: `ssh -i ~/.ssh/openai_ops_ed25519 sakae@192.168.3.197`
+- Repo: `~/projects/cmcrm` — código em `production/`, docs em `docs/`
+- Branch: `master`, upstream `origin/master`
+- Remote: `github-cmcrm:ASFKM/CMCRM.git` (alias SSH — **push funciona a partir do dev-01**)
+- Design system: `prototype/packages/design-system` (workspace glob, **NUNCA copiar**)
+- Ative o Serena apontando para o caminho correto antes da primeira edição
+
+⚠ **Assimetria de GitHub, verificada em 12/08** — economiza tempo em toda fase:
+- No `cmcrm-dev-01`: `git push` funciona; o **`gh` está instalado e NÃO autenticado**.
+- No **host local**: `gh` autenticado como `asakaef`.
+→ Commit e push saem do dev-01; **PR e acompanhamento de CI usam o `gh` do host local**
+  (`gh pr create --repo ASFKM/CMCRM ...`, `gh run list --repo ASFKM/CMCRM`).
+  Não perca tempo tentando autenticar `gh` no dev-01.
+
+**Regras**
+- Nada de mock. Sem credencial ou dado real, diga isso no relatório — nunca simule sucesso.
+- IA sugere, usuário confirma (D16). O que der para calcular sem LLM, calcule sem LLM.
+- Toda saída de IA mostra origem e data.
+- Antes de mexer em modelo/provedor de IA, consulte as skills `claude-api` / `openai-api` /
+  `gemini-api`. Nunca decida preço ou capacidade de memória.
+- Não faça deploy nem merge sem pedido explícito. Commit/push/PR desta fase estão
+  autorizados pelo ritual §6.2 — merge para `master`, não.
+
+### 6.2 Ritual de fechamento — obrigatório em TODA fase
+
+Nenhuma fase está fechada sem os 6 passos. Execute na ordem.
+
+1. **Provar os critérios de aceite** do §2 da sua fase, um a um, com evidência real.
+   Para UI: screenshots em múltiplos breakpoints com crítica visual de verdade
+   (alinhamento, espaçamento, consistência) — "renderizou" não é validação.
+2. **Suíte completa + revisão de segurança.** Nenhum Alto/Crítico aberto ao fechar.
+3. **Atualizar este documento**: preencher a linha da fase no §5 (status, commit/PR,
+   testes, segurança, data, observações) e registrar no §4.3 qualquer pendência nova.
+4. **Republicar o artifact** do §7 — mesma URL, marcando a fase como concluída e
+   atualizando a barra de progresso. *(Esquecer isto é erro recorrente registrado.)*
+5. **Atualizar o repositório no GitHub**:
+   ```
+   # no cmcrm-dev-01
+   git checkout -b eng/fase-NN-<slug>        # nunca commitar direto em master
+   git add -A && git commit                   # mensagem descrevendo o que a fase entregou
+   git push -u origin eng/fase-NN-<slug>
+   # no host local (onde o gh está autenticado)
+   gh pr create --repo ASFKM/CMCRM --base master --head eng/fase-NN-<slug> \
+     --title "Fase NN — <nome>" --body "<escopo, provas, riscos>"
+   gh run list --repo ASFKM/CMCRM --limit 5   # acompanhar CI até verde
+   ```
+   Fechar a fase com CI vermelha é fechar a fase quebrada. **Não faça merge** — o PR
+   fica aberto para o dono decidir.
+6. **Verificar a coerência da fase seguinte** — este passo existe para nenhuma pendência
+   atravessar fases em silêncio. Antes de encerrar:
+   - Releia o §2 da fase N+1 e o prompt dela no §6.3.
+   - Pergunte-se, item a item: *o que a fase N+1 assume como pronto continua verdadeiro
+     depois do que eu entreguei?* Cheque especialmente os pré-requisitos declarados
+     ("depende de", "pré-requisito", "atenção") do cartão da fase seguinte.
+   - Se sua fase **deixou pendência, mudou uma decisão, renomeou algo, ou não entregou
+     algum item do escopo**, então **corrija o §2 e o §6.3 da fase seguinte agora**,
+     deixando explícito o que mudou — e registre no §5 da sua própria fase.
+   - Se sua fase criou trabalho novo que não cabe nela nem na seguinte, registre em §4.3.
+   - No relatório final, declare em uma frase: *"a Fase N+1 está coerente"* ou
+     *"ajustei a Fase N+1 em X, Y, Z porque…"*. Nunca encerre sem essa frase.
+
+**Relatório final**: arquivos alterados, testes com resultado real, resultado da revisão
+de segurança, validação visual quando houver UI, link do PR e status da CI, riscos
+conhecidos, pendências abertas, e a declaração de coerência do passo 6.
+
+### 6.3 Prompts por fase
+
+---
+
+**FASE 1 — Conformidade, governança e ciclo de vida**
+```
+Você vai executar a Fase 1 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1 (princípios), §2 Fase 1
+(seu escopo e aceite), §3 (decisões), §4 (achados e armadilhas), §5 (o que já fechou),
+§6.1 (ambiente e regras) e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar — sessões paralelas podem ter avançado.
+
+Sua fase entrega os três bloqueadores absolutos de produção:
+1. Ciclo de vida de usuário: desativar, reativar, remover — com revogação de sessão no
+   Keycloak, reatribuição da carteira e bloqueio de login. Hoje `users.status` só aceita
+   ativo/convite-pendente e não existe endpoint de desativação.
+2. Perfis de permissão editáveis por organização. Hoje são 4 perfis fixos, a tabela não
+   tem organization_id nem RLS, e a autorização real está hardcoded por slug em quatro
+   guards (business-write, ai-governance, sales-target-write, approval-decider).
+   Permissões viram DADOS; os guards passam a ler do banco.
+3. Equipes: renomear, trocar gestor, desativar, excluir.
+4. LGPD: retenção configurável, expurgo agendado, anonimização, direito ao esquecimento,
+   retenção de audit_log. Hoje há ZERO linhas disso no repositório.
+5. Exportação de dados do tenant.
+
+Atenção: mexer em guards de autorização é a mudança mais perigosa do plano inteiro.
+Teste com no mínimo dois usuários de perfis diferentes e peça revisão de segurança
+dedicada. Migre os 4 perfis existentes sem quebrar organizações atuais.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 2).
+```
+
+---
+
+**FASE 2 — Runtime de IA: custo, confiabilidade e modelo por tarefa**
+```
+Você vai executar a Fase 2 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 2, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase conserta o runtime de IA — o sistema gasta dinheiro que não contabiliza, e
+todas as fases seguintes constroem em cima disto. São 13 correções verificadas, todas
+com arquivo:linha no §2. As de maior impacto:
+- Sem retry: um 429 aborta a execução, a activity grava falha SEM lançar exceção, o
+  retry do Temporal nunca dispara, e os tokens já pagos são perdidos.
+- Zero cache de prompt: o prefixo inteiro é reenviado em até 5 passos.
+- Custo invisível: briefing, transcrição e OCR descartam o usage e não checam orçamento.
+  O painel de orçamento MENTE hoje.
+- autonomy_level é configurável na UI e não tem uma única referência no runtime.
+- dry_run gasta dinheiro real; execução truncada é gravada como sucesso.
+
+Mais: seleção de modelo POR TIPO DE TAREFA (hoje tudo usa o mesmo modelo barato), com
+fallback entre provedores. Consulte as skills claude-api / openai-api / gemini-api antes
+de escolher — nunca decida preço de memória — e registre a tabela de preços no código
+com data de verificação.
+
+Os adapters Anthropic e Gemini NUNCA foram executados de verdade. Prove com credencial
+real ou marque explicitamente como não suportados na UI. O Gemini tem colisão provável
+de tool_call_id entre passos.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 3 — ela depende do
+custo estar contabilizado para o card de billing ser honesto).
+```
+
+---
+
+**FASE 3 — Administração completa e catálogo de integrações**
+```
+Você vai executar a Fase 3 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 3, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` e confirme no §5 que a Fase 2 fechou — o card de billing
+depende do custo de IA estar contabilizado corretamente.
+
+Sua fase tira da variável de ambiente tudo o que um admin deveria configurar:
+1. Credenciais de IA: uma por provider (3), write-only, testar conexão real, só admin,
+   audit_log. Mais o card de billing (faturado-plataforma + estimado-chave-própria).
+2. Integrações em abas (E-mail / Calendário / Outras) com catálogo genérico extensível.
+3. Formulário de WhatsApp — o endpoint existe e NENHUMA UI chama, por isso o menu
+   "Mensagens" é hoje inalcançável. Mais guard de rota em /app/messages.
+4. Gate de Produtos e Propostas (integração PreSales fica como pendência, §4.3).
+5. Configurações faltantes: SLA POR ORGANIZAÇÃO (hoje env var global para toda a
+   instalação), horário comercial e feriados, alçadas com faixas e escalonamento,
+   limite de upload (confirmar 25MB com o dono), moeda/fuso/idioma (colunas existem
+   sem tela), taxonomias com CRUD, templates de notificação, rate limit global.
+6. Componente FileDropzone no design system: arrastar-soltar E botão, lote, progresso
+   por arquivo, lista com metadados, aplicado nos 5 pontos — incluindo o anexo no
+   compose de e-mail, que hoje não existe.
+
+Atenção: lote exige mudar o backend (os controllers leem um campo multipart único
+'file'); progresso real exige XHR ou stream, fetch simples não reporta; DocumentsPanel
+hoje aceita qualquer tipo de arquivo — defina allowlist.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 4).
+```
+
+---
+
+**FASE 4 — Dados de empresa e contato**
+```
+Você vai executar a Fase 4 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 4, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase conserta e liga o enriquecimento:
+1. Econodata: o código atual NUNCA funcionou. São 4 erros fatais (header, payload,
+   seleção de buckets, caminho de leitura), todos com o contrato real já validado em
+   12/08 no §2 Fase 4. Os campos do decisor também estão errados — cargos e emails são
+   ARRAYS, e telefone não existe no decisor. Há paginação obrigatória.
+   A chave está em production/.env. Cada chamada consome cota real: peça buckets sob
+   demanda e respeite o teto configurável.
+2. Orquestrador único BrasilAPI + Econodata com proveniência POR CAMPO (a Econodata
+   devolve a origem de cada dado — use). Regra dura: nunca sobrescrever campo editado
+   à mão pelo usuário.
+3. Histórico, re-enriquecimento e cota.
+4. Visualização: o backend JÁ devolve os campos enriquecidos no GET /companies/:id e o
+   CompanyDetailDto do front não declara nenhum. Card próprio na ficha + colunas e
+   filtros na lista. Situação cadastral irregular é risco comercial: destaque visual.
+5. Pessoas: a aba mostra só nome e cargo, ignorando e-mail, telefone, departamento e
+   influência que já vêm da API. Some os campos novos (nascimento entra na retenção da
+   Fase 1), postura como campo NOVO, e unifique os enums divergentes de influência.
+6. Aba HIERARQUIA: reports_to self-FK, sugestão automática confirmada pelo usuário.
+   Guardas obrigatórias contra ciclo e contra pessoa de outra organização.
+
+Atenção: decision_role já tem o valor "patrocinador" (= sponsor). Renomeie o rótulo
+para não colidir com a postura nova.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 5).
+```
+
+---
+
+**FASE 5 — Pipeline, oportunidades, metas e relatórios**
+```
+Você vai executar a Fase 5 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 5, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase entrega:
+1. Separar Oportunidades de Pipeline — hoje os dois itens de menu apontam para o MESMO
+   path. Pipeline vira visão gerencial (previsão, conversão etapa a etapa, gargalos,
+   comparação); Oportunidades mantém Kanban + tabela.
+2. Multi-pipeline funcional por TIPO DE NEGÓCIO. Hoje existe no banco e é inútil: o
+   próprio código admite que só o pipeline padrão dirige o Kanban e que criar um novo
+   não muda nada. Defina a regra de migração das oportunidades existentes.
+3. IA no Pipeline: gargalos, previsão explicada, higiene do funil (reuse o agente
+   qualidade-crm), sugestão de próxima etapa.
+4. Metas multi-métrica: generalize sales_targets (hoje só amount + currency) para
+   metric_key + unit + target_value + direction + parent_target_id + source. Quatro
+   grupos de métricas, cascata organização→equipe→vendedor, e metas pessoais.
+   ATENÇÃO à direção: ciclo de venda e tempo de resposta são "menor é melhor".
+5. Pipeline em risco e Qualidade dos dados: o conteúdo existe nas abas de Relatórios,
+   mas o menu não seleciona a aba — por isso "não tem nada". Corrija o link (o
+   ReportsPage hoje não lê a aba da URL) e enriqueça com severidade, impacto,
+   responsável, ação em lote e priorização por IA.
+
+Pré-requisito real: gargalo e tempo médio por etapa exigem histórico de transição de
+etapa. Verifique se o audit_log cobre; se não, crie tabela dedicada — e seja honesto
+de que a métrica só fica confiável depois de acumular histórico.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 6 — ela consome as
+metas pessoais no Meu Dia).
+```
+
+---
+
+**FASE 6 — Inteligência de conta, Meu Dia e Análise de IA**
+```
+Você vai executar a Fase 6 do plano de produção do CMCRM.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 6, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase entrega a camada que justifica "CRM operado por IA":
+1. Aba Inteligência — 13 recursos em 4 grupos (base, saúde/risco, ação/contexto,
+   conversa/comparação). Geração em UMA chamada estruturada com cache invalidado por
+   evento, idade ou botão: abrir a conta lê cache, custo zero.
+   Health score, riscos e digest são DETERMINÍSTICOS — calcule no banco, sem LLM.
+   Hoje sowEstimate/purchasingPower/influenceMap são opcionais e o modelo pode devolver
+   só texto: exija schema, senão a tela fica vazia de forma imprevisível.
+2. Meu Dia como centro de operação — 4 blocos, adaptado ao papel (vendedor x gestor),
+   layout fixo com blocos que o usuário liga/desliga. Inclui aprovações de TODAS as
+   categorias (hoje só 'ia'; desconto não aparece) e as metas pessoais da Fase 5.
+   Hoje já são 7 hooks independentes: crie um endpoint agregador, é a tela mais usada.
+3. Análise de IA redesenhada: hoje é um Textarea e um botão. Layout novo, galeria de
+   análises prontas, sugestões vindas do dado real (detecção determinística de variação,
+   IA só redige), refinamento conversacional (reuse o mecanismo do copiloto),
+   reaproveitar e agendar com guarda de orçamento.
+
+Pré-requisito: AMPLIE as tools dos agentes. O inteligencia-conta tem 4 e não enxerga
+reuniões, documentos/RAG, tarefas nem propostas; o analise-ia também tem 4. Sem isso,
+os grupos de ação/comparação e a galeria prometem o que não entregam.
+Dependência cruzada: o card de whitespace usa o catálogo de produtos, que a Fase 3
+colocou atrás do gate do PreSales — resolva (mesmo gate ou fonte alternativa).
+
+Carregue a skill de design antes de redesenhar e valide com screenshots reais.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 7).
+```
+
+---
+
+**FASE 7 — Automação e produtividade**
+```
+Você vai executar a Fase 7 do plano de produção do CMCRM — a última.
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 7, §3, §4, §5,
+§6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase ataca o maior atrito do CRM — o vendedor como digitador:
+1. Reunião → CRM: hoje a IA extrai os action items e eles MORREM como texto, sem virar
+   tarefa, contato ou etapa. Passe a criar tarefas reais, contatos novos, objeções na
+   conta e sugestão de mudança de estágio, sempre com confirmação.
+2. E-mail → CRM e nota de voz → CRM (reuse o pipeline de transcrição das reuniões).
+3. Read.ai: integração específica, no catálogo da Fase 3, credencial por organização,
+   verificação de assinatura do webhook OBRIGATÓRIA. Traz resumo, transcrição,
+   capítulos, action items → tarefas, participantes → contatos, tópicos → objeções.
+   Decisão do dono: guardar as duas análises (Read.ai e CMCRM) e comparar — isso paga
+   IA em dobro, então DEFINA critério e prazo de saída, senão vira custo permanente.
+   Ponto crítico: casar a reunião com a empresa/oportunidade certa. Preveja fila de
+   "reuniões não associadas" — é onde integrações assim falham.
+4. Busca global (Cmd+K) com ações, edição em massa, deduplicação assistida.
+   Merge é destrutivo: exige preview, reversibilidade e audit_log.
+5. Desfazer em um clique para ações da IA, proveniência padronizada, digest proativo
+   degradando com elegância quando o canal não estiver configurado.
+
+Transcrição de reunião com cliente é dado pessoal — encaixe na retenção da Fase 1.
+
+Encerre pelo ritual do §6.2. No passo 6, como não há Fase 8, faça o balanço final:
+releia o §4.3 e o §5 inteiros e produza a lista do que ficou aberto no programa,
+com recomendação de próximo passo para cada item.
+```
+
+---
+
+## §7 — Painel de acompanhamento (artifact)
+
+URL: https://claude.ai/code/artifact/d0c14269-2571-424d-ae6c-aa6cbbdb5ddb
+
+O artifact espelha este documento em formato visual: barra de progresso geral, cartão por
+fase com escopo/entrega/resultado esperado, e o registro de fechamento.
+**Republicar ao fim de cada fase** — é o mesmo erro registrado em
+`feedback_cmcrm_artifact_update_forgotten`: fechar a fase e esquecer o painel.
