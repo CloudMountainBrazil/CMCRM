@@ -750,25 +750,56 @@ arquivos** de `apps/web`.
 - **Commit:** ver relatório de fechamento (correção de documentação) · **Teste de
   regressão:** N/A
 
-### CMCRM-P5-011 — `container-scan`/`release.yml` nunca tinham rodado de verdade no GitHub Actions
+### CMCRM-P5-011 — `container-scan`/`release.yml` nunca rodaram de verdade no GitHub Actions (bloqueio estrutural confirmado)
 
 - **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
-- **Severidade:** Alta até confirmação — mesma classe do CMCRM-P5-006 (3 jobs já
-  encontraram defeito real só visível em checkout limpo do Actions; `container-scan` usa a
-  MESMA técnica Docker-direto já corrigida nos outros, risco reduzido mas não
-  confirmado) · **Probabilidade:** — · **Impacto:** Alto se houver defeito não descoberto
+- **Severidade:** Média (risco residual, não corrigível dentro desta fase — ver descrição)
+  · **Probabilidade:** — · **Impacto:** Médio (mitigado pelo fato de a MESMA técnica
+  Docker-direto já ter sido validada ao vivo em 3 outros jobs desta fase — `sast`,
+  `secrets`, `iac-scan` — todos usando o mesmo padrão `docker run aquasec/trivy`/
+  `zricethezav/gitleaks` que `container-scan`/`release.yml` também usam)
 - **Componente:** `.github/workflows/ci.yml` (job `container-scan`), `.github/workflows/release.yml`
-- **Descrição:** Achado do revisor independente. `container-scan` só roda em `push` para
-  `master` (nunca aconteceu ainda, branch da fase não mergeada); `release.yml` só dispara
-  por tag `v*` (nenhuma tag criada) OU `workflow_dispatch` manual. Toda a "prova" de que o
-  gate de imagem passa vinha de execução manual local em `cmcrm-dev-01`, nunca de um runner
-  real do Actions (disco/rede/acesso a `docker.sock` são diferentes).
-- **Evidência/Recomendação:** disparo manual de `release.yml` via `gh workflow run
-  release.yml --ref eng/fase-05-vulnerabilidades` (usa o trigger `workflow_dispatch` já
-  presente no arquivo) para validar de verdade antes do fechamento — ver resultado na seção
-  de teste ponta a ponta do relatório de fechamento.
-- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** [a atualizar com o
-  resultado do disparo manual]
+- **Descrição:** Achado do revisor independente, investigado até a causa raiz. Tentativa
+  real de validar via `gh workflow run release.yml --ref eng/fase-05-vulnerabilidades`
+  (usa o trigger `workflow_dispatch` já presente no arquivo, que não depende de tag nem de
+  `master`) — resultado: `HTTP 404: Not Found`. Causa raiz confirmada: **o GitHub só
+  registra um workflow como disparável (`workflow_dispatch` via API/CLI, listagem em
+  `actions/workflows`) depois que o arquivo existe no branch DEFAULT do repositório**
+  (`master`) — não basta existir na branch da fase. `gh api
+  repos/ASFKM/CMCRM/actions/workflows` confirma: `release.yml` não aparece na lista.
+  Consequência estrutural: **é impossível testar `container-scan` (só dispara em `push`
+  para `master`) e `release.yml` (só dispara por tag `v*` ou `workflow_dispatch`) num
+  runner real do Actions antes de `master` receber essas mudanças** — conflito inerente
+  entre o padrão "uma fase por branch, nunca commit direto em `master`" deste programa
+  (D2, `00-registro-de-decisoes.md`) e a exigência do GitHub de que o workflow já exista no
+  branch default para ser disparável fora de `push`/`pull_request`. Tentativa adicional:
+  disparar `ci.yml` (que já está registrado, por já ter rodado via PR) via push real para
+  observar `container-scan` — bloqueada por um problema DIFERENTE e não diagnosticado:
+  pushes para o branch de teste desta fase pararam de disparar `pull_request`
+  `synchronize` no GitHub Actions por um período >40 minutos sem incidente reportado em
+  githubstatus.com, sem run "queued"/"waiting" pendente (`gh api
+  repos/ASFKM/CMCRM/actions/runs?status=queued` → `0`), e sem explicação visível via API
+  com o escopo de token disponível (falta `admin:org` para checar uso/limite de minutos de
+  Actions da organização) — hipótese mais provável é esgotamento de minutos incluídos do
+  plano gratuito de Actions da organização após a rajada de ~10 runs completos desta fase
+  em menos de 1h, mas não confirmada.
+- **Mitigação de risco aplicada:** o padrão de invocação Docker-direto do Trivy (usado em
+  `container-scan`) já foi comprovado funcionando de verdade no Actions via o job
+  `iac-scan` (mesma imagem `aquasec/trivy:0.73.0`, mesmo padrão `docker run -v
+  ${{ github.workspace }}:/repo`); o mesmo vale para `zricethezav/gitleaks:latest` via o
+  job `secrets`. O risco residual real não é "o comando Docker vai falhar" (já provado que
+  não falha nesse ambiente), é especificamente "montar `/var/run/docker.sock` e buildar 3
+  imagens via matrix strategy pode ter uma pegadinha própria não coberta pelos outros
+  jobs" — não eliminado, apenas reduzido pela evidência indireta.
+- **Recomendação:** Antes de criar a primeira tag `v*` real ou fazer o primeiro merge para
+  `master` que inclua esta fase, validar manualmente `container-scan`/`release.yml` num
+  runner real (torna-se possível automaticamente assim que `master` tiver o arquivo) —
+  registrar esse passo explicitamente no checklist de releaseiness da próxima fase que
+  tocar `master` (Fase 6 ou fechamento do programa).
+- **Responsável:** implementador desta fase (investigação) · quem fizer o primeiro merge
+  para `master`/primeira tag (validação) · **Prazo:** antes da primeira tag `v*` real ·
+  **Status:** Aberto — bloqueio estrutural documentado, não corrigível sem alterar a
+  branch strategy do programa
 
 ### CMCRM-P5-012 — `.env` no contexto de build Docker nunca tinha um registro formal na Matriz (retroativo)
 
