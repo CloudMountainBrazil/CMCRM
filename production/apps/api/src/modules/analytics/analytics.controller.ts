@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -6,6 +6,8 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { AnalyticsService } from "./analytics.service.js";
+import { BulkActionDto } from "./dto/bulk-action.dto.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 
 /**
  * `GET /analytics/*` (doc 10 §3 Fase 11) — só leitura agregada; o recorte de visibilidade por
@@ -45,8 +47,9 @@ export class AnalyticsController {
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Query("teamId") teamId?: string,
+    @Query("severity") severity?: string,
   ) {
-    return this.analytics.pipelineRisk(tenantContext, viewerEmail, teamId);
+    return this.analytics.pipelineRisk(tenantContext, viewerEmail, teamId, severity);
   }
 
   @Get("data-quality")
@@ -56,8 +59,65 @@ export class AnalyticsController {
     summary:
       "Lacunas reais de qualidade de dado: oportunidades sem próxima ação, pessoas sem telefone, leads com correspondência ambígua, empresas sem grupo econômico",
   })
-  dataQuality(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
-    return this.analytics.dataQuality(tenantContext, viewerEmail);
+  dataQuality(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("kind") kind?: string,
+  ) {
+    return this.analytics.dataQuality(tenantContext, viewerEmail, kind);
+  }
+
+  @Get("pipeline-management")
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Visão gerencial de Pipeline (doc 14 Fase 5): previsão por mês, conversão e tempo médio por etapa, gargalo, comparação entre pipelines e por vendedor, negócios parados",
+  })
+  pipelineManagement(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("pipelineId") pipelineId?: string,
+    @Query("dealType") dealType?: string,
+  ) {
+    return this.analytics.pipelineManagement(tenantContext, viewerEmail, { pipelineId, dealType });
+  }
+
+  @Get("metric-catalog")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Catálogo de métricas de meta (4 grupos), com unidade, direção e de onde sai o número apurado",
+  })
+  metricCatalog() {
+    return this.analytics.metricCatalog();
+  }
+
+  @Get("health-trend")
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Série histórica real de saúde do pipeline/qualidade (snapshots diários do Temporal) — vazia até a primeira varredura",
+  })
+  healthTrend(@TenantCtx() tenantContext: TenantContext, @Query("days") days?: string) {
+    return this.analytics.healthTrend(tenantContext, days ? Number(days) : undefined);
+  }
+
+  @Post("bulk-action")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Ação em lote sobre itens de qualidade/risco: criar tarefa ou atribuir responsável, item a item, reportando cada falha",
+  })
+  bulkAction(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: BulkActionDto,
+  ) {
+    return this.analytics.bulkAction(tenantContext, viewerEmail, dto);
   }
 
   @Get("closing-metrics")

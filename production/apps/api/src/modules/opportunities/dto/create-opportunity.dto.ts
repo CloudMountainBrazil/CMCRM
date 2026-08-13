@@ -1,6 +1,9 @@
 import { ApiProperty } from "@nestjs/swagger";
+import type { DealType } from "db";
+import { DEAL_TYPES } from "../../pipelines/dto/deal-types.js";
 import {
   IsArray,
+  IsIn,
   IsISO8601,
   IsNumber,
   IsOptional,
@@ -21,9 +24,19 @@ export class CreateOpportunityDto {
   @IsUUID()
   companyId!: string;
 
+  /**
+   * Doc 14 Fase 5 escopo 2 (D19): é o tipo que escolhe o pipeline. Omitido = `nova_venda`,
+   * o comportamento de antes da migration 0052.
+   */
+  @ApiProperty({ required: false, enum: DEAL_TYPES, default: "nova_venda" })
+  @IsOptional()
+  @IsIn(DEAL_TYPES)
+  dealType?: DealType;
+
   @ApiProperty({
     required: false,
-    description: "Se omitido, usa o pipeline default da organização",
+    description:
+      "Sobrepõe o roteamento por tipo. Recusado se o pipeline declarar outro tipo de negócio.",
   })
   @IsOptional()
   @IsUUID()

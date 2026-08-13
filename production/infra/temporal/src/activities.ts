@@ -5,6 +5,9 @@ import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
+import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
+export type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
+import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
 export type { RetentionSweepResult };
@@ -85,6 +88,34 @@ function getRetentionDb(): Kysely<Database> {
     retentionDbInstance = createDb(createPool(connectionString, 2));
   }
   return retentionDbInstance;
+}
+
+export interface CapturePipelineHealthInput {
+  /** Execução manual limitada a uma organização; ausente quando é o Schedule diário. */
+  organizationId?: string;
+}
+
+/**
+ * Fase 5 do doc 14 (escopo 5): grava o snapshot diário de saúde do pipeline/qualidade. A
+ * lógica vive em `health/pipeline-health-snapshot.ts`; aqui fica só a fronteira de activity,
+ * com o mesmo registro em `job_runs` das demais varreduras — sem isso, a Administração não
+ * teria como saber que a série parou de crescer.
+ */
+export async function capturePipelineHealthActivity(
+  input: CapturePipelineHealthInput = {},
+): Promise<PipelineHealthSnapshotResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "snapshot_saude_pipeline", 1);
+  try {
+    const result = await capturePipelineHealthSnapshots(db, input.organizationId);
+    const detail = `${result.organizationsScanned} organização(ões), ${result.snapshotsWritten} snapshot(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    await finishJobRun(db, jobRunId, "falhou", error instanceof Error ? error.message : String(error));
+    throw error;
+  }
 }
 
 export interface RunRetentionSweepInput {

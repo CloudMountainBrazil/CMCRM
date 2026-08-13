@@ -1,5 +1,7 @@
-import { Inject, Injectable } from "@nestjs/common";
-import type { TenantContext } from "db";
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type PipelineHealthMetrics, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
 import { CommunicationsService } from "../communications/communications.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -12,6 +14,22 @@ import {
 } from "../pipelines/pipeline-funnel.util.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { SalesTargetsService } from "../sales-targets/sales-targets.service.js";
+import { findMetric, METRIC_CATALOG } from "../sales-targets/metric-catalog.js";
+import {
+  evaluateTarget,
+  measureMetric,
+  summarizeCascade,
+  type MeasurementData,
+} from "./target-measurement.js";
+import { computeStageAnalytics, type StageTransitionLike } from "./stage-analytics.js";
+import {
+  assessOpportunityRisk,
+  QUALITY_ISSUE_CATALOG,
+  SEVERITY_ORDER,
+  type QualityIssueKind,
+  type RiskSeverity,
+} from "./risk-assessment.js";
+import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 
@@ -130,6 +148,7 @@ function groupWinRate<T>(
 @Injectable()
 export class AnalyticsService {
   constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(TasksService) private readonly tasks: TasksService,
@@ -222,9 +241,36 @@ export class AnalyticsService {
     };
   }
 
-  async pipelineRisk(tenantContext: TenantContext, viewerEmail: string, teamId?: string) {
-    const allOpportunities = await this.opportunities.list(tenantContext, viewerEmail);
+  /**
+   * "Pipeline em risco" (doc 14 §2 Fase 5 escopo 5, D23) — **enriquecido**.
+   *
+   * Antes: nível `alto`/`atencao` a partir de dois sinais, sem impacto, sem responsável, sem
+   * ação. O item de menu apontava para `/app/reports` sem selecionar a aba, então na prática
+   * "não tinha nada" (o conteúdo existia e ninguém chegava nele).
+   *
+   * Agora cada linha carrega severidade em 4 níveis com os fatores que a produziram, o valor
+   * financeiro em risco, o responsável (ou a ausência dele, que é um fator por si só), há
+   * quantos dias está parada na etapa — dado real de `opportunity_stage_history` — e a ação
+   * sugerida. `riskLevel` continua saindo junto, com a mesma heurística de antes, para não
+   * quebrar quem já consome.
+   */
+  async pipelineRisk(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    teamId?: string,
+    severity?: string,
+  ) {
+    const [allOpportunities, transitions] = await Promise.all([
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.opportunities.listStageTransitions(tenantContext, viewerEmail),
+    ]);
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
+    const now = new Date();
+
+    const lastTransitionByOpportunity = new Map<string, Date>();
+    for (const t of transitions) {
+      lastTransitionByOpportunity.set(t.opportunityId, new Date(t.changedAt));
+    }
 
     let ownerTeamById: Map<string, string | null> | undefined;
     if (teamId) {
@@ -232,38 +278,83 @@ export class AnalyticsService {
       ownerTeamById = new Map(users.map((u) => [u.id, u.teamId]));
     }
 
-    return openOpportunities
+    const items = openOpportunities
       .filter(
         (o) => !teamId || (o.ownerUserId ? ownerTeamById?.get(o.ownerUserId) === teamId : false),
       )
       .map((o) => {
-        const riskLevel = opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction });
+        const lastMove = lastTransitionByOpportunity.get(o.id) ?? null;
+        const daysInStage = lastMove ? (now.getTime() - lastMove.getTime()) / 86_400_000 : null;
+        const assessment = assessOpportunityRisk(
+          {
+            risks: o.risks,
+            nextAction: o.nextAction,
+            expectedCloseDate: o.expectedCloseDate,
+            value: o.value,
+            daysInStage,
+            lastContactAt: o.lastContactAt,
+            ownerUserId: o.ownerUserId,
+          },
+          now,
+        );
         return {
           id: o.id,
           name: o.name,
-          value: o.value,
+          value: Number(o.value),
           companyId: o.companyId,
           companyName: o.companyName,
+          stageName: o.stageName,
           ownerUserId: o.ownerUserId,
           ownerName: o.ownerName,
-          riskLevel,
-          reasons: opportunityRiskReasons({ risks: o.risks, nextAction: o.nextAction }),
+          expectedCloseDate: o.expectedCloseDate,
+          daysInStage: daysInStage === null ? null : Math.floor(daysInStage),
+          severity: assessment.severity,
+          score: assessment.score,
+          factors: assessment.factors,
+          // Heurística original preservada (Fase 11 do doc 10) — quem já consumia continua lendo.
+          riskLevel: opportunityRiskLevel({ risks: o.risks, nextAction: o.nextAction }),
+          reasons: assessment.factors.map((f) => f.label),
         };
       })
-      .filter((o) => o.riskLevel !== "baixo");
+      .filter((o) => o.severity !== "baixo")
+      .filter((o) => !severity || o.severity === severity)
+      .sort(
+        (a, b) =>
+          SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.value - a.value,
+      );
+
+    const valueAtRiskBySeverity: Record<string, number> = {};
+    for (const item of items) {
+      valueAtRiskBySeverity[item.severity] = (valueAtRiskBySeverity[item.severity] ?? 0) + item.value;
+    }
+
+    return {
+      items,
+      totalValueAtRisk: items.reduce((sum, o) => sum + o.value, 0),
+      valueAtRiskBySeverity,
+      countsBySeverity: items.reduce<Record<string, number>>((acc, o) => {
+        acc[o.severity] = (acc[o.severity] ?? 0) + 1;
+        return acc;
+      }, {}),
+      historyAvailable: transitions.length > 0,
+    };
   }
 
   /**
-   * 4 dos 5 grupos do protótipo (doc 10 §3 Fase 11 + doc 12 Fase 6): "oportunidades sem
-   * stakeholder mapeado" continua fora — `opportunities.stakeholders` nunca existiu no schema
-   * real (nem a aba Stakeholders da Oportunidade 360 foi modelada, confirmado na doc 12 Fase
-   * 4/5), inventar coluna nova só para replicar essa 1 métrica violaria a instrução desta
-   * fase. "Empresas sem grupo econômico" ENTROU (achado real doc 12 Fase 6): o comentário
-   * original desta função dizia que `companies.economic_group_id` "nunca existiu no schema
-   * real de produção" — isso ficou desatualizado a partir da doc 12 Fase 1 (mesmo plano),
-   * que criou o módulo `economic-groups` de verdade; a métrica só nunca foi religada aqui.
+   * "Qualidade dos dados" (doc 14 §2 Fase 5 escopo 5, D23) — **enriquecido**.
+   *
+   * A versão anterior devolvia quatro listas cruas de ids e nomes. O §2 pede severidade,
+   * impacto financeiro, responsável, ação em lote e evolução no tempo. Cada problema agora é
+   * um item tipado do `QUALITY_ISSUE_CATALOG`, com o valor real em risco quando existe (uma
+   * oportunidade sem responsável carrega o valor dela; uma pessoa sem telefone não carrega
+   * valor nenhum, e dizer o contrário seria inventar impacto).
+   *
+   * **Dois sinais vieram da Fase 4** e são usados como ela pediu (§2 Fase 5, ajuste 1), lendo
+   * a coluna escalar em vez de recalcular: `registration_status` (CNPJ irregular — severidade
+   * alta, é o caso mais claro de impacto financeiro direto: não se fatura contra CNPJ baixado)
+   * e `enriched_at` (empresa nunca enriquecida).
    */
-  async dataQuality(tenantContext: TenantContext, viewerEmail: string) {
+  async dataQuality(tenantContext: TenantContext, viewerEmail: string, kind?: string) {
     const [allOpportunities, allPeople, allLeads, allCompanies] = await Promise.all([
       this.opportunities.list(tenantContext, viewerEmail),
       this.people.list(tenantContext),
@@ -271,29 +362,120 @@ export class AnalyticsService {
       this.companies.list(tenantContext),
     ]);
 
-    const opportunitiesWithoutNextAction = allOpportunities
-      .filter((o) => o.status === "aberta" && !o.nextAction)
-      .map((o) => ({ id: o.id, name: o.name, companyName: o.companyName }));
+    interface QualityItem {
+      kind: QualityIssueKind;
+      entityId: string;
+      entityLabel: string;
+      contextLabel: string | null;
+      ownerUserId: string | null;
+      ownerName: string | null;
+      severity: RiskSeverity;
+      financialImpact: number | null;
+    }
+    const items: QualityItem[] = [];
+    const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
 
-    const peopleWithoutPhone = allPeople
-      .filter((p) => !p.phones || p.phones.length === 0)
-      .map((p) => ({ id: p.id, name: p.name }));
+    const push = (kindKey: QualityIssueKind, item: Omit<QualityItem, "kind" | "severity">) => {
+      items.push({ ...item, kind: kindKey, severity: QUALITY_ISSUE_CATALOG[kindKey].severity });
+    };
 
-    const ambiguousLeads = allLeads
-      .filter(
-        (l) => Array.isArray(l.ambiguousMatches) && (l.ambiguousMatches as unknown[]).length > 0,
-      )
-      .map((l) => ({ id: l.id, contactName: l.contactName, channelHandle: l.channelHandle }));
+    for (const o of openOpportunities) {
+      const base = {
+        entityId: o.id,
+        entityLabel: o.name,
+        contextLabel: o.companyName,
+        ownerUserId: o.ownerUserId,
+        ownerName: o.ownerName,
+        financialImpact: Number(o.value),
+      };
+      if (!o.nextAction) push("oportunidade_sem_proxima_acao", base);
+      if (!o.ownerUserId) push("oportunidade_sem_responsavel", base);
+      if (!o.expectedCloseDate) push("oportunidade_sem_data_fechamento", base);
+    }
 
-    const companiesWithoutGroup = allCompanies
-      .filter((c) => !c.economicGroupId)
-      .map((c) => ({ id: c.id, name: c.name }));
+    for (const c of allCompanies) {
+      const openValue = openOpportunities
+        .filter((o) => o.companyId === c.id)
+        .reduce((sum, o) => sum + Number(o.value), 0);
+      const base = {
+        entityId: c.id,
+        entityLabel: c.name,
+        contextLabel: c.economicGroupName ?? null,
+        ownerUserId: c.ownerUserId,
+        ownerName: c.ownerName,
+        financialImpact: openValue > 0 ? openValue : null,
+      };
+      if (isIrregularRegistration(c.registrationStatus)) push("empresa_cnpj_irregular", base);
+      if (!c.economicGroupId) push("empresa_sem_grupo", base);
+      if (!c.enrichedAt) push("empresa_sem_enriquecimento", base);
+    }
 
+    for (const p of allPeople) {
+      if (p.phones && p.phones.length > 0) continue;
+      push("pessoa_sem_telefone", {
+        entityId: p.id,
+        entityLabel: p.name,
+        contextLabel: null,
+        ownerUserId: null,
+        ownerName: null,
+        financialImpact: null,
+      });
+    }
+
+    for (const l of allLeads) {
+      if (!Array.isArray(l.ambiguousMatches) || (l.ambiguousMatches as unknown[]).length === 0)
+        continue;
+      push("lead_ambiguo", {
+        entityId: l.id,
+        entityLabel: l.contactName ?? l.channelHandle ?? "Lead sem nome",
+        contextLabel: l.channelHandle ?? null,
+        ownerUserId: null,
+        ownerName: null,
+        financialImpact: null,
+      });
+    }
+
+    const filtered = kind ? items.filter((i) => i.kind === kind) : items;
+    const groups = Object.values(QUALITY_ISSUE_CATALOG)
+      .map((meta) => {
+        const groupItems = filtered.filter((i) => i.kind === meta.kind);
+        return {
+          ...meta,
+          count: groupItems.length,
+          financialImpact: groupItems.reduce((sum, i) => sum + (i.financialImpact ?? 0), 0),
+          items: groupItems
+            .sort((a, b) => (b.financialImpact ?? 0) - (a.financialImpact ?? 0))
+            .slice(0, 200),
+        };
+      })
+      .filter((group) => group.count > 0)
+      .sort(
+        (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.count - a.count,
+      );
+
+    // Compatibilidade: as quatro listas cruas que a tela anterior consumia continuam saindo.
     return {
-      opportunitiesWithoutNextAction,
-      peopleWithoutPhone,
-      ambiguousLeads,
-      companiesWithoutGroup,
+      groups,
+      totalIssues: filtered.length,
+      totalFinancialImpact: filtered.reduce((sum, i) => sum + (i.financialImpact ?? 0), 0),
+      countsBySeverity: filtered.reduce<Record<string, number>>((acc, i) => {
+        acc[i.severity] = (acc[i.severity] ?? 0) + 1;
+        return acc;
+      }, {}),
+      opportunitiesWithoutNextAction: openOpportunities
+        .filter((o) => !o.nextAction)
+        .map((o) => ({ id: o.id, name: o.name, companyName: o.companyName })),
+      peopleWithoutPhone: allPeople
+        .filter((p) => !p.phones || p.phones.length === 0)
+        .map((p) => ({ id: p.id, name: p.name })),
+      ambiguousLeads: allLeads
+        .filter(
+          (l) => Array.isArray(l.ambiguousMatches) && (l.ambiguousMatches as unknown[]).length > 0,
+        )
+        .map((l) => ({ id: l.id, contactName: l.contactName, channelHandle: l.channelHandle })),
+      companiesWithoutGroup: allCompanies
+        .filter((c) => !c.economicGroupId)
+        .map((c) => ({ id: c.id, name: c.name })),
     };
   }
 
@@ -488,19 +670,37 @@ export class AnalyticsService {
   }
 
   /**
-   * Grupo 2 "Metas e forecast" (doc 12 §3 Fase 18): para cada meta real cadastrada
-   * (`SalesTargetsService`), cobertura de pipeline (aberto / meta), forecast ponderado
-   * (soma de `valor * probabilidade` das oportunidades abertas do escopo) e atingimento
-   * real (ganho no período da meta / meta) — período do relatório é o período DA META
-   * (definido livremente por quem cadastrou), não um filtro global desta tela.
+   * Grupo 2 "Metas e forecast" (doc 12 §3 Fase 18), **generalizado na Fase 5 do doc 14**
+   * (escopo 4, D22): apura QUALQUER métrica do catálogo, respeitando a direção, e monta a
+   * cascata organização → equipe → vendedor.
+   *
+   * O nome do endpoint continua `/analytics/forecast` para não quebrar quem já consome, mas o
+   * que ele devolve agora é o progresso de todas as metas — as monetárias continuam trazendo
+   * `openPipelineValue`/`weightedForecastValue`/`wonValue` com o mesmo significado de antes.
    */
   async forecast(tenantContext: TenantContext, viewerEmail: string) {
-    const [targets, allOpportunities, closedOpportunities, allUsers] = await Promise.all([
-      this.salesTargets.list(tenantContext, viewerEmail),
-      this.opportunities.list(tenantContext, viewerEmail),
-      this.opportunities.listClosed(tenantContext, viewerEmail),
-      this.usersTeams.listUsers(tenantContext),
-    ]);
+    const [targets, allOpportunities, closedOpportunities, allUsers, allMeetings, allTasks, allCommunications] =
+      await Promise.all([
+        this.salesTargets.list(tenantContext, viewerEmail),
+        this.opportunities.list(tenantContext, viewerEmail),
+        this.opportunities.listClosed(tenantContext, viewerEmail),
+        this.usersTeams.listUsers(tenantContext),
+        this.meetings.list(tenantContext, viewerEmail, {}),
+        this.tasks.list(tenantContext, viewerEmail, {}),
+        this.communications.list(tenantContext, viewerEmail, {}),
+      ]);
+
+    if (targets.length === 0) return [];
+
+    // Uma única consulta de tempo de resposta cobrindo o intervalo de TODAS as metas — medir
+    // por meta faria N consultas com janelas sobrepostas.
+    const periodStarts = targets.map((t) => new Date(t.periodStart).getTime());
+    const periodEnds = targets.map((t) => new Date(`${String(t.periodEnd).slice(0, 10)}T23:59:59.999Z`).getTime());
+    const responseHours = await this.communications.firstResponseHours(
+      tenantContext,
+      new Date(Math.min(...periodStarts)),
+      new Date(Math.max(...periodEnds)),
+    );
 
     const teamMembersByTeamId = new Map<string, string[]>();
     for (const u of allUsers) {
@@ -510,15 +710,88 @@ export class AnalyticsService {
       teamMembersByTeamId.set(u.teamId, members);
     }
 
-    return targets.map((target) => {
-      const ownerIds = target.userId
-        ? [target.userId]
-        : (teamMembersByTeamId.get(target.teamId ?? "") ?? []);
-      const periodStart = new Date(target.periodStart);
-      const periodEnd = new Date(`${target.periodEnd}T23:59:59.999Z`);
+    const data: MeasurementData = {
+      closed: closedOpportunities.map((o) => ({
+        ownerUserId: o.ownerUserId,
+        stageType: o.stageType,
+        value: o.value,
+        closedAt: o.closedAt,
+        createdAt: o.createdAt,
+      })),
+      open: allOpportunities.map((o) => ({
+        ownerUserId: o.ownerUserId,
+        value: o.value,
+        probability: o.probability,
+        nextAction: o.nextAction,
+        createdAt: o.createdAt,
+        status: o.status,
+      })),
+      meetings: allMeetings.map((m) => ({ userId: m.createdByUserId, at: m.scheduledAt })),
+      tasksCompleted: allTasks
+        .filter((t) => t.status === "concluida")
+        .map((t) => ({ userId: t.assigneeUserId, at: t.completedAt })),
+      communications: allCommunications.map((c) => ({ userId: c.assigneeUserId, at: c.createdAt })),
+      responseHours,
+    };
 
-      const openInScope = allOpportunities.filter(
-        (o) => o.status === "aberta" && o.ownerUserId && ownerIds.includes(o.ownerUserId),
+    const now = new Date();
+    const childrenByParent = new Map<string, typeof targets>();
+    for (const target of targets) {
+      if (!target.parentTargetId) continue;
+      const list = childrenByParent.get(target.parentTargetId) ?? [];
+      list.push(target);
+      childrenByParent.set(target.parentTargetId, list);
+    }
+
+    return targets.map((target) => {
+      const ownerIds =
+        target.userId !== null
+          ? [target.userId]
+          : target.teamId !== null
+            ? (teamMembersByTeamId.get(target.teamId) ?? [])
+            : null; // organização inteira
+      const periodStart = new Date(target.periodStart);
+      const periodEnd = new Date(`${String(target.periodEnd).slice(0, 10)}T23:59:59.999Z`);
+      const measurementInput = { ownerIds, periodStart, periodEnd };
+
+      const targetValue = Number(target.targetValue);
+      let actual = measureMetric(target.metricKey, measurementInput, data);
+
+      // Cobertura de pipeline é razão contra a meta de receita do MESMO escopo e período — é o
+      // único ponto em que uma métrica depende de outra meta, e por isso é resolvido aqui e não
+      // dentro da função pura de medição.
+      if (target.metricKey === "cobertura_pipeline" && actual !== null) {
+        const revenueTarget = targets.find(
+          (t) =>
+            t.metricKey === "receita_ganha" &&
+            t.userId === target.userId &&
+            t.teamId === target.teamId &&
+            String(t.periodStart) === String(target.periodStart),
+        );
+        actual = revenueTarget && Number(revenueTarget.targetValue) > 0
+          ? (actual / Number(revenueTarget.targetValue)) * 100
+          : null;
+      }
+
+      const progress = evaluateTarget(
+        target.metricKey,
+        targetValue,
+        actual,
+        periodStart,
+        periodEnd,
+        now,
+      );
+      const metric = findMetric(target.metricKey);
+      const children = childrenByParent.get(target.id) ?? [];
+      const cascade = summarizeCascade(
+        metric?.additive ?? false,
+        targetValue,
+        children.map((c) => Number(c.targetValue)),
+      );
+
+      // Campos monetários históricos preservados (a tela de Metas e forecast já os usava).
+      const openInScope = data.open.filter(
+        (o) => o.status === "aberta" && (ownerIds === null || (o.ownerUserId !== null && ownerIds.includes(o.ownerUserId))),
       );
       const openPipelineValue = openInScope.reduce((sum, o) => sum + Number(o.value), 0);
       const weightedForecastValue = openInScope.reduce(
@@ -526,29 +799,308 @@ export class AnalyticsService {
         0,
       );
 
-      const wonInPeriod = closedOpportunities.filter((o) => {
-        if (o.stageType !== "ganha" || !o.ownerUserId || !ownerIds.includes(o.ownerUserId))
-          return false;
-        const closedAt = new Date(o.closedAt);
-        return closedAt >= periodStart && closedAt <= periodEnd;
-      });
-      const wonValue = wonInPeriod.reduce((sum, o) => sum + Number(o.value), 0);
-
-      const amount = Number(target.amount);
       return {
         id: target.id,
-        targetType: target.userId ? ("vendedor" as const) : ("equipe" as const),
-        targetName: target.userName ?? target.teamName ?? "—",
+        targetType:
+          target.userId !== null
+            ? ("vendedor" as const)
+            : target.teamId !== null
+              ? ("equipe" as const)
+              : ("organizacao" as const),
+        targetName: target.userName ?? target.teamName ?? "Organização",
+        label: target.label,
+        metricKey: target.metricKey,
+        metricLabel: metric?.label ?? target.metricKey,
+        metricGroup: metric?.group ?? null,
+        unit: target.unit,
+        direction: target.direction,
+        source: target.source,
+        parentTargetId: target.parentTargetId,
         periodStart: target.periodStart,
         periodEnd: target.periodEnd,
-        amount,
+        targetValue,
         currency: target.currency,
+        actualValue: progress.actual,
+        attainmentRatio: progress.attainment,
+        status: progress.status,
+        isSnapshot: progress.snapshot,
+        sourceNote: metric?.sourceNote ?? null,
+        childrenCount: children.length,
+        allocatedToChildren: cascade?.allocated ?? null,
+        unallocated: cascade?.unallocated ?? null,
+        overAllocated: cascade?.overAllocated ?? false,
+        additive: metric?.additive ?? false,
         openPipelineValue,
         weightedForecastValue,
-        wonValue,
-        coverageRatio: amount > 0 ? openPipelineValue / amount : null,
-        achievementRatio: amount > 0 ? wonValue / amount : null,
       };
     });
+  }
+
+  /** Catálogo de métricas disponíveis para cadastro de meta (doc 14 Fase 5 escopo 4). */
+  metricCatalog() {
+    return METRIC_CATALOG;
+  }
+
+  /**
+   * `GET /analytics/pipeline-management` — a tela **Pipeline** (doc 14 §2 Fase 5 escopo 1, D18).
+   *
+   * Até aqui, "Pipeline" e "Oportunidades" eram o mesmo path (`nav.ts`): dois itens de menu,
+   * uma tela. Esta é a visão gerencial que justifica a separação — previsão de fechamento,
+   * conversão etapa a etapa, gargalo com tempo médio, e comparação entre pipelines e entre
+   * vendedores. Sem arrastar card: quem move card é a tela de Oportunidades.
+   *
+   * Tudo aqui é **determinístico** (doc 14 §1.2 princípio 4). A IA entra por outro endpoint,
+   * sobre estes mesmos números.
+   */
+  async pipelineManagement(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filters?: { pipelineId?: string; dealType?: string },
+  ) {
+    const [allOpportunities, transitions, allPipelines, allUsers] = await Promise.all([
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.opportunities.listStageTransitions(tenantContext, viewerEmail),
+      this.pipelines.list(tenantContext),
+      this.usersTeams.listUsers(tenantContext),
+    ]);
+    const now = new Date();
+
+    const scoped = allOpportunities.filter((o) => {
+      if (filters?.pipelineId && o.pipelineId !== filters.pipelineId) return false;
+      if (filters?.dealType && o.dealType !== filters.dealType) return false;
+      return true;
+    });
+    const open = scoped.filter((o) => o.status === "aberta");
+
+    const stageAnalytics = computeStageAnalytics(
+      transitions as unknown as StageTransitionLike[],
+      now,
+      { pipelineId: filters?.pipelineId, dealType: filters?.dealType },
+    );
+
+    // --- previsão ---------------------------------------------------------------------------
+    // Ponderada pela probabilidade da oportunidade; quando ela não tem probabilidade própria,
+    // cai na `suggested_probability` da ETAPA (dado real do pipeline, migration 0005), e não em
+    // um número inventado. Quem não tem nenhuma das duas entra com 0 e é contado à parte, para
+    // a tela poder dizer quantos negócios estão fora da previsão em vez de escondê-los.
+    const stageProbability = new Map<string, number | null>();
+    for (const pipeline of allPipelines) {
+      for (const stage of pipeline.stages) {
+        stageProbability.set(stage.id, stage.suggestedProbability ?? null);
+      }
+    }
+    let weighted = 0;
+    let withoutProbability = 0;
+    const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
+    for (const o of open) {
+      const probability = o.probability ?? stageProbability.get(o.stageId) ?? null;
+      if (probability === null) withoutProbability += 1;
+      const weightedValue = (Number(o.value) * (probability ?? 0)) / 100;
+      weighted += weightedValue;
+      const month = o.expectedCloseDate ? String(o.expectedCloseDate).slice(0, 7) : "sem-data";
+      const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
+      bucket.value += Number(o.value);
+      bucket.weighted += weightedValue;
+      bucket.count += 1;
+      byMonth.set(month, bucket);
+    }
+
+    // --- comparação entre pipelines ----------------------------------------------------------
+    const pipelineComparison = allPipelines.map((pipeline) => {
+      const inPipeline = allOpportunities.filter((o) => o.pipelineId === pipeline.id);
+      const openHere = inPipeline.filter((o) => o.status === "aberta");
+      const wonHere = inPipeline.filter((o) => o.stageType === "ganha");
+      const lostHere = inPipeline.filter((o) => o.stageType === "perdida");
+      const closedCount = wonHere.length + lostHere.length;
+      return {
+        pipelineId: pipeline.id,
+        pipelineName: pipeline.name,
+        dealType: pipeline.dealType,
+        isDefault: pipeline.isDefault,
+        openCount: openHere.length,
+        openValue: openHere.reduce((sum, o) => sum + Number(o.value), 0),
+        wonCount: wonHere.length,
+        wonValue: wonHere.reduce((sum, o) => sum + Number(o.value), 0),
+        winRate: closedCount > 0 ? wonHere.length / closedCount : null,
+      };
+    });
+
+    // --- comparação por vendedor -------------------------------------------------------------
+    const nameById = new Map(allUsers.map((u) => [u.id, u.name]));
+    const sellerBuckets = new Map<
+      string,
+      { sellerId: string; sellerName: string; openCount: number; openValue: number; weighted: number; stalled: number; wonCount: number }
+    >();
+    const lastTransitionByOpportunity = new Map<string, Date>();
+    for (const t of transitions) {
+      lastTransitionByOpportunity.set(t.opportunityId, new Date(t.changedAt));
+    }
+    for (const o of scoped) {
+      const key = o.ownerUserId ?? "__sem_responsavel__";
+      const bucket = sellerBuckets.get(key) ?? {
+        sellerId: key,
+        sellerName: o.ownerUserId ? (nameById.get(o.ownerUserId) ?? "—") : "Sem responsável",
+        openCount: 0,
+        openValue: 0,
+        weighted: 0,
+        stalled: 0,
+        wonCount: 0,
+      };
+      if (o.status === "aberta") {
+        bucket.openCount += 1;
+        bucket.openValue += Number(o.value);
+        const probability = o.probability ?? stageProbability.get(o.stageId) ?? 0;
+        bucket.weighted += (Number(o.value) * probability) / 100;
+        const lastMove = lastTransitionByOpportunity.get(o.id);
+        if (lastMove && (now.getTime() - lastMove.getTime()) / 86_400_000 >= 21) bucket.stalled += 1;
+      }
+      if (o.stageType === "ganha") bucket.wonCount += 1;
+      sellerBuckets.set(key, bucket);
+    }
+
+    // --- negócios parados ---------------------------------------------------------------------
+    const stalled = open
+      .map((o) => {
+        const lastMove = lastTransitionByOpportunity.get(o.id) ?? null;
+        const daysInStage = lastMove ? (now.getTime() - lastMove.getTime()) / 86_400_000 : null;
+        return {
+          id: o.id,
+          name: o.name,
+          companyName: o.companyName,
+          stageName: o.stageName,
+          ownerName: o.ownerName,
+          value: Number(o.value),
+          daysInStage: daysInStage === null ? null : Math.floor(daysInStage),
+        };
+      })
+      .filter((o) => o.daysInStage !== null && o.daysInStage >= 21)
+      .sort((a, b) => (b.daysInStage ?? 0) - (a.daysInStage ?? 0))
+      .slice(0, 20);
+
+    return {
+      pipelines: allPipelines.map((p) => ({
+        id: p.id,
+        name: p.name,
+        dealType: p.dealType,
+        isDefault: p.isDefault,
+      })),
+      appliedFilters: { pipelineId: filters?.pipelineId ?? null, dealType: filters?.dealType ?? null },
+      openCount: open.length,
+      openValue: open.reduce((sum, o) => sum + Number(o.value), 0),
+      weightedForecastValue: weighted,
+      opportunitiesWithoutProbability: withoutProbability,
+      forecastByMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
+      stageAnalytics,
+      pipelineComparison,
+      sellerComparison: [...sellerBuckets.values()].sort((a, b) => b.openValue - a.openValue),
+      stalledOpportunities: stalled,
+    };
+  }
+
+  /**
+   * Evolução no tempo de risco e qualidade (doc 14 §2 Fase 5 escopo 5).
+   *
+   * Lê `pipeline_health_snapshots`, gravado uma vez por dia pela varredura do Temporal. **Não
+   * calcula nada retroativo**: antes da primeira varredura a série é vazia, e a resposta diz
+   * isso (`available: false`) em vez de desenhar uma linha reta a partir do valor de hoje —
+   * que é o que uma tela honesta deve fazer com uma métrica que ainda não tem passado.
+   */
+  async healthTrend(tenantContext: TenantContext, days = 30) {
+    const limit = Math.min(Math.max(days, 1), 365);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
+        .selectFrom("pipeline_health_snapshots")
+        .select(["captured_on as capturedOn", "metrics"])
+        .orderBy("captured_on", "desc")
+        .limit(limit)
+        .execute();
+      const points = rows
+        .map((row) => ({
+          capturedOn: String(row.capturedOn).slice(0, 10),
+          metrics: row.metrics as unknown as PipelineHealthMetrics,
+        }))
+        .reverse();
+      return {
+        available: points.length > 0,
+        points,
+        note:
+          points.length === 0
+            ? "A série começa a acumular na primeira varredura diária depois desta versão — ainda não há histórico para comparar."
+            : points.length < 7
+              ? `Série ainda curta (${points.length} ponto(s)): a tendência só fica confiável com algumas semanas de histórico.`
+              : null,
+      };
+    });
+  }
+
+  /**
+   * Ação em lote sobre itens de qualidade/risco (doc 14 §2 Fase 5 escopo 5).
+   *
+   * Duas ações, ambas passando pelos serviços donos (`TasksService`/`OpportunitiesService`) e
+   * não por SQL direto: é o que garante que a permissão, o escopo de visibilidade e o
+   * `audit_log` de cada entidade continuem valendo — uma ação em lote que escrevesse direto na
+   * tabela seria uma porta lateral em volta de todos os guards.
+   *
+   * O resultado é **por item**: um lote de 50 em que 3 falham reporta os 3, com o motivo. Falha
+   * silenciosa em lote é como o usuário perde a confiança na tela inteira.
+   */
+  async bulkAction(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    input: {
+      action: "criar_tarefa" | "atribuir_responsavel";
+      entity: "opportunity" | "company";
+      entityIds: string[];
+      assigneeUserId?: string;
+      taskTitle?: string;
+      dueAt?: string;
+    },
+  ) {
+    if (input.entityIds.length === 0) throw new BadRequestException("nenhum item selecionado");
+    if (input.entityIds.length > 100)
+      throw new BadRequestException("no máximo 100 itens por lote");
+    if (input.action === "atribuir_responsavel") {
+      if (!input.assigneeUserId)
+        throw new BadRequestException("informe o responsável a atribuir");
+      if (input.entity !== "opportunity")
+        throw new BadRequestException("atribuir responsável em lote só vale para oportunidades");
+    }
+    if (input.action === "criar_tarefa" && !input.taskTitle)
+      throw new BadRequestException("informe o título da tarefa");
+
+    const results: Array<{ entityId: string; ok: boolean; error?: string }> = [];
+    for (const entityId of input.entityIds) {
+      try {
+        if (input.action === "atribuir_responsavel") {
+          await this.opportunities.update(tenantContext, viewerEmail, entityId, {
+            ownerUserId: input.assigneeUserId!,
+          } as never);
+        } else {
+          await this.tasks.create(tenantContext, viewerEmail, {
+            title: input.taskTitle!,
+            assigneeUserId: input.assigneeUserId,
+            dueAt: input.dueAt,
+            priority: "media",
+            origin: "manual",
+            ...(input.entity === "opportunity"
+              ? { opportunityId: entityId }
+              : { companyId: entityId }),
+          } as never);
+        }
+        results.push({ entityId, ok: true });
+      } catch (error) {
+        results.push({
+          entityId,
+          ok: false,
+          error: error instanceof Error ? error.message : "falha desconhecida",
+        });
+      }
+    }
+    return {
+      requested: input.entityIds.length,
+      succeeded: results.filter((r) => r.ok).length,
+      failed: results.filter((r) => !r.ok).length,
+      results,
+    };
   }
 }

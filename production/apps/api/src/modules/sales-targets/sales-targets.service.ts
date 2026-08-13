@@ -10,12 +10,16 @@ import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import type { CreateSalesTargetDto } from "./dto/create-sales-target.dto.js";
+import type { UpdateSalesTargetDto } from "./dto/update-sales-target.dto.js";
+import { findMetric } from "./metric-catalog.js";
 
 interface ViewerScope {
   userId: string;
   role: string;
   profileSlug: string | null;
   teamId: string | null;
+  /** `permission_profiles.capabilities` (migration 0036) — a permissão é DADO, não slug. */
+  capabilities: string[];
 }
 
 const DETAIL_COLUMNS = [
@@ -26,23 +30,34 @@ const DETAIL_COLUMNS = [
   "target_team.name as teamName",
   "sales_targets.period_start as periodStart",
   "sales_targets.period_end as periodEnd",
-  "sales_targets.amount",
+  "sales_targets.target_value as targetValue",
+  "sales_targets.metric_key as metricKey",
+  "sales_targets.unit",
+  "sales_targets.direction",
+  "sales_targets.source",
+  "sales_targets.parent_target_id as parentTargetId",
+  "sales_targets.label",
   "sales_targets.currency",
   "sales_targets.created_by_user_id as createdByUserId",
   "sales_targets.created_at as createdAt",
 ] as const;
 
 /**
- * Dona de `sales_targets` (doc 12 §3 Fase 18, Grupo 2 "Metas e forecast") — conceito de
- * meta de vendas (quota) criado do zero, nenhuma tabela suportava isso antes desta fase.
- * Decisões reais tomadas com o proprietário do produto ao iniciar (mesma disciplina
- * "escopo a dimensionar" já usada em outras fases do plano): alvo é vendedor OU equipe,
- * nunca os dois na mesma meta (constraint no banco, migration 0025); período livre (data
- * início/fim escolhida por quem cadastra, não um enum fixo mensal/trimestral); só
- * `org_admin`/`executivo-comercial` cadastram (`SalesTargetWriteGuard`, mesmo padrão de
- * perfis "veem tudo" já usado em `OpportunitiesService`) — `gestor-comercial` só visualiza
- * as metas do próprio time (equipe gerenciada + membros individuais), vendedor comum só a
- * própria meta individual.
+ * Dona de `sales_targets`. Criada na Fase 18 do doc 12 como quota monetária; **generalizada na
+ * Fase 5 do doc 14** (escopo 4, D22) para métrica qualquer, cascata e meta pessoal.
+ *
+ * Três regras de acesso convivem aqui, e a diferença entre elas é o ponto todo do escopo 4:
+ *
+ * 1. **Meta de liderança** (`source = 'lider'`): só `org_admin`/`executivo-comercial` criam,
+ *    editam e apagam (capacidade `sales_targets.write`). É o forecast oficial.
+ * 2. **Meta pessoal** (`source = 'pessoal'`): **qualquer** usuário cria para si mesmo, e só ele
+ *    a enxerga — nem o gestor, nem o admin. Por isso o filtro de leitura não é o mesmo do item
+ *    1: uma meta pessoal nunca entra no escopo "vejo as metas do meu time".
+ * 3. **Alvo organização** (`user_id` e `team_id` nulos): topo da cascata, criado pela liderança.
+ *
+ * ⚠ A meta pessoal força `user_id = viewer` no servidor. Aceitar `userId` do corpo deixaria
+ * qualquer vendedor criar "meta pessoal" no nome de outro — e, como meta pessoal só é visível
+ * ao dono, o alvo nunca saberia.
  */
 @Injectable()
 export class SalesTargetsService {
@@ -57,6 +72,7 @@ export class SalesTargetsService {
         "users.role",
         "users.team_id as teamId",
         "permission_profiles.slug as profileSlug",
+        "permission_profiles.capabilities as capabilities",
       ])
       .where("users.email", "=", email)
       .executeTakeFirst();
@@ -66,14 +82,26 @@ export class SalesTargetsService {
       role: user.role,
       profileSlug: user.profileSlug ?? null,
       teamId: user.teamId,
+      capabilities: Array.isArray(user.capabilities) ? (user.capabilities as string[]) : [],
     };
   }
 
+  /**
+   * Meta de LIDERANÇA. A fonte de verdade é a capacidade `sales_targets.write` de
+   * `permission_profiles.capabilities` — a mesma que `SalesTargetWriteGuard` aplicava antes da
+   * Fase 5 (migration 0036, Fase 1 do doc 14).
+   *
+   * ⚠ A verificação saiu do guard e veio para cá porque o guard é binário e não distingue meta
+   * de liderança de meta PESSOAL (que qualquer usuário cria para si). O que **não** podia
+   * acontecer era a permissão voltar a ser slug hardcoded: isso desfaria a Fase 1, em que
+   * permissão virou dado configurável, e um perfil personalizado com a capacidade perderia
+   * acesso em silêncio. `org_admin` passa sempre, mesmo critério de `assertCapability`.
+   */
   private canManage(viewer: ViewerScope): boolean {
-    return viewer.role === "org_admin" || viewer.profileSlug === "executivo-comercial";
+    return viewer.role === "org_admin" || viewer.capabilities.includes("sales_targets.write");
   }
 
-  /** `null` = vê todas as metas; `sql<boolean>` = condição de escopo a aplicar num `.where()`. */
+  /** `null` = vê todas as metas de liderança; senão, a condição de escopo a aplicar. */
   private async resolveScopeCondition(trx: Transaction<Database>, viewer: ViewerScope) {
     if (
       viewer.role === "org_admin" ||
@@ -101,92 +129,233 @@ export class SalesTargetsService {
       const userCond = memberIds.length
         ? sql<boolean>`sales_targets.user_id in (${sql.join(memberIds)})`
         : sql<boolean>`false`;
-      return sql<boolean>`(${teamCond}) or (${userCond})`;
+      // A meta da organização inteira é o topo da cascata do time dele — sem ela, o gestor vê
+      // as filhas e não vê de onde vieram.
+      return sql<boolean>`(${teamCond}) or (${userCond}) or (sales_targets.user_id is null and sales_targets.team_id is null)`;
     }
     return sql<boolean>`sales_targets.user_id = ${viewer.userId}`;
   }
 
+  /**
+   * Metas de liderança visíveis pelo escopo do perfil **mais** as metas pessoais do próprio
+   * viewer. A separação é explícita na query: meta pessoal de outra pessoa nunca aparece, nem
+   * para o `org_admin`.
+   */
   async list(tenantContext: TenantContext, viewerEmail: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      let builder = trx
-        .selectFrom("sales_targets")
-        .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
-        .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
-        .select(DETAIL_COLUMNS);
-
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
-      if (scopeCondition) builder = builder.where(scopeCondition);
-
-      return builder.orderBy("sales_targets.period_start", "desc").execute();
-    });
-  }
-
-  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateSalesTargetDto) {
-    return withTenant(this.db, tenantContext, async (trx) => {
-      const viewer = await this.resolveViewer(trx, viewerEmail);
-      if (!this.canManage(viewer))
-        throw new ForbiddenException("perfil sem permissão para cadastrar metas de vendas");
-
-      if ((dto.userId && dto.teamId) || (!dto.userId && !dto.teamId)) {
-        throw new BadRequestException("informe exatamente um alvo: vendedor OU equipe");
-      }
-      if (dto.periodEnd < dto.periodStart) {
-        throw new BadRequestException("período inválido: data final anterior à inicial");
-      }
-      if (dto.userId) {
-        const exists = await trx
-          .selectFrom("users")
-          .select("id")
-          .where("id", "=", dto.userId)
-          .executeTakeFirst();
-        if (!exists) throw new BadRequestException("vendedor informado não pertence à organização");
-      }
-      if (dto.teamId) {
-        const exists = await trx
-          .selectFrom("teams")
-          .select("id")
-          .where("id", "=", dto.teamId)
-          .executeTakeFirst();
-        if (!exists) throw new BadRequestException("equipe informada não pertence à organização");
-      }
-
-      const inserted = await trx
-        .insertInto("sales_targets")
-        .values({
-          organization_id: tenantContext.organizationId,
-          user_id: dto.userId ?? null,
-          team_id: dto.teamId ?? null,
-          period_start: dto.periodStart,
-          period_end: dto.periodEnd,
-          amount: dto.amount,
-          currency: dto.currency ?? "BRL",
-          created_by_user_id: viewer.userId,
-        })
-        .returning(["id"])
-        .executeTakeFirstOrThrow();
+      const leaderScope = scopeCondition
+        ? sql<boolean>`sales_targets.source = 'lider' and (${scopeCondition})`
+        : sql<boolean>`sales_targets.source = 'lider'`;
 
       return trx
         .selectFrom("sales_targets")
         .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
         .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
         .select(DETAIL_COLUMNS)
-        .where("sales_targets.id", "=", inserted.id)
+        .where(
+          sql<boolean>`(${leaderScope}) or (sales_targets.source = 'pessoal' and sales_targets.user_id = ${viewer.userId})`,
+        )
+        .orderBy("sales_targets.period_start", "desc")
+        .orderBy("sales_targets.metric_key", "asc")
+        .execute();
+    });
+  }
+
+  private async assertParent(
+    trx: Transaction<Database>,
+    parentTargetId: string,
+    metricKey: string,
+    childId: string | null,
+  ) {
+    const parent = await trx
+      .selectFrom("sales_targets")
+      .select([
+        "id",
+        "metric_key as metricKey",
+        "source",
+        "user_id as userId",
+        "team_id as teamId",
+        "parent_target_id as parentTargetId",
+      ])
+      .where("id", "=", parentTargetId)
+      .executeTakeFirst();
+    if (!parent) throw new BadRequestException("meta superior informada não existe");
+    if (parent.metricKey !== metricKey)
+      throw new BadRequestException("a meta superior precisa ser da mesma métrica");
+    if (parent.source !== "lider")
+      throw new BadRequestException("meta pessoal não participa da cascata oficial");
+    // Cascata é organização → equipe → vendedor: um vendedor pode pendurar em equipe ou
+    // organização, uma equipe só na organização. Sem isso, dá para montar equipe sob vendedor.
+    if (parent.userId !== null)
+      throw new BadRequestException("uma meta de vendedor não pode ser meta superior de outra");
+    if (childId) {
+      // Ciclo direto (A→B→A) e cadeia: `parent_target_id` é uma árvore, e nada no banco impede
+      // um ciclo (o check só barra a auto-referência). Sobe a cadeia inteira antes de aceitar.
+      let cursor: string | null = parent.parentTargetId;
+      let guard = 0;
+      while (cursor) {
+        if (cursor === childId) throw new BadRequestException("ciclo na cascata de metas");
+        const next: { parentTargetId: string | null } | undefined = await trx
+          .selectFrom("sales_targets")
+          .select("parent_target_id as parentTargetId")
+          .where("id", "=", cursor)
+          .executeTakeFirst();
+        cursor = next?.parentTargetId ?? null;
+        guard += 1;
+        if (guard > 20) throw new BadRequestException("cascata de metas profunda demais");
+      }
+    }
+    return parent;
+  }
+
+  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateSalesTargetDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const source = dto.source ?? "lider";
+      if (source === "lider" && !this.canManage(viewer))
+        throw new ForbiddenException("perfil sem permissão para cadastrar metas da organização");
+
+      const metricKey = dto.metricKey ?? "receita_ganha";
+      const metric = findMetric(metricKey);
+      if (!metric) throw new BadRequestException("métrica desconhecida");
+
+      // Meta pessoal é sempre do próprio viewer — ver o cabeçalho desta classe.
+      const userId = source === "pessoal" ? viewer.userId : (dto.userId ?? null);
+      const teamId = source === "pessoal" ? null : (dto.teamId ?? null);
+      if (userId && teamId)
+        throw new BadRequestException("informe no máximo um alvo: vendedor OU equipe");
+      if (dto.periodEnd < dto.periodStart)
+        throw new BadRequestException("período inválido: data final anterior à inicial");
+      if (userId) {
+        const exists = await trx
+          .selectFrom("users")
+          .select("id")
+          .where("id", "=", userId)
+          .executeTakeFirst();
+        if (!exists) throw new BadRequestException("vendedor informado não pertence à organização");
+      }
+      if (teamId) {
+        const exists = await trx
+          .selectFrom("teams")
+          .select("id")
+          .where("id", "=", teamId)
+          .executeTakeFirst();
+        if (!exists) throw new BadRequestException("equipe informada não pertence à organização");
+      }
+      if (dto.parentTargetId) {
+        if (source === "pessoal")
+          throw new BadRequestException("meta pessoal não participa da cascata oficial");
+        await this.assertParent(trx, dto.parentTargetId, metricKey, null);
+      }
+
+      const inserted = await trx
+        .insertInto("sales_targets")
+        .values({
+          organization_id: tenantContext.organizationId,
+          user_id: userId,
+          team_id: teamId,
+          period_start: dto.periodStart,
+          period_end: dto.periodEnd,
+          target_value: dto.targetValue,
+          metric_key: metricKey,
+          unit: metric.unit,
+          direction: metric.direction,
+          source,
+          parent_target_id: dto.parentTargetId ?? null,
+          label: dto.label ?? null,
+          currency: metric.unit === "BRL" ? (dto.currency ?? "BRL") : "BRL",
+          created_by_user_id: viewer.userId,
+        })
+        .returning(["id"])
         .executeTakeFirstOrThrow();
+
+      return this.selectOne(trx, inserted.id);
+    });
+  }
+
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    dto: UpdateSalesTargetDto,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const existing = await this.requireWritable(trx, viewer, id);
+
+      const periodStart = dto.periodStart ?? String(existing.periodStart);
+      const periodEnd = dto.periodEnd ?? String(existing.periodEnd);
+      if (periodEnd < periodStart)
+        throw new BadRequestException("período inválido: data final anterior à inicial");
+      if (dto.parentTargetId) {
+        if (existing.source === "pessoal")
+          throw new BadRequestException("meta pessoal não participa da cascata oficial");
+        await this.assertParent(trx, dto.parentTargetId, existing.metricKey, id);
+      }
+
+      const patch = {
+        ...(dto.targetValue !== undefined ? { target_value: dto.targetValue } : {}),
+        ...(dto.periodStart !== undefined ? { period_start: dto.periodStart } : {}),
+        ...(dto.periodEnd !== undefined ? { period_end: dto.periodEnd } : {}),
+        ...(dto.parentTargetId !== undefined ? { parent_target_id: dto.parentTargetId } : {}),
+        ...(dto.label !== undefined ? { label: dto.label } : {}),
+      };
+      if (Object.keys(patch).length > 0) {
+        await trx
+          .updateTable("sales_targets")
+          .set({ ...patch, updated_at: sql`now()` })
+          .where("id", "=", id)
+          .execute();
+      }
+      return this.selectOne(trx, id);
     });
   }
 
   async remove(tenantContext: TenantContext, viewerEmail: string, id: string) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
-      if (!this.canManage(viewer))
-        throw new ForbiddenException("perfil sem permissão para remover metas de vendas");
-      const deleted = await trx
-        .deleteFrom("sales_targets")
-        .where("id", "=", id)
-        .returning(["id"])
-        .executeTakeFirst();
-      if (!deleted) throw new NotFoundException("meta não encontrada");
+      await this.requireWritable(trx, viewer, id);
+      await trx.deleteFrom("sales_targets").where("id", "=", id).execute();
     });
+  }
+
+  /**
+   * Meta pessoal: só o dono escreve. Meta de liderança: só quem gerencia. O 404 para meta
+   * pessoal de outra pessoa é deliberado — 403 confirmaria que ela existe, e meta pessoal
+   * não deve ser nem enumerável.
+   */
+  private async requireWritable(trx: Transaction<Database>, viewer: ViewerScope, id: string) {
+    const existing = await trx
+      .selectFrom("sales_targets")
+      .select([
+        "id",
+        "source",
+        "user_id as userId",
+        "metric_key as metricKey",
+        "period_start as periodStart",
+        "period_end as periodEnd",
+      ])
+      .where("id", "=", id)
+      .executeTakeFirst();
+    if (!existing) throw new NotFoundException("meta não encontrada");
+    if (existing.source === "pessoal") {
+      if (existing.userId !== viewer.userId) throw new NotFoundException("meta não encontrada");
+      return existing;
+    }
+    if (!this.canManage(viewer))
+      throw new ForbiddenException("perfil sem permissão para alterar metas da organização");
+    return existing;
+  }
+
+  private selectOne(trx: Transaction<Database>, id: string) {
+    return trx
+      .selectFrom("sales_targets")
+      .leftJoin("users as target_user", "target_user.id", "sales_targets.user_id")
+      .leftJoin("teams as target_team", "target_team.id", "sales_targets.team_id")
+      .select(DETAIL_COLUMNS)
+      .where("sales_targets.id", "=", id)
+      .executeTakeFirstOrThrow();
   }
 }

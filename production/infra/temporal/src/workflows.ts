@@ -14,7 +14,9 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
  * de propósito: expurgo é destrutivo e idempotente por natureza (o que já saiu não volta),
  * então retry agressivo não ajuda — se falhar duas vezes, o operador precisa olhar.
  */
-const { runRetentionSweepActivity } = proxyActivities<typeof activities>({
+const { runRetentionSweepActivity,
+  capturePipelineHealthActivity,
+} = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 minutes",
   retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
 });
@@ -51,6 +53,17 @@ export async function retentionSweepWorkflow(
   input: activities.RunRetentionSweepInput = {},
 ): Promise<activities.RetentionSweepResult> {
   return runRetentionSweepActivity(input);
+}
+
+/**
+ * Alvo do Schedule diário `cmcrm-pipeline-health` (`ensure-health-snapshot-schedule.ts`), doc
+ * 14 Fase 5 escopo 5: grava a foto do dia de cada organização. É Schedule, e não `sleep()` em
+ * laço, pela mesma razão registrada em `slaSweepWorkflow`.
+ */
+export async function pipelineHealthSnapshotWorkflow(
+  input: activities.CapturePipelineHealthInput = {},
+): Promise<activities.PipelineHealthSnapshotResult> {
+  return capturePipelineHealthActivity(input);
 }
 
 /** Fase 1 do doc 14 — redação da trilha de auditoria de um titular esquecido. */

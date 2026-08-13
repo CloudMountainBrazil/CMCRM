@@ -184,6 +184,33 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
   },
   list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização (valor total, paradas há mais de 7 dias, por etapa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  query_stage_bottlenecks: {
+    type: "function",
+    function: {
+      name: "query_stage_bottlenecks",
+      description:
+        "Tempo médio real por etapa, conversão etapa a etapa e negócios parados, calculados a partir do histórico REAL de transições de etapa (doc 14 Fase 5). Cada etapa vem com o tamanho da amostra (`sampleSize`) e a resposta traz `historyDays`: com poucos dias de histórico, a média é indicativa e você DEVE dizer isso em vez de afirmar um gargalo.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  query_pipeline_forecast: {
+    type: "function",
+    function: {
+      name: "query_pipeline_forecast",
+      description:
+        "Previsão real de fechamento por mês: valor bruto e ponderado pela probabilidade de cada oportunidade aberta (caindo na probabilidade sugerida da etapa quando a oportunidade não tem a própria), mais quantas estão sem probabilidade e sem data. Use para explicar a previsão em vez de estimá-la.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  query_pipeline_hygiene: {
+    type: "function",
+    function: {
+      name: "query_pipeline_hygiene",
+      description:
+        "Higiene real do funil: quantas oportunidades abertas estão sem próxima ação, sem responsável, sem data de fechamento, paradas há mais de 21 dias na etapa, e quantas empresas têm CNPJ irregular. Números da organização inteira, contados no banco.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
   get_account_contacts: {
     type: "function",
     function: {
@@ -1132,6 +1159,140 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
       const topConcentration =
         top && totalValue > 0 ? { id: top.id, name: top.name, value: Number(top.value), ownerUserId: top.ownerUserId, shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000 } : null;
       return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount, topConcentration };
+    });
+  }
+
+  if (toolName === "query_stage_bottlenecks") {
+    return withTenant(db, { organizationId }, async (trx) => {
+      const rows = await trx
+        .selectFrom("opportunity_stage_history as osh")
+        .innerJoin("opportunities", "opportunities.id", "osh.opportunity_id")
+        .innerJoin("stages as to_stage", "to_stage.id", "osh.to_stage_id")
+        .select([
+          "osh.opportunity_id as opportunityId",
+          "osh.to_stage_id as toStageId",
+          "to_stage.name as toStageName",
+          "to_stage.type as toStageType",
+          "to_stage.stage_order as toStageOrder",
+          "osh.changed_at as changedAt",
+          "opportunities.status",
+          "opportunities.value",
+        ])
+        .orderBy("osh.changed_at", "asc")
+        .execute();
+      if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };
+
+      const byOpportunity = new Map<string, typeof rows>();
+      for (const row of rows) {
+        const list = byOpportunity.get(row.opportunityId) ?? [];
+        list.push(row);
+        byOpportunity.set(row.opportunityId, list);
+      }
+      const acc = new Map<string, { stageName: string; stageOrder: number; entries: number; completed: number[]; current: number[]; advanced: number }>();
+      for (const [, history] of byOpportunity) {
+        for (let i = 0; i < history.length; i += 1) {
+          const current = history[i]!;
+          const next = history[i + 1];
+          const bucket = acc.get(current.toStageId) ?? { stageName: current.toStageName, stageOrder: current.toStageOrder, entries: 0, completed: [], current: [], advanced: 0 };
+          bucket.entries += 1;
+          const enteredAt = new Date(current.changedAt).getTime();
+          if (next) {
+            bucket.completed.push((new Date(next.changedAt).getTime() - enteredAt) / 86_400_000);
+            if (next.toStageOrder > current.toStageOrder && next.toStageType !== "perdida") bucket.advanced += 1;
+          } else if (current.status === "aberta") {
+            bucket.current.push((Date.now() - enteredAt) / 86_400_000);
+          }
+          acc.set(current.toStageId, bucket);
+        }
+      }
+      const avg = (values: number[]) => (values.length > 0 ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null);
+      const oldest = Math.min(...rows.map((r) => new Date(r.changedAt).getTime()));
+      return {
+        historyDays: Math.round((Date.now() - oldest) / 86_400_000),
+        transitionsCount: rows.length,
+        stages: [...acc.values()]
+          .sort((a, b) => a.stageOrder - b.stageOrder)
+          .map((bucket) => ({
+            stageName: bucket.stageName,
+            entries: bucket.entries,
+            sampleSize: bucket.completed.length,
+            avgDaysCompleted: avg(bucket.completed),
+            currentCount: bucket.current.length,
+            avgDaysCurrent: avg(bucket.current),
+            conversionRate: bucket.entries > 0 ? Math.round((bucket.advanced / bucket.entries) * 100) / 100 : null,
+          })),
+      };
+    });
+  }
+
+  if (toolName === "query_pipeline_forecast") {
+    return withTenant(db, { organizationId }, async (trx) => {
+      const rows = await trx
+        .selectFrom("opportunities")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .select([
+          "opportunities.value",
+          "opportunities.probability",
+          "opportunities.expected_close_date as expectedCloseDate",
+          "stages.suggested_probability as stageProbability",
+        ])
+        .where("opportunities.status", "=", "aberta")
+        .execute();
+      const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
+      let withoutProbability = 0;
+      let withoutDate = 0;
+      for (const row of rows) {
+        const probability = row.probability ?? row.stageProbability ?? null;
+        if (probability === null) withoutProbability += 1;
+        const month = row.expectedCloseDate ? String(row.expectedCloseDate).slice(0, 7) : "sem-data";
+        if (!row.expectedCloseDate) withoutDate += 1;
+        const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
+        bucket.value += Number(row.value);
+        bucket.weighted += (Number(row.value) * (probability ?? 0)) / 100;
+        bucket.count += 1;
+        byMonth.set(month, bucket);
+      }
+      return {
+        openCount: rows.length,
+        totalValue: rows.reduce((sum, r) => sum + Number(r.value), 0),
+        weightedForecastValue: Math.round([...byMonth.values()].reduce((sum, b) => sum + b.weighted, 0) * 100) / 100,
+        opportunitiesWithoutProbability: withoutProbability,
+        opportunitiesWithoutCloseDate: withoutDate,
+        byMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
+      };
+    });
+  }
+
+  if (toolName === "query_pipeline_hygiene") {
+    return withTenant(db, { organizationId }, async (trx) => {
+      const row = await sql<{
+        sem_proxima_acao: string;
+        sem_responsavel: string;
+        sem_data_fechamento: string;
+        paradas_21d: string;
+        cnpj_irregular: string;
+        abertas: string;
+      }>`
+        select
+          (select count(*) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as sem_proxima_acao,
+          (select count(*) from opportunities where status = 'aberta' and owner_user_id is null) as sem_responsavel,
+          (select count(*) from opportunities where status = 'aberta' and expected_close_date is null) as sem_data_fechamento,
+          (select count(*) from opportunities o where o.status = 'aberta' and (
+             select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = o.id
+           ) < now() - interval '21 days') as paradas_21d,
+          (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) in ('BAIXADA', 'INAPTA', 'SUSPENSA', 'NULA')) as cnpj_irregular,
+          (select count(*) from opportunities where status = 'aberta') as abertas
+      `.execute(trx);
+      const r = row.rows[0];
+      if (!r) return { note: "sem dado" };
+      return {
+        openOpportunities: Number(r.abertas),
+        withoutNextAction: Number(r.sem_proxima_acao),
+        withoutOwner: Number(r.sem_responsavel),
+        withoutCloseDate: Number(r.sem_data_fechamento),
+        stalledOver21Days: Number(r.paradas_21d),
+        companiesWithIrregularTaxId: Number(r.cnpj_irregular),
+      };
     });
   }
 

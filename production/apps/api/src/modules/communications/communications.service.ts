@@ -238,6 +238,47 @@ export class CommunicationsService {
    * arquivo aqui, isso é `getAttachmentContent`, endpoint próprio) entram na mesma resposta,
    * uma query de anexos em lote por `communication_message_id in (...)` (não N+1 por mensagem).
    */
+  /**
+   * Doc 14 Fase 5 (escopo 4, métrica `tempo_resposta_horas`): horas entre uma mensagem RECEBIDA
+   * e a primeira mensagem ENVIADA depois dela, na mesma conversa.
+   *
+   * Feito em SQL (`lateral`) e não em memória por um motivo prático: medir isso no Node exigiria
+   * carregar todas as mensagens de todas as conversas do período. Só conta o primeiro par de
+   * cada conversa — responder rápido a dez mensagens da mesma pessoa não é dez vezes o mérito de
+   * responder rápido à primeira, e contar tudo faria a média premiar conversa comprida.
+   */
+  async firstResponseHours(
+    tenantContext: TenantContext,
+    periodStart: Date,
+    periodEnd: Date,
+  ): Promise<Array<{ assigneeUserId: string | null; hours: number }>> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await sql<{ assignee_user_id: string | null; hours: string }>`
+        select c.assignee_user_id, extract(epoch from (r.sent_at - i.sent_at)) / 3600 as hours
+        from communications c
+        join lateral (
+          select m.sent_at
+          from communication_messages m
+          where m.communication_id = c.id and m.direction = 'inbound'
+            and m.sent_at >= ${periodStart} and m.sent_at <= ${periodEnd}
+          order by m.sent_at asc
+          limit 1
+        ) i on true
+        join lateral (
+          select m.sent_at
+          from communication_messages m
+          where m.communication_id = c.id and m.direction = 'outbound' and m.sent_at > i.sent_at
+          order by m.sent_at asc
+          limit 1
+        ) r on true
+      `.execute(trx);
+      return rows.rows.map((row) => ({
+        assigneeUserId: row.assignee_user_id,
+        hours: Number(row.hours),
+      }));
+    });
+  }
+
   async listMessages(tenantContext: TenantContext, viewerEmail: string, communicationId: string) {
     // Reaproveita `findById` para o mesmo filtro de escopo (404 se fora do recorte de
     // visibilidade do perfil) antes de expor as mensagens da thread.

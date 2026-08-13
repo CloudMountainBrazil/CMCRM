@@ -379,8 +379,17 @@ export interface PipelinesTable {
   organization_id: string;
   name: string;
   is_default: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * Tipo de negócio que este pipeline atende (migration 0052, doc 14 Fase 5 escopo 2). Único
+   * por organização quando não nulo — é o que torna o roteamento determinístico. `null` = o
+   * pipeline existe e é usável, mas não é destino automático de nenhuma oportunidade nova.
+   */
+  deal_type: ColumnType<DealType | null, DealType | null | undefined, DealType | null>;
   created_at: ColumnType<Date, string | undefined, never>;
 }
+
+/** doc 14 Fase 5 escopo 2 (D19). Enum de código, deliberadamente fora de `taxonomy_terms` — ver o cabeçalho da migration 0052. */
+export type DealType = "nova_venda" | "renovacao" | "expansao";
 
 /** Dono: módulo `pipelines`. `key` é o slug estável (ex. 'negociacao') usado pela regra de campo obrigatório. */
 export interface StagesTable {
@@ -413,6 +422,12 @@ export interface OpportunitiesTable {
   company_id: string;
   pipeline_id: string;
   stage_id: string;
+  /**
+   * Tipo de negócio (migration 0052, doc 14 Fase 5 escopo 2) — é ele que escolhe o pipeline
+   * de destino na criação. Toda oportunidade anterior à migration é `nova_venda` e **não foi
+   * movida de pipeline**; ver a regra de migração no cabeçalho da 0052.
+   */
+  deal_type: ColumnType<DealType, DealType | undefined, DealType>;
   owner_user_id: string | null;
   /** Pré-vendas vinculado (doc 01 §13.5, escopo "oportunidades vinculadas"). */
   presales_user_id: string | null;
@@ -1310,11 +1325,57 @@ export interface SalesTargetsTable {
   team_id: string | null;
   period_start: ColumnType<Date, string, string>;
   period_end: ColumnType<Date, string, string>;
-  amount: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  /** Migration 0052: era `amount`, exclusivamente monetária. Agora o valor-alvo da métrica, na `unit` dela. */
+  target_value: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  /** Chave do catálogo de métricas (`METRIC_CATALOG`, apps/api) — ex. `receita_ganha`, `ciclo_venda_dias`. */
+  metric_key: ColumnType<string, string | undefined, string>;
+  /** `BRL` | `count` | `percent` | `days` | `hours` | `ratio` — governa formatação e comparação. */
+  unit: ColumnType<string, string | undefined, string>;
+  /** `menor_melhor` existe por causa de ciclo de venda e tempo de resposta (doc 14 §2 Fase 5 escopo 4). */
+  direction: ColumnType<TargetDirection, TargetDirection | undefined, TargetDirection>;
+  /** `pessoal` = meta que o próprio usuário define, visível só para ele e fora do forecast oficial. */
+  source: ColumnType<TargetSource, TargetSource | undefined, TargetSource>;
+  /** Cascata organização → equipe → vendedor. */
+  parent_target_id: string | null;
+  label: string | null;
   currency: ColumnType<string, string | undefined, string>;
   created_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+export type TargetDirection = "maior_melhor" | "menor_melhor";
+export type TargetSource = "lider" | "pessoal";
+
+/**
+ * Dono: módulo `analytics` (doc 14 Fase 5 escopo 5). Uma linha por organização por dia, com
+ * **contadores brutos** — o veredito de severidade continua sendo calculado na leitura por
+ * `opportunityRiskLevel()`, para não existirem duas cópias da regra (§4.3 item 29).
+ */
+export interface PipelineHealthSnapshotsTable {
+  id: Generated<string>;
+  organization_id: string;
+  captured_on: ColumnType<Date, string, string>;
+  metrics: ColumnType<PipelineHealthMetrics, string, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+export interface PipelineHealthMetrics {
+  opportunitiesOpen: number;
+  opportunitiesOpenValue: number;
+  opportunitiesWithoutNextAction: number;
+  opportunitiesWithoutNextActionValue: number;
+  opportunitiesWithRisks1: number;
+  opportunitiesWithRisks2Plus: number;
+  opportunitiesWithoutCloseDate: number;
+  opportunitiesStale14d: number;
+  peopleTotal: number;
+  peopleWithoutPhone: number;
+  leadsAmbiguous: number;
+  companiesTotal: number;
+  companiesWithoutGroup: number;
+  companiesIrregular: number;
 }
 
 /** Dono: módulo `report-definitions` (doc 12 §3 Fase 19, Parte A — motor de relatórios manual). `metric`/`dimension`/`chart_type` validados na aplicação, não no banco (ver migration 0026). */
@@ -1379,6 +1440,7 @@ export interface Database {
   economic_groups: EconomicGroupsTable;
   economic_group_key_people: EconomicGroupKeyPeopleTable;
   pipelines: PipelinesTable;
+  pipeline_health_snapshots: PipelineHealthSnapshotsTable;
   stages: StagesTable;
   opportunities: OpportunitiesTable;
   opportunity_stage_history: OpportunityStageHistoryTable;

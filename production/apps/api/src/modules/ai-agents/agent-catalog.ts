@@ -128,7 +128,10 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
     targetTypes: ["lead", "company", "opportunity"],
     skills: ["detectar-dado-incompleto", "detectar-registro-sem-acao"],
-    tools: ["get_lead", "get_company", "get_account_contacts"],
+    // `query_pipeline_hygiene` (doc 14 Fase 5 escopo 3, "higiene do funil"): o §2 manda REUSAR
+    // este agente em vez de criar um nono. Ele já é o dono de "dados incompletos e registros
+    // sem ação" — só lhe faltava enxergar o funil inteiro, e não apenas o alvo da execução.
+    tools: ["get_lead", "get_company", "get_account_contacts", "query_pipeline_hygiene"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel:
       "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
@@ -141,7 +144,15 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
     targetTypes: ["none"],
     skills: ["resumir-pipeline-em-risco", "gerar-forecast-simples"],
-    tools: ["list_open_opportunities_summary"],
+    // Doc 14 Fase 5 escopo 3: as 3 tools novas são o que torna a IA do Pipeline possível —
+    // antes o agente só tinha um agregado sem tempo, sem conversão e sem histórico, e
+    // "gargalo" era necessariamente chute.
+    tools: [
+      "list_open_opportunities_summary",
+      "query_stage_bottlenecks",
+      "query_pipeline_forecast",
+      "query_pipeline_hygiene",
+    ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
     realExecutionSupport: "full",
