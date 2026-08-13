@@ -1012,6 +1012,79 @@ Destaques por gravidade:
     ambiente parar de depender de como o processo foi iniciado à mão. **Não é configuração de
     produção** — em produção o TLS termina antes da aplicação.
 
+37. **Revisão de segurança da Fase 5 (13/08/2026) — resultado.** Executada por agente dedicado
+    sobre `git diff 2c72dde..HEAD`, com verificação ao vivo no banco e por requisições HTTP reais
+    (86 chamadas de ferramenta, duas organizações novas e usuários `pre-vendas`/`visualizador`
+    criados por convite + login OIDC real). **Nenhum Crítico. Nenhum Alto. 5 Médios e 6 Baixos —
+    todos os 5 Médios e 4 dos 6 Baixos corrigidos nesta fase.**
+
+    **Os 5 Médios, e o que os une:** nenhum era vazamento entre tenants (o isolamento foi testado
+    e está correto) — os cinco são **escopo de visibilidade DENTRO do tenant** e modelo de
+    permissão, ou seja, exatamente a superfície que a fase mexeu ao trocar um guard binário por
+    checagem no serviço.
+    - *M1 — `GET /analytics/health-trend` furava o recorte por perfil.* Todos os endpoints irmãos
+      passam por `opportunities.list()` e herdam `resolveScopeCondition`; este lia
+      `pipeline_health_snapshots`, que é agregado da organização inteira **por desenho**, e não
+      recebia nem `viewerEmail`. Medido: um `pre-vendas` que via `openCount 0 / openValue 0` na
+      tela de Pipeline lia `opportunitiesOpen 3 / 16000` na série. **Corrigido** não escopando o
+      snapshot (isso destruiria a série), mas recusando servi-lo a quem tem recorte —
+      `OpportunitiesService.viewerHasScopeRestriction()`, e a resposta diz por que não está
+      disponível.
+    - *M2 — escrita em `sales_targets` deixou de exigir qualquer capacidade.* `canManage` cobria
+      a meta de liderança, mas `source = 'pessoal'` não passava por verificação nenhuma: o
+      revisor gravou uma meta com o perfil `visualizador`, cujo próprio catálogo diz "sem esta
+      permissão o acesso é somente leitura". **Corrigido** exigindo `business.write` na meta
+      pessoal — o mesmo corte que já protege tarefa, oportunidade e comunicação.
+    - *M3 — a meta pessoal, prometida como invisível ao admin, vazava inteira pelo `audit_log`.*
+      O trigger genérico grava `to_jsonb(new)`, e o `org_admin` lia `source`, `user_id`,
+      `metric_key` e `target_value` de meta alheia em `GET /audit-log`. A promessa é decisão de
+      produto (D22) e o ledger é exportado com o tenant, então **corrigido no ledger, não na
+      documentação**: migration 0053, função de auditoria dedicada que projeta a meta pessoal
+      para o esqueleto (id, organização, dono, origem, datas) e mantém a meta de liderança
+      inteira. Provado: `expoe_valor = f` para `pessoal`, `t` para `lider`.
+    - *M4 — custo: `listStageTransitions` lia a série inteira sem limite*, a cada abertura da tela
+      de Pipeline, numa tabela append-only que só cresce. **Corrigido** com janela de 180 dias
+      (a tela já exibia desde quando o histórico começa, então o número não passou a mentir).
+    - *M5 — as 3 tools novas de IA devolviam agregado financeiro da organização a quem só tinha
+      `business.write`.* O disparo de agente é protegido por `BusinessWriteGuard`, que diz apenas
+      que o usuário escreve no CRM — nada sobre ver os números da organização. Um `pre-vendas`
+      podia pedir ao Gestor Comercial o forecast que a tela lhe negava. **Corrigido** com
+      `ORG_WIDE_TOOLS` + `agentReadsOrgWideData()`: agente que carrega tool org-wide passou a
+      exigir `reports.view` **e** ausência de recorte de escopo. Vale também para a tool antiga
+      `list_open_opportunities_summary`, que tinha o mesmo problema desde a Fase 10 do doc 10.
+
+    **Baixos corrigidos:** `?days=abc` virava `NaN` e derrubava a query com 500 (B1) · o `down()`
+    da 0052 recriava o check XOR e falhava em qualquer base que já tivesse meta de organização —
+    12 linhas no dev (B2, tratado e documentado na 0053) · `canManage` não repetia a checagem de
+    usuário desligado que `assertCapability` faz (B4) · `pipelineManagement` truncava em 500
+    oportunidades **em silêncio**, justamente o tipo de número que a fase existiu para tornar
+    honesto (B6, agora a resposta traz `truncated` e a tela avisa).
+
+    **Baixos registrados e NÃO corrigidos:**
+    - *B3 — `parent_target_id` é FK simples.* FK no Postgres não passa por RLS, então o banco não
+      impede referência cross-tenant; quem impede é `assertParent()` (verificado ao vivo: 400).
+      Defesa em profundidade seria `unique (organization_id, id)` + FK composta, mesmo padrão que
+      §4.3 já registra para `companies.economic_group_id` e `people.reports_to_person_id`.
+    - *B5 — `CommunicationsService.firstResponseHours()` lê a organização inteira*, sem o recorte
+      que `communications.list()` aplica. Afeta só a apuração de meta com escopo de organização,
+      que hoje é visível ao `gestor-comercial` — ele recebe a média org-wide em vez da do time.
+    - *Nota lateral do revisor, PRÉ-EXISTENTE e fora do escopo desta fase:* `resolveViewer` casa
+      `users.email` de forma **exata** e o Keycloak normaliza o e-mail para minúsculas — uma
+      organização criada com e-mail de admin em caixa mista fica com **todo** endpoint que usa
+      `@ViewerEmail()` devolvendo 403 "usuário autenticado não encontrado na organização".
+      Reproduzido ao vivo pelo revisor. É quebra total de conta e merece correção própria
+      (comparação normalizada no `resolveViewer` de cada serviço, ou `citext`/índice funcional).
+
+    **Verificado e correto** (não achado, confirmado): RLS `force` nas duas tabelas novas, com
+    policies e grants mínimos · nenhuma escalada de privilégio pela troca do guard (meta `lider`
+    por `pre-vendas` → 403; forja de `userId` em meta pessoal ignorada; leitura/edição/remoção de
+    meta pessoal alheia → 404, inclusive para o admin) · `bulk-action` herda o escopo do serviço
+    dono e **não** é oráculo de existência (mensagens idênticas para "fora de escopo" e "outro
+    tenant") · unicidade de `deal_type` por organização com 409 real, e etapa de outro pipeline
+    recusada com 400 · o `withScheduler()` novo lê só `organizations.id` · **nenhuma injeção SQL**
+    nos templates novos · nenhum segredo no diff · a tabela nova entrou nas **duas** listas do
+    export, fechando a lição do checksum.
+
 19. **Nenhum agente usa embeddings/transcrição como "tipo de tarefa" ainda.** O catálogo de
     modelos da Fase 2 já classifica os cinco tipos, mas `embeddings` e `transcricao` são
     resolvidos direto pelas activities de documento/reunião, não pelo `AGENT_TASK_TYPE`. Sem
@@ -1029,7 +1102,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
 | 3 | **concluída** — fechada por decisão do dono em 12/08/2026 com pendências carregadas: os escopos 1, 2, 3 e 4 foram entregues integralmente; do 5 e do 6 os 6 itens que faltam ficaram como pendência do programa (§4.3 item 20 a-f) em vez de manter a fase aberta, e o escalonamento por prazo idem (§4.3 item 25) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (pronta para revisão, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31650657625`) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) **deixou de ser gate de fase intermediária** — passou a rodar apenas na Fase 7, por decisão do dono em 12/08/2026 (§6.2 passo 2). | 12/08/2026 | Fase 4 **coerente**, com 3 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo; e a Fase 4 herda taxonomia **sem CRUD** — se ela criar `kind` novo, cria também a tela ou aceita explicitamente lista fixa por seed) |
 | 4 | **concluída** — os 7 escopos entregues; a decisão sobre a taxonomia sem CRUD (ajuste 3 do §2) foi pela opção **(b)**, declarada abaixo | `eng/fase-04-dados-empresa-contato` / [PR #13](https://github.com/ASFKM/CMCRM/pull/13) (pronta para revisão, sem merge — decisão do dono) | verde | API 98/98 (13 unitários novos sobre o contrato REAL da Econodata, recortado da resposta de validação) · e2e da fase 4/4 **contra a API real da Econodata, custo zero** (saldo 310 tokens antes e depois — re-acesso do mesmo volume já adquirido não recobra) · 27 specs do raio de impacto verdes · `up()`+`down()` reais das 51 migrations · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com 7 correções vindas da crítica visual | **revisão de segurança dedicada executada** (agente dedicado, 61 chamadas de ferramenta, com verificação ao vivo no banco e por requisições HTTP reais): **nenhum Crítico**; **2 Altos** — a cota era contornável por corrida (read-modify-write) e as páginas do organograma cobravam fora do gate — **ambos corrigidos** com reserva atômica antes do gasto e gate por página; 4 Médios e 5 Baixos corrigidos; 1 Médio pré-existente de outro módulo registrado no §4.3 item 30. Detalhe completo no §4.3 item 27. **Nenhum Alto/Crítico aberto ao fechar.** | 13/08/2026 | Fase 5 **coerente**, com 2 ajustes registrados no §2 dela (Qualidade dos dados ganha sinais reais novos; a taxonomia passou a governar validação para os `kind` desta fase, mas segue sem CRUD) |
-| 5 | **concluída** — os 5 escopos entregues. O pré-requisito do §2 (histórico de transição de etapa) foi verificado antes de codar: `audit_log` **não** cobre e a tabela dedicada **já existia** (`opportunity_stage_history`, migration 0005) — nenhuma tabela nova foi criada para isso, e a tela recusa afirmar gargalo sem amostra | `eng/fase-05-pipeline-metas-relatorios` / [PR #14](https://github.com/ASFKM/CMCRM/pull/14) (aberta, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31749778367`) | API 120/120 (22 unitários novos sobre direção da métrica, cascata não somável, tempo/conversão por etapa e severidade) · worker 27/27 · design system 83/83 · **e2e da fase 5/5** contra a instância real, um teste por critério de aceite · `up()`+`down()` reais das 52 migrations · raio de impacto 8/8 (navegação/guards/responsividade, funil de oportunidade, relatório manual) · snapshot diário provado no Temporal (2081 organizações, 2081 gravados, 0 erro, registrado em `job_runs`) · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com **7 correções vindas da crítica visual** | SEG_PLACEHOLDER | 13/08/2026 | Fase 6 **coerente**, com 4 ajustes registrados no §2 dela (metas pessoais já vêm apuradas em `/analytics/forecast` e devem entrar pelo endpoint agregador; `assessOpportunityRisk`/`QUALITY_ISSUE_CATALOG` devem ser reusados em vez de recriados; o padrão de série temporal por snapshot já existe e nenhuma série tem passado; o catálogo de agentes é duplicado e tem teste de paridade) |
+| 5 | **concluída** — os 5 escopos entregues. O pré-requisito do §2 (histórico de transição de etapa) foi verificado antes de codar: `audit_log` **não** cobre e a tabela dedicada **já existia** (`opportunity_stage_history`, migration 0005) — nenhuma tabela nova foi criada para isso, e a tela recusa afirmar gargalo sem amostra | `eng/fase-05-pipeline-metas-relatorios` / [PR #14](https://github.com/ASFKM/CMCRM/pull/14) (aberta, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31749778367`) | API 120/120 (22 unitários novos sobre direção da métrica, cascata não somável, tempo/conversão por etapa e severidade) · worker 27/27 · design system 83/83 · **e2e da fase 5/5** contra a instância real, um teste por critério de aceite · `up()`+`down()` reais das 52 migrations · raio de impacto 8/8 (navegação/guards/responsividade, funil de oportunidade, relatório manual) · snapshot diário provado no Temporal (2081 organizações, 2081 gravados, 0 erro, registrado em `job_runs`) · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com **7 correções vindas da crítica visual** | **revisão de segurança dedicada executada** (agente dedicado, 86 chamadas de ferramenta, com verificação ao vivo no banco e por requisições HTTP reais, incluindo login OIDC real de perfis `pre-vendas` e `visualizador`): **nenhum Crítico e nenhum Alto**; **5 Médios — todos corrigidos** (recorte de visibilidade na série histórica; meta pessoal gravável por perfil somente-leitura; meta pessoal vazando inteira pelo `audit_log`; leitura sem limite do histórico de etapa; tools de IA org-wide acessíveis com só `business.write`) e 6 Baixos, 4 corrigidos e 2 registrados no §4.3 item 37. Isolamento multi-tenant, ausência de injeção SQL e a troca do guard por checagem no serviço foram testados ao vivo e estão corretos. **Nenhum Alto/Crítico aberto ao fechar.** | 13/08/2026 | Fase 6 **coerente**, com 4 ajustes registrados no §2 dela (metas pessoais já vêm apuradas em `/analytics/forecast` e devem entrar pelo endpoint agregador; `assessOpportunityRisk`/`QUALITY_ISSUE_CATALOG` devem ser reusados em vez de recriados; o padrão de série temporal por snapshot já existe e nenhuma série tem passado; o catálogo de agentes é duplicado e tem teste de paridade) |
 | 6 | não iniciada | — | — | — | — | — | — |
 | 7 | não iniciada | — | — | — | — | — | — |
 

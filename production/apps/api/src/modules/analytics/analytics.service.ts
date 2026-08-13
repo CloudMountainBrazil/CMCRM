@@ -43,6 +43,9 @@ function toDateOnly(value: Date | string): string {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
+/** Espelha o teto de `OpportunitiesService.list()` — ver o achado B6 em `pipelineManagement`. */
+const OPPORTUNITY_LIST_LIMIT = 500;
+
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
 interface OpportunityLike {
@@ -1026,7 +1029,19 @@ export class AnalyticsService {
       .sort((a, b) => (b.daysInStage ?? 0) - (a.daysInStage ?? 0))
       .slice(0, 20);
 
+    /**
+     * Baixo B6 da revisão de segurança da Fase 5 (integridade de relatório, não
+     * confidencialidade): `opportunities.list()` corta em 500 linhas. Acima disso, previsão,
+     * comparação e negócios parados ficariam **silenciosamente** truncados — exatamente o tipo
+     * de número que esta fase existiu para tornar honesto. A tela precisa poder dizer isso.
+     */
+    const truncated = allOpportunities.length >= OPPORTUNITY_LIST_LIMIT;
+
     return {
+      truncated,
+      truncationNote: truncated
+        ? `A visão considera as ${OPPORTUNITY_LIST_LIMIT} oportunidades mais recentes do seu escopo. Com mais que isso, use os filtros de pipeline e tipo de negócio para reduzir o recorte.`
+        : null,
       pipelines: allPipelines.map((p) => ({
         id: p.id,
         name: p.name,
@@ -1057,8 +1072,34 @@ export class AnalyticsService {
    * isso (`available: false`) em vez de desenhar uma linha reta a partir do valor de hoje —
    * que é o que uma tela honesta deve fazer com uma métrica que ainda não tem passado.
    */
-  async healthTrend(tenantContext: TenantContext, days = 30) {
-    const limit = Math.min(Math.max(days, 1), 365);
+  async healthTrend(tenantContext: TenantContext, viewerEmail: string, days = 30) {
+    const limit = Math.min(Math.max(Number.isFinite(days) ? days : 30, 1), 365);
+
+    /**
+     * ⚠ Achado M1 da revisão de segurança da Fase 5. Este endpoint é o único da tela cujo dado
+     * é **agregado da organização inteira** (o snapshot é organizacional por desenho — é o que
+     * faz sentido comparar entre dias). Todos os irmãos passam por
+     * `opportunities.list(tenantContext, viewerEmail)` e herdam `resolveScopeCondition`; este
+     * não herdava nada, e o revisor mediu um `pre-vendas` que enxerga 0 oportunidades lendo o
+     * valor total do pipeline aberto da organização.
+     *
+     * A correção **não** é escopar o snapshot (isso destruiria a série): é não servi-lo a quem
+     * tem recorte. Quem já vê todas as oportunidades — `org_admin`, `executivo-comercial`,
+     * `visualizador` — continua vendo; para os demais a resposta diz que a série não está
+     * disponível para o perfil, em vez de devolver número que eles não deveriam somar.
+     */
+    const restricted = await this.opportunities.viewerHasScopeRestriction(
+      tenantContext,
+      viewerEmail,
+    );
+    if (restricted) {
+      return {
+        available: false,
+        points: [],
+        note: "A evolução no tempo é um agregado da organização inteira e não está disponível para o seu perfil de acesso.",
+      };
+    }
+
     return withTenant(this.db, tenantContext, async (trx) => {
       const rows = await trx
         .selectFrom("pipeline_health_snapshots")

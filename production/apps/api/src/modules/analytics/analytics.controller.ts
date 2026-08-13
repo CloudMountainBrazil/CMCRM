@@ -101,8 +101,19 @@ export class AnalyticsController {
     summary:
       "Série histórica real de saúde do pipeline/qualidade (snapshots diários do Temporal) — vazia até a primeira varredura",
   })
-  healthTrend(@TenantCtx() tenantContext: TenantContext, @Query("days") days?: string) {
-    return this.analytics.healthTrend(tenantContext, days ? Number(days) : undefined);
+  healthTrend(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Query("days") days?: string,
+  ) {
+    // Baixo B1 da revisão: `Number("abc")` é `NaN`, e `Math.min(Math.max(NaN, 1), 365)` continua
+    // `NaN` — o `.limit(NaN)` derrubava a query com 500. Só número finito passa.
+    const parsed = days === undefined ? undefined : Number(days);
+    return this.analytics.healthTrend(
+      tenantContext,
+      viewerEmail,
+      parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined,
+    );
   }
 
   @Post("bulk-action")

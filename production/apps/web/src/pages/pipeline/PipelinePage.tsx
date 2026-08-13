@@ -293,6 +293,12 @@ export function PipelinePage() {
         <StatTile label="Sem probabilidade" value={String(data.opportunitiesWithoutProbability)} />
       </div>
 
+      {data.truncated && data.truncationNote ? (
+        <p className="rounded-ds border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
+          {data.truncationNote}
+        </p>
+      ) : null}
+
       {data.opportunitiesWithoutProbability > 0 ? (
         <p className="rounded-ds border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
           {data.opportunitiesWithoutProbability} oportunidade(s) aberta(s) não têm probabilidade

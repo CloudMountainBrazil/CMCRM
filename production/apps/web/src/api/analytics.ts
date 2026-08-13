@@ -229,6 +229,9 @@ export interface StageAnalyticsDto {
 }
 
 export interface PipelineManagementDto {
+  /** `true` quando a lista base bateu no teto de 500 — a tela avisa em vez de mentir. */
+  truncated: boolean;
+  truncationNote: string | null;
   pipelines: Array<{ id: string; name: string; dealType: string | null; isDefault: boolean }>;
   appliedFilters: { pipelineId: string | null; dealType: string | null };
   openCount: number;

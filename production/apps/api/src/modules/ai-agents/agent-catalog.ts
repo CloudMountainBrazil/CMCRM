@@ -51,6 +51,27 @@ export interface AgentDefinition {
   realExecutionSupport: "full" | "read_only" | "catalog_only";
 }
 
+/**
+ * Tools que devolvem **agregado da organização inteira**, sem recorte por dono (achado M5 da
+ * revisão de segurança da Fase 5). Um agente que carrega qualquer uma delas entrega, por
+ * conversa, o mesmo número que a tela de Relatórios entrega — então precisa da mesma permissão
+ * que a tela, e não apenas de `business.write`.
+ */
+export const ORG_WIDE_TOOLS = new Set([
+  "list_open_opportunities_summary",
+  "query_stage_bottlenecks",
+  "query_pipeline_forecast",
+  "query_pipeline_hygiene",
+  "query_win_rate_series",
+  "query_pipeline_snapshot",
+  "query_seller_activity",
+  "query_lead_origin_performance",
+]);
+
+export function agentReadsOrgWideData(definition: AgentDefinition): boolean {
+  return definition.tools.some((tool) => ORG_WIDE_TOOLS.has(tool));
+}
+
 export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "assistente-comercial",

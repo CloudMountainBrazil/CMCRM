@@ -18,6 +18,7 @@ interface ViewerScope {
   role: string;
   profileSlug: string | null;
   teamId: string | null;
+  status: string;
   /** `permission_profiles.capabilities` (migration 0036) — a permissão é DADO, não slug. */
   capabilities: string[];
 }
@@ -70,6 +71,7 @@ export class SalesTargetsService {
       .select([
         "users.id",
         "users.role",
+        "users.status",
         "users.team_id as teamId",
         "permission_profiles.slug as profileSlug",
         "permission_profiles.capabilities as capabilities",
@@ -77,11 +79,19 @@ export class SalesTargetsService {
       .where("users.email", "=", email)
       .executeTakeFirst();
     if (!user) throw new ForbiddenException("usuário autenticado não encontrado na organização");
+    // Baixo B4 da revisão de segurança da Fase 5: `assertCapability` recusa usuário desligado, e
+    // esta checagem passou a viver aqui quando a autorização saiu do guard. Hoje o
+    // `JwtAuthGuard` já barra antes — repetir evita que um caminho futuro que não passe por ele
+    // reabra a porta, exatamente o mesmo argumento de `capability.ts`.
+    if (user.status === "inativo" || user.status === "removido") {
+      throw new ForbiddenException("usuário sem acesso ativo na organização");
+    }
     return {
       userId: user.id,
       role: user.role,
       profileSlug: user.profileSlug ?? null,
       teamId: user.teamId,
+      status: user.status,
       capabilities: Array.isArray(user.capabilities) ? (user.capabilities as string[]) : [],
     };
   }
@@ -99,6 +109,11 @@ export class SalesTargetsService {
    */
   private canManage(viewer: ViewerScope): boolean {
     return viewer.role === "org_admin" || viewer.capabilities.includes("sales_targets.write");
+  }
+
+  /** Meta PESSOAL — ver o achado M2 no `create()`. */
+  private canWriteBusinessData(viewer: ViewerScope): boolean {
+    return viewer.role === "org_admin" || viewer.capabilities.includes("business.write");
   }
 
   /** `null` = vê todas as metas de liderança; senão, a condição de escopo a aplicar. */
@@ -216,6 +231,16 @@ export class SalesTargetsService {
       const source = dto.source ?? "lider";
       if (source === "lider" && !this.canManage(viewer))
         throw new ForbiddenException("perfil sem permissão para cadastrar metas da organização");
+      /**
+       * Achado M2 da revisão de segurança da Fase 5. Meta pessoal é escrita de qualquer usuário
+       * — mas "qualquer usuário" nunca quis dizer "inclusive quem é somente leitura". Antes da
+       * fase, o `SalesTargetWriteGuard` barrava a rota inteira; ao tirá-lo para liberar a meta
+       * pessoal, o `visualizador` (cujo catálogo diz "sem esta permissão o acesso é somente
+       * leitura") passou a conseguir gravar. `business.write` é o corte natural de "usuário que
+       * opera o CRM", e é o mesmo que já protege tarefa, oportunidade e comunicação.
+       */
+      if (source === "pessoal" && !this.canWriteBusinessData(viewer))
+        throw new ForbiddenException("perfil sem permissão de escrita para definir metas pessoais");
 
       const metricKey = dto.metricKey ?? "receita_ganha";
       const metric = findMetric(metricKey);

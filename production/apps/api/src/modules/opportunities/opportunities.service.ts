@@ -21,6 +21,13 @@ interface ViewerScope {
   teamId: string | null;
 }
 
+/**
+ * Janela padrão de leitura do histórico de etapa (achado M4 da revisão de segurança da Fase 5).
+ * 180 dias cobre com folga o ciclo de venda típico do produto e mantém a consulta limitada
+ * mesmo numa organização com anos de operação.
+ */
+const STAGE_HISTORY_WINDOW_DAYS = 180;
+
 const DETAIL_COLUMNS = [
   "opportunities.id",
   "opportunities.name",
@@ -310,6 +317,21 @@ export class OpportunitiesService {
   }
 
   /**
+   * `true` quando o perfil do viewer NÃO enxerga a organização inteira (achado M1 da revisão de
+   * segurança da Fase 5). Existe para o módulo de analytics poder recusar servir um agregado
+   * organizacional a quem tem recorte, sem duplicar a regra de escopo que vive aqui.
+   */
+  async viewerHasScopeRestriction(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      return (await this.resolveScopeCondition(trx, viewer)) !== null;
+    });
+  }
+
+  /**
    * Transições reais de etapa do escopo visível (doc 14 Fase 5 escopo 3) — a matéria-prima de
    * "tempo médio na etapa" e "gargalo". O `OpportunitiesService` é o dono de
    * `opportunity_stage_history` (doc 10 §2 item 3), então a leitura sai daqui e não de um
@@ -318,7 +340,11 @@ export class OpportunitiesService {
    * Toda oportunidade tem ao menos uma linha (a criação, com `from_stage_id` nulo), o que dá o
    * instante de entrada na primeira etapa sem precisar inferir de `created_at`.
    */
-  async listStageTransitions(tenantContext: TenantContext, viewerEmail: string) {
+  async listStageTransitions(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    windowDays = STAGE_HISTORY_WINDOW_DAYS,
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await this.resolveViewer(trx, viewerEmail);
       let builder = trx
@@ -341,7 +367,14 @@ export class OpportunitiesService {
         ]);
       const scopeCondition = await this.resolveScopeCondition(trx, viewer);
       if (scopeCondition) builder = builder.where(scopeCondition);
-      return builder.orderBy("osh.changed_at", "asc").execute();
+      // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
+      // cresce sem teto; ler a série inteira a cada abertura da tela de Pipeline é custo que só
+      // piora com o tempo. A janela é o recorte honesto — e a tela já exibe desde quando o
+      // histórico considerado começa, então o número não fica mentindo sobre a base.
+      return builder
+        .where("osh.changed_at", ">=", sql<Date>`now() - make_interval(days => ${windowDays})`)
+        .orderBy("osh.changed_at", "asc")
+        .execute();
     });
   }
 

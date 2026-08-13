@@ -7,7 +7,7 @@ import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Testa `up()` E `down()` das 52 migrations de verdade (plano operacional item 7 da Fase 2)
+ * Testa `up()` E `down()` das 53 migrations de verdade (plano operacional item 7 da Fase 2)
  * — roda contra um banco Postgres NOVO, dedicado só a este spec (`cmcrm_test_migrations_
  * lifecycle`, criado/derrubado aqui), nunca o `cmcrm_test` compartilhado pelos outros specs
  * (que outros arquivos desta suíte dependem ter o schema presente — `migrateDown` até o
@@ -31,9 +31,9 @@ function lifecycleUrl(): string {
 }
 
 /** Número de migrations no repositório. Sobe junto com cada migration nova. */
-const EXPECTED_MIGRATIONS = 52;
+const EXPECTED_MIGRATIONS = 53;
 
-describe("migrations: up() e down() de verdade, todas as 52", () => {
+describe("migrations: up() e down() de verdade, todas as 53", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -61,7 +61,7 @@ describe("migrations: up() e down() de verdade, todas as 52", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 52 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 53 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -79,7 +79,7 @@ describe("migrations: up() e down() de verdade, todas as 52", () => {
         .select(["table_name" as never])
         .where("table_schema" as never, "=", "public")
         .execute();
-      // 52 migrations criam bem mais que 52 tabelas (várias por migration) — só confirma
+      // 53 migrations criam bem mais que 53 tabelas (várias por migration) — só confirma
       // que o schema real foi criado, não conta exata (frágil a mudanças futuras de schema).
       expect((tables as { table_name: string }[]).length).toBeGreaterThan(20);
       expect((tables as { table_name: string }[]).some((t) => t.table_name === "companies")).toBe(
@@ -90,7 +90,7 @@ describe("migrations: up() e down() de verdade, todas as 52", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 52 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 53 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({

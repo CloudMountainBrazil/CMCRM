@@ -13,7 +13,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
-import { AGENT_CATALOG, getAgentDefinition } from "./agent-catalog.js";
+import { AGENT_CATALOG, agentReadsOrgWideData, getAgentDefinition } from "./agent-catalog.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
@@ -231,6 +231,43 @@ export class AiAgentsService {
    * poder devolver `runId` já no HTTP síncrono) e só então inicia a Activity real via Temporal
    * — a chamada à OpenAI em si roda inteiramente na Activity (ADR 0005 §4 item 6), nunca aqui.
    */
+  /**
+   * Mesmo critério de `ReportsViewGuard` + o recorte de visibilidade de `OpportunitiesService`:
+   * quem enxerga só a própria carteira não recebe o agregado da organização por outro caminho.
+   */
+  private async assertCanReadOrgWideData(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    agentName: string,
+  ): Promise<void> {
+    const allowed = await withTenant(this.db, tenantContext, async (trx) => {
+      const user = await trx
+        .selectFrom("users")
+        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+        .select(["users.role", "permission_profiles.capabilities as capabilities"])
+        .where("users.email", "=", viewerEmail)
+        .executeTakeFirst();
+      if (!user) return false;
+      if (user.role === "org_admin") return true;
+      const capabilities = Array.isArray(user.capabilities) ? (user.capabilities as string[]) : [];
+      return capabilities.includes("reports.view");
+    });
+    if (!allowed) {
+      throw new ForbiddenException(
+        `o agente "${agentName}" lê números consolidados da organização e exige permissão de relatórios`,
+      );
+    }
+    const restricted = await this.opportunities.viewerHasScopeRestriction(
+      tenantContext,
+      viewerEmail,
+    );
+    if (restricted) {
+      throw new ForbiddenException(
+        `o agente "${agentName}" lê números consolidados da organização, além do seu escopo de visibilidade`,
+      );
+    }
+  }
+
   async run(
     tenantContext: TenantContext,
     viewerEmail: string,
@@ -247,6 +284,22 @@ export class AiAgentsService {
 
     if (dto.targetType && dto.targetId) {
       await this.assertTargetInScope(tenantContext, viewerEmail, dto.targetType, dto.targetId);
+    }
+
+    /**
+     * Achado M5 da revisão de segurança da Fase 5. `BusinessWriteGuard` (no controller) diz
+     * apenas que o usuário pode escrever no CRM — nada sobre poder ver os números da
+     * organização inteira. Agentes como o Gestor Comercial leem agregados org-wide
+     * (`ORG_WIDE_TOOLS`) e devolvem em texto o que `GET /analytics/*` só entrega a quem tem
+     * `reports.view` **e** sem recorte de escopo: um `pre-vendas`, que na tela de Pipeline
+     * enxerga zero, podia pedir ao agente o forecast ponderado do pipeline inteiro.
+     *
+     * A verificação é aqui e não num guard porque depende do AGENTE pedido, que só se conhece
+     * depois de resolver `agentKey` — e porque agente sem tool org-wide continua funcionando
+     * para qualquer usuário com escrita, como antes.
+     */
+    if (agentReadsOrgWideData(definition)) {
+      await this.assertCanReadOrgWideData(tenantContext, viewerEmail, definition.name);
     }
 
     const actor = await this.resolveActor(tenantContext, viewerEmail);
