@@ -65,10 +65,18 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
 
   if (response.status === 404)
     throw new CnpjLookupNotFoundError("CNPJ não encontrado na base da Receita Federal");
-  if (!response.ok)
+  if (!response.ok) {
+    /**
+     * O corpo cru do provedor NÃO sobe (Baixo B1 da revisão de segurança da Fase 4). Esta
+     * mensagem passou a ser persistida em `enrichment_runs.error_message` e renderizada na ficha
+     * da empresa desde a Fase 4 — repassar resposta de terceiro para dentro do CRM é a mesma
+     * classe de achado que a Fase 2 corrigiu no provedor de IA. Fica no log, onde é útil.
+     */
+    console.warn(`[brasilapi] ${response.status}: ${(await response.text()).slice(0, 500)}`);
     throw new CnpjLookupUpstreamError(
-      `BrasilAPI respondeu ${response.status}: ${await response.text()}`,
+      `a BrasilAPI respondeu ${response.status} e não entregou os dados da Receita Federal`,
     );
+  }
 
   const body = (await response.json()) as BrasilApiResponse;
 

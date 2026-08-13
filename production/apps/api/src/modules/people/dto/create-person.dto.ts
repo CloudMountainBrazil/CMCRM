@@ -6,6 +6,7 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   MinLength,
 } from "class-validator";
@@ -146,14 +147,20 @@ export class CreatePersonDto {
   @IsISO8601()
   joinedCompanyAt?: string;
 
+  /**
+   * ⚠ `@IsUrl` com protocolo restrito, não `@IsString` (Baixo B3 da revisão de segurança da Fase
+   * 4): os dois são renderizados em `href`/`src` na aba Pessoas, e um usuário com permissão de
+   * escrita poderia gravar `javascript:…` para um colega do mesmo tenant clicar. O CSP bloqueia
+   * hoje, mas a mitigação é externa a este módulo.
+   */
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsString()
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
   linkedinUrl?: string;
 
   @ApiProperty({ required: false })
   @IsOptional()
-  @IsString()
+  @IsUrl({ protocols: ["http", "https"], require_protocol: true })
   photoUrl?: string;
 
   @ApiProperty({ required: false })

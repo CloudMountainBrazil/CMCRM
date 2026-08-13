@@ -16,7 +16,21 @@ import { config as loadEnv } from "dotenv";
 import { defineConfig } from "@playwright/test";
 
 loadEnv();
-loadEnv({ path: new URL("../.env", import.meta.url).pathname });
+
+/**
+ * ⚠ Do `.env` de PRODUÇÃO entra **só** `ECONODATA_API_KEY` (Baixo B4 da revisão de segurança da
+ * Fase 4). A primeira versão fazia `loadEnv({ path: "../.env" })`, que despejava o arquivo
+ * inteiro — senha do Postgres, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, segredos do Keycloak — no
+ * ambiente do runner e de todo processo filho (webServer, browsers). Qualquer dump de
+ * `process.env` num trace de falha levaria tudo junto.
+ */
+const production = loadEnv({
+  path: new URL("../.env", import.meta.url).pathname,
+  processEnv: {},
+});
+if (!process.env.ECONODATA_API_KEY && production.parsed?.ECONODATA_API_KEY) {
+  process.env.ECONODATA_API_KEY = production.parsed.ECONODATA_API_KEY;
+}
 
 export default defineConfig({
   testDir: "./tests",

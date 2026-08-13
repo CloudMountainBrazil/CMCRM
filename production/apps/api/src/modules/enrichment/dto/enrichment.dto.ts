@@ -11,6 +11,7 @@ import {
   MinLength,
 } from "class-validator";
 import { ECONODATA_BUCKETS } from "../econodata.client.js";
+import { FIELD_LABELS } from "../enrichment-fields.js";
 
 /**
  * Disparo manual de enriquecimento (D07: manual + agendado + teto — **nunca** automático na
@@ -40,10 +41,19 @@ export class RunEnrichmentDto {
 }
 
 /** Marca um campo como editado à mão — a partir daí nenhum enriquecimento o sobrescreve. */
+/**
+ * Chaves que o usuário pode corrigir à mão. Allowlist explícita (Baixo B2 da revisão de segurança
+ * da Fase 4): sem ela, qualquer string virava uma linha nova em `company_enrichment_fields` —
+ * crescimento ilimitado numa tabela que a ficha lê inteira, mais uma linha de `audit_log` por
+ * escrita.
+ */
+export const EDITABLE_ENRICHMENT_FIELDS = Object.keys(FIELD_LABELS);
+
 export class SetManualFieldDto {
-  @ApiProperty()
+  @ApiProperty({ enum: EDITABLE_ENRICHMENT_FIELDS })
   @IsString()
   @MinLength(1)
+  @IsIn(EDITABLE_ENRICHMENT_FIELDS)
   fieldKey!: string;
 
   /**

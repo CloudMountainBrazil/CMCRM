@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
@@ -19,6 +20,7 @@ import {
   EconodataNotConfiguredError,
   estimateSearch,
   fetchBalance,
+  estimatePeoplePage,
   fetchPeoplePage,
   searchCompany,
   type EconodataBucket,
@@ -234,22 +236,74 @@ export class EnrichmentService {
     };
   }
 
-  private async addTokenUsage(
+  /**
+   * **Reserva atômica de cota, ANTES de gastar** (Alto A1 da revisão de segurança da Fase 4).
+   *
+   * A versão anterior era um read-modify-write em JavaScript: lia o acumulado, checava o teto e
+   * só depois da chamada paga gravava `used + tokens` — em transação separada. O revisor mostrou
+   * o furo: 200 execuções em paralelo leem `used = 0`, todas passam no gate, todas gastam, e no
+   * fim cada uma grava `0 + o próprio custo`. O acumulado final é o de **uma** execução, e o lote
+   * seguinte passa de novo. O teto não segurava dinheiro nenhum.
+   *
+   * Agora é **um único UPDATE condicional**: o incremento e a verificação do teto acontecem na
+   * mesma instrução, e o Postgres serializa as escritas concorrentes na mesma linha. Quem não
+   * couber no teto simplesmente não afeta nenhuma linha — `undefined` de volta significa
+   * "bloqueado", sem corrida possível.
+   *
+   * A virada de mês entra na própria expressão (`case when`), pelo mesmo motivo de `readQuota`:
+   * um job de meia-noite é mais uma coisa para falhar no dia 1º.
+   *
+   * Devolve `null` quando a reserva não coube; caso contrário, o novo acumulado.
+   */
+  private async reserveTokens(
     trx: Transaction<Database>,
     organizationId: string,
     tokens: number,
+  ): Promise<{ used: number } | null> {
+    if (tokens <= 0) return { used: (await this.readQuota(trx, organizationId)).used };
+    const month = this.currentMonthStart();
+    const result = await sql<{ used: number }>`
+      update organizations
+         set enrichment_current_month_tokens =
+               (case when enrichment_usage_month = ${month}::date
+                     then enrichment_current_month_tokens else 0 end) + ${tokens},
+             enrichment_usage_month = ${month}::date
+       where id = ${organizationId}
+         and (
+           enrichment_monthly_token_cap is null
+           or (case when enrichment_usage_month = ${month}::date
+                    then enrichment_current_month_tokens else 0 end) + ${tokens}
+              <= enrichment_monthly_token_cap
+         )
+      returning enrichment_current_month_tokens as used
+    `.execute(trx);
+    return result.rows[0] ?? null;
+  }
+
+  /**
+   * Acerta a reserva contra o consumo REAL depois da chamada.
+   *
+   * A reserva usa a estimativa, que é um teto — a Econodata frequentemente cobra menos (ou zero,
+   * na janela de re-acesso gratuito de 24h). Sem este acerto, uma organização que re-enriquecesse
+   * as mesmas empresas veria o teto se esgotar por gasto que nunca existiu.
+   *
+   * `greatest(0, …)` porque o acerto pode ser negativo e o acumulado nunca deve ficar abaixo de
+   * zero, mesmo se um mês virar entre a reserva e o acerto.
+   */
+  private async settleTokens(
+    trx: Transaction<Database>,
+    organizationId: string,
+    reserved: number,
+    actual: number,
   ): Promise<void> {
-    if (tokens <= 0) return;
-    const currentMonth = this.currentMonthStart();
-    const { used } = await this.readQuota(trx, organizationId);
-    await trx
-      .updateTable("organizations")
-      .set({
-        enrichment_current_month_tokens: used + tokens,
-        enrichment_usage_month: currentMonth,
-      })
-      .where("id", "=", organizationId)
-      .execute();
+    const delta = actual - reserved;
+    if (delta === 0) return;
+    await sql`
+      update organizations
+         set enrichment_current_month_tokens =
+               greatest(0, enrichment_current_month_tokens + ${delta})
+       where id = ${organizationId}
+    `.execute(trx);
   }
 
   async getQuota(tenantContext: TenantContext): Promise<EnrichmentQuotaDto> {
@@ -546,15 +600,23 @@ export class EnrichmentService {
         update[`${prefix}_max`] = range?.max ?? null;
         continue;
       }
-      const jsonColumn =
-        FIELD_TO_COMPANY_JSON_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_JSON_COLUMN];
-      if (jsonColumn) {
+      /**
+       * `Object.hasOwn` e não `mapa[chave]` (Baixo B2 da revisão de segurança da Fase 4): a chave
+       * vem do corpo de uma requisição, e `"__proto__"`/`"constructor"` devolveriam um valor
+       * herdado truthy que viraria nome de coluna e derrubaria a query com 500. Não é injeção —
+       * o Kysely escapa o identificador — mas é erro não tratado a partir de entrada do usuário.
+       */
+      if (Object.hasOwn(FIELD_TO_COMPANY_JSON_COLUMN, field.fieldKey)) {
+        const jsonColumn =
+          FIELD_TO_COMPANY_JSON_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_JSON_COLUMN];
         update[jsonColumn] = JSON.stringify(field.value ?? null);
         continue;
       }
-      const column =
-        FIELD_TO_COMPANY_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_COLUMN];
-      if (column) update[column] = field.value ?? null;
+      if (Object.hasOwn(FIELD_TO_COMPANY_COLUMN, field.fieldKey)) {
+        const column =
+          FIELD_TO_COMPANY_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_COLUMN];
+        update[column] = field.value ?? null;
+      }
     }
 
     if (Object.keys(update).length === 0) return;
@@ -732,16 +794,13 @@ export class EnrichmentService {
       );
     } else {
       try {
-        const quota = await withTenant(this.db, tenantContext, (trx) =>
-          this.readQuota(trx, tenantContext.organizationId),
-        );
         // Custo exato ANTES de gastar. Sem isto o teto só descobriria o estouro depois de pago.
-        estimatedTokens = await estimateSearch(apiKey, {
+        const searchEstimate = await estimateSearch(apiKey, {
           cnpjDigits: digits,
           buckets,
           itemLimit: ITEM_LIMIT,
         });
-        const remaining = quota.cap === null ? Number.POSITIVE_INFINITY : quota.cap - quota.used;
+        estimatedTokens = searchEstimate;
 
         /**
          * ⚠ **A estimativa é um teto, não a cobrança.** Medido em 12/08/2026: `X-Estimate-Only`
@@ -750,50 +809,93 @@ export class EnrichmentService {
          *
          * O gate continua sendo a estimativa, e isso é deliberado: errar para o lado de bloquear
          * uma chamada que seria grátis é recuperável (o usuário tenta de novo ou o admin sobe o
-         * teto); errar para o lado de deixar passar é gasto irreversível na conta do cliente.
+         * teto); errar para o lado de deixar passar é gasto irreversível na conta do cliente. A
+         * diferença é devolvida por `settleTokens` assim que o custo real é conhecido.
          */
-        if (estimatedTokens > remaining) {
+        const reserved = await withTenant(this.db, tenantContext, (trx) =>
+          this.reserveTokens(trx, tenantContext.organizationId, searchEstimate),
+        );
+
+        if (!reserved) {
           quotaBlocked = true;
+          const quota = await withTenant(this.db, tenantContext, (trx) =>
+            this.readQuota(trx, tenantContext.organizationId),
+          );
+          const remaining = quota.cap === null ? 0 : Math.max(0, quota.cap - quota.used);
           problems.push(
-            `teto mensal de enriquecimento atingido: esta consulta custaria ${estimatedTokens} tokens e restam ${Math.max(0, remaining)} no mês`,
+            `teto mensal de enriquecimento atingido: esta consulta custaria ${searchEstimate} tokens e restam ${remaining} no mês`,
           );
         } else {
-          const search = await searchCompany(apiKey, {
-            cnpjDigits: digits,
-            buckets,
-            itemLimit: ITEM_LIMIT,
-          });
-          tokensCharged += search.tokensCharged;
-          const payload = search.body.empresa;
-          if (payload) {
-            collected.push(...fieldsFromEconodata(payload));
-            sourcesUsed.push("econodata");
+          // Tudo o que a Econodata cobrar daqui em diante já está reservado; o acerto no `finally`
+          // devolve a diferença. Nenhum caminho de saída pode pular esse acerto, senão a reserva
+          // vira gasto fantasma que o cliente não fez.
+          let reservedTotal = searchEstimate;
+          try {
+            const search = await searchCompany(apiKey, {
+              cnpjDigits: digits,
+              buckets,
+              itemLimit: ITEM_LIMIT,
+            });
+            tokensCharged += search.tokensCharged;
+            const payload = search.body.empresa;
+            if (payload) {
+              collected.push(...fieldsFromEconodata(payload));
+              sourcesUsed.push("econodata");
 
-            const contacts = [
-              ...(payload.contatosAvancados?.decisores?.itens ?? []),
-              ...(payload.contatosAvancados?.colaboradores?.itens ?? []),
-            ];
+              const contacts = [
+                ...(payload.contatosAvancados?.decisores?.itens ?? []),
+                ...(payload.contatosAvancados?.colaboradores?.itens ?? []),
+              ];
 
-            if (options.includeFullOrgChart) {
-              // Paginação obrigatória do escopo 1: o bucket traz só um preview capado
-              // (`temMais`/`total` dizem o quanto ficou de fora). O teto de páginas é duro —
-              // uma empresa grande tem milhares de pessoas e cada uma custa.
-              let page = 1;
-              let totalPages = 1;
-              do {
-                const pageResult = await fetchPeoplePage(apiKey, digits, {
-                  role: "decisores",
-                  page,
-                  pageSize: PEOPLE_PAGE_SIZE,
-                });
-                tokensCharged += pageResult.tokensCharged;
-                contacts.push(...pageResult.body.itens);
-                totalPages = pageResult.body.totalPaginas ?? 1;
-                page += 1;
-              } while (page <= Math.min(totalPages, MAX_PEOPLE_PAGES));
+              if (options.includeFullOrgChart) {
+                /**
+                 * Paginação obrigatória do escopo 1: o bucket traz só um preview capado
+                 * (`temMais`/`total` dizem o quanto ficou de fora).
+                 *
+                 * **Alto A2 da revisão de segurança**: antes, este laço cobrava FORA do gate de
+                 * cota — a reserva cobria só a busca, e cada página (medida em 350 tokens) era
+                 * somada depois do fato. Uma organização com 100 tokens restantes passava no gate
+                 * com uma busca de 90 e em seguida gastava milhares aqui, sem nada checar. Agora
+                 * cada página é estimada e **reservada antes** de ser pedida; a primeira que não
+                 * couber interrompe o laço e é dita no relatório da execução.
+                 */
+                let page = 1;
+                let totalPages = 1;
+                do {
+                  const pageEstimate = await estimatePeoplePage(apiKey, digits, {
+                    role: "decisores",
+                    page,
+                    pageSize: PEOPLE_PAGE_SIZE,
+                  });
+                  const pageReserved = await withTenant(this.db, tenantContext, (trx) =>
+                    this.reserveTokens(trx, tenantContext.organizationId, pageEstimate),
+                  );
+                  if (!pageReserved) {
+                    problems.push(
+                      `organograma completo interrompido na página ${page}: o teto mensal não cobre mais ${pageEstimate} tokens`,
+                    );
+                    break;
+                  }
+                  reservedTotal += pageEstimate;
+
+                  const pageResult = await fetchPeoplePage(apiKey, digits, {
+                    role: "decisores",
+                    page,
+                    pageSize: PEOPLE_PAGE_SIZE,
+                  });
+                  tokensCharged += pageResult.tokensCharged;
+                  contacts.push(...pageResult.body.itens);
+                  totalPages = pageResult.body.totalPaginas ?? 1;
+                  page += 1;
+                } while (page <= Math.min(totalPages, MAX_PEOPLE_PAGES));
+              }
+
+              await this.upsertContacts(tenantContext, companyId, contacts);
             }
-
-            await this.upsertContacts(tenantContext, companyId, contacts);
+          } finally {
+            await withTenant(this.db, tenantContext, (trx) =>
+              this.settleTokens(trx, tenantContext.organizationId, reservedTotal, tokensCharged),
+            );
           }
         }
       } catch (err) {
@@ -815,9 +917,8 @@ export class EnrichmentService {
           ? await this.applyFields(trx, tenantContext.organizationId, companyId, runId, collected)
           : { written: 0, skippedManual: 0 };
 
-      if (tokensCharged > 0) {
-        await this.addTokenUsage(trx, tenantContext.organizationId, tokensCharged);
-      }
+      // O consumo já foi reservado e acertado durante a chamada (ver `reserveTokens`/
+      // `settleTokens`) — somar de novo aqui contaria o gasto duas vezes.
 
       if (sourcesUsed.length > 0) {
         await trx

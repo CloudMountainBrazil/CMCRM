@@ -384,7 +384,26 @@ export class CompaniesService {
       Object.entries({ legalName: dto.legalName }).filter(([, value]) => value !== undefined),
     );
     if (Object.keys(enrichedEdits).length > 0) {
-      await this.enrichment.markCompanyFieldsManual(tenantContext, id, enrichedEdits);
+      /**
+       * **Baixo B5 da revisão de segurança da Fase 4.** A marcação roda fora da transação acima
+       * (aninhar `withTenant` no mesmo pool é como se criam deadlocks difíceis de reproduzir), e
+       * a versão anterior não tratava a falha: se lançasse, a razão social já estaria gravada e
+       * **desprotegida** — o próximo enriquecimento a sobrescreveria, violando a regra dura do
+       * escopo 2 — e o usuário receberia um 500 depois de a edição ter sido aceita.
+       *
+       * O `update` em si não é desfeito: ele é o que o usuário pediu e já está commitado.
+       * Falhar aqui é perder a PROTEÇÃO, não o dado, e isso vira erro de log com o id da empresa
+       * e o campo, para ser refeito por quem operar (`PATCH /companies/:id/enrichment/field`).
+       */
+      try {
+        await this.enrichment.markCompanyFieldsManual(tenantContext, id, enrichedEdits);
+      } catch (err) {
+        this.logger.error(
+          `empresa ${id}: a edição foi gravada mas NÃO ficou protegida contra enriquecimento ` +
+            `(campos ${Object.keys(enrichedEdits).join(", ")}) — o próximo enriquecimento pode ` +
+            `sobrescrevê-la: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
     }
 
     if (result.becameStrategic && viewerEmail) {

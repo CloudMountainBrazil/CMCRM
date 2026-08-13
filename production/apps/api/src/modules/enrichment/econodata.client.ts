@@ -298,9 +298,17 @@ function throwForStatus(status: number, problem: ProblemJson, retryAfter: string
   if (status === 422) {
     // O 422 é nosso erro de programação (bucket/path inexistente), não do usuário. O `title`
     // da Econodata aqui é genérico e seguro; o `detail` diz qual propriedade está errada.
-    const detail = problem.detail ? `: ${problem.detail}` : "";
+    /**
+     * O `detail` do 422 é texto controlado pelo provedor. Ele é útil no LOG (diz qual parâmetro
+     * está errado, e um 422 aqui é erro NOSSO de programação, não do usuário), mas não sobe para
+     * a resposta — mesma disciplina do 402, cujo `detail` carrega o identificador do cliente na
+     * conta. Ressalva levantada pela revisão de segurança da Fase 4.
+     */
+    if (problem.detail) {
+      console.warn(`[econodata] 422 recusou os parâmetros: ${problem.detail}`);
+    }
     throw new EconodataUpstreamError(
-      `a Econodata recusou os parâmetros da consulta (422)${detail}`,
+      "a Econodata recusou os parâmetros da consulta (422) — erro de integração, não de dado do usuário",
     );
   }
   throw new EconodataUpstreamError(`a Econodata respondeu ${status} e não entregou os dados`);
@@ -431,6 +439,32 @@ export async function fetchPeoplePage(
     `/companies/${encodeURIComponent(cnpjDigits)}/people?${query.toString()}`,
     { method: "GET" },
   );
+}
+
+/**
+ * Custo de UMA página do organograma, sem debitar (Alto A2 da revisão de segurança da Fase 4).
+ *
+ * Existe porque o gate de cota cobria só a busca: cada página de pessoas é cobrada por item
+ * entregue (medido: 350 tokens numa página de 3) e o laço somava isso **depois** do fato. Com
+ * esta função o chamador reserva antes de pedir, página a página.
+ */
+export async function estimatePeoplePage(
+  apiKey: string,
+  cnpjDigits: string,
+  params: { role: "decisores" | "colaboradores"; page: number; pageSize: number },
+): Promise<number> {
+  const query = new URLSearchParams({
+    papel: params.role,
+    pagina: String(params.page),
+    tamanho: String(params.pageSize),
+  });
+  const { body } = await request<{ tokensEstimados?: number }>(
+    apiKey,
+    `/companies/${encodeURIComponent(cnpjDigits)}/people?${query.toString()}`,
+    { method: "GET", estimateOnly: true },
+  );
+  const estimated = Number(body.tokensEstimados ?? 0);
+  return Number.isFinite(estimated) ? estimated : 0;
 }
 
 /** Saldo da conta na Econodata, em tokens. Endpoint grátis (`X-Tokens-Charged: 0`). */

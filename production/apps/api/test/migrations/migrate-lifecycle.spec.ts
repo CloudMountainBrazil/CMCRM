@@ -7,7 +7,7 @@ import { FileMigrationProvider, Migrator } from "kysely/migration";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 /**
- * Testa `up()` E `down()` das 50 migrations de verdade (plano operacional item 7 da Fase 2)
+ * Testa `up()` E `down()` das 51 migrations de verdade (plano operacional item 7 da Fase 2)
  * — roda contra um banco Postgres NOVO, dedicado só a este spec (`cmcrm_test_migrations_
  * lifecycle`, criado/derrubado aqui), nunca o `cmcrm_test` compartilhado pelos outros specs
  * (que outros arquivos desta suíte dependem ter o schema presente — `migrateDown` até o
@@ -30,7 +30,10 @@ function lifecycleUrl(): string {
   return url.toString();
 }
 
-describe("migrations: up() e down() de verdade, todas as 50", () => {
+/** Número de migrations no repositório. Sobe junto com cada migration nova. */
+const EXPECTED_MIGRATIONS = 51;
+
+describe("migrations: up() e down() de verdade, todas as 51", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -58,7 +61,7 @@ describe("migrations: up() e down() de verdade, todas as 50", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 50 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 51 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -68,7 +71,7 @@ describe("migrations: up() e down() de verdade, todas as 50", () => {
     try {
       const { error, results } = await migrator.migrateToLatest();
       expect(error).toBeUndefined();
-      expect(results?.length).toBe(50);
+      expect(results?.length).toBe(EXPECTED_MIGRATIONS);
       expect(results?.every((r) => r.status === "Success")).toBe(true);
 
       const tables = await db
@@ -76,7 +79,7 @@ describe("migrations: up() e down() de verdade, todas as 50", () => {
         .select(["table_name" as never])
         .where("table_schema" as never, "=", "public")
         .execute();
-      // 50 migrations criam bem mais que 50 tabelas (várias por migration) — só confirma
+      // 51 migrations criam bem mais que 51 tabelas (várias por migration) — só confirma
       // que o schema real foi criado, não conta exata (frágil a mudanças futuras de schema).
       expect((tables as { table_name: string }[]).length).toBeGreaterThan(20);
       expect((tables as { table_name: string }[]).some((t) => t.table_name === "companies")).toBe(
@@ -87,7 +90,7 @@ describe("migrations: up() e down() de verdade, todas as 50", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 50 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 51 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -102,9 +105,12 @@ describe("migrations: up() e down() de verdade, todas as 50", () => {
         if (!results || results.length === 0) break;
         expect(results.every((r) => r.status === "Success")).toBe(true);
         undone += results.length;
-        if (undone > 50) throw new Error("loop de down() não convergiu — possível bug no teste");
+        // Guarda do laço: precisa acompanhar o número de migrations, senão o teste falha com
+        // "não convergiu" a cada migration nova em vez de dizer o que realmente mudou.
+        if (undone > EXPECTED_MIGRATIONS)
+          throw new Error("loop de down() não convergiu — possível bug no teste");
       }
-      expect(undone).toBe(50);
+      expect(undone).toBe(EXPECTED_MIGRATIONS);
 
       const tables = await db
         .selectFrom("information_schema.tables" as never)

@@ -33,6 +33,12 @@ const PERSON_ENRICHED_COLUMNS = [
   "people.enrichment_observed_at as enrichmentObservedAt",
 ] as const;
 
+/**
+ * Teto de pessoas no organograma de uma empresa. Ver a nota em `getCompanyHierarchy`: a sugestão
+ * de gestor é O(n²) e roda no event loop.
+ */
+const HIERARCHY_MAX_PEOPLE = 500;
+
 /** Campos que só a ficha individual precisa — não entram na lista para não inchar o payload. */
 const PERSON_DETAIL_COLUMNS = [
   "people.birth_date as birthDate",
@@ -421,6 +427,21 @@ export class PeopleService {
       await this.assertPersonInTenant(trx, personId);
       if (managerId) {
         await this.assertPersonInTenant(trx, managerId);
+        /**
+         * **Médio M2 da revisão de segurança da Fase 4.** Estar na mesma transação NÃO basta em
+         * READ COMMITTED: `setReportsTo(A,B)` e `setReportsTo(B,A)` concorrentes leem cada um o
+         * estado pré-commit do outro, ambos passam na CTE, ambos atualizam linhas DIFERENTES e
+         * ambos commitam — ciclo formado. E o estrago é pior do que parece: na árvore do
+         * frontend quem tem pai nunca vira raiz, então as duas pessoas somem da tela e o vínculo
+         * fica irrecuperável pela única UI que o escreve.
+         *
+         * O lock é tomado nas duas linhas, **ordenado por id**, que é o que impede o deadlock
+         * quando as duas requisições chegam invertidas: ambas pedem os mesmos dois locks na mesma
+         * ordem, então uma espera em vez de as duas travarem.
+         */
+        await sql`select id from people where id in (${personId}, ${managerId}) order by id for update`.execute(
+          trx,
+        );
         await this.assertNoReportingCycle(trx, personId, managerId);
       }
       await trx
@@ -465,6 +486,13 @@ export class PeopleService {
         ])
         .where("company_people.company_id", "=", companyId)
         .orderBy("people.name")
+        /**
+         * Teto (Médio M3 da revisão de segurança da Fase 4). O organograma completo importa até
+         * 250 pessoas por execução e é repetível; sem limite, o cálculo da sugestão abaixo — que
+         * é O(n²) — passa a bloquear o event loop por requisição. Esta base já teve degradação
+         * real do Temporal exatamente por bloqueio de event loop.
+         */
+        .limit(HIERARCHY_MAX_PEOPLE)
         .execute();
 
       const ranked = rows.map((row) => ({
@@ -481,7 +509,9 @@ export class PeopleService {
           return { ...person, suggestedManagerId: null, suggestedManagerName: null };
         }
         // Nível imediatamente superior que existe de fato nesta empresa — não o nível teórico.
-        const closestRank = Math.max(...above.map((other) => other.rank!));
+        // `reduce` e não `Math.max(...array)`: o spread empilha o array inteiro na chamada e
+        // lança `RangeError` acima de ~100k elementos (mesmo achado M3).
+        const closestRank = above.reduce((best, other) => Math.max(best, other.rank!), -1);
         const candidates = above.filter((other) => other.rank === closestRank);
         const sameArea = candidates.find(
           (other) => person.department && other.department === person.department,

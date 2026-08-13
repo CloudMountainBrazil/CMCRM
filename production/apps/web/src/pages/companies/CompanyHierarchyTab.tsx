@@ -35,10 +35,40 @@ interface TreeNode extends HierarchyNodeDto {
 function buildForest(nodes: HierarchyNodeDto[]): TreeNode[] {
   const byId = new Map<string, TreeNode>(nodes.map((node) => [node.id, { ...node, children: [] }]));
   const roots: TreeNode[] = [];
+  const attached = new Set<string>();
   for (const node of byId.values()) {
     const parent = node.reportsToPersonId ? byId.get(node.reportsToPersonId) : undefined;
-    if (parent) parent.children.push(node);
-    else roots.push(node);
+    if (parent) {
+      parent.children.push(node);
+      attached.add(node.id);
+    } else {
+      roots.push(node);
+    }
+  }
+
+  /**
+   * **Rede de segurança contra ciclo** (Médio M2 da revisão de segurança da Fase 4). O servidor
+   * recusa ciclo, e desde a mesma revisão o faz com lock — mas se um par cíclico existir por
+   * qualquer motivo (dado legado, corrida antes da correção), a montagem ingênua acima faz as
+   * duas pessoas terem pai e nenhuma ser raiz: elas **somem da tela**, e como esta árvore é a
+   * única UI que escreve o vínculo, ele fica irrecuperável.
+   *
+   * Aqui, quem não é alcançável a partir de nenhuma raiz vira raiz — a pessoa reaparece com o
+   * seletor e o botão de desvincular, e o usuário consegue desfazer.
+   */
+  const reachable = new Set<string>();
+  const walk = (node: TreeNode) => {
+    if (reachable.has(node.id)) return;
+    reachable.add(node.id);
+    node.children.forEach(walk);
+  };
+  roots.forEach(walk);
+
+  for (const node of byId.values()) {
+    if (!reachable.has(node.id) && attached.has(node.id)) {
+      roots.push(node);
+      walk(node);
+    }
   }
   return roots;
 }

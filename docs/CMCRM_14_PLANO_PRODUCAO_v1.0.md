@@ -824,9 +824,87 @@ Destaques por gravidade:
     padrão já implementado em `PeopleService`.
 
 27. **Revisão de segurança da Fase 4 (13/08/2026) — resultado.** Executada por agente dedicado
-    sobre `git diff e0f0b15...HEAD`, com verificação ao vivo no banco e por requisições HTTP reais.
-    *(Detalhe dos achados e do que foi corrigido preenchido ao fim da revisão — ver histórico do
-    PR #13.)*
+    sobre `git diff e0f0b15...HEAD`, com verificação ao vivo no banco e por requisições HTTP reais
+    (61 chamadas de ferramenta). **Nenhum Crítico. 2 Altos, 5 Médios e 5 Baixos — os 2 Altos e 8
+    dos 10 demais corrigidos nesta fase.**
+
+    **Os dois Altos eram a mesma coisa vista de dois ângulos: a cota não segurava dinheiro.**
+    - *A1 — o teto era contornável por corrida.* O fluxo era ler o acumulado, checar o teto,
+      gastar e só então gravar `used + tokens`, em transação separada. O revisor mostrou o furo:
+      200 execuções em paralelo leem `used = 0`, todas passam no gate, todas gastam, e cada uma
+      grava `0 + o próprio custo` — o acumulado final é o de **uma** execução, e o lote seguinte
+      passa de novo. Corrigido com **reserva atômica antes do gasto**: um único `UPDATE`
+      condicional em que o incremento e a verificação do teto acontecem na mesma instrução (o
+      Postgres serializa as escritas concorrentes na mesma linha), mais `settleTokens`, que
+      devolve a diferença quando a cobrança real vem menor que a estimativa — o que é frequente,
+      por causa da janela de re-acesso gratuito do provedor.
+    - *A2 — as páginas do organograma cobravam fora do gate.* A reserva cobria só a busca; o laço
+      de `fetchPeoplePage` (até 5 páginas, 350 tokens medidos numa página de 3 pessoas) somava
+      depois do fato. Uma organização com 100 tokens restantes passava com uma busca estimada em
+      90 e em seguida gastava milhares. Agora **cada página é estimada e reservada antes de ser
+      pedida**, e a primeira que não couber interrompe o laço e é dita no relatório da execução.
+
+    **Médios corrigidos:**
+    - *M1 — toda abertura de ficha de empresa disparava uma chamada externa à Econodata*
+      (`fetchBalance`, 15s de timeout, sem cache, acessível a usuário só-leitura): recarregar a
+      ficha em laço geraria 429 na conta inteira da instalação. O saldo do provedor virou
+      informação de administração — só `GET /enrichment/quota` o pede.
+    - *M2 — ciclo no organograma por corrida.* Estar na mesma transação não basta em READ
+      COMMITTED: `setReportsTo(A,B)` e `setReportsTo(B,A)` concorrentes leem cada um o estado
+      pré-commit do outro e ambos commitam. Pior: na árvore do frontend quem tem pai nunca vira
+      raiz, então as duas pessoas **sumiam da tela** e o vínculo ficava irrecuperável pela única
+      UI que o escreve. Corrigido com `select … for update` ordenado por id nas duas linhas
+      (a ordenação é o que evita deadlock quando as requisições chegam invertidas) e, no
+      frontend, com nó inalcançável a partir de raiz sendo promovido a raiz.
+    - *M3 — `getCompanyHierarchy` sem teto e O(n²)*, com `Math.max(...array)` espalhando o array
+      na pilha. Teto de 500 pessoas e `reduce` no lugar do spread.
+    - *M4 — dado pessoal de TERCEIRO em ledger imutável.* O trigger genérico copiava o `value`
+      inteiro de cada campo para `audit_log` a cada execução — e entre os campos está `partners`
+      (nome, qualificação, CPF mascarado, representante legal de gente que **não é** registro de
+      `people`, logo fora do alcance de `anonymizePerson`). Migration 0051 troca por função de
+      auditoria dedicada que projeta fora `value`, `suggested_value` e `source_detail`: a
+      auditoria responde "quem marcou este campo como manual e quando", que é o que ela precisa.
+    - *M5 — pré-existente, fora do diff, confirmado ao vivo*: `audit_log` está em
+      `EXPORTED_TABLES` e o trigger de `integration_connections` é o genérico, então o export
+      leva as colunas `access_token_encrypted`/`refresh_token_encrypted` que
+      `tenant-export.ts` diz excluir (71 de 71 linhas as contêm). **Não corrigido** — é de outro
+      módulo e pede migration + redação do histórico. Registrado como item 30.
+
+    **Baixos corrigidos**: corpo cru de erro da BrasilAPI subindo para a tela e sendo persistido
+    em `enrichment_runs.error_message` (B1); `fieldKey` arbitrário em
+    `PATCH /companies/:id/enrichment/field`, sem allowlist, com `"__proto__"` virando nome de
+    coluna e 500 do Postgres (B2); `linkedinUrl`/`photoUrl` aceitos como string livre e
+    renderizados em `href` (B3); `playwright.config.ts` despejando o `.env` de produção inteiro
+    no runner quando só precisava de `ECONODATA_API_KEY` (B4); falha de `markCompanyFieldsManual`
+    deixando a edição gravada **mas desprotegida**, em silêncio (B5).
+
+    **Verificado e correto** (não achado, confirmado): RLS `force` das duas tabelas novas com
+    `cmcrm_app` sem `BYPASSRLS` e `current_org_id()` fail-closed; guarda de tenant da self-FK; a
+    CTE recursiva respeitando RLS; nenhuma injeção nos filtros SQL novos; nenhum SSRF (o CNPJ
+    passa por `normalizeCnpj` + `isValidCnpj` + `encodeURIComponent`); **a chave da Econodata não
+    vaza por nenhum caminho** — nem em `GET /integrations/catalog`, nem no `audit_log` (0 de 31
+    linhas contêm o ciphertext, graças à função dedicada da Fase 3), nem em log, nem no `detail`
+    do 402; migration 0050 idempotente e com backfill mais restritivo que o estado anterior.
+
+30. **`audit_log` exportado carrega as colunas de token cifrado que a exportação declara
+    excluir** (Médio M5 da revisão da Fase 4, **pré-existente e não corrigido**).
+    `tenant-export.ts` exclui `integration_connections` com a justificativa "contém credencial
+    cifrada", mas o trigger dessa tabela é o genérico `audit_log_capture()`, que grava
+    `to_jsonb(new)` inteiro — e `audit_log` **está** em `EXPORTED_TABLES`. Verificado no banco:
+    71 de 71 linhas de auditoria dessa entidade contêm `access_token_encrypted`/
+    `refresh_token_encrypted` (nulos no dev por não haver conexão OAuth real; o mecanismo é
+    determinístico). O contraste prova que o padrão certo já existe na casa:
+    `integration_settings`, onde vive a chave da Econodata, tem função dedicada e **0 de 31**
+    linhas contêm o segredo. **Correção**: variante do trigger que omita as colunas de token
+    (mesmo padrão de `ai_credentials`/`integration_settings`) + redação do histórico com a role
+    de retenção. Fora do escopo da Fase 4 por ser de outro módulo.
+
+31. **Desativar um termo `is_system` de taxonomia quebra a escrita no tenant inteiro** (efeito
+    colateral registrado na revisão da Fase 4). Desde que `PeopleService.assertPersonTaxonomias`
+    passou a validar `influence` contra `taxonomy_terms`, desativar `alta` (por exemplo) faz toda
+    criação/edição de pessoa com aquele valor receber 400. Não há tela de taxonomia hoje (item
+    26), então é inalcançável na prática — mas **quem construir o CRUD do item 20a precisa
+    impedir a desativação de termo `is_system` em uso**, ou o admin derruba o próprio cadastro.
 
 28. **A estimativa de custo da Econodata é um TETO, não a cobrança** (achado desta fase, medido).
     `X-Estimate-Only: true` devolveu 3.945 tokens para uma consulta que cobrou **0**, porque caía
@@ -877,7 +955,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
 | 3 | **concluída** — fechada por decisão do dono em 12/08/2026 com pendências carregadas: os escopos 1, 2, 3 e 4 foram entregues integralmente; do 5 e do 6 os 6 itens que faltam ficaram como pendência do programa (§4.3 item 20 a-f) em vez de manter a fase aberta, e o escalonamento por prazo idem (§4.3 item 25) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (pronta para revisão, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31650657625`) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) **deixou de ser gate de fase intermediária** — passou a rodar apenas na Fase 7, por decisão do dono em 12/08/2026 (§6.2 passo 2). | 12/08/2026 | Fase 4 **coerente**, com 3 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo; e a Fase 4 herda taxonomia **sem CRUD** — se ela criar `kind` novo, cria também a tela ou aceita explicitamente lista fixa por seed) |
-| 4 | **concluída** — os 7 escopos entregues; a decisão sobre a taxonomia sem CRUD (ajuste 3 do §2) foi pela opção **(b)**, declarada abaixo | `eng/fase-04-dados-empresa-contato` / [PR #13](https://github.com/ASFKM/CMCRM/pull/13) (pronta para revisão, sem merge — decisão do dono) | verde | API 98/98 (13 unitários novos sobre o contrato REAL da Econodata, recortado da resposta de validação) · e2e da fase 4/4 **contra a API real da Econodata, custo zero** (saldo 310 tokens antes e depois — re-acesso do mesmo volume já adquirido não recobra) · 27 specs do raio de impacto verdes · `up()`+`down()` reais das 50 migrations · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com 7 correções vindas da crítica visual | **revisão de segurança executada** (agente dedicado sobre `git diff e0f0b15...HEAD`, com verificação no banco e por HTTP real) — resultado no §4.3 item 27 | 13/08/2026 | Fase 5 **coerente**, com 2 ajustes registrados no §2 dela (Qualidade dos dados ganha sinais reais novos; a taxonomia passou a governar validação para os `kind` desta fase, mas segue sem CRUD) |
+| 4 | **concluída** — os 7 escopos entregues; a decisão sobre a taxonomia sem CRUD (ajuste 3 do §2) foi pela opção **(b)**, declarada abaixo | `eng/fase-04-dados-empresa-contato` / [PR #13](https://github.com/ASFKM/CMCRM/pull/13) (pronta para revisão, sem merge — decisão do dono) | verde | API 98/98 (13 unitários novos sobre o contrato REAL da Econodata, recortado da resposta de validação) · e2e da fase 4/4 **contra a API real da Econodata, custo zero** (saldo 310 tokens antes e depois — re-acesso do mesmo volume já adquirido não recobra) · 27 specs do raio de impacto verdes · `up()`+`down()` reais das 51 migrations · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com 7 correções vindas da crítica visual | **revisão de segurança dedicada executada** (agente dedicado, 61 chamadas de ferramenta, com verificação ao vivo no banco e por requisições HTTP reais): **nenhum Crítico**; **2 Altos** — a cota era contornável por corrida (read-modify-write) e as páginas do organograma cobravam fora do gate — **ambos corrigidos** com reserva atômica antes do gasto e gate por página; 4 Médios e 5 Baixos corrigidos; 1 Médio pré-existente de outro módulo registrado no §4.3 item 30. Detalhe completo no §4.3 item 27. **Nenhum Alto/Crítico aberto ao fechar.** | 13/08/2026 | Fase 5 **coerente**, com 2 ajustes registrados no §2 dela (Qualidade dos dados ganha sinais reais novos; a taxonomia passou a governar validação para os `kind` desta fase, mas segue sem CRUD) |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |
 | 7 | não iniciada | — | — | — | — | — | — |
