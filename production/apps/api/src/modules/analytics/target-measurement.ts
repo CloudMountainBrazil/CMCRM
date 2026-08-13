@@ -189,9 +189,17 @@ export interface TargetProgress {
 }
 
 /**
- * Situação da meta. `no_caminho` compara o atingimento com **a fração do período já decorrida**:
- * 40% da meta no dia 10 de um mês é bom; no dia 28 não é. Comparar com 100% liso classificaria
- * como "em risco" toda meta em curso, e a tela viraria um mar de vermelho inútil.
+ * Situação da meta.
+ *
+ * Para métrica **acumulada e somável** (receita, reuniões, tarefas), `no_caminho` compara o
+ * atingimento com **a fração do período já decorrida**: 40% da meta no dia 10 de um mês é bom,
+ * no dia 28 não é. Comparar com 100% liso pintaria de vermelho toda meta em curso.
+ *
+ * ⚠ Para média, taxa e foto do agora (ciclo de venda, taxa de vitória, pipeline aberto), o
+ * pro-rata **não se aplica** e usá-lo é um erro de leitura: um ciclo de venda médio não cresce
+ * proporcionalmente ao calendário — no dia 12 de um mês de 31, um ciclo que dobrou (50% de
+ * atingimento) passaria por "no caminho" só porque 39% do período decorreu. Nessas métricas o
+ * alvo vale integralmente o tempo todo, e a comparação é direta.
  */
 export function evaluateTarget(
   metricKey: string,
@@ -209,9 +217,13 @@ export function evaluateTarget(
   if (attainment === null) {
     return { actual, attainment: null, status: "sem_dado", snapshot: isSnapshotMetric(metricKey), metric };
   }
-  const total = periodEnd.getTime() - periodStart.getTime();
-  const elapsed = Math.min(Math.max(now.getTime() - periodStart.getTime(), 0), Math.max(total, 1));
-  const expected = total > 0 ? elapsed / total : 1;
+  const accumulates = metric.additive && metric.direction === "maior_melhor";
+  let expected = 1;
+  if (accumulates) {
+    const total = periodEnd.getTime() - periodStart.getTime();
+    const elapsed = Math.min(Math.max(now.getTime() - periodStart.getTime(), 0), Math.max(total, 1));
+    expected = total > 0 ? elapsed / total : 1;
+  }
   const status: TargetProgress["status"] =
     attainment >= 1 ? "atingida" : attainment >= expected * 0.9 ? "no_caminho" : "em_risco";
   return { actual, attainment, status, snapshot: isSnapshotMetric(metricKey), metric };

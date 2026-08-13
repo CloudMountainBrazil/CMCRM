@@ -38,6 +38,14 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // `withTenant()` por organização. A policy cross-tenant nova (`data_retention_policies_
   // select_scheduler`, migration 0038) é de SELECT apenas.
   "infra/temporal/src/privacy/retention-sweep.ts",
+  // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
+  // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:
+  // o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`) pela policy
+  // `organizations_select_scheduler`, que já existia desde a migration 0005 — nenhuma policy
+  // cross-tenant nova foi criada por esta fase. Toda leitura de dado de negócio e toda escrita
+  // acontecem depois, dentro de `withTenant()` por organização, com a RLS da própria
+  // organização ativa. Nenhuma credencial e nenhum dado pessoal passam pelo trecho cross-tenant.
+  "infra/temporal/src/health/pipeline-health-snapshot.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

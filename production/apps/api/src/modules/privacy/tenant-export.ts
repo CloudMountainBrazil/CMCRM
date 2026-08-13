@@ -80,6 +80,20 @@ export const EXPORTED_TABLES = [
    */
   "enrichment_runs",
   "company_enrichment_fields",
+  /**
+   * Doc 14 Fase 5 (escopo 5). **Exportada, não excluída como "derivada"** — e a distinção
+   * importa: um agregado derivado só pode ser descartado quando é RECALCULÁVEL, como
+   * `document_chunks`, que se refaz a partir dos documentos. Este não é: ninguém consegue
+   * saber, depois do fato, quantas oportunidades estavam sem próxima ação no dia 10. Excluir
+   * apagaria permanentemente a série histórica do cliente no primeiro restore.
+   *
+   * Não carrega credencial (só contadores) nem dado pessoal (nenhum id de pessoa, só números).
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "pipeline_health_snapshots",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

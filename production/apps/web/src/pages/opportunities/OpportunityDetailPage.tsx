@@ -22,8 +22,14 @@ import {
   getOpportunity,
   moveOpportunityStage,
   type OpportunityListItemDto,
+  rerouteOpportunity,
 } from "../../api/opportunities.js";
-import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
+import {
+  DEAL_TYPE_LABEL,
+  listPipelines,
+  type PipelineDto,
+  type PipelineStageDto,
+} from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import {
@@ -131,6 +137,9 @@ export function OpportunityDetailPage() {
 
   const [opportunity, setOpportunity] = useState<OpportunityListItemDto | null>(null);
   const [stages, setStages] = useState<PipelineStageDto[]>([]);
+  const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
+  const [rerouting, setRerouting] = useState(false);
+  const [rerouteError, setRerouteError] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<MeetingDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
@@ -154,6 +163,7 @@ export function OpportunityDetailPage() {
       .then(([opportunityData, pipelines, meetingsData, communicationsData]) => {
         if (cancelled) return;
         setOpportunity(opportunityData);
+        setPipelines(pipelines);
         setStages(pipelines.flatMap((pipeline) => pipeline.stages));
         setMeetings(meetingsData);
         setCommunications(communicationsData);
@@ -206,6 +216,29 @@ export function OpportunityDetailPage() {
 
   const isClosed = opportunity.status !== "aberta";
   const closedBadge = outcomeBadge(opportunity);
+  /**
+   * O pipeline que ATENDE o tipo de negócio desta oportunidade, quando não é o pipeline em que
+   * ela está. `undefined` nos dois casos em que não há nada a oferecer: já está no funil certo,
+   * ou nenhum pipeline declara atender aquele tipo.
+   */
+  const wrongPipeline = pipelines.find(
+    (pipeline) =>
+      pipeline.dealType === opportunity.dealType && pipeline.id !== opportunity.pipelineId,
+  );
+
+  async function handleReroute() {
+    setRerouting(true);
+    try {
+      const updated = await rerouteOpportunity(opportunity!.id);
+      setOpportunity(updated);
+    } catch (err) {
+      setRerouteError(
+        err instanceof ApiError ? err.message : "Não foi possível mover a oportunidade.",
+      );
+    } finally {
+      setRerouting(false);
+    }
+  }
   const riskLevel = opportunityRiskLevel(opportunity);
 
   const openStagesOrdered = stages
@@ -285,6 +318,16 @@ export function OpportunityDetailPage() {
             {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
           </div>
           <div className="flex gap-2">
+            {/*
+              Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
+              migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
+              humana explícita que move, e só aparece quando há de fato outro destino.
+            */}
+            {!isClosed && wrongPipeline ? (
+              <Button variant="secondary" onClick={handleReroute} disabled={rerouting}>
+                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              </Button>
+            ) : null}
             {!isClosed && nextStage ? (
               <Button variant="primary" onClick={handleAdvance}>
                 Avançar
@@ -292,6 +335,9 @@ export function OpportunityDetailPage() {
             ) : null}
           </div>
         </div>
+        {rerouteError ? (
+          <p className="font-sans text-[12px] text-danger">{rerouteError}</p>
+        ) : null}
         <span className="font-sans text-xs text-text-soft">
           {[
             opportunity.stageName,
@@ -414,6 +460,10 @@ export function OpportunityDetailPage() {
                 </AccountCard>
                 <AccountCard title="Detalhes comerciais">
                   <ListRow name="Etapa" meta={opportunity.stageName} />
+                  <ListRow
+                    name="Tipo de negócio"
+                    meta={DEAL_TYPE_LABEL[opportunity.dealType]}
+                  />
                   <ListRow
                     name="Valor"
                     meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}

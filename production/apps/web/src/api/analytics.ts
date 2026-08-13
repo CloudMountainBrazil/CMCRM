@@ -1,4 +1,4 @@
-import { apiGet } from "./client.js";
+import { apiGet, apiPost } from "./client.js";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
@@ -36,17 +36,40 @@ export interface PipelineOverviewDto {
   distributionByTeam: DistributionSliceDto[];
 }
 
+export type RiskSeverity = "critico" | "alto" | "medio" | "baixo";
+
+export interface RiskFactorDto {
+  key: string;
+  label: string;
+  weight: number;
+}
+
 export interface PipelineRiskItemDto {
   id: string;
   name: string;
-  /** `numeric` do Postgres volta como string — converta antes de formatar (mesmo achado de `opportunities/format.ts`). */
-  value: string;
+  /** Doc 14 Fase 5: o backend passou a devolver number (já convertido de `numeric`). */
+  value: number;
   companyId: string;
   companyName: string;
+  stageName: string;
   ownerUserId: string | null;
   ownerName: string | null;
+  expectedCloseDate: string | null;
+  /** Dias parada na etapa atual, do histórico real de transições. `null` = sem histórico. */
+  daysInStage: number | null;
+  severity: RiskSeverity;
+  score: number;
+  factors: RiskFactorDto[];
   riskLevel: OpportunityRiskLevel;
   reasons: string[];
+}
+
+export interface PipelineRiskDto {
+  items: PipelineRiskItemDto[];
+  totalValueAtRisk: number;
+  valueAtRiskBySeverity: Record<string, number>;
+  countsBySeverity: Record<string, number>;
+  historyAvailable: boolean;
 }
 
 export interface DataQualityOpportunityRef {
@@ -72,6 +95,11 @@ export interface DataQualityCompanyRef {
 }
 
 export interface DataQualityDto {
+  /** doc 14 Fase 5: agrupado por tipo de problema, com severidade e impacto. */
+  groups: QualityIssueGroupDto[];
+  totalIssues: number;
+  totalFinancialImpact: number;
+  countsBySeverity: Record<string, number>;
   opportunitiesWithoutNextAction: DataQualityOpportunityRef[];
   peopleWithoutPhone: DataQualityPersonRef[];
   ambiguousLeads: DataQualityLeadRef[];
@@ -83,13 +111,185 @@ export function getPipelineOverview(): Promise<PipelineOverviewDto> {
   return apiGet("/analytics/pipeline-overview");
 }
 
-export function getPipelineRisk(teamId?: string): Promise<PipelineRiskItemDto[]> {
-  const qs = teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
-  return apiGet(`/analytics/pipeline-risk${qs}`);
+export function getPipelineRisk(teamId?: string, severity?: string): Promise<PipelineRiskDto> {
+  const params = new URLSearchParams();
+  if (teamId) params.set("teamId", teamId);
+  if (severity) params.set("severity", severity);
+  const qs = params.toString();
+  const suffix = qs ? `?${qs}` : "";
+  return apiGet(`/analytics/pipeline-risk${suffix}`);
 }
 
-export function getDataQuality(): Promise<DataQualityDto> {
-  return apiGet("/analytics/data-quality");
+export function getDataQuality(kind?: string): Promise<DataQualityDto> {
+  const qs = kind ? `?kind=${encodeURIComponent(kind)}` : "";
+  return apiGet(`/analytics/data-quality${qs}`);
+}
+
+/** doc 14 Fase 5 escopo 5 — visão enriquecida da aba "Qualidade dos dados". */
+export interface QualityIssueItemDto {
+  kind: string;
+  entityId: string;
+  entityLabel: string;
+  contextLabel: string | null;
+  ownerUserId: string | null;
+  ownerName: string | null;
+  severity: RiskSeverity;
+  financialImpact: number | null;
+}
+
+export interface QualityIssueGroupDto {
+  kind: string;
+  label: string;
+  description: string;
+  severity: RiskSeverity;
+  bulkAction: "criar_tarefa" | "atribuir_responsavel" | null;
+  entity: "opportunity" | "person" | "lead" | "company";
+  count: number;
+  financialImpact: number;
+  items: QualityIssueItemDto[];
+}
+
+export interface HealthTrendPointDto {
+  capturedOn: string;
+  metrics: {
+    opportunitiesOpen: number;
+    opportunitiesOpenValue: number;
+    opportunitiesWithoutNextAction: number;
+    opportunitiesWithoutNextActionValue: number;
+    opportunitiesWithRisks1: number;
+    opportunitiesWithRisks2Plus: number;
+    opportunitiesWithoutCloseDate: number;
+    opportunitiesStale14d: number;
+    peopleTotal: number;
+    peopleWithoutPhone: number;
+    leadsAmbiguous: number;
+    companiesTotal: number;
+    companiesWithoutGroup: number;
+    companiesIrregular: number;
+  };
+}
+
+export interface HealthTrendDto {
+  available: boolean;
+  points: HealthTrendPointDto[];
+  note: string | null;
+}
+
+export function getHealthTrend(days?: number): Promise<HealthTrendDto> {
+  const suffix = days ? `?days=${days}` : "";
+  return apiGet(`/analytics/health-trend${suffix}`);
+}
+
+export interface BulkActionInput {
+  action: "criar_tarefa" | "atribuir_responsavel";
+  entity: "opportunity" | "company";
+  entityIds: string[];
+  assigneeUserId?: string;
+  taskTitle?: string;
+  dueAt?: string;
+}
+
+export interface BulkActionResultDto {
+  requested: number;
+  succeeded: number;
+  failed: number;
+  results: Array<{ entityId: string; ok: boolean; error?: string }>;
+}
+
+export function runBulkAction(input: BulkActionInput): Promise<BulkActionResultDto> {
+  return apiPost("/analytics/bulk-action", input);
+}
+
+/** doc 14 Fase 5 escopo 1 — visão gerencial de Pipeline. */
+export interface StageDurationDto {
+  stageId: string;
+  stageName: string;
+  stageOrder: number;
+  stageType: string;
+  pipelineId: string;
+  entries: number;
+  sampleSize: number;
+  avgDaysCompleted: number | null;
+  currentCount: number;
+  avgDaysCurrent: number | null;
+  currentValue: number;
+  advancedCount: number;
+  conversionRate: number | null;
+  lostCount: number;
+}
+
+export interface StageAnalyticsDto {
+  stages: StageDurationDto[];
+  historySince: string | null;
+  transitionsCount: number;
+  historyDays: number | null;
+  bottleneck: { stageId: string; stageName: string; reason: string } | null;
+}
+
+export interface PipelineManagementDto {
+  pipelines: Array<{ id: string; name: string; dealType: string | null; isDefault: boolean }>;
+  appliedFilters: { pipelineId: string | null; dealType: string | null };
+  openCount: number;
+  openValue: number;
+  weightedForecastValue: number;
+  opportunitiesWithoutProbability: number;
+  forecastByMonth: Array<{ month: string; value: number; weighted: number; count: number }>;
+  stageAnalytics: StageAnalyticsDto;
+  pipelineComparison: Array<{
+    pipelineId: string;
+    pipelineName: string;
+    dealType: string | null;
+    isDefault: boolean;
+    openCount: number;
+    openValue: number;
+    wonCount: number;
+    wonValue: number;
+    winRate: number | null;
+  }>;
+  sellerComparison: Array<{
+    sellerId: string;
+    sellerName: string;
+    openCount: number;
+    openValue: number;
+    weighted: number;
+    stalled: number;
+    wonCount: number;
+  }>;
+  stalledOpportunities: Array<{
+    id: string;
+    name: string;
+    companyName: string;
+    stageName: string;
+    ownerName: string | null;
+    value: number;
+    daysInStage: number | null;
+  }>;
+}
+
+export function getPipelineManagement(filters?: {
+  pipelineId?: string;
+  dealType?: string;
+}): Promise<PipelineManagementDto> {
+  const params = new URLSearchParams();
+  if (filters?.pipelineId) params.set("pipelineId", filters.pipelineId);
+  if (filters?.dealType) params.set("dealType", filters.dealType);
+  const qs = params.toString();
+  const suffix = qs ? `?${qs}` : "";
+  return apiGet(`/analytics/pipeline-management${suffix}`);
+}
+
+export interface MetricDefinitionDto {
+  key: string;
+  label: string;
+  group: "resultado" | "atividade" | "pipeline" | "qualidade";
+  unit: "BRL" | "count" | "percent" | "days" | "hours";
+  direction: "maior_melhor" | "menor_melhor";
+  additive: boolean;
+  sourceNote: string;
+}
+
+export function getMetricCatalog(): Promise<MetricDefinitionDto[]> {
+  return apiGet("/analytics/metric-catalog");
 }
 
 /** Fase 18 (doc 12 §3), Grupo 1 "Métricas de fechamento". */
@@ -163,19 +363,38 @@ export function getLeadOriginPerformance(): Promise<LeadOriginPerformanceDto[]> 
 }
 
 /** Fase 18 (doc 12 §3), Grupo 2 "Metas e forecast". */
+/**
+ * doc 14 Fase 5 escopo 4: `forecast` deixou de ser só receita. Cada linha é o progresso real
+ * de uma meta, na unidade e na DIREÇÃO da métrica dela.
+ */
 export interface ForecastDto {
   id: string;
-  targetType: "vendedor" | "equipe";
+  targetType: "vendedor" | "equipe" | "organizacao";
   targetName: string;
+  label: string | null;
+  metricKey: string;
+  metricLabel: string;
+  metricGroup: "resultado" | "atividade" | "pipeline" | "qualidade" | null;
+  unit: string;
+  direction: "maior_melhor" | "menor_melhor";
+  source: "lider" | "pessoal";
+  parentTargetId: string | null;
   periodStart: string;
   periodEnd: string;
-  amount: number;
+  targetValue: number;
   currency: string;
+  actualValue: number | null;
+  attainmentRatio: number | null;
+  status: "sem_dado" | "atingida" | "no_caminho" | "em_risco";
+  isSnapshot: boolean;
+  sourceNote: string | null;
+  childrenCount: number;
+  allocatedToChildren: number | null;
+  unallocated: number | null;
+  overAllocated: boolean;
+  additive: boolean;
   openPipelineValue: number;
   weightedForecastValue: number;
-  wonValue: number;
-  coverageRatio: number | null;
-  achievementRatio: number | null;
 }
 
 export function getForecast(): Promise<ForecastDto[]> {

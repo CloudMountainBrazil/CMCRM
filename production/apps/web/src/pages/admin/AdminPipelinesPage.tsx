@@ -22,6 +22,8 @@ import {
   type PipelineDto,
   type PipelineStageDto,
   type PipelineStageType,
+  DEAL_TYPE_LABEL,
+  type DealType,
 } from "../../api/pipelines.js";
 import { AdminLayout } from "./AdminLayout.js";
 
@@ -241,6 +243,9 @@ export function AdminPipelinesPage() {
               }
               onRename={() => openRenamePipeline(pipeline)}
               onSetDefault={() => void runAction(() => setDefaultPipeline(pipeline.id))}
+              onSetDealType={(dealType) =>
+                void runAction(() => renamePipeline(pipeline.id, { dealType }))
+              }
               onCreateStage={() => openCreateStage(pipeline.id)}
               onEditStage={openEditStage}
               onMoveStage={(stage, direction) => moveStageOrder(pipeline, stage, direction)}
@@ -362,6 +367,7 @@ function PipelineCard({
   onRename,
   onSetDefault,
   onCreateStage,
+  onSetDealType,
   onEditStage,
   onMoveStage,
   onToggleStageActive,
@@ -373,6 +379,7 @@ function PipelineCard({
   onRename: () => void;
   onSetDefault: () => void;
   onCreateStage: () => void;
+  onSetDealType: (dealType: DealType | null) => void;
   onEditStage: (stage: PipelineStageDto) => void;
   onMoveStage: (stage: PipelineStageDto, direction: -1 | 1) => void;
   onToggleStageActive: (stage: PipelineStageDto) => void;
@@ -385,6 +392,25 @@ function PipelineCard({
         <div className="flex items-center gap-2">
           <span className="font-sans text-[13px] font-semibold text-text">{pipeline.name}</span>
           {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
+          {/*
+            Doc 14 Fase 5 escopo 2 (D19): é o tipo de negócio que faz o multi-pipeline
+            funcionar. Um pipeline sem tipo continua utilizável, mas nada cai nele sozinho —
+            e dizer isso na tela evita o admin criar um funil de renovação e concluir, com
+            razão, que "criar pipeline novo não muda nada".
+          */}
+          <Select
+            aria-label={`Tipo de negócio de ${pipeline.name}`}
+            value={pipeline.dealType ?? ""}
+            onValueChange={(value) => onSetDealType(value === "" ? null : (value as DealType))}
+            options={[
+              { value: "", label: "Sem tipo de negócio" },
+              ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
+                value: key,
+                label: `Recebe: ${DEAL_TYPE_LABEL[key]}`,
+              })),
+            ]}
+            className="w-56"
+          />
         </div>
         <div className="flex items-center gap-1.5">
           {!pipeline.isDefault ? (

@@ -88,6 +88,9 @@ const TABLE_ORDER = [
   // `enrichment_runs` antes de `company_enrichment_fields` (a segunda referencia a primeira).
   "enrichment_runs",
   "company_enrichment_fields",
+  // Fase 5 do doc 14 — mesma nota: a série histórica de saúde do pipeline não é recalculável
+  // depois do fato, então é exportada; adicionar só no exportador quebraria o checksum aqui.
+  "pipeline_health_snapshots",
 ] as const;
 
 /**

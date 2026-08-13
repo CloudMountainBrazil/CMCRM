@@ -36,6 +36,13 @@ export interface NavItem {
    * por `unlocked.productsProposals` do catálogo de integrações.
    */
   requiresPresales?: boolean;
+  /**
+   * Aba de destino dentro da página (doc 14 Fase 5, escopo 5). "Pipeline em risco" e
+   * "Qualidade dos dados" são itens de menu que apontam para a MESMA página de Relatórios em
+   * abas diferentes — sem isto, os dois abriam a primeira aba e o usuário concluía, com razão,
+   * que "não tem nada".
+   */
+  tab?: string;
 }
 
 export interface NavGroup {
@@ -100,7 +107,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Leads", path: "/app/leads", icon: LeadsIcon, countKey: "leads" },
       { label: "Oportunidades", path: "/app/opportunities", icon: OpportunitiesIcon },
-      { label: "Pipeline", path: "/app/opportunities", icon: PipelineIcon },
+      // Doc 14 Fase 5 escopo 1 (D18): Pipeline deixou de ser um segundo item para a MESMA tela.
+      // Agora é a visão gerencial (previsão, conversão, gargalo, comparação); arrastar card
+      // continua sendo assunto de Oportunidades.
+      { label: "Pipeline", path: "/app/pipeline", icon: PipelineIcon },
       // Fase 3 do doc 14 (escopo 4, D21): Produtos e Propostas só aparecem com a integração
       // Pre-Sales habilitada — o catálogo de produtos e a geração de proposta vêm dela.
       { label: "Produtos", path: "/app/products", icon: ProductsIcon, requiresPresales: true },
@@ -111,8 +121,20 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Inteligência",
     items: [
       { label: "Relatórios", path: "/app/reports", icon: ReportsIcon },
-      { label: "Pipeline em risco", path: "/app/reports", icon: PipelineRiskIcon },
-      { label: "Qualidade dos dados", path: "/app/reports", icon: DataQualityIcon },
+      // Doc 14 Fase 5 escopo 5 (D23): o conteúdo sempre existiu nestas abas; faltava o link
+      // dizer QUAL aba abrir.
+      {
+        label: "Pipeline em risco",
+        path: "/app/reports",
+        icon: PipelineRiskIcon,
+        tab: "pipeline-risco",
+      },
+      {
+        label: "Qualidade dos dados",
+        path: "/app/reports",
+        icon: DataQualityIcon,
+        tab: "qualidade-dados",
+      },
       // Fase 19 (doc 12 §3, Parte B) — "Inteligência - Análise de IA": prompt livre, sistema
       // separado do motor de relatórios manual (decisão real da Fase 14, Tema 6).
       { label: "Análise de IA", path: "/app/intelligence/ai-analysis", icon: AiAnalysisIcon },

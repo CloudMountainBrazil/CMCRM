@@ -20,10 +20,21 @@ export interface PipelineStageDto {
   isActive: boolean;
 }
 
+/** doc 14 Fase 5 escopo 2 (D19) — enum de código, ver o cabeçalho da migration 0052. */
+export type DealType = "nova_venda" | "renovacao" | "expansao";
+
+export const DEAL_TYPE_LABEL: Record<DealType, string> = {
+  nova_venda: "Nova venda",
+  renovacao: "Renovação",
+  expansao: "Expansão",
+};
+
 export interface PipelineDto {
   id: string;
   name: string;
   isDefault: boolean;
+  /** Tipo de negócio que este pipeline atende. `null` = não é destino automático de nada. */
+  dealType: DealType | null;
   createdAt: string;
   stages: PipelineStageDto[];
 }
@@ -43,13 +54,21 @@ export function listPipelines(): Promise<PipelineDto[]> {
   return apiGet("/pipelines");
 }
 
-export function createPipeline(payload: { name: string }): Promise<PipelineDto> {
+export function createPipeline(payload: {
+  name: string;
+  dealType?: DealType;
+}): Promise<PipelineDto> {
   return apiPost("/pipelines", payload);
 }
 
+/**
+ * Nome e/ou tipo de negócio (doc 14 Fase 5). `dealType: null` desliga o roteamento automático
+ * para este pipeline sem apagá-lo. O backend recusa (409) atribuir um tipo já atendido por
+ * outro pipeline — um tipo, um destino.
+ */
 export function renamePipeline(
   pipelineId: string,
-  payload: { name: string },
+  payload: { name?: string; dealType?: DealType | null },
 ): Promise<PipelineDto> {
   return apiPatch(`/pipelines/${pipelineId}`, payload);
 }
