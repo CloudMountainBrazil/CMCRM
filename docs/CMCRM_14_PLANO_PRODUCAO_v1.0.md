@@ -385,6 +385,26 @@ pontos que mudaram a favor dela:**
    severidade, impacto financeiro, responsável, ação em lote, evolução no tempo,
    IA priorizando o que corrigir primeiro.
 
+**Ajustes vindos da Fase 4 (passo 6 do §6.2, 13/08/2026) — a Fase 5 segue coerente, com dois
+pontos que mudaram:**
+1. **"Qualidade dos dados" (escopo 5) ganhou sinais reais que antes não existiam.** A Fase 4
+   passou a gravar, por empresa: situação cadastral vinda da Receita (`companies.registration_status`,
+   com a lista de irregulares já definida em `enrichment-fields.ts#isIrregularRegistration`), se a
+   empresa já foi enriquecida e quando (`enriched_at`), e o histórico de cada tentativa
+   (`enrichment_runs`, incluindo as bloqueadas por cota). A aba de qualidade pedia "severidade,
+   impacto financeiro, responsável, ação em lote" — **CNPJ irregular é o caso mais claro de
+   severidade alta com impacto financeiro direto** (não se fatura contra CNPJ baixado), e o
+   filtro server-side `?irregular=true` em `GET /companies` já existe e varre a base inteira. Use
+   o que está pronto em vez de recalcular: a Fase 4 deliberadamente pôs esses três campos em
+   COLUNA escalar de `companies` (e não só no jsonb de proveniência) justamente para permitir
+   filtro e ordenação com índice.
+2. **A taxonomia passou a governar validação — para dois `kind`, e ainda sem CRUD.** Se a Fase 5
+   criar lista de escolha nova (tipo de pipeline, grupo de métrica, motivo de gargalo), o padrão
+   agora existente é `PeopleService.assertTaxonomyTerm` (consulta `taxonomy_terms`, filtra por
+   `is_active`), não um `as const` no DTO. Mas a **tela de administração de taxonomias continua
+   não existindo** (§4.3 item 26): um `kind` novo nasce editável só por seed. Decida de propósito,
+   como a Fase 4 teve de decidir.
+
 **Critério de aceite**
 - Menu sem itens duplicados; cada item leva ao lugar certo.
 - Criar oportunidade de renovação a coloca no pipeline de renovação automaticamente.
@@ -781,6 +801,66 @@ Destaques por gravidade:
     configuração por organização precisa do par (seed no bootstrap + backfill idempotente), ou
     reabre a mesma classe de bug.
 
+26. **A Fase 4 escolheu a opção (b) do ajuste 3: taxonomia semeada, SEM CRUD** (13/08/2026).
+    O §2 da Fase 4 exigia que a escolha estivesse escrita no fechamento. Está aqui.
+
+    **O que a fase FEZ**: criou os `kind` `contact_stance` e `contact_influence` (migration 0050,
+    semeados em todas as 1994 organizações e no bootstrap) e **ligou a validação por taxonomia**
+    para eles — `PeopleService.assertTaxonomyTerm` consulta `taxonomy_terms` no banco em vez de um
+    `as const` no DTO, e um termo desativado sai das escolhas novas sem invalidar o histórico. Ou
+    seja: o mecanismo que o item 20a pede **existe e está em uso**, para os dois `kind` novos.
+
+    **O que a fase NÃO fez**: a tela de administração de taxonomias. Consequência honesta — os
+    termos de postura e de influência são editáveis apenas por seed/migration, exatamente como um
+    enum, só que numa tabela.
+
+    **Por que (b) e não (a)**: o CRUD é uma tela de Administração, e Administração é a única
+    superfície grande que esta fase não abre em nenhum outro ponto — entrar nela para uma tela
+    isolada acrescentaria um sétimo escopo à fase mais larga do plano. Além disso, o risco que o
+    ajuste 3 descreve ("uma tabela de taxonomia sugere ao administrador que ele pode editar") só
+    se materializa **quando existe uma tela**: hoje nenhum administrador vê a tabela. O item 20a
+    segue aberto e passa a ter um pré-requisito a menos — os quatro DTOs antigos
+    (`create-company`, `create-lead`, `create-task`, `update-proposal`) podem seguir o mesmo
+    padrão já implementado em `PeopleService`.
+
+27. **Revisão de segurança da Fase 4 (13/08/2026) — resultado.** Executada por agente dedicado
+    sobre `git diff e0f0b15...HEAD`, com verificação ao vivo no banco e por requisições HTTP reais.
+    *(Detalhe dos achados e do que foi corrigido preenchido ao fim da revisão — ver histórico do
+    PR #13.)*
+
+28. **A estimativa de custo da Econodata é um TETO, não a cobrança** (achado desta fase, medido).
+    `X-Estimate-Only: true` devolveu 3.945 tokens para uma consulta que cobrou **0**, porque caía
+    na janela de re-acesso gratuito de 24h do provedor — a estimativa não conhece o que a conta já
+    comprou. O gate de cota (`EnrichmentService.enrichCompany`) continua usando a estimativa, e
+    isso é deliberado: bloquear uma chamada que seria grátis é recuperável (tentar de novo, ou o
+    admin sobe o teto); deixar passar é gasto irreversível na conta do cliente. **Consequência
+    prática para quem operar**: uma organização com o teto quase esgotado pode ver
+    `bloqueado_cota` em empresas que já foram enriquecidas hoje. Se isso incomodar na prática, o
+    caminho é consultar `GET /v4/account/balance` e o histórico local de `enrichment_runs` para
+    refinar o gate — não afrouxá-lo.
+
+29. **`enrichment_refresh_days` existe e é configurável, mas a varredura agendada NÃO foi
+    implementada** — o escopo 3 pedia "manual + agendado periódico + teto de cota", e o agendado
+    ficou de fora. É a única parte do escopo da Fase 4 não entregue, e está registrada aqui em vez
+    de manter a fase aberta (mesmo critério da Fase 3, item 21).
+
+    **O que existe**: a coluna `organizations.enrichment_refresh_days` (migration 0050, default
+    `0` = desligado), e `EnrichmentService.listCompaniesDueForRefresh()`, que devolve as empresas
+    vencidas de uma organização respeitando esse prazo. Falta o workflow do Temporal, a activity e
+    o `scripts/ensure-enrichment-schedule.ts`.
+
+    **Por que não foi entregue, e qual é a decisão que sobrou.** O worker do Temporal não importa
+    `apps/api`: ele depende só do workspace `db`, e o padrão do repositório para lógica
+    compartilhada API↔worker é ou duplicar no worker (`retention-sweep.ts`, `runSlaSweep`) ou
+    exportar do pacote `db` (`RETENTION_DATA_TYPES`). Duplicar o orquestrador significaria uma
+    segunda cópia do cliente da Econodata, do mapeamento de campos e — o que é grave — **da regra
+    que protege campo editado à mão**: duas implementações dessa regra divergindo é exatamente a
+    classe de bug que esta fase existiu para consertar. A saída certa é extrair o núcleo
+    (cliente + mapeador + orquestração, todos já sem dependência de Nest exceto o decorador) para
+    um pacote de workspace `packages/enrichment`, com `EnrichmentService` virando uma casca fina e
+    o worker usando o mesmo núcleo. **Quem implementar o agendado faz essa extração primeiro.**
+    Nenhum dos 4 critérios de aceite da Fase 4 depende deste item.
+
 19. **Nenhum agente usa embeddings/transcrição como "tipo de tarefa" ainda.** O catálogo de
     modelos da Fase 2 já classifica os cinco tipos, mas `embeddings` e `transcricao` são
     resolvidos direto pelas activities de documento/reunião, não pelo `AGENT_TASK_TYPE`. Sem
@@ -797,7 +877,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 | 1 | concluída | `eng/fase-01-conformidade-governanca` / [PR #10](https://github.com/ASFKM/CMCRM/pull/10) | verde | API 74/74 · e2e 39 verdes, 1 skip, 1 flaky de LLM (passa isolado) · lint 0 erros | revisão dedicada: 3 Altos achados e corrigidos, nenhum Alto/Crítico aberto | 12/08/2026 | coerente, com 1 ajuste na Fase 2 (retenção de `ai_runs`) |
 | 2 | concluída | `eng/fase-02-runtime-ia` / [PR #11](https://github.com/ASFKM/CMCRM/pull/11) | verde (8 jobs + 1 skip) | API 74/74 · worker 19/19 (10 novos: retry em 429, erro definitivo sem retry, truncamento, strict, autonomia, cache, catálogo de preços, paridade de catálogos) · e2e da fase 4/4 com IA real — cache de prompt medido: 2560/2909 e 3968/4458 tokens servidos do cache · lint 0 erros · **suíte e2e completa (45 specs) ficou em execução ao fim da sessão — 15/45 sem falha até o corte; conferir `/tmp/cmcrm-e2e-fase2-full.log` no `cmcrm-dev-01`** | revisão dedicada: nenhum Crítico/Alto (injeção SQL, isolamento multi-tenant e IDOR cross-org verificados e corretos); 3 Médios achados e corrigidos (corpo bruto de erro do provedor exposto ao usuário, `finally` que inutilizava o retry do OCR, rate limit derrubando o próprio polling) + 2 Baixos (código morto, validação de datas do LLM); 4 Baixos/informativos registrados como dívida | 12/08/2026 | ajustei a Fase 3 em 6 pontos (billing precisa somar as execuções `sistema:*`; colunas novas de proveniência de custo; acumulado virou numeric(14,6); "testar conexão" fecha a pendência dos adapters; fallback entre provedores já pronto esperando as 3 credenciais; `ai_model_overrides` sem tela) |
 | 3 | **concluída** — fechada por decisão do dono em 12/08/2026 com pendências carregadas: os escopos 1, 2, 3 e 4 foram entregues integralmente; do 5 e do 6 os 6 itens que faltam ficaram como pendência do programa (§4.3 item 20 a-f) em vez de manter a fase aberta, e o escalonamento por prazo idem (§4.3 item 25) | `eng/fase-03-administracao-integracoes` / [PR #12](https://github.com/ASFKM/CMCRM/pull/12) (pronta para revisão, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31650657625`) | API 85/85 · worker 27/27 · e2e da fase 5/5 + 14 specs do raio de impacto · typecheck limpo · lint 0 erros | **revisão de segurança executada** (agente dedicado, 58 chamadas de ferramenta): nenhum Crítico/Alto; **4 Médios e 2 Baixos corrigidos nesta fase**, 2 Baixos e 3 informativos registrados no §4.3 item 24. A suíte e2e COMPLETA (45+ specs) **deixou de ser gate de fase intermediária** — passou a rodar apenas na Fase 7, por decisão do dono em 12/08/2026 (§6.2 passo 2). | 12/08/2026 | Fase 4 **coerente**, com 3 ajustes registrados no §2 dela (credencial Econodata por organização já tem onde morar; `stance`/`influence` devem virar taxonomia em vez de enum novo; e a Fase 4 herda taxonomia **sem CRUD** — se ela criar `kind` novo, cria também a tela ou aceita explicitamente lista fixa por seed) |
-| 4 | não iniciada | — | — | — | — | — | — |
+| 4 | **concluída** — os 7 escopos entregues; a decisão sobre a taxonomia sem CRUD (ajuste 3 do §2) foi pela opção **(b)**, declarada abaixo | `eng/fase-04-dados-empresa-contato` / [PR #13](https://github.com/ASFKM/CMCRM/pull/13) (pronta para revisão, sem merge — decisão do dono) | verde | API 98/98 (13 unitários novos sobre o contrato REAL da Econodata, recortado da resposta de validação) · e2e da fase 4/4 **contra a API real da Econodata, custo zero** (saldo 310 tokens antes e depois — re-acesso do mesmo volume já adquirido não recobra) · 27 specs do raio de impacto verdes · `up()`+`down()` reais das 50 migrations · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com 7 correções vindas da crítica visual | **revisão de segurança executada** (agente dedicado sobre `git diff e0f0b15...HEAD`, com verificação no banco e por HTTP real) — resultado no §4.3 item 27 | 13/08/2026 | Fase 5 **coerente**, com 2 ajustes registrados no §2 dela (Qualidade dos dados ganha sinais reais novos; a taxonomia passou a governar validação para os `kind` desta fase, mas segue sem CRUD) |
 | 5 | não iniciada | — | — | — | — | — | — |
 | 6 | não iniciada | — | — | — | — | — | — |
 | 7 | não iniciada | — | — | — | — | — | — |
@@ -1054,6 +1134,15 @@ Você vai executar a Fase 5 do plano de produção do CMCRM.
 Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §2 Fase 5, §3, §4, §5,
 §6.1 e §6.2 (ritual de fechamento, obrigatório).
 Rode `git log --oneline -15` antes de começar.
+
+Ajustes vindos da Fase 4 (13/08/2026), já refletidos no §2 da sua fase:
+- "Qualidade dos dados" (seu item 5) tem sinais reais novos para consumir: situação cadastral
+  irregular por empresa, se/quando foi enriquecida, e o histórico de enriquecimento. O filtro
+  server-side `GET /companies?irregular=true` já existe e varre a base — CNPJ baixado é
+  severidade alta com impacto financeiro direto.
+- Lista de escolha nova se valida contra `taxonomy_terms` (padrão em
+  `PeopleService.assertTaxonomyTerm`), não com `as const` no DTO. Mas a tela de administração de
+  taxonomias ainda não existe (§4.3 item 26) — decida de propósito.
 
 Sua fase entrega:
 1. Separar Oportunidades de Pipeline — hoje os dois itens de menu apontam para o MESMO

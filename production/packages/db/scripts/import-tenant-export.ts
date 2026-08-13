@@ -84,6 +84,10 @@ const TABLE_ORDER = [
   "approval_tiers",
   "taxonomy_terms",
   "notification_templates",
+  // Fase 4 do doc 14 — ver a nota acima: adicionar só no exportador quebra o checksum.
+  // `enrichment_runs` antes de `company_enrichment_fields` (a segunda referencia a primeira).
+  "enrichment_runs",
+  "company_enrichment_fields",
 ] as const;
 
 /**
