@@ -467,6 +467,38 @@ pontos que mudaram:**
    ⚠ O agente `analise-ia` tem só 4 tools — ampliar, senão a galeria promete o que
    não entrega.
 
+**Ajustes vindos da Fase 5 (passo 6 do §6.2, 13/08/2026) — a Fase 6 segue coerente, com quatro
+pontos que mudaram:**
+1. **As metas pessoais existem e o Meu Dia já tem de onde lê-las.** O escopo 2 pede "indicadores
+   das metas pessoais da Fase 5" — elas são linhas de `sales_targets` com `source = 'pessoal'`,
+   criadas por qualquer usuário para si (o servidor força `user_id` = usuário autenticado) e
+   visíveis **só para o dono**, inclusive para o `org_admin`. Já vêm apuradas em
+   `GET /analytics/forecast`, com `actualValue`, `attainmentRatio` (já corrigido pela direção da
+   métrica) e `status` (`atingida`/`no_caminho`/`em_risco`/`sem_dado`) — o Meu Dia **não precisa
+   recalcular nada**, só filtrar por `source === "pessoal"`. ⚠ Se a Fase 6 criar o endpoint
+   agregador que o próprio escopo pede, é lá que essa leitura deve entrar, em vez de virar a
+   oitava requisição da tela.
+2. **Health score, riscos e digest não começam do zero.** A Fase 5 criou dois motores
+   determinísticos que o escopo 1 da Fase 6 descreve quase palavra por palavra:
+   `assessOpportunityRisk()` (severidade em 4 níveis com os fatores explicados — risco declarado,
+   sem próxima ação, fechamento vencido, parada na etapa, silêncio prolongado, sem responsável) e
+   `QUALITY_ISSUE_CATALOG` (que já inclui "situação cadastral irregular" e "conta com um único
+   contato" pela via de `empresa_cnpj_irregular`/`pessoa_sem_telefone`). **Reuse — não recrie**:
+   duas implementações da mesma regra divergindo é o que o §4.3 item 29 registra como classe de
+   bug. O que falta para o health score de CONTA é agregar por empresa e dar uma nota 0-100.
+3. **Já existe padrão de série temporal para "o que mudou / caiu desde a última visita".**
+   `pipeline_health_snapshots` (migration 0052) grava contadores brutos por organização por dia,
+   pela varredura diária do Temporal (`pipelineHealthSnapshotWorkflow`), e a leitura interpreta.
+   Se a Fase 6 precisar de "health score que caiu", o caminho barato é a mesma forma — snapshot
+   por conta, gravado pela varredura, veredito calculado na leitura — em vez de inventar outra.
+   ⚠ **Nenhuma série tem passado**: o primeiro ponto é o da primeira varredura, e a tela precisa
+   dizer isso (é o que a aba de Qualidade faz hoje).
+4. **A tela de Pipeline já consome o agente `gestor-comercial` com 3 tools novas.** Se a Fase 6
+   ampliar as tools do `inteligencia-conta` (pré-requisito dela), lembre que o catálogo de agentes
+   é **duplicado** em `apps/api/src/modules/ai-agents/agent-catalog.ts` e
+   `infra/temporal/src/ai/agent-catalog.ts`, e existe teste de paridade que quebra o CI se só um
+   for alterado.
+
 **Critério de aceite**
 - Abrir uma conta duas vezes não gera custo na segunda (cache provado).
 - Health score muda quando um fator real muda, e os fatores são exibidos.
@@ -939,6 +971,47 @@ Destaques por gravidade:
     o worker usando o mesmo núcleo. **Quem implementar o agendado faz essa extração primeiro.**
     Nenhum dos 4 critérios de aceite da Fase 4 depende deste item.
 
+32. **A série de `pipeline_health_snapshots` só existe daqui para a frente** (Fase 5, 13/08/2026).
+    A tabela e a varredura diária existem e foram provadas ao vivo (2081 organizações, 2081
+    snapshots, zero erro), mas **não há histórico retroativo e não é possível criá-lo**: ninguém
+    consegue saber, depois do fato, quantas oportunidades estavam sem próxima ação no dia 10. A
+    aba "Qualidade dos dados" diz isso na tela em vez de desenhar uma linha reta. Consequência
+    operacional: a comparação temporal só fica útil depois de algumas semanas de varredura, e o
+    mesmo vale para "tempo médio na etapa" (`opportunity_stage_history` existe desde a migration
+    0005, mas o volume acumulado no ambiente de dev é de poucos dias).
+
+33. **O tempo médio por etapa e o gargalo dependem de histórico acumulado — e a tela recusa
+    afirmar sem base** (Fase 5). O pré-requisito do §2 ("verificar se `audit_log` cobre; se não,
+    criar tabela dedicada") foi verificado: `audit_log` **não** serve (grava mudança de linha, não
+    transição, e a Fase 1 passou a REDIGIR o ledger no direito ao esquecimento — uma série
+    construída sobre ele mudaria retroativamente), e a tabela dedicada **já existia**
+    (`opportunity_stage_history`, migration 0005, escrita em `create()` e `moveStage()`). Nenhuma
+    tabela nova foi criada para isto. `computeStageAnalytics` exige 3 saídas medidas E permanência
+    média de pelo menos 1 dia para apontar gargalo; abaixo disso a tela diz que não há base.
+
+34. **O impacto financeiro por problema, na aba de Qualidade, soma com sobreposição** (Fase 5).
+    A mesma oportunidade entra no impacto de "sem responsável" e no da empresa dela em "sem grupo
+    econômico" — somar as linhas dá mais que o pipeline real (medido: R$ 1,3M de "impacto" numa
+    organização cujo pipeline aberto inteiro era R$ 1,09M). Deduplicar entre tipos diferentes de
+    entidade não tem resposta certa (empresa e oportunidade não são a mesma unidade), então o KPI
+    do topo passou a contar **cada oportunidade uma vez** (`distinctOpportunityImpact`) e a tela
+    explica a diferença. Quem for construir relatório executivo em cima disso precisa saber.
+
+35. **O item 20a (CRUD de taxonomias) continua aberto, e a Fase 5 decidiu NÃO usar taxonomia para
+    `deal_type`** — decisão consciente, registrada no cabeçalho da migration 0052. Motivo: `deal_type`
+    não é rótulo, é a chave que decide em que pipeline a oportunidade cai; um admin desativando
+    "renovacao" numa tela de taxonomia deixaria um tipo de negócio sem destino (mesma classe do
+    item 31). Lista de escolha editável pertence a rótulo; roteamento estrutural pertence ao código.
+
+36. **`API_DEV_HTTPS=true` passou a estar em `apps/api/.env` no `cmcrm-dev-01`** (Fase 5,
+    13/08/2026). Durante a fase, a API na porta 3000 apareceu servindo **HTTP puro** no meio da
+    sessão (o e2e, que fala HTTPS, quebrou com `wrong version number`), embora o front em 5173 seja
+    HTTPS — combinação que o navegador bloqueia como mixed content. A variável não existia em
+    nenhum `.env` e o processo do `tsx watch` não a tinha no ambiente, então bastava um restart do
+    watch para o TLS sumir. Foi adicionada ao `.env` da API (arquivo local, não versionado) para o
+    ambiente parar de depender de como o processo foi iniciado à mão. **Não é configuração de
+    produção** — em produção o TLS termina antes da aplicação.
+
 19. **Nenhum agente usa embeddings/transcrição como "tipo de tarefa" ainda.** O catálogo de
     modelos da Fase 2 já classifica os cinco tipos, mas `embeddings` e `transcricao` são
     resolvidos direto pelas activities de documento/reunião, não pelo `AGENT_TASK_TYPE`. Sem
@@ -1269,6 +1342,10 @@ Sua fase entrega a camada que justifica "CRM operado por IA":
    layout fixo com blocos que o usuário liga/desliga. Inclui aprovações de TODAS as
    categorias (hoje só 'ia'; desconto não aparece) e as metas pessoais da Fase 5.
    Hoje já são 7 hooks independentes: crie um endpoint agregador, é a tela mais usada.
+   ⚠ As metas pessoais JÁ vêm apuradas em `GET /analytics/forecast` (`source === "pessoal"`,
+   com atingimento já corrigido pela direção da métrica) — não recalcule; leia pelo agregador.
+   ⚠ Reuse `assessOpportunityRisk()` e `QUALITY_ISSUE_CATALOG` (Fase 5) para risco/fatores em
+   vez de escrever uma segunda versão da mesma regra.
 3. Análise de IA redesenhada: hoje é um Textarea e um botão. Layout novo, galeria de
    análises prontas, sugestões vindas do dado real (detecção determinística de variação,
    IA só redige), refinamento conversacional (reuse o mecanismo do copiloto),
