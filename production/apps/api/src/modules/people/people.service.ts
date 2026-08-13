@@ -1,11 +1,64 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+/**
+ * Import de função PURA (`enrichment-fields.ts` não fala com banco nem com rede), não do módulo
+ * Nest — `EnrichmentModule` importa `PeopleModule`, então importar o módulo aqui fecharia um
+ * ciclo. Mesmo raciocínio já aplicado em `AccountIntelligenceModule` (doc 12 Fase 16).
+ */
+import { decisionLevelRank } from "../enrichment/enrichment-fields.js";
 import type { CreatePersonDto } from "./dto/create-person.dto.js";
 import type { LinkCompanyDto } from "./dto/link-company.dto.js";
 import type { UpdatePersonDto } from "./dto/update-person.dto.js";
+
+/**
+ * Fase 4 do doc 14 (escopos 5 e 6) — os campos que a API de enriquecimento **já devolvia** e a
+ * tela descartava, mais os campos novos (postura, assistente, canal preferido, hierarquia).
+ *
+ * Declarados uma vez e reusados em `list`/`selectListRow`/`findById` porque a divergência entre
+ * essas três seleções já causou bug real antes (o comentário de `selectListRow` conta a
+ * história: `.returningAll()` devolvia um shape diferente e a UI quebrava em silêncio).
+ */
+const PERSON_ENRICHED_COLUMNS = [
+  "people.relationship_strength as relationshipStrength",
+  "people.stance",
+  "people.decision_level as decisionLevel",
+  "people.linkedin_url as linkedinUrl",
+  "people.photo_url as photoUrl",
+  "people.preferred_channel as preferredChannel",
+  "people.reports_to_person_id as reportsToPersonId",
+  "people.enrichment_source as enrichmentSource",
+  "people.enrichment_observed_at as enrichmentObservedAt",
+] as const;
+
+/** Campos que só a ficha individual precisa — não entram na lista para não inchar o payload. */
+const PERSON_DETAIL_COLUMNS = [
+  "people.birth_date as birthDate",
+  "people.joined_company_at as joinedCompanyAt",
+  "people.language",
+  "people.timezone",
+  "people.notes",
+  "people.assistant_name as assistantName",
+  "people.assistant_phone as assistantPhone",
+  "people.assistant_email as assistantEmail",
+] as const;
+
+/**
+ * Normalização para o dedup por nome do enriquecimento: sem acento, sem pontuação, espaços
+ * colapsados, minúsculo. A Econodata devolve tudo em CAIXA ALTA ("LUIZ BARSI") e o CRM guarda
+ * como a pessoa digitou — sem isto, o mesmo contato entraria duas vezes.
+ */
+function normalizePersonName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
 
 /** Dona de `people`/`company_people` (doc 10 §2 item 3) — nenhum outro módulo consulta estas tabelas direto. */
 @Injectable()
@@ -37,6 +90,7 @@ export class PeopleService {
         "people.last_interaction_at as lastInteractionAt",
         "people.status",
         "people.created_at as createdAt",
+        ...PERSON_ENRICHED_COLUMNS,
       ])
       .where("people.id", "=", id);
   }
@@ -60,6 +114,7 @@ export class PeopleService {
           "people.last_interaction_at as lastInteractionAt",
           "people.status",
           "people.created_at as createdAt",
+          ...PERSON_ENRICHED_COLUMNS,
           // doc 12 Fase 4: empresa vinculada não aparecia na lista (só no detalhe, via
           // `companyLinks`) — subquery escalar (não join) porque `company_people` é N:N e a
           // lista precisa de no máximo 1 nome por linha; vínculo atual primeiro, depois o
@@ -117,13 +172,14 @@ export class PeopleService {
           "people.phones",
           "people.influence",
           "people.decision_role as decisionRole",
-          "people.relationship_strength as relationshipStrength",
           "people.owner_user_id as ownerUserId",
           "users.name as ownerName",
           "people.last_interaction_at as lastInteractionAt",
           "people.status",
           "people.created_at as createdAt",
           "people.updated_at as updatedAt",
+          ...PERSON_ENRICHED_COLUMNS,
+          ...PERSON_DETAIL_COLUMNS,
         ])
         .where("people.id", "=", id)
         .executeTakeFirst(),
@@ -149,8 +205,54 @@ export class PeopleService {
     return { ...person, companyLinks };
   }
 
+  /**
+   * Valida um valor contra a **taxonomia** da organização (`taxonomy_terms`), em vez de contra
+   * um `as const` no DTO.
+   *
+   * Isto liga, para os `kind` criados nesta fase (`contact_stance`, `contact_influence`), o
+   * §4.3 item 20a do doc 14: a taxonomia existia como dado desde a migration 0043 e **não
+   * governava validação nenhuma** — os DTOs continuavam decidindo pelos enums antigos. Aqui a
+   * lista do banco passa a ser a autoridade: desativar um termo tira-o das escolhas novas sem
+   * invalidar o histórico (por isso o filtro é `is_active`, não a existência da linha).
+   */
+  private async assertTaxonomyTerm(
+    trx: Transaction<Database>,
+    kind: string,
+    slug: string | null | undefined,
+  ): Promise<void> {
+    if (!slug) return;
+    const term = await trx
+      .selectFrom("taxonomy_terms")
+      .select(["slug"])
+      .where("kind", "=", kind)
+      .where("slug", "=", slug)
+      .where("is_active", "=", true)
+      .executeTakeFirst();
+    if (!term) {
+      const available = await trx
+        .selectFrom("taxonomy_terms")
+        .select(["slug"])
+        .where("kind", "=", kind)
+        .where("is_active", "=", true)
+        .orderBy("sort_order")
+        .execute();
+      throw new BadRequestException(
+        `valor inválido para ${kind}: "${slug}" (aceitos: ${available.map((row) => row.slug).join(", ") || "nenhum termo ativo"})`,
+      );
+    }
+  }
+
+  private async assertPersonTaxonomies(
+    trx: Transaction<Database>,
+    dto: CreatePersonDto | UpdatePersonDto,
+  ): Promise<void> {
+    await this.assertTaxonomyTerm(trx, "contact_stance", dto.stance);
+    await this.assertTaxonomyTerm(trx, "contact_influence", dto.influence);
+  }
+
   async create(tenantContext: TenantContext, dto: CreatePersonDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertPersonTaxonomies(trx, dto);
       const inserted = await trx
         .insertInto("people")
         .values({
@@ -165,6 +267,7 @@ export class PeopleService {
           owner_user_id: dto.ownerUserId ?? null,
           last_interaction_at: dto.lastInteractionAt ?? null,
           status: dto.status ?? "ativo",
+          ...this.enrichedColumnsFromDto(dto),
         })
         .returning(["id"])
         .executeTakeFirstOrThrow();
@@ -186,6 +289,36 @@ export class PeopleService {
     });
   }
 
+  /**
+   * Campos da Fase 4 que vêm do formulário, mapeados coluna a coluna. Extraído para os dois
+   * caminhos (`create`/`update`) nunca divergirem sobre o que é gravável — divergência entre
+   * caminhos de escrita do MESMO dado já foi bug real aqui
+   * (`feedback_precedencia_dado_nao_confiavel_criacao_execucao`).
+   */
+  private enrichedColumnsFromDto(dto: CreatePersonDto | UpdatePersonDto) {
+    return {
+      ...(dto.relationshipStrength !== undefined
+        ? { relationship_strength: dto.relationshipStrength ?? null }
+        : {}),
+      ...(dto.stance !== undefined ? { stance: dto.stance ?? null } : {}),
+      ...(dto.birthDate !== undefined ? { birth_date: dto.birthDate ?? null } : {}),
+      ...(dto.joinedCompanyAt !== undefined
+        ? { joined_company_at: dto.joinedCompanyAt ?? null }
+        : {}),
+      ...(dto.linkedinUrl !== undefined ? { linkedin_url: dto.linkedinUrl ?? null } : {}),
+      ...(dto.photoUrl !== undefined ? { photo_url: dto.photoUrl ?? null } : {}),
+      ...(dto.language !== undefined ? { language: dto.language ?? null } : {}),
+      ...(dto.timezone !== undefined ? { timezone: dto.timezone ?? null } : {}),
+      ...(dto.preferredChannel !== undefined
+        ? { preferred_channel: dto.preferredChannel ?? null }
+        : {}),
+      ...(dto.notes !== undefined ? { notes: dto.notes ?? null } : {}),
+      ...(dto.assistantName !== undefined ? { assistant_name: dto.assistantName ?? null } : {}),
+      ...(dto.assistantPhone !== undefined ? { assistant_phone: dto.assistantPhone ?? null } : {}),
+      ...(dto.assistantEmail !== undefined ? { assistant_email: dto.assistantEmail ?? null } : {}),
+    };
+  }
+
   async update(tenantContext: TenantContext, id: string, dto: UpdatePersonDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const existing = await trx
@@ -194,6 +327,7 @@ export class PeopleService {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!existing) throw new NotFoundException("pessoa não encontrada");
+      await this.assertPersonTaxonomies(trx, dto);
 
       await trx
         .updateTable("people")
@@ -210,11 +344,157 @@ export class PeopleService {
             ? { last_interaction_at: dto.lastInteractionAt }
             : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
+          ...this.enrichedColumnsFromDto(dto),
         })
         .where("id", "=", id)
         .execute();
 
       return this.selectListRow(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  // --- Hierarquia (escopo 7 do doc 14 §2 Fase 4) -------------------------------------------
+
+  /**
+   * Confirma que a pessoa existe **neste tenant** antes de referenciá-la em
+   * `reports_to_person_id`.
+   *
+   * ⚠ Não é redundante com a FK. `people.reports_to_person_id` referencia `people.id` sem
+   * compor `organization_id`, e o check de integridade referencial do Postgres roda como dono
+   * da tabela, **sem RLS** — um id de pessoa de OUTRO tenant seria aceito pelo banco, criando
+   * um oráculo de existência cross-tenant e uma referência pendurada no organograma. Mesmo
+   * achado e mesmo remédio de `CompaniesService.assertEconomicGroupInTenant` (doc 12 Fase 1).
+   */
+  private async assertPersonInTenant(trx: Transaction<Database>, personId: string): Promise<void> {
+    const person = await trx
+      .selectFrom("people")
+      .select(["id"])
+      .where("id", "=", personId)
+      .executeTakeFirst();
+    if (!person) throw new NotFoundException("pessoa não encontrada");
+  }
+
+  /**
+   * Guarda de ciclo (A→B→A). Sobe a cadeia a partir do gestor pretendido: se `personId`
+   * aparecer nela, o vínculo fecharia um laço e o organograma deixaria de ter raiz.
+   *
+   * CTE recursiva, não laço em memória: a checagem precisa ser feita dentro da MESMA transação
+   * da escrita, senão duas requisições concorrentes cada uma vendo um estado válido poderiam
+   * fechar o ciclo juntas. O `cycle` do Postgres corta a recursão caso o banco já contenha um
+   * laço (não deveria, mas uma varredura que trava em produção é pior que um erro).
+   */
+  private async assertNoReportingCycle(
+    trx: Transaction<Database>,
+    personId: string,
+    managerId: string,
+  ): Promise<void> {
+    if (personId === managerId) {
+      throw new BadRequestException("uma pessoa não pode reportar a si mesma");
+    }
+    const result = await sql<{ id: string }>`
+      with recursive chain(id) as (
+        select p.reports_to_person_id from people p where p.id = ${managerId}
+        union
+        select p.reports_to_person_id from people p join chain c on p.id = c.id
+        where p.reports_to_person_id is not null
+      ) cycle id set is_cycle using path
+      select id from chain where id = ${personId} limit 1
+    `.execute(trx);
+    if (result.rows.length > 0) {
+      throw new BadRequestException(
+        "este vínculo criaria um ciclo no organograma (a pessoa escolhida já reporta, direta ou indiretamente, a quem você está editando)",
+      );
+    }
+  }
+
+  /**
+   * Define (ou remove, com `managerId: null`) a quem uma pessoa reporta.
+   *
+   * As duas guardas do escopo 7 acontecem aqui, e só aqui — é o único caminho de escrita de
+   * `reports_to_person_id`. `UpdatePersonDto` deliberadamente **não** aceita o campo: se
+   * aceitasse, o `PATCH /people/:id` genérico gravaria sem passar por estas validações, que é
+   * exatamente a classe de falha registrada em
+   * `feedback_precedencia_dado_nao_confiavel_criacao_execucao`.
+   */
+  async setReportsTo(tenantContext: TenantContext, personId: string, managerId: string | null) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      await this.assertPersonInTenant(trx, personId);
+      if (managerId) {
+        await this.assertPersonInTenant(trx, managerId);
+        await this.assertNoReportingCycle(trx, personId, managerId);
+      }
+      await trx
+        .updateTable("people")
+        .set({ reports_to_person_id: managerId })
+        .where("id", "=", personId)
+        .execute();
+      return this.selectListRow(trx, personId).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Organograma de uma empresa: as pessoas vinculadas a ela, cada uma com o gestor atual e
+   * **uma sugestão** de gestor quando não há vínculo.
+   *
+   * A sugestão é determinística e barata (doc 14 §1.2 princípio 4: o que dá para calcular no
+   * banco não vira chamada de LLM): cada pessoa é ligada à pessoa de nível de decisão
+   * imediatamente superior na mesma empresa — o `nivelDecisao` que a Econodata já devolve
+   * (`C-LEVEL` › `DIREÇÃO` › `GERÊNCIA` › `COORDENAÇÃO E SUPERVISÃO` › `OPERACIONAIS`). Havendo
+   * mais de um candidato no nível de cima, escolhe-se o de mesma área
+   * (`department`/`classificacaoMacro`) quando existe; senão o primeiro por ordem alfabética,
+   * para a sugestão ser estável entre execuções.
+   *
+   * **Nada é gravado.** D12 é explícito: manual + sugestão automática que o usuário confirma.
+   */
+  async getCompanyHierarchy(tenantContext: TenantContext, companyId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
+        .selectFrom("people")
+        .innerJoin("company_people", "company_people.person_id", "people.id")
+        .select([
+          "people.id",
+          "people.name",
+          "people.title",
+          "people.department",
+          "people.decision_level as decisionLevel",
+          "people.influence",
+          "people.decision_role as decisionRole",
+          "people.stance",
+          "people.photo_url as photoUrl",
+          "people.reports_to_person_id as reportsToPersonId",
+        ])
+        .where("company_people.company_id", "=", companyId)
+        .orderBy("people.name")
+        .execute();
+
+      const ranked = rows.map((row) => ({
+        ...row,
+        rank: decisionLevelRank(row.decisionLevel),
+      }));
+
+      const withSuggestions = ranked.map((person) => {
+        if (person.reportsToPersonId || person.rank === null) {
+          return { ...person, suggestedManagerId: null, suggestedManagerName: null };
+        }
+        const above = ranked.filter((other) => other.rank !== null && other.rank < person.rank!);
+        if (above.length === 0) {
+          return { ...person, suggestedManagerId: null, suggestedManagerName: null };
+        }
+        // Nível imediatamente superior que existe de fato nesta empresa — não o nível teórico.
+        const closestRank = Math.max(...above.map((other) => other.rank!));
+        const candidates = above.filter((other) => other.rank === closestRank);
+        const sameArea = candidates.find(
+          (other) => person.department && other.department === person.department,
+        );
+        const chosen = sameArea ?? candidates[0]!;
+        return {
+          ...person,
+          suggestedManagerId: chosen.id,
+          suggestedManagerName: chosen.name,
+        };
+      });
+
+      return withSuggestions.map(({ rank: _rank, ...person }) => person);
     });
   }
 
@@ -254,33 +534,82 @@ export class PeopleService {
       name: string;
       title: string | null;
       emails: string[];
+      /**
+       * ⚠ Sempre vazio quando a origem é a Econodata: **o decisor não tem telefone no contrato
+       * v4** (verificado ao vivo em 12/08/2026). O cliente antigo lia `d.telefone`, campo
+       * inexistente, e gravava `[undefined]`. Telefone é da EMPRESA e vive em
+       * `contatosBasicos.telefones` — gravado como campo enriquecido da empresa, não da pessoa.
+       * O parâmetro continua existindo porque outras origens (assinatura de e-mail aprovada,
+       * import) legitimamente trazem telefone.
+       */
       phones: string[];
       source: string;
+      /** `classificacaoMacro[0]` — a área funcional da pessoa ("Financeiro", "Compras"). */
+      department?: string | null;
+      /** `nivelDecisao` cru da fonte — insumo da sugestão automática de hierarquia. */
+      decisionLevel?: string | null;
+      linkedinUrl?: string | null;
+      photoUrl?: string | null;
+      /** `dataDado`: quando a FONTE observou. Não é a data da nossa consulta. */
+      observedAt?: string | null;
     },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       const email = contact.emails[0]?.toLowerCase() ?? null;
+      const linked = await trx
+        .selectFrom("company_people")
+        .innerJoin("people", "people.id", "company_people.person_id")
+        .select(["people.id", "people.emails", "people.name"])
+        .where("company_people.company_id", "=", companyId)
+        .execute();
+
       let matchId: string | null = null;
       if (email) {
-        const linked = await trx
-          .selectFrom("company_people")
-          .innerJoin("people", "people.id", "company_people.person_id")
-          .select(["people.id", "people.emails"])
-          .where("company_people.company_id", "=", companyId)
-          .execute();
         matchId =
           linked.find((row) => row.emails.some((existing) => existing.toLowerCase() === email))
             ?.id ?? null;
       }
+      /**
+       * **Bug real corrigido na Fase 4 do doc 14.** O dedup era só por e-mail, e "sem e-mail
+       * para casar, sempre cria um contato novo". Isso funcionava enquanto o enriquecimento
+       * nunca rodava — mas a Econodata devolve `emails: null` para a **maioria** dos decisores
+       * (verificado no contrato real: 5 de 5 no CNPJ de teste), e a fase que estamos fechando
+       * introduz re-enriquecimento periódico. O resultado seria multiplicar os mesmos
+       * decisores a cada execução: 5 pessoas novas por rodada, para sempre.
+       *
+       * O fallback casa por nome normalizado **dentro da mesma empresa** — escopo estreito o
+       * bastante para homônimo ser improvável, e o custo de um falso positivo (dois "João
+       * Silva" na mesma empresa virarem um) é muito menor que o de duplicar o organograma
+       * inteiro toda semana.
+       */
+      if (!matchId) {
+        const normalized = normalizePersonName(contact.name);
+        matchId = linked.find((row) => normalizePersonName(row.name) === normalized)?.id ?? null;
+      }
 
       const now = new Date().toISOString();
+      /**
+       * Fase 4: campos que só são gravados quando a fonte realmente os trouxe. Sobrescrever
+       * com `null` o que a fonte não sabe apagaria dado bom — a Econodata devolve `emails:
+       * null` para a maioria dos decisores, e um re-enriquecimento zeraria o e-mail que um
+       * vendedor descobriu sozinho.
+       */
+      const enrichedFromSource = {
+        ...(contact.department ? { department: contact.department } : {}),
+        ...(contact.decisionLevel ? { decision_level: contact.decisionLevel } : {}),
+        ...(contact.linkedinUrl ? { linkedin_url: contact.linkedinUrl } : {}),
+        ...(contact.photoUrl ? { photo_url: contact.photoUrl } : {}),
+        ...(contact.observedAt ? { enrichment_observed_at: contact.observedAt } : {}),
+      };
+
       if (matchId) {
         await trx
           .updateTable("people")
           .set({
-            title: contact.title,
-            emails: contact.emails,
-            phones: contact.phones,
+            ...(contact.title ? { title: contact.title } : {}),
+            ...(contact.emails.length > 0 ? { emails: contact.emails } : {}),
+            ...(contact.phones.length > 0 ? { phones: contact.phones } : {}),
+            ...enrichedFromSource,
             enrichment_source: contact.source,
             enriched_at: now,
           })
@@ -298,6 +627,7 @@ export class PeopleService {
           emails: contact.emails,
           phones: contact.phones,
           status: "ativo",
+          ...enrichedFromSource,
           enrichment_source: contact.source,
           enriched_at: now,
         })

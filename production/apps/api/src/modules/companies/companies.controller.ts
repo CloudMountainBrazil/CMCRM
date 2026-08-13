@@ -45,8 +45,33 @@ export class CompaniesController {
     summary:
       "Lista empresas reais da organização; ?q= aciona busca full-text real (FTS + pg_trgm), nunca filtro em memória",
   })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("q") q?: string) {
-    return this.companies.list(tenantContext, q);
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("q") q?: string,
+    /**
+     * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento resolvidos no BANCO. Os filtros
+     * de segmento/responsável que já existiam são de memória, sobre a página carregada; estes
+     * varrem a base, que é o que "empresas com situação cadastral irregular" exige para ser uma
+     * resposta de risco comercial e não uma amostra.
+     */
+    @Query("irregular") irregular?: string,
+    @Query("businessSize") businessSize?: string,
+    @Query("headcountMin") headcountMin?: string,
+    @Query("headcountMax") headcountMax?: string,
+    @Query("enrichment") enrichment?: string,
+  ) {
+    const toInt = (value: string | undefined): number | undefined => {
+      if (value === undefined || value.trim() === "") return undefined;
+      const parsed = Number(value);
+      return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+    };
+    return this.companies.list(tenantContext, q, {
+      irregularOnly: irregular === "true",
+      businessSize: businessSize?.trim() || undefined,
+      headcountMin: toInt(headcountMin),
+      headcountMax: toInt(headcountMax),
+      enrichment: enrichment?.trim() || undefined,
+    });
   }
 
   @Get(":id")

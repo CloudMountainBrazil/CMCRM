@@ -20,6 +20,29 @@ export interface CompanyListItemDto {
   economicGroupId: string | null;
   economicGroupName: string | null;
   createdAt: string;
+  /**
+   * Fase 4 do doc 14 (escopo 4) — campos de enriquecimento. **Este era o achado**: o backend já
+   * devolvia `cnaeCode`, `registrationStatus`, `companySize`, `address` e `enrichedAt` em
+   * `GET /companies/:id` desde a migration 0022 e este arquivo **não declarava nenhum** — o dado
+   * era buscado numa API externa, gravado, trafegado pela rede e descartado no cliente.
+   */
+  cnaeCode: string | null;
+  cnaeDescription: string | null;
+  registrationStatus: string | null;
+  /** Enquadramento da Receita (ME/EPP/DEMAIS) — não confundir com `businessSize`. */
+  companySize: string | null;
+  /** Porte do perfil de negócio da Econodata (MICRO/PEQUENO/MEDIO/GRANDE). */
+  businessSize: string | null;
+  headcount: number | null;
+  headcountMin: number | null;
+  headcountMax: number | null;
+  /** `numeric` do Postgres chega como string no JSON — formatar, nunca somar direto. */
+  annualRevenue: string | null;
+  annualRevenueMin: string | null;
+  annualRevenueMax: string | null;
+  enrichmentSource: string | null;
+  enrichmentSources: string[];
+  enrichedAt: string | null;
 }
 
 export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteractionAt"> {
@@ -29,6 +52,28 @@ export interface CompanyDetailDto extends Omit<CompanyListItemDto, "lastInteract
   /** doc 12 Fase 16 — marcar true dispara enriquecimento automático real de inteligência de conta (contatos + análise de IA). */
   isStrategic: boolean;
   updatedAt: string;
+  cnaeSecondary: { code: string; description: string }[];
+  legalNature: string | null;
+  address: {
+    street: string | null;
+    number: string | null;
+    complement: string | null;
+    neighborhood: string | null;
+    city: string | null;
+    state: string | null;
+    zipCode: string | null;
+  } | null;
+}
+
+/** Filtros de enriquecimento resolvidos NO SERVIDOR (escopo 4) — varrem a base, não a página. */
+export interface CompanyListFilters {
+  /** Situação cadastral de risco: baixada, inapta, suspensa ou nula. */
+  irregular?: boolean;
+  businessSize?: string;
+  headcountMin?: number;
+  headcountMax?: number;
+  /** 'enriquecida' | 'nao-enriquecida' */
+  enrichment?: string;
 }
 
 export interface CreateCompanyPayload {
@@ -58,9 +103,20 @@ export interface ImportCompaniesResult {
   skipped: { row: number; reason: string }[];
 }
 
-export function listCompanies(query?: string): Promise<CompanyListItemDto[]> {
-  const search = query?.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
-  return apiGet(`/companies${search}`);
+export function listCompanies(
+  query?: string,
+  filters?: CompanyListFilters,
+): Promise<CompanyListItemDto[]> {
+  const params = new URLSearchParams();
+  if (query?.trim()) params.set("q", query.trim());
+  if (filters?.irregular) params.set("irregular", "true");
+  if (filters?.businessSize) params.set("businessSize", filters.businessSize);
+  if (filters?.headcountMin !== undefined) params.set("headcountMin", String(filters.headcountMin));
+  if (filters?.headcountMax !== undefined) params.set("headcountMax", String(filters.headcountMax));
+  if (filters?.enrichment) params.set("enrichment", filters.enrichment);
+  const search = params.toString();
+  const suffix = search ? `?${search}` : "";
+  return apiGet(`/companies${suffix}`);
 }
 
 export function getCompany(id: string): Promise<CompanyDetailDto> {

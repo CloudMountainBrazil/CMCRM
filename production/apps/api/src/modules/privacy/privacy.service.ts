@@ -338,6 +338,20 @@ export class PrivacyService {
    * Limpa os identificadores diretos (nome, e-mails, telefones) e apaga as comunicações do
    * contato. Cargo, departamento e influência ficam: sozinhos não identificam ninguém e são o
    * que sustenta o histórico de relacionamento da conta.
+   *
+   * **Ampliado na Fase 4 do doc 14** (escopo 5). A fase acrescentou campos pessoais a `people`,
+   * e vários são identificadores diretos tão fortes quanto o nome — alguns mais:
+   *   - `birth_date` é dado pessoal sensível e o próprio escopo manda entrar na retenção;
+   *   - `photo_url` e `linkedin_url` identificam a pessoa sozinhos, e o LinkedIn ainda leva a
+   *     um perfil com o nome completo, ou seja, sobreviveria à anonimização do nome;
+   *   - `assistant_name`/`assistant_phone`/`assistant_email` são dados pessoais **de um
+   *     terceiro** que nunca foi o titular do pedido — manter isso depois de um esquecimento
+   *     seria manter dado pessoal de alguém que sequer aparece no cadastro;
+   *   - `notes` é texto livre digitado por vendedor, o lugar clássico onde nome, telefone e
+   *     preferências pessoais acabam anotados.
+   *
+   * `stance`, `decision_level`, `preferred_channel`, `language` e `timezone` **ficam**, pelo
+   * mesmo critério de cargo/departamento: sozinhos não identificam e sustentam o histórico.
    */
   private async anonymizePerson(trx: Transaction<Database>, personId: string) {
     const person = await trx
@@ -383,6 +397,14 @@ export class PrivacyService {
         name: ANONYMIZED_LABEL,
         emails: [],
         phones: [],
+        // Fase 4 do doc 14 — ver a nota do método sobre por que cada um destes sai.
+        birth_date: null,
+        photo_url: null,
+        linkedin_url: null,
+        notes: null,
+        assistant_name: null,
+        assistant_phone: null,
+        assistant_email: null,
         anonymized_at: new Date().toISOString(),
       })
       .where("id", "=", personId)

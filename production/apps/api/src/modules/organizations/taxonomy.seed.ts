@@ -53,6 +53,35 @@ export const TAXONOMY_SEEDS: Record<string, readonly { slug: string; label: stri
     { slug: "aceita", label: "Aceita" },
     { slug: "recusada", label: "Recusada" },
   ],
+  /**
+   * Fase 4 do doc 14 (escopo 6 / decisão D11) — **postura** do contato. Campo NOVO, que convive
+   * com `influence` e `decision_role`.
+   *
+   * ⚠ Nenhum termo se chama "patrocinador"/"sponsor", e isso é a correção da armadilha do §4.2:
+   * `decision_role` já tem `patrocinador`. Papel na decisão e atitude em relação a nós são
+   * coisas distintas, e repetir a palavra nos dois deixaria a ficha ilegível. A escala aqui vai
+   * de `promotor` a `opositor`; do outro lado, o rótulo de `decision_role.patrocinador` passou a
+   * ser "Patrocinador orçamentário".
+   */
+  contact_stance: [
+    { slug: "promotor", label: "Promotor" },
+    { slug: "favoravel", label: "Favorável" },
+    { slug: "neutro", label: "Neutro" },
+    { slug: "cetico", label: "Cético" },
+    { slug: "opositor", label: "Opositor" },
+    { slug: "desconhecido", label: "Desconhecido" },
+  ],
+  /**
+   * Fase 4 do doc 14 (§4.2) — grafia **única** de influência. Havia duas em produção:
+   * `alta/media/baixa` (persistida em `people.influence`) e `alto/medio/baixo` (na saída do
+   * agente de inteligência de conta e no `AccountIntelligencePanel`). Vence a persistida; a
+   * outra passou a ser normalizada na leitura, sem reescrever dado nenhum.
+   */
+  contact_influence: [
+    { slug: "alta", label: "Alta" },
+    { slug: "media", label: "Média" },
+    { slug: "baixa", label: "Baixa" },
+  ],
 };
 
 /**

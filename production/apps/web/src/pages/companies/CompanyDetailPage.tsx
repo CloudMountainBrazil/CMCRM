@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Activity,
@@ -6,6 +6,7 @@ import {
   History,
   LayoutDashboard,
   MessageSquare,
+  Network,
   Package,
   Sparkles,
   Target,
@@ -28,6 +29,9 @@ import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import { formatCurrencyBRL, opportunityValueNumber } from "../opportunities/format.js";
 import { CreatePersonDialog } from "../people/CreatePersonDialog.js";
 import { AccountIntelligencePanel } from "./AccountIntelligencePanel.js";
+import { CompanyEnrichmentCard } from "./CompanyEnrichmentCard.js";
+import { CompanyHierarchyTab } from "./CompanyHierarchyTab.js";
+import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 
@@ -115,6 +119,14 @@ export function CompanyDetailPage() {
   const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  /**
+   * Fase 4 do doc 14: o enriquecimento altera colunas da própria empresa (razão social, CNAE,
+   * situação cadastral, headcount) e cria contatos novos. Sem um gatilho de recarga, a ficha
+   * continuaria mostrando o estado anterior até o usuário navegar para fora e voltar. Mesmo
+   * padrão de `generation` já usado em `CompaniesPage`.
+   */
+  const [generation, setGeneration] = useState(0);
+  const reload = useCallback(() => setGeneration((current) => current + 1), []);
 
   const companyId = params.companyId;
 
@@ -156,7 +168,7 @@ export function CompanyDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [companyId]);
+  }, [companyId, generation]);
 
   if (loading) {
     return (
@@ -231,6 +243,15 @@ export function CompanyDetailPage() {
                     <ListRow name="Grupo econômico" meta="—" />
                   )}
                 </AccountCard>
+                {/**
+                 * Fase 4 do doc 14 (escopo 4 / D08) — **card próprio** de dados enriquecidos, ao
+                 * lado do card cadastral. Ocupa as duas colunas do grid porque cada linha carrega
+                 * valor + fonte + origem dentro da fonte + data: espremido em meia largura, o
+                 * rodapé de proveniência quebraria em três linhas e a lista ficaria ilegível.
+                 */}
+                <div className="md:col-span-2">
+                  <CompanyEnrichmentCard company={company} onCompanyChanged={reload} />
+                </div>
                 <AccountCard title="Pessoas-chave">
                   {people.length === 0 ? (
                     <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
@@ -295,18 +316,16 @@ export function CompanyDetailPage() {
                     description="Esta empresa ainda não tem contatos vinculados no CMCRM."
                   />
                 ) : (
-                  <AccountCard title="Contatos">
-                    {people.map((person) => (
-                      <button
-                        key={person.id}
-                        type="button"
-                        className="flex w-full items-center gap-2 py-0.5 text-left hover:text-accent"
-                        onClick={() => void navigate({ to: `/app/people/${person.id}` })}
-                      >
-                        <ListRow name={person.name} meta={person.title ?? undefined} />
-                      </button>
-                    ))}
-                  </AccountCard>
+                  /**
+                   * Fase 4 do doc 14 (escopo 5): esta aba mostrava **só nome e cargo**,
+                   * descartando e-mail, telefone, departamento e influência que já vinham da
+                   * API — e ignorando por completo os campos novos (postura, força de relação,
+                   * nível de decisão, LinkedIn).
+                   */
+                  <CompanyPeopleTable
+                    people={people}
+                    onOpen={(personId) => void navigate({ to: `/app/people/${personId}` })}
+                  />
                 )}
               </div>
             ),
@@ -390,6 +409,18 @@ export function CompanyDetailPage() {
             label: "Produtos",
             icon: <Package />,
             content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" />,
+          },
+          {
+            /**
+             * Fase 4 do doc 14 (escopo 7 / D12) — aba **Hierarquia**. Fica logo depois de
+             * Pessoas porque é a mesma matéria vista de outro ângulo: quem são os contatos vs.
+             * como eles se organizam. Separar do resto (em vez de virar mais um bloco dentro de
+             * Pessoas) evita que a tabela de contatos e a árvore disputem a mesma tela.
+             */
+            value: "hierarquia",
+            label: "Hierarquia",
+            icon: <Network />,
+            content: <CompanyHierarchyTab companyId={company.id} />,
           },
           {
             value: "inteligencia",

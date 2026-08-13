@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState } from "design-system";
+import { influenceBadge } from "../people/format.js";
 import {
   enrichAccountIntelligence,
   getAccountIntelligence,
@@ -16,11 +17,15 @@ const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   orcamento_excedido: { label: "Orçamento excedido", variant: "danger" },
 };
 
-const INFLUENCE_VARIANT: Record<string, BadgeVariant> = {
-  alto: "success",
-  medio: "warning",
-  baixo: "inactive",
-};
+/**
+ * Fase 4 do doc 14 (§4.2) — **grafia unificada**. Este painel usava `alto/medio/baixo` enquanto
+ * `people.influence` (coluna de banco) usa `alta/media/baixa`, e o Badge exibia o valor CRU, sem
+ * tradução: a tela mostrava literalmente "medio", em minúsculas e sem acento.
+ *
+ * A correção é na leitura, via `influenceBadge`, que aceita as duas grafias e devolve rótulo em
+ * português. Vale mais aqui do que na outra tela: estes valores vêm da saída de um LLM, então
+ * depender de o modelo escolher exatamente uma das formas nunca foi seguro.
+ */
 
 /**
  * Aba "Inteligência" da Empresa 360 (doc 12 §3 Fase 16) — antes `ModuleNotBuiltYet`. Mostra a
@@ -178,8 +183,11 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
                       <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
                         Poder de compra
                       </h4>
-                      <Badge variant={INFLUENCE_VARIANT[run.output.purchasingPower] ?? "inactive"}>
-                        {run.output.purchasingPower}
+                      <Badge
+                        variant={influenceBadge(run.output.purchasingPower)?.variant ?? "inactive"}
+                      >
+                        {influenceBadge(run.output.purchasingPower)?.label ??
+                          run.output.purchasingPower}
                       </Badge>
                     </div>
                   ) : null}
@@ -208,8 +216,10 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
                           {entry.name}
                           {entry.role ? ` · ${entry.role}` : ""}
                         </span>
-                        <Badge variant={INFLUENCE_VARIANT[entry.influenceLevel] ?? "inactive"}>
-                          {entry.influenceLevel}
+                        <Badge
+                          variant={influenceBadge(entry.influenceLevel)?.variant ?? "inactive"}
+                        >
+                          {influenceBadge(entry.influenceLevel)?.label ?? entry.influenceLevel}
                         </Badge>
                       </div>
                       <span className="font-sans text-[11px] text-text-muted">

@@ -4,6 +4,7 @@ import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
+import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
@@ -37,6 +38,31 @@ export interface ImportResult {
 }
 
 /**
+ * Fase 4 do doc 14 (escopo 4) — colunas de enriquecimento que a LISTA e a FICHA passam a
+ * devolver. O achado do escopo era este: `selectDetail` já devolvia `cnaeCode`,
+ * `registrationStatus`, `companySize`, `address` e `enrichedAt` desde a migration 0022, e o
+ * `CompanyDetailDto` do frontend **não declarava nenhum** — o dado era buscado, gravado,
+ * trafegado e descartado na UI. Agora os dois lados declaram, e a lista ganha as colunas
+ * escalares novas (headcount, faturamento, porte de negócio) para poder filtrar.
+ */
+const COMPANY_ENRICHMENT_COLUMNS = [
+  "companies.cnae_code as cnaeCode",
+  "companies.cnae_description as cnaeDescription",
+  "companies.registration_status as registrationStatus",
+  "companies.company_size as companySize",
+  "companies.business_size as businessSize",
+  "companies.headcount",
+  "companies.headcount_min as headcountMin",
+  "companies.headcount_max as headcountMax",
+  "companies.annual_revenue as annualRevenue",
+  "companies.annual_revenue_min as annualRevenueMin",
+  "companies.annual_revenue_max as annualRevenueMax",
+  "companies.enrichment_source as enrichmentSource",
+  "companies.enrichment_sources as enrichmentSources",
+  "companies.enriched_at as enrichedAt",
+] as const;
+
+/**
  * Dona de `companies` (doc 10 §2 item 3) — nenhum outro módulo consulta esta tabela direto.
  */
 @Injectable()
@@ -48,6 +74,7 @@ export class CompaniesService {
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
     @Inject(AccountIntelligenceService)
     private readonly accountIntelligence: AccountIntelligenceService,
+    @Inject(EnrichmentService) private readonly enrichment: EnrichmentService,
   ) {}
 
   /** "Melhor esforço" real (doc 12 §3 Fase 16) — uma falha aqui NUNCA impede a empresa de ser criada/editada, só fica registrada em log. */
@@ -65,7 +92,28 @@ export class CompaniesService {
     }
   }
 
-  async list(tenantContext: TenantContext, query?: string) {
+  /**
+   * Filtros de enriquecimento aplicados **no banco** (escopo 4: "colunas/filtros na lista").
+   *
+   * Deliberadamente no servidor, e não em memória como os filtros de segmento/responsável que a
+   * `CompaniesPage` faz hoje: aqueles operam sobre a página já carregada e só enxergam os
+   * valores que por acaso estão nela. "Mostre as empresas com situação cadastral irregular" que
+   * só olhasse as 500 primeiras linhas seria pior que não ter o filtro — é justamente a
+   * pergunta de risco comercial que precisa varrer a base inteira.
+   */
+  async list(
+    tenantContext: TenantContext,
+    query?: string,
+    filters?: {
+      /** Só empresas com situação cadastral de risco (baixada/inapta/suspensa/nula). */
+      irregularOnly?: boolean;
+      businessSize?: string;
+      headcountMin?: number;
+      headcountMax?: number;
+      /** 'enriquecida' | 'nao-enriquecida' */
+      enrichment?: string;
+    },
+  ) {
     return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx
         .selectFrom("companies")
@@ -90,7 +138,31 @@ export class CompaniesService {
           "companies.economic_group_id as economicGroupId",
           "economic_groups.name as economicGroupName",
           "companies.created_at as createdAt",
+          ...COMPANY_ENRICHMENT_COLUMNS,
         ]);
+
+      if (filters?.irregularOnly) {
+        // Mesma lista de `isIrregularRegistration` (`enrichment-fields.ts`), aplicada no banco.
+        // A comparação é sem acento e em maiúsculas porque as duas fontes escrevem diferente:
+        // a BrasilAPI devolve "Baixada", a Econodata devolve "BAIXADA".
+        builder = builder.where(
+          sql<boolean>`upper(f_unaccent(coalesce(companies.registration_status, ''))) in ('BAIXADA', 'INAPTA', 'SUSPENSA', 'NULA')`,
+        );
+      }
+      if (filters?.businessSize) {
+        builder = builder.where("companies.business_size", "=", filters.businessSize);
+      }
+      if (filters?.headcountMin !== undefined) {
+        builder = builder.where("companies.headcount", ">=", filters.headcountMin);
+      }
+      if (filters?.headcountMax !== undefined) {
+        builder = builder.where("companies.headcount", "<=", filters.headcountMax);
+      }
+      if (filters?.enrichment === "enriquecida") {
+        builder = builder.where("companies.enriched_at", "is not", null);
+      } else if (filters?.enrichment === "nao-enriquecida") {
+        builder = builder.where("companies.enriched_at", "is", null);
+      }
 
       const trimmed = query?.trim();
       if (trimmed) {
@@ -148,16 +220,11 @@ export class CompaniesService {
         "companies.tags",
         "companies.economic_group_id as economicGroupId",
         "economic_groups.name as economicGroupName",
-        "companies.cnae_code as cnaeCode",
-        "companies.cnae_description as cnaeDescription",
         "companies.cnae_secondary as cnaeSecondary",
-        "companies.registration_status as registrationStatus",
         "companies.legal_nature as legalNature",
-        "companies.company_size as companySize",
         "companies.address",
-        "companies.enrichment_source as enrichmentSource",
-        "companies.enriched_at as enrichedAt",
         "companies.is_strategic as isStrategic",
+        ...COMPANY_ENRICHMENT_COLUMNS,
         "companies.created_at as createdAt",
         "companies.updated_at as updatedAt",
       ])
@@ -301,6 +368,24 @@ export class CompaniesService {
       const updated = await this.selectDetail(trx, id).executeTakeFirstOrThrow();
       return { updated, becameStrategic: dto.isStrategic === true && !existing.isStrategic };
     });
+
+    /**
+     * Fase 4 do doc 14 (escopo 2, regra dura): **campo editado à mão nunca é sobrescrito por
+     * enriquecimento**. O formulário de empresa edita `legalName`, que também é um campo
+     * enriquecido — sem isto, corrigir a razão social aqui e re-enriquecer depois devolveria o
+     * valor da fonte, silenciosamente.
+     *
+     * A marcação acontece **fora** da transação acima de propósito: `markCompanyFieldsManual`
+     * abre o próprio `withTenant`, e aninhar transações do Kysely no mesmo pool é como se
+     * criam deadlocks difíceis de reproduzir. A janela entre as duas é irrelevante aqui (o
+     * enriquecimento é disparado por gente ou por um job de dias, não por milissegundos).
+     */
+    const enrichedEdits = Object.fromEntries(
+      Object.entries({ legalName: dto.legalName }).filter(([, value]) => value !== undefined),
+    );
+    if (Object.keys(enrichedEdits).length > 0) {
+      await this.enrichment.markCompanyFieldsManual(tenantContext, id, enrichedEdits);
+    }
 
     if (result.becameStrategic && viewerEmail) {
       await this.triggerAccountIntelligence(tenantContext, viewerEmail, {

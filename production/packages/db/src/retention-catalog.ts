@@ -10,6 +10,19 @@
  *
  * Os prazos padrão são ponto de partida editável pelo admin, e toda política nasce
  * **desligada** (migration 0038): nenhuma organização perde dado por causa de um default.
+ *
+ * ---
+ * **Fase 4 do doc 14 — `people.birth_date` e os demais campos pessoais novos.** O escopo 5 pede
+ * que a data de nascimento "entre na retenção da Fase 1". Ela **não** vira um tipo novo desta
+ * lista, e a razão é a regra escrita acima: um tipo só entra aqui se a varredura souber apagá-lo
+ * por completo. Uma pessoa não é apagável — `people.id` é FK de ~20 colunas de histórico, e é
+ * exatamente por isso que a Fase 1 escolheu **anonimizar** em vez de excluir (`anonymized_at`).
+ *
+ * Então o caminho de conformidade da data de nascimento é o mesmo do nome e do e-mail: o direito
+ * ao esquecimento (`PrivacyService.anonymizePerson`), que desde esta fase limpa `birth_date`,
+ * `photo_url`, `linkedin_url`, `notes` e os três campos do assistente, além de redigir a trilha
+ * de auditoria do titular. Criar aqui um tipo "contatos" com prazo em dias prometeria um expurgo
+ * automático que não existe — pior que não oferecer (doc 14 §1.2 princípio 5).
  */
 export interface RetentionDataType {
   key: string;

@@ -153,6 +153,42 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
   },
   {
     /**
+     * Fase 4 do plano de produção (doc 14 §2, escopo 1 / decisão **D05**) — a credencial da
+     * Econodata **por organização, cifrada no banco**, saindo do `.env`.
+     *
+     * Prova de que "nova integração é uma entrada, não uma tela": esta entrada não exigiu
+     * migration nem arquivo novo. O `storage: "generic"` já grava em `integration_settings`
+     * (migration 0044), separa o campo `secret` do `config`, cifra com a mesma chave
+     * AES-256-GCM e registra em `audit_log` sem o segredo.
+     *
+     * ⚠ **Sem fallback para variável de ambiente**, deliberadamente. A chave que existia em
+     * `production/.env` seguiria funcionando para todo mundo se o serviço caísse nela quando a
+     * organização não tivesse credencial — e aí uma organização sem contrato gastaria o saldo
+     * da conta da plataforma, com o consumo debitado do teto da organização errada. Sem
+     * credencial aqui, o enriquecimento roda só com a BrasilAPI e diz isso no relatório.
+     *
+     * ⚠ A chave `ek_live_…` que estava no `.env` **passou pelo histórico de chat e precisa ser
+     * rotacionada antes de produção** (§4.3 item 2 do doc 14).
+     */
+    key: "econodata",
+    name: "Econodata",
+    tab: "outras",
+    description:
+      "Enriquece empresas com faturamento, número de funcionários, sócios, telefones, tecnologias e decisores. Cobrança em tokens por dado entregue — o teto mensal de consumo é configurado por organização em Empresas › Enriquecimento.",
+    storage: "generic",
+    fields: [
+      {
+        key: "apiKey",
+        label: "Chave de API",
+        secret: true,
+        required: true,
+        placeholder: "ek_live_...",
+        help: "Gerada em Chaves e Integrações no painel da Econodata. É gravada cifrada e nunca volta para esta tela.",
+      },
+    ],
+  },
+  {
+    /**
      * Fase 3 (doc 14 §2, escopo 4 / decisão D21) — o **gate** de Produtos e Propostas. A
      * integração em si é pendência declarada (§4.3 item 1: contrato de API, direção do
      * sincronismo, autenticação e dono do catálogo em aberto), então este formulário **não

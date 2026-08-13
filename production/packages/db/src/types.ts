@@ -90,6 +90,19 @@ export interface OrganizationsTable {
   /** 'brasilapi' | null. */
   enrichment_source: string | null;
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  /**
+   * Fase 4 do doc 14 (migration 0050, decisão D07) — **cota de enriquecimento**. A Econodata
+   * cobra em tokens por campo/item entregue, então o teto é de gasto, não de número de
+   * chamadas. `null` no teto = sem limite, escolha explícita do admin; o default é finito.
+   *
+   * A virada de mês é resolvida na LEITURA (`enrichment_usage_month` de um mês anterior ⇒
+   * acumulado zero), não por um job de meia-noite que poderia falhar em silêncio no dia 1º.
+   */
+  enrichment_monthly_token_cap: number | null;
+  enrichment_current_month_tokens: ColumnType<number, number | undefined, number>;
+  enrichment_usage_month: ColumnType<Date | null, string | undefined | null, string | null>;
+  /** Re-enriquecimento agendado, em dias. `0` = desligado (o default — D07 proíbe automático). */
+  enrichment_refresh_days: ColumnType<number, number | undefined, number>;
   created_at: ColumnType<Date, string | undefined, never>;
   /** Migration 0034 — modelo de assinatura de e-mail padrão (HTML sanitizado), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend. */
   email_signature_template: string | null;
@@ -224,11 +237,33 @@ export interface CompaniesTable {
   legal_nature: string | null;
   company_size: string | null;
   address: ColumnType<EnrichedAddress | null, string | undefined | null, string | null>;
-  /** 'brasilapi' | null. */
+  /**
+   * A ÚLTIMA fonte que escreveu algum campo desta empresa ('brasilapi' | 'econodata' | null).
+   * Preservado com o significado antigo para não quebrar quem já lê; desde a Fase 4 do doc 14
+   * a lista completa está em `enrichment_sources`, e a proveniência real é por campo, em
+   * `company_enrichment_fields`.
+   */
   enrichment_source: string | null;
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   /** doc 12 Fase 16 (migration 0023) — gatilho real do enriquecimento automático de inteligência de conta (`CompaniesService`, transição false→true). */
   is_strategic: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * Fase 4 do doc 14 (migration 0050) — colunas escalares de enriquecimento. Existem **só**
+   * para a LISTA filtrar/ordenar com índice; a fonte da proveniência é
+   * `company_enrichment_fields`. Faturamento e headcount guardam valor e faixa porque a
+   * Econodata trabalha em faixa a nível de CNPJ (`valor` é o ponto médio) — mostrar só o
+   * ponto médio daria uma falsa precisão.
+   */
+  annual_revenue: ColumnNumeric | null;
+  annual_revenue_min: ColumnNumeric | null;
+  annual_revenue_max: ColumnNumeric | null;
+  headcount: number | null;
+  headcount_min: number | null;
+  headcount_max: number | null;
+  /** `perfilNegocio.porte` da Econodata — NÃO é `company_size` (enquadramento da Receita). */
+  business_size: string | null;
+  enrichment_sources: ColumnType<string[], string[] | undefined, string[]>;
+  last_enrichment_run_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -291,6 +326,36 @@ export interface PeopleTable {
   enriched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   /** Migration 0038 (LGPD) — preenchido pelo direito ao esquecimento; a linha sobrevive sem dado pessoal. */
   anonymized_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  /**
+   * Fase 4 do doc 14 (migration 0050) — campos que a API de enriquecimento já devolvia e a
+   * tela descartava, mais os campos novos de D11/D13.
+   *
+   * ⚠ `birth_date` é dado pessoal sensível: entra na anonimização de `PrivacyService` e no
+   * catálogo de retenção da Fase 1.
+   */
+  birth_date: ColumnType<Date | null, string | undefined | null, string | null>;
+  joined_company_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  linkedin_url: string | null;
+  photo_url: string | null;
+  language: string | null;
+  timezone: string | null;
+  /** 'email' | 'telefone' | 'whatsapp' | 'linkedin' | 'presencial'. */
+  preferred_channel: string | null;
+  notes: string | null;
+  assistant_name: string | null;
+  assistant_phone: string | null;
+  assistant_email: string | null;
+  /** Postura (D11) — taxonomia `contact_stance`. NÃO confundir com `decision_role`. */
+  stance: string | null;
+  /** `nivelDecisao` cru da Econodata (C-LEVEL, DIREÇÃO, …) — insumo da sugestão de hierarquia. */
+  decision_level: string | null;
+  /**
+   * "Reporta a" (escopo 7). ⚠ A FK não compõe `organization_id` e o check de integridade roda
+   * sem RLS: a guarda de mesmo tenant é de aplicação (`PeopleService`), assim como a de ciclo.
+   */
+  reports_to_person_id: string | null;
+  /** `dataDado` — quando a FONTE observou os dados desta pessoa. */
+  enrichment_observed_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -604,6 +669,71 @@ export interface IntegrationSettingsTable {
   /** Já sanitizada — nunca o corpo cru do fornecedor. */
   last_test_error: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Fase 4 do doc 14 (migration 0050) — **histórico** de enriquecimento. Uma linha por execução:
+ * o que foi pedido, o que custou de verdade e o que saiu. É o que sustenta "versionar cada
+ * enriquecimento" e "sinalizar dado velho" (escopo 3).
+ */
+export interface EnrichmentRunsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  /**
+   * 'em_execucao' | 'concluido' | 'parcial' | 'falha' | 'bloqueado_cota'.
+   * `parcial` é real e frequente (uma fonte responde, a outra não) — registrar isso como
+   * sucesso esconderia meia falha; como falha, esconderia meio dado.
+   */
+  status: ColumnType<string, string | undefined, string>;
+  /** 'manual' | 'agendado' | 'criacao'. */
+  trigger_type: string;
+  sources: ColumnType<string[], string[] | undefined, string[]>;
+  /** Buckets Econodata pedidos nesta execução — "sob demanda", cada um custa. */
+  buckets: ColumnType<string[], string[] | undefined, string[]>;
+  /** Obtido com `X-Estimate-Only: true` ANTES da chamada paga (não debita, não entrega dado). */
+  estimated_tokens: number | null;
+  /** Consumo REAL, do header `X-Tokens-Charged` — nunca a estimativa. */
+  tokens_charged: ColumnType<number, number | undefined, number>;
+  fields_written: ColumnType<number, number | undefined, number>;
+  /** Campos que a fonte trouxe e NÃO foram gravados por já terem edição manual. */
+  fields_skipped_manual: ColumnType<number, number | undefined, number>;
+  error_message: string | null;
+  requested_by_user_id: string | null;
+  started_at: ColumnType<Date, string | undefined, never>;
+  finished_at: ColumnType<Date | null, string | undefined | null, string | null>;
+}
+
+/**
+ * Fase 4 do doc 14 (migration 0050) — **proveniência por campo** (escopo 2). Uma linha por
+ * (empresa, campo), com o valor corrente, de onde veio, quando a FONTE observou e se foi
+ * editado à mão.
+ *
+ * `is_manual = true` é a regra dura do escopo 2 materializada no schema: enriquecimento nenhum
+ * sobrescreve. O que a fonte trouxe vai para `suggested_value`, para a tela mostrar a
+ * divergência sem decidir pelo usuário.
+ */
+export interface CompanyEnrichmentFieldsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  /** Chave estável no vocabulário do CRM (`enrichment-fields.ts`), nunca o path da fonte. */
+  field_key: string;
+  value: ColumnType<unknown, string | null | undefined, string | null>;
+  /** 'brasilapi' | 'econodata' | 'manual'. */
+  source: string | null;
+  /** O `origem` que a Econodata devolve por dado: "Linkedin", "Rankings setoriais", "Presumido". */
+  source_detail: string | null;
+  /** 'alta' | 'media' | 'baixa'. */
+  confidence: string | null;
+  /** Quando a FONTE observou (`dataDado`) — diferente de `updated_at`, que é quando consultamos. */
+  observed_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  enrichment_run_id: string | null;
+  is_manual: ColumnType<boolean, boolean | undefined, boolean>;
+  suggested_value: ColumnType<unknown, string | null | undefined, string | null>;
+  suggested_source: string | null;
+  suggested_at: ColumnType<Date | null, string | undefined | null, string | null>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -1291,6 +1421,8 @@ export interface Database {
   organization_holidays: OrganizationHolidaysTable;
   platform_settings: PlatformSettingsTable;
   approval_tiers: ApprovalTiersTable;
+  enrichment_runs: EnrichmentRunsTable;
+  company_enrichment_fields: CompanyEnrichmentFieldsTable;
   taxonomy_terms: TaxonomyTermsTable;
   notification_templates: NotificationTemplatesTable;
   integration_settings: IntegrationSettingsTable;
