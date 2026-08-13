@@ -96,33 +96,52 @@ function NodeRow({
             Desvincular
           </Button>
         ) : (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {/**
+             * Largura mínima: sem ela o seletor colapsa e o texto "Reporta a…" some, deixando um
+             * controle vazio que parece quebrado (visto na captura de 1440px).
+             */}
             <Select
-              value=""
+              aria-label={`Definir a quem ${node.name} reporta`}
+              /**
+               * `value` fica indefinido e o texto vai em `placeholder`, não como uma opção de
+               * valor "". O Radix trata string vazia como AUSÊNCIA de valor: uma opção com
+               * `value=""` nunca casa, e o gatilho renderizava um seletor em branco (visto na
+               * captura). Mesmo motivo pelo qual `CompaniesPage` usa o sentinela `"todos"`.
+               */
+              placeholder="Reporta a…"
               onValueChange={(value) => onChange(node.id, value || null, false)}
-              options={[
-                { value: "", label: "Reporta a…" },
-                ...people
-                  .filter((other) => other.id !== node.id)
-                  .map((other) => ({ value: other.id, label: other.name })),
-              ]}
+              className="w-44"
+              options={people
+                .filter((other) => other.id !== node.id)
+                .map((other) => ({ value: other.id, label: other.name }))}
             />
             {/**
-             * A sugestão só aparece quando existe e nunca substitui o seletor manual: o usuário
-             * pode aceitar o palpite ou escolher outra pessoa, e as duas ações passam pelo mesmo
-             * endpoint com as mesmas guardas.
+             * A sugestão nunca substitui o seletor manual: o usuário pode aceitar o palpite ou
+             * escolher outra pessoa, e as duas ações passam pelo mesmo endpoint com as mesmas
+             * guardas.
+             *
+             * O nome sugerido fica FORA do botão. Colocá-lo dentro (a primeira versão fazia isso)
+             * quebrava o rótulo em três linhas com nomes reais como "DANIEL DOMENEGHETTI" e
+             * esticava a linha inteira da árvore — visível na captura de 1440px.
              */}
             {node.suggestedManagerId ? (
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={busy}
-                onClick={() => onChange(node.id, node.suggestedManagerId, true)}
-                title={`Sugestão baseada no nível de decisão: ${node.suggestedManagerName}`}
-              >
-                <Check aria-hidden className="h-3.5 w-3.5" />
-                Confirmar {node.suggestedManagerName}
-              </Button>
+              <span className="flex items-center gap-1.5">
+                <span className="font-sans text-[11px] text-text-muted">
+                  Sugestão: <span className="text-text">{node.suggestedManagerName}</span>
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => onChange(node.id, node.suggestedManagerId, true)}
+                  aria-label={`Confirmar ${node.suggestedManagerName} como gestor de ${node.name}`}
+                  title={`Sugestão baseada no nível de decisão: ${node.suggestedManagerName}`}
+                >
+                  <Check aria-hidden className="h-3.5 w-3.5" />
+                  Confirmar
+                </Button>
+              </span>
             ) : null}
           </div>
         )}

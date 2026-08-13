@@ -195,18 +195,35 @@ function FieldRow({
   const sourceLabel = field.source
     ? (ENRICHMENT_SOURCE_LABELS[field.source] ?? field.source)
     : null;
-  const observed = formatDate(field.observedAt) ?? formatDate(field.updatedAt);
+  /**
+   * Crítica visual da fase: a linha saía como "Receita Federal (BrasilAPI) · via Receita
+   * Federal". O `sourceDetail` da BrasilAPI é fixo e repete o nome da fonte — dizer duas vezes
+   * a mesma coisa faz o leitor procurar a diferença que não existe. Só mostramos o detalhe
+   * quando ele acrescenta ("via Linkedin", "via Rankings setoriais").
+   */
+  const detail =
+    field.sourceDetail && !sourceLabel?.toLowerCase().includes(field.sourceDetail.toLowerCase())
+      ? field.sourceDetail
+      : null;
+  /**
+   * `observedAt` é quando a FONTE viu o dado; `updatedAt` é quando NÓS consultamos. A BrasilAPI
+   * não informa o primeiro, então cair no segundo é o comportamento certo — mas rotular os dois
+   * igual faria a tela afirmar que o dado da Receita é de hoje, o que não se sabe.
+   */
+  const observed = formatDate(field.observedAt);
+  const fetched = formatDate(field.updatedAt);
 
   return (
     <div className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-b-0">
-      <div className="flex items-start gap-2 font-sans text-xs">
-        <span className="w-40 shrink-0 text-text-muted">{label}</span>
+      {/* Empilha abaixo de `sm`: a 390px o rótulo de largura fixa espremia o valor em 4 linhas. */}
+      <div className="flex flex-col gap-0.5 font-sans text-xs sm:flex-row sm:items-start sm:gap-2">
+        <span className="text-text-muted sm:w-40 sm:shrink-0">{label}</span>
         <span className="flex-1 font-medium text-text">
           {formatValue(field.fieldKey, field.value)}
         </span>
         <button
           type="button"
-          className="shrink-0 text-text-muted hover:text-accent"
+          className="shrink-0 self-start text-text-muted hover:text-accent"
           onClick={() => onEdit(field)}
           aria-label={`Corrigir ${label} à mão`}
           title={`Corrigir ${label} à mão`}
@@ -214,14 +231,13 @@ function FieldRow({
           <Pencil aria-hidden className="h-3 w-3" />
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 pl-40 font-sans text-[10px] text-text-muted">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans text-[10px] text-text-muted sm:pl-40">
         {field.isManual ? (
           <Badge variant="success">Editado por você</Badge>
         ) : (
           <>
             {sourceLabel ? <span>{sourceLabel}</span> : null}
-            {/* O `origem` por dado que a Econodata devolve — é isto que o escopo 2 pede para usar. */}
-            {field.sourceDetail ? <span>· via {field.sourceDetail}</span> : null}
+            {detail ? <span>· via {detail}</span> : null}
             {field.confidence && field.confidence !== "alta" ? (
               <Badge variant={CONFIDENCE_VARIANT[field.confidence] ?? "inactive"}>
                 {CONFIDENCE_LABEL[field.confidence] ?? field.confidence}
@@ -229,14 +245,14 @@ function FieldRow({
             ) : null}
           </>
         )}
-        {observed ? <span>· {observed}</span> : null}
+        {observed ? (
+          <span>· observado em {observed}</span>
+        ) : fetched ? (
+          <span>· consultado em {fetched}</span>
+        ) : null}
       </div>
-      {/**
-       * Divergência preservada: o campo está protegido por edição manual e a fonte trouxe outro
-       * valor. Mostramos os dois e deixamos a decisão com o usuário (D16: sugere, não executa).
-       */}
       {field.isManual && field.suggestedValue !== null && field.suggestedValue !== undefined ? (
-        <p className="pl-40 font-sans text-[10px] text-warning">
+        <p className="font-sans text-[10px] text-warning sm:pl-40">
           {ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""] ?? "A fonte"} indica{" "}
           <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
           {formatDate(field.suggestedAt) ? ` em ${formatDate(field.suggestedAt)}` : ""} — seu valor
@@ -274,7 +290,12 @@ function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
   );
 }
 
-function RunLine({ run }: { run: EnrichmentRunDto }) {
+/**
+ * `showError` fica em falso quando o banner de bloqueio acima já está exibindo a mesma
+ * mensagem — o e2e desta fase pegou o texto renderizado duas vezes na mesma tela, e repetir o
+ * mesmo aviso em dois pesos diferentes faz o leitor procurar a diferença que não existe.
+ */
+function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean }) {
   const status = RUN_STATUS[run.status] ?? {
     label: run.status,
     variant: "inactive" as BadgeVariant,
@@ -293,7 +314,7 @@ function RunLine({ run }: { run: EnrichmentRunDto }) {
           <span>· {numberFormat.format(run.tokensCharged)} tokens</span>
         ) : null}
       </div>
-      {run.errorMessage ? (
+      {run.errorMessage && showError ? (
         <p className="font-sans text-[10px] text-warning">{run.errorMessage}</p>
       ) : null}
     </div>
@@ -411,6 +432,29 @@ export function CompanyEnrichmentCard({
         </p>
       ) : null}
 
+      {/**
+       * **Bloqueio de cota é aviso, não nota de rodapé** (escopo 3: "consumo visível e bloqueio
+       * ao atingir o teto"). Achado do próprio e2e desta fase: a linha de consumo só destacava
+       * quando o acumulado chegava ao teto, mas o caso real é outro — o teto pode ter folga e a
+       * PRÓXIMA consulta não caber nela. Quem apertou "Enriquecer agora" e não viu nada mudar
+       * precisa saber por quê, com o número na frente.
+       */}
+      {data?.latestRun?.status === "bloqueado_cota" ? (
+        <div className="flex items-start gap-2 rounded-ds border border-danger bg-danger-bg px-2.5 py-2">
+          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+          <div className="font-sans text-xs">
+            <p className="font-semibold text-danger">
+              Enriquecimento bloqueado: teto de cota atingido
+            </p>
+            <p className="text-[11px] text-text-muted">
+              {data.latestRun.errorMessage ??
+                "A consulta paga não foi executada e nada foi cobrado."}{" "}
+              Um administrador pode ajustar o teto mensal em Administração.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
       {error ? <p className="font-sans text-xs text-danger">{error}</p> : null}
 
       {loading ? (
@@ -448,7 +492,9 @@ export function CompanyEnrichmentCard({
         </div>
       )}
 
-      {data?.latestRun ? <RunLine run={data.latestRun} /> : null}
+      {data?.latestRun ? (
+        <RunLine run={data.latestRun} showError={data.latestRun.status !== "bloqueado_cota"} />
+      ) : null}
       {data ? <QuotaLine quota={data.quota} /> : null}
 
       <Dialog

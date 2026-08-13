@@ -97,7 +97,14 @@ export function CompanyPeopleTable({
       header: "Papel na decisão",
       cell: ({ row }) => (
         <div className="flex flex-col text-[11px]">
-          <span className="text-text">{decisionRoleLabel(row.original.decisionRole)}</span>
+          {/**
+           * Um "—" logo acima do nível de decisão real (o caso mais comum: a fonte trouxe
+           * `nivelDecisao` e ninguém classificou o papel ainda) só polui — visto na captura.
+           * Havendo nível, ele é a informação; o travessão volta quando não há nada.
+           */}
+          {row.original.decisionRole || !row.original.decisionLevel ? (
+            <span className="text-text">{decisionRoleLabel(row.original.decisionRole)}</span>
+          ) : null}
           {/* Nível cru da fonte — vocabulário da Econodata, exibido como veio. */}
           {row.original.decisionLevel ? (
             <span className="uppercase tracking-wide text-text-muted">
@@ -111,7 +118,7 @@ export function CompanyPeopleTable({
       id: "influencia",
       header: "Influência",
       cell: ({ row }) => {
-        const badge = influenceBadge(row.original.influence);
+        const badge = influenceBadge(row.original.influence, { short: true });
         return badge ? <Badge variant={badge.variant}>{badge.label}</Badge> : <span>—</span>;
       },
     },
@@ -128,7 +135,7 @@ export function CompanyPeopleTable({
       header: "Relação",
       cell: ({ row }) => (
         <span className="text-[11px] text-text-muted">
-          {relationshipStrengthLabel(row.original.relationshipStrength) ?? "—"}
+          {relationshipStrengthLabel(row.original.relationshipStrength, { short: true }) ?? "—"}
         </span>
       ),
     },

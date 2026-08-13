@@ -243,15 +243,6 @@ export function CompanyDetailPage() {
                     <ListRow name="Grupo econômico" meta="—" />
                   )}
                 </AccountCard>
-                {/**
-                 * Fase 4 do doc 14 (escopo 4 / D08) — **card próprio** de dados enriquecidos, ao
-                 * lado do card cadastral. Ocupa as duas colunas do grid porque cada linha carrega
-                 * valor + fonte + origem dentro da fonte + data: espremido em meia largura, o
-                 * rodapé de proveniência quebraria em três linhas e a lista ficaria ilegível.
-                 */}
-                <div className="md:col-span-2">
-                  <CompanyEnrichmentCard company={company} onCompanyChanged={reload} />
-                </div>
                 <AccountCard title="Pessoas-chave">
                   {people.length === 0 ? (
                     <CardEmpty>Nenhuma pessoa cadastrada para esta empresa ainda.</CardEmpty>
@@ -267,6 +258,22 @@ export function CompanyDetailPage() {
                       ))
                   )}
                 </AccountCard>
+                {/**
+                 * Fase 4 do doc 14 (escopo 4 / D08) — **card próprio** de dados enriquecidos.
+                 *
+                 * Ocupa as duas colunas do grid porque cada linha carrega valor + fonte + origem
+                 * dentro da fonte + data: espremido em meia largura, o rodapé de proveniência
+                 * quebra em três linhas e a lista fica ilegível.
+                 *
+                 * Fica DEPOIS de "Pessoas-chave", e não logo após "Dados da empresa", por um
+                 * motivo de layout que só apareceu na captura: um card de largura dupla no meio
+                 * de uma grade de 2 colunas empurra o card seguinte para a linha de baixo e deixa
+                 * um buraco visível ao lado do primeiro. Nesta posição a grade fecha certinho —
+                 * identidade e pessoas na primeira linha, enriquecimento na segunda.
+                 */}
+                <div className="md:col-span-2">
+                  <CompanyEnrichmentCard company={company} onCompanyChanged={reload} />
+                </div>
                 <AccountCard title="Próximos passos">
                   {company.nextAction ? (
                     <ListRow name={company.nextAction} meta="Empresa" />

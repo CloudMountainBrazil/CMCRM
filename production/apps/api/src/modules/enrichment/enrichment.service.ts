@@ -37,11 +37,17 @@ export const ECONODATA_INTEGRATION_KEY = "econodata";
 
 /**
  * Cap de itens por lista pedido à Econodata. A API corta **antes** de cobrar, então este número
- * é o principal controle de custo da chamada (§5.0.1 do guia oficial). 10 cobre o uso real de
- * uma ficha de empresa (telefones, sócios, decisores) sem pedir as 4.103 pessoas que uma
- * empresa grande tem — para o conjunto completo existe a paginação explícita.
+ * é o principal controle de custo da chamada (§5.0.1 do guia oficial).
+ *
+ * **5 é o default da própria Econodata, e foi mantido de propósito** depois de uma medição real
+ * (12/08/2026): a regra de "re-acesso grátis por 24h" vale para o volume **já entregue** — pedir
+ * mais itens do que a última consulta trouxe cobra a diferença (medido: subir de 5 para 10 itens
+ * na mesma empresa custou 2.300 tokens; repetir com 5 custou `X-Tokens-Charged: 0`). Um cap maior
+ * que o default transforma todo re-enriquecimento numa cobrança nova, que é exatamente o que a
+ * cota do escopo 3 existe para evitar. Para o conjunto completo há a paginação explícita, que é
+ * uma escolha consciente do usuário.
  */
-const ITEM_LIMIT = 10;
+const ITEM_LIMIT = 5;
 
 /** Páginas do organograma que uma execução puxa no máximo — teto duro contra laço caro. */
 const MAX_PEOPLE_PAGES = 5;
@@ -737,6 +743,15 @@ export class EnrichmentService {
         });
         const remaining = quota.cap === null ? Number.POSITIVE_INFINITY : quota.cap - quota.used;
 
+        /**
+         * ⚠ **A estimativa é um teto, não a cobrança.** Medido em 12/08/2026: `X-Estimate-Only`
+         * devolveu 3.945 tokens para uma consulta que, por cair na janela de re-acesso gratuito
+         * de 24h da Econodata, cobrou **0**. A estimativa não conhece o que a conta já comprou.
+         *
+         * O gate continua sendo a estimativa, e isso é deliberado: errar para o lado de bloquear
+         * uma chamada que seria grátis é recuperável (o usuário tenta de novo ou o admin sobe o
+         * teto); errar para o lado de deixar passar é gasto irreversível na conta do cliente.
+         */
         if (estimatedTokens > remaining) {
           quotaBlocked = true;
           problems.push(

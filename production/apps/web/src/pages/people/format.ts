@@ -69,18 +69,32 @@ const INFLUENCE_LABEL: Record<string, string> = {
   baixa: "Influência baixa",
 };
 
+const INFLUENCE_SHORT_LABEL: Record<string, string> = {
+  alta: "Alta",
+  media: "Média",
+  baixa: "Baixa",
+};
+
 const INFLUENCE_VARIANT: Record<string, BadgeVariant> = {
   alta: "success",
   media: "warning",
   baixa: "inactive",
 };
 
+/**
+ * `short` existe para uso em TABELA. O cabeçalho da coluna já diz "Influência"; repetir a
+ * palavra dentro do badge estourava a largura e quebrava "Influência alta" em duas linhas em
+ * todas as células (visto na captura da aba Pessoas). Fora de tabela — na árvore da Hierarquia,
+ * onde não há cabeçalho — o rótulo completo continua necessário.
+ */
 export function influenceBadge(
   value: string | null | undefined,
+  options: { short?: boolean } = {},
 ): { label: string; variant: BadgeVariant } | null {
   const normalized = normalizeInfluence(value);
   if (!normalized) return null;
-  return { label: INFLUENCE_LABEL[normalized]!, variant: INFLUENCE_VARIANT[normalized]! };
+  const label = options.short ? INFLUENCE_SHORT_LABEL[normalized]! : INFLUENCE_LABEL[normalized]!;
+  return { label, variant: INFLUENCE_VARIANT[normalized]! };
 }
 
 /**
@@ -125,9 +139,20 @@ const RELATIONSHIP_LABEL: Record<string, string> = {
   fraca: "Relação fraca",
 };
 
-export function relationshipStrengthLabel(value: string | null | undefined): string | null {
+/** Mesma razão do `short` de influência: em tabela o cabeçalho já diz "Relação". */
+const RELATIONSHIP_SHORT_LABEL: Record<string, string> = {
+  forte: "Forte",
+  media: "Média",
+  fraca: "Fraca",
+};
+
+export function relationshipStrengthLabel(
+  value: string | null | undefined,
+  options: { short?: boolean } = {},
+): string | null {
   if (!value) return null;
-  return RELATIONSHIP_LABEL[value] ?? value;
+  const map = options.short ? RELATIONSHIP_SHORT_LABEL : RELATIONSHIP_LABEL;
+  return map[value] ?? value;
 }
 
 export const PREFERRED_CHANNEL_LABEL: Record<string, string> = {

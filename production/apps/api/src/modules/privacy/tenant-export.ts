@@ -64,6 +64,22 @@ export const EXPORTED_TABLES = [
   "approval_tiers",
   "taxonomy_terms",
   "notification_templates",
+  /**
+   * Fase 4 do doc 14 — enriquecimento. Os dois **precisam** sair no export, e por motivos
+   * diferentes:
+   *
+   * - `company_enrichment_fields` é a proveniência por campo E a marca de edição manual
+   *   (`is_manual`). Um tenant restaurado sem ela perderia justamente o que a fase construiu:
+   *   o primeiro re-enriquecimento sobrescreveria todo trabalho manual do cliente, porque nada
+   *   mais diria que aqueles campos foram digitados por gente.
+   * - `enrichment_runs` é o histórico de consumo pago. É a prova de quanto foi gasto e quando —
+   *   dado do cliente, não telemetria da instalação.
+   *
+   * Ordem de criação (migration 0050): `enrichment_runs` primeiro, porque
+   * `company_enrichment_fields.enrichment_run_id` referencia ela.
+   */
+  "enrichment_runs",
+  "company_enrichment_fields",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
