@@ -61,6 +61,13 @@ function formatMonth(month: string): string {
  * — e o §2 desta fase exige explicitamente ser honesto de que a métrica só fica confiável
  * depois de acumular histórico.
  */
+/** "0 dia(s)" é literalmente verdade e mesmo assim não comunica nada. */
+function describeHistoryWindow(days: number): string {
+  if (days < 1) return "menos de um dia";
+  const rounded = Math.round(days);
+  return rounded === 1 ? "1 dia" : `${rounded} dias`;
+}
+
 function sampleLabel(stage: StageDurationDto): string {
   if (stage.sampleSize === 0) return "sem saídas medidas";
   return `n=${stage.sampleSize}`;
@@ -206,7 +213,7 @@ export function PipelinePage() {
     stageAnalytics.transitionsCount === 0
       ? "Ainda não há histórico de movimentação de etapa. Tempo médio, conversão e gargalo aparecem depois das primeiras movimentações."
       : historyDays !== null && historyDays < 30
-        ? `O histórico de movimentação tem ${Math.round(historyDays)} dia(s) (${stageAnalytics.transitionsCount} transições). As médias abaixo são indicativas — só ficam confiáveis com algumas semanas acumuladas.`
+        ? `O histórico de movimentação tem ${describeHistoryWindow(historyDays)} (${stageAnalytics.transitionsCount} transições). As médias abaixo são indicativas — só ficam confiáveis com algumas semanas acumuladas.`
         : null;
 
   const forecastChartData = data.forecastByMonth.map((bucket) => ({
@@ -375,10 +382,14 @@ export function PipelinePage() {
               caption="Etapas do pipeline: permanência, espera e conversão"
             />
             {stageChartData.length > 0 ? (
+              // Altura menor que o padrão `aspect-[2/1]`: são poucas barras e um valor por
+              // etapa — com a proporção padrão o gráfico ocupava mais tela que a tabela que ele
+              // ilustra (achado da crítica visual).
               <BarChart
                 data={stageChartData}
                 series={[{ key: "conversao", label: "Conversão (%)" }]}
                 formatValue={(value) => `${value}%`}
+                className="aspect-auto h-56"
               />
             ) : null}
           </div>

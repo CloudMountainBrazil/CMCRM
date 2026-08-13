@@ -99,6 +99,8 @@ export interface DataQualityDto {
   groups: QualityIssueGroupDto[];
   totalIssues: number;
   totalFinancialImpact: number;
+  /** Valor real sem dupla contagem: cada oportunidade uma vez só. */
+  distinctOpportunityImpact: number;
   countsBySeverity: Record<string, number>;
   opportunitiesWithoutNextAction: DataQualityOpportunityRef[];
   peopleWithoutPhone: DataQualityPersonRef[];

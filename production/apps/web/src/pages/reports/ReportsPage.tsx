@@ -947,8 +947,8 @@ export function ReportsPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatTile label="Problemas encontrados" value={String(quality.totalIssues)} />
         <StatTile
-          label="Impacto financeiro"
-          value={formatCurrencyBRL(quality.totalFinancialImpact)}
+          label="Valor em oportunidades afetadas"
+          value={formatCurrencyBRL(quality.distinctOpportunityImpact)}
         />
         <StatTile
           label="Alta severidade"
@@ -957,6 +957,12 @@ export function ReportsPage() {
           )}
         />
       </div>
+
+      <p className="font-sans text-[11.5px] text-text-muted">
+        O valor acima conta cada oportunidade uma única vez. O impacto exibido por problema soma
+        separadamente: um mesmo negócio pode aparecer em mais de um problema, então somar as
+        linhas dá mais do que o pipeline real.
+      </p>
 
       <section className="rounded-ds border border-border bg-surface px-4 py-3">
         <h3 className="mb-2 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">

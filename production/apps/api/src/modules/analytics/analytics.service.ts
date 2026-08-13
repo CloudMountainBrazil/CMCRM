@@ -33,6 +33,16 @@ import { isIrregularRegistration } from "../enrichment/enrichment-fields.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 
+/**
+ * `date` do Postgres volta como `Date` pelo driver, não como string. `String(date).slice(0, 10)`
+ * produzia "Wed Aug 31" e, daí, `new Date("Wed Aug 31T23:59:59.999Z")` = Invalid Date — que só
+ * estourava mais adiante, num `toISOString()`, como 500 sem relação aparente com datas. Achado
+ * do e2e da Fase 5.
+ */
+function toDateOnly(value: Date | string): string {
+  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+}
+
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
 interface OpportunityLike {
@@ -457,7 +467,23 @@ export class AnalyticsService {
     return {
       groups,
       totalIssues: filtered.length,
+      /**
+       * ⚠ Soma **com sobreposição deliberada**, e a tela precisa dizer isso: a mesma
+       * oportunidade entra no impacto de "sem responsável" e no da empresa dela em "sem grupo
+       * econômico". Na captura da crítica visual isso apareceu como "R$ 1,3M de impacto" numa
+       * organização cujo pipeline aberto inteiro era R$ 1,09M — um número que ninguém consegue
+       * interpretar. Deduplicar entre tipos diferentes de entidade não tem resposta certa
+       * (empresa e oportunidade não são a mesma unidade), então o honesto é somar e rotular.
+       */
       totalFinancialImpact: filtered.reduce((sum, i) => sum + (i.financialImpact ?? 0), 0),
+      /** Valor real em risco sem dupla contagem: só oportunidades, cada uma contada uma vez. */
+      distinctOpportunityImpact: [
+        ...new Map(
+          filtered
+            .filter((i) => QUALITY_ISSUE_CATALOG[i.kind].entity === "opportunity")
+            .map((i) => [i.entityId, i.financialImpact ?? 0]),
+        ).values(),
+      ].reduce((sum, value) => sum + value, 0),
       countsBySeverity: filtered.reduce<Record<string, number>>((acc, i) => {
         acc[i.severity] = (acc[i.severity] ?? 0) + 1;
         return acc;
@@ -695,7 +721,7 @@ export class AnalyticsService {
     // Uma única consulta de tempo de resposta cobrindo o intervalo de TODAS as metas — medir
     // por meta faria N consultas com janelas sobrepostas.
     const periodStarts = targets.map((t) => new Date(t.periodStart).getTime());
-    const periodEnds = targets.map((t) => new Date(`${String(t.periodEnd).slice(0, 10)}T23:59:59.999Z`).getTime());
+    const periodEnds = targets.map((t) => new Date(`${toDateOnly(t.periodEnd)}T23:59:59.999Z`).getTime());
     const responseHours = await this.communications.firstResponseHours(
       tenantContext,
       new Date(Math.min(...periodStarts)),
@@ -751,7 +777,7 @@ export class AnalyticsService {
             ? (teamMembersByTeamId.get(target.teamId) ?? [])
             : null; // organização inteira
       const periodStart = new Date(target.periodStart);
-      const periodEnd = new Date(`${String(target.periodEnd).slice(0, 10)}T23:59:59.999Z`);
+      const periodEnd = new Date(`${toDateOnly(target.periodEnd)}T23:59:59.999Z`);
       const measurementInput = { ownerIds, periodStart, periodEnd };
 
       const targetValue = Number(target.targetValue);
@@ -766,7 +792,7 @@ export class AnalyticsService {
             t.metricKey === "receita_ganha" &&
             t.userId === target.userId &&
             t.teamId === target.teamId &&
-            String(t.periodStart) === String(target.periodStart),
+            toDateOnly(t.periodStart) === toDateOnly(target.periodStart),
         );
         actual = revenueTarget && Number(revenueTarget.targetValue) > 0
           ? (actual / Number(revenueTarget.targetValue)) * 100
@@ -897,7 +923,10 @@ export class AnalyticsService {
       if (probability === null) withoutProbability += 1;
       const weightedValue = (Number(o.value) * (probability ?? 0)) / 100;
       weighted += weightedValue;
-      const month = o.expectedCloseDate ? String(o.expectedCloseDate).slice(0, 7) : "sem-data";
+      // `expected_close_date` é `date` e volta como `Date` — `String(date).slice(0, 7)` produzia
+      // "Wed Sep" no eixo do gráfico (achado da crítica visual da Fase 5). Mesmo motivo de
+      // `toDateOnly` existir.
+      const month = o.expectedCloseDate ? toDateOnly(o.expectedCloseDate).slice(0, 7) : "sem-data";
       const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
       bucket.value += Number(o.value);
       bucket.weighted += weightedValue;

@@ -76,6 +76,13 @@ export interface StageAnalyticsResult {
 }
 
 const MIN_SAMPLE_FOR_BOTTLENECK = 3;
+/**
+ * Permanência mínima para afirmar gargalo (achado da crítica visual da Fase 5). Sem este piso,
+ * uma base recém-populada — em que as transições acontecem com segundos de diferença — produzia
+ * "gargalo: Novo Lead, maior permanência média (0.0 dias)". Zero dia não é gargalo: é ausência
+ * de tempo decorrido, e apontar isso como diagnóstico ensina o gestor a desconfiar da tela.
+ */
+const MIN_DAYS_FOR_BOTTLENECK = 1;
 
 /**
  * `now` entra por parâmetro (nunca `new Date()` aqui dentro) para o cálculo ser determinístico
@@ -196,7 +203,11 @@ export function computeStageAnalytics(
   // Gargalo é uma afirmação, e afirmação precisa de amostra. Só etapas ABERTAS competem (ganha/
   // perdida são destinos, não pontos de espera), e só as que têm ao menos 3 saídas medidas.
   const candidates = stages.filter(
-    (s) => s.stageType === "aberta" && s.sampleSize >= MIN_SAMPLE_FOR_BOTTLENECK && s.avgDaysCompleted !== null,
+    (s) =>
+      s.stageType === "aberta" &&
+      s.sampleSize >= MIN_SAMPLE_FOR_BOTTLENECK &&
+      s.avgDaysCompleted !== null &&
+      s.avgDaysCompleted >= MIN_DAYS_FOR_BOTTLENECK,
   );
   let bottleneck: StageAnalyticsResult["bottleneck"] = null;
   if (candidates.length > 0) {
@@ -211,12 +222,12 @@ export function computeStageAnalytics(
         ? {
             stageId: slowest.stageId,
             stageName: slowest.stageName,
-            reason: `maior permanência média (${slowest.avgDaysCompleted!.toFixed(1)} dias, n=${slowest.sampleSize}) e menor conversão (${((slowest.conversionRate ?? 0) * 100).toFixed(0)}%)`,
+            reason: `entre as etapas com amostra suficiente, é a de maior permanência média (${slowest.avgDaysCompleted!.toFixed(1)} dias, n=${slowest.sampleSize}) e menor conversão (${((slowest.conversionRate ?? 0) * 100).toFixed(0)}%)`,
           }
         : {
             stageId: slowest.stageId,
             stageName: slowest.stageName,
-            reason: `maior permanência média: ${slowest.avgDaysCompleted!.toFixed(1)} dias (n=${slowest.sampleSize})`,
+            reason: `entre as etapas com amostra suficiente, é a de maior permanência média: ${slowest.avgDaysCompleted!.toFixed(1)} dias (n=${slowest.sampleSize})`,
           };
   }
 
