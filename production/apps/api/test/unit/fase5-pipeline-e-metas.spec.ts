@@ -22,7 +22,14 @@ import { assessOpportunityRisk } from "../../src/modules/analytics/risk-assessme
 const NOW = new Date("2026-08-13T12:00:00Z");
 
 function emptyData(): MeasurementData {
-  return { closed: [], open: [], meetings: [], tasksCompleted: [], communications: [], responseHours: [] };
+  return {
+    closed: [],
+    open: [],
+    meetings: [],
+    tasksCompleted: [],
+    communications: [],
+    responseHours: [],
+  };
 }
 
 describe("direção da métrica (o erro que o §2 da Fase 5 aponta pelo nome)", () => {
@@ -59,15 +66,53 @@ describe("direção da métrica (o erro que o §2 da Fase 5 aponta pelo nome)", 
 describe("apuração das métricas", () => {
   const data: MeasurementData = {
     closed: [
-      { ownerUserId: "u1", stageType: "ganha", value: 100_000, closedAt: "2026-08-05T00:00:00Z", createdAt: "2026-07-06T00:00:00Z" },
-      { ownerUserId: "u1", stageType: "perdida", value: 50_000, closedAt: "2026-08-06T00:00:00Z", createdAt: "2026-08-01T00:00:00Z" },
-      { ownerUserId: "u2", stageType: "ganha", value: 200_000, closedAt: "2026-08-07T00:00:00Z", createdAt: "2026-07-08T00:00:00Z" },
+      {
+        ownerUserId: "u1",
+        stageType: "ganha",
+        value: 100_000,
+        closedAt: "2026-08-05T00:00:00Z",
+        createdAt: "2026-07-06T00:00:00Z",
+      },
+      {
+        ownerUserId: "u1",
+        stageType: "perdida",
+        value: 50_000,
+        closedAt: "2026-08-06T00:00:00Z",
+        createdAt: "2026-08-01T00:00:00Z",
+      },
+      {
+        ownerUserId: "u2",
+        stageType: "ganha",
+        value: 200_000,
+        closedAt: "2026-08-07T00:00:00Z",
+        createdAt: "2026-07-08T00:00:00Z",
+      },
       // Fora do período — não pode entrar em nenhuma conta do mês.
-      { ownerUserId: "u1", stageType: "ganha", value: 999_999, closedAt: "2026-06-10T00:00:00Z", createdAt: "2026-05-01T00:00:00Z" },
+      {
+        ownerUserId: "u1",
+        stageType: "ganha",
+        value: 999_999,
+        closedAt: "2026-06-10T00:00:00Z",
+        createdAt: "2026-05-01T00:00:00Z",
+      },
     ],
     open: [
-      { ownerUserId: "u1", value: 80_000, probability: 50, nextAction: null, createdAt: "2026-08-02T00:00:00Z", status: "aberta" },
-      { ownerUserId: "u2", value: 40_000, probability: 25, nextAction: "Ligar", createdAt: "2026-08-03T00:00:00Z", status: "aberta" },
+      {
+        ownerUserId: "u1",
+        value: 80_000,
+        probability: 50,
+        nextAction: null,
+        createdAt: "2026-08-02T00:00:00Z",
+        status: "aberta",
+      },
+      {
+        ownerUserId: "u2",
+        value: 40_000,
+        probability: 25,
+        nextAction: "Ligar",
+        createdAt: "2026-08-03T00:00:00Z",
+        status: "aberta",
+      },
     ],
     meetings: [
       { userId: "u1", at: "2026-08-04T00:00:00Z" },
@@ -133,7 +178,11 @@ describe("cascata", () => {
 
 describe("tempo por etapa e gargalo (histórico real de transições)", () => {
   function transition(
-    partial: Partial<StageTransitionLike> & { opportunityId: string; toStageId: string; changedAt: string },
+    partial: Partial<StageTransitionLike> & {
+      opportunityId: string;
+      toStageId: string;
+      changedAt: string;
+    },
   ): StageTransitionLike {
     return {
       fromStageId: null,
@@ -152,9 +201,24 @@ describe("tempo por etapa e gargalo (histórico real de transições)", () => {
   it("mede permanência só de quem SAIU, e espera de quem está parado", () => {
     const result = computeStageAnalytics(
       [
-        transition({ opportunityId: "o1", toStageId: "s1", toStageOrder: 1, changedAt: "2026-08-01T00:00:00Z" }),
-        transition({ opportunityId: "o1", toStageId: "s2", toStageOrder: 2, changedAt: "2026-08-05T00:00:00Z" }),
-        transition({ opportunityId: "o2", toStageId: "s1", toStageOrder: 1, changedAt: "2026-08-03T00:00:00Z" }),
+        transition({
+          opportunityId: "o1",
+          toStageId: "s1",
+          toStageOrder: 1,
+          changedAt: "2026-08-01T00:00:00Z",
+        }),
+        transition({
+          opportunityId: "o1",
+          toStageId: "s2",
+          toStageOrder: 2,
+          changedAt: "2026-08-05T00:00:00Z",
+        }),
+        transition({
+          opportunityId: "o2",
+          toStageId: "s1",
+          toStageOrder: 1,
+          changedAt: "2026-08-03T00:00:00Z",
+        }),
       ],
       new Date("2026-08-13T00:00:00Z"),
     );
@@ -170,8 +234,18 @@ describe("tempo por etapa e gargalo (histórico real de transições)", () => {
   it("voltar de etapa não conta como avanço", () => {
     const result = computeStageAnalytics(
       [
-        transition({ opportunityId: "o1", toStageId: "s2", toStageOrder: 2, changedAt: "2026-08-01T00:00:00Z" }),
-        transition({ opportunityId: "o1", toStageId: "s1", toStageOrder: 1, changedAt: "2026-08-04T00:00:00Z" }),
+        transition({
+          opportunityId: "o1",
+          toStageId: "s2",
+          toStageOrder: 2,
+          changedAt: "2026-08-01T00:00:00Z",
+        }),
+        transition({
+          opportunityId: "o1",
+          toStageId: "s1",
+          toStageOrder: 1,
+          changedAt: "2026-08-04T00:00:00Z",
+        }),
       ],
       new Date("2026-08-13T00:00:00Z"),
     );
@@ -182,7 +256,12 @@ describe("tempo por etapa e gargalo (histórico real de transições)", () => {
     const result = computeStageAnalytics(
       [
         transition({ opportunityId: "o1", toStageId: "s1", changedAt: "2026-08-01T00:00:00Z" }),
-        transition({ opportunityId: "o1", toStageId: "s2", toStageOrder: 2, changedAt: "2026-08-09T00:00:00Z" }),
+        transition({
+          opportunityId: "o1",
+          toStageId: "s2",
+          toStageOrder: 2,
+          changedAt: "2026-08-09T00:00:00Z",
+        }),
       ],
       new Date("2026-08-13T00:00:00Z"),
     );
@@ -193,8 +272,18 @@ describe("tempo por etapa e gargalo (histórico real de transições)", () => {
     const rows: StageTransitionLike[] = [];
     for (let index = 0; index < 4; index += 1) {
       rows.push(
-        transition({ opportunityId: `o${index}`, toStageId: "s1", toStageOrder: 1, changedAt: "2026-08-01T00:00:00Z" }),
-        transition({ opportunityId: `o${index}`, toStageId: "s2", toStageOrder: 2, changedAt: "2026-08-11T00:00:00Z" }),
+        transition({
+          opportunityId: `o${index}`,
+          toStageId: "s1",
+          toStageOrder: 1,
+          changedAt: "2026-08-01T00:00:00Z",
+        }),
+        transition({
+          opportunityId: `o${index}`,
+          toStageId: "s2",
+          toStageOrder: 2,
+          changedAt: "2026-08-11T00:00:00Z",
+        }),
       );
     }
     const result = computeStageAnalytics(rows, new Date("2026-08-13T00:00:00Z"));

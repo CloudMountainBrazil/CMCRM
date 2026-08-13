@@ -328,14 +328,12 @@ export class AnalyticsService {
       })
       .filter((o) => o.severity !== "baixo")
       .filter((o) => !severity || o.severity === severity)
-      .sort(
-        (a, b) =>
-          SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.value - a.value,
-      );
+      .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.value - a.value);
 
     const valueAtRiskBySeverity: Record<string, number> = {};
     for (const item of items) {
-      valueAtRiskBySeverity[item.severity] = (valueAtRiskBySeverity[item.severity] ?? 0) + item.value;
+      valueAtRiskBySeverity[item.severity] =
+        (valueAtRiskBySeverity[item.severity] ?? 0) + item.value;
     }
 
     return {
@@ -459,9 +457,7 @@ export class AnalyticsService {
         };
       })
       .filter((group) => group.count > 0)
-      .sort(
-        (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.count - a.count,
-      );
+      .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] || b.count - a.count);
 
     // Compatibilidade: as quatro listas cruas que a tela anterior consumia continuam saindo.
     return {
@@ -705,23 +701,32 @@ export class AnalyticsService {
    * `openPipelineValue`/`weightedForecastValue`/`wonValue` com o mesmo significado de antes.
    */
   async forecast(tenantContext: TenantContext, viewerEmail: string) {
-    const [targets, allOpportunities, closedOpportunities, allUsers, allMeetings, allTasks, allCommunications] =
-      await Promise.all([
-        this.salesTargets.list(tenantContext, viewerEmail),
-        this.opportunities.list(tenantContext, viewerEmail),
-        this.opportunities.listClosed(tenantContext, viewerEmail),
-        this.usersTeams.listUsers(tenantContext),
-        this.meetings.list(tenantContext, viewerEmail, {}),
-        this.tasks.list(tenantContext, viewerEmail, {}),
-        this.communications.list(tenantContext, viewerEmail, {}),
-      ]);
+    const [
+      targets,
+      allOpportunities,
+      closedOpportunities,
+      allUsers,
+      allMeetings,
+      allTasks,
+      allCommunications,
+    ] = await Promise.all([
+      this.salesTargets.list(tenantContext, viewerEmail),
+      this.opportunities.list(tenantContext, viewerEmail),
+      this.opportunities.listClosed(tenantContext, viewerEmail),
+      this.usersTeams.listUsers(tenantContext),
+      this.meetings.list(tenantContext, viewerEmail, {}),
+      this.tasks.list(tenantContext, viewerEmail, {}),
+      this.communications.list(tenantContext, viewerEmail, {}),
+    ]);
 
     if (targets.length === 0) return [];
 
     // Uma única consulta de tempo de resposta cobrindo o intervalo de TODAS as metas — medir
     // por meta faria N consultas com janelas sobrepostas.
     const periodStarts = targets.map((t) => new Date(t.periodStart).getTime());
-    const periodEnds = targets.map((t) => new Date(`${toDateOnly(t.periodEnd)}T23:59:59.999Z`).getTime());
+    const periodEnds = targets.map((t) =>
+      new Date(`${toDateOnly(t.periodEnd)}T23:59:59.999Z`).getTime(),
+    );
     const responseHours = await this.communications.firstResponseHours(
       tenantContext,
       new Date(Math.min(...periodStarts)),
@@ -794,9 +799,10 @@ export class AnalyticsService {
             t.teamId === target.teamId &&
             toDateOnly(t.periodStart) === toDateOnly(target.periodStart),
         );
-        actual = revenueTarget && Number(revenueTarget.targetValue) > 0
-          ? (actual / Number(revenueTarget.targetValue)) * 100
-          : null;
+        actual =
+          revenueTarget && Number(revenueTarget.targetValue) > 0
+            ? (actual / Number(revenueTarget.targetValue)) * 100
+            : null;
       }
 
       const progress = evaluateTarget(
@@ -817,7 +823,9 @@ export class AnalyticsService {
 
       // Campos monetários históricos preservados (a tela de Metas e forecast já os usava).
       const openInScope = data.open.filter(
-        (o) => o.status === "aberta" && (ownerIds === null || (o.ownerUserId !== null && ownerIds.includes(o.ownerUserId))),
+        (o) =>
+          o.status === "aberta" &&
+          (ownerIds === null || (o.ownerUserId !== null && ownerIds.includes(o.ownerUserId))),
       );
       const openPipelineValue = openInScope.reduce((sum, o) => sum + Number(o.value), 0);
       const weightedForecastValue = openInScope.reduce(
@@ -917,7 +925,10 @@ export class AnalyticsService {
     }
     let weighted = 0;
     let withoutProbability = 0;
-    const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
+    const byMonth = new Map<
+      string,
+      { month: string; value: number; weighted: number; count: number }
+    >();
     for (const o of open) {
       const probability = o.probability ?? stageProbability.get(o.stageId) ?? null;
       if (probability === null) withoutProbability += 1;
@@ -958,7 +969,15 @@ export class AnalyticsService {
     const nameById = new Map(allUsers.map((u) => [u.id, u.name]));
     const sellerBuckets = new Map<
       string,
-      { sellerId: string; sellerName: string; openCount: number; openValue: number; weighted: number; stalled: number; wonCount: number }
+      {
+        sellerId: string;
+        sellerName: string;
+        openCount: number;
+        openValue: number;
+        weighted: number;
+        stalled: number;
+        wonCount: number;
+      }
     >();
     const lastTransitionByOpportunity = new Map<string, Date>();
     for (const t of transitions) {
@@ -981,7 +1000,8 @@ export class AnalyticsService {
         const probability = o.probability ?? stageProbability.get(o.stageId) ?? 0;
         bucket.weighted += (Number(o.value) * probability) / 100;
         const lastMove = lastTransitionByOpportunity.get(o.id);
-        if (lastMove && (now.getTime() - lastMove.getTime()) / 86_400_000 >= 21) bucket.stalled += 1;
+        if (lastMove && (now.getTime() - lastMove.getTime()) / 86_400_000 >= 21)
+          bucket.stalled += 1;
       }
       if (o.stageType === "ganha") bucket.wonCount += 1;
       sellerBuckets.set(key, bucket);
@@ -1013,7 +1033,10 @@ export class AnalyticsService {
         dealType: p.dealType,
         isDefault: p.isDefault,
       })),
-      appliedFilters: { pipelineId: filters?.pipelineId ?? null, dealType: filters?.dealType ?? null },
+      appliedFilters: {
+        pipelineId: filters?.pipelineId ?? null,
+        dealType: filters?.dealType ?? null,
+      },
       openCount: open.length,
       openValue: open.reduce((sum, o) => sum + Number(o.value), 0),
       weightedForecastValue: weighted,
@@ -1086,11 +1109,9 @@ export class AnalyticsService {
     },
   ) {
     if (input.entityIds.length === 0) throw new BadRequestException("nenhum item selecionado");
-    if (input.entityIds.length > 100)
-      throw new BadRequestException("no máximo 100 itens por lote");
+    if (input.entityIds.length > 100) throw new BadRequestException("no máximo 100 itens por lote");
     if (input.action === "atribuir_responsavel") {
-      if (!input.assigneeUserId)
-        throw new BadRequestException("informe o responsável a atribuir");
+      if (!input.assigneeUserId) throw new BadRequestException("informe o responsável a atribuir");
       if (input.entity !== "opportunity")
         throw new BadRequestException("atribuir responsável em lote só vale para oportunidades");
     }

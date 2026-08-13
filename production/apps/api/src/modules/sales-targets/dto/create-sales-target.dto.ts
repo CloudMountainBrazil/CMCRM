@@ -64,7 +64,10 @@ export class CreateSalesTargetDto {
   @IsIn(["lider", "pessoal"])
   source?: TargetSource;
 
-  @ApiProperty({ required: false, description: "Rótulo livre para diferenciar metas do mesmo tipo" })
+  @ApiProperty({
+    required: false,
+    description: "Rótulo livre para diferenciar metas do mesmo tipo",
+  })
   @IsOptional()
   @IsString()
   @MaxLength(120)

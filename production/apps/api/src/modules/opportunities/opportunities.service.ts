@@ -270,8 +270,14 @@ export class OpportunitiesService {
       .orderBy("stage_order", "asc")
       .executeTakeFirst();
     if (!stage)
-      throw new BadRequestException("pipeline de destino sem etapa ativa — contate o administrador");
-    return { pipelineId: pipeline.id, stageId: stage.id, routedByDealType: byDealType !== undefined };
+      throw new BadRequestException(
+        "pipeline de destino sem etapa ativa — contate o administrador",
+      );
+    return {
+      pipelineId: pipeline.id,
+      stageId: stage.id,
+      routedByDealType: byDealType !== undefined,
+    };
   }
 
   /**

@@ -1,4 +1,8 @@
-import { attainmentRatio, findMetric, type MetricDefinition } from "../sales-targets/metric-catalog.js";
+import {
+  attainmentRatio,
+  findMetric,
+  type MetricDefinition,
+} from "../sales-targets/metric-catalog.js";
 
 /**
  * Apuração das metas multi-métrica (doc 14 §2 Fase 5 escopo 4).
@@ -73,7 +77,8 @@ function inPeriod(value: Date | string | null, start: Date, end: Date): boolean 
 
 function countActivities(rows: ActivityLike[], input: MeasurementInput): number {
   return rows.filter(
-    (row) => inScope(input.ownerIds, row.userId) && inPeriod(row.at, input.periodStart, input.periodEnd),
+    (row) =>
+      inScope(input.ownerIds, row.userId) && inPeriod(row.at, input.periodStart, input.periodEnd),
   ).length;
 }
 
@@ -156,8 +161,7 @@ export function measureMetric(
       return wonInPeriod.length > 0
         ? wonInPeriod.reduce(
             (sum, o) =>
-              sum +
-              (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000,
+              sum + (new Date(o.closedAt).getTime() - new Date(o.createdAt).getTime()) / 86_400_000,
             0,
           ) / wonInPeriod.length
         : null;
@@ -211,17 +215,32 @@ export function evaluateTarget(
 ): TargetProgress {
   const metric = findMetric(metricKey) ?? null;
   if (actual === null || metric === null) {
-    return { actual, attainment: null, status: "sem_dado", snapshot: isSnapshotMetric(metricKey), metric };
+    return {
+      actual,
+      attainment: null,
+      status: "sem_dado",
+      snapshot: isSnapshotMetric(metricKey),
+      metric,
+    };
   }
   const attainment = attainmentRatio(metric.direction, targetValue, actual);
   if (attainment === null) {
-    return { actual, attainment: null, status: "sem_dado", snapshot: isSnapshotMetric(metricKey), metric };
+    return {
+      actual,
+      attainment: null,
+      status: "sem_dado",
+      snapshot: isSnapshotMetric(metricKey),
+      metric,
+    };
   }
   const accumulates = metric.additive && metric.direction === "maior_melhor";
   let expected = 1;
   if (accumulates) {
     const total = periodEnd.getTime() - periodStart.getTime();
-    const elapsed = Math.min(Math.max(now.getTime() - periodStart.getTime(), 0), Math.max(total, 1));
+    const elapsed = Math.min(
+      Math.max(now.getTime() - periodStart.getTime(), 0),
+      Math.max(total, 1),
+    );
     expected = total > 0 ? elapsed / total : 1;
   }
   const status: TargetProgress["status"] =

@@ -48,7 +48,11 @@ export function assessOpportunityRisk(
     factors.push({ key: "sem_proxima_acao", label: "Sem próxima ação definida", weight: 2 });
   }
   if (input.expectedCloseDate === null) {
-    factors.push({ key: "sem_data_fechamento", label: "Sem data prevista de fechamento", weight: 1 });
+    factors.push({
+      key: "sem_data_fechamento",
+      label: "Sem data prevista de fechamento",
+      weight: 1,
+    });
   } else if (new Date(input.expectedCloseDate) < now) {
     const overdueDays = Math.floor(
       (now.getTime() - new Date(input.expectedCloseDate).getTime()) / 86_400_000,
@@ -160,7 +164,8 @@ export const QUALITY_ISSUE_CATALOG: Record<QualityIssueKind, QualityIssueMeta> =
   empresa_sem_grupo: {
     kind: "empresa_sem_grupo",
     label: "Empresa sem grupo econômico",
-    description: "Sem grupo, a visão consolidada da conta e o cross-sell entre coligadas não existem.",
+    description:
+      "Sem grupo, a visão consolidada da conta e o cross-sell entre coligadas não existem.",
     severity: "baixo",
     bulkAction: null,
     entity: "company",

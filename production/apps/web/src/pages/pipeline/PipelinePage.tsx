@@ -290,17 +290,14 @@ export function PipelinePage() {
           label="Previsão ponderada"
           value={formatCurrencyBRL(data.weightedForecastValue)}
         />
-        <StatTile
-          label="Sem probabilidade"
-          value={String(data.opportunitiesWithoutProbability)}
-        />
+        <StatTile label="Sem probabilidade" value={String(data.opportunitiesWithoutProbability)} />
       </div>
 
       {data.opportunitiesWithoutProbability > 0 ? (
         <p className="rounded-ds border border-border bg-surface px-4 py-2.5 font-sans text-[12px] text-text-soft">
           {data.opportunitiesWithoutProbability} oportunidade(s) aberta(s) não têm probabilidade
-          própria nem probabilidade sugerida na etapa — elas entram na previsão ponderada com
-          peso zero, então o número acima é conservador.
+          própria nem probabilidade sugerida na etapa — elas entram na previsão ponderada com peso
+          zero, então o número acima é conservador.
         </p>
       ) : null}
 
@@ -402,7 +399,10 @@ export function PipelinePage() {
             Comparação entre pipelines
           </h2>
           {data.pipelineComparison.length === 0 ? (
-            <EmptyState title="Nenhum pipeline" description="Cadastre um pipeline na Administração." />
+            <EmptyState
+              title="Nenhum pipeline"
+              description="Cadastre um pipeline na Administração."
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {data.pipelineComparison.map((pipeline) => (
@@ -445,7 +445,10 @@ export function PipelinePage() {
             Comparação por vendedor
           </h2>
           {data.sellerComparison.length === 0 ? (
-            <EmptyState title="Sem vendedores" description="Nenhuma oportunidade no filtro atual." />
+            <EmptyState
+              title="Sem vendedores"
+              description="Nenhuma oportunidade no filtro atual."
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {data.sellerComparison.map((seller) => (
@@ -532,8 +535,8 @@ export function PipelinePage() {
               Análise de IA do pipeline
             </h2>
             <p className="mt-0.5 font-sans text-[12px] text-text-soft">
-              O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e
-              higiene do funil) e comenta. Ele sugere; nada é executado sozinho.
+              O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e higiene
+              do funil) e comenta. Ele sugere; nada é executado sozinho.
             </p>
           </div>
           <Button onClick={() => void analyzeWithAi()} disabled={aiLoading}>

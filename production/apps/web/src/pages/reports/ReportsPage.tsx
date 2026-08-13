@@ -819,10 +819,7 @@ export function ReportsPage() {
       {risky ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Negócios em risco" value={String(risky.items.length)} />
-          <StatTile
-            label="Valor em risco"
-            value={formatCurrencyBRL(risky.totalValueAtRisk)}
-          />
+          <StatTile label="Valor em risco" value={formatCurrencyBRL(risky.totalValueAtRisk)} />
           <StatTile
             label="Crítico + alto"
             value={String(
@@ -905,8 +902,7 @@ export function ReportsPage() {
         entity: group.entity,
         entityIds: selectedIssueIds,
         taskTitle: action === "criar_tarefa" ? `Corrigir: ${group.label}` : undefined,
-        assigneeUserId:
-          action === "atribuir_responsavel" ? (bulkAssignee || undefined) : undefined,
+        assigneeUserId: action === "atribuir_responsavel" ? bulkAssignee || undefined : undefined,
       });
       setBulkResult(
         `${result.succeeded} de ${result.requested} concluído(s)` +
@@ -960,8 +956,8 @@ export function ReportsPage() {
 
       <p className="font-sans text-[11.5px] text-text-muted">
         O valor acima conta cada oportunidade uma única vez. O impacto exibido por problema soma
-        separadamente: um mesmo negócio pode aparecer em mais de um problema, então somar as
-        linhas dá mais do que o pipeline real.
+        separadamente: um mesmo negócio pode aparecer em mais de um problema, então somar as linhas
+        dá mais do que o pipeline real.
       </p>
 
       <section className="rounded-ds border border-border bg-surface px-4 py-3">
@@ -1064,7 +1060,9 @@ export function ReportsPage() {
                       type="checkbox"
                       aria-label={`Selecionar ${item.entityLabel}`}
                       checked={selectedIssueIds.includes(item.entityId)}
-                      onChange={(event) => toggleIssueSelection(item.entityId, event.target.checked)}
+                      onChange={(event) =>
+                        toggleIssueSelection(item.entityId, event.target.checked)
+                      }
                     />
                   ) : null}
                   <button
@@ -1401,8 +1399,8 @@ export function ReportsPage() {
           Minhas metas pessoais
         </h3>
         <p className="mb-2 font-sans text-[12px] text-text-soft">
-          Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no
-          Meu Dia.
+          Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
+          Dia.
         </p>
         {personalTargets.length === 0 ? (
           <p className="font-sans text-[12px] text-text-muted">

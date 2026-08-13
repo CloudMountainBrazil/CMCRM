@@ -100,7 +100,13 @@ export function computeStageAnalytics(
     return true;
   });
   if (rows.length === 0) {
-    return { stages: [], historySince: null, transitionsCount: 0, historyDays: null, bottleneck: null };
+    return {
+      stages: [],
+      historySince: null,
+      transitionsCount: 0,
+      historyDays: null,
+      bottleneck: null,
+    };
   }
 
   const byOpportunity = new Map<string, StageTransitionLike[]>();

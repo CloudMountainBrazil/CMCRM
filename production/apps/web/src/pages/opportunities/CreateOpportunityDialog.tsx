@@ -6,7 +6,12 @@ import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { createOpportunity, type OpportunityDetailDto } from "../../api/opportunities.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
-import { DEAL_TYPE_LABEL, listPipelines, type DealType, type PipelineDto } from "../../api/pipelines.js";
+import {
+  DEAL_TYPE_LABEL,
+  listPipelines,
+  type DealType,
+  type PipelineDto,
+} from "../../api/pipelines.js";
 import { CompanySearchField } from "./CompanySearchField.js";
 
 const createOpportunitySchema = z.object({
@@ -161,11 +166,7 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
             options={users.map((user) => ({ value: user.id, label: user.name }))}
           />
         </Field>
-        <Field
-          label="Tipo de negócio"
-          htmlFor="opportunity-deal-type"
-          help={dealTypeHelp}
-        >
+        <Field label="Tipo de negócio" htmlFor="opportunity-deal-type" help={dealTypeHelp}>
           <Select
             id="opportunity-deal-type"
             value={watch("dealType")}

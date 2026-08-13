@@ -335,9 +335,7 @@ export function OpportunityDetailPage() {
             ) : null}
           </div>
         </div>
-        {rerouteError ? (
-          <p className="font-sans text-[12px] text-danger">{rerouteError}</p>
-        ) : null}
+        {rerouteError ? <p className="font-sans text-[12px] text-danger">{rerouteError}</p> : null}
         <span className="font-sans text-xs text-text-soft">
           {[
             opportunity.stageName,
@@ -460,10 +458,7 @@ export function OpportunityDetailPage() {
                 </AccountCard>
                 <AccountCard title="Detalhes comerciais">
                   <ListRow name="Etapa" meta={opportunity.stageName} />
-                  <ListRow
-                    name="Tipo de negócio"
-                    meta={DEAL_TYPE_LABEL[opportunity.dealType]}
-                  />
+                  <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
                   <ListRow
                     name="Valor"
                     meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
