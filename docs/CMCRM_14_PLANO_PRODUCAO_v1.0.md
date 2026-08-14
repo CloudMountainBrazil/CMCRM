@@ -653,7 +653,7 @@ Destaques por gravidade:
    direção do sincronismo, autenticação, quem é dono do catálogo de produtos, o que
    acontece com produtos/propostas já cadastrados. Gate F Fase 13 já estava bloqueada
    por pré-requisito externo (ADR 0011).
-2. **Rotação da chave Econodata** `ek_live_...` — passou pelo histórico de chat.
+2. **Rotação da chave Econodata** `ek_live_...` — passou pelo histórico de chat. **Decisão do dono (14/08/2026): não rotacionar.** Registrado e aceito conscientemente; não é mais recomendação pendente, é decisão tomada.
 3. **Realm do Keycloak** não auditado (política de senha/sessão/MFA vive lá).
 4. **Conector genérico multi-fornecedor de inteligência de reuniões** (Fathom,
    Fireflies, Gong) — o dono optou por implementação específica do Read.ai.
@@ -1315,7 +1315,7 @@ todas as fases — este balanço não muda isso.
 | §4.3-11 | `GET /permission-profiles` legível por qualquer autenticado | Avaliar restringir a `org_admin`; servir a tela de convite por outro caminho |
 | §4.3-12 | Identidade é 1 conta por realm, compartilhada entre organizações | Decisão de arquitetura de identidade — precisa de uma iniciativa própria, não cabe em fase temática |
 | §4.3-30 | `audit_log` exportado carrega token cifrado de `integration_connections` (trigger genérico, deveria ser dedicado) | Trigger dedicado (mesmo padrão de `ai_credentials`) + redação do histórico existente |
-| §4.3-2 | **Chave Econodata `ek_live_...` passou pelo histórico de chat** | **Ação recomendada com prioridade — rotacionar a chave antes de qualquer exposição externa do repositório/histórico**, independente do resto deste balanço |
+| §4.3-2 | Chave Econodata `ek_live_...` passou pelo histórico de chat | **Decisão do dono (14/08/2026): não rotacionar.** Registrado e aceito, não é mais pendência aberta |
 
 #### B. Integrações externas — bloqueadas por decisão/credencial de terceiro
 | Item | O que é | Recomendação |
