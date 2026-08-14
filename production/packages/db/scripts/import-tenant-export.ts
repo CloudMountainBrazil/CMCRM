@@ -101,6 +101,10 @@ const TABLE_ORDER = [
   "ai_analysis_threads",
   "ai_analysis_turns",
   "ai_analysis_schedules",
+  // Fase 7 do doc 14 (migration 0057) — cópia deliberada de `tenant-export.ts`, mesma ordem.
+  // `ai_action_undo_log` fica de fora dos dois lados (trilha operacional, ver
+  // `EXCLUDED_TABLES_REASON` em `tenant-export.ts`).
+  "account_objections",
 ] as const;
 
 /**

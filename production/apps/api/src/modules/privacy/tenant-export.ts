@@ -126,6 +126,20 @@ export const EXPORTED_TABLES = [
   "ai_analysis_threads",
   "ai_analysis_turns",
   "ai_analysis_schedules",
+  /**
+   * Fase 7 do doc 14 (migration 0057). `account_objections` é dado de NEGÓCIO real (a mesma
+   * classe de `communications`/`meetings` — percepção real do cliente, capturada por IA ou à
+   * mão) e entra na exportação; `ai_action_undo_log` é trilha OPERACIONAL da própria automação
+   * (mesma classe de `job_runs`, mas com `organization_id` — por isso vai para
+   * `EXCLUDED_TABLES_REASON` abaixo em vez de simplesmente não ter FK de organização) e fica de
+   * fora — um tenant restaurado sem ela só perde a capacidade de desfazer ações de IA já
+   * antigas, nunca dado do negócio.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "account_objections",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -163,6 +177,14 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
   job_runs: "dado da instalação, não do tenant",
   platform_installation_status: "dado da instalação, não do tenant",
+  /**
+   * Fase 7 do doc 14 (migration 0057) — trilha operacional de execução de IA (o que permite
+   * desfazer uma ação já aprovada), não dado de negócio do tenant. Diferente das linhas acima,
+   * ESTA tabela tem `organization_id` (não é dado da instalação) — a exclusão é por natureza do
+   * dado (operacional/derivável da própria trilha de `ai_runs`/`approvals`, já exportados), não
+   * por falta de escopo de tenant.
+   */
+  ai_action_undo_log: "trilha operacional de execução de IA, não dado de negócio do tenant",
 };
 
 /**

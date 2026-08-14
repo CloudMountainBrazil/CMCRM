@@ -95,6 +95,34 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
     description: "Avisos do sino. Operacional e de vida curta.",
     defaultDays: 180,
   },
+  /**
+   * Fase 7 do doc 14 (migration 0057) — objeção de conta virou entidade real (antes só existia
+   * dentro do JSON de `account_intelligence_snapshots`). Mesmo prazo de `meetings`/
+   * `communications`: é dado que carrega percepção real sobre pessoas/negociação de terceiros.
+   */
+  {
+    key: "account_objections",
+    label: "Objeções de conta",
+    description:
+      "Objeções e preocupações reais levantadas por contatos, extraídas de reunião/e-mail ou digitadas à mão.",
+    defaultDays: 1095,
+  },
+  /**
+   * `ai_action_undo_log` — decisão registrada no commit desta fase: ENTRA no catálogo (não fica
+   * de fora como `audit_log`/`ai_runs` já cobertos), com o MESMO prazo de `ai_runs` (365 dias) —
+   * mesmo raciocínio: é trilha de execução da própria IA, não dado pessoal direto de terceiro,
+   * mas não deve crescer para sempre. A alternativa descartada era deixar de fora citando
+   * `ai_runs` como precedente "sem tipo de retenção próprio" — mas `ai_runs` JÁ TEM um tipo
+   * (`key: "ai_runs"` acima); não haveria como justificar por que a trilha de undo, que é
+   * estritamente mais nova e do mesmo tamanho de problema, ficaria sem.
+   */
+  {
+    key: "ai_action_undo_log",
+    label: "Trilha de desfazer ação de IA",
+    description:
+      "Um registro por sub-ação real executada por um agente de IA aprovado (tarefa, contato, objeção, mudança de etapa) — o que permite desfazer, não o dado de negócio em si.",
+    defaultDays: 365,
+  },
 ] as const;
 
 export function findRetentionDataType(key: string): RetentionDataType | undefined {

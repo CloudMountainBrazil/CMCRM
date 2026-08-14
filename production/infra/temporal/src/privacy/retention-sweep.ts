@@ -206,6 +206,23 @@ async function purgeTenantData(
           .executeTakeFirst();
         return Number(deleted.numDeletedRows);
       }
+      // Fase 7 do doc 14 (migration 0057) — as duas tabelas novas seguem a mesma regra escrita
+      // no topo do arquivo: sem case aqui, `findRetentionDataType` aceitaria a política mas a
+      // varredura nunca apagaria nada de verdade.
+      case "account_objections": {
+        const deleted = await trx
+          .deleteFrom("account_objections")
+          .where("created_at", "<", limit)
+          .executeTakeFirst();
+        return Number(deleted.numDeletedRows);
+      }
+      case "ai_action_undo_log": {
+        const deleted = await trx
+          .deleteFrom("ai_action_undo_log")
+          .where("created_at", "<", limit)
+          .executeTakeFirst();
+        return Number(deleted.numDeletedRows);
+      }
       default:
         throw new Error(`tipo de dado sem implementação de expurgo: ${policy.dataType}`);
     }
