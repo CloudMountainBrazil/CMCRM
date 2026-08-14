@@ -1,4 +1,4 @@
-import { proxyActivities, sleep, continueAsNew } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew, startChild, ParentClosePolicy } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
@@ -16,6 +16,8 @@ const { runSlaSweep } = proxyActivities<typeof activities>({
  */
 const { runRetentionSweepActivity,
   capturePipelineHealthActivity,
+  captureAccountHealthActivity,
+  sweepAnalysisSchedulesActivity,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 minutes",
   retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
@@ -64,6 +66,48 @@ export async function pipelineHealthSnapshotWorkflow(
   input: activities.CapturePipelineHealthInput = {},
 ): Promise<activities.PipelineHealthSnapshotResult> {
   return capturePipelineHealthActivity(input);
+}
+
+/**
+ * Fase 6 do doc 14: alvo do Schedule diário `cmcrm-account-health` — a foto do dia de cada
+ * CONTA. É o que dá passado ao "contas cujo health score caiu" do Meu Dia.
+ */
+export async function accountHealthSnapshotWorkflow(
+  input: activities.CaptureAccountHealthInput = {},
+): Promise<activities.AccountHealthSnapshotResult> {
+  return captureAccountHealthActivity(input);
+}
+
+/**
+ * Fase 6 do doc 14: varredura das análises agendadas. A activity decide o que venceu e aplica
+ * a guarda de orçamento; este workflow apenas dispara os agentes das execuções que ela criou —
+ * cada um como child workflow, para uma análise que falha não derrubar as outras do ciclo.
+ */
+export async function analysisScheduleSweepWorkflow(): Promise<{
+  due: number;
+  triggered: number;
+  skippedBudget: number;
+}> {
+  const sweep = await sweepAnalysisSchedulesActivity();
+  for (const item of sweep.triggered) {
+    await startChild(aiAgentRunWorkflow, {
+      workflowId: `ai-agent-run-${item.runId}`,
+      args: [
+        {
+          runId: item.runId,
+          organizationId: item.organizationId,
+          agentKey: "analise-ia",
+          targetType: null,
+          targetId: null,
+          mode: "real" as const,
+          requestedByUserEmail: item.requestedByUserEmail,
+          prompt: item.prompt,
+        },
+      ],
+      parentClosePolicy: ParentClosePolicy.ABANDON,
+    });
+  }
+  return { due: sweep.due, triggered: sweep.triggered.length, skippedBudget: sweep.skippedBudget };
 }
 
 /** Fase 1 do doc 14 — redação da trilha de auditoria de um titular esquecido. */

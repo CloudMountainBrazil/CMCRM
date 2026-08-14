@@ -66,6 +66,7 @@ export const ORG_WIDE_TOOLS = new Set([
   "query_pipeline_snapshot",
   "query_seller_activity",
   "query_lead_origin_performance",
+  "query_top_accounts",
 ]);
 
 export function agentReadsOrgWideData(definition: AgentDefinition): boolean {
@@ -182,14 +183,20 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "inteligencia-conta",
     name: "Inteligência de Conta",
     description:
-      "Mapa de influência, estimativa de Share of Wallet e poder de compra da empresa alvo, sintetizados a partir de contatos reais + histórico real do CRM (doc 12 Fase 16).",
+      "Inteligência real da conta em uma chamada estruturada: sumário executivo, SOW estruturado, poder de compra justificado, mapa de influência, próximas melhores ações, briefing pré-reunião e temas/objeções/sentimento (doc 14 Fase 6). Os números (health score, riscos, whitespace, benchmark) são determinísticos e chegam prontos do banco.",
     targetTypes: ["company"],
     skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
+    // Fase 6 do doc 14 — pré-requisito do §2: sem estas 4, os grupos "ação e contexto" e
+    // "conversa e comparação" da aba Inteligência não teriam matéria-prima real.
     tools: [
       "get_company",
       "get_account_contacts",
       "list_company_opportunities",
       "list_recent_communications",
+      "list_company_meetings",
+      "list_company_tasks",
+      "list_company_proposals",
+      "search_company_documents",
     ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel:
@@ -203,11 +210,17 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).',
     targetTypes: ["none"],
     skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
+    // Fase 6 do doc 14: 4 → 8. A galeria de análises prontas pergunta por gargalo, previsão,
+    // higiene e ranking de contas — nenhuma tinha ferramenta que respondesse com dado real.
     tools: [
       "query_win_rate_series",
       "query_pipeline_snapshot",
       "query_seller_activity",
       "query_lead_origin_performance",
+      "query_stage_bottlenecks",
+      "query_pipeline_forecast",
+      "query_pipeline_hygiene",
+      "query_top_accounts",
     ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",

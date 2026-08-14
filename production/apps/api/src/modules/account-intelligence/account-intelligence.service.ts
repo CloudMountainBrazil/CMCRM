@@ -6,20 +6,21 @@ import { PeopleService } from "../people/people.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { AccountIntelligenceTemporalClientService } from "./account-intelligence-temporal-client.service.js";
 import { EconodataNotConfiguredError, fetchContactsFromEconodata } from "./econodata.client.js";
+import { AccountFactsService, type AccountFacts } from "./account-facts.service.js";
 
 const AGENT_KEY = "inteligencia-conta";
 
 /**
- * Achado real de revisão de segurança desta fase (MÉDIO): nem o botão manual nem o gatilho
- * automático (`is_strategic` false→true) tinham qualquer controle de taxa/custo — diferente
- * do endpoint público de CNPJ da Fase 15 (`SimpleRateLimitGuard`, 20 req/min por IP). Aqui o
- * endpoint é autenticado (`BusinessWriteGuard`), mas um usuário autorizado ainda podia
- * espancar o botão (ou alternar `isStrategic` repetidamente) e gerar custo real ilimitado na
- * Econodata + consumir o orçamento mensal de IA da organização inteira. Cooldown real por
- * empresa (não por usuário/IP — o recurso caro é a EMPRESA sendo reconsultada) cobre os dois
- * gatilhos, porque os dois passam por `enrich()`.
+ * Achado real de revisão de segurança (Fase 16 do doc 12, MÉDIO): nem o botão manual nem o
+ * gatilho automático (`is_strategic` false→true) tinham controle de taxa/custo — um usuário
+ * autorizado podia espancar o botão e gerar custo real ilimitado na Econodata + consumir o
+ * orçamento mensal de IA da organização inteira. Cooldown real por EMPRESA (o recurso caro é a
+ * empresa sendo reconsultada), cobrindo os dois gatilhos.
  */
 const COOLDOWN_MS = 10 * 60 * 1000;
+
+/** Idade máxima do cache antes de ser declarado velho (§2 Fase 6: "idade > 7 dias"). */
+const CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface AccountIntelligenceCompanyRef {
   id: string;
@@ -33,18 +34,51 @@ export interface ContactsRefreshResult {
   error: string | null;
 }
 
+export type CacheStaleReason = "nunca_gerado" | "evento_novo" | "idade" | null;
+
+export interface AccountIntelligencePanelDto {
+  facts: AccountFacts;
+  generated: {
+    sections: unknown;
+    evidence: string | null;
+    confidence: number | null;
+    generatedAt: string;
+    model: string | null;
+    costUsd: number;
+  } | null;
+  cache: {
+    isStale: boolean;
+    staleReason: CacheStaleReason;
+    /** Explicação em português exibida na tela — nunca um código cru. */
+    staleLabel: string | null;
+    ageHours: number | null;
+  };
+  /** Execução em andamento (ou a última que falhou), para o painel fazer polling honesto. */
+  run: {
+    id: string;
+    status: string;
+    errorMessage: string | null;
+    createdAt: string;
+  } | null;
+}
+
 /**
- * Dona real da orquestração de inteligência de conta (doc 12 §3 Fase 16) — NÃO consulta a
- * tabela `companies` diretamente (dono é `CompaniesModule`, doc 10 §2 item 3); recebe sempre
- * os dados da empresa já validados/buscados pelo chamador (`CompaniesController`/
- * `CompaniesService`). Dois passos reais, sempre nesta ordem: (1) `refreshContacts` —
- * enriquecimento "melhor esforço" de contatos via Econodata (nunca lança, uma falha externa
- * nunca bloqueia a análise, mesma disciplina de `CnpjEnrichmentService.tryEnrich`); (2)
- * `enrich` — cria o `ai_runs` real e inicia o MESMO workflow genérico de agente
- * (`aiAgentRunWorkflow`, agentKey='inteligencia-conta') já usado pelos outros 7 agentes, para
- * sintetizar mapa de influência/SOW/poder de compra a partir do dado bruto + histórico real
- * do CRM — nunca vindo pronto de um serviço externo (decisão do proprietário do produto,
- * Tema 2 da Fase 14).
+ * Dona real da orquestração de inteligência de conta (doc 12 §3 Fase 16, reescrita na Fase 6 do
+ * doc 14). Continua NÃO consultando `companies` diretamente para escrita (dono é
+ * `CompaniesModule`): recebe os dados da empresa já validados pelo chamador.
+ *
+ * **O que a Fase 6 mudou, e por quê:**
+ *
+ * 1. **Abrir a conta passou a custar zero.** Antes, o painel lia a última execução de
+ *    `ai_runs`; agora lê `account_intelligence_snapshots` (cache real) + os fatos
+ *    determinísticos recalculados no banco. Nenhuma chamada a provedor acontece ao abrir —
+ *    isso é o critério de aceite literal do §2 ("abrir uma conta duas vezes não gera custo na
+ *    segunda").
+ * 2. **O cache sabe dizer que está velho, e por quê** — evento novo (watermark andou), idade
+ *    (>7 dias) ou nunca gerado. E **não regenera sozinho**: D16 manda a IA sugerir e o usuário
+ *    confirmar, e regenerar custa dinheiro real.
+ * 3. **UMA chamada estruturada** entrega todas as seções de raciocínio; os números vão prontos
+ *    no prompt, calculados no Postgres.
  */
 @Injectable()
 export class AccountIntelligenceService {
@@ -54,6 +88,7 @@ export class AccountIntelligenceService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
+    @Inject(AccountFactsService) private readonly facts: AccountFactsService,
     @Inject(AccountIntelligenceTemporalClientService)
     private readonly temporalClient: AccountIntelligenceTemporalClientService,
   ) {}
@@ -73,9 +108,128 @@ export class AccountIntelligenceService {
   }
 
   /**
-   * "Melhor esforço" (doc 00 §5 regra 9) — nunca lança; ausência de `ECONODATA_API_KEY` ou
-   * falha de rede vira `{ upserted: 0, error: "..." }`, nunca bloqueia a síntese de IA (que
-   * roda mesmo sem contato novo nenhum, usando o que já existe em `people`).
+   * Painel completo da aba Inteligência — **leitura pura, custo zero**.
+   *
+   * Ordem importa: o digest é montado com o marco da visita ANTERIOR e só depois a visita é
+   * registrada. Inverter as duas linhas faria "o que mudou desde sua última visita" responder
+   * sempre "nada".
+   */
+  async getPanel(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    companyId: string,
+  ): Promise<AccountIntelligencePanelDto> {
+    const viewerUserId = await this.resolveActorId(tenantContext, viewerEmail);
+    /**
+     * **Achado MÉDIO da revisão desta fase (M3)**: custo e modelo da execução são dado de
+     * governança de IA (`ai.governance` no catálogo de capacidades diz, com estas palavras,
+     * "ver o trace de execução e o custo"), e o painel os entregava a qualquer autenticado.
+     */
+    const canSeeAiCost = await this.viewerHasAiGovernance(tenantContext, viewerEmail);
+    const facts = await this.facts.collect(tenantContext, companyId, viewerUserId);
+    if (viewerUserId) await this.facts.touchVisit(tenantContext, companyId, viewerUserId);
+
+    const snapshot = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("account_intelligence_snapshots")
+        .select([
+          "sections",
+          "evidence",
+          "confidence",
+          "model",
+          "cost_usd as costUsd",
+          "generated_at as generatedAt",
+          "watermark_at as watermarkAt",
+        ])
+        .where("company_id", "=", companyId)
+        .executeTakeFirst(),
+    );
+
+    const latestRun = await this.getLatest(tenantContext, companyId);
+    const run = latestRun
+      ? {
+          id: latestRun.id,
+          status: latestRun.status,
+          errorMessage: latestRun.errorMessage ?? null,
+          createdAt: new Date(latestRun.createdAt).toISOString(),
+        }
+      : null;
+
+    if (!snapshot) {
+      return {
+        facts,
+        generated: null,
+        cache: {
+          isStale: true,
+          staleReason: "nunca_gerado",
+          staleLabel: "A análise de IA desta conta ainda não foi gerada.",
+          ageHours: null,
+        },
+        run,
+      };
+    }
+
+    const generatedAt = new Date(snapshot.generatedAt);
+    const ageMs = Date.now() - generatedAt.getTime();
+    const watermarkMoved =
+      facts.watermarkAt !== null &&
+      snapshot.watermarkAt !== null &&
+      new Date(facts.watermarkAt) > new Date(snapshot.watermarkAt);
+
+    let staleReason: CacheStaleReason = null;
+    let staleLabel: string | null = null;
+    if (watermarkMoved) {
+      staleReason = "evento_novo";
+      staleLabel =
+        "Aconteceu algo novo nesta conta depois da última análise (comunicação, mudança de etapa, contato ou documento).";
+    } else if (ageMs > CACHE_MAX_AGE_MS) {
+      staleReason = "idade";
+      staleLabel = `A análise foi gerada há ${Math.floor(ageMs / (24 * 60 * 60 * 1000))} dias.`;
+    }
+
+    return {
+      facts,
+      generated: {
+        sections: snapshot.sections,
+        evidence: snapshot.evidence,
+        confidence: snapshot.confidence === null ? null : Number(snapshot.confidence),
+        generatedAt: generatedAt.toISOString(),
+        model: canSeeAiCost ? snapshot.model : null,
+        costUsd: canSeeAiCost ? Number(snapshot.costUsd ?? 0) : 0,
+      },
+      cache: {
+        isStale: staleReason !== null,
+        staleReason,
+        staleLabel,
+        ageHours: Math.floor(ageMs / (60 * 60 * 1000)),
+      },
+      run,
+    };
+  }
+
+  private async viewerHasAiGovernance(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await trx
+        .selectFrom("users")
+        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+        .select(["users.role", "permission_profiles.capabilities as capabilities"])
+        .where("users.email", "=", viewerEmail)
+        .executeTakeFirst();
+      if (!viewer) return false;
+      if (viewer.role === "org_admin") return true;
+      const capabilities = Array.isArray(viewer.capabilities)
+        ? (viewer.capabilities as string[])
+        : [];
+      return capabilities.includes("ai.governance");
+    });
+  }
+
+  /**
+   * "Melhor esforço" (doc 00 §5 regra 9) — nunca lança; ausência de credencial Econodata ou
+   * falha de rede vira `{ upserted: 0, error }`, nunca bloqueia a síntese de IA.
    */
   async refreshContacts(
     tenantContext: TenantContext,
@@ -108,10 +262,8 @@ export class AccountIntelligenceService {
   }
 
   /**
-   * Orquestra os dois passos reais e devolve o `runId` para o chamador fazer polling em
-   * `GET /companies/:id/account-intelligence` (mesmo padrão de `AiAgentsService.run`).
-   * `triggerType` distingue no trace real (`ai_runs.trigger_type`) se veio do botão manual
-   * "Enriquecer" ou do gatilho automático (conta marcada como estratégica).
+   * Dispara a geração — **a única operação desta aba que custa dinheiro**. Uma chamada
+   * estruturada, com os fatos determinísticos já prontos no prompt.
    */
   async enrich(
     tenantContext: TenantContext,
@@ -129,6 +281,7 @@ export class AccountIntelligenceService {
 
     const contactsResult = await this.refreshContacts(tenantContext, company);
     const actorId = await this.resolveActorId(tenantContext, viewerEmail);
+    const facts = await this.facts.collect(tenantContext, company.id, actorId);
 
     const run = await this.aiRuns.create(tenantContext, {
       agentKey: AGENT_KEY,
@@ -140,6 +293,8 @@ export class AccountIntelligenceService {
         companyId: company.id,
         contactsUpserted: contactsResult.upserted,
         contactsError: contactsResult.error,
+        watermarkAt: facts.watermarkAt,
+        healthScore: facts.health.score,
       },
       createdByUserId: actorId,
     });
@@ -153,6 +308,7 @@ export class AccountIntelligenceService {
         targetId: company.id,
         mode: "real",
         requestedByUserEmail: viewerEmail,
+        prompt: buildFactsPrompt(company.name, facts),
       });
     } catch (err) {
       await this.aiRuns.complete(tenantContext, run.id, {
@@ -172,13 +328,188 @@ export class AccountIntelligenceService {
     };
   }
 
-  /** Última execução real do agente para a empresa — `null` se nunca rodou. */
+  /**
+   * Pergunta pontual com escopo travado na conta (§2, grupo "conversa e comparação"). Mesmo
+   * agente, terminal diferente (`submit_account_answer`) — o escopo é garantido pelas
+   * ferramentas dele, que só leem a empresa alvo.
+   */
+  async ask(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    company: AccountIntelligenceCompanyRef,
+    question: string,
+  ) {
+    const actorId = await this.resolveActorId(tenantContext, viewerEmail);
+    const facts = await this.facts.collect(tenantContext, company.id, actorId);
+    const run = await this.aiRuns.create(tenantContext, {
+      agentKey: AGENT_KEY,
+      triggerType: "manual",
+      mode: "real",
+      targetType: "company",
+      targetId: company.id,
+      /**
+       * `kind: "answer"` — achado ALTO da revisão (A4): as execuções de Q&A usavam o mesmo
+       * `agentKey`/`targetType`/`targetId` da geração, então viravam "a última execução" lida
+       * por `getLatest()` e **envenenavam o cooldown do botão legítimo**: quem perguntasse a
+       * cada 9 minutos bloqueava a geração da conta para sempre (provado ao vivo: três
+       * `generate` seguidos responderam 429). A marca separa os dois caminhos.
+       */
+      inputSnapshot: { companyId: company.id, question, kind: "answer" },
+      createdByUserId: actorId,
+    });
+    try {
+      await this.temporalClient.startRun({
+        runId: run.id,
+        organizationId: tenantContext.organizationId,
+        agentKey: AGENT_KEY,
+        targetType: "company",
+        targetId: company.id,
+        mode: "real",
+        requestedByUserEmail: viewerEmail,
+        prompt: `${buildFactsPrompt(company.name, facts)}\n\nPERGUNTA DO USUÁRIO (responda com \`submit_account_answer\`, não com a análise completa): "${question.trim()}"`,
+      });
+    } catch (err) {
+      await this.aiRuns.complete(tenantContext, run.id, {
+        status: "falha",
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+      throw new HttpException(
+        `não foi possível iniciar a pergunta sobre a conta (Temporal indisponível): ${err instanceof Error ? err.message : String(err)}`,
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+    return { runId: run.id };
+  }
+
+  /**
+   * Consolida uma execução concluída no cache. Idempotente por `(organization, company)` —
+   * chamada pelo polling do painel, então dois polls simultâneos não podem gravar duas vezes
+   * com conteúdo diferente (o `on conflict` sobrescreve com o MESMO run).
+   *
+   * ⚠ Só consolida execução de ANÁLISE (`kind !== "answer"`): a resposta pontual do Q&A não
+   * substitui o painel inteiro.
+   */
+  async consolidateRun(tenantContext: TenantContext, companyId: string, runId: string) {
+    const run = await this.aiRuns.findById(tenantContext, runId);
+    if (!run || run.status !== "concluido") return { consolidated: false as const, run };
+    const output = (run.output ?? {}) as Record<string, unknown>;
+    if (output.kind === "answer") return { consolidated: false as const, run };
+    if (typeof output.executiveSummary !== "string") return { consolidated: false as const, run };
+
+    const facts = await this.facts.collect(tenantContext, companyId, null);
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .insertInto("account_intelligence_snapshots")
+        .values({
+          organization_id: tenantContext.organizationId,
+          company_id: companyId,
+          ai_run_id: run.id,
+          sections: JSON.stringify(output),
+          evidence: run.evidence ?? null,
+          confidence: run.confidence === null ? null : String(run.confidence),
+          model: run.model ?? null,
+          cost_usd: String(run.costUsd ?? 0),
+          generated_at: new Date().toISOString(),
+          watermark_at: facts.watermarkAt,
+          generated_by_user_id: run.createdByUserId ?? null,
+        })
+        .onConflict((oc) =>
+          oc.columns(["organization_id", "company_id"]).doUpdateSet({
+            ai_run_id: run.id,
+            sections: JSON.stringify(output),
+            evidence: run.evidence ?? null,
+            confidence: run.confidence === null ? null : String(run.confidence),
+            model: run.model ?? null,
+            cost_usd: String(run.costUsd ?? 0),
+            generated_at: new Date().toISOString(),
+            watermark_at: facts.watermarkAt,
+            generated_by_user_id: run.createdByUserId ?? null,
+          }),
+        )
+        .execute();
+    });
+    return { consolidated: true as const, run };
+  }
+
+  /**
+   * Última execução de **geração** para a empresa — `null` se nunca rodou. Execuções de Q&A
+   * (`inputSnapshot.kind === "answer"`) ficam de fora: elas não são a análise da conta e não
+   * podem valer como cooldown dela (A4).
+   */
   async getLatest(tenantContext: TenantContext, companyId: string) {
     const rows = await this.aiRuns.list(tenantContext, {
       agentKey: AGENT_KEY,
       targetType: "company",
       targetId: companyId,
     });
-    return rows[0] ?? null;
+    return (
+      rows.find((run) => (run.inputSnapshot as { kind?: unknown } | null)?.kind !== "answer") ??
+      null
+    );
   }
+}
+
+/** Lista curta de whitespace com a adoção real em outras contas — extraída para fora do template. */
+function formatWhitespaceList(facts: AccountFacts): string {
+  const items = facts.whitespace.whitespace
+    .slice(0, 6)
+    .map((product) => `${product.name} (${product.adoptedByAccounts} outras contas)`);
+  return items.join(", ") || "nenhum";
+}
+
+/**
+ * O bloco de FATOS que vai no prompt da execução. É o que torna a chamada barata e correta: o
+ * modelo recebe os números já contados pelo Postgres e gasta o raciocínio no que é raciocínio.
+ *
+ * ⚠ Texto compacto de propósito — cada linha aqui é token pago em toda geração.
+ */
+export function buildFactsPrompt(companyName: string, facts: AccountFacts): string {
+  const health = facts.health;
+  const lines: string[] = [
+    `Empresa alvo: ${companyName}.`,
+    "",
+    "FATOS JÁ CALCULADOS NO BANCO (verdade estabelecida — use, não recalcule):",
+    `- Health score: ${health.score}/100 (${health.severity}).`,
+    ...(health.factors.length > 0
+      ? health.factors.map((f) => `  · -${f.impact}: ${f.label}`)
+      : ["  · nenhum fator negativo encontrado"]),
+    `- Oportunidades abertas: ${health.metrics.openOpportunities} (R$ ${health.metrics.openOpportunitiesValue.toLocaleString("pt-BR")}); ganhas 12m: ${health.metrics.wonOpportunities12m}; perdidas 12m: ${health.metrics.lostOpportunities12m}.`,
+    `- Contatos ativos: ${health.metrics.contactsTotal} (com papel de decisão: ${health.metrics.contactsWithDecisionRole}).`,
+    `- Dias sem interação: ${health.metrics.daysSinceLastInteraction ?? "sem interação registrada"}.`,
+    `- Tarefas abertas: ${health.metrics.openTasks} (vencidas: ${health.metrics.overdueTasks}); reuniões nos últimos 90 dias: ${health.metrics.meetings90d}.`,
+  ];
+
+  if (facts.risks.length > 0) {
+    lines.push("- Riscos detectados:");
+    for (const risk of facts.risks.slice(0, 8)) {
+      lines.push(`  · [${risk.severity}] ${risk.label} — ${risk.detail}`);
+    }
+  }
+
+  if (facts.whitespace.available) {
+    lines.push(
+      `- Já compra: ${facts.whitespace.purchased.map((p) => p.name).join(", ") || "nada registrado"}.`,
+      `- Já foi ofertado sem fechar: ${facts.whitespace.offered.map((p) => p.name).join(", ") || "nada"}.`,
+      `- Produtos do catálogo que a conta não tem (whitespace, mais adotados primeiro): ${formatWhitespaceList(facts)}.`,
+    );
+  } else {
+    lines.push(`- Catálogo de produtos indisponível: ${facts.whitespace.unavailableReason}`);
+  }
+
+  if (facts.benchmark.peerCount >= 3) {
+    lines.push(
+      `- Comparação com ${facts.benchmark.peerCount} contas similares (${facts.benchmark.criteria}):`,
+    );
+    for (const metric of facts.benchmark.metrics) {
+      lines.push(
+        `  · ${metric.label}: esta conta ${metric.accountValue ?? "sem dado"} · mediana das similares ${metric.peerMedian ?? "sem dado"}`,
+      );
+    }
+  } else {
+    lines.push(
+      `- Sem contas comparáveis suficientes (${facts.benchmark.peerCount} encontradas em ${facts.benchmark.criteria}) — não afirme benchmark.`,
+    );
+  }
+
+  return lines.join("\n");
 }

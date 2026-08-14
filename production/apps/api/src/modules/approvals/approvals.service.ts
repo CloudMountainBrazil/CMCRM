@@ -30,6 +30,11 @@ const APPROVAL_COLUMNS = [
   "approvals.status",
   "approvals.created_at as createdAt",
   "approvals.updated_at as updatedAt",
+  // Fase 6 do doc 14: a central de pendências do Meu Dia mostra prazo e alçada da aprovação —
+  // as colunas já existiam (migration 0042) e simplesmente não eram lidas.
+  "approvals.deadline_at as deadlineAt",
+  "approvals.required_tier_level as requiredTierLevel",
+  "approvals.current_tier_level as currentTierLevel",
 ] as const;
 
 const ITEM_COLUMNS = [

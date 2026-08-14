@@ -46,6 +46,18 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // acontecem depois, dentro de `withTenant()` por organização, com a RLS da própria
   // organização ativa. Nenhuma credencial e nenhum dado pessoal passam pelo trecho cross-tenant.
   "infra/temporal/src/health/pipeline-health-snapshot.ts",
+  // Fase 6 do doc 14 (escopo 1/2): o snapshot diário de saúde POR CONTA, mesma forma e mesma
+  // revisão do snapshot de pipeline acima — o `withScheduler()` deste arquivo lê **uma coluna**
+  // (`organizations.id`, policy `organizations_select_scheduler`, existente desde a migration
+  // 0005). Nenhuma policy cross-tenant nova. Toda leitura de dado de conta e toda escrita em
+  // `account_health_snapshots` acontecem dentro de `withTenant()`, por organização.
+  "infra/temporal/src/health/account-health-snapshot.ts",
+  // Fase 6 do doc 14 (escopo 3): varredura das análises agendadas. Revisado sob o critério do
+  // CMCRM-P3-005 e REESCRITO por causa dele: a primeira versão lia `ai_analysis_schedules`
+  // cross-tenant (incluindo o `prompt` escrito pelo cliente), o que exigiria uma policy
+  // permissiva nova na tabela — exatamente o risco que este teste existe para barrar. A versão
+  // final lê só `organizations.id` aqui e faz todo o resto dentro de `withTenant()`.
+  "infra/temporal/src/ai/analysis-schedule-sweep.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
@@ -67,7 +79,7 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe("withScheduler(): allowlist de call sites (CMCRM-P3-005)", () => {
-  it("nenhum arquivo fora dos 5 já revisados chama withScheduler()", () => {
+  it("nenhum arquivo fora dos já revisados chama withScheduler()", () => {
     const roots = ["apps/api/src", "infra/temporal/src"];
     const offenders: string[] = [];
     for (const root of roots) {
@@ -86,7 +98,7 @@ describe("withScheduler(): allowlist de call sites (CMCRM-P3-005)", () => {
     ).toEqual([]);
   });
 
-  it("a allowlist não ficou desatualizada — todos os 5 arquivos listados ainda chamam withScheduler() de verdade", () => {
+  it("a allowlist não ficou desatualizada — todos os arquivos listados ainda chamam withScheduler() de verdade", () => {
     const stale: string[] = [];
     for (const relative of ALLOWLISTED_CALL_SITES) {
       const content = readFileSync(path.join(repoRoot, relative), "utf-8");

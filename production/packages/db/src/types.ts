@@ -1429,6 +1429,149 @@ export interface CopilotMessagesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `account-intelligence` (doc 14 Fase 6 escopo 1). Cache real da geração de IA da
+ * aba Inteligência — UMA linha por empresa, sempre sobrescrita. `watermark_at` é o instante do
+ * evento mais recente da conta conhecido NA GERAÇÃO; a leitura recalcula o mesmo relógio e
+ * declara o cache velho quando o novo é maior (invalidação por evento sem trigger nenhuma).
+ * As seções determinísticas (saúde, riscos, digest, whitespace, benchmark) NÃO entram aqui:
+ * são calculadas no banco a cada leitura, custo zero, sempre frescas.
+ */
+export interface AccountIntelligenceSnapshotsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  ai_run_id: string | null;
+  sections: ColumnType<unknown, string, string>;
+  evidence: string | null;
+  confidence: string | null;
+  model: string | null;
+  cost_usd: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  generated_at: ColumnType<Date, string | undefined, string>;
+  watermark_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  generated_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `account-intelligence` (doc 14 Fase 6 escopo 1/2). Mesma disciplina de
+ * `PipelineHealthSnapshotsTable`: **contadores brutos por conta por dia**, nunca o veredito —
+ * o score 0-100 e a severidade saem de `assessAccountHealth()` na leitura, para os dois dias
+ * comparados usarem sempre a MESMA regra.
+ */
+export interface AccountHealthSnapshotsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  captured_on: ColumnType<Date, string, string>;
+  metrics: ColumnType<AccountHealthMetrics, string, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Fatos brutos por conta — tudo contável no banco, nada interpretado (doc 14 Fase 6). */
+export interface AccountHealthMetrics {
+  openOpportunities: number;
+  openOpportunitiesValue: number;
+  openOpportunitiesWithoutNextAction: number;
+  openOpportunitiesOverdueClose: number;
+  openOpportunitiesStale21d: number;
+  wonOpportunities12m: number;
+  lostOpportunities12m: number;
+  contactsTotal: number;
+  contactsWithDecisionRole: number;
+  contactsHostileWithoutPlan: number;
+  daysSinceLastInteraction: number | null;
+  registrationIrregular: boolean;
+  hasOwner: boolean;
+  openTasks: number;
+  overdueTasks: number;
+  meetings90d: number;
+}
+
+/**
+ * Dono: módulo `account-intelligence` (doc 14 Fase 6 escopo 1). Marco de "última visita" por
+ * (usuário, empresa) — é o que torna "o que mudou desde sua última visita" uma pergunta
+ * determinística em vez de uma janela fixa arbitrária. `previous_viewed_at` guarda o marco
+ * ANTERIOR, para a tela não perder o digest ao ser recarregada no mesmo instante da visita.
+ */
+export interface AccountVisitsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  company_id: string;
+  last_viewed_at: ColumnType<Date, string | undefined, string>;
+  previous_viewed_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Dono: módulo `today` (doc 14 Fase 6 escopo 2, D17). Uma linha por (usuário, escopo de tela); `value` validado no serviço, ver migration 0054. */
+export interface UserUiPreferencesTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  scope: string;
+  value: ColumnType<unknown, string, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Dono: módulo `today` (doc 14 Fase 6 escopo 2). Briefing do dia por IA — o unique (org, user, dia) é o que garante "1 chamada paga por dia" no BANCO. */
+export interface DailyBriefingsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  briefing_date: ColumnType<Date, string, string>;
+  lines: ColumnType<unknown, string, string>;
+  ai_run_id: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Dono: módulo `ai-analysis` (doc 14 Fase 6 escopo 3). Thread de refinamento conversacional — mesma forma de `copilot_conversations`, ver migration 0055. */
+export interface AiAnalysisThreadsTable {
+  id: Generated<string>;
+  organization_id: string;
+  created_by_user_id: string | null;
+  title: string | null;
+  /** Execução que esta conversa está esperando (migration 0056) — `null` entre turnos. */
+  pending_ai_run_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/** Dono: módulo `ai-analysis`. `ai_run_id` tem índice único parcial: a consolidação do turno do assistente é idempotente. `role`: user | assistant. */
+export interface AiAnalysisTurnsTable {
+  id: Generated<string>;
+  organization_id: string;
+  thread_id: string;
+  role: ColumnType<string, string, never>;
+  content: string;
+  ai_run_id: string | null;
+  output: ColumnType<unknown, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `ai-analysis` (doc 14 Fase 6 escopo 3). `last_run_status` inclui `pulado_orcamento` — a guarda de orçamento nunca é silenciosa. */
+export interface AiAnalysisSchedulesTable {
+  id: Generated<string>;
+  organization_id: string;
+  created_by_user_id: string | null;
+  name: string;
+  prompt: string;
+  cadence: string;
+  enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  next_run_at: ColumnType<Date, string, string>;
+  last_run_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  last_run_status: string | null;
+  last_ai_run_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -1488,4 +1631,12 @@ export interface Database {
   taxonomy_terms: TaxonomyTermsTable;
   notification_templates: NotificationTemplatesTable;
   integration_settings: IntegrationSettingsTable;
+  account_intelligence_snapshots: AccountIntelligenceSnapshotsTable;
+  account_health_snapshots: AccountHealthSnapshotsTable;
+  account_visits: AccountVisitsTable;
+  user_ui_preferences: UserUiPreferencesTable;
+  daily_briefings: DailyBriefingsTable;
+  ai_analysis_threads: AiAnalysisThreadsTable;
+  ai_analysis_turns: AiAnalysisTurnsTable;
+  ai_analysis_schedules: AiAnalysisSchedulesTable;
 }

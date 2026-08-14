@@ -4,6 +4,7 @@ import { CnpjEnrichmentModule } from "../cnpj-enrichment/cnpj-enrichment.module.
 import { EnrichmentModule } from "../enrichment/enrichment.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
+import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CompaniesController } from "./companies.controller.js";
 import { CompaniesService } from "./companies.service.js";
 
@@ -23,7 +24,7 @@ import { CompaniesService } from "./companies.service.js";
     EnrichmentModule,
   ],
   controllers: [CompaniesController],
-  providers: [CompaniesService],
+  providers: [HeavyQuotaService, CompaniesService],
   exports: [CompaniesService],
 })
 export class CompaniesModule {}

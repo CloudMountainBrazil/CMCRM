@@ -40,6 +40,8 @@ const RUN_COLUMNS = [
   "ai_runs.tokens_input as tokensInput",
   "ai_runs.tokens_output as tokensOutput",
   "ai_runs.cost_usd as costUsd",
+  "ai_runs.provider",
+  "ai_runs.model",
   "ai_runs.related_approval_id as relatedApprovalId",
   "ai_runs.error_message as errorMessage",
   "ai_runs.created_by_user_id as createdByUserId",

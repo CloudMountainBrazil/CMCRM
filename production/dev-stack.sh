@@ -23,7 +23,7 @@ mkdir -p "$LOGS"
 stop() {
   pkill -f "tsx watch src/main.ts" 2>/dev/null
   pkill -f "production/apps/web/node_modules/.*vite" 2>/dev/null
-  pkill -f "infra/temporal/.*src/worker.ts" 2>/dev/null
+  pkill -f "src/worker.ts" 2>/dev/null
   pkill -f "pnpm dev:api" 2>/dev/null
   sleep 2
   for port in 3000 5173; do

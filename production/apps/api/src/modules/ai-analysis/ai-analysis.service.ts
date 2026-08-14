@@ -95,9 +95,30 @@ export class AiAnalysisService {
    * a PRÓPRIA execução — nunca a de outro agente. Mesma checagem que `save()` já fazia (não
    * era um padrão novo, era uma omissão real neste método).
    */
-  async getRun(tenantContext: TenantContext, id: string) {
+  async getRun(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const run = await this.aiRuns.findById(tenantContext, id);
     if (run.agentKey !== AGENT_KEY) throw new NotFoundException("execução não encontrada");
+    /**
+     * **Achado MÉDIO da revisão desta fase (M1)**: a checagem parava no `agentKey`, então
+     * qualquer usuário do tenant lia o `inputSnapshot` (o prompt escrito por outra pessoa), a
+     * saída e o custo de qualquer análise. Era pré-existente, mas esta fase o ampliou de duas
+     * formas — os ids passaram a ser fáceis de descobrir, e `provider`/`model` entraram na
+     * leitura. Agora só o dono da execução (ou quem tem governança de IA) enxerga.
+     */
+    const viewer = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("users")
+        .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
+        .select(["users.id", "users.role", "permission_profiles.capabilities as capabilities"])
+        .where("users.email", "=", viewerEmail)
+        .executeTakeFirst(),
+    );
+    const capabilities = Array.isArray(viewer?.capabilities)
+      ? (viewer!.capabilities as string[])
+      : [];
+    const isOwner = run.createdByUserId !== null && run.createdByUserId === viewer?.id;
+    const hasGovernance = viewer?.role === "org_admin" || capabilities.includes("ai.governance");
+    if (!isOwner && !hasGovernance) throw new NotFoundException("execução não encontrada");
     return run;
   }
 

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Badge,
   Button,
   DistributionPieChart,
   EmptyState,
@@ -8,18 +9,30 @@ import {
   MetricBarChart,
   MetricLineChart,
   PipelineFunnelChart,
+  Select,
   SkeletonStack,
   Textarea,
 } from "design-system";
 import {
-  type AiAnalysisRunDto,
   type AiReportBlock,
+  type AnalysisScheduleDto,
+  type AnalysisSuggestionDto,
+  type AnalysisThreadDto,
+  type GalleryAnalysisDto,
+  askAnalysis,
+  consolidateAnalysisTurn,
+  createAnalysisSchedule,
+  deleteAnalysisSchedule,
   deleteSavedAiAnalysis,
-  getAiAnalysisRun,
+  getAnalysisThread,
   getSavedAiAnalysis,
+  listAnalysisGallery,
+  listAnalysisSchedules,
+  listAnalysisSuggestions,
+  listAnalysisThreads,
   listSavedAiAnalyses,
-  runAiAnalysis,
   saveAiAnalysis,
+  toggleAnalysisSchedule,
   type SavedAiAnalysisDto,
 } from "../../api/ai-analysis.js";
 import { ApiError } from "../../api/client.js";
@@ -27,16 +40,23 @@ import { ApiError } from "../../api/client.js";
 const POLL_INTERVAL_MS = 2000;
 
 /**
- * `/app/intelligence/ai-analysis` (doc 12 §3 Fase 19, Parte B — "Inteligência - Análise de
- * IA"). SISTEMA SEPARADO do motor de relatórios manual (`ManualReportsPanel.tsx`) — decisão
- * real já tomada na Fase 14 Tema 6, não revisitar sem novo pedido explícito. Prompt livre em
- * linguagem natural dispara o agente `analise-ia` (mesmo pipeline/orçamento de IA real dos
- * outros 8 agentes, `POST /ai-analysis/run`); a tela faz polling até a execução concluir,
- * então renderiza os blocos reais (gráfico/tabela, quantos a IA decidiu que a resposta
- * precisava) com os MESMOS componentes de gráfico do motor manual (`MetricBarChart`/
- * `MetricLineChart`/`DistributionPieChart`/`PipelineFunnelChart`) — reuso deliberado, a
- * separação dos dois sistemas é de onde a definição vem, não de como o gráfico é desenhado.
+ * **Análise de IA redesenhada** (doc 14 §2 Fase 6, escopo 3; D24).
+ *
+ * A tela anterior era uma folha em branco: um `Textarea` e um botão "Analisar". Quem abria não
+ * sabia o que pedir, e o que voltava não tinha continuidade — cada pergunta era uma execução
+ * solta.
+ *
+ * O redesenho responde às três coisas que faltavam:
+ * 1. **O resultado é o protagonista** (coluna principal); galeria, sugestões, conversas e
+ *    agendamentos ficam na lateral; o campo de pedido fica ancorado embaixo do resultado, que
+ *    é onde o refinamento acontece.
+ * 2. **Ninguém começa do zero**: galeria de análises prontas (catálogo do backend, cada uma com
+ *    ferramenta real por trás) e sugestões vindas do DADO — variação detectada no Postgres, sem
+ *    LLM; o modelo só entra quando o usuário clica.
+ * 3. **A conversa continua**: cada pedido novo dentro de uma conversa refina o anterior,
+ *    reusando o mecanismo de histórico do copiloto.
  */
+
 /**
  * Achado real (Fase 19, revisão pós-implementação): reproduzido de verdade (prompt real "win
  * rate geral... e ciclo médio de vendas" contra dado real) um crash de tela inteira ("Cannot
@@ -129,231 +149,494 @@ function ResultView({
 }
 
 export function AiAnalysisPage() {
+  const [gallery, setGallery] = useState<GalleryAnalysisDto[]>([]);
+  const [suggestions, setSuggestions] = useState<AnalysisSuggestionDto[]>([]);
+  const [threads, setThreads] = useState<
+    Array<{ id: string; title: string | null; updatedAt: string }>
+  >([]);
+  const [saved, setSaved] = useState<SavedAiAnalysisDto[]>([]);
+  const [schedules, setSchedules] = useState<AnalysisScheduleDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const [thread, setThread] = useState<AnalysisThreadDto | null>(null);
   const [prompt, setPrompt] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [run, setRun] = useState<AiAnalysisRunDto | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [openedSaved, setOpenedSaved] = useState<SavedAiAnalysisDto | null>(null);
+  const [saveName, setSaveName] = useState("");
+  const [scheduleName, setScheduleName] = useState("");
+  const [scheduleCadence, setScheduleCadence] = useState("semanal");
   const pollTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [saveName, setSaveName] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
-  const [saved, setSaved] = useState<SavedAiAnalysisDto[]>([]);
-  const [savedLoading, setSavedLoading] = useState(true);
-  const [savedError, setSavedError] = useState<string | null>(null);
-  const [openedSaved, setOpenedSaved] = useState<SavedAiAnalysisDto | null>(null);
-
-  useEffect(() => {
-    listSavedAiAnalyses()
-      .then(setSaved)
-      .catch((err) =>
-        setSavedError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar as análises salvas.",
-        ),
-      )
-      .finally(() => setSavedLoading(false));
+  const refreshSidebar = useCallback(async () => {
+    const [galleryData, suggestionData, threadData, savedData, scheduleData] = await Promise.all([
+      listAnalysisGallery(),
+      listAnalysisSuggestions(),
+      listAnalysisThreads(),
+      listSavedAiAnalyses(),
+      listAnalysisSchedules(),
+    ]);
+    setGallery(galleryData);
+    setSuggestions(suggestionData);
+    setThreads(threadData);
+    setSaved(savedData);
+    setSchedules(scheduleData);
   }, []);
 
   useEffect(() => {
+    refreshSidebar()
+      .catch((err) =>
+        setError(
+          err instanceof ApiError ? err.message : "Não foi possível carregar a Análise de IA.",
+        ),
+      )
+      .finally(() => setLoading(false));
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
-  }, []);
+  }, [refreshSidebar]);
 
-  function pollRun(runId: string) {
-    getAiAnalysisRun(runId)
-      .then((updated) => {
-        setRun(updated);
-        if (updated.status === "em_execucao") {
-          pollTimer.current = setTimeout(() => pollRun(runId), POLL_INTERVAL_MS);
+  function pollTurn(threadId: string, runId: string) {
+    consolidateAnalysisTurn(threadId, runId)
+      .then(async (result) => {
+        if (result.status === "em_execucao") {
+          pollTimer.current = setTimeout(() => pollTurn(threadId, runId), POLL_INTERVAL_MS);
+          return;
         }
+        const updated = await getAnalysisThread(threadId);
+        setThread(updated);
+        setRunning(false);
+        await refreshSidebar().catch(() => undefined);
       })
-      .catch((err) =>
-        setRunError(
-          err instanceof ApiError ? err.message : "Não foi possível acompanhar a análise.",
-        ),
-      );
+      .catch((err) => {
+        setRunning(false);
+        setError(err instanceof ApiError ? err.message : "Não foi possível acompanhar a análise.");
+      });
   }
 
-  async function handleSubmit() {
-    setRunError(null);
-    setSaveError(null);
-    if (prompt.trim().length < 3) {
-      setRunError("descreva o que você quer analisar.");
+  async function submit(text: string, options: { threadId?: string; title?: string } = {}) {
+    if (text.trim().length < 3) {
+      setError("Descreva o que você quer analisar.");
       return;
     }
-    setSubmitting(true);
-    setRun(null);
+    setError(null);
+    setNotice(null);
+    setRunning(true);
+    setOpenedSaved(null);
     try {
-      const { runId } = await runAiAnalysis(prompt.trim());
-      pollRun(runId);
+      const { threadId, runId } = await askAnalysis({
+        prompt: text.trim(),
+        threadId: options.threadId,
+        title: options.title,
+      });
+      const current = await getAnalysisThread(threadId);
+      setThread(current);
+      setPrompt("");
+      pollTurn(threadId, runId);
     } catch (err) {
-      setRunError(err instanceof ApiError ? err.message : "Não foi possível disparar a análise.");
-    } finally {
-      setSubmitting(false);
+      setRunning(false);
+      setError(err instanceof ApiError ? err.message : "Não foi possível disparar a análise.");
     }
   }
+
+  async function openThread(threadId: string) {
+    setOpenedSaved(null);
+    try {
+      setThread(await getAnalysisThread(threadId));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível abrir a conversa.");
+    }
+  }
+
+  const lastAssistantTurn =
+    thread?.turns.filter((turn) => turn.role === "assistant").at(-1) ?? null;
 
   async function handleSave() {
-    setSaveError(null);
-    if (!run || run.status !== "concluido") return;
-    if (!saveName.trim()) {
-      setSaveError("dê um nome à análise antes de salvar.");
-      return;
-    }
-    setSaving(true);
+    if (!lastAssistantTurn?.aiRunId || saveName.trim().length < 3) return;
     try {
-      const savedAnalysis = await saveAiAnalysis(run.id, saveName.trim());
-      setSaved((prev) => [savedAnalysis, ...prev]);
+      await saveAiAnalysis(lastAssistantTurn.aiRunId, saveName.trim());
       setSaveName("");
+      setNotice("Análise salva.");
+      await refreshSidebar();
     } catch (err) {
-      setSaveError(err instanceof ApiError ? err.message : "Não foi possível salvar a análise.");
-    } finally {
-      setSaving(false);
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar a análise.");
     }
   }
 
-  async function handleOpenSaved(id: string) {
+  async function handleSchedule() {
+    const lastUserTurn = thread?.turns.filter((turn) => turn.role === "user").at(-1);
+    if (!lastUserTurn || scheduleName.trim().length < 3) return;
     try {
-      const data = await getSavedAiAnalysis(id);
-      setOpenedSaved(data);
+      await createAnalysisSchedule({
+        name: scheduleName.trim(),
+        prompt: lastUserTurn.content,
+        cadence: scheduleCadence,
+      });
+      setScheduleName("");
+      setNotice("Análise agendada. Ela respeita o orçamento de IA da organização.");
+      await refreshSidebar();
     } catch (err) {
-      setSavedError(err instanceof ApiError ? err.message : "Não foi possível reabrir a análise.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível agendar a análise.");
     }
   }
 
-  async function handleDeleteSaved(id: string) {
-    try {
-      await deleteSavedAiAnalysis(id);
-      setSaved((prev) => prev.filter((s) => s.id !== id));
-      if (openedSaved?.id === id) setOpenedSaved(null);
-    } catch (err) {
-      setSavedError(err instanceof ApiError ? err.message : "Não foi possível remover a análise.");
-    }
-  }
-
-  const runIsBusy = run?.status === "em_execucao";
-  const runFailed = run && ["falha", "orcamento_excedido", "sem_provedor"].includes(run.status);
+  if (loading) return <SkeletonStack />;
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Inteligência — Análise de IA</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          Peça uma análise em linguagem natural — a IA consulta o dado real da organização e monta
-          os gráficos/tabelas que a resposta exigir.
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-col gap-0.5">
+        <h1 className="text-xl font-semibold text-text">Análise de IA</h1>
+        <p className="max-w-3xl font-sans text-[13px] text-text-soft">
+          Peça uma análise em português. A IA consulta o dado real da organização e decide quantos
+          gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.
         </p>
-      </div>
+      </header>
 
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-        <Field label="O que você quer analisar?" htmlFor="ai-analysis-prompt">
-          <Textarea
-            id="ai-analysis-prompt"
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ex.: win rate deste ano vs. ano anterior por trimestre"
-            rows={3}
-          />
-        </Field>
-        {runError ? <p className="font-sans text-[12px] text-danger">{runError}</p> : null}
-        <div>
-          <Button
-            type="button"
-            onClick={() => void handleSubmit()}
-            disabled={submitting || runIsBusy}
-          >
-            {submitting || runIsBusy ? "Analisando…" : "Analisar"}
-          </Button>
+      {error ? (
+        <p className="rounded-ds border border-danger bg-danger-bg px-4 py-2.5 font-sans text-[12px] text-danger">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-[12px] text-text-soft">
+          {notice}
+        </p>
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        {/* ───────────────────────── resultado: o protagonista ──────────────────────────── */}
+        <div className="flex flex-col gap-3">
+          {openedSaved ? (
+            <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-sans text-sm font-semibold text-text">{openedSaved.name}</h2>
+                <Button
+                  variant="secondary"
+                  onClick={() => submit(openedSaved.prompt, { title: openedSaved.name })}
+                >
+                  Rodar de novo
+                </Button>
+              </div>
+              <p className="font-sans text-[11px] text-text-muted">Pedido: {openedSaved.prompt}</p>
+              <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
+            </section>
+          ) : thread ? (
+            <section className="flex flex-col gap-3">
+              {thread.turns.map((turn) =>
+                turn.role === "user" ? (
+                  <div
+                    key={turn.id}
+                    className="self-end rounded-ds border border-border bg-page-bg px-3.5 py-2.5 font-sans text-[13px] text-text lg:max-w-[80%]"
+                  >
+                    {turn.content}
+                  </div>
+                ) : (
+                  <div
+                    key={turn.id}
+                    className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4"
+                  >
+                    <ResultView
+                      title={turn.output?.title}
+                      summary={turn.output?.summary ?? turn.content}
+                      blocks={turn.output?.blocks}
+                    />
+                  </div>
+                ),
+              )}
+              {running ? (
+                <div className="rounded-ds border border-border bg-surface px-4 py-4">
+                  <SkeletonStack />
+                </div>
+              ) : null}
+            </section>
+          ) : (
+            <EmptyState
+              title="Nenhuma análise aberta"
+              description="Escolha uma análise pronta da galeria, siga uma sugestão do seu dado, ou escreva o que você quer entender."
+            />
+          )}
+
+          {/* ───────────────── campo ancorado: é onde o refinamento acontece ─────────────── */}
+          <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4">
+            <Field
+              htmlFor="analysis-prompt"
+              label={thread ? "Refinar esta análise" : "O que você quer analisar?"}
+            >
+              <Textarea
+                id="analysis-prompt"
+                rows={3}
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={
+                  thread
+                    ? "Ex.: agora só do último trimestre, separando por vendedor"
+                    : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
+                }
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
+                {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
+              </Button>
+              {thread ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setThread(null);
+                    setPrompt("");
+                  }}
+                >
+                  Nova análise
+                </Button>
+              ) : null}
+            </div>
+
+            {lastAssistantTurn?.aiRunId && !running ? (
+              <div className="flex flex-col gap-3 border-t border-border pt-3">
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field htmlFor="save-name" label="Salvar esta análise como">
+                    <Input
+                      id="save-name"
+                      value={saveName}
+                      onChange={(event) => setSaveName(event.target.value)}
+                      placeholder="Ex.: Win rate trimestral"
+                    />
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    onClick={handleSave}
+                    disabled={saveName.trim().length < 3}
+                  >
+                    Salvar
+                  </Button>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field htmlFor="schedule-name" label="Agendar este pedido como">
+                    <Input
+                      id="schedule-name"
+                      value={scheduleName}
+                      onChange={(event) => setScheduleName(event.target.value)}
+                      placeholder="Ex.: Higiene do funil toda segunda"
+                    />
+                  </Field>
+                  <Field htmlFor="schedule-cadence" label="Frequência">
+                    <Select
+                      id="schedule-cadence"
+                      value={scheduleCadence}
+                      onValueChange={setScheduleCadence}
+                      options={[
+                        { value: "diaria", label: "Diária" },
+                        { value: "semanal", label: "Semanal" },
+                        { value: "mensal", label: "Mensal" },
+                      ]}
+                    />
+                  </Field>
+                  <Button
+                    variant="secondary"
+                    onClick={handleSchedule}
+                    disabled={scheduleName.trim().length < 3}
+                  >
+                    Agendar
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </section>
         </div>
 
-        {runIsBusy ? <SkeletonStack widths={["100%", "80%"]} /> : null}
-        {runFailed ? (
-          <p className="font-sans text-[12px] text-danger">
-            {run.errorMessage ?? `análise não concluída (status: ${run.status})`}
-          </p>
-        ) : null}
-        {run?.status === "concluido" && run.output ? (
-          <div className="flex flex-col gap-3">
-            <ResultView
-              title={run.output.title}
-              summary={run.output.summary}
-              blocks={run.output.blocks}
-            />
-            <div className="flex items-end gap-2">
-              <Field label="Nome para salvar" htmlFor="ai-analysis-save-name" className="flex-1">
-                <Input
-                  id="ai-analysis-save-name"
-                  value={saveName}
-                  onChange={(e) => setSaveName(e.target.value)}
-                  placeholder="Ex.: Win rate comparativo 2026x2025"
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void handleSave()}
-                disabled={saving}
-              >
-                {saving ? "Salvando…" : "Salvar análise"}
-              </Button>
-            </div>
-            {saveError ? <p className="font-sans text-[12px] text-danger">{saveError}</p> : null}
-          </div>
-        ) : null}
-      </div>
+        {/* ───────────────────────── lateral: por onde começar ──────────────────────────── */}
+        <aside className="flex flex-col gap-4">
+          <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
+            {suggestions.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">
+                Nenhuma variação relevante entre este mês e o anterior.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {suggestions.map((suggestion) => (
+                  <li key={suggestion.key}>
+                    <button
+                      type="button"
+                      onClick={() => submit(suggestion.prompt, { title: suggestion.title })}
+                      className="flex w-full flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2 text-left transition-colors hover:border-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Badge variant={suggestion.direction === "alta" ? "success" : "danger"}>
+                          {suggestion.direction === "alta" ? "↑" : "↓"}{" "}
+                          {Math.abs(suggestion.changePct)}%
+                        </Badge>
+                        <span className="font-sans text-[12px] font-medium text-text">
+                          {suggestion.title}
+                        </span>
+                      </span>
+                      <span className="font-sans text-[11px] text-text-muted">
+                        {suggestion.detail}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SideCard>
 
-      <div className="flex flex-col gap-3">
-        <h3 className="font-sans text-sm font-semibold text-text">Análises salvas</h3>
-        {savedLoading ? (
-          <SkeletonStack widths={["40%", "60%"]} />
-        ) : savedError ? (
-          <p className="font-sans text-xs text-danger">{savedError}</p>
-        ) : saved.length === 0 ? (
-          <EmptyState
-            title="Nenhuma análise salva ainda"
-            description="Faça um pedido acima e clique em “Salvar análise” para reabri-la aqui depois."
-          />
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {saved.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-sans text-[13px] font-medium text-text">{item.name}</p>
-                    <p className="font-sans text-[11px] text-text-muted">
-                      “{item.prompt}”
-                      {item.createdByName ? ` · criado por ${item.createdByName}` : ""}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
+          <SideCard title="Análises prontas">
+            <ul className="flex flex-col gap-1.5">
+              {gallery.map((item) => (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    onClick={() => submit(item.prompt, { title: item.title })}
+                    className="flex w-full flex-col rounded-ds px-2 py-1.5 text-left transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    <span className="font-sans text-[12px] font-medium text-text">
+                      {item.title}
+                    </span>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      {item.description}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </SideCard>
+
+          <SideCard title="Suas conversas">
+            {threads.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">Nenhuma conversa ainda.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {threads.slice(0, 8).map((item) => (
+                  <li key={item.id}>
+                    <button
                       type="button"
-                      variant="secondary"
-                      onClick={() => void handleOpenSaved(item.id)}
+                      onClick={() => openThread(item.id)}
+                      className="w-full truncate rounded-ds px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      Abrir
-                    </Button>
-                    <Button
+                      {item.title ?? "Sem título"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SideCard>
+
+          <SideCard title="Análises salvas">
+            {saved.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">Nenhuma análise salva.</p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {saved.slice(0, 8).map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2">
+                    <button
                       type="button"
-                      variant="secondary"
-                      onClick={() => void handleDeleteSaved(item.id)}
+                      onClick={async () => {
+                        setThread(null);
+                        setOpenedSaved(await getSavedAiAnalysis(item.id));
+                      }}
+                      className="flex-1 truncate rounded-ds px-2 py-1.5 text-left font-sans text-[12px] text-text transition-colors hover:bg-page-bg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                     >
-                      Remover
-                    </Button>
-                  </div>
-                </div>
-                {openedSaved?.id === item.id ? (
-                  <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
+                      {item.name}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await deleteSavedAiAnalysis(item.id).catch(() => undefined);
+                        await refreshSidebar();
+                      }}
+                      className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      remover
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SideCard>
+
+          <SideCard title="Agendadas" hint="Pulam automaticamente se o orçamento de IA estourar.">
+            {schedules.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">Nenhuma análise agendada.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {schedules.map((schedule) => (
+                  <li
+                    key={schedule.id}
+                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-sans text-[12px] font-medium text-text">
+                        {schedule.name}
+                      </span>
+                      <Badge variant={schedule.enabled ? "success" : "inactive"}>
+                        {schedule.cadence}
+                      </Badge>
+                    </div>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      Próxima: {new Date(schedule.nextRunAt).toLocaleDateString("pt-BR")}
+                      {schedule.lastRunStatus
+                        ? ` · última: ${SCHEDULE_STATUS[schedule.lastRunStatus] ?? schedule.lastRunStatus}`
+                        : ""}
+                    </span>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await toggleAnalysisSchedule(schedule.id, !schedule.enabled).catch(
+                            () => undefined,
+                          );
+                          await refreshSidebar();
+                        }}
+                        className="font-sans text-[11px] text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        {schedule.enabled ? "desativar" : "ativar"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await deleteAnalysisSchedule(schedule.id).catch(() => undefined);
+                          await refreshSidebar();
+                        }}
+                        className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        remover
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SideCard>
+        </aside>
       </div>
     </div>
+  );
+}
+
+const SCHEDULE_STATUS: Record<string, string> = {
+  disparado: "disparada",
+  pulado_orcamento: "pulada (orçamento de IA estourado)",
+  pulado_ia_desligada: "pulada (IA desligada)",
+};
+
+function SideCard({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3.5">
+      <div className="flex flex-col gap-0.5">
+        <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          {title}
+        </h2>
+        {hint ? <p className="font-sans text-[10px] text-text-muted">{hint}</p> : null}
+      </div>
+      {children}
+    </section>
   );
 }

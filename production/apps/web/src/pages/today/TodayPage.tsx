@@ -1,322 +1,851 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { EmptyState, MeterTile, PipelineFunnelChart, SkeletonStack, StatTile } from "design-system";
-import { claimCommunication } from "../../api/communications.js";
-import { completeTask } from "../../api/tasks.js";
-import type { TodayRecommendationDto } from "../../api/today.js";
-import { formatMeetingDateLabel } from "../meetings/format.js";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  Checkbox,
+  DistributionPieChart,
+  EmptyState,
+  MeterTile,
+  PipelineFunnelChart,
+  SkeletonStack,
+  StatTile,
+} from "design-system";
+import {
+  generateDailyBriefing,
+  getTodayOverview,
+  saveMyDayPreferences,
+  type MyDayBlock,
+  type TodayOverviewDto,
+} from "../../api/today.js";
+import { decideApprovalItem } from "../../api/approvals.js";
+import { ApiError } from "../../api/client.js";
 import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
-import { MiniCalendarWidget } from "./MiniCalendarWidget.js";
-import { NowCard } from "./NowCard.js";
-import { Panel, PanelEmpty, PanelRow } from "./Panels.js";
-import { RecommendationDetailPanel } from "./RecommendationDetailPanel.js";
-import { RecommendationRow } from "./RecommendationRow.js";
-import { useMyDayTasks } from "./useMyDayTasks.js";
-import { useTodayCalendarEvents } from "./useTodayCalendarEvents.js";
-import { useTodayMeetings } from "./useTodayMeetings.js";
-import { useTodayMetrics } from "./useTodayMetrics.js";
-import { useTodayRecommendations } from "./useTodayRecommendations.js";
-import { useTodayReviews } from "./useTodayReviews.js";
-import { useWaitingCommunications } from "./useWaitingCommunications.js";
 
 /**
- * Meu Dia (doc 12 §3 Fase 2, "Plano de Fidelidade de Interface") — estrutura completa
- * portada do protótipo/mockup (`design/app-shell-meu-dia-v1.html`): KPIs com sparkline,
- * "Agora" (próxima reunião), "Recomendações" (fila real de IA), e os 4 quadrantes (Aguardando
- * resposta/Agenda de hoje/Revisões pendentes/Tarefas). Todos os painéis já tinham dado real
- * religado em fases anteriores do Gate F, exceto "Aguardando resposta" (existia desde a Fase
- * 5, nunca religado aqui — achado real desta fase) e "Revisões pendentes" (novo). Os 4 KPIs
- * vêm de `GET /today/metrics` (agregação nova, doc 12 §6).
+ * **Meu Dia — o centro de operação** (doc 14 §2 Fase 6, escopo 2; D17).
+ *
+ * A tela era um mostruário de indicadores: 7 requisições independentes, aprovações só da
+ * categoria `ia`, e o mesmo conteúdo para vendedor e gestor. Agora ela responde à pergunta que
+ * o usuário faz ao abrir o CRM de manhã — *o que exige a minha decisão hoje?* — em quatro
+ * blocos, com **uma** requisição (`GET /today/overview`).
+ *
+ * **Layout fixo, blocos opcionais** (decisão do dono do produto, D17): a posição de cada bloco
+ * é a mesma para todo mundo; o que muda é quais estão ligados, salvo por usuário. "Central de
+ * pendências" não é desligável — é a razão de a tela existir.
  */
+
+const BLOCK_LABELS: Record<MyDayBlock, string> = {
+  pendencias: "Central de pendências",
+  painel_comercial: "Painel comercial",
+  briefing: "Briefing do dia",
+  foco: "Foco e contas em risco",
+  metas_pessoais: "Minhas metas",
+  agenda: "Agenda e tarefas",
+  equipe: "Equipe",
+};
+
+const OPTIONAL_BLOCKS: MyDayBlock[] = [
+  "painel_comercial",
+  "briefing",
+  "foco",
+  "metas_pessoais",
+  "agenda",
+  "equipe",
+];
+
+const SEVERITY_BADGE: Record<string, BadgeVariant> = {
+  critico: "danger",
+  alto: "danger",
+  medio: "warning",
+  baixo: "inactive",
+};
+
+const TARGET_BADGE: Record<string, BadgeVariant> = {
+  atingida: "success",
+  no_caminho: "success",
+  em_risco: "danger",
+  sem_dado: "inactive",
+};
+
+const TARGET_LABEL: Record<string, string> = {
+  atingida: "Atingida",
+  no_caminho: "No caminho",
+  em_risco: "Em risco",
+  sem_dado: "Sem dado",
+};
+
+/**
+ * Progresso de meta respeitando a UNIDADE da métrica: "0 de 1.500.000" sem moeda, ao lado de
+ * um rótulo que diz "Receita ganha", é o tipo de número que o leitor tem de adivinhar.
+ */
+function formatTargetProgress(actual: number, target: number, unit: string): string {
+  if (unit === "BRL" || unit === "moeda") {
+    return `${formatCurrencyBRL(actual)} de ${formatCurrencyBRL(target)}`;
+  }
+  const suffix = unit && unit !== "count" ? ` ${unit}` : "";
+  return `${actual.toLocaleString("pt-BR")} de ${target.toLocaleString("pt-BR")}${suffix}`;
+}
+
+function formatDate(value: string | null): string {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+}
+
+function formatTime(value: string): string {
+  return new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function Section({
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            {title}
+          </h2>
+          {subtitle ? <p className="font-sans text-[11px] text-text-muted">{subtitle}</p> : null}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
+  );
+}
+
 export function TodayPage() {
   const navigate = useNavigate();
-  const { data: myDay, loading: tasksLoading, refetch: refetchTasks } = useMyDayTasks();
-  const { meetings: todayMeetings } = useTodayMeetings();
-  const { events: todayCalendarEvents, loading: calendarEventsLoading } = useTodayCalendarEvents();
-  const { data: metrics, loading: metricsLoading } = useTodayMetrics();
-  const { recommendations, decide } = useTodayRecommendations();
-  const { ambiguousLeads } = useTodayReviews();
-  const { communications: waitingCommunications, loading: waitingLoading } =
-    useWaitingCommunications();
+  const [data, setData] = useState<TodayOverviewDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [customizing, setCustomizing] = useState(false);
+  const [briefingBusy, setBriefingBusy] = useState(false);
 
-  const [openRecommendation, setOpenRecommendation] = useState<TodayRecommendationDto | null>(null);
+  const load = useCallback(async () => {
+    const overview = await getTodayOverview();
+    setData(overview);
+    return overview;
+  }, []);
 
-  async function handleComplete(taskId: string) {
-    await completeTask(taskId);
-    refetchTasks();
+  useEffect(() => {
+    void load()
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : "Não foi possível carregar o Meu Dia."),
+      )
+      .finally(() => setLoading(false));
+    // A tela fica aberta o dia inteiro: sem esta atualização periódica, a central de pendências
+    // envelhece na cara do usuário. **15s** é o intervalo que os hooks antigos usavam e que o
+    // e2e de tarefas prova (`tasks-and-my-day.spec.ts`: concluir a tarefa em outro lugar tem de
+    // sumi-la daqui em até 20s, sem reload) — mexer nele quebraria uma garantia já provada.
+    const timer = window.setInterval(() => {
+      void load().catch(() => undefined);
+    }, 15_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const hidden = useMemo(() => new Set(data?.preferences.hiddenBlocks ?? []), [data]);
+  const isVisible = (block: MyDayBlock) => !hidden.has(block);
+
+  async function toggleBlock(block: MyDayBlock, visible: boolean) {
+    const next = new Set(hidden);
+    if (visible) next.delete(block);
+    else next.add(block);
+    const list = Array.from(next);
+    setData((current) => (current ? { ...current, preferences: { hiddenBlocks: list } } : current));
+    try {
+      await saveMyDayPreferences(list);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível salvar sua preferência.");
+      await load();
+    }
   }
 
-  function recordLabelFor(recommendation: TodayRecommendationDto | null): string {
-    if (!recommendation) return "";
-    return (
-      recommendation.relatedOpportunityName ??
-      recommendation.relatedLeadName ??
-      "Registro relacionado"
-    );
+  async function handleBriefing() {
+    setBriefingBusy(true);
+    try {
+      await generateDailyBriefing();
+      // O texto só existe quando a execução termina: o agregador consolida na leitura seguinte.
+      const poll = window.setInterval(async () => {
+        const overview = await load().catch(() => null);
+        if (!overview || overview.briefing.status !== "em_execucao") {
+          window.clearInterval(poll);
+          setBriefingBusy(false);
+        }
+      }, 3000);
+    } catch (err) {
+      setBriefingBusy(false);
+      setError(err instanceof ApiError ? err.message : "Não foi possível gerar o briefing.");
+    }
   }
 
-  async function executeRecommendation(recommendation: TodayRecommendationDto) {
-    await decide(recommendation.approvalId, recommendation.itemId, "aprovado");
-    setOpenRecommendation((current) =>
-      current?.itemId === recommendation.itemId ? null : current,
-    );
+  async function decide(approvalId: string, itemId: string, decision: "aprovado" | "rejeitado") {
+    try {
+      await decideApprovalItem(approvalId, itemId, decision);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível registrar a decisão.");
+    }
   }
 
-  async function dismissRecommendation(recommendation: TodayRecommendationDto) {
-    await decide(recommendation.approvalId, recommendation.itemId, "rejeitado");
-    setOpenRecommendation((current) =>
-      current?.itemId === recommendation.itemId ? null : current,
-    );
+  if (loading) return <SkeletonStack />;
+  if (!data) {
+    return <EmptyState title="Meu Dia indisponível" description={error ?? "Tente novamente."} />;
   }
 
-  const overdue = myDay?.overdue ?? [];
-  const dueToday = myDay?.dueToday ?? [];
-  const pendingCount = overdue.length + dueToday.length;
-  const nextMeeting = todayMeetings[0];
-
-  const loading = tasksLoading || metricsLoading;
+  const { pending, commercial, focus, personalTargets, agenda, team, role, briefing } = data;
+  const funnelTotal = commercial.pipelineOwned.funnel.reduce((sum, stage) => sum + stage.value, 0);
+  const hasRealOrigins = commercial.originDistribution.some(
+    (slice) => slice.key !== "sem_origem" && slice.value > 0,
+  );
+  const pendingCount =
+    pending.approvals.length +
+    pending.overdueTasks.length +
+    pending.overdueClosings.length +
+    pending.waitingCommunications.length +
+    pending.ambiguousLeads.length;
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Meu Dia</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          {new Date().toLocaleDateString("pt-BR", {
-            weekday: "long",
-            day: "2-digit",
-            month: "long",
-          })}{" "}
-          · O que precisa da sua atenção agora
-        </p>
-      </div>
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="text-xl font-semibold text-text">Meu Dia</h1>
+          <p className="font-sans text-[13px] text-text-soft">
+            {new Date(data.generatedAt).toLocaleDateString("pt-BR", {
+              weekday: "long",
+              day: "2-digit",
+              month: "long",
+            })}
+            {role.isManager ? " · visão de gestor" : " · visão de vendedor"}
+          </p>
+        </div>
+        <Button variant="secondary" onClick={() => setCustomizing((current) => !current)}>
+          {customizing ? "Fechar personalização" : "Personalizar blocos"}
+        </Button>
+      </header>
 
-      {loading ? (
-        <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <div className="rounded-ds border border-border bg-surface px-4 py-3.5">
-            <SkeletonStack widths={["40%", "70%"]} />
+      {customizing ? (
+        <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4">
+          <p className="font-sans text-[12px] text-text-soft">
+            O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu
+            usuário. A central de pendências não pode ser desligada.
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {OPTIONAL_BLOCKS.filter((block) => block !== "equipe" || role.isManager).map(
+              (block) => (
+                <label
+                  key={block}
+                  htmlFor={`block-${block}`}
+                  className="flex items-center gap-2 font-sans text-[12px] text-text"
+                >
+                  <Checkbox
+                    id={`block-${block}`}
+                    checked={isVisible(block)}
+                    onChange={(event) => toggleBlock(block, event.target.checked)}
+                  />
+                  {BLOCK_LABELS[block]}
+                </label>
+              ),
+            )}
+          </div>
+        </section>
+      ) : null}
+
+      {error ? (
+        <p className="rounded-ds border border-danger bg-danger-bg px-4 py-2.5 font-sans text-[12px] text-danger">
+          {error}
+        </p>
+      ) : null}
+
+      {/* ───────────────────────────── BLOCO 1 — central de pendências ─────────────────── */}
+      <Section
+        title="Central de pendências"
+        subtitle={
+          pendingCount === 0
+            ? "Nada exige sua decisão agora."
+            : `${pendingCount} ${pendingCount === 1 ? "item espera" : "itens esperam"} por você`
+        }
+      >
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <h3 className="font-sans text-[11px] font-medium text-text-muted">
+              Aprovações ({pending.approvals.length})
+            </h3>
+            {pending.approvals.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">Nenhuma aprovação pendente.</p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {pending.approvals.slice(0, 6).map((approval) => (
+                  <li
+                    key={approval.id}
+                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={approval.overdue ? "danger" : "warning"}>
+                        {approval.categoryLabel}
+                      </Badge>
+                      <span className="font-sans text-[13px] font-medium text-text">
+                        {approval.subject}
+                      </span>
+                    </div>
+                    <p className="font-sans text-[11px] text-text-muted">
+                      {approval.pendingItems} de {approval.totalItems} item(ns) pendente(s)
+                      {approval.requiredTierLevel !== null
+                        ? ` · alçada nível ${approval.requiredTierLevel}`
+                        : ""}
+                      {approval.deadlineAt
+                        ? ` · prazo ${formatDate(approval.deadlineAt)}${approval.overdue ? " (vencido)" : ""}`
+                        : ""}
+                      {approval.requestedByUserName
+                        ? ` · pedido por ${approval.requestedByUserName}`
+                        : ""}
+                    </p>
+                    {approval.items.length > 0 ? (
+                      <ul className="flex flex-col gap-1.5">
+                        {approval.items.slice(0, 3).map((item) => (
+                          <li
+                            key={item.id}
+                            className="flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <span className="font-sans text-[12px] text-text-soft">
+                              {item.label}
+                            </span>
+                            <span className="flex gap-2">
+                              <Button onClick={() => decide(approval.id, item.id, "aprovado")}>
+                                Aprovar
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                onClick={() => decide(approval.id, item.id, "rejeitado")}
+                              >
+                                Rejeitar
+                              </Button>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => navigate({ to: "/app/approvals" })}
+                      className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    >
+                      Abrir fila completa
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <h3 className="font-sans text-[11px] font-medium text-text-muted">
+              Recomendações de IA ({pending.aiRecommendations.length})
+            </h3>
+            {pending.aiRecommendations.length === 0 ? (
+              <p className="font-sans text-[12px] text-text-muted">
+                Nenhuma recomendação pendente.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {pending.aiRecommendations.slice(0, 4).map((item) => (
+                  <li
+                    key={item.itemId}
+                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  >
+                    <span className="font-sans text-[13px] font-medium text-text">
+                      {item.title}
+                    </span>
+                    {item.reason ? (
+                      <p className="font-sans text-[11px] text-text-muted">{item.reason}</p>
+                    ) : null}
+                    <div className="flex gap-2">
+                      <Button onClick={() => decide(item.approvalId, item.itemId, "aprovado")}>
+                        Aprovar
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => decide(item.approvalId, item.itemId, "rejeitado")}
+                      >
+                        Rejeitar
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <PendingList
+            title="Tarefas vencidas"
+            items={pending.overdueTasks.map((task) => ({
+              id: task.id,
+              label: task.title,
+              detail: `venceu em ${formatDate(task.dueAt)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/tasks" })}
+          />
+          <PendingList
+            title="Fechamentos atrasados"
+            items={pending.overdueClosings.map((opportunity) => ({
+              id: opportunity.id,
+              label: opportunity.name,
+              detail: `${opportunity.daysOverdue} dia(s) · ${formatCurrencyBRL(opportunity.value)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/opportunities" })}
+          />
+          <PendingList
+            title="Aguardando resposta"
+            items={pending.waitingCommunications.map((communication) => ({
+              id: communication.id,
+              label: communication.contactName ?? communication.channel,
+              detail: `última mensagem ${formatDate(communication.lastMessageAt)}`,
+            }))}
+            onOpen={() => navigate({ to: "/app/communications" })}
+          />
+          <PendingList
+            title="Revisões pendentes"
+            items={pending.ambiguousLeads.map((lead) => ({
+              id: lead.id,
+              label: lead.contactName ?? "Lead sem nome",
+              detail: `${lead.matches} correspondência(s)`,
+            }))}
+            onOpen={() => navigate({ to: "/app/leads" })}
+          />
+        </div>
+      </Section>
+
+      {/* ───────────────────────────── BLOCO 2 — painel comercial ──────────────────────── */}
+      {isVisible("painel_comercial") ? (
+        <Section title="Painel comercial">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <StatTile
+              label="Pipeline sob sua responsabilidade"
+              value={formatCurrencyBRL(commercial.pipelineOwned.value)}
+              delta={
+                commercial.pipelineOwned.deltaPct !== undefined
+                  ? {
+                      text: formatDeltaPct(commercial.pipelineOwned.deltaPct),
+                      trend: commercial.pipelineOwned.trend,
+                    }
+                  : undefined
+              }
+              sparklinePoints={commercial.pipelineOwned.sparkline}
+            />
+            <StatTile
+              label="Tempo médio de resposta"
+              value={`${commercial.avgResponseTimeHours.value.toFixed(1)} h`}
+              delta={
+                commercial.avgResponseTimeHours.deltaPct !== undefined
+                  ? {
+                      text: formatDeltaPct(commercial.avgResponseTimeHours.deltaPct),
+                      trend: commercial.avgResponseTimeHours.trend,
+                    }
+                  : undefined
+              }
+              sparklinePoints={commercial.avgResponseTimeHours.sparkline}
+            />
+            <StatTile
+              label="Aprovação das recomendações de IA"
+              value={`${Math.round(commercial.aiRecommendationApprovalRate.value)}%`}
+              delta={
+                commercial.aiRecommendationApprovalRate.deltaPts !== undefined
+                  ? {
+                      text: formatDeltaPts(commercial.aiRecommendationApprovalRate.deltaPts),
+                      trend: commercial.aiRecommendationApprovalRate.trend,
+                    }
+                  : undefined
+              }
+              sparklinePoints={commercial.aiRecommendationApprovalRate.sparkline}
+            />
+            {commercial.monthTarget ? (
+              <MeterTile
+                label={`Meta: ${commercial.monthTarget.label}`}
+                valueLabel={`${Math.round(commercial.monthTarget.attainmentRatio * 100)}%`}
+                pct={Math.max(0, Math.min(1, commercial.monthTarget.attainmentRatio)) * 100}
+                caption={formatTargetProgress(
+                  commercial.monthTarget.actualValue,
+                  commercial.monthTarget.targetValue,
+                  commercial.monthTarget.unit,
+                )}
+              />
+            ) : (
+              <MeterTile
+                label="Cobertura de stakeholders"
+                valueLabel={`${commercial.stakeholderCoverage.coveredCount}/${commercial.stakeholderCoverage.totalCount}`}
+                pct={
+                  commercial.stakeholderCoverage.totalCount === 0
+                    ? 0
+                    : (commercial.stakeholderCoverage.coveredCount /
+                        commercial.stakeholderCoverage.totalCount) *
+                      100
+                }
+                caption="Oportunidades abertas com decisor mapeado"
+              />
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">Funil</h3>
+              {funnelTotal > 0 ? (
+                // O funil tem largura mínima real (6 etapas com rótulo): em 390px ele
+                // transbordava, sobrepondo os rótulos. Rola por dentro, como o resto do
+                // conteúdo largo do produto — a página nunca rola na horizontal.
+                <div className="overflow-x-auto">
+                  <div className="min-w-[520px]">
+                    <PipelineFunnelChart
+                      stages={commercial.pipelineOwned.funnel.map((stage) => ({
+                        key: stage.key,
+                        label: stage.label,
+                        value: stage.value,
+                      }))}
+                      formatValue={(value) => formatCurrencyBRL(value)}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhuma oportunidade aberta na sua carteira — sem funil para mostrar.
+                </p>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">
+                Oportunidades abertas por origem
+              </h3>
+              {hasRealOrigins ? (
+                // Largura limitada: sem isto, a pizza esticava para a coluna inteira e ficava
+                // com o dobro da altura do funil ao lado, desalinhando a linha inteira.
+                <div className="max-w-[300px]">
+                  <DistributionPieChart
+                    slices={commercial.originDistribution}
+                    formatValue={(value) => String(value)}
+                  />
+                </div>
+              ) : (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhuma oportunidade aberta tem origem registrada — uma pizza de uma fatia só não
+                  diz nada.
+                </p>
+              )}
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
+      {/* ───────────────────────────── BLOCO 3 — briefing do dia ───────────────────────── */}
+      {isVisible("briefing") ? (
+        <Section
+          title="Briefing do dia"
+          subtitle={
+            briefing.generatedAt
+              ? `Gerado hoje às ${formatTime(briefing.generatedAt)} · uma chamada de IA por dia`
+              : "Uma chamada de IA por dia, sob pedido — nada é gerado sozinho."
+          }
+          action={
+            briefing.status === "concluido" ? null : (
+              <Button
+                onClick={handleBriefing}
+                disabled={briefingBusy || briefing.status === "em_execucao"}
+              >
+                {briefingBusy || briefing.status === "em_execucao" ? "Gerando…" : "Gerar briefing"}
+              </Button>
+            )
+          }
+        >
+          {briefing.lines.length > 0 ? (
+            <ul className="flex flex-col gap-1.5">
+              {briefing.lines.map((line) => (
+                <li key={line} className="font-sans text-[13px] text-text">
+                  • {line}
+                </li>
+              ))}
+            </ul>
+          ) : briefing.status === "falha" ? (
+            <p className="font-sans text-[12px] text-danger">
+              A geração do briefing falhou
+              {briefing.errorMessage ? `: ${briefing.errorMessage}` : "."}
+            </p>
+          ) : (
+            <p className="font-sans text-[12px] text-text-muted">
+              {briefing.status === "em_execucao"
+                ? "Gerando o briefing de hoje…"
+                : "Nenhum briefing gerado hoje."}
+            </p>
+          )}
+        </Section>
+      ) : null}
+
+      {/* ───────────────────────────── BLOCO 4 — foco e contas em risco ────────────────── */}
+      {isVisible("foco") ? (
+        <Section title="Foco e contas em risco">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">
+                As 3 oportunidades do dia
+              </h3>
+              {focus.opportunities.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhuma oportunidade aberta na sua carteira.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {focus.opportunities.map((opportunity) => (
+                    <li
+                      key={opportunity.id}
+                      className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans text-[13px] font-medium text-text">
+                          {opportunity.name}
+                        </span>
+                        <Badge variant={SEVERITY_BADGE[opportunity.severity] ?? "inactive"}>
+                          {formatCurrencyBRL(opportunity.value)}
+                        </Badge>
+                      </div>
+                      <p className="font-sans text-[11px] text-text-muted">
+                        {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">Contas em risco</h3>
+              {focus.riskSeriesIncomplete ? (
+                <p className="font-sans text-[11px] text-warning">
+                  A série de saúde por conta ainda não tem dois dias — não há como afirmar queda.
+                  Mostrando as contas com pior saúde atual.
+                </p>
+              ) : null}
+              {focus.accountsAtRisk.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhum snapshot de saúde de conta registrado ainda.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {focus.accountsAtRisk.map((account) => (
+                    <li
+                      key={account.companyId}
+                      className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-sans text-[13px] font-medium text-text">
+                          {account.name}
+                        </span>
+                        <span className="font-sans text-[12px] text-text">
+                          {account.score}
+                          {account.delta !== null ? (
+                            <span className="text-danger"> ({account.delta})</span>
+                          ) : null}
+                        </span>
+                      </div>
+                      {account.topFactor ? (
+                        <p className="font-sans text-[11px] text-text-muted">{account.topFactor}</p>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
+      {/* ───────────────────────────── metas pessoais ──────────────────────────────────── */}
+      {isVisible("metas_pessoais") ? (
+        <Section
+          title="Minhas metas"
+          subtitle="Metas pessoais — visíveis só para você, inclusive para o administrador."
+        >
+          {personalTargets.length === 0 ? (
+            <p className="font-sans text-[12px] text-text-muted">
+              Você ainda não criou nenhuma meta pessoal.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {personalTargets.map((target) => (
+                <div key={target.id} className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-[12px] font-medium text-text">
+                      {target.label}
+                    </span>
+                    <Badge variant={TARGET_BADGE[target.status] ?? "inactive"}>
+                      {TARGET_LABEL[target.status] ?? target.status}
+                    </Badge>
+                  </div>
+                  <MeterTile
+                    label={target.metricLabel}
+                    valueLabel={`${Math.round(target.attainmentRatio * 100)}%`}
+                    pct={Math.max(0, Math.min(1, target.attainmentRatio)) * 100}
+                    caption={formatTargetProgress(
+                      target.actualValue,
+                      target.targetValue,
+                      target.unit,
+                    )}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      {/* ───────────────────────────── agenda e tarefas ────────────────────────────────── */}
+      {isVisible("agenda") ? (
+        <Section title="Agenda e tarefas">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">
+                Reuniões de hoje
+              </h3>
+              {agenda.meetings.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">Nenhuma reunião hoje.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {agenda.meetings.map((meeting) => (
+                    <li key={meeting.id} className="font-sans text-[12px] text-text">
+                      {formatTime(meeting.scheduledAt)} · {meeting.title}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">
+                Agenda sincronizada
+              </h3>
+              {agenda.calendarEvents.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">Nenhum evento hoje.</p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {agenda.calendarEvents.map((event) => (
+                    <li key={event.id} className="font-sans text-[12px] text-text">
+                      {formatTime(event.startsAt)} · {event.title}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">Tarefas</h3>
+              {agenda.tasks.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhuma tarefa em aberto para hoje.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1">
+                  {agenda.tasks.slice(0, 8).map((task) => (
+                    <li key={task.id} className="font-sans text-[12px] text-text">
+                      {task.title}{" "}
+                      <span className="text-text-muted">· {formatDate(task.dueAt)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </Section>
+      ) : null}
+
+      {/* ───────────────────────────── bloco do gestor ─────────────────────────────────── */}
+      {team && isVisible("equipe") ? (
+        <Section
+          title="Equipe"
+          subtitle="Visível para quem gerencia equipe — ranking e onde intervir."
+        >
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">Ranking</h3>
+              <ul className="flex flex-col gap-1.5">
+                {team.ranking.map((member, index) => (
+                  <li key={member.userId} className="flex items-center justify-between gap-2">
+                    <span className="font-sans text-[12px] text-text">
+                      {index + 1}. {member.name}
+                    </span>
+                    <span className="font-sans text-[11px] text-text-muted">
+                      ganho 12m {formatCurrencyBRL(member.wonValue12m)} · aberto{" "}
+                      {formatCurrencyBRL(member.openValue)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="flex flex-col gap-2">
+              <h3 className="font-sans text-[11px] font-medium text-text-muted">Onde intervir</h3>
+              {team.interventions.length === 0 ? (
+                <p className="font-sans text-[12px] text-text-muted">
+                  Nenhum ponto de intervenção detectado.
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-1.5">
+                  {team.interventions.map((item) => (
+                    <li key={item.userId} className="flex flex-col">
+                      <span className="font-sans text-[12px] text-text">{item.name}</span>
+                      <span className="font-sans text-[11px] text-text-muted">{item.reason}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </Section>
+      ) : null}
+    </div>
+  );
+}
+
+function PendingList({
+  title,
+  items,
+  onOpen,
+}: {
+  title: string;
+  items: Array<{ id: string; label: string; detail: string }>;
+  onOpen: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-ds border border-border bg-page-bg px-3 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-sans text-[11px] font-medium text-text-muted">{title}</h3>
+        <span className="font-sans text-[11px] font-semibold text-text">{items.length}</span>
+      </div>
+      {items.length === 0 ? (
+        <p className="font-sans text-[11px] text-text-muted">Nada pendente.</p>
       ) : (
         <>
-          {metrics ? (
-            <div className="flex flex-col gap-2.5">
-              {metrics.pipelineOwned.funnel.length > 0 ? (
-                <div className="rounded-ds border border-border bg-surface px-4 py-3.5">
-                  <div className="mb-2 flex items-baseline justify-between">
-                    <span className="font-sans text-[10.5px] font-medium text-text-muted">
-                      Pipeline sob sua responsabilidade
-                    </span>
-                    <span className="font-sans text-[15px] font-semibold text-text">
-                      {formatCurrencyBRL(metrics.pipelineOwned.value)}
-                    </span>
-                  </div>
-                  <PipelineFunnelChart stages={metrics.pipelineOwned.funnel} />
-                </div>
-              ) : (
-                <StatTile
-                  label="Pipeline sob sua responsabilidade"
-                  value={formatCurrencyBRL(metrics.pipelineOwned.value)}
-                  delta={
-                    metrics.pipelineOwned.deltaPct !== undefined
-                      ? {
-                          text: formatDeltaPct(metrics.pipelineOwned.deltaPct),
-                          trend: metrics.pipelineOwned.trend,
-                        }
-                      : undefined
-                  }
-                  sparklinePoints={metrics.pipelineOwned.sparkline}
-                />
-              )}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <StatTile
-                  label="Tempo médio de resposta"
-                  value={`${metrics.avgResponseTimeHours.value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`}
-                  delta={
-                    metrics.avgResponseTimeHours.deltaPct !== undefined
-                      ? {
-                          text: formatDeltaPct(metrics.avgResponseTimeHours.deltaPct),
-                          trend: metrics.avgResponseTimeHours.trend,
-                        }
-                      : undefined
-                  }
-                  sparklinePoints={metrics.avgResponseTimeHours.sparkline}
-                />
-                <StatTile
-                  label="Aprovação das recomendações de IA"
-                  value={`${metrics.aiRecommendationApprovalRate.value}%`}
-                  delta={
-                    metrics.aiRecommendationApprovalRate.deltaPts !== undefined
-                      ? {
-                          text: formatDeltaPts(metrics.aiRecommendationApprovalRate.deltaPts),
-                          trend: metrics.aiRecommendationApprovalRate.trend,
-                        }
-                      : undefined
-                  }
-                  sparklinePoints={metrics.aiRecommendationApprovalRate.sparkline}
-                />
-                <MeterTile
-                  label="Cobertura de stakeholders"
-                  valueLabel={`${Math.round((metrics.stakeholderCoverage.coveredCount / (metrics.stakeholderCoverage.totalCount || 1)) * 100)}%`}
-                  pct={
-                    (metrics.stakeholderCoverage.coveredCount /
-                      (metrics.stakeholderCoverage.totalCount || 1)) *
-                    100
-                  }
-                  caption={`${metrics.stakeholderCoverage.coveredCount} de ${metrics.stakeholderCoverage.totalCount} oportunidades com decisor mapeado`}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start">
-            {nextMeeting ? (
-              <div className="min-w-0 flex-1">
-                <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Agora
-                </div>
-                <NowCard
-                  time={nextMeeting.scheduledAt}
-                  title={nextMeeting.title}
-                  subtitle={`${nextMeeting.briefingSummary ? "Briefing pronto" : "Sem briefing"} · ${nextMeeting.companyName ?? nextMeeting.opportunityName ?? "Interna"}`}
-                  onOpenBriefing={() => navigate({ to: `/app/meetings/${nextMeeting.id}` })}
-                  onViewOpportunity={
-                    nextMeeting.opportunityId
-                      ? () => navigate({ to: `/app/opportunities/${nextMeeting.opportunityId}` })
-                      : undefined
-                  }
-                />
-              </div>
-            ) : null}
-            <MiniCalendarWidget
-              meetings={todayMeetings}
-              events={todayCalendarEvents}
-              loading={calendarEventsLoading}
-              onOpenMeeting={(meetingId) => navigate({ to: `/app/meetings/${meetingId}` })}
-              onOpenCalendar={() => navigate({ to: "/app/calendar" })}
-            />
-          </div>
-
-          {recommendations.length > 0 ? (
-            <div>
-              <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Recomendações · {recommendations.length}{" "}
-                {recommendations.length === 1 ? "item" : "itens"}
-              </div>
-              <div className="flex flex-col overflow-hidden rounded-ds border border-border bg-surface">
-                {recommendations.map((recommendation) => (
-                  <RecommendationRow
-                    key={recommendation.itemId}
-                    recommendation={recommendation}
-                    recordLabel={recordLabelFor(recommendation)}
-                    onOpen={() => setOpenRecommendation(recommendation)}
-                    onDismiss={() => dismissRecommendation(recommendation)}
-                    onExecute={() => executeRecommendation(recommendation)}
-                  />
-                ))}
-              </div>
-            </div>
-          ) : (
-            <EmptyState
-              title="Nenhuma recomendação pendente"
-              description="Novas sugestões da IA aparecem aqui assim que o agente 'Qualidade do CRM' encontrar algo que precise da sua atenção."
-            />
-          )}
-
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <Panel title="Aguardando resposta" count={waitingCommunications.length}>
-              {waitingLoading || waitingCommunications.length === 0 ? (
-                <PanelEmpty>Nenhuma comunicação aguardando resposta.</PanelEmpty>
-              ) : (
-                waitingCommunications.map((communication) => (
-                  <PanelRow
-                    key={communication.id}
-                    avatarLabel="•"
-                    name={communication.contactName ?? communication.contactPhone}
-                    meta={communication.companyName ?? "Sem empresa vinculada"}
-                    actionLabel="Assumir"
-                    onAction={() =>
-                      claimCommunication(communication.id).then(() =>
-                        navigate({ to: "/app/communications" }),
-                      )
-                    }
-                  />
-                ))
-              )}
-            </Panel>
-            <Panel title="Agenda de hoje" count={todayMeetings.length}>
-              {todayMeetings.length === 0 ? (
-                <PanelEmpty>Nenhuma reunião agendada para hoje.</PanelEmpty>
-              ) : (
-                todayMeetings.map((meeting) => (
-                  <PanelRow
-                    key={meeting.id}
-                    avatarLabel="•"
-                    name={meeting.title}
-                    meta={`${formatMeetingDateLabel(meeting.scheduledAt)} · ${meeting.companyName ?? "Interna"}`}
-                    actionLabel="Ver"
-                    onAction={() => navigate({ to: `/app/meetings/${meeting.id}` })}
-                  />
-                ))
-              )}
-            </Panel>
-            <Panel title="Revisões pendentes" count={ambiguousLeads.length}>
-              {ambiguousLeads.length === 0 ? (
-                <PanelEmpty>Nenhuma associação ambígua pendente.</PanelEmpty>
-              ) : (
-                ambiguousLeads.map((lead) => (
-                  <PanelRow
-                    key={lead.id}
-                    avatarLabel="◆"
-                    name={`${lead.ambiguousMatches.length} ${lead.ambiguousMatches.length === 1 ? "associação ambígua" : "associações ambíguas"}`}
-                    meta={lead.contactName ?? lead.channelHandle}
-                    actionLabel="Revisar"
-                    onAction={() => navigate({ to: "/app/leads" })}
-                  />
-                ))
-              )}
-            </Panel>
-            <Panel title="Tarefas" count={pendingCount}>
-              {pendingCount === 0 ? (
-                <PanelEmpty>Nenhuma tarefa em aberto para hoje.</PanelEmpty>
-              ) : (
-                <>
-                  {overdue.length > 0 ? (
-                    <PanelRow
-                      avatarLabel={String(overdue.length)}
-                      avatarTone="danger"
-                      name="Atrasadas"
-                      meta={`${overdue.length} ${overdue.length === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`}
-                      actionLabel="Ver"
-                      onAction={() => navigate({ to: "/app/tasks" })}
-                    />
-                  ) : null}
-                  {dueToday.slice(0, 6).map((task) => (
-                    <PanelRow
-                      key={task.id}
-                      avatarLabel={task.priority === "alta" ? "!" : "•"}
-                      avatarTone={task.priority === "alta" ? "danger" : "default"}
-                      name={task.title}
-                      meta={
-                        task.companyName ?? task.opportunityName ?? task.personName ?? "Sem vínculo"
-                      }
-                      actionLabel="Concluir"
-                      onAction={() => handleComplete(task.id)}
-                    />
-                  ))}
-                </>
-              )}
-            </Panel>
-          </div>
+          <ul className="flex flex-col gap-1">
+            {items.slice(0, 4).map((item) => (
+              <li key={item.id} className="flex flex-col">
+                <span className="font-sans text-[12px] text-text">{item.label}</span>
+                <span className="font-sans text-[10px] text-text-muted">{item.detail}</span>
+              </li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={onOpen}
+            className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            Ver todos
+          </button>
         </>
       )}
-
-      <RecommendationDetailPanel
-        recommendation={openRecommendation}
-        recordLabel={recordLabelFor(openRecommendation)}
-        onOpenChange={(open) => !open && setOpenRecommendation(null)}
-        onExecute={() => openRecommendation && executeRecommendation(openRecommendation)}
-        onDismiss={() => openRecommendation && dismissRecommendation(openRecommendation)}
-      />
     </div>
   );
 }

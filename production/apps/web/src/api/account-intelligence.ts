@@ -1,56 +1,185 @@
 import { apiGet, apiPost } from "./client.js";
 
-export interface AccountInfluenceEntry {
-  name: string;
-  role?: string;
-  influenceLevel: "alto" | "medio" | "baixo";
-  evidence: string;
+/**
+ * Cliente da aba Inteligência (doc 14 §2 Fase 6, escopo 1).
+ *
+ * ⚠ **Duas naturezas de dado, separadas de propósito na resposta**: `facts` é determinístico —
+ * recalculado no banco a cada abertura, custo zero, sempre fresco. `generated` é o cache da
+ * chamada de IA, com `cache.staleReason` dizendo POR QUE está velho quando está. A tela precisa
+ * dessa distinção para não rotular como "análise de IA" um número que o Postgres contou.
+ */
+
+export type AccountHealthSeverity = "saudavel" | "atencao" | "risco" | "critico";
+export type RiskSeverity = "critico" | "alto" | "medio" | "baixo";
+
+export interface AccountHealthFactor {
+  key: string;
+  label: string;
+  impact: number;
+  severity: AccountHealthSeverity;
 }
 
-/**
- * `influenceMap`/`sowEstimate`/`purchasingPower` podem estar ausentes: o runtime de agentes
- * permite o modelo responder em texto livre (só `summary`) quando decide que não há dado
- * real suficiente para a análise estruturada — mesmo caminho honesto já usado pelos outros
- * 7 agentes (doc 12 §3 Fase 16, achado real de validação).
- */
-export interface AccountIntelligenceOutput {
-  summary: string;
-  influenceMap?: AccountInfluenceEntry[];
-  sowEstimate?: string;
-  purchasingPower?: "alto" | "medio" | "baixo";
+export interface AccountHealthMetrics {
+  openOpportunities: number;
+  openOpportunitiesValue: number;
+  openOpportunitiesWithoutNextAction: number;
+  openOpportunitiesOverdueClose: number;
+  openOpportunitiesStale21d: number;
+  wonOpportunities12m: number;
+  lostOpportunities12m: number;
+  contactsTotal: number;
+  contactsWithDecisionRole: number;
+  contactsHostileWithoutPlan: number;
+  daysSinceLastInteraction: number | null;
+  registrationIrregular: boolean;
+  hasOwner: boolean;
+  openTasks: number;
+  overdueTasks: number;
+  meetings90d: number;
+}
+
+export interface AccountRisk {
+  key: string;
+  label: string;
+  detail: string;
+  severity: RiskSeverity;
+  entity: "company" | "opportunity" | "person";
+  entityId: string | null;
+  entityLabel: string | null;
+}
+
+export interface AccountDigestEntry {
+  kind: string;
+  label: string;
+  occurredAt: string;
+  entityId: string | null;
+}
+
+export interface AccountWhitespace {
+  available: boolean;
+  unavailableReason: string | null;
+  purchased: Array<{ id: string; name: string }>;
+  offered: Array<{ id: string; name: string }>;
+  whitespace: Array<{
+    id: string;
+    name: string;
+    category: string | null;
+    adoptedByAccounts: number;
+  }>;
+}
+
+export interface AccountBenchmark {
+  peerCount: number;
+  criteria: string;
+  metrics: Array<{
+    key: string;
+    label: string;
+    accountValue: number | null;
+    peerMedian: number | null;
+    direction: "maior_melhor" | "menor_melhor";
+  }>;
+}
+
+export interface AccountFacts {
+  health: {
+    score: number;
+    severity: AccountHealthSeverity;
+    factors: AccountHealthFactor[];
+    metrics: AccountHealthMetrics;
+  };
+  risks: AccountRisk[];
+  digest: { since: string | null; isFirstVisit: boolean; entries: AccountDigestEntry[] };
+  whitespace: AccountWhitespace;
+  benchmark: AccountBenchmark;
+  watermarkAt: string | null;
+}
+
+export interface AccountGeneratedSections {
+  executiveSummary?: string;
+  summary?: string;
+  sowEstimate?: {
+    percent: number;
+    potentialAnnual: number;
+    currentAnnual: number;
+    gap: number;
+    rationale: string;
+  };
+  purchasingPower?: { level: "alto" | "medio" | "baixo"; rationale: string; basedOn: string };
+  influenceMap?: Array<{
+    name: string;
+    role?: string;
+    influenceLevel: "alto" | "medio" | "baixo";
+    stance?: string;
+    evidence: string;
+  }>;
+  nextBestActions?: Array<{
+    title: string;
+    why: string;
+    actionType: "criar_tarefa";
+    suggestedDueInDays: number;
+  }>;
+  meetingBriefing?: { agenda: string[]; questions: string[]; watchOuts: string[] };
+  conversation?: {
+    topics: string[];
+    objections: string[];
+    sentiment: "positivo" | "neutro" | "negativo" | "sem_dado";
+    sentimentEvidence: string;
+  };
+}
+
+export interface AccountIntelligencePanelDto {
+  facts: AccountFacts;
+  generated: {
+    sections: AccountGeneratedSections;
+    evidence: string | null;
+    confidence: number | null;
+    generatedAt: string;
+    model: string | null;
+    costUsd: number;
+  } | null;
+  cache: {
+    isStale: boolean;
+    staleReason: "nunca_gerado" | "evento_novo" | "idade" | null;
+    staleLabel: string | null;
+    ageHours: number | null;
+  };
+  run: { id: string; status: string; errorMessage: string | null; createdAt: string } | null;
 }
 
 export interface AccountIntelligenceRunDto {
   id: string;
-  triggerType: string;
   status: string;
-  output: AccountIntelligenceOutput | null;
+  output: (AccountGeneratedSections & { answer?: string; kind?: string }) | null;
   evidence: string | null;
   confidence: string | null;
   errorMessage: string | null;
+  consolidated: boolean;
   createdAt: string;
   finishedAt: string | null;
 }
 
-export interface EnrichAccountIntelligenceResult {
-  runId: string;
-  contactsUpserted: number;
-  contactsError: string | null;
+export function getAccountIntelligencePanel(
+  companyId: string,
+): Promise<AccountIntelligencePanelDto> {
+  return apiGet(`/companies/${companyId}/intelligence`);
 }
 
-/**
- * Cliente real de inteligência de conta (doc 12 §3 Fase 16) — `enrichAccountIntelligence`
- * dispara o fluxo real (contatos via Econodata + síntese de IA); o chamador faz polling em
- * `getAccountIntelligence` até `status` sair de `'em_execucao'` (mesmo padrão de `ai.ts`).
- */
-export function getAccountIntelligence(
+export function generateAccountIntelligence(
   companyId: string,
+): Promise<{ runId: string; contactsUpserted: number; contactsError: string | null }> {
+  return apiPost(`/companies/${companyId}/intelligence/generate`, {});
+}
+
+export function askAccountIntelligence(
+  companyId: string,
+  question: string,
+): Promise<{ runId: string }> {
+  return apiPost(`/companies/${companyId}/intelligence/ask`, { question });
+}
+
+export function getAccountIntelligenceRun(
+  companyId: string,
+  runId: string,
 ): Promise<AccountIntelligenceRunDto | null> {
-  return apiGet(`/companies/${companyId}/account-intelligence`);
-}
-
-export function enrichAccountIntelligence(
-  companyId: string,
-): Promise<EnrichAccountIntelligenceResult> {
-  return apiPost(`/companies/${companyId}/account-intelligence/enrich`, {});
+  return apiGet(`/companies/${companyId}/intelligence/runs/${runId}`);
 }

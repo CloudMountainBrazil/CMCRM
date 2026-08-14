@@ -20,7 +20,9 @@ import { test, expect } from "@playwright/test";
  * "Inteligência"), com o mesmo mecanismo `evidence` já usado por `propose_suggestion`.
  */
 test("inteligência de conta: gatilho automático real (estratégica) vs. sob demanda (comum), análise real de IA chega na tela", async ({ page, request }) => {
-  test.setTimeout(120_000);
+  // Fase 6 do doc 14: a geração passou a produzir uma análise estruturada inteira (7 seções)
+  // numa chamada — leva mais tempo de modelo que a versão de 2 campos da Fase 16.
+  test.setTimeout(420_000);
   const stamp = Date.now();
   const adminEmail = `admin@fase16-ai-e2e-${stamp}.test`;
   const adminPassword = "SenhaForte123!";
@@ -61,28 +63,30 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   await page.waitForURL(/\/app\/companies\/[0-9a-f-]+$/);
 
   await page.getByRole("tab", { name: "Inteligência" }).click();
-  await expect(page.getByText("Nenhuma análise gerada ainda")).toBeVisible();
+  // Fase 6 do doc 14: a aba passou a mostrar os fatos determinísticos SEM custo, e a análise
+  // de IA virou um cache explícito com o botão ao lado ("Enriquecer" → "Gerar análise").
+  await expect(page.getByText("Análise de IA ainda não gerada")).toBeVisible();
+  await expect(page.getByText("Health score da conta")).toBeVisible();
 
-  // --- sob demanda: botão "Enriquecer" dispara o fluxo real, mesmo sem contato novo -----
-  await page.getByRole("button", { name: "Enriquecer" }).click();
+  // --- sob demanda: o botão dispara o fluxo real, mesmo sem contato novo ----------------
+  await page.getByRole("button", { name: "Gerar análise" }).click();
   // `getByText("Concluído")` sem escopo casa também com o rodapé de jobs ("Sincronização de
   // calendário — concluído"), o que torna a asserção não determinística: passa ou quebra por
   // strict mode dependendo de quais jobs rodaram antes. Escopado ao painel de Inteligência.
-  await expect(
-    page.getByRole("tabpanel").getByText("Concluído", { exact: true }),
-  ).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText("Disparo manual", { exact: false })).toBeVisible();
-  // Visão geral real da IA (achado real desta fase: sem dado nenhum — nem contato, nem
-  // oportunidade —, o modelo real às vezes responde em texto livre sem citar `evidence`
-  // estruturado; mesmo caminho honesto já usado pelos outros 7 agentes, `agent-runtime.ts`
-  // "modelo respondeu sem chamar nenhuma tool terminal" — por isso este teste não presume
-  // que `evidence`/mapa de influência estruturado sempre aparece, só que a análise real roda).
-  await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Atualizar análise" })).toBeVisible({
+    timeout: 240_000,
+  });
+  await expect(page.getByText("Análise de IA em cache")).toBeVisible();
+  // Fase 6 do doc 14: a resposta em texto livre DEIXOU de ser um final aceitável para este
+  // agente (`requiresStructuredTerminal` em `agent-runtime.ts`) — o schema é obrigatório, e é
+  // por isso que o sumário executivo pode ser exigido aqui, o que a versão anterior deste
+  // teste explicitamente não podia fazer.
+  await expect(page.getByText("Sumário executivo")).toBeVisible();
 
   // --- cooldown real (achado MÉDIO da revisão de segurança desta fase): reclicar em
   // "Enriquecer" logo em seguida é bloqueado com erro real e visível — controle de custo
   // real (Econodata + orçamento de IA), não só um gap registrado.
-  await page.getByRole("button", { name: "Enriquecer" }).click();
+  await page.getByRole("button", { name: "Atualizar análise" }).click();
   await expect(page.getByText("já teve um enriquecimento", { exact: false })).toBeVisible({ timeout: 10_000 });
 
   // --- 2. Empresa ESTRATÉGICA — marcar dispara o MESMO fluxo real automaticamente -------
@@ -100,13 +104,8 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   await expect(page.getByRole("button", { name: "Editar" })).toBeVisible(); // dialog fechado = PATCH concluído (gatilho automático já disparado no servidor)
 
   await page.getByRole("tab", { name: "Inteligência" }).click();
-  await expect(page.getByText("Conta estratégica — enriquecimento automático real", { exact: false })).toBeVisible();
-  // Sem clicar em "Enriquecer" — a análise já foi disparada pelo servidor na transição false→true.
-  // `getByText("Concluído")` sem escopo casa também com o rodapé de jobs ("Sincronização de
-  // calendário — concluído"), o que torna a asserção não determinística: passa ou quebra por
-  // strict mode dependendo de quais jobs rodaram antes. Escopado ao painel de Inteligência.
-  await expect(
-    page.getByRole("tabpanel").getByText("Concluído", { exact: true }),
-  ).toBeVisible({ timeout: 45_000 });
-  await expect(page.getByText("Disparo automático", { exact: false })).toBeVisible();
+  // Sem clicar em nada — a análise já foi disparada pelo servidor na transição false→true, e o
+  // painel consolida o resultado no cache assim que a execução conclui.
+  await expect(page.getByText("Análise de IA em cache")).toBeVisible({ timeout: 240_000 });
+  await expect(page.getByText("Sumário executivo")).toBeVisible();
 });

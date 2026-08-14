@@ -6,6 +6,17 @@ import { createDb, createPool, withScheduler, withTenant, type Database } from "
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
+import {
+  captureAccountHealthSnapshots,
+  type AccountHealthSnapshotResult,
+} from "./health/account-health-snapshot.js";
+import {
+  runAnalysisScheduleSweep,
+  type AnalysisScheduleSweepResult,
+} from "./ai/analysis-schedule-sweep.js";
+
+// Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
+export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult };
 export type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
 
@@ -88,6 +99,56 @@ function getRetentionDb(): Kysely<Database> {
     retentionDbInstance = createDb(createPool(connectionString, 2));
   }
   return retentionDbInstance;
+}
+
+export interface CaptureAccountHealthInput {
+  /** Execução manual limitada a uma organização; ausente quando é o Schedule diário. */
+  organizationId?: string;
+}
+
+/**
+ * Fase 6 do doc 14: snapshot diário de saúde POR CONTA. Mesma fronteira de activity e mesmo
+ * registro em `job_runs` da varredura irmã — a Administração precisa poder ver que a série
+ * parou de crescer, senão "o health score não caiu" e "a varredura não rodou" ficam
+ * indistinguíveis na tela.
+ */
+export async function captureAccountHealthActivity(
+  input: CaptureAccountHealthInput = {},
+): Promise<AccountHealthSnapshotResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "snapshot_saude_conta", 1);
+  try {
+    const result = await captureAccountHealthSnapshots(db, input.organizationId);
+    const detail = `${result.organizationsScanned} organização(ões), ${result.accountsScanned} conta(s), ${result.snapshotsWritten} snapshot(s)${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await finishJobRun(db, jobRunId, "falhou", message);
+    throw error;
+  }
+}
+
+/**
+ * Fase 6 do doc 14: varredura dos agendamentos de Análise de IA. Devolve as execuções criadas
+ * para o workflow disparar cada agente — a chamada ao provedor continua acontecendo só dentro
+ * de `runAiAgentActivity` (ADR 0005 §4 item 6).
+ */
+export async function sweepAnalysisSchedulesActivity(): Promise<AnalysisScheduleSweepResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "analises_agendadas", 1);
+  try {
+    const result = await runAnalysisScheduleSweep(db);
+    const detail = `${result.due} vencido(s), ${result.triggered.length} disparado(s), ${result.skippedBudget} pulado(s) por orçamento/IA desligada${result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : ""}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await finishJobRun(db, jobRunId, "falhou", message);
+    throw error;
+  }
 }
 
 export interface CapturePipelineHealthInput {

@@ -1,0 +1,110 @@
+import { BadRequestException, Inject, Injectable } from "@nestjs/common";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+
+/**
+ * Blocos do Meu Dia que o usuário pode ligar/desligar (D17: "layout fixo com blocos que o
+ * usuário liga/desliga, preferência salva").
+ *
+ * ⚠ **Layout fixo, de propósito.** O dono do produto decidiu blocos com posição fixa e
+ * visibilidade opcional — não um dashboard arrastável. A ordem abaixo É a ordem da tela; a
+ * preferência guarda apenas quais estão visíveis.
+ *
+ * ⚠ `pendencias` não é desligável: é a razão de a tela existir (aprovação vencendo, tarefa
+ * atrasada, SLA estourado). Um usuário que a desligasse deixaria de ver o que só aparece ali —
+ * e descobriria o problema pelo cliente.
+ */
+export const MY_DAY_BLOCKS = [
+  "pendencias",
+  "painel_comercial",
+  "briefing",
+  "foco",
+  "metas_pessoais",
+  "agenda",
+  "equipe",
+] as const;
+
+export type MyDayBlock = (typeof MY_DAY_BLOCKS)[number];
+
+const ALWAYS_ON: MyDayBlock[] = ["pendencias"];
+
+export const MY_DAY_BLOCK_LABELS: Record<MyDayBlock, string> = {
+  pendencias: "Central de pendências",
+  painel_comercial: "Painel comercial",
+  briefing: "Briefing do dia",
+  foco: "Foco e contas em risco",
+  metas_pessoais: "Minhas metas",
+  agenda: "Agenda e tarefas",
+  equipe: "Equipe (gestor)",
+};
+
+export interface MyDayPreferences {
+  hiddenBlocks: MyDayBlock[];
+}
+
+const SCOPE = "meu_dia";
+
+/**
+ * Dona de `user_ui_preferences` (migration 0054).
+ *
+ * ⚠ **Preferência é dado do PRÓPRIO usuário.** Toda leitura e escrita filtra por `user_id` do
+ * viewer autenticado — a RLS garante o recorte por organização, mas não por pessoa, e sem este
+ * filtro um usuário poderia ler (ou sobrescrever) a tela de outro dentro do mesmo tenant.
+ */
+@Injectable()
+export class TodayPreferencesService {
+  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  async get(tenantContext: TenantContext, userId: string): Promise<MyDayPreferences> {
+    const row = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("user_ui_preferences")
+        .select(["value"])
+        .where("user_id", "=", userId)
+        .where("scope", "=", SCOPE)
+        .executeTakeFirst(),
+    );
+    if (!row) return { hiddenBlocks: [] };
+    const value = row.value as { hiddenBlocks?: unknown };
+    const hidden = Array.isArray(value.hiddenBlocks) ? value.hiddenBlocks : [];
+    return {
+      hiddenBlocks: hidden.filter((block): block is MyDayBlock =>
+        MY_DAY_BLOCKS.includes(block as MyDayBlock),
+      ),
+    };
+  }
+
+  async save(
+    tenantContext: TenantContext,
+    userId: string,
+    hiddenBlocks: string[],
+  ): Promise<MyDayPreferences> {
+    const invalid = hiddenBlocks.filter((block) => !MY_DAY_BLOCKS.includes(block as MyDayBlock));
+    if (invalid.length > 0) {
+      throw new BadRequestException(`bloco desconhecido: ${invalid.join(", ")}`);
+    }
+    const blocked = hiddenBlocks.filter((block) => ALWAYS_ON.includes(block as MyDayBlock));
+    if (blocked.length > 0) {
+      throw new BadRequestException(
+        `estes blocos não podem ser desligados: ${blocked.join(", ")} — é o que a tela existe para mostrar`,
+      );
+    }
+    const value = JSON.stringify({ hiddenBlocks });
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .insertInto("user_ui_preferences")
+        .values({
+          organization_id: tenantContext.organizationId,
+          user_id: userId,
+          scope: SCOPE,
+          value,
+        })
+        .onConflict((oc) =>
+          oc.columns(["organization_id", "user_id", "scope"]).doUpdateSet({ value }),
+        )
+        .execute();
+    });
+    return { hiddenBlocks: hiddenBlocks as MyDayBlock[] };
+  }
+}

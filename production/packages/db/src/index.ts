@@ -27,4 +27,13 @@ export type {
   SlaEventsTable,
   CnaeSecondaryEntry,
   EnrichedAddress,
+  AccountIntelligenceSnapshotsTable,
+  AccountHealthSnapshotsTable,
+  AccountHealthMetrics,
+  AccountVisitsTable,
+  UserUiPreferencesTable,
+  DailyBriefingsTable,
+  AiAnalysisThreadsTable,
+  AiAnalysisTurnsTable,
+  AiAnalysisSchedulesTable,
 } from "./types.js";
