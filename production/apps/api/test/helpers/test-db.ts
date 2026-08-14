@@ -171,6 +171,7 @@ export async function createSyntheticUser(
       email,
       name: email,
       role,
+      is_master_email: false,
       ...(permissionProfileId ? { permission_profile_id: permissionProfileId } : {}),
     })
     .returning(["id", "email", "role"])

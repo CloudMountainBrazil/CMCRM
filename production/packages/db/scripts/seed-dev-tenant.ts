@@ -84,6 +84,9 @@ async function main() {
         email: userEmail,
         name: "Admin CMCRM Dev",
         role: "org_admin",
+        // Fase 9 (D32): mesmo raciocinio do bootstrap real -- o admin criado aqui e o
+        // e-mail mestre da organizacao seedada.
+        is_master_email: true,
       })
       .onConflict((oc) => oc.columns(["organization_id", "email"]).doNothing())
       .execute();
