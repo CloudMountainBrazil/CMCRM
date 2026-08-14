@@ -43,14 +43,12 @@ function makeServices() {
       setAiSuggestionPending: vi.fn().mockResolvedValue(undefined),
     },
     opportunities: {
-      findById: vi
-        .fn()
-        .mockResolvedValue({
-          id: "opp-1",
-          risks: [],
-          companyId: "company-1",
-          stageId: "stage-old",
-        }),
+      findById: vi.fn().mockResolvedValue({
+        id: "opp-1",
+        risks: [],
+        companyId: "company-1",
+        stageId: "stage-old",
+      }),
       update: vi.fn().mockResolvedValue({ id: "opp-1" }),
       moveStage: vi.fn().mockResolvedValue({ id: "opp-1" }),
     },
