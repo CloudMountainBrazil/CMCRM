@@ -3,6 +3,7 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { LeadsModule } from "../leads/leads.module.js";
 import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
+import { TasksModule } from "../tasks/tasks.module.js";
 import { AiActionsController } from "./ai-actions.controller.js";
 import { AiActionsService } from "./ai-actions.service.js";
 
@@ -15,7 +16,7 @@ import { AiActionsService } from "./ai-actions.service.js";
  * que já têm validação de negócio própria (mudança de etapa, campo de lead).
  */
 @Module({
-  imports: [IdentityModule, PermissionsModule, OpportunitiesModule, LeadsModule],
+  imports: [IdentityModule, PermissionsModule, OpportunitiesModule, LeadsModule, TasksModule],
   controllers: [AiActionsController],
   providers: [AiActionsService],
   exports: [AiActionsService],

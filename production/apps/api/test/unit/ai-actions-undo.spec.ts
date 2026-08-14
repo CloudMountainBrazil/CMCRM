@@ -3,7 +3,9 @@ import { afterAll, describe, expect, it } from "vitest";
 import { AiActionsService } from "../../src/modules/ai-actions/ai-actions.service.js";
 import { LeadsService } from "../../src/modules/leads/leads.service.js";
 import { OpportunitiesService } from "../../src/modules/opportunities/opportunities.service.js";
+import { TasksService } from "../../src/modules/tasks/tasks.service.js";
 import {
+  assignProfileBySlug,
   closeTestDbConnections,
   createSyntheticCompany,
   createSyntheticOpportunity,
@@ -32,7 +34,18 @@ import {
 function buildAiActions(): AiActionsService {
   const opportunities = new OpportunitiesService(getAppDb());
   const leads = new LeadsService(getAppDb(), opportunities);
-  return new AiActionsService(getAppDb(), opportunities, leads);
+  // `resolveTaskScopeCondition` só usa `resolveViewer`/`resolveScopeCondition` (consulta
+  // `users`/`permission_profiles`/`teams` direto) — não toca companies/opportunities/people/
+  // aiRuns, então os 4 últimos parâmetros do construtor podem ficar `null` aqui, mesmo atalho
+  // deliberado já usado em `tasks-bulk-action.spec.ts`.
+  const tasks = new TasksService(
+    getAppDb(),
+    null as never,
+    null as never,
+    null as never,
+    null as never,
+  );
+  return new AiActionsService(getAppDb(), opportunities, leads, tasks);
 }
 
 async function insertUndoLog(params: {
@@ -511,18 +524,113 @@ describe("AiActionsService.undo — reversor real de ai_action_undo_log (doc 14 
     });
 
     const aiActions = buildAiActions();
-    const filtered = await aiActions.listUndoable(tenantOf(org, admin), {
+    const filtered = await aiActions.listUndoable(tenantOf(org, admin), admin.email, {
       entityTable: "tasks",
       entityId: taskId,
     });
     expect(filtered.map((r) => r.id)).toEqual([logId]);
 
-    const general = await aiActions.listUndoable(tenantOf(org, admin));
+    const general = await aiActions.listUndoable(tenantOf(org, admin), admin.email);
     expect(general.map((r) => r.id).sort()).toEqual([logId, otherLogId].sort());
 
     await aiActions.undo(tenantOf(org, admin), admin.email, logId, admin.id);
-    const afterUndo = await aiActions.listUndoable(tenantOf(org, admin));
+    const afterUndo = await aiActions.listUndoable(tenantOf(org, admin), admin.email);
     expect(afterUndo.map((r) => r.id)).toEqual([otherLogId]);
+
+    await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
+  });
+
+  it("achado Alto (IDOR) da revisao de seguranca Fase 7: viewer fora do escopo nao consegue desfazer (=apagar) tarefa de outro responsavel via POST /ai-actions/:id/undo; escopo continua funcionando", async () => {
+    const org = await createSyntheticOrg("fase07-undo-task-scope");
+    const admin = await createSyntheticUser(org, "admin@fase07-undo-task-scope.test", "org_admin");
+    const ana = await createSyntheticUser(org, "ana@fase07-undo-task-scope.test", "member");
+    const bruno = await createSyntheticUser(org, "bruno@fase07-undo-task-scope.test", "member");
+    await assignProfileBySlug(org, bruno.id, "pre-vendas");
+
+    // Cenario exato confirmado pela revisao: tarefa criada pelo agente 'reunioes' para Ana —
+    // Bruno (pre-vendas) nao e responsavel nem criador, nenhum vinculo com a tarefa.
+    const anaTaskId = await createSyntheticTask(org, {
+      title: "Ligar para o cliente (agente reunioes)",
+      assigneeUserId: ana.id,
+      createdByUserId: admin.id,
+    });
+    const logId = await insertUndoLog({
+      orgId: org.id,
+      actionType: "create_meeting_action_items",
+      entityTable: "tasks",
+      entityId: anaTaskId,
+      undoPayload: { taskId: anaTaskId },
+      performedByUserId: admin.id,
+    });
+
+    const aiActions = buildAiActions();
+    // Bruno chama POST /ai-actions/:id/undo sobre a entrada de undo da tarefa de Ana — recusado,
+    // mesma mensagem generica de "ja nao existe" que a rota usa para id inexistente (nao e
+    // oraculo de existencia).
+    await expect(
+      aiActions.undo(tenantOf(org, bruno), bruno.email, logId, bruno.id),
+    ).rejects.toMatchObject({ status: 409, message: expect.stringContaining("já não existe") });
+
+    const taskAfterAttack = await getMigratorDb()
+      .selectFrom("tasks")
+      .select(["id"])
+      .where("id", "=", anaTaskId)
+      .executeTakeFirst();
+    expect(taskAfterAttack).toBeTruthy(); // NUNCA apagada por quem esta fora do escopo
+
+    // Dentro do escopo (Ana e a responsavel real) o undo continua funcionando normalmente —
+    // nao regrediu o caminho correto.
+    await aiActions.undo(tenantOf(org, ana), ana.email, logId, ana.id);
+    const taskAfterOwner = await getMigratorDb()
+      .selectFrom("tasks")
+      .select(["id"])
+      .where("id", "=", anaTaskId)
+      .executeTakeFirst();
+    expect(taskAfterOwner).toBeUndefined();
+
+    await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
+  });
+
+  it("achado Alto (IDOR): GET /ai-actions/undoable nao lista entrada de undo de tarefa fora do escopo do viewer", async () => {
+    const org = await createSyntheticOrg("fase07-undo-list-scope");
+    const admin = await createSyntheticUser(org, "admin@fase07-undo-list-scope.test", "org_admin");
+    const ana = await createSyntheticUser(org, "ana@fase07-undo-list-scope.test", "member");
+    const bruno = await createSyntheticUser(org, "bruno@fase07-undo-list-scope.test", "member");
+    await assignProfileBySlug(org, bruno.id, "pre-vendas");
+
+    const anaTaskId = await createSyntheticTask(org, {
+      title: "Tarefa da Ana",
+      assigneeUserId: ana.id,
+    });
+    const brunoTaskId = await createSyntheticTask(org, {
+      title: "Tarefa do Bruno",
+      assigneeUserId: bruno.id,
+    });
+    const anaLogId = await insertUndoLog({
+      orgId: org.id,
+      actionType: "create_meeting_action_items",
+      entityTable: "tasks",
+      entityId: anaTaskId,
+      undoPayload: { taskId: anaTaskId },
+      performedByUserId: admin.id,
+    });
+    const brunoLogId = await insertUndoLog({
+      orgId: org.id,
+      actionType: "create_task",
+      entityTable: "tasks",
+      entityId: brunoTaskId,
+      undoPayload: { taskId: brunoTaskId },
+      performedByUserId: admin.id,
+    });
+
+    const aiActions = buildAiActions();
+    const brunoView = await aiActions.listUndoable(tenantOf(org, bruno), bruno.email);
+    expect(brunoView.map((r) => r.id)).toEqual([brunoLogId]); // so a propria, nunca a da Ana
+
+    // org_admin nao tem recorte (resolveScopeCondition retorna null) — ve as duas, comportamento
+    // anterior preservado.
+    const adminView = await aiActions.listUndoable(tenantOf(org, admin), admin.email);
+    expect(adminView.map((r) => r.id).sort()).toEqual([anaLogId, brunoLogId].sort());
 
     await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
   });

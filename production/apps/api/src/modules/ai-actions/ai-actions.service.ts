@@ -4,6 +4,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { TasksService } from "../tasks/tasks.service.js";
 
 /**
  * Fase 7 do doc 14 — mecanismo real de "desfazer ação de IA" (`ai_action_undo_log`, migration
@@ -57,6 +58,7 @@ export class AiActionsService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(LeadsService) private readonly leads: LeadsService,
+    @Inject(TasksService) private readonly tasks: TasksService,
   ) {}
 
   /**
@@ -64,9 +66,21 @@ export class AiActionsService {
    * recentes primeiro. Sem filtro: lista geral ("Ações da IA recentes"). Com `entityTable`/
    * `entityId`: para uma tela específica (tarefa/contato/objeção) mostrar o botão "Desfazer"
    * só quando existir de fato uma entrada real reversível para aquele registro.
+   *
+   * Achado Alto da revisão de segurança da Fase 7 (corrigido aqui): entradas com
+   * `entity_table = 'tasks'` só eram filtradas pela RLS de organização, nunca pelo recorte de
+   * perfil que `TasksService.list`/`findById` aplicam (`pre-vendas`: só o que é seu;
+   * `gestor-comercial`: só a equipe que gerencia) — um viewer via entrada de undo de tarefa de
+   * OUTRO responsável, fora do seu escopo. `opportunities`/`leads`/`account_objections`/`people`
+   * não mudam aqui: já eram (ou são, por design — `people` é org-wide) visíveis sem recorte
+   * adicional de perfil.
    */
-  async listUndoable(tenantContext: TenantContext, filter: UndoableFilter = {}) {
-    return withTenant(this.db, tenantContext, (trx) => {
+  async listUndoable(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    filter: UndoableFilter = {},
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
       let builder = trx
         .selectFrom("ai_action_undo_log")
         .leftJoin("users as performer", "performer.id", "ai_action_undo_log.performed_by_user_id")
@@ -76,6 +90,28 @@ export class AiActionsService {
         builder = builder.where("ai_action_undo_log.entity_table", "=", filter.entityTable);
       if (filter.entityId)
         builder = builder.where("ai_action_undo_log.entity_id", "=", filter.entityId);
+
+      // MESMO recorte de `TasksService` (via `resolveTaskScopeCondition`, reusado do módulo
+      // dono) aplicado por EXISTS contra `tasks` — a query base aqui é `ai_action_undo_log`, não
+      // `tasks`, então não dá para simplesmente encadear `.where(scopeCondition)` como
+      // `TasksService.list` faz. Entradas de outras tabelas passam direto (primeira condição do
+      // OR).
+      const taskScopeCondition = await this.tasks.resolveTaskScopeCondition(trx, viewerEmail);
+      if (taskScopeCondition) {
+        builder = builder.where((eb) =>
+          eb.or([
+            eb("ai_action_undo_log.entity_table", "<>", "tasks"),
+            eb.exists(
+              eb
+                .selectFrom("tasks")
+                .select("tasks.id")
+                .whereRef("tasks.id", "=", "ai_action_undo_log.entity_id")
+                .where(taskScopeCondition),
+            ),
+          ]),
+        );
+      }
+
       return builder.orderBy("ai_action_undo_log.created_at", "desc").limit(100).execute();
     });
   }
@@ -119,6 +155,7 @@ export class AiActionsService {
       case "tasks":
         await this.undoTaskOrPersonDelete(
           tenantContext,
+          viewerEmail,
           "tasks",
           String(payload.taskId ?? entry.entityId),
         );
@@ -135,6 +172,7 @@ export class AiActionsService {
         }
         await this.undoTaskOrPersonDelete(
           tenantContext,
+          viewerEmail,
           "people",
           String(payload.personId ?? entry.entityId),
         );
@@ -197,26 +235,58 @@ export class AiActionsService {
    * `tasks`/`people` (contato CRIADO pela IA — não o merge de campo, tratado à parte acima):
    * mesmo raciocínio de cautela para as duas tabelas — busca a linha, confere que ninguém
    * mexeu (`isUntouched`) e só então apaga. Tudo dentro da MESMA transação (não há passo
-   * intermediário onde outra requisição poderia mexer entre a checagem e o apagar).
+   * intermediário onde outra requisição poderia mexer entre a checagem e o apagar). `.forUpdate()`
+   * na leitura de checagem (achado Baixo/TOCTOU da revisão de segurança da Fase 7): sem lock,
+   * duas requisições concorrentes de undo da MESMA linha poderiam ambas passar por
+   * `isUntouched` antes de qualquer uma apagar de fato — janela teórica, mas a trava é barata e
+   * fecha por completo (mesma correção aplicada em `undoObjectionDelete` abaixo).
+   *
+   * `tasks`: achado ALTO da revisão de segurança da Fase 7, corrigido aqui — este caminho fazia
+   * SELECT/DELETE direto na tabela sem reaplicar o recorte de `TasksService` (o mesmo recorte
+   * que `opportunities`/`leads` já recebem, por delegarem para `OpportunitiesService`/
+   * `LeadsService`). Um viewer `pre-vendas` conseguia desfazer (= apagar) uma tarefa de outro
+   * responsável fora do seu escopo, bastando chamar `POST /ai-actions/:id/undo` com o id da
+   * entrada de undo (visível hoje via `listUndoable`, cujo próprio achado foi corrigido acima).
+   * A mensagem de erro para "fora do escopo" é IDÊNTICA à de "id não existe" — não é oráculo de
+   * existência (mesmo padrão de `TasksService.findById`/`entity-merges`/
+   * `CompaniesService.assertEconomicGroupInTenant`).
+   *
+   * `people`: org-wide por design — `PeopleService.findById` não recebe `viewerEmail` nem aplica
+   * recorte de perfil (confirmado ao investigar este achado); sem filtro adicional aqui.
    */
   private async undoTaskOrPersonDelete(
     tenantContext: TenantContext,
+    viewerEmail: string,
     table: "tasks" | "people",
     id: string,
   ): Promise<void> {
     const label = table === "tasks" ? "tarefa" : "contato";
+    const genderA = table === "tasks" ? "a" : "o";
     await withTenant(this.db, tenantContext, async (trx) => {
-      const row = await trx
-        .selectFrom(table)
-        .select(["id", "created_at as createdAt", "updated_at as updatedAt"])
-        .where("id", "=", id)
-        .executeTakeFirst();
+      let row: { id: string; createdAt: Date; updatedAt: Date } | undefined;
+      if (table === "tasks") {
+        const scopeCondition = await this.tasks.resolveTaskScopeCondition(trx, viewerEmail);
+        let builder = trx
+          .selectFrom("tasks")
+          .select(["id", "created_at as createdAt", "updated_at as updatedAt"])
+          .where("id", "=", id)
+          .forUpdate();
+        if (scopeCondition) builder = builder.where(scopeCondition);
+        row = await builder.executeTakeFirst();
+      } else {
+        row = await trx
+          .selectFrom("people")
+          .select(["id", "created_at as createdAt", "updated_at as updatedAt"])
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+      }
       if (!row) {
         throw new ConflictException(`${label} já não existe — nada a desfazer`);
       }
       if (!isUntouched(row.createdAt, row.updatedAt)) {
         throw new ConflictException(
-          `est${table === "tasks" ? "a" : "e"} ${label} foi alterad${table === "tasks" ? "a" : "o"} depois de criad${table === "tasks" ? "a" : "o"}, não é possível desfazer automaticamente`,
+          `est${genderA} ${label} foi alterad${genderA} depois de criad${genderA}, não é possível desfazer automaticamente`,
         );
       }
       await trx.deleteFrom(table).where("id", "=", id).execute();
@@ -230,6 +300,7 @@ export class AiActionsService {
         .selectFrom("account_objections")
         .select(["id", "status"])
         .where("id", "=", id)
+        .forUpdate()
         .executeTakeFirst();
       if (!row) throw new ConflictException("objeção já não existe — nada a desfazer");
       if (row.status !== "aberta") {

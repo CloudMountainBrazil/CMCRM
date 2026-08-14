@@ -22,10 +22,11 @@ export class AiActionsController {
   })
   listUndoable(
     @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
     @Query("entityTable") entityTable?: string,
     @Query("entityId") entityId?: string,
   ) {
-    return this.aiActions.listUndoable(tenantContext, { entityTable, entityId });
+    return this.aiActions.listUndoable(tenantContext, viewerEmail, { entityTable, entityId });
   }
 
   @Post(":id/undo")

@@ -134,6 +134,22 @@ export class TasksService {
     return null;
   }
 
+  /**
+   * Entrypoint público para OUTRO módulo aplicar o MESMO recorte de `tasks` sem reimplementar a
+   * regra — `resolveViewer`/`resolveScopeCondition` continuam privados (encapsulamento normal
+   * do módulo), só este método é exposto. Nasceu do achado Alto da revisão de segurança da Fase
+   * 7 (doc 14): `AiActionsService` fazia SELECT/DELETE direto em `tasks` no caminho de "desfazer
+   * ação de IA" sem nenhum recorte por perfil — `opportunities`/`leads` já delegavam
+   * corretamente (`OpportunitiesService.findById`/`LeadsService.update`), só `tasks` ficou de
+   * fora. `trx` é recebido de fora (não abre transação própria) para o chamador poder aplicar a
+   * checagem de escopo DENTRO da mesma transação que faz a leitura/escrita real — sem esse
+   * cuidado, a checagem viraria mais um passo TOCTOU.
+   */
+  async resolveTaskScopeCondition(trx: Transaction<Database>, viewerEmail: string) {
+    const viewer = await this.resolveViewer(trx, viewerEmail);
+    return this.resolveScopeCondition(trx, viewer);
+  }
+
   private selectDetail(trx: Transaction<Database>, id?: string) {
     let builder = trx
       .selectFrom("tasks")
