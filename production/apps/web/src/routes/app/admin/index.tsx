@@ -1,4 +1,5 @@
 import { createRoute } from "@tanstack/react-router";
+import { AdminAiActionsPage } from "../../../pages/admin/AdminAiActionsPage.js";
 import { AdminAiAgentCommunicationTestPage } from "../../../pages/admin/AdminAiAgentCommunicationTestPage.js";
 import { AdminAiAutonomyPage } from "../../../pages/admin/AdminAiAutonomyPage.js";
 import { AdminAiCredentialsPage } from "../../../pages/admin/AdminAiCredentialsPage.js";
@@ -89,6 +90,13 @@ export const adminAiRunsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/runs",
   component: AdminAiRunsPage,
+});
+
+/** Fase 7 do doc 14 — "desfazer ação de IA" em um clique (ai_action_undo_log). */
+export const adminAiActionsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/actions",
+  component: AdminAiActionsPage,
 });
 
 export const adminPrivacyRoute = createRoute({

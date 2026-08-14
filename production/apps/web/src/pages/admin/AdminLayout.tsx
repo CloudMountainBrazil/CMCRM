@@ -13,6 +13,7 @@ export type AdminSection =
   | "ia-autonomia"
   | "ia-credenciais"
   | "ia-execucoes"
+  | "ia-acoes"
   | "privacidade"
   | "retencao"
   | "auditoria"
@@ -54,6 +55,8 @@ const AI_NAV_ITEMS: AdminNavItem[] = [
   { section: "ia-autonomia", label: "Autonomia", path: "/app/admin/ai/autonomy" },
   { section: "ia-credenciais", label: "Credenciais de IA", path: "/app/admin/ai/credentials" },
   { section: "ia-execucoes", label: "Execuções (trace)", path: "/app/admin/ai/runs" },
+  // Fase 7 do doc 14: "desfazer ação de IA" em um clique — lista geral, mais recentes primeiro.
+  { section: "ia-acoes", label: "Ações da IA recentes", path: "/app/admin/ai/actions" },
   { section: "privacidade", label: "Privacidade", path: "/app/admin/privacy" },
   { section: "auditoria", label: "Auditoria de IA", path: "/app/admin/audit" },
 ];

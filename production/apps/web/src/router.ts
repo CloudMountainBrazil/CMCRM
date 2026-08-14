@@ -1,5 +1,6 @@
 import { createRouter } from "@tanstack/react-router";
 import {
+  adminAiActionsRoute,
   adminAiAgentCommunicationTestRoute,
   adminAiAutonomyRoute,
   adminAiCredentialsRoute,
@@ -68,6 +69,7 @@ const routeTree = rootRoute.addChildren([
     adminAiAutonomyRoute,
     adminAiCredentialsRoute,
     adminAiRunsRoute,
+    adminAiActionsRoute,
     adminPrivacyRoute,
     adminDataRetentionRoute,
     adminDuplicatesRoute,
