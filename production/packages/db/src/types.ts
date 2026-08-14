@@ -1641,6 +1641,28 @@ export interface ReadaiMeetingsTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/**
+ * Dono: `dedup` (doc 14 Fase 7, migration 0061) — uma linha por merge REAL de duplicata
+ * (`companies` ou `people`) executado por `DedupService.merge()`. `loser_snapshot` é a linha
+ * inteira do perdedor ANTES do delete (único jeito de recriar em `undo`); `reassigned_refs` é
+ * a lista de toda FK reatribuída nesta transação. Auditoria DEDICADA
+ * (`audit_log_capture_entity_merges()`) projeta os dois campos para fora do `to_jsonb` —
+ * conteúdo pesado/pessoal mora só aqui, nunca duplicado no `audit_log` imutável.
+ */
+export interface EntityMergesTable {
+  id: Generated<string>;
+  organization_id: string;
+  entity_table: string;
+  winner_id: string;
+  loser_id: string;
+  loser_snapshot: ColumnType<unknown, string | undefined, string>;
+  reassigned_refs: ColumnType<unknown, string | undefined, string>;
+  performed_by_user_id: string | null;
+  undone_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  undone_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -1711,4 +1733,5 @@ export interface Database {
   account_objections: AccountObjectionsTable;
   ai_action_undo_log: AiActionUndoLogTable;
   readai_meetings: ReadaiMeetingsTable;
+  entity_merges: EntityMergesTable;
 }
