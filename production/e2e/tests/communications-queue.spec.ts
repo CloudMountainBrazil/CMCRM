@@ -76,15 +76,14 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
 
   await loginAsAdmin(page);
 
-  // 1. Fila real começa vazia (sem fixture) — critério "nenhum mock em nenhum lugar do fluxo".
-  // Fase 11.4 Parte C, correção pós-fechamento 09/08/2026: WhatsApp agora tem tela própria
-  // ("Mensagens", /app/messages) — "Comunicações" foi renomeado para "E-Mail" e filtrado a
-  // channel==="email", então uma mensagem WhatsApp não aparece mais lá.
-  await page.goto("/app/messages");
-  await expect(page.getByText("Nenhuma mensagem ainda")).toBeVisible();
-
-  // 2. Wiring técnico real BYO (doc 10 §3, migration 0007): liga esta organização ao
-  // phone_number_id que o payload do webhook vai usar para resolver o tenant.
+  // 1. Wiring técnico real BYO (doc 10 §3, migration 0007): liga esta organização ao
+  // phone_number_id que o payload do webhook vai usar para resolver o tenant — precisa
+  // acontecer ANTES da checagem de fila vazia abaixo. Achado real da suíte e2e completa
+  // (Fase 7 do doc 14): a Fase 3 do doc 14 (escopo 3, decisão D10) passou a bloquear
+  // /app/messages com um gate explicativo (`IntegrationGate.tsx`) até o WhatsApp estar
+  // configurado — sem reordenar, este teste caía no texto do gate ("Mensagens exige a
+  // integração de WhatsApp"), nunca no "Nenhuma mensagem ainda". O teste está desatualizado
+  // em relação a essa decisão posterior, não o produto: o gate é comportamento intencional.
   const accessToken = await page.evaluate(() => {
     const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
     if (!key) return null;
@@ -98,6 +97,13 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
     data: { whatsappPhoneNumberId: phoneNumberId },
   });
   expect(configResponse.ok()).toBeTruthy();
+
+  // 2. Fila real começa vazia (sem fixture) — critério "nenhum mock em nenhum lugar do fluxo".
+  // Fase 11.4 Parte C, correção pós-fechamento 09/08/2026: WhatsApp agora tem tela própria
+  // ("Mensagens", /app/messages) — "Comunicações" foi renomeado para "E-Mail" e filtrado a
+  // channel==="email", então uma mensagem WhatsApp não aparece mais lá.
+  await page.goto("/app/messages");
+  await expect(page.getByText("Nenhuma mensagem ainda")).toBeVisible();
 
   // 3. Webhook real: mesma verificação HMAC/resolução de tenant/Temporal que a Meta
   // exerceria — sem token de autenticação (endpoint público, autenticado por assinatura).
