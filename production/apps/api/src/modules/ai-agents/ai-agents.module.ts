@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AccountObjectionsModule } from "../account-objections/account-objections.module.js";
 import { AiKnowledgeModule } from "../ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "../ai-memory/ai-memory.module.js";
 import { AiRunsModule } from "../ai-runs/ai-runs.module.js";
@@ -39,6 +40,7 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
     AiMemoryModule,
     CommunicationsModule,
     PeopleModule,
+    AccountObjectionsModule,
   ],
   controllers: [AiAgentsController],
   providers: [
