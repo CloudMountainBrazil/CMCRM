@@ -176,6 +176,58 @@ export class MeetingsService {
     });
   }
 
+  /**
+   * Fase 7 do doc 14 — comparação de dupla análise (`readai_meetings.has_dual_analysis`,
+   * `ReadAiService.match`): quando o CMCRM já tinha processado a reunião internamente E o
+   * Read.ai também mandou a dele para a MESMA linha (`meeting_id`), as duas análises convivem
+   * — nunca uma sobrescreve a outra (decisão registrada em `read-ai.service.ts`). 404 honesto
+   * quando não existe dupla análise para esta reunião, nunca um objeto vazio fingindo que tem.
+   */
+  async getReadaiComparison(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // Mesmo escopo de visibilidade de `findById` — 404 se a reunião não existe ou está fora
+      // do perfil do viewer, antes de revelar se há dado do Read.ai para ela.
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = this.selectDetail(trx, id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      const meeting = await builder.executeTakeFirst();
+      if (!meeting) throw new NotFoundException("reunião não encontrada");
+
+      const readai = await trx
+        .selectFrom("readai_meetings")
+        .select([
+          "id",
+          "summary",
+          "action_items as actionItems",
+          "participants",
+          "topics",
+          "received_at as receivedAt",
+        ])
+        .where("meeting_id", "=", id)
+        .where("has_dual_analysis", "=", true)
+        .executeTakeFirst();
+      if (!readai) {
+        throw new NotFoundException("esta reunião não tem dupla análise (CMCRM + Read.ai)");
+      }
+
+      return {
+        meetingId: id,
+        cmcrm: {
+          summary: meeting.briefingSummary,
+          actionItems: meeting.briefingActionItems ?? [],
+        },
+        readai: {
+          summary: readai.summary,
+          actionItems: Array.isArray(readai.actionItems) ? readai.actionItems : [],
+          participants: Array.isArray(readai.participants) ? readai.participants : [],
+          topics: Array.isArray(readai.topics) ? readai.topics : [],
+          receivedAt: readai.receivedAt,
+        },
+      };
+    });
+  }
+
   private async assertCompanyRef(tenantContext: TenantContext, companyId: string) {
     try {
       await this.companies.findById(tenantContext, companyId);

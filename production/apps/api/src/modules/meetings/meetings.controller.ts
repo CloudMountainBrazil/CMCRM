@@ -63,6 +63,21 @@ export class MeetingsController {
     return this.meetings.findById(tenantContext, viewerEmail, id);
   }
 
+  @Get(":id/readai-comparison")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Compara a análise do CMCRM (briefing interno) com a do Read.ai para a MESMA reunião — 404 se não houver dupla análise",
+  })
+  getReadaiComparison(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.meetings.getReadaiComparison(tenantContext, viewerEmail, id);
+  }
+
   @Post()
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
