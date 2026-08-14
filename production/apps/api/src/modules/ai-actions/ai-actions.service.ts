@@ -1,0 +1,321 @@
+import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { LeadsService } from "../leads/leads.service.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+
+/**
+ * Fase 7 do doc 14 — mecanismo real de "desfazer ação de IA" (`ai_action_undo_log`, migration
+ * 0057). A fundação (gravar a entrada, um `undo_payload` mínimo por `action_type`) já existia
+ * desde a leva anterior (`AiRunsService.recordUndoLog`, chamada em todos os executores de
+ * `ai-approval-decision.listener.ts` + `TasksService.create`) — este módulo é quem
+ * EFETIVAMENTE reverte.
+ *
+ * Regra objetiva de "ninguém mexeu depois" para `tasks`/`people` (a única forma honesta de não
+ * apagar dado que um humano já tocou, já que `undo_payload` só guarda ids, nunca o estado
+ * anterior completo — decisão registrada na migration 0057): comparamos `created_at` com
+ * `updated_at` da própria linha. As duas colunas nascem do MESMO `now()` de transação na
+ * criação (mesmo INSERT, mesmo statement) — ficam idênticas (ou a poucos ms de diferença por
+ * arredondamento) até a primeira UPDATE real (o trigger `set_updated_at()` só dispara em
+ * UPDATE). Qualquer diferença além da tolerância abaixo é sinal real de edição humana
+ * (conclusão de tarefa, troca de responsável, edição de contato, vínculo novo etc.) —
+ * a reversão automática recusa nesse caso, com 409 e mensagem clara, nunca apaga por cima.
+ */
+const UNTOUCHED_TOLERANCE_MS = 3_000;
+
+export interface UndoableFilter {
+  entityTable?: string;
+  entityId?: string;
+}
+
+const UNDO_LOG_COLUMNS = [
+  "ai_action_undo_log.id",
+  "ai_action_undo_log.ai_run_id as aiRunId",
+  "ai_action_undo_log.approval_id as approvalId",
+  "ai_action_undo_log.action_type as actionType",
+  "ai_action_undo_log.entity_table as entityTable",
+  "ai_action_undo_log.entity_id as entityId",
+  "ai_action_undo_log.undo_payload as undoPayload",
+  "ai_action_undo_log.performed_by_user_id as performedByUserId",
+  "performer.name as performedByUserName",
+  "ai_action_undo_log.undone_at as undoneAt",
+  "ai_action_undo_log.undone_by_user_id as undoneByUserId",
+  "ai_action_undo_log.created_at as createdAt",
+] as const;
+
+function isUntouched(createdAt: Date, updatedAt: Date): boolean {
+  return Math.abs(updatedAt.getTime() - createdAt.getTime()) <= UNTOUCHED_TOLERANCE_MS;
+}
+
+@Injectable()
+export class AiActionsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(LeadsService) private readonly leads: LeadsService,
+  ) {}
+
+  /**
+   * `GET /ai-actions/undoable` — entradas ainda não desfeitas (`undone_at is null`), mais
+   * recentes primeiro. Sem filtro: lista geral ("Ações da IA recentes"). Com `entityTable`/
+   * `entityId`: para uma tela específica (tarefa/contato/objeção) mostrar o botão "Desfazer"
+   * só quando existir de fato uma entrada real reversível para aquele registro.
+   */
+  async listUndoable(tenantContext: TenantContext, filter: UndoableFilter = {}) {
+    return withTenant(this.db, tenantContext, (trx) => {
+      let builder = trx
+        .selectFrom("ai_action_undo_log")
+        .leftJoin("users as performer", "performer.id", "ai_action_undo_log.performed_by_user_id")
+        .select(UNDO_LOG_COLUMNS)
+        .where("ai_action_undo_log.undone_at", "is", null);
+      if (filter.entityTable)
+        builder = builder.where("ai_action_undo_log.entity_table", "=", filter.entityTable);
+      if (filter.entityId)
+        builder = builder.where("ai_action_undo_log.entity_id", "=", filter.entityId);
+      return builder.orderBy("ai_action_undo_log.created_at", "desc").limit(100).execute();
+    });
+  }
+
+  /**
+   * `POST /ai-actions/:id/undo` — busca a entrada (escopo = organização do viewer via RLS),
+   * valida idempotência (`undone_at is null`) e despacha para o reversor real de acordo com
+   * `entity_table`/formato de `undo_payload` (o mesmo `entity_table` pode carregar dois
+   * formatos diferentes — ex. `opportunities` serve tanto mudança de etapa quanto risco
+   * marcado — por isso a distinção real é pela CHAVE presente no payload, não só a tabela).
+   */
+  async undo(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    actorUserId: string | null,
+  ) {
+    const entry = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("ai_action_undo_log")
+        .select([
+          "id",
+          "action_type as actionType",
+          "entity_table as entityTable",
+          "entity_id as entityId",
+          "undo_payload as undoPayload",
+          "undone_at as undoneAt",
+        ])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    );
+    if (!entry) throw new NotFoundException("entrada de desfazer não encontrada");
+    if (entry.undoneAt)
+      throw new ConflictException("esta ação de IA já foi desfeita anteriormente");
+
+    const payload = (
+      typeof entry.undoPayload === "string" ? JSON.parse(entry.undoPayload) : entry.undoPayload
+    ) as Record<string, unknown>;
+
+    switch (entry.entityTable) {
+      case "tasks":
+        await this.undoTaskOrPersonDelete(
+          tenantContext,
+          "tasks",
+          String(payload.taskId ?? entry.entityId),
+        );
+        break;
+      case "people":
+        if (typeof payload.field === "string") {
+          // `draft_communication_reply.contactUpdate` — MERGE de campo (telefone/cargo), o
+          // valor anterior nunca foi capturado (limitação documentada em
+          // `ai-approval-decision.listener.ts`, ver comentário junto de `recordUndo` da
+          // sub-ação) — honesto recusar em vez de inventar um "valor anterior".
+          throw new ConflictException(
+            "esta atualização de contato (telefone/cargo mesclado pela IA) não guarda o valor anterior — desfazer automático não está disponível para este tipo de ação; edite o contato manualmente se necessário",
+          );
+        }
+        await this.undoTaskOrPersonDelete(
+          tenantContext,
+          "people",
+          String(payload.personId ?? entry.entityId),
+        );
+        break;
+      case "account_objections":
+        await this.undoObjectionDelete(
+          tenantContext,
+          String(payload.objectionId ?? entry.entityId),
+        );
+        break;
+      case "opportunities":
+        if (typeof payload.fromStageId === "string" && typeof payload.toStageId === "string") {
+          await this.undoStageChange(tenantContext, viewerEmail, {
+            opportunityId: String(payload.opportunityId ?? entry.entityId),
+            fromStageId: payload.fromStageId,
+            toStageId: payload.toStageId,
+          });
+        } else if (typeof payload.addedRisk === "string") {
+          await this.undoRiskMark(tenantContext, viewerEmail, {
+            opportunityId: String(payload.opportunityId ?? entry.entityId),
+            addedRisk: payload.addedRisk,
+          });
+        } else {
+          throw new ConflictException(
+            "entrada de desfazer de oportunidade com formato desconhecido — nada a reverter",
+          );
+        }
+        break;
+      case "leads":
+        await this.undoLeadFieldChange(tenantContext, viewerEmail, {
+          leadId: String(payload.leadId ?? entry.entityId),
+          field: typeof payload.field === "string" ? payload.field : "",
+          previousValue: payload.previousValue,
+        });
+        break;
+      default:
+        throw new ConflictException(
+          `tipo de entidade '${entry.entityTable}' sem suporte a desfazer automático`,
+        );
+    }
+
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("ai_action_undo_log")
+        .set({ undone_at: new Date().toISOString(), undone_by_user_id: actorUserId })
+        .where("id", "=", id)
+        .returning([
+          "id",
+          "action_type as actionType",
+          "entity_table as entityTable",
+          "entity_id as entityId",
+          "undone_at as undoneAt",
+          "undone_by_user_id as undoneByUserId",
+        ])
+        .executeTakeFirstOrThrow(),
+    );
+  }
+
+  /**
+   * `tasks`/`people` (contato CRIADO pela IA — não o merge de campo, tratado à parte acima):
+   * mesmo raciocínio de cautela para as duas tabelas — busca a linha, confere que ninguém
+   * mexeu (`isUntouched`) e só então apaga. Tudo dentro da MESMA transação (não há passo
+   * intermediário onde outra requisição poderia mexer entre a checagem e o apagar).
+   */
+  private async undoTaskOrPersonDelete(
+    tenantContext: TenantContext,
+    table: "tasks" | "people",
+    id: string,
+  ): Promise<void> {
+    const label = table === "tasks" ? "tarefa" : "contato";
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const row = await trx
+        .selectFrom(table)
+        .select(["id", "created_at as createdAt", "updated_at as updatedAt"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!row) {
+        throw new ConflictException(`${label} já não existe — nada a desfazer`);
+      }
+      if (!isUntouched(row.createdAt, row.updatedAt)) {
+        throw new ConflictException(
+          `est${table === "tasks" ? "a" : "e"} ${label} foi alterad${table === "tasks" ? "a" : "o"} depois de criad${table === "tasks" ? "a" : "o"}, não é possível desfazer automaticamente`,
+        );
+      }
+      await trx.deleteFrom(table).where("id", "=", id).execute();
+    });
+  }
+
+  /** `account_objections`: mais simples — só o `status` (baixo risco de outros terem construído em cima). */
+  private async undoObjectionDelete(tenantContext: TenantContext, id: string): Promise<void> {
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const row = await trx
+        .selectFrom("account_objections")
+        .select(["id", "status"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!row) throw new ConflictException("objeção já não existe — nada a desfazer");
+      if (row.status !== "aberta") {
+        throw new ConflictException(
+          "esta objeção já foi marcada como resolvida/descartada por um humano, não é possível desfazer automaticamente",
+        );
+      }
+      await trx.deleteFrom("account_objections").where("id", "=", id).execute();
+    });
+  }
+
+  /** Mudança de etapa: só reverte se a oportunidade ainda estiver EXATAMENTE em `toStageId`. */
+  private async undoStageChange(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: { opportunityId: string; fromStageId: string; toStageId: string },
+  ): Promise<void> {
+    const opportunity = await this.opportunities.findById(
+      tenantContext,
+      viewerEmail,
+      params.opportunityId,
+    );
+    if ((opportunity as { stageId: string | null }).stageId !== params.toStageId) {
+      throw new ConflictException(
+        "esta oportunidade já foi movida para outra etapa por um humano, não é possível desfazer automaticamente",
+      );
+    }
+    try {
+      await this.opportunities.moveStage(tenantContext, viewerEmail, params.opportunityId, {
+        stageId: params.fromStageId,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new ConflictException(`não foi possível reverter a etapa automaticamente: ${message}`);
+    }
+  }
+
+  /** Risco marcado: só remove se o risco ainda estiver presente no array (ninguém removeu antes). */
+  private async undoRiskMark(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: { opportunityId: string; addedRisk: string },
+  ): Promise<void> {
+    const opportunity = await this.opportunities.findById(
+      tenantContext,
+      viewerEmail,
+      params.opportunityId,
+    );
+    const risks = Array.isArray((opportunity as { risks: unknown }).risks)
+      ? ((opportunity as { risks: string[] }).risks as string[])
+      : [];
+    if (!risks.includes(params.addedRisk)) {
+      throw new ConflictException(
+        "este risco já não consta na oportunidade (pode já ter sido removido/alterado por um humano), não é possível desfazer automaticamente",
+      );
+    }
+    await this.opportunities.update(tenantContext, viewerEmail, params.opportunityId, {
+      risks: risks.filter((r) => r !== params.addedRisk),
+    });
+  }
+
+  /**
+   * `update_lead_field`: reverte para `previousValue` salvo no próprio `undo_payload`. Duas
+   * limitações honestas documentadas, nenhuma inventada:
+   * (1) sem checagem de "ninguém mexeu depois" — `undo_payload` não guarda o valor que a IA
+   * gravou, só o anterior; não há como distinguir "ainda é o valor da IA" de "um humano já
+   * digitou outra coisa" sem esse dado.
+   * (2) `previousValue === null` (lead não tinha `contact_name` antes) não pode ser revertido
+   * automaticamente — `UpdateLeadDto.contactName` é tipado `string | undefined` (nunca
+   * `null`), não existe semântica de "limpar campo" no contrato atual; recusa com 409 em vez
+   * de inventar uma forma de limpar que o DTO real não suporta.
+   */
+  private async undoLeadFieldChange(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: { leadId: string; field: string; previousValue: unknown },
+  ): Promise<void> {
+    if (params.field !== "contact_name") {
+      throw new ConflictException(
+        `campo '${params.field || "desconhecido"}' sem suporte a desfazer automático`,
+      );
+    }
+    if (typeof params.previousValue !== "string" || params.previousValue.length === 0) {
+      throw new ConflictException(
+        "o valor anterior deste campo era vazio — desfazer automático não suporta limpar o campo (UpdateLeadDto não tem semântica de limpar); edite manualmente se necessário",
+      );
+    }
+    await this.leads.update(tenantContext, viewerEmail, params.leadId, {
+      contactName: params.previousValue,
+    });
+  }
+}

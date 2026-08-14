@@ -8,6 +8,7 @@ import { DbModule } from "./db/db.module.js";
 import { ObservabilityLoggerModule } from "./observability/logger.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
 import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
+import { AiActionsModule } from "./modules/ai-actions/ai-actions.module.js";
 import { CalendarEventsModule } from "./modules/calendar-events/calendar-events.module.js";
 import { AiKnowledgeModule } from "./modules/ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "./modules/ai-memory/ai-memory.module.js";
@@ -88,6 +89,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiKnowledgeModule,
     AiMemoryModule,
     AiAgentsModule,
+    AiActionsModule,
     AuditModule,
     SalesTargetsModule,
     DedupModule,
