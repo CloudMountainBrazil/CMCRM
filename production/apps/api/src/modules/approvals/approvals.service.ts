@@ -257,9 +257,16 @@ export class ApprovalsService {
     }
 
     try {
+      // Fase 8 (doc 14 §8.2, item 25 do §4.3) — a faixa que cobre o PIOR desconto da leva
+      // determina a alçada/prazo da aprovação como um todo (a aprovação é uma unidade; um item
+      // dentro dela pode precisar de uma alçada maior que os outros, e é essa a que manda).
+      // Antes desta fase estas colunas (migration 0042) só existiam, nunca eram escritas.
+      const tiers = await this.approvalTiers.list(tenantContext);
+      const highestDiscount = Math.max(...result.overItems.map((item) => item.discountPercent));
+      const decidingTier = this.approvalTiers.resolveTier(tiers, highestDiscount);
+
       const created = await withTenant(this.db, tenantContext, async (trx) => {
         const actor = await this.resolveActor(trx, viewerEmail);
-        const highestDiscount = Math.max(...result.overItems.map((item) => item.discountPercent));
         const insertedApproval = await trx
           .insertInto("approvals")
           .values({
@@ -271,6 +278,9 @@ export class ApprovalsService {
             related_proposal_id: proposalId,
             evidence: `Desconto de ${highestDiscount}% solicitado, acima do limite de ${result.threshold}% da organização.`,
             status: "pendente",
+            required_tier_level: decidingTier?.level ?? null,
+            current_tier_level: decidingTier?.level ?? null,
+            deadline_at: decidingTier ? this.approvalTiers.deadlineFor(decidingTier) : null,
           })
           .returning(["id"])
           .executeTakeFirstOrThrow();

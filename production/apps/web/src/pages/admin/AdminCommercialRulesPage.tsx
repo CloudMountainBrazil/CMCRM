@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Button, SkeletonStack } from "design-system";
+import { Button, Checkbox, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
+  getMyOrganization,
   listApprovalTiers,
   updateApprovalSettings,
   type ApprovalTierDto,
@@ -14,10 +15,18 @@ import { AdminLayout } from "./AdminLayout.js";
  * §2 item 7), o limite de desconto sem escalonamento é uma regra de negócio do próprio CMCRM
  * — sem regra pronta no Spike 5 nem número específico no doc 07 §2.19, editável de verdade
  * aqui, só pelo Administrador da Organização (`OrgAdminGuard` no backend).
+ *
+ * Fase 8 (doc 14 §8.2, D30) — duas mudanças: (1) o interruptor de "aprovação acima do teto é
+ * permitida" (migration 0063), lido de `GET /organizations/me`; (2) a coluna "Quem decide" para
+ * de mostrar a capacidade crua (`approvals.decide`/`approvals.decide.exception`) — quem decide
+ * de verdade agora é sempre o gestor real do vendedor (`teams.manager_user_id`), não mais
+ * "qualquer um com esta capacidade". A capacidade continua sendo exigida DO gestor, mas dizer
+ * só a capacidade sugeriria que qualquer detentor dela decide, o que deixou de ser verdade.
  */
 export function AdminCommercialRulesPage() {
   const [thresholdInput, setThresholdInput] = useState("");
   const [tiers, setTiers] = useState<ApprovalTierDto[]>([]);
+  const [escalationEnabled, setEscalationEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -31,12 +40,13 @@ export function AdminCommercialRulesPage() {
      * `GET /approval-tiers` — as alçadas viraram faixas com aprovador e prazo por nível.
      * A tela lê a escada inteira (para exibi-la) e mantém o campo de edição rápida do teto.
      */
-    listApprovalTiers()
-      .then((loaded) => {
+    Promise.all([listApprovalTiers(), getMyOrganization()])
+      .then(([loadedTiers, org]) => {
         if (cancelled) return;
-        setTiers(loaded);
-        const auto = loaded.find((tier) => tier.autoApprove);
+        setTiers(loadedTiers);
+        const auto = loadedTiers.find((tier) => tier.autoApprove);
         setThresholdInput(auto ? String(auto.maxPercent) : "0");
+        setEscalationEnabled(org.discountEscalationEnabled);
       })
       .catch((err) => {
         if (!cancelled)
@@ -60,7 +70,11 @@ export function AdminCommercialRulesPage() {
     setSaved(false);
     try {
       const parsed = Number(thresholdInput.replace(",", "."));
-      await updateApprovalSettings({ discountApprovalThresholdPercent: parsed });
+      const updated = await updateApprovalSettings({
+        discountApprovalThresholdPercent: parsed,
+        discountEscalationEnabled: escalationEnabled,
+      });
+      setEscalationEnabled(updated.discountEscalationEnabled);
       // Relê as faixas: mover o teto de auto-aprovação empurra o piso da faixa seguinte no
       // backend, então a escada exibida tem de refletir as duas mudanças, não só a digitada.
       const reloaded = await listApprovalTiers();
@@ -103,6 +117,28 @@ export function AdminCommercialRulesPage() {
             className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
           />
         </label>
+
+        {/*
+          Fase 8 (doc 14 §8.2, D30, migration 0063): desligado, a fila de aprovação volta a só
+          permitir REJEITAR — nenhuma faixa manual pode ser aprovada, nem pelo Administrador da
+          Organização. É o mesmo comportamento anterior à Fase 3 (§4.3 item 5), disponível de
+          propósito para quem não quer alçada nenhuma acima do teto automático.
+        */}
+        <label className="flex items-start gap-2.5">
+          <Checkbox
+            id="discount-escalation-enabled"
+            checked={escalationEnabled}
+            onChange={(event) => setEscalationEnabled(event.target.checked)}
+          />
+          <span className="font-sans text-xs text-text">
+            Permitir aprovação de desconto acima do teto
+            <span className="mt-0.5 block text-text-muted">
+              Desligado, a fila de aprovação só permite rejeitar — nenhum desconto acima do limite
+              pode ser aprovado, nem pelo Administrador da Organização.
+            </span>
+          </span>
+        </label>
+
         {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
         {saved ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
         <Button
@@ -147,7 +183,11 @@ export function AdminCommercialRulesPage() {
                     {tier.autoApprove ? (
                       <span className="text-text-soft">aprovação automática</span>
                     ) : (
-                      <span className="font-mono text-[11px]">{tier.requiredCapability}</span>
+                      <span
+                        title={`exige o perfil de acesso com a capacidade "${tier.requiredCapability}"`}
+                      >
+                        gestor direto do vendedor
+                      </span>
                     )}
                   </td>
                   <td className="py-1.5">
@@ -169,6 +209,13 @@ export function AdminCommercialRulesPage() {
           </span>{" "}
           não é coberto por nenhuma alçada: o envio da proposta é recusado, em vez de criar uma fila
           que ninguém poderia aprovar.
+        </p>
+        <p className="font-sans text-[11px] text-text-muted">
+          Quem decide uma faixa manual é sempre o gestor direto do vendedor que criou a proposta
+          (equipe em Administração &gt; Equipes) — nunca qualquer usuário com a capacidade da faixa.
+          Se o gestor direto não tiver a alçada exigida, não há hoje um "gestor do gestor" para
+          escalonar (equipes não têm hierarquia recursiva); o Administrador da Organização continua
+          podendo decidir qualquer faixa.
         </p>
       </div>
     </AdminLayout>

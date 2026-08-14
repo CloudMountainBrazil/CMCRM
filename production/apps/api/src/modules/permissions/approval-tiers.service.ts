@@ -102,23 +102,37 @@ export class ApprovalTiersService {
 
   /**
    * Verifica se o usuário pode decidir um desconto de `discountPercent` — o coração da correção
-   * do §4.3 item 5.
+   * do §4.3 item 5, **estendido na Fase 8 (doc 14 §8.2, D30)** com a hierarquia real.
    *
-   * Três resultados possíveis, todos explícitos:
+   * Resultados possíveis, todos explícitos:
+   * - nenhuma faixa cobre → bloqueado, com o teto real na mensagem;
    * - a faixa é automática → não há o que decidir (`BadRequestException`: o item não deveria
    *   estar na fila);
-   * - nenhuma faixa cobre → bloqueado, com o teto real na mensagem;
-   * - a faixa exige uma capability → só passa quem a tem (ou `org_admin`, papel estrutural).
+   * - a organização desligou aprovação acima do teto (migration 0063) → bloqueado para todo
+   *   mundo, inclusive `org_admin` — "só rejeitando", como antes da Fase 3;
+   * - a faixa exige uma capability, mas **quem decide não é mais "qualquer usuário que a
+   *   tenha"** — é sempre o gestor real do vendedor que criou a proposta
+   *   (`teams.manager_user_id`, resolvido aqui a partir de `proposalCreatedByUserId`), E esse
+   *   gestor precisa ter a capacidade da faixa. `org_admin` continua passando sempre (papel
+   *   estrutural, mesma postura de `assertCapability`).
    *
-   * Repete deliberadamente a lógica de leitura de capability de `assertCapability()` em vez de
-   * chamá-la: aquela função resolve o usuário a partir do `request` HTTP, e este caminho é
-   * chamado de dentro de serviços (`ApprovalsService`/`ProposalsService`) que já têm o e-mail do
-   * ator em mãos e nem sempre têm o request.
+   * ⚠ **Limitação conhecida, decidida e registrada no fechamento da Fase 8**: `teams` não tem
+   * `parent_team_id` (sem hierarquia recursiva). Se o gestor direto não tiver a capacidade da
+   * faixa em que o desconto caiu, não existe hoje um "gestor do gestor" para escalonar — a
+   * mensagem de erro correspondente é explícita sobre isso, em vez de um 403 genérico.
+   *
+   * `proposalCreatedByUserId` é `proposals.created_by_user_id` (o vendedor que criou a
+   * proposta, nunca `responsible_user_id` — a proposta pode ter sido reatribuída depois da
+   * criação, mas quem decide continua ligado a quem a criou, por decisão explícita do dono do
+   * produto no prompt de abertura desta fase). `null` só ocorre em fixture de teste que insere
+   * a proposta direto no banco (a API real sempre grava o criador) — nesse caso ninguém além de
+   * `org_admin` decide, porque não há vendedor para resolver o gestor de.
    */
   async assertCanDecideDiscount(
     tenantContext: TenantContext,
     viewerEmail: string,
     discountPercent: number,
+    proposalCreatedByUserId: string | null,
   ): Promise<ApprovalTier> {
     const tiers = await this.list(tenantContext);
     if (tiers.length === 0) {
@@ -142,6 +156,22 @@ export class ApprovalTiersService {
       );
     }
 
+    const escalationEnabled = await withTenant(this.db, tenantContext, async (trx) => {
+      const org = await trx
+        .selectFrom("organizations")
+        .select("discount_escalation_enabled as discountEscalationEnabled")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+      return org.discountEscalationEnabled;
+    });
+    if (!escalationEnabled) {
+      throw new ForbiddenException(
+        "aprovação de desconto acima do teto está desligada nesta organização — só é possível " +
+          "rejeitar (capando de volta ao teto de auto-aprovação). Peça ao Administrador da " +
+          "Organização para habilitar em Administração > Regras comerciais.",
+      );
+    }
+
     const capability = tier.requiredCapability;
     if (!capability || !CAPABILITY_KEYS.includes(capability)) {
       // O check `approval_tiers_capability_matches_mode` da migration 0042 impede isto no
@@ -152,24 +182,67 @@ export class ApprovalTiersService {
       );
     }
 
-    const allowed = await withTenant(this.db, tenantContext, async (trx) => {
-      const user = await trx
+    const { viewer, managerUserId } = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewerRow = await trx
         .selectFrom("users")
         .leftJoin("permission_profiles", "permission_profiles.id", "users.permission_profile_id")
-        .select(["users.role", "users.status", "permission_profiles.capabilities as capabilities"])
+        .select([
+          "users.id",
+          "users.role",
+          "users.status",
+          "permission_profiles.capabilities as capabilities",
+        ])
         .where("users.email", "=", viewerEmail)
         .executeTakeFirst();
-      if (!user) return false;
-      if (user.status === "inativo" || user.status === "removido") return false;
-      if (user.role === "org_admin") return true;
-      const capabilities = Array.isArray(user.capabilities) ? user.capabilities : [];
-      return capabilities.includes(capability);
+
+      let resolvedManagerId: string | null = null;
+      if (proposalCreatedByUserId) {
+        const creator = await trx
+          .selectFrom("users")
+          .select("team_id")
+          .where("id", "=", proposalCreatedByUserId)
+          .executeTakeFirst();
+        if (creator?.team_id) {
+          const team = await trx
+            .selectFrom("teams")
+            .select("manager_user_id")
+            .where("id", "=", creator.team_id)
+            .executeTakeFirst();
+          resolvedManagerId = team?.manager_user_id ?? null;
+        }
+      }
+      return { viewer: viewerRow, managerUserId: resolvedManagerId };
     });
 
-    if (!allowed) {
+    if (!viewer || viewer.status === "inativo" || viewer.status === "removido") {
+      throw new ForbiddenException("usuário autenticado não encontrado ou desativado");
+    }
+    if (viewer.role === "org_admin") {
+      return tier;
+    }
+
+    if (!managerUserId) {
       throw new ForbiddenException(
-        `desconto de ${discountPercent}% exige a alçada de nível ${tier.level} ` +
-          `(capacidade "${capability}") — seu perfil não a possui`,
+        "o vendedor que criou esta proposta não tem um gestor configurado — atribua um gestor " +
+          "à equipe dele em Administração > Equipes, ou peça ao Administrador da Organização " +
+          "para decidir.",
+      );
+    }
+    if (viewer.id !== managerUserId) {
+      throw new ForbiddenException(
+        "só o gestor direto do vendedor que criou a proposta pode decidir este item " +
+          "(ou o Administrador da Organização).",
+      );
+    }
+
+    const capabilities = Array.isArray(viewer.capabilities) ? viewer.capabilities : [];
+    if (!capabilities.includes(capability)) {
+      throw new ForbiddenException(
+        `você é o gestor deste vendedor, mas seu perfil não tem a alçada exigida por este ` +
+          `valor de desconto ("${capability}") — e a organização não tem hoje uma hierarquia ` +
+          `de equipes para escalonar a um gestor acima de você (limitação conhecida, ` +
+          `registrada no fechamento da Fase 8). Ajuste seu perfil de acesso ou peça ao ` +
+          `Administrador da Organização para decidir.`,
       );
     }
 

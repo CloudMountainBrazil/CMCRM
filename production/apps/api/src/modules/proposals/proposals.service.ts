@@ -463,12 +463,18 @@ export class ProposalsService {
    * **Fase 3 (doc 14 §2, escopo 5) — a segunda alçada existe agora, e este bloqueio sai.**
    * O efeito colateral daquele fix era a pendência §4.3 item 5: um item só entrava na fila por
    * exceder o teto, e aprovar acima do teto era proibido, então na prática **só era possível
-   * rejeitar** e a "aprovação parcial" da UI nunca podia ter um item aprovado. Agora quem decide
-   * é a faixa: `ApprovalTiersService.assertCanDecideDiscount()` resolve em qual faixa o desconto
-   * cai e exige a capacidade daquela faixa (`approvals.decide` na comum,
-   * `approvals.decide.exception` na de exceção). Desconto acima da última faixa continua
-   * recusado — mas agora por não existir alçada que o cubra, o que é uma regra de negócio
-   * configurável, não uma lacuna de implementação.
+   * rejeitar** e a "aprovação parcial" da UI nunca podia ter um item aprovado. Desconto acima da
+   * última faixa continua recusado — mas por não existir alçada que o cubra, o que é uma regra
+   * de negócio configurável, não uma lacuna de implementação.
+   *
+   * **Fase 8 (doc 14 §8.2, D30) — quem decide deixou de ser "qualquer usuário com a capacidade
+   * da faixa" e passou a ser SEMPRE o gestor real do vendedor que criou a proposta**
+   * (`teams.manager_user_id`, resolvido em runtime por
+   * `ApprovalTiersService.assertCanDecideDiscount()` a partir de `proposal.createdByUserId`). A
+   * capacidade da faixa (`approvals.decide`/`approvals.decide.exception`) continua exigida, mas
+   * agora só do gestor — ele precisa SER o gestor E TER a alçada. `org_admin` continua passando
+   * sempre. Uma organização pode desligar a aprovação acima do teto inteiramente (migration
+   * 0063) — nesse caso ninguém aprova, só rejeita, mesmo `org_admin`.
    */
   async markItemDiscountApproved(
     tenantContext: TenantContext,
@@ -482,12 +488,15 @@ export class ProposalsService {
     const item = proposal.items.find((candidate) => candidate.id === itemId);
     if (!item) throw new NotFoundException("item da proposta não encontrado");
 
-    // Lança `ForbiddenException` quando a faixa exige uma capacidade que o ator não tem, ou
-    // quando nenhuma faixa cobre o desconto. Fail-closed, igual a `assertCapability`.
+    // Lança `ForbiddenException` quando o ator não é o gestor real do vendedor que criou a
+    // proposta (Fase 8, doc 14 §8.2), quando o gestor não tem a capacidade da faixa, quando a
+    // organização desligou a aprovação acima do teto, ou quando nenhuma faixa cobre o desconto.
+    // Fail-closed, igual a `assertCapability`.
     await this.approvalTiers.assertCanDecideDiscount(
       tenantContext,
       viewerEmail,
       Number(item.discountPercent),
+      proposal.createdByUserId,
     );
 
     await withTenant(this.db, tenantContext, (trx) =>

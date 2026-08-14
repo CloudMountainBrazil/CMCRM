@@ -18,12 +18,15 @@ import {
   createSyntheticOrg,
   createSyntheticPipelineStage,
   createSyntheticProposal,
+  createSyntheticTeam,
   createSyntheticUser,
   deleteSyntheticOrg,
   getMigratorDb,
   setOrgDiscountThreshold,
+  setOrgDiscountEscalationEnabled,
   setOrgTopTierCeiling,
   assignProfileBySlug,
+  assignUserToTeam,
   type SyntheticOrg,
   type SyntheticUser,
 } from "../helpers/test-db.js";
@@ -216,21 +219,46 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
   });
 
   /**
-   * **A segunda alçada é real, não decorativa** — testada no serviço que a aplica
-   * (`ApprovalTiersService`), contra o banco de teste real: perfis reais, capacidades reais
-   * lidas de `permission_profiles.capabilities`, faixas reais de `approval_tiers`.
+   * **Fase 8 (doc 14 §8.2, D30) — a mudança central da fase.** Quem decide não é mais "qualquer
+   * usuário com a capacidade da faixa" — é SEMPRE o gestor real do vendedor que criou a
+   * proposta (`teams.manager_user_id`, resolvido a partir de `proposals.created_by_user_id`). A
+   * capacidade continua exigida, mas só DO gestor real: ele precisa SER o gestor E TER a
+   * alçada.
+   *
+   * Cenário: `vendedorA` está numa equipe gerida por `gestor` (tem `approvals.decide`, não tem
+   * `approvals.decide.exception`); `vendedorB` está numa OUTRA equipe gerida por `diretor` (tem
+   * `approvals.decide.exception`) — duas equipes porque `teams.manager_user_id` é uma pessoa só
+   * por equipe, e o teste precisa comparar os dois gestores.
    *
    * Por que aqui e não por HTTP: `approvals` herda o recorte de visibilidade de `opportunities`,
    * então um `member` que não é dono da oportunidade sintética recebe 404 antes de qualquer
-   * checagem de alçada — o 404 é o recorte funcionando, não a alçada. O gate de capacidade é o
+   * checagem de alçada — o 404 é o recorte funcionando, não a alçada. O gate de identidade é o
    * que mudou nesta fase, e é ele que este teste isola. O recorte por escopo já tem cobertura
    * própria (`tenant-isolation.spec.ts`, e o último teste deste arquivo).
    */
-  it("faixa 3 exige a segunda alçada: Gestor é recusado, Diretor é autorizado, org_admin passa sempre", async () => {
-    const gestor = await createSyntheticUser(org, "gestor-tier@approvals.test", "member");
+  it("faixa 2/3: só o gestor real do vendedor decide, e só se tiver a alçada da faixa (Fase 8)", async () => {
+    const gestor = await createSyntheticUser(org, "gestor-real@approvals.test", "member");
     await assignProfileBySlug(org, gestor.id, "gestor-comercial");
-    const diretor = await createSyntheticUser(org, "diretor-tier@approvals.test", "member");
+    const diretor = await createSyntheticUser(org, "diretor-real@approvals.test", "member");
     await assignProfileBySlug(org, diretor.id, "diretor-comercial");
+    const outroGestor = await createSyntheticUser(org, "outro-gestor@approvals.test", "member");
+    await assignProfileBySlug(org, outroGestor.id, "gestor-comercial");
+
+    const vendedorA = await createSyntheticUser(org, "vendedorA@approvals.test", "member");
+    const equipeA = await createSyntheticTeam(org, "Equipe A (Fase 8)", gestor.id);
+    await assignUserToTeam(vendedorA.id, equipeA);
+
+    const vendedorB = await createSyntheticUser(org, "vendedorB@approvals.test", "member");
+    const equipeB = await createSyntheticTeam(org, "Equipe B (Fase 8)", diretor.id);
+    await assignUserToTeam(vendedorB.id, equipeB);
+
+    const vendedorSemGestor = await createSyntheticUser(
+      org,
+      "vendedor-sem-gestor@approvals.test",
+      "member",
+    );
+    const equipeSemGestor = await createSyntheticTeam(org, "Equipe sem gestor (Fase 8)");
+    await assignUserToTeam(vendedorSemGestor.id, equipeSemGestor);
 
     const tiersRef = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, PermissionsModule],
@@ -239,36 +267,109 @@ describe("approvals: fluxo real de desconto acima do limite (Supertest)", () => 
     const ctx = { organizationId: org.id } as TenantContext;
 
     try {
-      // Faixa 2 (10-30% com o teto da suíte): o Gestor decide.
-      const tier2 = await tiers.assertCanDecideDiscount(ctx, gestor.email, 25);
+      // Faixa 2 (10-30% com o teto da suíte): o gestor REAL de vendedorA decide.
+      const tier2 = await tiers.assertCanDecideDiscount(ctx, gestor.email, 25, vendedorA.id);
       expect(tier2.requiredCapability).toBe("approvals.decide");
 
-      // Faixa 3 (30-50%): o Gestor NÃO decide — só tem `approvals.decide`.
-      await expect(tiers.assertCanDecideDiscount(ctx, gestor.email, 35)).rejects.toThrow(
-        /approvals\.decide\.exception/,
-      );
+      // Faixa 3 (30-50%): o MESMO gestor é o real, mas só tem `approvals.decide` — sem
+      // hierarquia recursiva de equipes, não há "gestor do gestor" para escalonar (limitação
+      // documentada no fechamento da Fase 8).
+      await expect(
+        tiers.assertCanDecideDiscount(ctx, gestor.email, 35, vendedorA.id),
+      ).rejects.toThrow(/gestor deste vendedor.*não tem a alçada exigida/);
 
-      // O Diretor decide a MESMA faixa — é a segunda alçada que faltava.
-      const tier3 = await tiers.assertCanDecideDiscount(ctx, diretor.email, 35);
+      // Alguém com a capacidade CERTA para a faixa 2 (outroGestor tem approvals.decide, igual
+      // gestor) mas que NÃO é o gestor real de vendedorA é recusado — é isto que muda na Fase 8.
+      await expect(
+        tiers.assertCanDecideDiscount(ctx, outroGestor.email, 25, vendedorA.id),
+      ).rejects.toThrow(/só o gestor direto do vendedor/);
+
+      // vendedorB é gerido por `diretor`, que TEM approvals.decide.exception — a faixa 3 é
+      // decidível quando o gestor real também tem a alçada certa.
+      const tier3 = await tiers.assertCanDecideDiscount(ctx, diretor.email, 35, vendedorB.id);
       expect(tier3.requiredCapability).toBe("approvals.decide.exception");
       expect(tier3.deadlineHours).toBe(48);
 
-      // `org_admin` é papel estrutural e passa em qualquer faixa (mesma postura de
-      // `assertCapability`) — registrado explicitamente para não parecer acidente.
-      const asAdmin = await tiers.assertCanDecideDiscount(ctx, admin.email, 35);
+      // Vendedor sem gestor configurado: ninguém além de org_admin decide.
+      await expect(
+        tiers.assertCanDecideDiscount(ctx, gestor.email, 25, vendedorSemGestor.id),
+      ).rejects.toThrow(/não tem um gestor configurado/);
+
+      // `org_admin` é papel estrutural e passa em qualquer faixa, com ou sem vendedor
+      // resolvível (mesma postura de `assertCapability`) — registrado para não parecer acidente.
+      const asAdmin = await tiers.assertCanDecideDiscount(ctx, admin.email, 35, vendedorA.id);
       expect(asAdmin.level).toBe(3);
+      const asAdminNoCreator = await tiers.assertCanDecideDiscount(ctx, admin.email, 35, null);
+      expect(asAdminNoCreator.level).toBe(3);
 
       // Acima da última faixa: ninguém decide, nem o admin.
-      await expect(tiers.assertCanDecideDiscount(ctx, admin.email, 80)).rejects.toThrow(
+      await expect(tiers.assertCanDecideDiscount(ctx, admin.email, 80, null)).rejects.toThrow(
         /acima da última alçada/,
       );
 
       // Dentro da faixa automática: não há o que decidir.
-      await expect(tiers.assertCanDecideDiscount(ctx, admin.email, 5)).rejects.toThrow(
+      await expect(tiers.assertCanDecideDiscount(ctx, admin.email, 5, null)).rejects.toThrow(
         /aprovação automática/,
       );
     } finally {
       await tiersRef.close();
+    }
+  });
+
+  /**
+   * **Fase 8 (doc 14 §8.2, D30, migration 0063)** — o interruptor por organização. Prova o
+   * segundo critério de aceite da fase: desligado, a fila volta a só permitir rejeitar, mesmo
+   * para `org_admin` (que sempre passaria em qualquer faixa) — comportamento idêntico ao que a
+   * fila tinha antes da Fase 3 (§4.3 item 5).
+   */
+  it("interruptor desligado: ninguém aprova acima do teto, nem org_admin — só rejeitar continua funcionando", async () => {
+    await setOrgDiscountEscalationEnabled(org, false);
+    try {
+      const pipelineStage = await createSyntheticPipelineStage(org);
+      const companyId = await createSyntheticCompany(org, "Empresa interruptor desligado");
+      const opportunityId = await createSyntheticOpportunity(
+        org,
+        companyId,
+        pipelineStage,
+        "Opp interruptor desligado",
+      );
+      const proposal = await createSyntheticProposal(org, opportunityId, [
+        { description: "Licença", unitPrice: 4000, discountPercent: 25 },
+      ]);
+
+      const submit = await request(app.getHttpServer())
+        .post("/approvals/proposal-submissions")
+        .set("Authorization", "Bearer fake-token")
+        .send({ proposalId: proposal.id })
+        .expect(201);
+      const approvalId = submit.body.approval.id;
+      const itemId = submit.body.approval.items[0].id;
+
+      // org_admin — que sempre passaria em qualquer faixa — é recusado enquanto o interruptor
+      // estiver desligado.
+      await request(app.getHttpServer())
+        .patch(`/approvals/${approvalId}/items/${itemId}`)
+        .set("Authorization", "Bearer fake-token")
+        .send({ decision: "aprovado" })
+        .expect(403);
+
+      // Rejeitar continua funcionando exatamente como hoje — capa no teto de auto-aprovação
+      // atual da suíte (10%, ajustado em `beforeAll`).
+      await request(app.getHttpServer())
+        .patch(`/approvals/${approvalId}/items/${itemId}`)
+        .set("Authorization", "Bearer fake-token")
+        .send({ decision: "rejeitado" })
+        .expect(200);
+
+      const itemRow = await getMigratorDb()
+        .selectFrom("proposal_items")
+        .select(["discount_approved", "discount_percent"])
+        .where("id", "=", proposal.itemIds[0])
+        .executeTakeFirstOrThrow();
+      expect(itemRow.discount_approved).toBe(false);
+      expect(Number(itemRow.discount_percent)).toBe(10);
+    } finally {
+      await setOrgDiscountEscalationEnabled(org, true);
     }
   });
 

@@ -90,6 +90,9 @@ export class OrganizationsService {
           "enriched_at as enrichedAt",
           "created_at",
           "email_signature_template as emailSignatureTemplate",
+          // Fase 8 (doc 14 §8.2, migration 0063) — a tela de Regras comerciais lê isto para
+          // mostrar o interruptor de "aprovação acima do teto é permitida".
+          "discount_escalation_enabled as discountEscalationEnabled",
         ])
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow(),
@@ -255,9 +258,20 @@ export class OrganizationsService {
    */
   async updateApprovalSettings(
     tenantContext: TenantContext,
-    dto: { discountApprovalThresholdPercent: number },
+    dto: { discountApprovalThresholdPercent: number; discountEscalationEnabled?: boolean },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      // Fase 8 (doc 14 §8.2, D30, migration 0063) — interruptor separado das faixas em si:
+      // desligar não apaga a configuração (prazo, capacidade exigida), só bloqueia decidir
+      // "aprovado" enquanto estiver desligado (`ApprovalTiersService.assertCanDecideDiscount`).
+      if (dto.discountEscalationEnabled !== undefined) {
+        await trx
+          .updateTable("organizations")
+          .set({ discount_escalation_enabled: dto.discountEscalationEnabled })
+          .where("id", "=", tenantContext.organizationId)
+          .execute();
+      }
+
       const auto = await trx
         .selectFrom("approval_tiers")
         .select(["id", "level"])
@@ -297,6 +311,15 @@ export class OrganizationsService {
       return {
         id: tenantContext.organizationId,
         discountApprovalThresholdPercent: String(dto.discountApprovalThresholdPercent),
+        discountEscalationEnabled:
+          dto.discountEscalationEnabled ??
+          (
+            await trx
+              .selectFrom("organizations")
+              .select("discount_escalation_enabled as discountEscalationEnabled")
+              .where("id", "=", tenantContext.organizationId)
+              .executeTakeFirstOrThrow()
+          ).discountEscalationEnabled,
       };
     });
   }

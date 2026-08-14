@@ -1294,6 +1294,22 @@ Destaques por gravidade:
     oportunidade natural de finalmente ligar isso e não foi aproveitada (decisão implícita de
     manter escopo focado no mecanismo de entrega, não no template).
 
+51. **Alçada de aprovação de desconto (Fase 8, doc 14 §8.2, D30) — decisão registrada: hierarquia
+    de 1 nível só, sem escalonamento automático para "gestor do gestor".** `teams` não tem
+    `parent_team_id` (verificado antes de abrir a fase); se o gestor real do vendedor
+    (`teams.manager_user_id`) não tiver a capability exigida pela faixa em que o desconto caiu,
+    a aprovação fica bloqueada — a mensagem de erro explica a limitação, mas não há hoje para
+    quem escalonar. Isto fecha em definitivo o item 5 (a fila de desconto passa a ter decisão de
+    "aprovar" real, ligada a uma pessoa específica, não a "qualquer um com a capability") e o
+    item 25 (`required_tier_level`/`current_tier_level`/`deadline_at` passam a ser escritos na
+    criação da aprovação — o Meu Dia mostra prazo/alçada reais). **O que o item 25 continua sem
+    ter**: uma varredura que promove `current_tier_level` quando `deadline_at` estoura
+    (escalonamento por PRAZO, distinto do escalonamento por HIERARQUIA que esta fase resolveu) —
+    decisão de escopo da própria Fase 8, registrada no fechamento dela no §8.3, não um gap
+    descoberto depois. Quem quiser um segundo nível de aprovador real (não só um alerta de SLA)
+    precisa desenhar `teams.parent_team_id` primeiro — escopo maior, deliberadamente não aberto
+    aqui.
+
 ### 4.4 — Balanço final do programa (Fase 7, 14/08/2026, última fase)
 
 Não há Fase 8. Este balanço releu o §4.3 inteiro (50 itens) e o §5 inteiro (7 fases) e organiza
@@ -1779,6 +1795,8 @@ Encerre pelo ritual do §6.2. Duas coisas são exclusivas desta fase por ser a �
   para cada item.
 ```
 
+> **Nota pós-fechamento (14/08/2026):** não havia Fase 8 planejada quando este prompt foi escrito — o balanço final do passo 6 foi feito como se o programa realmente encerrasse aqui. Depois do fechamento, o dono decidiu continuar: ver §8, que abre 5 fases novas a partir das decisões tomadas sobre os itens do balanço.
+
 ---
 
 ## §7 — Painel de acompanhamento (artifact)
@@ -1789,3 +1807,225 @@ O artifact espelha este documento em formato visual: barra de progresso geral, c
 fase com escopo/entrega/resultado esperado, e o registro de fechamento.
 **Republicar ao fim de cada fase** — é o mesmo erro registrado em
 `feedback_cmcrm_artifact_update_forgotten`: fechar a fase e esquecer o painel.
+
+## §8 — Continuação pós-programa (decisões do dono, 14/08/2026)
+
+O programa original de 7 fases (§2) está concluído e mergeado em `master` (commit `0d20974`,
+14/08/2026). O dono do produto decidiu continuar com 5 itens que ficaram em aberto no balanço
+final (§4.4), respondendo a cada um explicitamente. Esta seção registra as decisões e sequencia
+o trabalho em fases novas — mesmo ritual do §6.2, mesmo ambiente do §6.1.
+
+### 8.1 — Decisões do dono (registro normativo, complementa §3)
+
+| # | Tema | Decisão |
+|---|---|---|
+| D30 | Alçada de aprovação de desconto | Quem decide é **sempre o superior** (hierarquia real via `teams.manager_user_id`, já existente desde a Fase 1). Se/quando aprovação acima do teto é permitida, e qual o teto, viram **configuráveis no painel de Administração** — não mais um limite fixo de faixa sem aprovador dinâmico |
+| D31 | Pre-Sales Compliance Platform | **Adiada** para uma fase de implementação própria e futura — não entra nesta leva de continuação |
+| D32 | Identidade — conta compartilhada entre tenants | Cada tenant tem um **e-mail mestre**, responsável por gerenciar aquela instalação. É a peça que resolve o acoplamento registrado no §4.3 item 12 — desenho técnico exato (papel em `users` vs. entidade própria; como o e-mail mestre se relaciona com a regra de "um e-mail = uma conta por realm") fica para a abertura da Fase 9, não fechado aqui |
+| D33 | Auditoria/mitigação do `audit_log` | Estender o **padrão já em uso no CMCRM** (função de auditoria dedicada por tabela, não cifrar a tabela inteira nem reduzir tudo genericamente) — confirmado no código: 6 tabelas já usam trigger dedicado (`ai_credentials`, `integration_settings`, `entity_merges`, `readai_meetings`, `enrichment_fields_audit`, `personal_target`), 17 ainda usam o genérico. Prioridade conhecida: `integration_connections` (§4.3 item 30, vaza token cifrado no export) |
+| D34 | Matching do Read.ai por calendário | **Vale estender.** `calendar_events` ganha o vínculo com empresa/oportunidade que falta hoje |
+| D35 | Rate limit por ambiente | **Deve ser configurável** — já é estruturalmente (`platform_settings.rate_limit_max_requests`, por isso o ajuste desta sessão foi um simples UPDATE), mas falta persistir o valor por ambiente (dev/test vs. produção) de forma que sobreviva a uma reconstrução do banco, em vez de ficar só na linha viva |
+| D36 | Auditoria do Realm do Keycloak | Roda **na última fase** desta leva de continuação (Fase 12), não antes |
+
+### 8.2 — As 5 fases de continuação
+
+**Fase 8 — Alçadas de aprovação configuráveis (hierarquia real)**
+Escopo: painel de Administração ganha, por organização, o controle de permitir ou não
+aprovação de desconto acima do teto, e qual o teto por faixa (a estrutura de faixas já existe
+desde a Fase 3 do programa original). O aprovador deixa de ser uma capability estática por
+faixa e passa a ser **o gestor real do vendedor** — `teams.manager_user_id`, resolvido em
+runtime a partir de quem criou a proposta. ⚠ Verificado no schema: equipes **não têm
+hierarquia recursiva** (`teams` não tem `parent_team_id`) — se o gestor direto também não tiver
+alçada suficiente, não há hoje um "gestor do gestor" para escalonar. A abertura da fase precisa
+decidir isso explicitamente (aceitar 1 nível só, ou desenhar hierarquia de equipes primeiro).
+Fecha em definitivo §4.3 item 5/21 (fila de desconto sem decisão de aprovar possível) e dá
+sentido real ao item 25 (escalonamento por prazo das alçadas, hoje sem efeito).
+Critério de aceite: uma proposta com desconto acima do teto é aprovada pelo gestor real do
+vendedor, provado e2e; organização com aprovação acima do teto desligada continua só rejeitando.
+
+**Fase 9 — Identidade: e-mail mestre por tenant**
+Escopo: modelar e implementar o e-mail mestre por organização (D32). Pré-requisito da abertura:
+decidir o desenho técnico exato antes de codar — é papel novo em `users`, ou conceito à parte;
+como ele interage com a regra atual "mesmo e-mail em dois tenants = mesma conta no Keycloak"
+(o e-mail mestre vira a exceção que PODE ser compartilhada entre instalações que gerencia,
+enquanto contas operacionais continuam exclusivas por tenant?). Fecha §4.3 item 12.
+Critério de aceite: a decisão de desenho está escrita no fechamento; e-mail mestre criado,
+visível na Administração, e a regra de exclusividade de conta operacional continua provada e2e.
+
+**Fase 10 — Read.ai por calendário + rate limit por ambiente**
+Escopo: (a) `calendar_events` ganha vínculo com `companies`/`opportunities`; o matching
+automático do Read.ai passa a usar `calendarEventId` (já aceito no payload do webhook, hoje
+descartado) como critério adicional, antes do casamento por domínio de e-mail. (b) o valor de
+`rate_limit_max_requests` do ambiente de dev/test vira parte de um seed condicional a
+`NODE_ENV`, não mais uma linha viva ajustada à mão — resolve §4.3 item 45.
+Critério de aceite: uma reunião do Read.ai com evento de calendário vinculado casa
+automaticamente sem depender de domínio de e-mail; reconstruir o banco de dev do zero não
+reabre o achado de rate limit da suíte completa.
+
+**Fase 11 — Integração Pre-Sales Compliance Platform**
+Escopo: **bloqueada por decisão** (D31) até os pré-requisitos externos serem resolvidos
+(contrato de API, direção do sincronismo, dono do catálogo de produtos — §4.3 item 1, ADR
+0011). Não abrir esta fase até esses pontos estarem decididos fora deste documento.
+
+**Fase 12 — Auditoria do Realm do Keycloak (última desta leva)**
+Escopo: auditar política de senha, sessão e MFA do realm (§4.3 item 3) — fora do repositório
+do CMCRM, dentro do Keycloak em si. Roda por último nesta leva (D36), depois das Fases 8-10
+terem mexido em identidade/autorização, para auditar o estado final, não um intermediário.
+Critério de aceite: relatório de auditoria real contra o realm de produção, achados registrados
+com a mesma disciplina do resto do programa (Crítico/Alto/Médio/Baixo, nada sem prova).
+
+### 8.3 — Registro de fechamento (fases 8-12)
+
+| Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
+|---|---|---|---|---|---|---|---|
+| 8 | **concluída** — aprovador resolvido em runtime como o gestor real do vendedor (`teams.manager_user_id`), capability da faixa continua exigida só dele; interruptor `discount_escalation_enabled` por organização (migration 0063); `required_tier_level`/`current_tier_level`/`deadline_at` passam a ser gravados na criação. **Decisão registrada** (§4.3 item 51): hierarquia de 1 nível só — sem `teams.parent_team_id`, gestor sem alçada suficiente não escalona para "gestor do gestor"; varredura de escalonamento por prazo não implementada (decisão de escopo) | `eng/fase-08-alcadas-aprovacao` / [PR #18](https://github.com/ASFKM/CMCRM/pull/18) (pronta para revisão, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31807087122`) | integração `approvals.spec.ts` 9/9 (2 casos novos) · API completa 223/223 · e2e dedicado 2/2 (HTTP+UI real) · raio de impacto e2e 7/7 · `up()`+`down()` reais das 63 migrations · typecheck limpo · lint 0 erros novos · capturas 1440/1024/390 sem regressão | **revisão de segurança dedicada executada** (agente dedicado, verificação ao vivo no banco de dev + suíte real): nenhum Crítico/Alto — fail-closed confirmado em todo caminho (usuário/gestor/equipe ausente nega), isolamento cross-tenant confirmado via RLS forçado, interruptor bloqueia `org_admin` de verdade (testado por HTTP), único ponto de escrita de `discount_approved=true` confirmado. 1 Baixo/informativo: TOCTOU entre resolver o gestor e gravar a aprovação — risco pré-existente à fase, não agravado. **Nenhum Alto/Crítico aberto ao fechar.** | 14/08/2026 | Fase 9 **coerente** — não depende de nada que a Fase 8 tocou (identidade/Keycloak/e-mail mestre são um assunto totalmente separado de alçadas de aprovação/equipes) |
+| 9 | não iniciada | — | — | — | — | — | — |
+| 10 | não iniciada | — | — | — | — | — | — |
+| 11 | bloqueada (D31) | — | — | — | — | — | — |
+| 12 | não iniciada | — | — | — | — | — | — |
+
+### 8.4 — Prompts de abertura (fases 8-12)
+
+Mesmo padrão do §6.3: cole o bloco da fase numa conversa nova. Referenciam §8.1 (decisões
+D30-D36) e §8.2 (escopo) em vez de §2/§3, mas o ritual de fechamento continua sendo o §6.2.
+
+**FASE 8 — Alçadas de aprovação configuráveis**
+```
+Você vai executar a Fase 8 do plano de produção do CMCRM — primeira fase da continuação
+pós-programa (§8).
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §8.1 (decisões D30-D36), §8.2
+Fase 8 (seu escopo), §3, §4, §5, §6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase entrega alçadas de aprovação de desconto configuráveis, com hierarquia real:
+1. Quem decide é SEMPRE o superior do vendedor que criou a proposta — reuse
+   `teams.manager_user_id` (já existe desde a Fase 1, endpoint de trocar gestor já
+   funciona). Nada de capability estática por faixa: resolva o aprovador em runtime.
+2. Painel de Administração: por organização, configurar se aprovação de desconto acima
+   do teto é permitida, e qual o teto por faixa (as faixas já existem desde a Fase 3
+   do programa original).
+3. ATENÇÃO — verificado no schema antes de escrever este prompt: `teams` NÃO tem
+   `parent_team_id`, ou seja, não há hierarquia recursiva de equipes hoje. Se o gestor
+   direto também não tiver alçada suficiente, não existe "gestor do gestor" para
+   escalonar. Decida explicitamente no início da fase: aceitar 1 nível só (documentando
+   a limitação), ou desenhar hierarquia de equipes primeiro (escopo maior). Registre a
+   decisão no fechamento.
+4. Isso fecha em definitivo o §4.3 item 5/21 (fila de desconto sem decisão de aprovar
+   possível, hoje só dá para rejeitar) e dá sentido real ao item 25 (escalonamento por
+   prazo das alçadas, que hoje não tem efeito nenhum — considere ligar isso também,
+   já que a hierarquia real que você está construindo é o que faltava).
+
+Critério de aceite: uma proposta com desconto acima do teto é aprovada pelo gestor real
+do vendedor, provado e2e; organização com aprovação acima do teto desligada continua só
+rejeitando, como hoje.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 9).
+```
+
+**FASE 9 — Identidade: e-mail mestre por tenant**
+```
+Você vai executar a Fase 9 do plano de produção do CMCRM — continuação pós-programa (§8).
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §8.1 (decisão D32), §8.2 Fase 9,
+§3, §4 (item 12 do §4.3 — identidade compartilhada entre tenants), §5, §6.1 e §6.2
+(ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase resolve o acoplamento de identidade registrado desde a Fase 1 do programa
+original: hoje o mesmo e-mail em duas organizações é uma única conta no realm do
+Keycloak. Decisão do dono (D32): cada tenant ganha um E-MAIL MESTRE, responsável por
+gerenciar aquela instalação.
+
+Isto NÃO tem desenho técnico fechado — é o primeiro trabalho da fase, antes de codar:
+1. O e-mail mestre é um papel/flag num usuário já existente em `users` (ex.
+   `is_master_email` ou algo equivalente a "org_owner"), ou é uma entidade separada?
+2. Como ele se relaciona com a regra atual de "1 e-mail = 1 conta por realm"? A leitura
+   mais provável da decisão do dono é que o e-mail mestre vira a EXCEÇÃO que pode ser
+   reconhecida/compartilhada entre instalações que gerencia, enquanto contas
+   operacionais comuns continuam exclusivas por tenant — mas confirme isso é
+   consistente com o resto do modelo de identidade antes de implementar.
+3. Registre a decisão de desenho por escrito no fechamento da fase, com a mesma
+   disciplina que a Fase 4 usou para "taxonomia sem CRUD, opção (b)" — qual desenho
+   foi escolhido e por quê.
+
+Critério de aceite: decisão de desenho escrita no fechamento; e-mail mestre criado e
+visível na Administração; a regra de exclusividade de conta operacional por tenant
+continua provada e2e (não regrediu).
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 10).
+```
+
+**FASE 10 — Read.ai por calendário + rate limit por ambiente**
+```
+Você vai executar a Fase 10 do plano de produção do CMCRM — continuação pós-programa (§8).
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §8.1 (decisões D34/D35), §8.2
+Fase 10, §3, §4 (itens 45 e 48 do §4.3), §5, §6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` antes de começar.
+
+Sua fase tem dois escopos independentes, ambos pequenos:
+1. Matching do Read.ai por evento de calendário. Hoje o webhook do Read.ai aceita
+   `calendarEventId` no payload e DESCARTA — só o matching por domínio de e-mail (com
+   exatamente uma oportunidade aberta) está implementado. `calendar_events` não tem
+   vínculo com `companies`/`opportunities` hoje; adicione o que faltar (coluna(s) ou
+   tabela de vínculo) e ligue o matching por calendário como critério PRIMEIRO,
+   antes do domínio de e-mail (mais preciso).
+2. Rate limit por ambiente. `platform_settings.rate_limit_max_requests` já é
+   configurável estruturalmente — a Fase 7 ajustou o valor do ambiente de dev/test com
+   um UPDATE direto na linha viva do banco, porque a suíte e2e completa (67 specs
+   seriais) esgotava o limite dimensionado para "uma sessão de UI real". Esse ajuste
+   NÃO sobrevive a uma reconstrução do banco do zero. Vire isso num seed condicional a
+   `NODE_ENV=test` (ou equivalente), documentado, para o mesmo achado não se repetir
+   silenciosamente da próxima vez que alguém reconstruir o ambiente de dev.
+
+Critério de aceite: uma reunião do Read.ai com evento de calendário vinculado casa
+automaticamente sem depender de domínio de e-mail (prova real, não simulada); rodar a
+suíte e2e completa contra um banco de dev recém-reconstruído do zero não falha por rate
+limit.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 11 — hoje bloqueada,
+confirme que continua bloqueada ou se algo mudou).
+```
+
+**FASE 11 — Integração Pre-Sales Compliance Platform**
+```
+Fase 11 — Integração Pre-Sales Compliance Platform. BLOQUEADA por decisão do dono (D31,
+14/08/2026) até os pré-requisitos externos serem resolvidos: contrato de API, direção do
+sincronismo, quem é dono do catálogo de produtos, o que acontece com produtos/propostas
+já cadastrados (§4.3 item 1, ADR 0011). Não abra esta fase sem esses pontos decididos
+fora deste documento — se abrir achando que algo mudou, comece confirmando isso
+explicitamente com o dono antes de qualquer linha de código.
+```
+
+**FASE 12 — Auditoria do Realm do Keycloak**
+```
+Você vai executar a Fase 12 do plano de produção do CMCRM — última fase da continuação
+pós-programa (§8).
+
+Leia primeiro: docs/CMCRM_14_PLANO_PRODUCAO_v1.0.md — §1, §8.1 (decisão D36), §8.2 Fase 12,
+§3, §4 (item 3 do §4.3), §5, §6.1 e §6.2 (ritual de fechamento, obrigatório).
+Rode `git log --oneline -15` e confirme no §8.3 que as Fases 8, 9 e 10 fecharam antes de
+começar — esta fase audita o estado FINAL de identidade/autorização depois delas mexerem
+nisso, não um estado intermediário. Decisão do dono (D36): esta auditoria roda por
+último de propósito.
+
+Sua fase é uma auditoria real, não implementação: política de senha, sessão e MFA do
+realm do Keycloak — hoje fora do repositório do CMCRM e nunca verificada em nenhuma das
+12 fases do programa. Acesse o realm de produção/dev real (confirme qual com o dono antes
+de mexer em qualquer configuração), documente o que existe hoje, e registre achados com a
+MESMA disciplina do resto do programa: Crítico/Alto/Médio/Baixo, nada sem prova real.
+
+Se achar algo que precise de correção imediata (ex. MFA desligado, política de senha
+fraca, sessão sem expiração), registre como achado — mas NÃO mude configuração de
+produção sem confirmação explícita do dono, mesmo sendo a última fase.
+
+Critério de aceite: relatório de auditoria real entregue, cada achado com evidência
+(captura de tela do console do Keycloak, ou config exportada), sem nenhum achado
+Crítico/Alto deixado sem pelo menos uma recomendação clara de correção.
+
+Encerre pelo ritual do §6.2 — não há Fase 13 planejada; se houver pendência, registre
+como novo balanço final desta leva de continuação (mesmo espírito do §4.4 original).
+```
+
+---

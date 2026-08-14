@@ -106,6 +106,14 @@ export interface OrganizationsTable {
   created_at: ColumnType<Date, string | undefined, never>;
   /** Migration 0034 — modelo de assinatura de e-mail padrão (HTML sanitizado), placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend. */
   email_signature_template: string | null;
+  /**
+   * Fase 8 do doc 14 (migration 0063, D30) — interruptor de "aprovação de desconto acima do
+   * teto é permitida". Desligado, `ApprovalTiersService.assertCanDecideDiscount` bloqueia toda
+   * decisão "aprovado" (mesmo de `org_admin`) — a fila volta a só permitir rejeitar, o
+   * comportamento anterior à Fase 3 (§4.3 item 5). Default `true`: preserva o comportamento das
+   * organizações já seedadas pela migration 0042.
+   */
+  discount_escalation_enabled: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface UsersTable {
