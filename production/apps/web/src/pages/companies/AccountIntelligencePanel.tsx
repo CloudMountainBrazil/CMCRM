@@ -9,6 +9,11 @@ import {
   type AccountIntelligencePanelDto,
   type RiskSeverity,
 } from "../../api/account-intelligence.js";
+import {
+  listAccountObjections,
+  updateAccountObjectionStatus,
+  type AccountObjectionDto,
+} from "../../api/account-objections.js";
 import { ApiError } from "../../api/client.js";
 import { createTask } from "../../api/tasks.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
@@ -56,6 +61,26 @@ const SENTIMENT_LABEL: Record<string, string> = {
   neutro: "Neutro",
   negativo: "Negativo",
   sem_dado: "Sem dado",
+};
+
+/** Fase 7 do doc 14 — objeções REAIS (`account_objections`), fonte de proveniência por linha. */
+const OBJECTION_SOURCE_LABEL: Record<string, string> = {
+  reuniao: "Reunião",
+  email: "E-mail",
+  read_ai: "Read.ai",
+  manual: "Manual",
+};
+
+const OBJECTION_STATUS_TONE: Record<string, BadgeVariant> = {
+  aberta: "warning",
+  resolvida: "success",
+  descartada: "inactive",
+};
+
+const OBJECTION_STATUS_LABEL: Record<string, string> = {
+  aberta: "Aberta",
+  resolvida: "Resolvida",
+  descartada: "Descartada",
 };
 
 /**
@@ -123,11 +148,47 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
   const [asking, setAsking] = useState(false);
   const pollRef = useRef<number | null>(null);
 
+  // Fase 7 do doc 14 — objeções REAIS da conta, independentes do ciclo de geração de IA (não
+  // custam nada, vêm de `account_objections`, carregadas junto com o resto da aba).
+  const [objections, setObjections] = useState<AccountObjectionDto[]>([]);
+  const [objectionsError, setObjectionsError] = useState<string | null>(null);
+  const [objectionBusyId, setObjectionBusyId] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     const data = await getAccountIntelligencePanel(company.id);
     setPanel(data);
     return data;
   }, [company.id]);
+
+  const loadObjections = useCallback(async () => {
+    try {
+      const data = await listAccountObjections(company.id);
+      setObjections(data);
+    } catch (err) {
+      setObjectionsError(
+        err instanceof ApiError ? err.message : "Não foi possível carregar as objeções reais.",
+      );
+    }
+  }, [company.id]);
+
+  useEffect(() => {
+    void loadObjections();
+  }, [loadObjections]);
+
+  async function handleObjectionStatus(objectionId: string, status: "resolvida" | "descartada") {
+    setObjectionBusyId(objectionId);
+    setObjectionsError(null);
+    try {
+      const updated = await updateAccountObjectionStatus(objectionId, status);
+      setObjections((current) => current.map((o) => (o.id === updated.id ? updated : o)));
+    } catch (err) {
+      setObjectionsError(
+        err instanceof ApiError ? err.message : "Não foi possível atualizar a objeção.",
+      );
+    } finally {
+      setObjectionBusyId(null);
+    }
+  }
 
   useEffect(() => {
     void load()
@@ -599,6 +660,60 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             )}
           </Card>
         ) : null}
+
+        <Card title="Objeções reais" origin="banco">
+          {objectionsError ? (
+            <p className="font-sans text-[11px] text-danger">{objectionsError}</p>
+          ) : null}
+          {objections.length === 0 ? (
+            <p className="font-sans text-[12px] text-text-muted">
+              Nenhuma objeção registrada ainda — aparecem aqui quando uma reunião, e-mail ou pessoa
+              registra uma de verdade.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {objections.map((objection) => (
+                <li
+                  key={objection.id}
+                  className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-sans text-[12px] text-text">{objection.text}</p>
+                    <Badge variant={OBJECTION_STATUS_TONE[objection.status] ?? "inactive"}>
+                      {OBJECTION_STATUS_LABEL[objection.status] ?? objection.status}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-sans text-[10px] text-text-muted">
+                      {OBJECTION_SOURCE_LABEL[objection.sourceType] ?? objection.sourceType} ·{" "}
+                      {formatDateTime(objection.createdAt)}
+                    </span>
+                    {objection.status === "aberta" ? (
+                      <div className="flex gap-1.5">
+                        <Button
+                          variant="secondary"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={objectionBusyId === objection.id}
+                          onClick={() => void handleObjectionStatus(objection.id, "resolvida")}
+                        >
+                          Resolvida
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          className="h-6 px-2 text-[10px]"
+                          disabled={objectionBusyId === objection.id}
+                          onClick={() => void handleObjectionStatus(objection.id, "descartada")}
+                        >
+                          Descartar
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
 
         <Card title="Perguntar sobre esta conta" origin="ia">
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={handleAsk}>
