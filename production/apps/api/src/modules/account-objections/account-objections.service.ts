@@ -1,7 +1,10 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+
+export const ACCOUNT_OBJECTION_RESOLUTIONS = ["resolvida", "descartada"] as const;
+export type AccountObjectionResolution = (typeof ACCOUNT_OBJECTION_RESOLUTIONS)[number];
 
 export interface CreateAccountObjectionInput {
   companyId: string;
@@ -36,9 +39,9 @@ const DETAIL_COLUMNS = [
  *
  * ⚠ **Escopo mínimo desta fase.** Só o necessário para o executor de `sync_meeting_to_crm`/
  * `draft_communication_reply` (`ai-approval-decision.listener.ts`) gravar uma objeção real com
- * proveniência — `create()`/`list()`. CRUD completo (editar texto, mudar status para
- * `resolvida`/`descartada`, endpoint HTTP dedicado) é outra frente desta mesma fase, fora do
- * escopo da fundação transversal que este módulo entrega.
+ * proveniência — `create()`/`list()`. `updateStatus()` (endpoint HTTP dedicado,
+ * `AccountObjectionsController`) completa o CRUD mínimo desta fase: marcar
+ * `resolvida`/`descartada`. Editar o TEXTO da objeção continua fora do escopo.
  */
 @Injectable()
 export class AccountObjectionsService {
@@ -75,5 +78,28 @@ export class AccountObjectionsService {
         .orderBy("created_at", "desc")
         .execute(),
     );
+  }
+
+  /**
+   * Marca a objeção como `resolvida`/`descartada` — ação humana real (a tela de proveniência
+   * exige um humano decidir, nunca a IA fecha uma objeção sozinha). Escopo por organização via
+   * `withTenant` (RLS); 404 honesto quando a objeção não existe ou é de outro tenant, nunca
+   * confirma existência cross-tenant.
+   */
+  async updateStatus(tenantContext: TenantContext, id: string, status: AccountObjectionResolution) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("account_objections")
+        .select(["id"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!existing) throw new NotFoundException("objeção não encontrada");
+      await trx.updateTable("account_objections").set({ status }).where("id", "=", id).execute();
+      return trx
+        .selectFrom("account_objections")
+        .select(DETAIL_COLUMNS)
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow();
+    });
   }
 }

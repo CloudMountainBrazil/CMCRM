@@ -70,6 +70,14 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // (Microsoft) logo abaixo. A assinatura HMAC do corpo é a autenticação real do request; o
   // token só resolve QUAL organização decifrar.
   "apps/api/src/modules/integrations/readai/read-ai-webhook.controller.ts",
+  // Fase 7 do doc 14 — digest proativo do Meu Dia: mesma forma e mesma revisão do sweep de
+  // Análise de IA acima (`analysis-schedule-sweep.ts`), copiada de propósito. O único
+  // `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`, policy
+  // `organizations_select_scheduler`, existente desde a migration 0005) — nenhuma policy
+  // cross-tenant nova. Toda leitura de `today_digest_preferences`/`daily_briefings`/
+  // `integration_custom_email_connections` e toda escrita acontecem dentro de `withTenant()`,
+  // um tenant por vez, com a RLS da própria organização ativa.
+  "infra/temporal/src/ai/daily-digest-sweep.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
