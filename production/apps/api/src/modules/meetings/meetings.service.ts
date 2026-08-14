@@ -27,6 +27,8 @@ const DETAIL_COLUMNS = [
   "meetings.id",
   "meetings.title",
   "meetings.kind",
+  // Fase 7 do doc 14 (migration 0057) — 'reuniao' | 'nota_voz', ortogonal a `kind` acima.
+  "meetings.record_kind as recordKind",
   "meetings.scheduled_at as scheduledAt",
   "meetings.attendee_names as attendeeNames",
   "meetings.status",
@@ -270,6 +272,95 @@ export class MeetingsService {
       declaredMimeType: input.declaredMimeType,
       title: meeting.title,
       attendeeNames: meeting.attendeeNames,
+    });
+
+    return updated;
+  }
+
+  /**
+   * Fase 7 do doc 14 — `POST /opportunities/:id/voice-note`: nota de voz reusa o MESMO pipeline
+   * de reunião (scan ClamAV → transcrição → briefing → persistência → agora também dispara o
+   * agente `reunioes`, `triggerMeetingAgentRun` em `activities.ts`). Reaproveita ao máximo o
+   * código de `uploadRecording` acima — a única diferença real é que a linha de `meetings` e o
+   * upload acontecem NA MESMA chamada, em vez de dois requests separados (criar reunião, depois
+   * anexar gravação), porque uma nota de voz não tem convidados/agenda prévia para justificar
+   * dois passos.
+   *
+   * `kind: 'interna'` (decisão desta fase, documentada aqui): é o próprio vendedor gravando
+   * sozinho, nunca uma reunião com o cliente presente — `record_kind: 'nota_voz'` é o campo que
+   * de fato distingue o registro no pipeline/relatórios.
+   */
+  async createVoiceNote(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+    input: { fileName: string; declaredMimeType: string; data: Buffer },
+  ) {
+    if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
+    if (input.data.length > MeetingsService.MAX_RECORDING_BYTES)
+      throw new BadRequestException(
+        `arquivo excede o limite de ${MeetingsService.MAX_RECORDING_BYTES} bytes`,
+      );
+
+    // Confirma que a oportunidade existe e está no escopo do viewer (404/403 real, mesmo
+    // caminho de `assertOpportunityRef`) — e é daqui que vem `companyId`, herdado da
+    // oportunidade (nota de voz não tem empresa própria digitada pelo usuário).
+    const opportunity = await this.opportunities.findById(
+      tenantContext,
+      viewerEmail,
+      opportunityId,
+    );
+
+    const created = await withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      const id = randomUUID();
+      const title = `Nota de voz — ${new Date().toLocaleDateString("pt-BR")}`;
+      await trx
+        .insertInto("meetings")
+        .values({
+          id,
+          organization_id: tenantContext.organizationId,
+          title,
+          kind: "interna",
+          record_kind: "nota_voz",
+          company_id: opportunity.companyId ?? null,
+          opportunity_id: opportunityId,
+          scheduled_at: new Date().toISOString(),
+          attendee_names: [],
+          status: "processando",
+          created_by_user_id: viewer.userId,
+        })
+        .execute();
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+
+    const storageKey = buildStorageKey("meetings", created.id);
+    await putObject(getStorageRoot(), {
+      organizationId: tenantContext.organizationId,
+      key: storageKey,
+      data: input.data,
+      declaredMimeType: input.declaredMimeType,
+    });
+
+    const updated = await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("meetings")
+        .set({
+          recording_storage_key: storageKey,
+          recording_declared_mime_type: input.declaredMimeType,
+        })
+        .where("id", "=", created.id)
+        .execute();
+      return this.selectDetail(trx, created.id).executeTakeFirstOrThrow();
+    });
+
+    await this.temporal.startProcessing({
+      organizationId: tenantContext.organizationId,
+      meetingId: created.id,
+      storageKey,
+      declaredMimeType: input.declaredMimeType,
+      title: created.title,
+      attendeeNames: [],
     });
 
     return updated;
