@@ -98,3 +98,34 @@ export async function uploadMeetingRecording(meetingId: string, file: File): Pro
   }
   return response.json() as Promise<MeetingDto>;
 }
+
+/**
+ * Fase 7 do doc 14 — `POST /opportunities/:id/voice-note`. Reusa o MESMO pipeline de reunião
+ * (scan ClamAV + transcrição + briefing real + gatilho do agente Reuniões) — a resposta é uma
+ * reunião real (`record_kind: 'nota_voz'`), mesmo formato de `uploadMeetingRecording`.
+ */
+export async function uploadOpportunityVoiceNote(
+  opportunityId: string,
+  file: Blob,
+  fileName: string,
+): Promise<MeetingDto> {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const form = new FormData();
+  form.set("file", file, fileName);
+  const response = await fetch(`${apiBaseUrl}/opportunities/${opportunityId}/voice-note`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `upload -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<MeetingDto>;
+}
