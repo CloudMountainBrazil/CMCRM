@@ -12,7 +12,7 @@ import {
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql, type Kysely } from "kysely";
-import { withScheduler, type Database } from "db";
+import { withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
 import { decryptSecret } from "../shared/token-crypto.js";
 import { verifyReadaiSignature } from "./verify-readai-signature.js";
@@ -26,9 +26,10 @@ type RawBodyRequest = FastifyRequest & { rawBody?: Buffer };
  * Fireflies/Otter). Mesmo desenho do webhook do WhatsApp
  * (`communications/communications-webhook.controller.ts`, o modelo mais próximo deste): rota
  * PÚBLICA (sem `JwtAuthGuard` — o Read.ai não manda token OIDC), resolve a organização ANTES de
- * existir contexto de tenant (`withScheduler`, mesmo mecanismo), verifica assinatura HMAC antes
- * de qualquer processamento, responde 200 rápido e delega o trabalho pesado (matching + gatilho
- * do agente `reunioes`) ao Temporal.
+ * existir contexto de tenant (`withScheduler`, mesmo mecanismo — só para a RESOLUÇÃO; toda
+ * escrita real que segue usa `withTenant` com a organização já resolvida), verifica assinatura
+ * HMAC antes de qualquer processamento, responde 200 rápido e delega o trabalho pesado
+ * (matching + gatilho do agente `reunioes`) ao Temporal.
  *
  * Diferente do WhatsApp (que resolve o tenant por uma coluna indexada em `organizations`, motivo
  * técnico documentado em `integration-catalog.ts`), aqui o tenant é resolvido pelo `token` opaco
@@ -120,22 +121,22 @@ export class ReadAiWebhookController {
     // Upsert idempotente por (organization_id, external_meeting_id) — migration 0058, unique
     // index. Reentrega do mesmo evento (prática comum de provedor de webhook) atualiza os
     // dados em vez de duplicar a linha.
-    const readaiMeetingId = await withScheduler(this.db, (trx) =>
-      trx
-        .insertInto("readai_meetings")
-        .values({
-          organization_id: resolved.organizationId,
-          external_meeting_id: payload.externalMeetingId,
-          summary: payload.summary,
-          transcript: payload.transcript,
-          chapters: JSON.stringify(payload.chapters),
-          action_items: JSON.stringify(payload.actionItems),
-          participants: JSON.stringify(payload.participants),
-          topics: JSON.stringify(payload.topics),
-          received_at: new Date().toISOString(),
-        })
-        .onConflict((oc) =>
-          oc.columns(["organization_id", "external_meeting_id"]).doUpdateSet({
+    //
+    // `withTenant`, não `withScheduler`, a partir daqui: a organização JÁ foi resolvida acima
+    // (é exatamente o que `withScheduler` existe para fazer — descobrir o tenant antes de ele
+    // existir). Esta escrita real em `readai_meetings` passa pelas policies normais
+    // (`organization_id = current_org_id()`, migration 0058), que `withScheduler` não
+    // satisfaria (a policy `_select_scheduler` é só de SELECT) — usar `withScheduler` aqui
+    // seria um erro real de RLS, não só estilo.
+    const readaiMeetingId = await withTenant(
+      this.db,
+      { organizationId: resolved.organizationId },
+      (trx) =>
+        trx
+          .insertInto("readai_meetings")
+          .values({
+            organization_id: resolved.organizationId,
+            external_meeting_id: payload.externalMeetingId,
             summary: payload.summary,
             transcript: payload.transcript,
             chapters: JSON.stringify(payload.chapters),
@@ -143,10 +144,20 @@ export class ReadAiWebhookController {
             participants: JSON.stringify(payload.participants),
             topics: JSON.stringify(payload.topics),
             received_at: new Date().toISOString(),
-          }),
-        )
-        .returning(["id"])
-        .executeTakeFirstOrThrow(),
+          })
+          .onConflict((oc) =>
+            oc.columns(["organization_id", "external_meeting_id"]).doUpdateSet({
+              summary: payload.summary,
+              transcript: payload.transcript,
+              chapters: JSON.stringify(payload.chapters),
+              action_items: JSON.stringify(payload.actionItems),
+              participants: JSON.stringify(payload.participants),
+              topics: JSON.stringify(payload.topics),
+              received_at: new Date().toISOString(),
+            }),
+          )
+          .returning(["id"])
+          .executeTakeFirstOrThrow(),
     );
 
     reply.status(200).send();
