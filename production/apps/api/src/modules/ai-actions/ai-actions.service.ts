@@ -16,13 +16,16 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
  * apagar dado que um humano já tocou, já que `undo_payload` só guarda ids, nunca o estado
  * anterior completo — decisão registrada na migration 0057): comparamos `created_at` com
  * `updated_at` da própria linha. As duas colunas nascem do MESMO `now()` de transação na
- * criação (mesmo INSERT, mesmo statement) — ficam idênticas (ou a poucos ms de diferença por
- * arredondamento) até a primeira UPDATE real (o trigger `set_updated_at()` só dispara em
- * UPDATE). Qualquer diferença além da tolerância abaixo é sinal real de edição humana
- * (conclusão de tarefa, troca de responsável, edição de contato, vínculo novo etc.) —
- * a reversão automática recusa nesse caso, com 409 e mensagem clara, nunca apaga por cima.
+ * criação (mesmo INSERT, mesmo statement) — ficam idênticas até a primeira UPDATE real (o
+ * trigger `set_updated_at()` só dispara em UPDATE, nunca em INSERT). A tolerância abaixo NÃO
+ * é para "achar perto o bastante" — é só a folga contra jitter de resolução de relógio sob
+ * pipelining pesado (medido em teste: rajadas de INSERT+UPDATE nos mesmos poucos ms podem
+ * colidir no mesmo tick do relógio do Postgres); nenhuma edição humana real acontece dentro
+ * de ~1s da criação (round-trip de rede + render de UI + clique já excede isso de sobra), então
+ * qualquer diferença REAL acima da tolerância continua sendo sinal inequívoco de edição humana
+ * (conclusão de tarefa, troca de responsável, edição de contato etc.).
  */
-const UNTOUCHED_TOLERANCE_MS = 3_000;
+const UNTOUCHED_TOLERANCE_MS = 1_000;
 
 export interface UndoableFilter {
   entityTable?: string;
