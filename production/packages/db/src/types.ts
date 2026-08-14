@@ -141,6 +141,12 @@ export interface UsersTable {
   deactivation_reason: string | null;
   removed_at: ColumnType<Date, string | null | undefined, string | null> | null;
   removed_by_user_id: string | null;
+  /**
+   * Migration 0064 (Fase 9, D32) — e-mail mestre da organização: quem é responsável por
+   * gerenciar aquela instalação. Só true junto com role='org_admin' (CHECK), no máximo
+   * um por organização (índice único parcial).
+   */
+  is_master_email: boolean;
 }
 
 export interface TeamsTable {

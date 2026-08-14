@@ -55,6 +55,9 @@ export class UsersTeamsService {
         name: params.name,
         role: "org_admin",
         status: "ativo",
+        // Fase 9 (D32): o admin fundador do tenant é o e-mail mestre por padrão — pode ser
+        // transferido depois via setMasterEmail, mas a organização nunca nasce sem um.
+        is_master_email: true,
       })
       .execute();
   }
@@ -95,6 +98,7 @@ export class UsersTeamsService {
           "users.deactivated_at as deactivatedAt",
           "users.deactivation_reason as deactivationReason",
           "users.removed_at as removedAt",
+          "users.is_master_email as isMasterEmail",
           "permission_profiles.id as permissionProfileId",
           "permission_profiles.slug as permissionProfileSlug",
           "permission_profiles.name as permissionProfileName",
@@ -218,6 +222,9 @@ export class UsersTeamsService {
           status: "convite-pendente",
           team_id: dto.teamId ?? null,
           permission_profile_id: profile.id,
+          // Fase 9 (D32): convidado nunca nasce e-mail mestre — só vira via setMasterEmail,
+          // e só depois de já ser org_admin.
+          is_master_email: false,
         })
         .returningAll()
         .executeTakeFirstOrThrow(),
@@ -575,7 +582,7 @@ export class UsersTeamsService {
     const user = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("users")
-        .select(["id", "email", "name", "role", "status", "organization_id"])
+        .select(["id", "email", "name", "role", "status", "organization_id", "is_master_email"])
         .where("id", "=", userId)
         .executeTakeFirst(),
     );
@@ -661,6 +668,78 @@ export class UsersTeamsService {
         "esta organização ficaria sem nenhum administrador ativo — promova outro usuário a administrador antes",
       );
     }
+  }
+
+  // ---------------------------------------------------------------------------------------
+  // E-mail mestre por tenant (Fase 9 do doc 14, D32) — quem é responsável por gerenciar a
+  // instalação. Reaproveita o 'role'=org_admin já existente (CHECK na migration 0064): não
+  // é um nível de permissão novo, é um marcador de responsabilidade sobre um admin que já
+  // existe. NÃO tem relação com a regra de exclusividade de conta operacional por tenant
+  // ('ensureUser'/'countUserOrganizations' em KeycloakAdminService) — essa regra continua
+  // valendo para toda conta, inclusive o e-mail mestre; ver o relatório de fechamento da fase
+  // para o raciocínio completo de por que essa exceção NÃO foi implementada.
+  // ---------------------------------------------------------------------------------------
+
+  /**
+   * Designa o e-mail mestre da organização. Alvo precisa ser 'org_admin' ativo ou com
+   * convite pendente (CHECK da migration 0064 já recusaria 'role' diferente; a validação
+   * aqui devolve um erro legível em vez de estourar a constraint). Idempotente: chamar de
+   * novo com quem já é mestre não muda nada. Atômico: desliga o mestre anterior e liga o
+   * novo na mesma transação — o índice único parcial ('users_master_email_per_org') não
+   * permite os dois 'true' ao mesmo tempo.
+   */
+  async setMasterEmail(tenantContext: TenantContext, userId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const target = await trx
+        .selectFrom("users")
+        .select(["id", "role", "status", "is_master_email", "organization_id"])
+        .where("id", "=", userId)
+        .executeTakeFirst();
+      if (!target) throw new NotFoundException("usuário não encontrado");
+      if (target.organization_id !== tenantContext.organizationId) {
+        throw new ForbiddenException("usuário não pertence a esta organização");
+      }
+      if (target.role !== "org_admin") {
+        throw new BadRequestException(
+          "e-mail mestre precisa ser um Administrador da Organização — atribua o perfil antes",
+        );
+      }
+      if (target.status !== "ativo" && target.status !== "convite-pendente") {
+        throw new BadRequestException("e-mail mestre precisa ser um usuário ativo");
+      }
+      if (target.is_master_email) {
+        return { id: target.id, isMasterEmail: true };
+      }
+
+      await trx
+        .updateTable("users")
+        .set({ is_master_email: false })
+        .where("organization_id", "=", tenantContext.organizationId)
+        .where("is_master_email", "=", true)
+        .execute();
+
+      try {
+        const row = await trx
+          .updateTable("users")
+          .set({ is_master_email: true })
+          .where("id", "=", userId)
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+        return { id: row.id, isMasterEmail: true };
+      } catch (error) {
+        // Achado Médio da revisão de segurança desta fase: duas chamadas concorrentes a
+        // este método (hoje impossível na prática — não existe um segundo `org_admin`
+        // candidato — mas o índice único parcial `users_master_email_per_org` protege o
+        // dado mesmo assim) colidiriam nesse índice sem mensagem legível; sem este catch,
+        // o filtro global devolveria 500 genérico em vez do 409 real.
+        if (isUniqueViolation(error)) {
+          throw new ConflictException(
+            "outro usuário já foi definido como e-mail mestre nesse meio-tempo — tente de novo",
+          );
+        }
+        throw error;
+      }
+    });
   }
 
   // ---------------------------------------------------------------------------------------
@@ -764,4 +843,14 @@ export class UsersTeamsService {
       return { id: teamId, deleted: true };
     });
   }
+}
+
+/** Código de violação de unicidade do Postgres (23505) — usado por `setMasterEmail`. */
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === "23505"
+  );
 }

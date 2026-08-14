@@ -22,6 +22,7 @@ import {
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
 import {
   DeactivateUserDialog,
+  MasterEmailButton,
   ReactivateUserButton,
   RemoveUserDialog,
 } from "./UserLifecycleDialogs.js";
@@ -141,7 +142,12 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                         <tr key={user.id} className="border-b border-border last:border-b-0">
                           <td className="px-3 py-2 font-medium text-text">
                             <span className="flex flex-col">
-                              {user.name}
+                              <span className="flex items-center gap-1.5">
+                                {user.name}
+                                {user.isMasterEmail ? (
+                                  <Badge variant="success">E-mail mestre</Badge>
+                                ) : null}
+                              </span>
                               <span className="font-normal text-text-muted">{user.email}</span>
                             </span>
                           </td>
@@ -172,6 +178,9 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                 </>
                               ) : (
                                 <>
+                                  {user.role === "org_admin" && !user.isMasterEmail ? (
+                                    <MasterEmailButton user={user} onDone={data.refetch} />
+                                  ) : null}
                                   <DeactivateUserDialog
                                     user={user}
                                     users={users}

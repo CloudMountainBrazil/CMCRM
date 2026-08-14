@@ -16,6 +16,8 @@ export interface UserDto {
   permissionProfileSlug: string | null;
   permissionProfileName: string | null;
   permissionProfileCapabilities: string[] | null;
+  /** Fase 9 do doc 14 (D32) — quem é responsável por gerenciar esta instalação. No máximo um por organização. */
+  isMasterEmail: boolean;
 }
 
 export interface TeamDto {
@@ -79,6 +81,11 @@ export function updateUserAssignment(
   payload: { permissionProfileId?: string; teamId?: string | null },
 ): Promise<unknown> {
   return apiPatch(`/users/${userId}/assignment`, payload);
+}
+
+/** Fase 9 do doc 14 (D32): alvo precisa já ser org_admin ativo — 400 legível caso contrário. */
+export function setMasterEmail(userId: string): Promise<{ id: string; isMasterEmail: boolean }> {
+  return apiPost(`/users/${userId}/master`, {});
 }
 
 export interface DeactivateUserResult {

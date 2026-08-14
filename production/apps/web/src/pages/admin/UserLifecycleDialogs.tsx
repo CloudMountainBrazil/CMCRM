@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { deactivateUser, reactivateUser, removeUser, type UserDto } from "../../api/users-teams.js";
+import {
+  deactivateUser,
+  reactivateUser,
+  removeUser,
+  setMasterEmail,
+  type UserDto,
+} from "../../api/users-teams.js";
 
 const NO_REASSIGNMENT = "__manter__";
 
@@ -113,6 +119,39 @@ export function DeactivateUserDialog({
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/**
+ * Fase 9 do doc 14 (D32) — só aparece para quem já é Administrador da Organização e ainda não
+ * é o mestre: o backend recusa (400) qualquer outro alvo, então nem oferecer a ação evita um
+ * erro previsível. Ação simples e direta (sem diálogo de confirmação) porque é reversível —
+ * designar outro mestre desliga este automaticamente, não existe estado destrutivo aqui.
+ */
+export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleClick() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await setMasterEmail(user.id);
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível definir o e-mail mestre.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
+        {submitting ? "Definindo…" : "Definir como e-mail mestre"}
+      </Button>
+      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+    </div>
   );
 }
 
