@@ -45,7 +45,7 @@ import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyn
 import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
-import { triggerCommunicationAgentRun } from "./ai/ai-agent-trigger.js";
+import { triggerCommunicationAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
 /**
@@ -1069,7 +1069,12 @@ export interface PersistMeetingResultInput {
 
 export async function persistMeetingResultActivity(input: PersistMeetingResultInput): Promise<void> {
   const db = getDb();
-  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+  // Fase 7 do doc 14 — o gatilho que faltava: dispara o agente `reunioes` de verdade depois do
+  // processamento real terminar, e SÓ quando terminou com sucesso (`status === 'processada'`)
+  // — uma reunião com falha de scan/transcrição não tem conteúdo real para o agente ler. Só
+  // dispara quando a reunião tem uma oportunidade real vinculada (o agente `reunioes` roda com
+  // `targetType: 'opportunity'`; sem oportunidade, não há alvo real para propor nada).
+  const opportunityIdForTrigger = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     await trx
       .updateTable("meetings")
       .set({
@@ -1082,7 +1087,19 @@ export async function persistMeetingResultActivity(input: PersistMeetingResultIn
       })
       .where("id", "=", input.meetingId)
       .execute();
+
+    if (input.status !== "processada") return null;
+    const meeting = await trx
+      .selectFrom("meetings")
+      .select(["opportunity_id as opportunityId"])
+      .where("id", "=", input.meetingId)
+      .executeTakeFirst();
+    return meeting?.opportunityId ?? null;
   });
+
+  if (opportunityIdForTrigger) {
+    await triggerMeetingAgentRun(db, input.organizationId, opportunityIdForTrigger);
+  }
 }
 
 // =============================================================================================

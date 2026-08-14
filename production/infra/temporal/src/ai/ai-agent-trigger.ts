@@ -97,3 +97,59 @@ export async function triggerCommunicationAgentRun(db: Kysely<Database>, organiz
     console.error(`[ai-agent-trigger] falha ao disparar agente 'comunicacao' para ${targetType}=${targetId} (melhor esforço, mensagem já foi ingerida normalmente):`, err instanceof Error ? err.message : err);
   }
 }
+
+/**
+ * Fase 7 do doc 14 — o gatilho que faltava: até esta fase, NADA disparava o agente `reunioes`
+ * automaticamente (só chamada manual/de teste), então uma reunião real processada nunca virava
+ * uma proposta real de sincronização com o CRM sozinha. Mesmo padrão de
+ * `triggerCommunicationAgentRun` acima (melhor esforço, `ai_runs` INSERT direto antes de
+ * iniciar o workflow, nunca aborta o processamento real da reunião que já terminou).
+ *
+ * `trigger_type` próprio (`'reuniao-processada'`, análogo a `'mensagem-inbound'` do e-mail) —
+ * chamada por `persistMeetingResultActivity` (`activities.ts`), NUNCA a partir de
+ * `workflows.ts` diretamente: código de workflow roda no sandbox determinístico do Temporal e
+ * não pode fazer I/O de banco/cliente Temporal por conta própria — só dentro de uma Activity já
+ * em execução, mesmo motivo pelo qual `triggerCommunicationAgentRun` é chamado de dentro de
+ * `ingestWhatsappMessage` (uma Activity), não do workflow que a invoca.
+ */
+export async function triggerMeetingAgentRun(db: Kysely<Database>, organizationId: string, opportunityId: string): Promise<void> {
+  const runId = randomUUID();
+  try {
+    await withTenant(db, { organizationId }, (trx) =>
+      trx
+        .insertInto("ai_runs")
+        .values({
+          id: runId,
+          organization_id: organizationId,
+          agent_key: "reunioes",
+          trigger_type: "reuniao-processada",
+          mode: "real",
+          target_type: "opportunity",
+          target_id: opportunityId,
+          input_snapshot: JSON.stringify({ targetType: "opportunity", targetId: opportunityId }),
+          status: "em_execucao",
+        })
+        .execute(),
+    );
+
+    const input: AiAgentRunWorkflowInput = {
+      runId,
+      organizationId,
+      agentKey: "reunioes",
+      targetType: "opportunity",
+      targetId: opportunityId,
+      mode: "real",
+      requestedByUserEmail: SYSTEM_TRIGGER_EMAIL,
+    };
+
+    const client = await getClient();
+    try {
+      await client.start("aiAgentRunWorkflow", { taskQueue: TASK_QUEUE, workflowId: `ai-agent-run-${runId}`, args: [input] });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionAlreadyStartedError) return;
+      throw err;
+    }
+  } catch (err) {
+    console.error(`[ai-agent-trigger] falha ao disparar agente 'reunioes' para opportunity=${opportunityId} (melhor esforço, reunião já foi processada normalmente):`, err instanceof Error ? err.message : err);
+  }
+}
