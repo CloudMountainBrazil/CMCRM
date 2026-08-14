@@ -127,7 +127,7 @@ export class SearchService {
       .selectFrom("companies")
       .select(["id", "name", "domain", "sector"])
       .where(
-        sql<boolean>`(companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q}))`,
+        sql<boolean>`((companies.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(companies.name) % f_unaccent(${q})))`,
       )
       .orderBy(
         sql`ts_rank(companies.search_vector, websearch_to_tsquery('portuguese', ${q}))`,
@@ -164,7 +164,7 @@ export class SearchService {
         )`.as("companyName"),
       ])
       .where(
-        sql<boolean>`(people.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(people.name) % f_unaccent(${q}))`,
+        sql<boolean>`((people.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(people.name) % f_unaccent(${q})))`,
       )
       .orderBy(sql`ts_rank(people.search_vector, websearch_to_tsquery('portuguese', ${q}))`, "desc")
       .limit(limit)
@@ -194,7 +194,7 @@ export class SearchService {
         "opportunities.value",
       ])
       .where(
-        sql<boolean>`(opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(opportunities.name) % f_unaccent(${q}))`,
+        sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${q})) or (f_unaccent(opportunities.name) % f_unaccent(${q})))`,
       );
 
     const scopeCondition = await this.resolveOpportunityScope(trx, viewer);
@@ -226,7 +226,7 @@ export class SearchService {
       .selectFrom("leads")
       .select(["id", "contact_name", "channel_handle", "origin", "status"])
       .where(
-        sql<boolean>`(f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q}))`,
+        sql<boolean>`((f_unaccent(coalesce(leads.contact_name, '')) % f_unaccent(${q})) or (f_unaccent(leads.channel_handle) % f_unaccent(${q})) or (f_unaccent(coalesce(leads.message, '')) % f_unaccent(${q})))`,
       );
 
     const scopeCondition = await this.resolveLeadScope(trx, viewer);

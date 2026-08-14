@@ -107,6 +107,10 @@ const TABLE_ORDER = [
   "account_objections",
   // Doc 14 Fase 7 (migration 0058) — integração Read.ai, cópia deliberada de `tenant-export.ts`.
   "readai_meetings",
+  // Doc 14 Fase 7 (migration 0061) — deduplicação assistida, cópia deliberada de
+  // `tenant-export.ts`: `entity_merges.loser_snapshot` é a única cópia que sobra do registro
+  // apagado pelo merge, por isso entra na exportação (ver rationale completo lá).
+  "entity_merges",
 ] as const;
 
 /**

@@ -31,9 +31,9 @@ function lifecycleUrl(): string {
 }
 
 /** Número de migrations no repositório. Sobe junto com cada migration nova. */
-const EXPECTED_MIGRATIONS = 59;
+const EXPECTED_MIGRATIONS = 61;
 
-describe("migrations: up() e down() de verdade, todas as 57", () => {
+describe("migrations: up() e down() de verdade, todas as 61", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -61,7 +61,7 @@ describe("migrations: up() e down() de verdade, todas as 57", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 57 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 61 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -90,7 +90,7 @@ describe("migrations: up() e down() de verdade, todas as 57", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 57 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 61 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({

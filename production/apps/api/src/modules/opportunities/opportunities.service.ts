@@ -149,8 +149,18 @@ export class OpportunitiesService {
 
       const trimmed = query?.trim();
       if (trimmed) {
+        /**
+         * doc 14 Fase 7 (achado real do teste de escopo de `SearchService`, mesmo padrão
+         * copiado daqui): SEM os parênteses externos ao redor de toda a expressão OR, o SQL
+         * final virava `WHERE (scope) AND (companyId) AND (A) OR (B)` — como AND tem
+         * precedência maior que OR, isso equivale a `((scope) AND (companyId) AND (A)) OR (B)`,
+         * ou seja, o fallback de trigram (B) sozinho bypassava TANTO o escopo quanto o filtro de
+         * empresa. Corrigido envolvendo a expressão inteira, para o AND com `scopeCondition`
+         * combinar como `(scope) AND (companyId) AND ((A) OR (B))`, que é o que sempre foi a
+         * intenção.
+         */
         builder = builder.where(
-          sql<boolean>`(opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed}))`,
+          sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed})))`,
         );
       }
 

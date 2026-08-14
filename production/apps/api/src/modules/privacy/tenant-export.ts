@@ -152,6 +152,23 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "readai_meetings",
+  /**
+   * Doc 14 Fase 7 (migration 0061) — deduplicação assistida. Diferente de `ai_action_undo_log`
+   * (excluída abaixo, trilha puramente operacional), `entity_merges.loser_snapshot` é a linha
+   * INTEIRA de um registro de negócio real (empresa ou pessoa) apagado pelo merge — é a única
+   * cópia que existe depois do `delete`. Excluir esta tabela da exportação quebraria o princípio
+   * inegociável desta fase ("nunca apague um registro sem conseguir recriá-lo depois") no
+   * primeiro ciclo de export→reimport: o tenant reimportado perderia para sempre a capacidade de
+   * desfazer merges antigos, mesmo que `POST /entity-merges/:id/undo` continue existindo. Entra
+   * na exportação como dado de negócio, por último (tabela mais recente) — `winner_id`/
+   * `loser_id` são `uuid` sem FK declarada (o perdedor não existe mais), então não há ordem de
+   * dependência a respeitar além de vir depois de `companies`/`people`/`users` (já acima).
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "entity_merges",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
