@@ -19,6 +19,8 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { readSingleUpload } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
+import { DedupService } from "../dedup/dedup.service.js";
+import { MergeEntityDto } from "../dedup/dto/merge-entity.dto.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
@@ -41,6 +43,7 @@ export class CompaniesController {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     // Fase 6: as duas rotas de IA desta aba consomem a cota pesada por usuário (A4).
     @Inject(HeavyQuotaService) private readonly heavyQuota: HeavyQuotaService,
+    @Inject(DedupService) private readonly dedup: DedupService,
   ) {}
 
   @Get()
@@ -245,5 +248,49 @@ export class CompaniesController {
     const file = await readSingleUpload(request, this.db, tenantContext, "planilha");
     const buffer = file.data;
     return this.companies.importCsv(tenantContext, buffer.toString("utf-8"));
+  }
+  /** doc 14 Fase 7 — candidatos a duplicata (heurística determinística: CNPJ igual ou nome muito similar via pg_trgm). */
+  @Get("dedup-candidates")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pares de empresas candidatas a duplicata (CNPJ normalizado igual ou nome muito similar) — heurística determinística, sem IA",
+  })
+  dedupCandidates(@TenantCtx() tenantContext: TenantContext) {
+    return this.dedup.companyDedupCandidates(tenantContext);
+  }
+
+  /** doc 14 Fase 7 — preview obrigatório antes de qualquer merge: nunca executa nada. */
+  @Get(":winnerId/merge-preview")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Preview do merge de duplicata (não executa nada): campos que mudariam no vencedor e toda FK que seria reatribuída",
+  })
+  mergePreview(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("winnerId") winnerId: string,
+    @Query("loserId") loserId: string,
+  ) {
+    return this.dedup.mergePreview(tenantContext, "companies", winnerId, loserId);
+  }
+
+  /** doc 14 Fase 7 — merge real e destrutivo, mas reversível via `POST /entity-merges/:id/undo`. */
+  @Post(":winnerId/merge")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Merge real de duplicata: reatribui toda FK do perdedor para o vencedor, mescla campos vazios e apaga o perdedor (reversível)",
+  })
+  merge(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("winnerId") winnerId: string,
+    @Body() dto: MergeEntityDto,
+  ) {
+    return this.dedup.merge(tenantContext, viewerEmail, "companies", winnerId, dto.loserId);
   }
 }

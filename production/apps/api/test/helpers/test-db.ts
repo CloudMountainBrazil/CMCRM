@@ -219,10 +219,20 @@ export async function createSyntheticPipelineStage(
   return { pipelineId: pipeline.id, stageId: stage.id };
 }
 
-export async function createSyntheticCompany(org: SyntheticOrg, name: string): Promise<string> {
+export async function createSyntheticCompany(
+  org: SyntheticOrg,
+  name: string,
+  overrides: { taxId?: string; domain?: string; sector?: string } = {},
+): Promise<string> {
   const row = await getMigratorDb()
     .insertInto("companies")
-    .values({ organization_id: org.id, name })
+    .values({
+      organization_id: org.id,
+      name,
+      ...(overrides.taxId !== undefined ? { tax_id: overrides.taxId } : {}),
+      ...(overrides.domain !== undefined ? { domain: overrides.domain } : {}),
+      ...(overrides.sector !== undefined ? { sector: overrides.sector } : {}),
+    })
     .returning(["id"])
     .executeTakeFirstOrThrow();
   return row.id;
@@ -433,6 +443,60 @@ export async function createSyntheticCalendarEvent(
       starts_at: startsAt.toISOString(),
       ends_at: endsAt.toISOString(),
       timezone: "America/Sao_Paulo",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** doc 14 Fase 7 (dedup/busca global) — pessoa sintética mínima, inserida direto (bypass de `PeopleService.create`). */
+export async function createSyntheticPerson(
+  org: SyntheticOrg,
+  name: string,
+  emails: string[] = [],
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("people")
+    .values({ organization_id: org.id, name, emails })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** doc 14 Fase 7 — vínculo N:N `company_people` sintético (mesma tabela usada pelo merge de duplicata). */
+export async function linkSyntheticCompanyPerson(
+  org: SyntheticOrg,
+  companyId: string,
+  personId: string,
+): Promise<void> {
+  await getMigratorDb()
+    .insertInto("company_people")
+    .values({ organization_id: org.id, company_id: companyId, person_id: personId })
+    .execute();
+}
+
+/** doc 14 Fase 7 (ações em massa/dedup) — tarefa sintética mínima, inserida direto (bypass de `TasksService.create`). */
+export async function createSyntheticTask(
+  org: SyntheticOrg,
+  spec: {
+    title: string;
+    companyId?: string;
+    personId?: string;
+    assigneeUserId?: string;
+    createdByUserId?: string;
+    priority?: "alta" | "media" | "baixa";
+  },
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("tasks")
+    .values({
+      organization_id: org.id,
+      title: spec.title,
+      company_id: spec.companyId ?? null,
+      person_id: spec.personId ?? null,
+      assignee_user_id: spec.assigneeUserId ?? null,
+      created_by_user_id: spec.createdByUserId ?? null,
+      priority: spec.priority ?? "media",
     })
     .returning(["id"])
     .executeTakeFirstOrThrow();

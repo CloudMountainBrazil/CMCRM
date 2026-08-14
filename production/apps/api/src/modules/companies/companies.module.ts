@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AccountIntelligenceModule } from "../account-intelligence/account-intelligence.module.js";
 import { CnpjEnrichmentModule } from "../cnpj-enrichment/cnpj-enrichment.module.js";
+import { DedupModule } from "../dedup/dedup.module.js";
 import { EnrichmentModule } from "../enrichment/enrichment.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
@@ -20,6 +21,7 @@ import { CompaniesService } from "./companies.service.js";
     IdentityModule,
     PermissionsModule,
     CnpjEnrichmentModule,
+    DedupModule,
     AccountIntelligenceModule,
     EnrichmentModule,
   ],

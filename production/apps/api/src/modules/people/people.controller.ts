@@ -14,6 +14,9 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { DedupService } from "../dedup/dedup.service.js";
+import { MergeEntityDto } from "../dedup/dto/merge-entity.dto.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CreatePersonDto, SetReportsToDto } from "./dto/create-person.dto.js";
 import { LinkCompanyDto } from "./dto/link-company.dto.js";
@@ -24,7 +27,10 @@ import { PeopleService } from "./people.service.js";
 @ApiTags("people")
 @Controller("people")
 export class PeopleController {
-  constructor(@Inject(PeopleService) private readonly people: PeopleService) {}
+  constructor(
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(DedupService) private readonly dedup: DedupService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard)
@@ -121,5 +127,49 @@ export class PeopleController {
     @Body() dto: LinkCompanyDto,
   ) {
     return this.people.linkCompany(tenantContext, id, dto);
+  }
+  /** doc 14 Fase 7 — candidatos a duplicata: e-mail igual OU nome muito similar dentro da MESMA empresa (nunca entre empresas diferentes). */
+  @Get("dedup-candidates")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pares de pessoas candidatas a duplicata (e-mail igual ou nome muito similar na mesma empresa) — heurística determinística, sem IA",
+  })
+  dedupCandidates(@TenantCtx() tenantContext: TenantContext) {
+    return this.dedup.personDedupCandidates(tenantContext);
+  }
+
+  /** doc 14 Fase 7 — preview obrigatório antes de qualquer merge: nunca executa nada. */
+  @Get(":winnerId/merge-preview")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Preview do merge de duplicata (não executa nada): campos que mudariam no vencedor e toda FK que seria reatribuída",
+  })
+  mergePreview(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("winnerId") winnerId: string,
+    @Query("loserId") loserId: string,
+  ) {
+    return this.dedup.mergePreview(tenantContext, "people", winnerId, loserId);
+  }
+
+  /** doc 14 Fase 7 — merge real e destrutivo, mas reversível via `POST /entity-merges/:id/undo`. */
+  @Post(":winnerId/merge")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Merge real de duplicata: reatribui toda FK do perdedor para o vencedor, mescla campos vazios e apaga o perdedor (reversível)",
+  })
+  merge(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("winnerId") winnerId: string,
+    @Body() dto: MergeEntityDto,
+  ) {
+    return this.dedup.merge(tenantContext, viewerEmail, "people", winnerId, dto.loserId);
   }
 }
