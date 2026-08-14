@@ -15,6 +15,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { PeopleService } from "../people/people.service.js";
 import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
+import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 
 /**
  * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
@@ -28,6 +29,12 @@ export interface CreateTaskAiContext {
   approvalId: string | null;
   /** Sobrescreve o `action_type` gravado em `ai_action_undo_log` (default: derivado de `dto.origin`) — ex. `sync_meeting_to_crm`, que também cria tarefas com `origin: 'reuniao'` mas não é `create_meeting_action_items`. */
   actionType?: string;
+}
+
+export interface BulkTaskActionResult {
+  updated: number;
+  /** Ids que vieram no pedido mas ficaram fora do escopo de visibilidade do viewer — nunca tocados (doc 14 Fase 7: id fora do escopo é ignorado silenciosamente, nunca 403 — mesma filosofia de `list`/`findById`, que já excluem em vez de recusar). */
+  skipped: string[];
 }
 
 interface ViewerScope {
@@ -330,6 +337,62 @@ export class TasksService {
         .execute();
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `PATCH /tasks/bulk` — ação em massa real da seleção múltipla de `TasksPage` (doc 14 Fase 7).
+   * MESMO filtro de escopo de `update()`/`complete()`: nunca confia só nos ids recebidos — filtra
+   * pelo escopo real do viewer primeiro, e um id fora do escopo (de outra equipe, de outro
+   * responsável) é ignorado silenciosamente (relatado em `skipped`), nunca executa.
+   */
+  async bulkAction(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: BulkTaskActionDto,
+  ): Promise<BulkTaskActionResult> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+
+      if (dto.action === "reassign") {
+        if (!dto.assigneeUserId)
+          throw new BadRequestException("informe assigneeUserId para reatribuir");
+        await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+      }
+      if (dto.action === "set-priority" && !dto.priority) {
+        throw new BadRequestException("informe priority para mudar prioridade");
+      }
+
+      let visibleBuilder = trx.selectFrom("tasks").select("tasks.id").where("id", "in", dto.ids);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) visibleBuilder = visibleBuilder.where(scopeCondition);
+      const visibleRows = await visibleBuilder.execute();
+      const visibleIds = visibleRows.map((row) => row.id);
+      const skipped = dto.ids.filter((id) => !visibleIds.includes(id));
+
+      if (visibleIds.length === 0) return { updated: 0, skipped };
+
+      if (dto.action === "complete") {
+        await trx
+          .updateTable("tasks")
+          .set({ status: "concluida", completed_at: new Date().toISOString() })
+          .where("id", "in", visibleIds)
+          .execute();
+      } else if (dto.action === "reassign") {
+        await trx
+          .updateTable("tasks")
+          .set({ assignee_user_id: dto.assigneeUserId! })
+          .where("id", "in", visibleIds)
+          .execute();
+      } else {
+        await trx
+          .updateTable("tasks")
+          .set({ priority: dto.priority! })
+          .where("id", "in", visibleIds)
+          .execute();
+      }
+
+      return { updated: visibleIds.length, skipped };
     });
   }
 
