@@ -42,6 +42,7 @@ import { ReportDefinitionsModule } from "./modules/report-definitions/report-def
 import { AiAnalysisModule } from "./modules/ai-analysis/ai-analysis.module.js";
 import { CopilotModule } from "./modules/copilot/copilot.module.js";
 import { SalesTargetsModule } from "./modules/sales-targets/sales-targets.module.js";
+import { SearchModule } from "./modules/search/search.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
 import { TodayModule } from "./modules/today/today.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
@@ -88,6 +89,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiAgentsModule,
     AuditModule,
     SalesTargetsModule,
+    SearchModule,
     AnalyticsModule,
     ReportDefinitionsModule,
     AiAnalysisModule,
