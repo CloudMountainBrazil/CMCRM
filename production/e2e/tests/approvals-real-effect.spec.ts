@@ -264,16 +264,40 @@ test("Reuniões extrai itens de ação reais de uma reunião real processada e p
   expect(Array.isArray(meetingAfter.briefingActionItems)).toBeTruthy();
   expect((meetingAfter.briefingActionItems as string[]).length).toBeGreaterThan(0);
 
-  const runRes = await page.request.post(`${apiBase}/ai/agents/reunioes/run`, { headers: authHeaders, data: { targetType: "opportunity", targetId: opportunity.id, mode: "real" } });
-  expect(runRes.ok()).toBeTruthy();
-  const { runId } = await runRes.json();
+  // Fase 7 do doc 14 introduziu o gatilho automático que faltava (`triggerMeetingAgentRun`,
+  // achado registrado no próprio catálogo de agentes): o processamento real da reunião já
+  // dispara o agente 'reunioes' sozinho, de dentro de `persistMeetingResultActivity`, assim
+  // que o status vira "processada" — o mesmo instante em que o poll acima terminou. Antes
+  // desta fase nada mais disparava o agente, e este teste chamava POST /ai/agents/:key/run
+  // manualmente por isso. Manter esse disparo manual aqui cria uma SEGUNDA execução paralela
+  // do mesmo agente para a mesma oportunidade — 2 aprovações pendentes em vez de 1 (achado
+  // real da suíte e2e completa, Fase 7 do doc 14: `getByRole("button", { name: "Aprovar" })`
+  // deixa de casar com um único elemento). O teste passa a localizar e aprovar a execução
+  // automática em vez de criar outra.
+  let runId: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const runsRes = await page.request.get(
+          `${apiBase}/ai-runs?agentKey=reunioes&targetType=opportunity&targetId=${opportunity.id}`,
+          { headers: authHeaders },
+        );
+        const runs = (await runsRes.json()) as { id: string; status: string; triggerType: string }[];
+        runId = runs.find((r) => r.triggerType === "reuniao-processada")?.id;
+        return runId;
+      },
+      { message: "gatilho automático do agente 'reunioes' (triggerMeetingAgentRun) não disparou a tempo", timeout: 15_000 },
+    )
+    .toBeTruthy();
 
-  const run = await pollRunUntilDone(page.request, authHeaders, runId);
+  // Mesmo helper/timeout (45s) já usado pelos outros 3 testes deste arquivo para uma execução
+  // real de agente sair de "em_execucao" — a chamada de LLM real não é instantânea.
+  const run = await pollRunUntilDone(page.request, authHeaders, runId!);
   expect(run.status).toBe("aguardando_aprovacao");
 
   await approveOnlyPendingIaItem(page);
 
-  const finalRun = await pollRunUntilDone(page.request, authHeaders, runId);
+  const finalRun = await pollRunUntilDone(page.request, authHeaders, runId!);
   expect(finalRun.status).toBe("executado");
   const createdTaskIds = finalRun.output?.createdTaskIds as string[] | undefined;
   expect(createdTaskIds && createdTaskIds.length).toBeGreaterThan(0);
