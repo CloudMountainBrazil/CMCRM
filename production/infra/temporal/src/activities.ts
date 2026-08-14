@@ -40,7 +40,15 @@ import {
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
 import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
-import { syncCustomEmailConnection, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
+import { syncCustomEmailConnection, PUBLIC_WEBMAIL_DOMAINS, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
+import {
+  composeReadaiActionItems,
+  composeReadaiBriefingSummary,
+  extractCandidateDomains,
+  type ReadaiActionItem,
+  type ReadaiParticipant,
+  type ReadaiTopic,
+} from "./integrations/readai-matching.js";
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
 import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
@@ -2328,4 +2336,167 @@ export async function runCalendarPoll(): Promise<CalendarPollResult> {
 
   await finishJobRun(db, jobRunId, "concluido");
   return { connectionsScanned, eventsUpserted, eventsRemoved, connectionsWithError };
+}
+
+// =============================================================================================
+// Fase 7 do doc 14 — integração Read.ai: matching automático (webhook → `readAiMeetingIngest
+// Workflow` → esta activity). Casa a reunião recebida com empresa/oportunidade real e, quando
+// consegue, dispara o MESMO caminho real que já existe para reunião interna
+// (`triggerMeetingAgentRun`), sem duplicar a lógica de aprovação/execução do listener.
+// =============================================================================================
+
+export interface ProcessReadAiMeetingInput {
+  organizationId: string;
+  readaiMeetingId: string;
+}
+
+export interface ProcessReadAiMeetingResult {
+  status: "associada" | "nao_associada" | "ja_processada" | "nao_encontrada";
+  opportunityId?: string | null;
+  hasDualAnalysis?: boolean;
+}
+
+/** Mesma janela de tolerância usada pelo match manual (`apps/api/.../readai/read-ai.service.ts`, `DUAL_ANALYSIS_WINDOW_MS`) — mantenha as duas em sincronia. */
+const READAI_DUAL_ANALYSIS_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export async function processReadAiMeetingActivity(
+  input: ProcessReadAiMeetingInput,
+): Promise<ProcessReadAiMeetingResult> {
+  const db = getDb();
+
+  const matchResult = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const row = await trx
+      .selectFrom("readai_meetings")
+      .select(["id", "status", "summary", "transcript", "participants", "topics", "action_items as actionItems", "received_at as receivedAt"])
+      .where("id", "=", input.readaiMeetingId)
+      .executeTakeFirst();
+    if (!row) return { status: "nao_encontrada" as const };
+    // Idempotência de nível de negócio (além do unique index de ingestão): reentrega do
+    // webhook/reexecução do workflow não deve tentar casar de novo uma linha que um humano já
+    // resolveu manualmente (`nao_associada` → `associada`/`descartada`) enquanto este workflow
+    // ainda estava em voo.
+    if (row.status !== "nao_associada") return { status: "ja_processada" as const };
+
+    const participants = (row.participants ?? []) as ReadaiParticipant[];
+    const topics = (row.topics ?? []) as ReadaiTopic[];
+    const actionItems = (row.actionItems ?? []) as ReadaiActionItem[];
+
+    /**
+     * Passo 1 do plano (match por `calendarEventId`) — **não implementado, decisão registrada
+     * aqui em vez de fabricar um join**: `calendar_events` (migration 0020) não tem
+     * `opportunity_id`/`company_id` — é um espelho puro da agenda (Google/Microsoft/manual),
+     * sem vínculo nenhum com CRM. Inventar essa coluna agora seria escopo novo não pedido
+     * (schema de outro módulo) só para preencher este caminho; o campo `calendarEventId` do
+     * payload é aceito e persistido (nenhum dado é perdido), mas hoje só o passo 2 (domínio)
+     * decide o match automático.
+     */
+
+    // Passo 2 do plano — domínio único + oportunidade aberta única.
+    const domains = extractCandidateDomains(participants, PUBLIC_WEBMAIL_DOMAINS);
+    let matchedCompanyId: string | null = null;
+    if (domains.length > 0) {
+      const companies = await trx
+        .selectFrom("companies")
+        .select(["id"])
+        .where("domain", "in", domains)
+        .execute();
+      const distinctCompanyIds = [...new Set(companies.map((c) => c.id))];
+      if (distinctCompanyIds.length === 1) matchedCompanyId = distinctCompanyIds[0]!;
+    }
+
+    let matchedOpportunityId: string | null = null;
+    if (matchedCompanyId) {
+      const openOpportunities = await trx
+        .selectFrom("opportunities")
+        .select(["id"])
+        .where("company_id", "=", matchedCompanyId)
+        .where("status", "=", "aberta")
+        .execute();
+      if (openOpportunities.length === 1) matchedOpportunityId = openOpportunities[0]!.id;
+    }
+
+    // Passo 3 — nenhum sinal automático seguro: fica na fila de resolução manual.
+    if (!matchedCompanyId || !matchedOpportunityId) {
+      return { status: "nao_associada" as const };
+    }
+
+    // Passo 6 — casado: cria (ou reaproveita) a linha real de `meetings`.
+    const receivedAt = new Date(row.receivedAt as unknown as string);
+    const windowStart = new Date(receivedAt.getTime() - READAI_DUAL_ANALYSIS_WINDOW_MS);
+    const windowEnd = new Date(receivedAt.getTime() + READAI_DUAL_ANALYSIS_WINDOW_MS);
+
+    const existingMeeting = await trx
+      .selectFrom("meetings")
+      .leftJoin("readai_meetings as other", "other.meeting_id", "meetings.id")
+      .select(["meetings.id as id", "meetings.briefing_summary as briefingSummary"])
+      .where("meetings.opportunity_id", "=", matchedOpportunityId)
+      .where("meetings.record_kind", "=", "reuniao")
+      .where("meetings.status", "=", "processada")
+      .where("meetings.created_at", ">=", windowStart)
+      .where("meetings.created_at", "<=", windowEnd)
+      .where("other.id", "is", null)
+      .orderBy("meetings.created_at", "desc")
+      .executeTakeFirst();
+
+    let meetingId: string;
+    let hasDualAnalysis: boolean;
+    if (existingMeeting) {
+      // Dupla análise real: a reunião JÁ foi processada pelo pipeline interno do CMCRM. Nunca
+      // sobrescreve o briefing interno já existente.
+      meetingId = existingMeeting.id;
+      hasDualAnalysis = Boolean(existingMeeting.briefingSummary);
+    } else {
+      meetingId = randomUUID();
+      await trx
+        .insertInto("meetings")
+        .values({
+          id: meetingId,
+          organization_id: input.organizationId,
+          title: `Reunião via Read.ai — ${receivedAt.toLocaleDateString("pt-BR")}`,
+          kind: "externa",
+          record_kind: "reuniao",
+          company_id: matchedCompanyId,
+          opportunity_id: matchedOpportunityId,
+          scheduled_at: receivedAt.toISOString(),
+          attendee_names: participants.map((p) => p.name),
+          status: "processada",
+          transcript_text: row.transcript ?? null,
+          transcript_provider: "read.ai",
+          briefing_summary: composeReadaiBriefingSummary(row.summary, participants, topics),
+          briefing_action_items: composeReadaiActionItems(actionItems),
+          created_by_user_id: null,
+        })
+        .execute();
+      hasDualAnalysis = false;
+    }
+
+    await trx
+      .updateTable("readai_meetings")
+      .set({
+        meeting_id: meetingId,
+        company_id: matchedCompanyId,
+        opportunity_id: matchedOpportunityId,
+        status: "associada",
+        matched_at: new Date().toISOString(),
+        matched_by_user_id: null,
+        match_method: "automatico_dominio_e_oportunidade_unica",
+        has_dual_analysis: hasDualAnalysis,
+      })
+      .where("id", "=", row.id)
+      .execute();
+
+    return { status: "associada" as const, opportunityId: matchedOpportunityId, hasDualAnalysis };
+  });
+
+  // Fora da transação de propósito (mesma disciplina de `persistMeetingResultActivity`):
+  // iniciar o workflow do agente é I/O externo (Temporal), nunca deve segurar o COMMIT do match
+  // já persistido. Regra de dedup do plano: `hasDualAnalysis` true significa que o pipeline
+  // interno JÁ disparou o agente `reunioes` quando processou aquela reunião — disparar de novo
+  // pagaria uma segunda chamada de IA pelos MESMOS dados e geraria uma segunda aprovação
+  // duplicada.
+  if (matchResult.status === "associada" && matchResult.opportunityId && !matchResult.hasDualAnalysis) {
+    await triggerMeetingAgentRun(db, input.organizationId, matchResult.opportunityId);
+  }
+
+  return matchResult;
 }

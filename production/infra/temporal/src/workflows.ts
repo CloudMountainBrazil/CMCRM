@@ -528,3 +528,22 @@ const { runCalendarPoll } = proxyActivities<typeof activities>({
 export async function calendarPollWorkflow(): Promise<activities.CalendarPollResult> {
   return runCalendarPoll();
 }
+
+/**
+ * Fase 7 do doc 14 — alvo de execução ASSÍNCRONA disparada pelo webhook real do Read.ai
+ * (`ReadAiWebhookController`, `apps/api`, `client.start` — não `client.execute`: o controller
+ * responde 200 ao Read.ai sem esperar o matching/disparo do agente `reunioes` terminar, mesma
+ * disciplina "webhook deve responder rápido" já aplicada ao WhatsApp). Retry via
+ * `proxyActivities` cobre o caso real de o Postgres estar momentaneamente indisponível quando o
+ * webhook chega — mesma garantia de durabilidade já provada em `ingestWhatsappMessageWorkflow`.
+ */
+const { processReadAiMeetingActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 seconds",
+  retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
+});
+
+export async function readAiMeetingIngestWorkflow(
+  input: activities.ProcessReadAiMeetingInput,
+): Promise<activities.ProcessReadAiMeetingResult> {
+  return processReadAiMeetingActivity(input);
+}
