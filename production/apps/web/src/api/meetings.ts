@@ -54,6 +54,24 @@ export function getMeeting(id: string): Promise<MeetingDto> {
   return apiGet(`/meetings/${id}`);
 }
 
+/** Fase 7 do doc 14 — dupla análise (CMCRM + Read.ai) para a MESMA reunião. */
+export interface MeetingReadaiComparisonDto {
+  meetingId: string;
+  cmcrm: { summary: string | null; actionItems: string[] };
+  readai: {
+    summary: string | null;
+    actionItems: string[];
+    participants: string[];
+    topics: string[];
+    receivedAt: string;
+  };
+}
+
+/** 404 quando não há dupla análise para esta reunião — o chamador trata como "sem comparação", não como erro. */
+export function getMeetingReadaiComparison(id: string): Promise<MeetingReadaiComparisonDto> {
+  return apiGet(`/meetings/${id}/readai-comparison`);
+}
+
 export function createMeeting(payload: CreateMeetingPayload): Promise<MeetingDto> {
   return apiPost("/meetings", payload);
 }

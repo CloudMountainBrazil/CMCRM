@@ -2,7 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { Badge, EmptyState, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { getMeeting, uploadMeetingRecording, type MeetingDto } from "../../api/meetings.js";
+import {
+  getMeeting,
+  getMeetingReadaiComparison,
+  uploadMeetingRecording,
+  type MeetingDto,
+  type MeetingReadaiComparisonDto,
+} from "../../api/meetings.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 
 const POLL_INTERVAL_MS = 15_000;
@@ -22,6 +28,7 @@ export function MeetingDetailPage() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [comparison, setComparison] = useState<MeetingReadaiComparisonDto | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -43,6 +50,19 @@ export function MeetingDetailPage() {
     const interval = setInterval(() => setGeneration((g) => g + 1), POLL_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [meeting?.status]);
+
+  // Fase 7 do doc 14 — dupla análise: 404 é o caso comum (a maioria das reuniões não veio do
+  // Read.ai) e NÃO é erro — só significa "sem comparação para mostrar", nunca vira `error`.
+  useEffect(() => {
+    if (!meetingId || meeting?.status !== "processada") return;
+    let cancelled = false;
+    getMeetingReadaiComparison(meetingId)
+      .then((data) => !cancelled && setComparison(data))
+      .catch(() => !cancelled && setComparison(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [meetingId, meeting?.status]);
 
   async function handleFileChange() {
     const file = inputRef.current?.files?.[0];
@@ -169,6 +189,57 @@ export function MeetingDetailPage() {
               provider default Deepgram Nova-3, sem diarização).
             </p>
           </div>
+
+          {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
+          {comparison ? (
+            <div className="rounded-ds border border-accent bg-mist px-3.5 py-3">
+              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                Dupla análise — CMCRM × Read.ai
+              </h4>
+              <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
+                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                    Gerado por IA · CMCRM
+                  </span>
+                  <p className="mt-1 font-sans text-xs text-text">
+                    {comparison.cmcrm.summary ?? "Sem resumo do CMCRM."}
+                  </p>
+                  {comparison.cmcrm.actionItems.length > 0 ? (
+                    <ul className="mt-2 list-disc pl-4 font-sans text-xs text-text">
+                      {comparison.cmcrm.actionItems.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+                <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
+                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                    Gerado por IA · Read.ai
+                  </span>
+                  <p className="mt-1 font-sans text-xs text-text">
+                    {comparison.readai.summary ?? "Sem resumo do Read.ai."}
+                  </p>
+                  {comparison.readai.actionItems.length > 0 ? (
+                    <ul className="mt-2 list-disc pl-4 font-sans text-xs text-text">
+                      {comparison.readai.actionItems.map((item, index) => (
+                        <li key={index}>{item}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {comparison.readai.topics.length > 0 ? (
+                    <p className="mt-2 font-sans text-[11px] text-text-muted">
+                      Tópicos: {comparison.readai.topics.join(", ")}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <p className="mt-2 font-sans text-[11px] text-text-muted">
+                Recebido do Read.ai em{" "}
+                {new Date(comparison.readai.receivedAt).toLocaleString("pt-BR")}
+              </p>
+            </div>
+          ) : null}
+
           {meeting.transcriptText ? (
             <details className="rounded-ds border border-border bg-surface px-3.5 py-3">
               <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
