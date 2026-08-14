@@ -94,6 +94,38 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "pipeline_health_snapshots",
+  /**
+   * Fase 6 do doc 14. As oito tabelas novas são **dado do cliente**, e nenhuma carrega
+   * credencial:
+   *
+   * - `account_intelligence_snapshots` é análise de IA **paga** pelo cliente. Regenerar custa
+   *   dinheiro de verdade — excluir como "derivada" faria o restore chegar com a aba
+   *   Inteligência vazia e uma fatura nova pela frente.
+   * - `account_health_snapshots` segue a mesma regra já escrita para
+   *   `pipeline_health_snapshots`: agregado **não recalculável**. Ninguém consegue saber depois
+   *   do fato quantos contatos aquela conta tinha no dia 10.
+   * - `account_visits` é o marco de "o que mudou desde sua última visita". Sem ele, todo usuário
+   *   volta do restore com o digest zerado.
+   * - `user_ui_preferences` e `daily_briefings` são, respectivamente, a tela que o usuário
+   *   montou e o briefing pago do dia.
+   * - `ai_analysis_threads`/`ai_analysis_turns`/`ai_analysis_schedules` são o trabalho analítico
+   *   do cliente: conversas, resultados e o que ele deixou agendado.
+   *
+   * ⚠ Ordem importa por causa das FKs: `ai_runs`, `users` e `companies` já vieram acima;
+   * `ai_analysis_turns` depende de `ai_analysis_threads`, que vem logo antes dela.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela — tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "account_intelligence_snapshots",
+  "account_health_snapshots",
+  "account_visits",
+  "user_ui_preferences",
+  "daily_briefings",
+  "ai_analysis_threads",
+  "ai_analysis_turns",
+  "ai_analysis_schedules",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

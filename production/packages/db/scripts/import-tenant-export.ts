@@ -91,6 +91,16 @@ const TABLE_ORDER = [
   // Fase 5 do doc 14 — mesma nota: a série histórica de saúde do pipeline não é recalculável
   // depois do fato, então é exportada; adicionar só no exportador quebraria o checksum aqui.
   "pipeline_health_snapshots",
+  // Fase 6 do doc 14 — cópia deliberada da lista de `tenant-export.ts`, na MESMA ordem: o
+  // checksum é serializado por ela.
+  "account_intelligence_snapshots",
+  "account_health_snapshots",
+  "account_visits",
+  "user_ui_preferences",
+  "daily_briefings",
+  "ai_analysis_threads",
+  "ai_analysis_turns",
+  "ai_analysis_schedules",
 ] as const;
 
 /**
