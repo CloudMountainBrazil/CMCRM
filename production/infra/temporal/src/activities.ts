@@ -15,6 +15,21 @@ import {
   type AnalysisScheduleSweepResult,
 } from "./ai/analysis-schedule-sweep.js";
 
+/**
+ * Fase 7 do doc 14 - digest proativo do Meu Dia (ver comentario completo em
+ * daily-digest-sweep.ts). sendDigestEmail/sendDigestWhatsapp sao os envios reais,
+ * chamados so por finalizeDigestForUserActivity abaixo.
+ */
+import {
+  runDailyDigestSweep,
+  DAILY_BRIEFING_PROMPT,
+  type DailyDigestSweepResult,
+} from "./ai/daily-digest-sweep.js";
+export type { DailyDigestSweepResult };
+export { DAILY_BRIEFING_PROMPT };
+import { sendDigestEmail } from "./integrations/digest-email.js";
+import { sendDigestWhatsapp } from "./integrations/digest-whatsapp.js";
+
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
 export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult };
 export type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snapshot.js";
@@ -159,6 +174,169 @@ export async function sweepAnalysisSchedulesActivity(): Promise<AnalysisSchedule
   }
 }
 
+/**
+ * Fase 7 do doc 14 -- varredura do digest proativo (fase "preparar" -- ver comentario completo
+ * em daily-digest-sweep.ts). Devolve quem precisa de geracao nova (o workflow chama o child
+ * aiAgentRunWorkflow para cada um) e quem ja esta pronto para envio direto.
+ */
+export async function sweepDailyDigestActivity(): Promise<DailyDigestSweepResult> {
+  const db = getDb();
+  const jobRunId = await startJobRun(db, "digest_proativo", 1);
+  try {
+    const result = await runDailyDigestSweep(db);
+    const errorsSuffix = result.errors.length > 0 ? `, ${result.errors.length} erro(s)` : "";
+    const detail = `${result.due} devido(s), ${result.needsGeneration.length} gerando, ${result.readyToSend.length} pronto(s) p/ enviar, ${result.skipped.length} pulado(s)${errorsSuffix}`;
+    await advanceJobRun(db, jobRunId, detail);
+    await finishJobRun(db, jobRunId, result.errors.length > 0 ? "falhou" : "concluido", detail);
+    return result;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await finishJobRun(db, jobRunId, "falhou", message);
+    throw error;
+  }
+}
+
+export interface FinalizeDigestForUserInput {
+  /** null quando o briefing de hoje ja estava 'concluido' antes do sweep -- nao precisa reler ai_runs, so ler daily_briefings.lines direto. */
+  runId: string | null;
+  organizationId: string;
+  userId: string;
+}
+
+export interface FinalizeDigestForUserResult {
+  sent: boolean;
+  reason: string;
+}
+
+/**
+ * Mesma extracao de `today-briefing.service.ts#extractLines` (apps/api) -- duplicada aqui de
+ * proposito, mesmo motivo de token-crypto.ts. O agente `assistente-comercial` nao tem terminal
+ * estruturado; a saida real e texto em `output.summary`.
+ */
+function extractDigestLines(output: unknown): string[] {
+  const summary = (output as { summary?: unknown } | null)?.summary;
+  if (typeof summary !== "string") return [];
+  return summary
+    .split("\n")
+    .map((line) => line.replace(/^[-*•]\s*/, "").trim())
+    .filter((line) => line.length > 0)
+    .slice(0, 3);
+}
+
+/**
+ * Fase 7 do doc 14 -- roda DEPOIS do child workflow `aiAgentRunWorkflow` terminar (quando
+ * `runId` != null) ou direto (quando o briefing de hoje ja estava 'concluido' antes do sweep):
+ * materializa `daily_briefings` (mesma logica de `TodayBriefingService.get()`, duplicada de
+ * proposito) e envia pelo canal escolhido. So marca `last_digest_sent_at` em caso de envio
+ * REAL -- uma falha de geracao ou de envio nunca marca como enviado.
+ */
+export async function finalizeDigestForUserActivity(
+  input: FinalizeDigestForUserInput,
+): Promise<FinalizeDigestForUserResult> {
+  const db = getDb();
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    let lines: string[];
+    if (input.runId) {
+      const run = await trx
+        .selectFrom("ai_runs")
+        .select(["status", "output"])
+        .where("id", "=", input.runId)
+        .executeTakeFirst();
+      if (!run) return { sent: false, reason: "execucao_nao_encontrada" };
+      const extracted = extractDigestLines(run.output);
+      const status = run.status === "concluido" && extracted.length > 0 ? "concluido" : "falha";
+      await trx
+        .updateTable("daily_briefings")
+        .set({ lines: JSON.stringify(extracted), status })
+        .where("user_id", "=", input.userId)
+        .where(sql<boolean>`briefing_date = current_date`)
+        .execute();
+      if (status !== "concluido") return { sent: false, reason: "geracao_falhou" };
+      lines = extracted;
+    } else {
+      const briefing = await trx
+        .selectFrom("daily_briefings")
+        .select(["lines"])
+        .where("user_id", "=", input.userId)
+        .where(sql<boolean>`briefing_date = current_date`)
+        .executeTakeFirst();
+      lines = Array.isArray(briefing?.lines) ? (briefing.lines as string[]) : [];
+      if (lines.length === 0) return { sent: false, reason: "sem_conteudo" };
+    }
+
+    const prefs = await trx
+      .selectFrom("today_digest_preferences")
+      .select(["digest_channel as digestChannel"])
+      .where("user_id", "=", input.userId)
+      .executeTakeFirst();
+    const channel = prefs?.digestChannel;
+    const user = await trx
+      .selectFrom("users")
+      .select(["email", "name", "phone"])
+      .where("id", "=", input.userId)
+      .executeTakeFirstOrThrow();
+
+    if (channel === "email") {
+      const connection = await trx
+        .selectFrom("integration_custom_email_connections")
+        .select([
+          "smtp_host as smtpHost",
+          "smtp_port as smtpPort",
+          "smtp_use_tls as smtpUseTls",
+          "username",
+          "password_encrypted as passwordEncrypted",
+        ])
+        .where("user_id", "is", null)
+        .where("status", "=", "conectado")
+        .executeTakeFirst();
+      if (!connection) {
+        await notifyUser(trx, input.organizationId, input.userId, {
+          kind: "digest_canal_indisponivel",
+          title: "Digest nao pode ser entregue por e-mail",
+          body: "Configure a integracao de e-mail da organizacao em Administracao > Integracoes.",
+          route: "/app/admin/integrations",
+        });
+        return { sent: false, reason: "pulado_canal_nao_configurado" };
+      }
+      try {
+        await sendDigestEmail({ connection, to: user.email, toName: user.name, lines });
+      } catch (err) {
+        return {
+          sent: false,
+          reason: `erro_envio_email: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+    } else if (channel === "whatsapp") {
+      if (!user.phone) {
+        await notifyUser(trx, input.organizationId, input.userId, {
+          kind: "digest_canal_indisponivel",
+          title: "Digest nao pode ser entregue por WhatsApp",
+          body: "Cadastre seu telefone em Minha Conta para receber o digest por WhatsApp.",
+          route: "/app/account",
+        });
+        return { sent: false, reason: "pulado_usuario_sem_telefone" };
+      }
+      try {
+        await sendDigestWhatsapp({ to: user.phone, toName: user.name, lines });
+      } catch (err) {
+        return {
+          sent: false,
+          reason: `erro_envio_whatsapp: ${err instanceof Error ? err.message : String(err)}`,
+        };
+      }
+    } else {
+      return { sent: false, reason: "pulado_canal_ausente" };
+    }
+
+    await trx
+      .updateTable("today_digest_preferences")
+      .set({ last_digest_sent_at: new Date().toISOString() })
+      .where("user_id", "=", input.userId)
+      .execute();
+    return { sent: true, reason: "enviado" };
+  });
+}
+
 export interface CapturePipelineHealthInput {
   /** Execução manual limitada a uma organização; ausente quando é o Schedule diário. */
   organizationId?: string;
@@ -286,7 +464,7 @@ async function finishJobRun(db: Kysely<Database>, jobRunId: string, status: "con
  * por Activities do Temporal (aqui) — mesmo padrão de escrita direta via Kysely já usado por
  * `sla_events`/`tasks`/`ai_runs` a partir de uma Activity (processo separado, sem NestJS DI).
  */
-async function notifyUser(
+export async function notifyUser(
   trx: Transaction<Database>,
   organizationId: string,
   userId: string,

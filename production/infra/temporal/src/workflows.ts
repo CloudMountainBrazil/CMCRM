@@ -1,4 +1,4 @@
-import { proxyActivities, sleep, continueAsNew, startChild, ParentClosePolicy } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
@@ -18,9 +18,20 @@ const { runRetentionSweepActivity,
   capturePipelineHealthActivity,
   captureAccountHealthActivity,
   sweepAnalysisSchedulesActivity,
+  sweepDailyDigestActivity,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 minutes",
   retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+/**
+ * Fase 7 do doc 14 -- digest proativo. Timeout curto e poucas tentativas de proposito: e um
+ * envio de e-mail/WhatsApp por usuario, uma falha real (SMTP fora do ar, Graph API rejeitando)
+ * nao deve travar o resto do sweep esperando -- o proximo ciclo (amanha) tenta de novo.
+ */
+const { finalizeDigestForUserActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
 });
 
 const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
@@ -108,6 +119,79 @@ export async function analysisScheduleSweepWorkflow(): Promise<{
     });
   }
   return { due: sweep.due, triggered: sweep.triggered.length, skippedBudget: sweep.skippedBudget };
+}
+
+/**
+ * Fase 7 do doc 14 -- MESMO texto de `DAILY_BRIEFING_PROMPT` (`ai/daily-digest-sweep.ts`) e
+ * de `TodayBriefingService.generate` (apps/api) -- inline aqui (nao importado) de proposito:
+ * codigo de workflow roda sob sandbox deterministico do Temporal, que nao pode carregar
+ * modulos com I/O real (`daily-digest-sweep.ts` importa `kysely`/`db`) -- mesmo raciocinio ja
+ * documentado em `watch-renewal-timing.ts` ("logica pura determinística, segura sob o
+ * sandbox"). Mudar o prompt exige atualizar as TRES copias (aqui, `daily-digest-sweep.ts`,
+ * `today-briefing.service.ts`).
+ */
+const DIGEST_BRIEFING_PROMPT =
+  "Gere o briefing do dia deste usuário em EXATAMENTE 3 linhas curtas, em português, cada uma começando com '- '. Use as ferramentas para ler as tarefas abertas, os leads e as oportunidades REAIS dele. Linha 1: a prioridade do dia e por quê. Linha 2: o maior risco aberto. Linha 3: uma ação concreta sugerida. Se não houver dado real, diga isso na linha correspondente em vez de inventar.";
+
+/**
+ * Fase 7 do doc 14 -- digest proativo do Meu Dia. `sweepDailyDigestActivity` (fase "preparar")
+ * decide quem precisa de geracao nova vs. quem ja esta pronto para envio; este workflow e quem
+ * PODE chamar child workflow (uma Activity nao pode) -- `executeChild` (nao `startChild`)
+ * porque precisamos do RESULTADO da geracao antes de decidir o que enviar por e-mail/WhatsApp,
+ * diferente do sweep de Analise de IA (que so dispara e nao espera). Uma falha isolada de
+ * geracao ou envio de UM usuario nunca derruba o resto do ciclo (catch por item).
+ */
+export async function dailyDigestSweepWorkflow(): Promise<{
+  due: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}> {
+  const sweep = await sweepDailyDigestActivity();
+  let sent = 0;
+  let failed = 0;
+
+  for (const item of sweep.needsGeneration) {
+    try {
+      await executeChild(aiAgentRunWorkflow, {
+        workflowId: `ai-agent-run-${item.runId}`,
+        args: [
+          {
+            runId: item.runId,
+            organizationId: item.organizationId,
+            agentKey: "assistente-comercial",
+            targetType: null,
+            targetId: null,
+            mode: "real" as const,
+            requestedByUserEmail: item.requestedByUserEmail,
+            prompt: DIGEST_BRIEFING_PROMPT,
+          },
+        ],
+      });
+    } catch {
+      // aiAgentRunWorkflow ja grava o status real de falha em ai_runs -- finalizeDigestForUserActivity
+      // le esse status e decide sozinho não enviar; nada a fazer aqui além de seguir o ciclo.
+    }
+    const result = await finalizeDigestForUserActivity({
+      runId: item.runId,
+      organizationId: item.organizationId,
+      userId: item.userId,
+    });
+    if (result.sent) sent += 1;
+    else failed += 1;
+  }
+
+  for (const item of sweep.readyToSend) {
+    const result = await finalizeDigestForUserActivity({
+      runId: null,
+      organizationId: item.organizationId,
+      userId: item.userId,
+    });
+    if (result.sent) sent += 1;
+    else failed += 1;
+  }
+
+  return { due: sweep.due, sent, failed, skipped: sweep.skipped.length };
 }
 
 /** Fase 1 do doc 14 — redação da trilha de auditoria de um titular esquecido. */
