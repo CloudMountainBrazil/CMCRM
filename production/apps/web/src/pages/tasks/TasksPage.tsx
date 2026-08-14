@@ -11,7 +11,15 @@ import {
   SkeletonStack,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { completeTask, listTasks, type TaskDto } from "../../api/tasks.js";
+import {
+  bulkUpdateTasks,
+  completeTask,
+  listTasks,
+  type BulkTaskAction,
+  type TaskDto,
+  type TaskPriority,
+} from "../../api/tasks.js";
+import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateTaskDialog } from "./CreateTaskDialog.js";
 import {
   formatDueAt,
@@ -47,6 +55,14 @@ export function TasksPage() {
   const [generation, setGeneration] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // Doc 14 Fase 7 — ações em massa (seleção múltipla real do `DataTable`).
+  const [users, setUsers] = useState<UserDto[]>([]);
+  const [selectedTasks, setSelectedTasks] = useState<TaskDto[]>([]);
+  const [selectionEpoch, setSelectionEpoch] = useState(0);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkAssignee, setBulkAssignee] = useState("");
+  const [bulkPriority, setBulkPriority] = useState("");
+
   useEffect(() => {
     let cancelled = false;
     listTasks().then((data) => {
@@ -59,6 +75,47 @@ export function TasksPage() {
       cancelled = true;
     };
   }, [generation]);
+
+  useEffect(() => {
+    listUsers().then(setUsers);
+  }, []);
+
+  /**
+   * `PATCH /tasks/bulk` (doc 14 Fase 7) — MESMA validação de escopo de `update()`/
+   * `complete()` já roda no backend; `skipped` reporta os ids fora do escopo do viewer,
+   * ignorados silenciosamente (nunca 403 — mesma filosofia de `findById`), então a UI conta
+   * honestamente o que foi e o que não foi aplicado, nunca finge sucesso total.
+   */
+  async function handleBulkAction(
+    action: BulkTaskAction,
+    extra?: { assigneeUserId?: string; priority?: TaskPriority },
+  ) {
+    if (selectedTasks.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const result = await bulkUpdateTasks({
+        ids: selectedTasks.map((task) => task.id),
+        action,
+        ...extra,
+      });
+      const skippedNote =
+        result.skipped.length > 0
+          ? ` ${result.skipped.length} fora do seu escopo ${result.skipped.length === 1 ? "foi ignorada" : "foram ignoradas"}.`
+          : "";
+      setFeedback(`${result.updated} tarefa(s) atualizada(s).${skippedNote}`);
+      setSelectedTasks([]);
+      setSelectionEpoch((epoch) => epoch + 1);
+      setBulkAssignee("");
+      setBulkPriority("");
+      refetch();
+    } catch (err) {
+      setFeedback(
+        err instanceof ApiError ? err.message : "Não foi possível aplicar a ação em massa.",
+      );
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   function refetch() {
     setLoading(true);
@@ -205,11 +262,14 @@ export function TasksPage() {
   } else {
     tasksBody = (
       <DataTable
+        key={selectionEpoch}
         columns={columns}
         data={filteredTasks}
         getRowId={(row) => row.id}
         pageSize={20}
         caption="Tarefas"
+        selectable
+        onSelectionChange={setSelectedTasks}
       />
     );
   }
@@ -265,6 +325,71 @@ export function TasksPage() {
           </Button>
         ) : null}
       </FilterBar>
+
+      {selectedTasks.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-ds border border-accent bg-mist px-3.5 py-2.5">
+          <span className="font-sans text-[12.5px] font-semibold text-text">
+            {selectedTasks.length} {selectedTasks.length === 1 ? "selecionada" : "selecionadas"}
+          </span>
+          <Button
+            variant="secondary"
+            className="h-8 px-2.5 text-xs"
+            disabled={bulkBusy}
+            onClick={() => handleBulkAction("complete")}
+          >
+            Concluir selecionadas
+          </Button>
+          <Select
+            aria-label="Reatribuir responsável em massa"
+            value={bulkAssignee}
+            onValueChange={setBulkAssignee}
+            options={[
+              { value: "", label: "Reatribuir para…" },
+              ...users.map((u) => ({ value: u.id, label: u.name })),
+            ]}
+            className="h-8 w-48"
+          />
+          <Button
+            variant="secondary"
+            className="h-8 px-2.5 text-xs"
+            disabled={bulkBusy || !bulkAssignee}
+            onClick={() => handleBulkAction("reassign", { assigneeUserId: bulkAssignee })}
+          >
+            Aplicar
+          </Button>
+          <Select
+            aria-label="Mudar prioridade em massa"
+            value={bulkPriority}
+            onValueChange={setBulkPriority}
+            options={[
+              { value: "", label: "Mudar prioridade…" },
+              ...Object.entries(PRIORITY_LABEL).map(([value, label]) => ({ value, label })),
+            ]}
+            className="h-8 w-48"
+          />
+          <Button
+            variant="secondary"
+            className="h-8 px-2.5 text-xs"
+            disabled={bulkBusy || !bulkPriority}
+            onClick={() =>
+              handleBulkAction("set-priority", { priority: bulkPriority as TaskPriority })
+            }
+          >
+            Aplicar
+          </Button>
+          <Button
+            variant="ghost"
+            className="h-8 px-2.5 text-xs"
+            disabled={bulkBusy}
+            onClick={() => {
+              setSelectedTasks([]);
+              setSelectionEpoch((epoch) => epoch + 1);
+            }}
+          >
+            Limpar seleção
+          </Button>
+        </div>
+      ) : null}
 
       {tasksBody}
     </div>

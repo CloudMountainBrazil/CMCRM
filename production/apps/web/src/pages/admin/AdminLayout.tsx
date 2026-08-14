@@ -16,7 +16,8 @@ export type AdminSection =
   | "privacidade"
   | "retencao"
   | "auditoria"
-  | "auditoria-geral";
+  | "auditoria-geral"
+  | "duplicatas";
 
 interface AdminNavItem {
   section: AdminSection;
@@ -43,6 +44,8 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
   // Fase 1 do doc 14 (LGPD): retenção, pedidos de titular e exportação do tenant.
   { section: "retencao", label: "Dados e retenção", path: "/app/admin/data-retention" },
+  // Fase 7 do doc 14: deduplicação assistida de empresas/pessoas.
+  { section: "duplicatas", label: "Duplicatas", path: "/app/admin/duplicates" },
 ];
 
 const AI_NAV_ITEMS: AdminNavItem[] = [

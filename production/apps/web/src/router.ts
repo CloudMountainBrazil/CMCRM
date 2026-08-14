@@ -14,6 +14,7 @@ import {
   adminPipelinesRoute,
   adminPrivacyRoute,
   adminDataRetentionRoute,
+  adminDuplicatesRoute,
   adminTeamsRoute,
   adminUsersRoute,
 } from "./routes/app/admin/index.js";
@@ -69,6 +70,7 @@ const routeTree = rootRoute.addChildren([
     adminAiRunsRoute,
     adminPrivacyRoute,
     adminDataRetentionRoute,
+    adminDuplicatesRoute,
     adminAuditRoute,
     adminAuditTrailRoute,
     adminAiAgentCommunicationTestRoute,

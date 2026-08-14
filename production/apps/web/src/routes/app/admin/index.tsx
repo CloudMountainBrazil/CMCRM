@@ -8,6 +8,7 @@ import { AdminAiSkillsPage } from "../../../pages/admin/AdminAiSkillsPage.js";
 import { AdminAuditPage } from "../../../pages/admin/AdminAuditPage.js";
 import { AdminAuditTrailPage } from "../../../pages/admin/AdminAuditTrailPage.js";
 import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
+import { AdminDuplicatesPage } from "../../../pages/admin/AdminDuplicatesPage.js";
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
 import { AdminPipelinesPage } from "../../../pages/admin/AdminPipelinesPage.js";
@@ -120,4 +121,11 @@ export const adminDataRetentionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/data-retention",
   component: AdminDataRetentionPage,
+});
+
+/** Fase 7 do doc 14 — deduplicação assistida de empresas/pessoas (candidatos, preview, merge reversível). */
+export const adminDuplicatesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/duplicates",
+  component: AdminDuplicatesPage,
 });
