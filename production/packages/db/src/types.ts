@@ -961,6 +961,8 @@ export interface MeetingsTable {
   created_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+  /** Fase 7 do doc 14 (migration 0057) — 'reuniao' | 'nota_voz'. Ortogonal a `kind` (interna/externa). */
+  record_kind: ColumnType<string, string | undefined, string>;
 }
 
 /**
@@ -1572,6 +1574,44 @@ export interface AiAnalysisSchedulesTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/** Dono: `account-objections` (doc 14 Fase 7, migration 0057) — objeção de conta como entidade real. */
+export interface AccountObjectionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  opportunity_id: string | null;
+  source_type: string;
+  source_meeting_id: string | null;
+  source_communication_id: string | null;
+  text: string;
+  status: ColumnType<string, string | undefined, string>;
+  ai_run_id: string | null;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: `ai-runs` (doc 14 Fase 7, migration 0057) — mecanismo genérico de "desfazer ação de
+ * IA": uma linha por sub-ação real executada pelo listener de aprovação (ou pelo caminho
+ * direto de `TasksService.create` com `origin='ia'`). `undone_at`/`undone_by_user_id` ficam
+ * nulos até a UI de desfazer (outra frente desta fase) marcar como revertida.
+ */
+export interface AiActionUndoLogTable {
+  id: Generated<string>;
+  organization_id: string;
+  ai_run_id: string | null;
+  approval_id: string | null;
+  action_type: string;
+  entity_table: string;
+  entity_id: string;
+  undo_payload: ColumnType<unknown, string | undefined, string>;
+  performed_by_user_id: string | null;
+  undone_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  undone_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -1639,4 +1679,6 @@ export interface Database {
   ai_analysis_threads: AiAnalysisThreadsTable;
   ai_analysis_turns: AiAnalysisTurnsTable;
   ai_analysis_schedules: AiAnalysisSchedulesTable;
+  account_objections: AccountObjectionsTable;
+  ai_action_undo_log: AiActionUndoLogTable;
 }

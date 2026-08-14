@@ -202,7 +202,18 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
-  list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo.", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  list_recent_meetings: { type: "function", function: { name: "list_recent_meetings", description: "Lista as reuniões reais mais recentes da oportunidade alvo — inclui os itens de ação reais já identificados pelo processamento (`briefingActionItems`) e a empresa dona da reunião (`companyId`).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
+  // Fase 7 do doc 14 — o agente Reuniões precisa citar um `stageId` REAL ao sugerir mudança de
+  // etapa (`sync_meeting_to_crm.actionArgs.stageChangeSuggestion`); sem esta tool, a única forma
+  // de saber os estágios do pipeline seria inventar, o que viola o princípio "nunca inventar".
+  list_opportunity_stage_options: {
+    type: "function",
+    function: {
+      name: "list_opportunity_stage_options",
+      description: "Lista os estágios REAIS e ativos do MESMO pipeline da oportunidade alvo (id, nome, posição) — use para citar um stageId real ao sugerir mudança de etapa, nunca invente um id.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
   list_open_opportunities_summary: { type: "function", function: { name: "list_open_opportunities_summary", description: "Resumo agregado real das oportunidades abertas da organização (valor total, paradas há mais de 7 dias, por etapa).", parameters: { type: "object", properties: {}, additionalProperties: false } } },
   query_stage_bottlenecks: {
     type: "function",
@@ -503,6 +514,19 @@ const NO_ACTION_SCHEMA: ToolSchema = {
  *   `actionArgs.contactUpdate` — telefone/cargo real extraído da assinatura do e-mail que
  *   diverge do já cadastrado (doc 12 §3 Fase 14 Tema 3) — MESMA aprovação decide as duas
  *   coisas juntas (mesmo padrão de `create_meeting_action_items`, N efeitos por UMA decisão).
+ *   Fase 7 do doc 14 amplia com mais três seções opcionais, MESMA disciplina de evidência real:
+ *   `actionArgs.newContact` (decisor novo, nunca visto antes, extraído da assinatura/corpo real
+ *   do e-mail), `actionArgs.task` (compromisso/tarefa real mencionado no texto) e
+ *   `actionArgs.objection` (sinal real de risco/preocupação do cliente).
+ * - 'sync_meeting_to_crm' (Fase 7 do doc 14): agente Reuniões, actionType COMPOSTO — substitui
+ *   `create_meeting_action_items` como terminal padrão do prompt novo (o antigo continua no
+ *   enum por compatibilidade retroativa com dado histórico/teste, nunca mais usado por prompt
+ *   novo). Mesmo motivo de ser composto: `propose_suggestion` é uma tool TERMINAL
+ *   (`TERMINAL_TOOL_NAMES`), então uma execução só propõe UMA vez — todas as seções reais
+ *   encontradas (tarefas reais de `briefingActionItems`, contato novo real, objeção real,
+ *   sugestão real de mudança de etapa) viajam juntas na MESMA aprovação, um `approval_item` por
+ *   sub-ação (mesmo padrão de granularidade de `create_meeting_action_items`). Todo campo é
+ *   opcional, mas pelo menos um precisa estar presente — nenhum sinal real, `no_action`.
  */
 const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
   type: "function",
@@ -517,13 +541,13 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
         actionType: {
           type: "string",
-          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply"],
-          description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fases 17/13). O formato de actionArgs depende do tipo escolhido.",
+          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm"],
+          description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fases 17/13, doc 14 Fase 7). O formato de actionArgs depende do tipo escolhido.",
         },
         actionArgs: {
           type: "object",
           description:
-            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada. mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?:{email, name?, field:'phone'|'title', value}} — body é o rascunho real de resposta; contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real da mensagem lida.",
+            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada (mantido por compatibilidade retroativa; prompts novos usam sync_meeting_to_crm). mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?, newContact?, task?, objection?} — body é o rascunho real de resposta (único campo obrigatório); contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real; newContact/task/objection são extrações reais opcionais do mesmo e-mail, nunca inventadas. sync_meeting_to_crm: {items?, newContacts?, objections?, stageChangeSuggestion?} — TODOS os campos são opcionais, mas pelo menos um precisa estar presente; items é a mesma forma de create_meeting_action_items; stageChangeSuggestion={toStageId, toStageName, reason} e toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
           properties: {
             title: { type: "string" },
             description: { type: "string" },
@@ -557,6 +581,78 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
                 value: { type: "string" },
               },
               required: ["email", "field", "value"],
+              additionalProperties: false,
+            },
+            // --- Fase 7 do doc 14 — campos compartilhados por sync_meeting_to_crm e pelas
+            // extrações novas de draft_communication_reply (newContact/task/objection). ---
+            newContact: {
+              type: "object",
+              description: "Decisor NOVO, nunca visto antes, extraído de um e-mail real (draft_communication_reply) — opcional.",
+              properties: {
+                name: { type: "string" },
+                title: { type: "string" },
+                email: { type: "string" },
+                phone: { type: "string" },
+                role: { type: "string" },
+              },
+              required: ["name"],
+              additionalProperties: false,
+            },
+            task: {
+              type: "object",
+              description: "Compromisso/tarefa real mencionado no e-mail (draft_communication_reply) — opcional.",
+              properties: {
+                title: { type: "string" },
+                description: { type: "string" },
+                dueInDays: { type: "number" },
+              },
+              required: ["title"],
+              additionalProperties: false,
+            },
+            objection: {
+              type: "object",
+              description: "Sinal real de objeção/preocupação do cliente (draft_communication_reply) — opcional.",
+              properties: { text: { type: "string" } },
+              required: ["text"],
+              additionalProperties: false,
+            },
+            newContacts: {
+              type: "array",
+              maxItems: 10,
+              description: "Contatos novos reais extraídos de uma reunião (sync_meeting_to_crm) — nome+papel claros, nunca invente.",
+              items: {
+                type: "object",
+                properties: {
+                  name: { type: "string" },
+                  title: { type: "string" },
+                  email: { type: "string" },
+                  phone: { type: "string" },
+                  role: { type: "string" },
+                },
+                required: ["name"],
+                additionalProperties: false,
+              },
+            },
+            objections: {
+              type: "array",
+              maxItems: 10,
+              description: "Objeções/preocupações reais levantadas na reunião (sync_meeting_to_crm) — nunca invente.",
+              items: {
+                type: "object",
+                properties: { text: { type: "string" } },
+                required: ["text"],
+                additionalProperties: false,
+              },
+            },
+            stageChangeSuggestion: {
+              type: "object",
+              description: "No máximo UMA sugestão real de mudança de etapa (sync_meeting_to_crm) — toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
+              properties: {
+                toStageId: { type: "string", description: "Id REAL devolvido por list_opportunity_stage_options — nunca inventado." },
+                toStageName: { type: "string" },
+                reason: { type: "string" },
+              },
+              required: ["toStageId", "toStageName", "reason"],
               additionalProperties: false,
             },
           },
@@ -1350,9 +1446,39 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
 
   if (toolName === "list_recent_meetings") {
     if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+    // Fase 7 do doc 14 — achado real registrado no plano: `briefing_action_items` nunca entrava
+    // aqui, então o agente que deveria transformar os itens de ação reais em tarefas NUNCA
+    // conseguia vê-los (causa raiz de "action items nunca viraram nada"). `company_id` também
+    // passa a sair, para `sync_meeting_to_crm` poder gravar contato/objeção na empresa certa.
     return withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("meetings").select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary"]).where("opportunity_id", "=", input.targetId as string).orderBy("scheduled_at", "desc").limit(5).execute(),
+      trx
+        .selectFrom("meetings")
+        .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
+        .where("opportunity_id", "=", input.targetId as string)
+        .orderBy("scheduled_at", "desc")
+        .limit(5)
+        .execute(),
     );
+  }
+
+  if (toolName === "list_opportunity_stage_options") {
+    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+    return withTenant(db, { organizationId }, async (trx) => {
+      const opp = await trx
+        .selectFrom("opportunities")
+        .select(["pipeline_id as pipelineId"])
+        .where("id", "=", input.targetId as string)
+        .executeTakeFirst();
+      if (!opp) return { error: "oportunidade não encontrada" };
+      const stages = await trx
+        .selectFrom("stages")
+        .select(["id", "name", "stage_order as position"])
+        .where("pipeline_id", "=", opp.pipelineId)
+        .where("is_active", "=", true)
+        .orderBy("stage_order", "asc")
+        .execute();
+      return stages;
+    });
   }
 
   if (toolName === "list_open_opportunities_summary") {

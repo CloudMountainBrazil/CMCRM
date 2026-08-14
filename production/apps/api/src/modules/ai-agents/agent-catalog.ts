@@ -94,7 +94,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio) e extrai telefone/cargo da assinatura quando divergem do já cadastrado (doc 12 §3 Fase 13).",
+      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais (doc 12 §3 Fase 13, doc 14 Fase 7).",
     targetTypes: ["lead", "company"],
     skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
     tools: [
@@ -111,10 +111,10 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "reunioes",
     name: "Reuniões",
     description:
-      "Briefing pré-reunião, transcrição, resumo, decisões, tarefas e follow-up, sugestões de atualização do CRM.",
+      "Reunião real vira CRM real: tarefas dos itens de ação, contato novo, objeção e sugestão de mudança de etapa — tudo em UM pacote de aprovação (doc 12 §3 Fase 17, doc 14 Fase 7).",
     targetTypes: ["opportunity"],
     skills: ["gerar-briefing-pre-reuniao", "extrair-decisoes-e-tarefas"],
-    tools: ["list_recent_meetings"],
+    tools: ["list_recent_meetings", "list_opportunity_stage_options"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
     realExecutionSupport: "full",
