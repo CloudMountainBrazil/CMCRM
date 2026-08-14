@@ -223,6 +223,15 @@ async function purgeTenantData(
           .executeTakeFirst();
         return Number(deleted.numDeletedRows);
       }
+      // Doc 14 Fase 7 (migration 0058) — integração Read.ai. Sem arquivo em storage (só
+      // texto/jsonb), diferente de `meetings`: nenhum `deleteStoredFile` necessário aqui.
+      case "readai_meetings": {
+        const deleted = await trx
+          .deleteFrom("readai_meetings")
+          .where("created_at", "<", limit)
+          .executeTakeFirst();
+        return Number(deleted.numDeletedRows);
+      }
       default:
         throw new Error(`tipo de dado sem implementação de expurgo: ${policy.dataType}`);
     }

@@ -1612,6 +1612,35 @@ export interface AiActionUndoLogTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: `integrations/readai` (doc 14 Fase 7, migration 0058) — integração Read.ai. Uma linha
+ * por reunião recebida via webhook, casada (ou não) com empresa/oportunidade real. Auditoria
+ * DEDICADA (`audit_log_capture_readai_meetings()`) projeta `transcript` para fora do
+ * `to_jsonb` — dado pessoal de terceiro, não deve duplicar no ledger a cada UPDATE.
+ */
+export interface ReadaiMeetingsTable {
+  id: Generated<string>;
+  organization_id: string;
+  external_meeting_id: string;
+  meeting_id: string | null;
+  company_id: string | null;
+  opportunity_id: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  summary: string | null;
+  transcript: string | null;
+  chapters: ColumnType<unknown, string | undefined, string>;
+  action_items: ColumnType<unknown, string | undefined, string>;
+  participants: ColumnType<unknown, string | undefined, string>;
+  topics: ColumnType<unknown, string | undefined, string>;
+  has_dual_analysis: ColumnType<boolean, boolean | undefined, boolean>;
+  matched_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  matched_by_user_id: string | null;
+  match_method: string | null;
+  received_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -1681,4 +1710,5 @@ export interface Database {
   ai_analysis_schedules: AiAnalysisSchedulesTable;
   account_objections: AccountObjectionsTable;
   ai_action_undo_log: AiActionUndoLogTable;
+  readai_meetings: ReadaiMeetingsTable;
 }

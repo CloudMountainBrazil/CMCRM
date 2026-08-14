@@ -31,7 +31,7 @@ function lifecycleUrl(): string {
 }
 
 /** Número de migrations no repositório. Sobe junto com cada migration nova. */
-const EXPECTED_MIGRATIONS = 57;
+const EXPECTED_MIGRATIONS = 58;
 
 describe("migrations: up() e down() de verdade, todas as 57", () => {
   beforeAll(async () => {

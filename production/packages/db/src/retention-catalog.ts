@@ -123,6 +123,20 @@ export const RETENTION_DATA_TYPES: readonly RetentionDataType[] = [
       "Um registro por sub-ação real executada por um agente de IA aprovado (tarefa, contato, objeção, mudança de etapa) — o que permite desfazer, não o dado de negócio em si.",
     defaultDays: 365,
   },
+  /**
+   * Doc 14 Fase 7 (migration 0058) — integração Read.ai. Mesma classe de `meetings`: dado
+   * pessoal de quem participou da reunião (resumo, transcrição, participantes). Sem
+   * `hasStoredFiles` — ao contrário de `meetings`, esta tabela não guarda arquivo de gravação
+   * em storage, só texto/jsonb; a varredura de retenção apaga a linha e não precisa liberar
+   * objeto nenhum.
+   */
+  {
+    key: "readai_meetings",
+    label: "Reuniões do Read.ai",
+    description:
+      "Resumo, transcrição, capítulos e participantes recebidos via webhook do Read.ai — antes ou depois de casados com empresa/oportunidade.",
+    defaultDays: 1095,
+  },
 ] as const;
 
 export function findRetentionDataType(key: string): RetentionDataType | undefined {

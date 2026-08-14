@@ -105,6 +105,8 @@ const TABLE_ORDER = [
   // `ai_action_undo_log` fica de fora dos dois lados (trilha operacional, ver
   // `EXCLUDED_TABLES_REASON` em `tenant-export.ts`).
   "account_objections",
+  // Doc 14 Fase 7 (migration 0058) — integração Read.ai, cópia deliberada de `tenant-export.ts`.
+  "readai_meetings",
 ] as const;
 
 /**

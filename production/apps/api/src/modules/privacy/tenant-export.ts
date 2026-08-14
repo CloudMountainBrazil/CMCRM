@@ -140,6 +140,18 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "account_objections",
+  /**
+   * Doc 14 Fase 7 (migration 0058) — integração Read.ai. Dado de NEGÓCIO real (resumo,
+   * transcrição, participantes de reunião recebida via webhook), mesma classe de `meetings`/
+   * `account_objections` — entra na exportação. Vem DEPOIS de `meetings`/`companies`/
+   * `opportunities`/`users` (todas já mais acima nesta lista) e depois de `account_objections`
+   * por ser a tabela nova mais recente, respeitando a ordem de criação das migrations.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "readai_meetings",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
