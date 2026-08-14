@@ -58,6 +58,18 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // permissiva nova na tabela — exatamente o risco que este teste existe para barrar. A versão
   // final lê só `organizations.id` aqui e faz todo o resto dentro de `withTenant()`.
   "infra/temporal/src/ai/analysis-schedule-sweep.ts",
+  // Fase 7 do doc 14 — webhook do Read.ai (integração de reunião externa): resolve a
+  // organização por `config->>'webhookToken'` em `integration_settings` ANTES de existir
+  // contexto de tenant (mesmo mecanismo do webhook do WhatsApp/Google/Microsoft, token opaco
+  // na própria URL em vez de coluna indexada porque `integration_settings` é a estratégia
+  // "generic" do catálogo, compartilhada por várias integrações). Revisado sob o critério do
+  // CMCRM-P3-005 (migration 0059, `integration_settings_select_scheduler`, policy nova): a
+  // única leitura cross-tenant seleciona `organization_id` e `secret_ciphertext` — o segundo é
+  // SEMPRE ciphertext AES-256-GCM (nunca o segredo em claro), mesmo precedente já aceito para
+  // `integration_watches.client_state_encrypted` em `integrations-webhook.controller.ts`
+  // (Microsoft) logo abaixo. A assinatura HMAC do corpo é a autenticação real do request; o
+  // token só resolve QUAL organização decifrar.
+  "apps/api/src/modules/integrations/readai/read-ai-webhook.controller.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
