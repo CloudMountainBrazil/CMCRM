@@ -13,6 +13,7 @@ import { AdminDuplicatesPage } from "../../../pages/admin/AdminDuplicatesPage.js
 import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
 import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
 import { AdminPipelinesPage } from "../../../pages/admin/AdminPipelinesPage.js";
+import { AdminReadAiUnmatchedPage } from "../../../pages/admin/AdminReadAiUnmatchedPage.js";
 import { AdminDataRetentionPage } from "../../../pages/admin/AdminDataRetentionPage.js";
 import { AdminPrivacyPage } from "../../../pages/admin/AdminPrivacyPage.js";
 import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
@@ -56,6 +57,13 @@ export const adminPipelinesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/pipelines",
   component: AdminPipelinesPage,
+});
+
+/** Fase 7 do doc 14 — fila de resolução manual das reuniões do Read.ai sem casamento automático. */
+export const adminReadAiUnmatchedRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/integrations/read-ai/unmatched",
+  component: AdminReadAiUnmatchedPage,
 });
 
 // =============================================================================================

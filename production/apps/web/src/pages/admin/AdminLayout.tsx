@@ -6,6 +6,7 @@ export type AdminSection =
   | "usuarios"
   | "equipes"
   | "integracoes"
+  | "readai-fila"
   | "comercial"
   | "pipelines"
   | "ia-skills"
@@ -40,6 +41,12 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
+  // Fase 7 do doc 14: fila de resolução manual das reuniões do Read.ai sem casamento automático.
+  {
+    section: "readai-fila",
+    label: "Read.ai — reuniões pendentes",
+    path: "/app/admin/integrations/read-ai/unmatched",
+  },
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
   { section: "pipelines", label: "Pipelines e etapas", path: "/app/admin/pipelines" },
   { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
