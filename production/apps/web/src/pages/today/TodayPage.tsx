@@ -14,8 +14,12 @@ import {
 } from "design-system";
 import {
   generateDailyBriefing,
+  getDigestPreferences,
   getTodayOverview,
+  saveDigestPreferences,
   saveMyDayPreferences,
+  type DigestChannel,
+  type DigestPreferencesDto,
   type MyDayBlock,
   type TodayOverviewDto,
 } from "../../api/today.js";
@@ -131,6 +135,9 @@ export function TodayPage() {
   const [error, setError] = useState<string | null>(null);
   const [customizing, setCustomizing] = useState(false);
   const [briefingBusy, setBriefingBusy] = useState(false);
+  const [digestPrefs, setDigestPrefs] = useState<DigestPreferencesDto | null>(null);
+  const [digestBusy, setDigestBusy] = useState(false);
+  const [digestError, setDigestError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const overview = await getTodayOverview();
@@ -156,6 +163,59 @@ export function TodayPage() {
 
   const hidden = useMemo(() => new Set(data?.preferences.hiddenBlocks ?? []), [data]);
   const isVisible = (block: MyDayBlock) => !hidden.has(block);
+
+  // Fase 7 do doc 14 — carrega sob demanda (só quando o painel de personalização abre), mesmo
+  // espírito de "sem chamada extra até o usuário pedir" já aplicado ao briefing manual.
+  useEffect(() => {
+    if (!customizing || digestPrefs) return;
+    getDigestPreferences()
+      .then(setDigestPrefs)
+      .catch((err) =>
+        setDigestError(
+          err instanceof ApiError
+            ? err.message
+            : "Não foi possível carregar a preferência de digest.",
+        ),
+      );
+  }, [customizing, digestPrefs]);
+
+  async function handleDigestToggle(enabled: boolean) {
+    if (!digestPrefs) return;
+    setDigestError(null);
+    // Ligar sem canal ainda escolhido: usa e-mail se disponível, senão WhatsApp — o usuário
+    // pode trocar depois; nunca manda o back-end adivinhar (sempre um valor real enviado).
+    const channel: DigestChannel | null = enabled
+      ? (digestPrefs.digestChannel ??
+        (digestPrefs.channelAvailability.email ? "email" : "whatsapp"))
+      : null;
+    setDigestBusy(true);
+    try {
+      const saved = await saveDigestPreferences(enabled, channel);
+      setDigestPrefs((current) => (current ? { ...current, ...saved } : current));
+    } catch (err) {
+      setDigestError(
+        err instanceof ApiError ? err.message : "Não foi possível salvar a preferência de digest.",
+      );
+    } finally {
+      setDigestBusy(false);
+    }
+  }
+
+  async function handleDigestChannelChange(channel: DigestChannel) {
+    if (!digestPrefs) return;
+    setDigestError(null);
+    setDigestBusy(true);
+    try {
+      const saved = await saveDigestPreferences(true, channel);
+      setDigestPrefs((current) => (current ? { ...current, ...saved } : current));
+    } catch (err) {
+      setDigestError(
+        err instanceof ApiError ? err.message : "Não foi possível salvar a preferência de digest.",
+      );
+    } finally {
+      setDigestBusy(false);
+    }
+  }
 
   async function toggleBlock(block: MyDayBlock, visible: boolean) {
     const next = new Set(hidden);
@@ -257,6 +317,62 @@ export function TodayPage() {
                 </label>
               ),
             )}
+          </div>
+
+          {/* Fase 7 do doc 14 — digest proativo: entrega o briefing por e-mail/WhatsApp de manhã, sem esperar o usuário abrir a tela. */}
+          <div className="flex flex-col gap-2 border-t border-border pt-3">
+            <label
+              htmlFor="digest-toggle"
+              className="flex items-center gap-2 font-sans text-[12px] text-text"
+            >
+              <Checkbox
+                id="digest-toggle"
+                checked={digestPrefs?.digestEnabled ?? false}
+                disabled={
+                  !digestPrefs ||
+                  digestBusy ||
+                  (!digestPrefs.digestEnabled &&
+                    !digestPrefs.channelAvailability.email &&
+                    !digestPrefs.channelAvailability.whatsapp)
+                }
+                onChange={(event) => void handleDigestToggle(event.target.checked)}
+              />
+              Receber digest proativo (o mesmo briefing, entregue de manhã sem precisar abrir o Meu
+              Dia)
+            </label>
+            {digestPrefs?.digestEnabled ? (
+              <div className="ml-6 flex flex-wrap items-center gap-2">
+                <span className="font-sans text-[11px] text-text-muted">Canal:</span>
+                <select
+                  id="digest-channel"
+                  value={digestPrefs.digestChannel ?? ""}
+                  disabled={digestBusy}
+                  onChange={(event) =>
+                    void handleDigestChannelChange(event.target.value as DigestChannel)
+                  }
+                  className="h-8 rounded-ds border border-border bg-surface px-2 font-sans text-xs text-text"
+                >
+                  <option value="email" disabled={!digestPrefs.channelAvailability.email}>
+                    E-mail{digestPrefs.channelAvailability.email ? "" : " (não configurado)"}
+                  </option>
+                  <option value="whatsapp" disabled={!digestPrefs.channelAvailability.whatsapp}>
+                    WhatsApp{digestPrefs.channelAvailability.whatsapp ? "" : " (não configurado)"}
+                  </option>
+                </select>
+              </div>
+            ) : null}
+            {digestPrefs &&
+            !digestPrefs.channelAvailability.email &&
+            !digestPrefs.channelAvailability.whatsapp ? (
+              <p className="ml-6 font-sans text-[11px] text-text-muted">
+                Nenhum canal configurado nesta organização ainda — fale com o Administrador para
+                configurar e-mail (Administração &gt; Integrações) ou WhatsApp antes de ligar o
+                digest.
+              </p>
+            ) : null}
+            {digestError ? (
+              <p className="ml-6 font-sans text-[11px] text-danger">{digestError}</p>
+            ) : null}
           </div>
         </section>
       ) : null}

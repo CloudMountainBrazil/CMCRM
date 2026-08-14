@@ -190,3 +190,27 @@ export function saveMyDayPreferences(
 export function generateDailyBriefing(): Promise<TodayOverviewDto["briefing"]> {
   return apiPost("/today/briefing", {});
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+// Fase 7 do doc 14 — digest proativo: entrega o MESMO briefing de sempre, adiantado de manhã
+// para quem optar, nunca uma segunda análise (índice único de `daily_briefings` garante isso).
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+
+export type DigestChannel = "email" | "whatsapp";
+
+export interface DigestPreferencesDto {
+  digestEnabled: boolean;
+  digestChannel: DigestChannel | null;
+  channelAvailability: Record<DigestChannel, boolean>;
+}
+
+export function getDigestPreferences(): Promise<DigestPreferencesDto> {
+  return apiGet("/today/digest-preferences");
+}
+
+export function saveDigestPreferences(
+  digestEnabled: boolean,
+  digestChannel: DigestChannel | null,
+): Promise<{ digestEnabled: boolean; digestChannel: DigestChannel | null }> {
+  return apiPut("/today/digest-preferences", { digestEnabled, digestChannel });
+}
