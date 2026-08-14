@@ -186,3 +186,274 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await page.getByRole("tab", { name: "Visão geral" }).click();
   await expect(page.getByText(/Proposta v2 • Enviada • BRL 155\.00/)).toBeVisible();
 });
+
+/**
+ * Fase 8 (doc 14 §8.2, D30) — critério de aceite central: "uma proposta com desconto acima do
+ * teto é aprovada pelo gestor real do vendedor, provado e2e". Antes desta fase, quem aprovava
+ * era qualquer usuário com a capacidade da faixa (`approvals.decide`) — o teste acima usa o
+ * `org_admin` do bootstrap, que sempre passa (papel estrutural) e por isso não prova a
+ * hierarquia real. Este teste usa um vendedor de verdade, com um gestor de verdade
+ * (`teams.manager_user_id`), e prova as duas metades do critério: o gestor real aprova; outro
+ * usuário com a MESMA capacidade, mas que não é o gestor daquele vendedor, é recusado.
+ */
+async function loginWithForcedPasswordChange(
+  page: import("@playwright/test").Page,
+  email: string,
+  temporaryPassword: string,
+  newPassword: string,
+) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await page.locator("#username").fill(email);
+  await page.locator("#kc-login").click();
+  await page.locator("#password").fill(temporaryPassword);
+  await page.locator("#kc-login").click();
+  await page.waitForLoadState("networkidle");
+  if (!page.url().endsWith("/app")) {
+    const passwordInputs = page.locator('input[type="password"]');
+    await passwordInputs.nth(0).fill(newPassword);
+    await passwordInputs.nth(1).fill(newPassword);
+    await page.locator('input[type="submit"], button[type="submit"]').first().click();
+    await page.waitForURL(/\/app$/);
+  }
+}
+
+test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gestor com a mesma capacidade é recusado", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(90_000);
+  const stamp = Date.now();
+  const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
+  const adminEmail2 = `admin@fase8-hierarquia-${stamp}.test`;
+  const adminPassword2 = "SenhaForte123!";
+
+  const bootstrapResponse = await request.post(`${apiBase}/organizations/bootstrap`, {
+    data: {
+      admin: { nomeCompleto: "Admin Fase8", email: adminEmail2, senha: adminPassword2 },
+      organization: {
+        nomeExibicao: `Fase8 Hierarquia ${stamp}`,
+        razaoSocial: `Fase8 Hierarquia ${stamp} Ltda`,
+        cnpj: "12.345.678/0001-90",
+        pais: "Brasil",
+        fusoHorario: "America/Sao_Paulo",
+        moeda: "BRL",
+      },
+      teams: [{ nome: `Equipe Fase 8 ${stamp}` }],
+    },
+  });
+  expect(bootstrapResponse.ok()).toBeTruthy();
+
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await page.locator("#username").fill(adminEmail2);
+  await page.locator("#kc-login").click();
+  await page.locator("#password").fill(adminPassword2);
+  await page.locator("#kc-login").click();
+  await page.waitForURL(/\/app$/);
+
+  const adminToken = await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
+  });
+  expect(adminToken).toBeTruthy();
+  const adminHeaders = { Authorization: `Bearer ${adminToken}` };
+
+  // Teto 10-30% no bootstrap novo (Fase 3, escada seedada): 25% de desconto cai na faixa
+  // manual "comum" (`approvals.decide`), a que este teste exercita.
+  const teamsRes = await request.get(`${apiBase}/teams`, { headers: adminHeaders });
+  const teams = (await teamsRes.json()) as Array<{ id: string; name: string }>;
+  const team = teams.find((t) => t.name === `Equipe Fase 8 ${stamp}`);
+  expect(team).toBeTruthy();
+
+  const gestorEmail = `gestor@fase8-hierarquia-${stamp}.test`;
+  const outroGestorEmail = `outro-gestor@fase8-hierarquia-${stamp}.test`;
+  const vendedorEmail = `vendedor@fase8-hierarquia-${stamp}.test`;
+
+  const inviteGestor = await request.post(`${apiBase}/users/invite`, {
+    headers: adminHeaders,
+    data: { name: "Gestor Real Fase 8", email: gestorEmail, permissionProfileSlug: "gestor-comercial" },
+  });
+  expect(inviteGestor.ok(), await inviteGestor.text()).toBeTruthy();
+  const { temporaryPassword: gestorTempPassword } = (await inviteGestor.json()) as {
+    temporaryPassword: string;
+  };
+
+  // Perfil "diretor-comercial" de propósito (não "gestor-comercial"): a visibilidade de
+  // oportunidades de um `gestor-comercial` já é escopada às equipes que ELE gerencia
+  // (`OpportunitiesService.resolveScopeCondition`), então um segundo gestor sem equipe
+  // nenhuma nunca chegaria a ver a oportunidade (404 de escopo, não da alçada — o mesmo
+  // raciocínio já registrado no teste de faixa 3 da suíte de integração). "diretor-comercial"
+  // não tem regra de escopo própria (visão org-wide, mesmo fallback de "executivo-comercial"),
+  // então este teste prova precisamente o que a Fase 8 muda: mesmo enxergando a proposta e
+  // tendo a capacidade da faixa (e MAIS: também a de exceção), quem decide continua sendo só o
+  // gestor real do vendedor.
+  const inviteOutroGestor = await request.post(`${apiBase}/users/invite`, {
+    headers: adminHeaders,
+    data: {
+      name: "Outro Gestor Fase 8",
+      email: outroGestorEmail,
+      permissionProfileSlug: "diretor-comercial",
+    },
+  });
+  expect(inviteOutroGestor.ok(), await inviteOutroGestor.text()).toBeTruthy();
+
+  const inviteVendedor = await request.post(`${apiBase}/users/invite`, {
+    headers: adminHeaders,
+    data: {
+      name: "Vendedor Fase 8",
+      email: vendedorEmail,
+      permissionProfileSlug: "executivo-comercial",
+      teamId: team!.id,
+    },
+  });
+  expect(inviteVendedor.ok(), await inviteVendedor.text()).toBeTruthy();
+  const vendedorUser = (await inviteVendedor.json()) as { id: string; temporaryPassword: string };
+
+  // O gestor real da equipe do vendedor — a peça central da Fase 8 (D30).
+  const usersRes = await request.get(`${apiBase}/users`, { headers: adminHeaders });
+  const users = (await usersRes.json()) as Array<{ id: string; email: string }>;
+  const gestorUserId = users.find((u) => u.email === gestorEmail)!.id;
+
+  const setManager = await request.patch(`${apiBase}/teams/${team!.id}`, {
+    headers: adminHeaders,
+    data: { managerUserId: gestorUserId },
+  });
+  expect(setManager.ok(), await setManager.text()).toBeTruthy();
+
+  // Vendedor loga de verdade (troca de senha forçada no primeiro login, mesmo padrão real de
+  // convite sem SMTP) e cria empresa/oportunidade/proposta com desconto acima do teto.
+  const vendedorContext = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+  const vendedorPage = await vendedorContext.newPage();
+  await loginWithForcedPasswordChange(
+    vendedorPage,
+    vendedorEmail,
+    vendedorUser.temporaryPassword,
+    "NovaSenhaVendedor789!",
+  );
+  const vendedorToken = await vendedorPage.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
+  });
+  expect(vendedorToken).toBeTruthy();
+  const vendedorHeaders = { Authorization: `Bearer ${vendedorToken}` };
+
+  const companyRes = await request.post(`${apiBase}/companies`, {
+    headers: vendedorHeaders,
+    data: { name: `Empresa Fase 8 ${stamp}` },
+  });
+  expect(companyRes.ok(), await companyRes.text()).toBeTruthy();
+  const company = await companyRes.json();
+
+  // `ownerUserId` explícito: sem ele a oportunidade nasce sem dono (`owner_user_id` é opcional
+  // em `CreateOpportunityDto`) e a visibilidade do `gestor-comercial` (escopada às equipes que
+  // ele gerencia, `OpportunitiesService.resolveScopeCondition`) nunca a encontraria — nem para
+  // o gestor REAL, que também precisa enxergá-la para poder decidir.
+  const oppRes = await request.post(`${apiBase}/opportunities`, {
+    headers: vendedorHeaders,
+    data: {
+      name: `Oportunidade Fase 8 ${stamp}`,
+      companyId: company.id,
+      ownerUserId: vendedorUser.id,
+    },
+  });
+  expect(oppRes.ok(), await oppRes.text()).toBeTruthy();
+  const opportunity = await oppRes.json();
+
+  // Produto criado direto pela API — o gate de PreSales é só de tela (registrado no §4.3), o
+  // backend de `POST /products` não o verifica.
+  const productRes = await request.post(`${apiBase}/products`, {
+    headers: vendedorHeaders,
+    data: { code: `PRD-F8-${stamp}`, name: `Produto Fase 8 ${stamp}`, referencePrice: 100 },
+  });
+  expect(productRes.ok(), await productRes.text()).toBeTruthy();
+  const product = await productRes.json();
+
+  const proposalRes = await request.post(`${apiBase}/proposals`, {
+    headers: vendedorHeaders,
+    data: {
+      opportunityId: opportunity.id,
+      items: [{ productId: product.id, quantity: 1, discountPercent: 25 }],
+    },
+  });
+  expect(proposalRes.ok(), await proposalRes.text()).toBeTruthy();
+  const proposal = await proposalRes.json();
+
+  const submitRes = await request.post(`${apiBase}/approvals/proposal-submissions`, {
+    headers: vendedorHeaders,
+    data: { proposalId: proposal.id },
+  });
+  expect(submitRes.ok(), await submitRes.text()).toBeTruthy();
+  const submitBody = await submitRes.json();
+  expect(submitBody.requiresApproval).toBe(true);
+  const approvalId = submitBody.approval.id;
+  const itemId = submitBody.approval.items[0].id;
+
+  // Metade 1 do critério de aceite: outro gestor com a MESMA capacidade, mas que não é o
+  // gestor real do vendedor, é recusado — a mudança central da Fase 8.
+  const outroGestorContext = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+  const outroGestorPage = await outroGestorContext.newPage();
+  const outroGestorInviteJson = await inviteOutroGestor.json();
+  await loginWithForcedPasswordChange(
+    outroGestorPage,
+    outroGestorEmail,
+    outroGestorInviteJson.temporaryPassword,
+    "NovaSenhaOutroGestor789!",
+  );
+  const outroGestorToken = await outroGestorPage.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
+  });
+  const outroGestorReject = await request.patch(
+    `${apiBase}/approvals/${approvalId}/items/${itemId}`,
+    {
+      headers: { Authorization: `Bearer ${outroGestorToken}` },
+      data: { decision: "aprovado" },
+    },
+  );
+  expect(outroGestorReject.status()).toBe(403);
+  const outroGestorRejectBody = await outroGestorReject.json();
+  expect(outroGestorRejectBody.message).toMatch(/só o gestor direto do vendedor/);
+  await outroGestorContext.close();
+
+  // Metade 2 do critério de aceite: o gestor REAL aprova — efeito financeiro real, desconto de
+  // 25% sobrevive (não é capado).
+  const gestorContext = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
+  const gestorPage = await gestorContext.newPage();
+  await loginWithForcedPasswordChange(
+    gestorPage,
+    gestorEmail,
+    gestorTempPassword,
+    "NovaSenhaGestor789!",
+  );
+  const gestorToken = await gestorPage.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
+  });
+  const gestorApprove = await request.patch(`${apiBase}/approvals/${approvalId}/items/${itemId}`, {
+    headers: { Authorization: `Bearer ${gestorToken}` },
+    data: { decision: "aprovado" },
+  });
+  expect(gestorApprove.ok(), await gestorApprove.text()).toBeTruthy();
+  await gestorContext.close();
+
+  const proposalAfterRes = await request.get(`${apiBase}/proposals/${proposal.id}`, {
+    headers: adminHeaders,
+  });
+  const proposalAfter = await proposalAfterRes.json();
+  expect(proposalAfter.status).toBe("enviada");
+  expect(Number(proposalAfter.items[0].discountPercent)).toBe(25);
+  expect(proposalAfter.items[0].discountApproved).toBe(true);
+
+  await vendedorContext.close();
+});

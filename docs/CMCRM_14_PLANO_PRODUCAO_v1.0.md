@@ -1294,6 +1294,22 @@ Destaques por gravidade:
     oportunidade natural de finalmente ligar isso e não foi aproveitada (decisão implícita de
     manter escopo focado no mecanismo de entrega, não no template).
 
+51. **Alçada de aprovação de desconto (Fase 8, doc 14 §8.2, D30) — decisão registrada: hierarquia
+    de 1 nível só, sem escalonamento automático para "gestor do gestor".** `teams` não tem
+    `parent_team_id` (verificado antes de abrir a fase); se o gestor real do vendedor
+    (`teams.manager_user_id`) não tiver a capability exigida pela faixa em que o desconto caiu,
+    a aprovação fica bloqueada — a mensagem de erro explica a limitação, mas não há hoje para
+    quem escalonar. Isto fecha em definitivo o item 5 (a fila de desconto passa a ter decisão de
+    "aprovar" real, ligada a uma pessoa específica, não a "qualquer um com a capability") e o
+    item 25 (`required_tier_level`/`current_tier_level`/`deadline_at` passam a ser escritos na
+    criação da aprovação — o Meu Dia mostra prazo/alçada reais). **O que o item 25 continua sem
+    ter**: uma varredura que promove `current_tier_level` quando `deadline_at` estoura
+    (escalonamento por PRAZO, distinto do escalonamento por HIERARQUIA que esta fase resolveu) —
+    decisão de escopo da própria Fase 8, registrada no fechamento dela no §8.3, não um gap
+    descoberto depois. Quem quiser um segundo nível de aprovador real (não só um alerta de SLA)
+    precisa desenhar `teams.parent_team_id` primeiro — escopo maior, deliberadamente não aberto
+    aqui.
+
 ### 4.4 — Balanço final do programa (Fase 7, 14/08/2026, última fase)
 
 Não há Fase 8. Este balanço releu o §4.3 inteiro (50 itens) e o §5 inteiro (7 fases) e organiza
@@ -1862,7 +1878,7 @@ com a mesma disciplina do resto do programa (Crítico/Alto/Médio/Baixo, nada se
 
 | Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
 |---|---|---|---|---|---|---|---|
-| 8 | não iniciada | — | — | — | — | — | — |
+| 8 | **concluída** — aprovador resolvido em runtime como o gestor real do vendedor (`teams.manager_user_id`), capability da faixa continua exigida só dele; interruptor `discount_escalation_enabled` por organização (migration 0063); `required_tier_level`/`current_tier_level`/`deadline_at` passam a ser gravados na criação. **Decisão registrada** (§4.3 item 51): hierarquia de 1 nível só — sem `teams.parent_team_id`, gestor sem alçada suficiente não escalona para "gestor do gestor"; varredura de escalonamento por prazo não implementada (decisão de escopo) | `eng/fase-08-alcadas-aprovacao` / PR a abrir no passo 5 do ritual | verde (a confirmar via `gh run list` após push) | integração `approvals.spec.ts` 9/9 (2 casos novos) · API completa 223/223 · e2e dedicado 2/2 (HTTP+UI real) · raio de impacto e2e 7/7 · `up()`+`down()` reais das 63 migrations · typecheck limpo · lint 0 erros novos · capturas 1440/1024/390 sem regressão | **revisão de segurança dedicada executada** (agente dedicado, verificação ao vivo no banco de dev + suíte real): nenhum Crítico/Alto — fail-closed confirmado em todo caminho (usuário/gestor/equipe ausente nega), isolamento cross-tenant confirmado via RLS forçado, interruptor bloqueia `org_admin` de verdade (testado por HTTP), único ponto de escrita de `discount_approved=true` confirmado. 1 Baixo/informativo: TOCTOU entre resolver o gestor e gravar a aprovação — risco pré-existente à fase, não agravado. **Nenhum Alto/Crítico aberto ao fechar.** | 14/08/2026 | Fase 9 **coerente** — não depende de nada que a Fase 8 tocou (identidade/Keycloak/e-mail mestre são um assunto totalmente separado de alçadas de aprovação/equipes) |
 | 9 | não iniciada | — | — | — | — | — | — |
 | 10 | não iniciada | — | — | — | — | — | — |
 | 11 | bloqueada (D31) | — | — | — | — | — | — |

@@ -271,11 +271,21 @@ export interface SyntheticProposal {
   itemIds: string[];
 }
 
-/** Proposta em 'rascunho' + itens, inserida direto (bypass de `ProposalsService.create`) — só o suficiente para exercitar `submitForSending`/`markItemDiscountApproved`/`capItemDiscount` de verdade a partir do estado gravado. */
+/**
+ * Proposta em 'rascunho' + itens, inserida direto (bypass de `ProposalsService.create`) — só o
+ * suficiente para exercitar `submitForSending`/`markItemDiscountApproved`/`capItemDiscount` de
+ * verdade a partir do estado gravado.
+ *
+ * Fase 8 (doc 14 §8.2): `createdByUserId` é opcional e, quando informado, é o que
+ * `ApprovalTiersService.assertCanDecideDiscount` usa para resolver o gestor real do vendedor
+ * (via `teams.manager_user_id`) — specs que testam a hierarquia real precisam dele; specs mais
+ * antigos que decidem como `org_admin` não (org_admin passa sempre, independente de gestor).
+ */
 export async function createSyntheticProposal(
   org: SyntheticOrg,
   opportunityId: string,
   items: SyntheticProposalItemSpec[],
+  createdByUserId?: string,
 ): Promise<SyntheticProposal> {
   const db = getMigratorDb();
   const totalValue = items.reduce(
@@ -289,6 +299,7 @@ export async function createSyntheticProposal(
       opportunity_id: opportunityId,
       status: "rascunho",
       total_value: totalValue.toFixed(2),
+      created_by_user_id: createdByUserId ?? null,
     })
     .returning(["id"])
     .executeTakeFirstOrThrow();
@@ -416,6 +427,45 @@ export async function assignProfileBySlug(
     .updateTable("users")
     .set({ permission_profile_id: profile.id, role: "member" })
     .where("id", "=", userId)
+    .execute();
+}
+
+/**
+ * Fase 8 (doc 14 §8.2, D30) — equipe sintética com gestor real, inserida direto (bypass de
+ * `UsersTeamsService.createTeam`/`updateTeam`). É o que faz `teams.manager_user_id` existir
+ * para `ApprovalTiersService.assertCanDecideDiscount` resolver.
+ */
+export async function createSyntheticTeam(
+  org: SyntheticOrg,
+  name: string,
+  managerUserId?: string,
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("teams")
+    .values({ organization_id: org.id, name, manager_user_id: managerUserId ?? null })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** Fase 8 (doc 14 §8.2) — vincula um usuário sintético a uma equipe (`users.team_id`), mesmo efeito de `PATCH /users/:id` com `teamId`. */
+export async function assignUserToTeam(userId: string, teamId: string): Promise<void> {
+  await getMigratorDb()
+    .updateTable("users")
+    .set({ team_id: teamId })
+    .where("id", "=", userId)
+    .execute();
+}
+
+/** Fase 8 (doc 14 §8.2) — liga/desliga `organizations.discount_escalation_enabled` (migration 0063) direto no banco, sem passar pelo endpoint. */
+export async function setOrgDiscountEscalationEnabled(
+  org: SyntheticOrg,
+  enabled: boolean,
+): Promise<void> {
+  await getMigratorDb()
+    .updateTable("organizations")
+    .set({ discount_escalation_enabled: enabled })
+    .where("id", "=", org.id)
     .execute();
 }
 

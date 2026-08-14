@@ -26,6 +26,8 @@ export interface OrganizationDto {
   whatsappBusinessAccountId: string | null;
   /** Fase 12 ampliada (11/08/2026): modelo HTML de assinatura de e-mail padrão (migration 0034) — placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend ao montar o compose. Já sanitizado pelo servidor. */
   emailSignatureTemplate: string | null;
+  /** Fase 8 (doc 14 §8.2, migration 0063) — se aprovação de desconto acima do teto é permitida nesta organização. Desligado, a fila só permite rejeitar, mesmo para o Administrador da Organização. */
+  discountEscalationEnabled: boolean;
   created_at: string;
 }
 
@@ -59,7 +61,13 @@ export function getMyOrganization(): Promise<OrganizationDto> {
 /** Fase 9 (doc 10 §3): só o Administrador da Organização edita (`OrgAdminGuard` no backend). */
 export function updateApprovalSettings(payload: {
   discountApprovalThresholdPercent: number;
-}): Promise<{ id: string; discountApprovalThresholdPercent: string }> {
+  /** Fase 8 (doc 14 §8.2) — omitido não muda o interruptor atual. */
+  discountEscalationEnabled?: boolean;
+}): Promise<{
+  id: string;
+  discountApprovalThresholdPercent: string;
+  discountEscalationEnabled: boolean;
+}> {
   return apiPatch("/organizations/me/approval-settings", payload);
 }
 
