@@ -1170,6 +1170,220 @@ Destaques por gravidade:
     `test:setup` antes de dar a suíte por verde. Vale junto com o item já registrado sobre a
     lista duplicada no importador: são a mesma armadilha vista de dois ângulos.
 
+44. **Revisão de segurança da Fase 7 (14/08/2026) — resultado.** Executada por agente dedicado
+    sobre `git diff ce42766..HEAD` (37 commits), com verificação ao vivo no Postgres de produção
+    (RLS/FORCE/GRANT das 6 tabelas novas confirmados por query direta) e requisições HTTP reais
+    contra o webhook do Read.ai. **Nenhum Crítico. 1 Alto — corrigido nesta fase. 1 Baixo —
+    corrigido de brinde.**
+
+    **O Alto — IDOR no mecanismo de "desfazer ação de IA" para tarefas.**
+    `ai-actions.service.ts` fazia SELECT/DELETE direto em `tasks` no fluxo de undo (`GET
+    /ai-actions/undoable`, `POST /ai-actions/:id/undo`) sem reaplicar o recorte de escopo que
+    `TasksService` usa em todo o resto do sistema (`resolveScopeCondition`). Um perfil
+    `pre-vendas` (tem `business.write`) conseguia enxergar e apagar tarefa de outro vendedor,
+    fora do seu escopo, criada pelo agente `reuniões` via aprovação — o mesmo tipo de bug que a
+    Fase 5 já havia corrigido em `list_open_opportunities_summary`/`health-trend`, agora numa
+    superfície nova. Os caminhos irmãos de `opportunities`/`leads` no mesmo arquivo já delegavam
+    corretamente para os serviços donos do escopo — só `tasks` ficou desprotegido. **Corrigido**
+    promovendo `resolveTaskScopeCondition` a método público reusável em `TasksService` e
+    aplicando-o em `listUndoable`/`undoTaskOrPersonDelete`, com a mesma disciplina de "não é
+    oráculo de existência" já usada em `entity-merges`. 2 testes novos de regressão (cenário
+    exato do achado + confirmação de que o dono real continua funcionando).
+
+    **O Baixo — corrida TOCTOU na checagem "ninguém mexeu depois" do undo.** Sem `SELECT ... FOR
+    UPDATE`, uma edição humana concorrente no exato milissegundo entre a checagem e o DELETE
+    podia ser descartada silenciosamente. Corrigido de brinde (poucas linhas) com `.forUpdate()`
+    na leitura de checagem de `undoTaskOrPersonDelete` e `undoObjectionDelete`.
+
+    **Verificado e correto**: RLS `force` + GRANT mínimo nas 6 tabelas novas (`account_objections`,
+    `ai_action_undo_log`, `entity_merges`, `readai_meetings`, `today_digest_preferences`,
+    confirmados ao vivo); webhook do Read.ai com HMAC timing-safe real (401 sem assinatura, 401
+    assinatura errada, 200 com assinatura correta — confirmado por HTTP real e suíte de
+    integração contra Postgres/RLS não mockada); token de organização na URL do webhook NÃO
+    autentica sozinho (só resolve tenant; a escrita exige `withTenant` + assinatura válida);
+    `GET /search` reusa byte-a-byte o `resolveScopeCondition` de `opportunities`/`leads`;
+    `PATCH /tasks/bulk` nunca toca id fora do escopo; `entity_merges` cobre as 23 FKs reais que
+    apontam para `companies.id`/`people.id` (comparado ao vivo contra `information_schema`), o
+    preview não escreve nada, e o undo reverte só os ids salvos no snapshot (nunca "tudo que
+    hoje aponta pro vencedor" — testável: uma referência nova criada depois do merge não volta
+    ao perdedor num undo); digest proativo só envia ao próprio usuário, com conteúdo scoped por
+    `user_id`; nenhuma injeção SQL nos filtros novos (busca global, matching por domínio,
+    dedup por similaridade); nenhum segredo hardcoded no diff; auditoria dedicada (não genérica)
+    em `readai_meetings` (projeta `transcript`) e `entity_merges` (projeta `loser_snapshot`);
+    exportação de tenant classificou corretamente as 4 tabelas novas de negócio (incluídas) e
+    `ai_action_undo_log` (excluída, com motivo).
+
+45. **Suíte e2e completa (67 specs) rodou pela primeira vez no programa — 3 achados reais de
+    infraestrutura/ambiente, todos corrigidos, nenhum é regressão de código de fase alguma.**
+    A primeira rodada saiu 44 passed/22 failed; após as correções abaixo, 4 rodadas depois
+    (a última já com o fix de segurança do item 44 aplicado) fechou em **64 passed / 2 failed
+    (causa ambiental, ver item 46) / 1 skipped**, 20-22 minutos por rodada.
+    - **`cmcrm-prod-clamav` estava OOMKilled** desde antes da sessão (limite de memória do
+      container, 1,25 GB, insuficiente). Com o clamd fora do ar, `scanDocumentActivity` sempre
+      devolvia veredito de falha, e os workflows de documento/reunião curto-circuitavam ANTES de
+      qualquer transcrição/extração real rodar — mascarando 3 specs inteiros
+      (`approvals-real-effect` reuniões, `documents-and-meetings` x2) como "timeout de
+      processamento", quando na real o workflow terminava rápido, só que como falha. **Corrigido**
+      subindo o limite de memória do container para 3 GB e reiniciando — confirmado com scan
+      real pós-fix. Isso não é bug de nenhuma fase do programa, é saúde de infra do host
+      `cmcrm-dev-01`, mas **mascarava completamente** qualquer teste real do pipeline de
+      documento/reunião até ser corrigido — nenhuma fase anterior tinha rodado a suíte completa
+      para expor isso.
+    - **`GlobalRateLimitGuard` (Fase 3 do programa, 600 req/60s por IP) nunca tinha sido testado
+      contra o volume de uma suíte e2e serial completa** — foi dimensionado para "uma sessão de
+      UI real". 16 specs falhavam na primeira chamada (`POST /organizations/bootstrap`) com 429,
+      não por bug próprio. **Corrigido só nesta instalação dev/test**: `platform_settings.rate_
+      limit_max_requests` 600 → 3000, via UPDATE direto na linha viva do banco — **não está em
+      nenhuma migration/seed**, então se o banco de dev/test for reconstruído do zero, o limite
+      volta a 600 e a suíte completa pode voltar a falhar em cascata por este mesmo motivo.
+      **Recomendação registrada no balanço final (§4.4)**: decidir se isso vira uma configuração
+      de ambiente documentada (seed condicional para `NODE_ENV=test`) ou uma nota permanente de
+      runbook — sem uma das duas, o próximo "reconstruir o banco de dev do zero" reabre o mesmo
+      achado sem ninguém lembrar por quê.
+    - **`communications-queue.spec.ts` estava desatualizado em relação a uma decisão da Fase 3
+      do programa (D10, gate de integração)** que bloqueia `/app/messages` até
+      `whatsappConfigured=true` — o teste, de uma fase bem anterior (doc10 Fase 5), checava a
+      fila vazia ANTES de configurar o WhatsApp. Produto correto, teste desatualizado.
+      **Corrigido** reordenando o teste (commit `c616675`).
+    - Achado adicional, específico desta fase: **`approvals-real-effect.spec.ts` disparava
+      manualmente o agente `reuniões`**, que a própria Fase 7 passou a disparar sozinha via
+      `triggerMeetingAgentRun` — com o pipeline funcionando de verdade (pós-fix do ClamAV),
+      sobravam 2 aprovações pendentes em vez de 1, quebrando o teste. **Corrigido** (commit
+      `e513bc0`).
+
+46. **As 2 falhas remanescentes da suíte completa são causa ambiental externa, não bug de
+    código** (`phase4-enrichment-and-contacts.spec.ts`, CNPJ real e organograma dependente
+    dele) — confirmado em 3 rodadas seguidas com a MESMA mensagem: `Econodata: saldo de tokens
+    insuficiente na conta Econodata para esta consulta`. É saldo esgotado numa conta de
+    terceiro usada pelo ambiente de dev, fora do controle de qualquer fase. **Não corrigível em
+    código.** Recomendação: recarregar crédito na conta Econodata de dev quando alguém for medir
+    esses dois specs de novo, ou aceitar que ficam vermelhos até lá.
+
+47. **A dupla análise Read.ai (guardar Read.ai + CMCRM e comparar) nunca foi exercitada com
+    volume real** — não há credencial/conta real do Read.ai neste ambiente, então o critério de
+    saída definido nesta fase (janela configurável de N reuniões, default 20, antes de cobrar do
+    admin uma decisão sobre `preferredAnalysisSource`) nunca chegou a disparar de verdade.
+    Mecanismo implementado e testado com payload sintético (heurística de "mesma oportunidade,
+    janela de ±24h" para decidir se uma reunião já tinha sido processada internamente antes do
+    Read.ai chegar), mas o comportamento em produção com volume real de reuniões precisa ser
+    observado quando a organização configurar a integração de verdade.
+
+48. **Matching automático do Read.ai por evento de calendário não foi implementado** — o §2 da
+    Fase 7 previa casar a reunião por "domínio de e-mail, evento de calendário, participante
+    cadastrado"; só o casamento por domínio de e-mail (com exatamente uma oportunidade aberta)
+    foi implementado. `calendar_events` não tem coluna `opportunity_id`/`company_id` hoje — o
+    plano original assumia um vínculo que não existe no schema. `calendarEventId` é aceito e
+    parseado do payload do webhook, mas não usado. Quem quiser fechar isso primeiro decide se
+    `calendar_events` ganha as colunas de vínculo (mudança de escopo maior, toca o módulo de
+    integrações de calendário) ou se o casamento por calendário é abandonado em favor de só
+    domínio+participante cadastrado (mais simples, menos preciso).
+
+49. **`draft_communication_reply.contactUpdate` tem undo incompleto** — o mecanismo de desfazer
+    (item 44) cobre `create_task`/contato criado/objeção/mudança de estágio/`update_lead_field`,
+    mas a atualização de campo de contato feita pelo agente `comunicacao` é um MERGE (ex. telefone
+    novo se soma aos existentes via `Array.from(new Set(...))`), não uma substituição — o valor
+    "anterior" nunca foi capturado de forma que dê para reverter com segurança. O endpoint de
+    undo recusa esse caso explicitamente em vez de tentar adivinhar. Fica registrado como
+    limitação honesta; corrigir exigiria capturar o snapshot do campo ANTES do merge no momento
+    da execução (mudança pequena no listener), não no endpoint de undo.
+
+50. **`notification_templates` (criada na Fase 3 do programa) segue sem nenhum consumidor** —
+    o digest proativo desta fase (item novo do escopo) monta o e-mail/WhatsApp direto no código
+    (`activities.ts`), sem passar pelas templates. A tabela continua existindo, auditada e
+    exportada, e nada a lê. Mesma pendência já registrada no item 20b — o digest era uma
+    oportunidade natural de finalmente ligar isso e não foi aproveitada (decisão implícita de
+    manter escopo focado no mecanismo de entrega, não no template).
+
+### 4.4 — Balanço final do programa (Fase 7, 14/08/2026, última fase)
+
+Não há Fase 8. Este balanço releu o §4.3 inteiro (50 itens) e o §5 inteiro (7 fases) e organiza
+o que ficou aberto por categoria, com recomendação de próximo passo. Regra de leitura: um item
+sem recomendação nova aqui significa que a recomendação já registrada no item original continua
+valendo — este balanço não repete o texto, só aponta para onde decidir.
+
+**Como usar isto**: quem herdar o programa não abre mais "Fase N do doc 14" — abre uma iniciativa
+nova, cita o item do §4.3 correspondente, e decide o próximo passo com base na recomendação
+abaixo. As 7 PRs (#10-#16 do repo `ASFKM/CMCRM`) seguem abertas sem merge, decisão do dono em
+todas as fases — este balanço não muda isso.
+
+#### A. Segurança/RLS — arquitetural, exige rodada dedicada (nenhuma é Alto/Crítico aberto)
+| Item | O que é | Recomendação |
+|---|---|---|
+| §4.3-8 | `cmcrm_retention` lê/apaga por tabela, não por tenant (GUC de conexão) | Expor função `SECURITY DEFINER` (`purge_audit_log(org, cutoff)`), revogar DELETE direto |
+| §4.3-9 | `audit_log` guarda `to_jsonb(old)` sem cifrar — maior concentração de dado pessoal do sistema | Decidir: cifrar `changes` ou reduzir a colunas não sensíveis; aceitar risco documentado é opção válida se a decisão for explícita |
+| §4.3-10 | Duas policies de scheduler sem recorte de role (dado pouco sensível) | Views `security_barrier`, mesmo padrão já aplicado a achados irmãos |
+| §4.3-11 | `GET /permission-profiles` legível por qualquer autenticado | Avaliar restringir a `org_admin`; servir a tela de convite por outro caminho |
+| §4.3-12 | Identidade é 1 conta por realm, compartilhada entre organizações | Decisão de arquitetura de identidade — precisa de uma iniciativa própria, não cabe em fase temática |
+| §4.3-30 | `audit_log` exportado carrega token cifrado de `integration_connections` (trigger genérico, deveria ser dedicado) | Trigger dedicado (mesmo padrão de `ai_credentials`) + redação do histórico existente |
+| §4.3-2 | **Chave Econodata `ek_live_...` passou pelo histórico de chat** | **Ação recomendada com prioridade — rotacionar a chave antes de qualquer exposição externa do repositório/histórico**, independente do resto deste balanço |
+
+#### B. Integrações externas — bloqueadas por decisão/credencial de terceiro
+| Item | O que é | Recomendação |
+|---|---|---|
+| §4.3-1 | Pre-Sales Compliance Platform (ADR 0011) | Aguarda decisão externa (dono do catálogo de produtos, contrato de API) — não é trabalho de engenharia até isso ser resolvido |
+| §4.3-15 | Adapters Anthropic/Gemini nunca rodaram contra credencial real | Basta 1 credencial de cada provedor no ambiente — sem isso, "Testar conexão" continua não verificado |
+| §4.3-29 | Enriquecimento agendado (Econodata) não implementado | Extrair núcleo para `packages/enrichment` primeiro (worker não importa `apps/api`); nenhum critério de aceite de fase alguma depende disso |
+| §4.3-47 (novo) | Dupla análise Read.ai nunca exercitada com volume real | Observar quando a organização configurar Read.ai de verdade; mecanismo já implementado e testado com payload sintético |
+| §4.3-48 (novo) | Matching por calendário do Read.ai não implementado (schema sem vínculo) | Decidir: adicionar `opportunity_id`/`company_id` a `calendar_events`, ou abandonar esse caminho de matching em favor de domínio+participante |
+
+#### C. Dívida de escopo carregada — schema pronto, falta serviço/tela (nenhuma bloqueia produção)
+| Item | O que é | Recomendação |
+|---|---|---|
+| §4.3-20a | CRUD de taxonomias (`taxonomy_terms` existe, DTOs ainda usam `as const`) | 4 DTOs a migrar (`create-company`, `create-lead`, `create-task`, `update-proposal`) seguindo o padrão já usado em `PeopleService` |
+| §4.3-20b / 50 (novo) | CRUD de templates de notificação — nunca teve consumidor, nem o digest desta fase usou | Se o digest crescer (mais canais, mais tipos de mensagem), é o momento natural de ligar isso; hoje é dívida sem urgência |
+| §4.3-20c | Anexo no compose de e-mail (único ponto do `FileDropzone` que exige backend novo) | Storage + scan + envio com anexo em `communications.service.ts` |
+| §4.3-20d | `FileDropzone` na gravação de reunião e no cartão CNPJ | Backend já pronto (allowlist, limite por organização) — só trocar o `<input type="file">` |
+| §4.3-20e | `stages.requires_next_action`/`requires_expected_close_date` invisíveis no editor de pipeline | Aplicado pelo backend, falta expor na tela de Administração |
+| §4.3-20f | Tela de `ai_model_overrides` | Endpoint já aceita o campo; falta interface |
+| §4.3-25 | Escalonamento por prazo das alçadas não existe (`deadline_hours` sem efeito) | Varredura nova do zero — nenhum chamador escreve/lê as colunas hoje |
+| §4.3-5/21 | Segunda alçada de aprovação de desconto (hoje só é possível rejeitar acima do teto) | Decisão de modelo de alçada (quem aprova acima do teto e até quanto) — é decisão de produto, não só de engenharia |
+
+#### D. Achados operacionais desta fase — infraestrutura do host, não código do produto
+| Item | O que é | Recomendação |
+|---|---|---|
+| §4.3-45 (novo) | ClamAV do `cmcrm-dev-01` estava OOMKilled, mascarava todo pipeline de documento/reunião | Corrigido nesta sessão (limite 1,25GB→3GB); recomenda-se monitorar memória do container continuamente, não só quando um teste falhar de forma enganosa |
+| §4.3-45 (novo) | Rate limit global (600→3000 req/60s) ajustado só na linha viva do banco, não em seed/migration | **Decidir antes que alguém reconstrua o banco de dev do zero**: virar seed condicional a `NODE_ENV=test`, ou documentar em runbook — sem uma das duas, o mesmo achado se repete silenciosamente |
+| §4.3-36 | `API_DEV_HTTPS=true` só no `.env` local do `cmcrm-dev-01`, não versionado | Continua válido — não é config de produção, mas se o `.env` for perdido/recriado, o mesmo sintoma (`wrong version number`) volta |
+| §4.3-23 | Migration 0046 é rede permanente contra organização nascendo sem seed | Regra geral já registrada: toda migration que semeia config por organização precisa do par seed+backfill idempotente |
+
+#### E. Registrado, sem ação necessária (informativo, comportamento intencional ou baixo risco)
+Itens que este balanço releu e **não** mudam de status: §4.3-3 (Keycloak não auditado — decisão
+de rodada dedicada), §4.3-6 (retenção não cobre 3 tabelas de trilha, intencional), §4.3-7
+(exportação síncrona, Médio registrado desde a Fase 1), §4.3-13 (não-determinismo de LLM em
+`approvals-real-effect`, comportamento esperado — a Fase 7 confirmou de novo que isso se
+manifesta em suíte completa, ver item 45), §4.3-19 (embeddings/transcrição fora do catálogo de
+tipo de tarefa), §4.3-22 (SLA por organização configurável sem efeito no worker), §4.3-26
+(taxonomia sem CRUD é decisão consciente), §4.3-28 (estimativa Econodata é teto, não cobrança —
+deliberado), §4.3-31 (desativar termo `is_system` em uso quebra escrita — inalcançável sem tela),
+§4.3-32/33 (séries históricas só existem daqui para frente), §4.3-34 (impacto financeiro
+deduplicado por oportunidade), §4.3-35 (`deal_type` não é taxonomia, decisão consciente),
+§4.3-38 (busca em documentos é léxica, não semântica — custo vs. precisão, decisão a rever com
+dado real de uso), §4.3-39 (`POST /proposals` 500 sem `items`, bug pré-existente de outro
+módulo), §4.3-40 (turno do copiloto consolidado na leitura, decisão deliberada), §4.3-41
+(`GET /today/metrics`/`recommendations` sem consumidor próprio, não é código morto), §4.3-42
+(oferta e despacho de tools precisam checar a mesma lista — lição já aplicada), §4.3-43 (regra
+de `test:setup` antes de dar suíte por verde — seguida em toda migration desta fase), §4.3-49
+(novo — undo de `contactUpdate` incompleto por ser merge, não substituição, documentado no
+próprio código).
+
+#### F. O que o programa PROVOU, e o que continua honesto sobre não ter provado
+Todas as 7 fases fecharam com **nenhum Alto/Crítico de segurança aberto** (os únicos Altos que
+apareceram — Fase 4 x2, Fase 6 x5, Fase 7 x1 — foram corrigidos na própria fase que os achou) e
+com CI verde. A suíte e2e completa só rodou nesta última fase, por decisão do dono (12/08/2026),
+e confirmou que o raio de impacto de cada fase individual era suficiente: das 22 falhas da
+primeira rodada completa, **nenhuma** era regressão funcional de produto não capturada por algum
+raio de impacto anterior — eram 3 causas de infraestrutura/ambiente (ClamAV, rate limit, teste
+desatualizado) mais 1 causa externa (saldo Econodata). Isso é evidência a favor da decisão de não
+rodar a suíte completa em toda fase intermediária.
+
+**Nunca verificado com credencial/dado real neste ambiente, em todo o programa**: Anthropic e
+Gemini como provedor de IA (só OpenAI foi exercitado de ponta a ponta); Read.ai com payload real
+de um provedor de verdade; Deepgram como transcriber (Whisper é o real ligado); envio de digest
+por SMTP/WhatsApp chegando de fato numa caixa de entrada. Nenhum desses bloqueia o fechamento do
+programa — todos estão implementados e testados contra o contrato — mas quem for operar em
+produção precisa saber que essa é a lista do que falta observar com dado real antes de confiar
+cegamente.
+
 ---
 
 ## §5 — Registro de fechamento por fase
@@ -1184,7 +1398,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 | 4 | **concluída** — os 7 escopos entregues; a decisão sobre a taxonomia sem CRUD (ajuste 3 do §2) foi pela opção **(b)**, declarada abaixo | `eng/fase-04-dados-empresa-contato` / [PR #13](https://github.com/ASFKM/CMCRM/pull/13) (pronta para revisão, sem merge — decisão do dono) | verde | API 98/98 (13 unitários novos sobre o contrato REAL da Econodata, recortado da resposta de validação) · e2e da fase 4/4 **contra a API real da Econodata, custo zero** (saldo 310 tokens antes e depois — re-acesso do mesmo volume já adquirido não recobra) · 27 specs do raio de impacto verdes · `up()`+`down()` reais das 51 migrations · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com 7 correções vindas da crítica visual | **revisão de segurança dedicada executada** (agente dedicado, 61 chamadas de ferramenta, com verificação ao vivo no banco e por requisições HTTP reais): **nenhum Crítico**; **2 Altos** — a cota era contornável por corrida (read-modify-write) e as páginas do organograma cobravam fora do gate — **ambos corrigidos** com reserva atômica antes do gasto e gate por página; 4 Médios e 5 Baixos corrigidos; 1 Médio pré-existente de outro módulo registrado no §4.3 item 30. Detalhe completo no §4.3 item 27. **Nenhum Alto/Crítico aberto ao fechar.** | 13/08/2026 | Fase 5 **coerente**, com 2 ajustes registrados no §2 dela (Qualidade dos dados ganha sinais reais novos; a taxonomia passou a governar validação para os `kind` desta fase, mas segue sem CRUD) |
 | 5 | **concluída** — os 5 escopos entregues. O pré-requisito do §2 (histórico de transição de etapa) foi verificado antes de codar: `audit_log` **não** cobre e a tabela dedicada **já existia** (`opportunity_stage_history`, migration 0005) — nenhuma tabela nova foi criada para isso, e a tela recusa afirmar gargalo sem amostra | `eng/fase-05-pipeline-metas-relatorios` / [PR #14](https://github.com/ASFKM/CMCRM/pull/14) (aberta, sem merge — decisão do dono) | verde (8 checks + 1 skip; última execução com as correções de segurança já aplicadas) | API 120/120 (22 unitários novos sobre direção da métrica, cascata não somável, tempo/conversão por etapa e severidade) · worker 27/27 · design system 83/83 · **e2e da fase 5/5** contra a instância real, um teste por critério de aceite · `up()`+`down()` reais das 53 migrations (a 0053 nasceu da própria revisão de segurança) · raio de impacto 8/8 (navegação/guards/responsividade, funil de oportunidade, relatório manual) · snapshot diário provado no Temporal (2081 organizações, 2081 gravados, 0 erro, registrado em `job_runs`) · typecheck limpo · lint 0 erros · capturas em 1440/1024/390 com **7 correções vindas da crítica visual** | **revisão de segurança dedicada executada** (agente dedicado, 86 chamadas de ferramenta, com verificação ao vivo no banco e por requisições HTTP reais, incluindo login OIDC real de perfis `pre-vendas` e `visualizador`): **nenhum Crítico e nenhum Alto**; **5 Médios — todos corrigidos** (recorte de visibilidade na série histórica; meta pessoal gravável por perfil somente-leitura; meta pessoal vazando inteira pelo `audit_log`; leitura sem limite do histórico de etapa; tools de IA org-wide acessíveis com só `business.write`) e 6 Baixos, 4 corrigidos e 2 registrados no §4.3 item 37. Isolamento multi-tenant, ausência de injeção SQL e a troca do guard por checagem no serviço foram testados ao vivo e estão corretos. **Nenhum Alto/Crítico aberto ao fechar.** | 13/08/2026 | Fase 6 **coerente**, com 4 ajustes registrados no §2 dela (metas pessoais já vêm apuradas em `/analytics/forecast` e devem entrar pelo endpoint agregador; `assessOpportunityRisk`/`QUALITY_ISSUE_CATALOG` devem ser reusados em vez de recriados; o padrão de série temporal por snapshot já existe e nenhuma série tem passado; o catálogo de agentes é duplicado e tem teste de paridade) |
 | 6 | **concluída** — os 3 escopos entregues: aba Inteligência com os 13 recursos nos 4 grupos (determinístico separado de gerado por IA, cartão a cartão), Meu Dia como centro de operação com endpoint agregador único, e Análise de IA redesenhada (galeria, sugestões do dado real, refino conversacional, reaproveitar e agendar). Os dois pré-requisitos do §2 foram cumpridos antes do resto: `inteligencia-conta` foi de 4 para 8 ferramentas (reuniões, tarefas, propostas e documentos) e `analise-ia` de 4 para 8; o schema do terminal deixou de ser opcional. A dependência cruzada do whitespace foi resolvida pelo **mesmo gate** do PreSales: sem a integração, o card diz que o catálogo está indisponível e por quê, em vez de mostrar o que a Administração escondeu | `eng/fase-06-inteligencia-meu-dia-analise` / [PR #15](https://github.com/ASFKM/CMCRM/pull/15) (aberta, sem merge — decisão do dono) | verde (8 checks + 1 skip, run `31758293517`; a primeira execução falhou de verdade — as 8 tabelas novas não estavam classificadas na exportação de tenant, e o spec passava localmente só porque o banco de TESTE estava sem as migrations novas, ver §4.3 item 43) | API 145/145 (20 unitários novos: health score determinístico, catálogo da galeria conferido contra as ferramentas reais do agente, relógio de agendamento) · worker 27/27 (inclui a paridade dos catálogos duplicados) · **e2e da fase 5/5** contra a instância real, um teste por critério de aceite, com IA real · raio de impacto: `tasks-and-my-day` e `phase6-visual` verdes; `account-intelligence` e `ai-analysis` **atualizados** porque as duas telas mudaram de comportamento · `up()`+`down()` reais das 56 migrations · typecheck limpo nos três pacotes · lint 0 erros · capturas em 1440/1024/390 com correções vindas da crítica visual | **revisão de segurança dedicada executada** (agente dedicado, 97 chamadas de ferramenta, com prova ao vivo em organizações de teste): nenhum Crítico; **5 Altos — todos corrigidos** (IDOR nas conversas de análise; consolidação colando a resposta paga de outro usuário na sua conversa; briefing gastando N chamadas em paralelo apesar do índice único; Q&A sem cota e envenenando o cooldown da geração; bloco de equipe entregue sem `reports.view`), **5 Médios corrigidos** (execução de análise legível por qualquer um; agendamentos sem teto e sem autoria; custo/modelo de IA expostos sem `ai.governance`; thread criada antes da checagem de permissão; `ParseUUIDPipe` nas rotas novas) e 1 Baixo corrigido (curinga de `ilike` na busca em documentos). 2 Baixos registrados no §4.3. Isolamento cross-tenant, ausência de injeção SQL, RLS/GRANT das 8 tabelas novas e a allowlist de ferramentas por agente foram verificados ao vivo e estão corretos. **Nenhum Alto/Crítico aberto ao fechar.** | 14/08/2026 | Fase 7 **coerente**, com 5 ajustes registrados no §2 dela (o digest matinal deve ENTREGAR o briefing já em cache, não gerar um segundo; "desfazer" ganhou a tarefa criada pela aba Inteligência; a proveniência tem padrão desenhado a estender; agendamento com guarda de orçamento já existe para reuso; a suíte completa cresceu 2 specs e teve 2 atualizados) |
-| 7 | não iniciada | — | — | — | — | — | — |
+| 7 | **concluída — última fase do programa, PROGRAMA FECHADO** | `eng/fase-07-automacao-produtividade` / PR a abrir no passo 5 do ritual (pronta para revisão, sem merge — decisão do dono) | verde (suíte completa 64/67, 2 falhas ambientais Econodata) | API 222/222 (158→182→200→220→222 ao longo das 5 levas) · worker 38/38 · listener de aprovações 35/35 (+13 casos novos) · paridade de catálogos 3/3 · **suíte e2e COMPLETA rodou pela 1ª vez no programa**: 4 rodadas (44/22→60/6→64/2→64/2), todas as falhas corrigidas exceto as 2 de causa ambiental externa (saldo Econodata, item 46) · `up()`+`down()` reais das 62 migrations · typecheck limpo nos 4 pacotes · lint 0 erros novos · `vite build` real | **revisão de segurança dedicada executada** (diff completo de 37 commits, verificação ao vivo no Postgres de produção + HTTP real contra o webhook do Read.ai): nenhum Crítico; **1 Alto — corrigido** (IDOR no undo de tarefas, reaplicado o escopo de `TasksService`); 1 Baixo — corrigido de brinde (corrida TOCTOU no undo). **Nenhum Alto/Crítico aberto ao fechar.** Detalhe completo no §4.3 item 44. | 14/08/2026 | não há Fase 8 — **balanço final do programa inteiro no §4.4**, revendo os 50 itens do §4.3 e as 7 fases do §5 |
 
 A coluna **"Coerência da fase seguinte"** recebe a declaração do passo 6 do §6.2:
 *"coerente"* ou *"ajustei X, Y, Z porque…"*. Linha sem essa coluna preenchida = fase
