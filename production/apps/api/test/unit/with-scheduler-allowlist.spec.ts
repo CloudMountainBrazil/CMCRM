@@ -30,6 +30,54 @@ const ALLOWLISTED_CALL_SITES = new Set([
   "apps/api/src/modules/integrations/integrations.service.ts",
   "apps/api/src/modules/communications/communications-webhook.controller.ts",
   "infra/temporal/src/activities.ts",
+  // Fase 1 do doc 14 (LGPD): a varredura de retenção precisa descobrir QUAIS organizações
+  // ligaram alguma política antes de saber em quais entrar — mesmo motivo de `runSlaSweep`.
+  // Revisado sob o critério do CMCRM-P3-005: o único `withScheduler()` deste arquivo lê 3
+  // colunas de `data_retention_policies` (organization_id, data_type, retention_days), que
+  // não carrega credencial nem dado pessoal, e todo DELETE acontece depois, dentro de
+  // `withTenant()` por organização. A policy cross-tenant nova (`data_retention_policies_
+  // select_scheduler`, migration 0038) é de SELECT apenas.
+  "infra/temporal/src/privacy/retention-sweep.ts",
+  // Fase 5 do doc 14 (escopo 5): o snapshot diário de saúde do pipeline precisa saber QUAIS
+  // organizações existem antes de entrar em cada uma. Revisado sob o critério do CMCRM-P3-005:
+  // o único `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`) pela policy
+  // `organizations_select_scheduler`, que já existia desde a migration 0005 — nenhuma policy
+  // cross-tenant nova foi criada por esta fase. Toda leitura de dado de negócio e toda escrita
+  // acontecem depois, dentro de `withTenant()` por organização, com a RLS da própria
+  // organização ativa. Nenhuma credencial e nenhum dado pessoal passam pelo trecho cross-tenant.
+  "infra/temporal/src/health/pipeline-health-snapshot.ts",
+  // Fase 6 do doc 14 (escopo 1/2): o snapshot diário de saúde POR CONTA, mesma forma e mesma
+  // revisão do snapshot de pipeline acima — o `withScheduler()` deste arquivo lê **uma coluna**
+  // (`organizations.id`, policy `organizations_select_scheduler`, existente desde a migration
+  // 0005). Nenhuma policy cross-tenant nova. Toda leitura de dado de conta e toda escrita em
+  // `account_health_snapshots` acontecem dentro de `withTenant()`, por organização.
+  "infra/temporal/src/health/account-health-snapshot.ts",
+  // Fase 6 do doc 14 (escopo 3): varredura das análises agendadas. Revisado sob o critério do
+  // CMCRM-P3-005 e REESCRITO por causa dele: a primeira versão lia `ai_analysis_schedules`
+  // cross-tenant (incluindo o `prompt` escrito pelo cliente), o que exigiria uma policy
+  // permissiva nova na tabela — exatamente o risco que este teste existe para barrar. A versão
+  // final lê só `organizations.id` aqui e faz todo o resto dentro de `withTenant()`.
+  "infra/temporal/src/ai/analysis-schedule-sweep.ts",
+  // Fase 7 do doc 14 — webhook do Read.ai (integração de reunião externa): resolve a
+  // organização por `config->>'webhookToken'` em `integration_settings` ANTES de existir
+  // contexto de tenant (mesmo mecanismo do webhook do WhatsApp/Google/Microsoft, token opaco
+  // na própria URL em vez de coluna indexada porque `integration_settings` é a estratégia
+  // "generic" do catálogo, compartilhada por várias integrações). Revisado sob o critério do
+  // CMCRM-P3-005 (migration 0059, `integration_settings_select_scheduler`, policy nova): a
+  // única leitura cross-tenant seleciona `organization_id` e `secret_ciphertext` — o segundo é
+  // SEMPRE ciphertext AES-256-GCM (nunca o segredo em claro), mesmo precedente já aceito para
+  // `integration_watches.client_state_encrypted` em `integrations-webhook.controller.ts`
+  // (Microsoft) logo abaixo. A assinatura HMAC do corpo é a autenticação real do request; o
+  // token só resolve QUAL organização decifrar.
+  "apps/api/src/modules/integrations/readai/read-ai-webhook.controller.ts",
+  // Fase 7 do doc 14 — digest proativo do Meu Dia: mesma forma e mesma revisão do sweep de
+  // Análise de IA acima (`analysis-schedule-sweep.ts`), copiada de propósito. O único
+  // `withScheduler()` deste arquivo lê **uma coluna** (`organizations.id`, policy
+  // `organizations_select_scheduler`, existente desde a migration 0005) — nenhuma policy
+  // cross-tenant nova. Toda leitura de `today_digest_preferences`/`daily_briefings`/
+  // `integration_custom_email_connections` e toda escrita acontecem dentro de `withTenant()`,
+  // um tenant por vez, com a RLS da própria organização ativa.
+  "infra/temporal/src/ai/daily-digest-sweep.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);
@@ -51,7 +99,7 @@ function listTsFiles(dir: string): string[] {
 }
 
 describe("withScheduler(): allowlist de call sites (CMCRM-P3-005)", () => {
-  it("nenhum arquivo fora dos 5 já revisados chama withScheduler()", () => {
+  it("nenhum arquivo fora dos já revisados chama withScheduler()", () => {
     const roots = ["apps/api/src", "infra/temporal/src"];
     const offenders: string[] = [];
     for (const root of roots) {
@@ -70,7 +118,7 @@ describe("withScheduler(): allowlist de call sites (CMCRM-P3-005)", () => {
     ).toEqual([]);
   });
 
-  it("a allowlist não ficou desatualizada — todos os 5 arquivos listados ainda chamam withScheduler() de verdade", () => {
+  it("a allowlist não ficou desatualizada — todos os arquivos listados ainda chamam withScheduler() de verdade", () => {
     const stale: string[] = [];
     for (const relative of ALLOWLISTED_CALL_SITES) {
       const content = readFileSync(path.join(repoRoot, relative), "utf-8");

@@ -7,6 +7,7 @@ import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 import { UpdateApprovalSettingsDto } from "./dto/update-approval-settings.dto.js";
 import { UpdateEmailSignatureTemplateDto } from "./dto/update-email-signature-template.dto.js";
+import { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
 import { UpdateWhatsappConfigDto } from "./dto/update-whatsapp-config.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
 
@@ -54,6 +55,25 @@ export class OrganizationsController {
     @Body() dto: UpdateWhatsappConfigDto,
   ) {
     return this.organizations.updateWhatsappConfig(tenantContext, dto);
+  }
+
+  /**
+   * Fase 3 (doc 14 §2, escopo 5 / A3, A4, A6, A7) — configurações operacionais por organização:
+   * SLA, horário comercial, limite de upload, moeda, fuso e idioma. Tudo isto vivia em variável de
+   * ambiente ou cravado no código antes desta fase.
+   */
+  @Patch("me/operational-settings")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Configuracoes operacionais da organizacao: SLA por org (era env var global), horario comercial/dias uteis, limite de upload, moeda, fuso e idioma",
+  })
+  updateOperationalSettings(
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() dto: UpdateOperationalSettingsDto,
+  ) {
+    return this.organizations.updateOperationalSettings(tenantContext, dto);
   }
 
   @Patch("me/approval-settings")

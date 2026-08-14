@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs } from "./Tabs";
@@ -45,5 +46,32 @@ describe("Tabs (variant dock)", () => {
     render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
     await user.click(screen.getByRole("tab", { name: /Pessoas/ }));
     expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
+  });
+
+});
+
+describe("Tabs (modo controlado)", () => {
+  it("a aba ativa segue o `value` do pai e a troca avisa quem controla (doc 14 Fase 5)", async () => {
+    const user = userEvent.setup();
+    function Controlled() {
+      const [value, setValue] = useState("b");
+      return (
+        <Tabs
+          ariaLabel="Controlado"
+          value={value}
+          onValueChange={setValue}
+          items={[
+            { value: "a", label: "Primeira", content: <p>conteudo A</p> },
+            { value: "b", label: "Segunda", content: <p>conteudo B</p> },
+          ]}
+        />
+      );
+    }
+    render(<Controlled />);
+    // Sem modo controlado isto falharia: `defaultValue` só vale na montagem, e era por isso que
+    // "Pipeline em risco" e "Qualidade dos dados" nunca abriam a aba certa.
+    expect(screen.getByText("conteudo B")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Primeira" }));
+    expect(screen.getByText("conteudo A")).toBeTruthy();
   });
 });

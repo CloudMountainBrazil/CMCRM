@@ -1,34 +1,294 @@
-import { Inject, Injectable } from "@nestjs/common";
-import type { Kysely } from "kysely";
-import type { Database } from "db";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { CAPABILITY_CATALOG, isCapabilityKey } from "./capability.js";
+import type { CreatePermissionProfileDto } from "./dto/create-permission-profile.dto.js";
+import type { UpdatePermissionProfileDto } from "./dto/update-permission-profile.dto.js";
 
 /**
- * `permission_profiles` é dado de referência global (migration 0003) — nunca escopado por
- * tenant, nunca sob `withTenant()` (não tem `organization_id`, não tem RLS). Os 4 perfis do
- * doc 01 §13.3-13.6 são os mesmos para toda instalação.
+ * Fase 1 do doc 14: `permission_profiles` deixou de ser reference data global (migration
+ * 0003) e virou dado da organização, com RLS (migration 0036) — todo acesso passa a ir por
+ * `withTenant()`, exatamente como qualquer outra tabela de negócio.
+ *
+ * Os 4 perfis de sistema (`is_system`) podem ser renomeados e ter suas capacidades editadas
+ * — é o ponto da fase — mas nunca excluídos, e o `slug` deles é imutável (é a chave que a
+ * migration 0036 usou para religar usuários e que os testes/seed usam para se referir a eles
+ * sem depender de UUID).
  */
+export const SYSTEM_PROFILE_SEEDS = [
+  {
+    slug: "executivo-comercial",
+    name: "Executivo Comercial",
+    job_role: "Executivo",
+    capabilities: ["business.write", "reports.view", "sales_targets.write"],
+  },
+  {
+    slug: "gestor-comercial",
+    name: "Gestor Comercial",
+    job_role: "Gestora",
+    capabilities: ["business.write", "reports.view", "ai.governance", "approvals.decide"],
+  },
+  {
+    /**
+     * Fase 3 (doc 14 §2, escopo 5) — perfil NOVO, criado junto com a segunda alçada. Sem alguém
+     * que possua `approvals.decide.exception`, a faixa de exceção nasceria tão inalcançável
+     * quanto o beco sem saída do §4.3 item 5 que ela existe para corrigir: `org_admin` passa
+     * sempre por ser papel estrutural, mas depender do administrador da instalação para aprovar
+     * desconto comercial é contorno, não modelo de alçada.
+     */
+    slug: "diretor-comercial",
+    name: "Diretor Comercial",
+    job_role: "Diretor",
+    capabilities: [
+      "business.write",
+      "reports.view",
+      "sales_targets.write",
+      "approvals.decide",
+      "approvals.decide.exception",
+    ],
+  },
+  {
+    slug: "pre-vendas",
+    name: "Pré-vendas",
+    job_role: "Pré-vendas",
+    capabilities: ["business.write", "reports.view"],
+  },
+  {
+    slug: "visualizador",
+    name: "Visualizador",
+    job_role: null,
+    capabilities: ["reports.view"],
+  },
+] as const;
+
+/** Slug legível e estável a partir do nome — sem acento, sem espaço, sem caractere solto. */
+function slugify(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 60);
+}
+
 @Injectable()
 export class PermissionProfilesService {
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
-  async list() {
-    return this.db.selectFrom("permission_profiles").selectAll().orderBy("name").execute();
+  /** Catálogo de capacidades REALMENTE aplicadas por um guard (ver `capability.ts`). */
+  capabilityCatalog() {
+    return CAPABILITY_CATALOG.map((c) => ({ ...c }));
   }
 
-  async findById(id: string) {
-    return this.db
-      .selectFrom("permission_profiles")
-      .selectAll()
-      .where("id", "=", id)
-      .executeTakeFirst();
+  /**
+   * Cria os 4 perfis da organização. Chamado dentro da transação de bootstrap
+   * (`POST /organizations/bootstrap`, pool `cmcrm_bootstrap`) — mesma disciplina de
+   * `insertAdminUser`/`insertTeams`: quem abre a transação é o módulo `organizations`, o
+   * formato das linhas é responsabilidade deste serviço.
+   */
+  async insertSystemProfiles(trx: Transaction<Database>, organizationId: string): Promise<void> {
+    await trx
+      .insertInto("permission_profiles")
+      .values(
+        SYSTEM_PROFILE_SEEDS.map((seed) => ({
+          organization_id: organizationId,
+          slug: seed.slug,
+          name: seed.name,
+          job_role: seed.job_role,
+          capabilities: JSON.stringify(seed.capabilities),
+          is_system: true,
+        })),
+      )
+      .execute();
   }
 
-  async findBySlug(slug: string) {
-    return this.db
-      .selectFrom("permission_profiles")
-      .selectAll()
-      .where("slug", "=", slug)
-      .executeTakeFirst();
+  async list(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const profiles = await trx
+        .selectFrom("permission_profiles")
+        .select([
+          "id",
+          "slug",
+          "name",
+          "job_role as jobRole",
+          "capabilities",
+          "is_system as isSystem",
+          "created_at as createdAt",
+          "updated_at as updatedAt",
+        ])
+        .orderBy("name")
+        .execute();
+
+      // Quantos usuários dependem de cada perfil — a tela precisa disso para explicar por que
+      // um perfil não pode ser excluído, em vez de só devolver erro.
+      const counts = await trx
+        .selectFrom("users")
+        .select(["permission_profile_id", (eb) => eb.fn.countAll().as("count")])
+        .where("permission_profile_id", "is not", null)
+        .where("status", "in", ["ativo", "convite-pendente", "inativo"])
+        .groupBy("permission_profile_id")
+        .execute();
+      const byProfile = new Map(
+        counts.map((c) => [c.permission_profile_id as string, Number(c.count)]),
+      );
+
+      return profiles.map((p) => ({ ...p, userCount: byProfile.get(p.id) ?? 0 }));
+    });
+  }
+
+  async findBySlug(tenantContext: TenantContext, slug: string) {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx.selectFrom("permission_profiles").selectAll().where("slug", "=", slug).executeTakeFirst(),
+    );
+  }
+
+  async create(tenantContext: TenantContext, dto: CreatePermissionProfileDto) {
+    const capabilities = this.validateCapabilities(dto.capabilities);
+    const slug = slugify(dto.name);
+    if (!slug) throw new BadRequestException("nome inválido para gerar identificador de perfil");
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("permission_profiles")
+        .select("id")
+        .where("slug", "=", slug)
+        .executeTakeFirst();
+      if (existing)
+        throw new ConflictException(`já existe um perfil de acesso chamado '${dto.name}'`);
+
+      const row = await trx
+        .insertInto("permission_profiles")
+        .values({
+          organization_id: tenantContext.organizationId,
+          slug,
+          name: dto.name,
+          job_role: dto.jobRole ?? null,
+          capabilities: JSON.stringify(capabilities),
+          is_system: false,
+        })
+        .returning([
+          "id",
+          "slug",
+          "name",
+          "job_role as jobRole",
+          "capabilities",
+          "is_system as isSystem",
+        ])
+        .executeTakeFirstOrThrow();
+
+      // O trigger de auditoria de `permission_profiles` cobre só UPDATE/DELETE (migration
+      // 0036 explica por quê: a transação de bootstrap roda numa role sem GRANT em
+      // `audit_log`). Criar um perfil de acesso é ação sensível o suficiente para não ficar
+      // fora da trilha — registrada explicitamente aqui, na mesma transação.
+      await this.writeAuditEntry(trx, tenantContext, "insert", row.id, {
+        old: null,
+        new: { slug: row.slug, name: row.name, capabilities },
+      });
+
+      return row;
+    });
+  }
+
+  async update(tenantContext: TenantContext, id: string, dto: UpdatePermissionProfileDto) {
+    const capabilities =
+      dto.capabilities !== undefined ? this.validateCapabilities(dto.capabilities) : undefined;
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("permission_profiles")
+        .select(["id", "is_system"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!existing) throw new NotFoundException("perfil de acesso não encontrado");
+
+      return trx
+        .updateTable("permission_profiles")
+        .set({
+          ...(dto.name !== undefined ? { name: dto.name } : {}),
+          ...(dto.jobRole !== undefined ? { job_role: dto.jobRole } : {}),
+          ...(capabilities !== undefined ? { capabilities: JSON.stringify(capabilities) } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .where("id", "=", id)
+        .returning([
+          "id",
+          "slug",
+          "name",
+          "job_role as jobRole",
+          "capabilities",
+          "is_system as isSystem",
+        ])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  async remove(tenantContext: TenantContext, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("permission_profiles")
+        .select(["id", "name", "is_system"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!existing) throw new NotFoundException("perfil de acesso não encontrado");
+      if (existing.is_system) {
+        throw new BadRequestException(
+          "perfis de sistema não podem ser excluídos — edite as permissões dele ou crie um perfil novo",
+        );
+      }
+
+      const inUse = await trx
+        .selectFrom("users")
+        .select("id")
+        .where("permission_profile_id", "=", id)
+        .where("status", "!=", "removido")
+        .executeTakeFirst();
+      if (inUse) {
+        throw new ConflictException(
+          "perfil em uso por pelo menos um usuário — mova esses usuários para outro perfil antes de excluir",
+        );
+      }
+
+      await trx.deleteFrom("permission_profiles").where("id", "=", id).execute();
+      return { id, deleted: true };
+    });
+  }
+
+  private validateCapabilities(capabilities: string[]): string[] {
+    const unique = [...new Set(capabilities)];
+    const invalid = unique.filter((c) => !isCapabilityKey(c));
+    if (invalid.length > 0) {
+      throw new BadRequestException(`capacidade desconhecida: ${invalid.join(", ")}`);
+    }
+    return unique;
+  }
+
+  private async writeAuditEntry(
+    trx: Transaction<Database>,
+    tenantContext: TenantContext,
+    action: string,
+    entityId: string,
+    changes: unknown,
+  ): Promise<void> {
+    await trx
+      .insertInto("audit_log")
+      .values({
+        organization_id: tenantContext.organizationId,
+        actor_user_id: tenantContext.actorUserId ?? null,
+        action,
+        entity_table: "permission_profiles",
+        entity_id: entityId,
+        changes: JSON.stringify(changes),
+        request_id: tenantContext.requestId ?? null,
+        trace_id: tenantContext.traceId ?? null,
+      })
+      .execute();
   }
 }

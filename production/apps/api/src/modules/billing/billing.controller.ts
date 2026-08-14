@@ -1,8 +1,12 @@
 import { Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { AiGovernanceGuard } from "../permissions/ai-governance.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BillingService } from "./billing.service.js";
+import { AiBillingCardService } from "./ai-billing-card.service.js";
 import { RunAiProxyTestDto } from "./dto/run-ai-proxy-test.dto.js";
 
 /**
@@ -15,7 +19,30 @@ import { RunAiProxyTestDto } from "./dto/run-ai-proxy-test.dto.js";
 @ApiTags("billing")
 @Controller("billing")
 export class BillingController {
-  constructor(@Inject(BillingService) private readonly billing: BillingService) {}
+  constructor(
+    @Inject(BillingService) private readonly billing: BillingService,
+    @Inject(AiBillingCardService) private readonly aiBillingCard: AiBillingCardService,
+  ) {}
+
+  /**
+   * Fase 3 (doc 14 §2, escopo 1 / decisão D02) — card de billing de IA: faturado-plataforma e
+   * estimado-chave-própria lado a lado, com a proveniência do custo (provedor/modelo/preço
+   * conferido ou estimado) e a barra de orçamento.
+   *
+   * `AiGovernanceGuard` (não `OrgAdminGuard`): é leitura da mesma área de IA que a tela de
+   * governança já expõe a quem tem a capacidade `ai.governance`, e o card não revela credencial
+   * nenhuma. As ESCRITAS de credencial é que exigem admin (D03).
+   */
+  @Get("ai-card")
+  @UseGuards(JwtAuthGuard, AiGovernanceGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Card de billing de IA (D02): faturado-plataforma (CMSaaS) + estimado-chave-propria (ai_runs, INCLUINDO as execucoes sistema:* da Fase 2), total, orcamento e proveniencia do custo",
+  })
+  getAiCard(@TenantCtx() tenantContext: TenantContext) {
+    return this.aiBillingCard.getCard(tenantContext);
+  }
 
   @Get("ai-governance")
   @UseGuards(JwtAuthGuard)

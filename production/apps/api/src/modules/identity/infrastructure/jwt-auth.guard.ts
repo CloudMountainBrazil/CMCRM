@@ -74,21 +74,43 @@ export class JwtAuthGuard implements CanActivate {
     const email = claims.email ?? claims.preferred_username;
     let actorUserId: string | undefined;
     if (email) {
+      let resolved: { id: string; status: string } | undefined;
       try {
-        actorUserId = await withTenant(this.db, { organizationId }, async (trx) => {
-          const user = await trx
+        resolved = await withTenant(this.db, { organizationId }, async (trx) =>
+          trx
             .selectFrom("users")
-            .select(["id"])
+            .select(["id", "status"])
             .where("email", "=", email)
-            .executeTakeFirst();
-          return user?.id;
-        });
+            .executeTakeFirst(),
+        );
       } catch (error) {
         this.logger.error(
           `falha ao resolver actorUserId (organizationId=${organizationId}): ${error instanceof Error ? error.message : String(error)}`,
         );
-        actorUserId = undefined;
+        resolved = undefined;
       }
+
+      // Fase 1 do doc 14 — bloqueio de login de usuário desligado. Desabilitar a conta no
+      // Keycloak e derrubar as sessões (`disableAndLogoutUser`) impede LOGIN novo, mas um
+      // access token JWT já emitido é auto-contido: continuaria sendo aceito aqui até
+      // expirar. Esta checagem é a única que age no mesmo instante sobre um token já em
+      // circulação — sem ela, "desativar usuário" seria uma promessa com minutos de atraso.
+      //
+      // Escopo deliberado: só nega quando a linha EXISTE e está em estado terminal. Token
+      // sem linha correspondente em `users` e falha de infraestrutura continuam com o
+      // comportamento estabelecido na Fase 11 (segue autenticado, `actorUserId` indefinido)
+      // — mudar isso derrubaria autenticação em massa por instabilidade pontual de banco,
+      // exatamente o achado Médio que motivou aquele desenho. O risco residual é coberto
+      // pelos guards de capacidade, que são fail-closed (`permissions/capability.ts`).
+      if (resolved && (resolved.status === "inativo" || resolved.status === "removido")) {
+        this.logger.warn(
+          `acesso negado a usuário ${resolved.status} (organizationId=${organizationId})`,
+        );
+        throw new UnauthorizedException(
+          "acesso desativado — procure o administrador da organização",
+        );
+      }
+      actorUserId = resolved?.id;
     }
 
     // Fase 6, item 4 (doc 10 §3): `request.id` já foi gerado pelo pino (`genReqId`,

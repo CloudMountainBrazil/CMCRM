@@ -1,0 +1,283 @@
+/**
+ * Contrato do arquivo de exportação de dados do tenant (Fase 1 do doc 14 §2 item 5 — até
+ * aqui só existia IMPORT de CSV, nenhuma saída).
+ *
+ * A ordem de `EXPORTED_TABLES` é a ordem de CRIAÇÃO das tabelas nas migrations, que é
+ * topologicamente válida para as chaves estrangeiras — reimportar seguindo esta lista de cima
+ * para baixo nunca esbarra numa FK cujo destino ainda não existe. A única circularidade real
+ * (`users.team_id`/`users.permission_profile_id` apontam para tabelas criadas DEPOIS de
+ * `users`) é resolvida pelo importador em duas fases, não mexendo nesta ordem.
+ */
+export const EXPORTED_TABLES = [
+  "organizations",
+  "users",
+  "teams",
+  "permission_profiles",
+  "companies",
+  "people",
+  "company_people",
+  "pipelines",
+  "stages",
+  "opportunities",
+  "opportunity_stage_history",
+  "leads",
+  "sla_events",
+  "activities",
+  "tasks",
+  "communications",
+  "communication_messages",
+  "communication_message_attachments",
+  "documents",
+  "meetings",
+  "products",
+  "proposals",
+  "proposal_items",
+  "approvals",
+  "approval_items",
+  "ai_agent_settings",
+  "ai_runs",
+  "ai_knowledge_entries",
+  "ai_memory_entries",
+  "audit_log",
+  "economic_groups",
+  "economic_group_key_people",
+  "calendar_events",
+  "sales_targets",
+  "report_definitions",
+  "ai_saved_analyses",
+  "copilot_conversations",
+  "copilot_messages",
+  "notifications",
+  "data_retention_policies",
+  "data_subject_requests",
+  /**
+   * Fase 3 do doc 14 — configuração de tenant criada nesta fase. **Precisa** sair no export: um
+   * tenant restaurado sem `approval_tiers` cai exatamente no estado que a Fase 3 corrigiu (teto de
+   * auto-aprovação 0, nenhuma alçada decidível), e sem `taxonomy_terms` as listas de escolha da
+   * interface nascem vazias.
+   *
+   * A ordem aqui é a de CRIAÇÃO nas migrations (é a ordem em que o importador insere, respeitando
+   * as FKs): `approval_tiers` e `taxonomy_terms` vêm de 0042/0043, e `organization_holidays` de
+   * 0041 — todas dependem só de `organizations`, que é a primeira da lista.
+   */
+  "organization_holidays",
+  "approval_tiers",
+  "taxonomy_terms",
+  "notification_templates",
+  /**
+   * Fase 4 do doc 14 — enriquecimento. Os dois **precisam** sair no export, e por motivos
+   * diferentes:
+   *
+   * - `company_enrichment_fields` é a proveniência por campo E a marca de edição manual
+   *   (`is_manual`). Um tenant restaurado sem ela perderia justamente o que a fase construiu:
+   *   o primeiro re-enriquecimento sobrescreveria todo trabalho manual do cliente, porque nada
+   *   mais diria que aqueles campos foram digitados por gente.
+   * - `enrichment_runs` é o histórico de consumo pago. É a prova de quanto foi gasto e quando —
+   *   dado do cliente, não telemetria da instalação.
+   *
+   * Ordem de criação (migration 0050): `enrichment_runs` primeiro, porque
+   * `company_enrichment_fields.enrichment_run_id` referencia ela.
+   */
+  "enrichment_runs",
+  "company_enrichment_fields",
+  /**
+   * Doc 14 Fase 5 (escopo 5). **Exportada, não excluída como "derivada"** — e a distinção
+   * importa: um agregado derivado só pode ser descartado quando é RECALCULÁVEL, como
+   * `document_chunks`, que se refaz a partir dos documentos. Este não é: ninguém consegue
+   * saber, depois do fato, quantas oportunidades estavam sem próxima ação no dia 10. Excluir
+   * apagaria permanentemente a série histórica do cliente no primeiro restore.
+   *
+   * Não carrega credencial (só contadores) nem dado pessoal (nenhum id de pessoa, só números).
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "pipeline_health_snapshots",
+  /**
+   * Fase 6 do doc 14. As oito tabelas novas são **dado do cliente**, e nenhuma carrega
+   * credencial:
+   *
+   * - `account_intelligence_snapshots` é análise de IA **paga** pelo cliente. Regenerar custa
+   *   dinheiro de verdade — excluir como "derivada" faria o restore chegar com a aba
+   *   Inteligência vazia e uma fatura nova pela frente.
+   * - `account_health_snapshots` segue a mesma regra já escrita para
+   *   `pipeline_health_snapshots`: agregado **não recalculável**. Ninguém consegue saber depois
+   *   do fato quantos contatos aquela conta tinha no dia 10.
+   * - `account_visits` é o marco de "o que mudou desde sua última visita". Sem ele, todo usuário
+   *   volta do restore com o digest zerado.
+   * - `user_ui_preferences` e `daily_briefings` são, respectivamente, a tela que o usuário
+   *   montou e o briefing pago do dia.
+   * - `ai_analysis_threads`/`ai_analysis_turns`/`ai_analysis_schedules` são o trabalho analítico
+   *   do cliente: conversas, resultados e o que ele deixou agendado.
+   *
+   * ⚠ Ordem importa por causa das FKs: `ai_runs`, `users` e `companies` já vieram acima;
+   * `ai_analysis_turns` depende de `ai_analysis_threads`, que vem logo antes dela.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela — tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "account_intelligence_snapshots",
+  "account_health_snapshots",
+  "account_visits",
+  "user_ui_preferences",
+  "daily_briefings",
+  "today_digest_preferences",
+  "ai_analysis_threads",
+  "ai_analysis_turns",
+  "ai_analysis_schedules",
+  /**
+   * Fase 7 do doc 14 (migration 0057). `account_objections` é dado de NEGÓCIO real (a mesma
+   * classe de `communications`/`meetings` — percepção real do cliente, capturada por IA ou à
+   * mão) e entra na exportação; `ai_action_undo_log` é trilha OPERACIONAL da própria automação
+   * (mesma classe de `job_runs`, mas com `organization_id` — por isso vai para
+   * `EXCLUDED_TABLES_REASON` abaixo em vez de simplesmente não ter FK de organização) e fica de
+   * fora — um tenant restaurado sem ela só perde a capacidade de desfazer ações de IA já
+   * antigas, nunca dado do negócio.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "account_objections",
+  /**
+   * Doc 14 Fase 7 (migration 0058) — integração Read.ai. Dado de NEGÓCIO real (resumo,
+   * transcrição, participantes de reunião recebida via webhook), mesma classe de `meetings`/
+   * `account_objections` — entra na exportação. Vem DEPOIS de `meetings`/`companies`/
+   * `opportunities`/`users` (todas já mais acima nesta lista) e depois de `account_objections`
+   * por ser a tabela nova mais recente, respeitando a ordem de criação das migrations.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "readai_meetings",
+  /**
+   * Doc 14 Fase 7 (migration 0061) — deduplicação assistida. Diferente de `ai_action_undo_log`
+   * (excluída abaixo, trilha puramente operacional), `entity_merges.loser_snapshot` é a linha
+   * INTEIRA de um registro de negócio real (empresa ou pessoa) apagado pelo merge — é a única
+   * cópia que existe depois do `delete`. Excluir esta tabela da exportação quebraria o princípio
+   * inegociável desta fase ("nunca apague um registro sem conseguir recriá-lo depois") no
+   * primeiro ciclo de export→reimport: o tenant reimportado perderia para sempre a capacidade de
+   * desfazer merges antigos, mesmo que `POST /entity-merges/:id/undo` continue existindo. Entra
+   * na exportação como dado de negócio, por último (tabela mais recente) — `winner_id`/
+   * `loser_id` são `uuid` sem FK declarada (o perdedor não existe mais), então não há ordem de
+   * dependência a respeitar além de vir depois de `companies`/`people`/`users` (já acima).
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "entity_merges",
+] as const;
+
+export type ExportedTable = (typeof EXPORTED_TABLES)[number];
+
+/**
+ * O que fica DE FORA, e por quê — a exportação é do dado do cliente, não de um backup físico
+ * do banco:
+ *
+ * - `integration_connections`, `integration_watches`, `integration_custom_email_connections`,
+ *   `integration_calendar_connections`: guardam credencial OAuth/IMAP cifrada. Um arquivo de
+ *   exportação sai do perímetro do sistema por definição (o cliente baixa e leva embora);
+ *   colocar segredo de acesso a caixa de e-mail dentro dele transformaria o recurso de
+ *   portabilidade num vazamento de credencial. Reconectar integração é passo manual do
+ *   restore, e está documentado no manifesto.
+ * - `document_chunks`: embeddings derivados do conteúdo dos documentos, reproduzíveis pelo
+ *   reprocessamento. São o maior volume do banco e não acrescentam informação nenhuma.
+ * - `job_runs`, `platform_installation_status`: dados da INSTALAÇÃO, não do tenant (nem têm
+ *   `organization_id`).
+ */
+export const EXCLUDED_TABLES_REASON: Record<string, string> = {
+  integration_connections: "contém credencial cifrada de integração",
+  integration_watches: "contém estado de credencial de integração",
+  integration_custom_email_connections: "contém credencial cifrada de e-mail",
+  integration_calendar_connections: "contém credencial cifrada de calendário",
+  /**
+   * Fase 3 do doc 14: mesma política das tabelas de integração acima. `ai_credentials` guarda a
+   * chave de API do provedor de LLM do cliente e `integration_settings` guarda o blob cifrado de
+   * segredos de integração — os dois cifrados com a chave GLOBAL da instalação
+   * (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Ciphertext fora do perímetro, com chave mestra
+   * reutilizada por toda a instalação, é o risco que motivou excluir as outras. No restore, as
+   * credenciais são recadastradas pela Administração.
+   */
+  ai_credentials: "contém credencial cifrada de provedor de IA",
+  integration_settings: "contém segredo cifrado de integração",
+  document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
+  job_runs: "dado da instalação, não do tenant",
+  platform_installation_status: "dado da instalação, não do tenant",
+  /**
+   * Fase 7 do doc 14 (migration 0057) — trilha operacional de execução de IA (o que permite
+   * desfazer uma ação já aprovada), não dado de negócio do tenant. Diferente das linhas acima,
+   * ESTA tabela tem `organization_id` (não é dado da instalação) — a exclusão é por natureza do
+   * dado (operacional/derivável da própria trilha de `ai_runs`/`approvals`, já exportados), não
+   * por falta de escopo de tenant.
+   */
+  ai_action_undo_log: "trilha operacional de execução de IA, não dado de negócio do tenant",
+};
+
+/**
+ * Colunas geradas pelo Postgres, que não podem ser inseridas de volta (`tsvector` calculado).
+ * Ficam fora do arquivo para o importador não precisar conhecer exceção nenhuma.
+ */
+export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
+  people: ["search_vector"],
+  /**
+   * Achado da revisão de segurança da Fase 1: `organizations` é exportada com `select *` e
+   * carregava a chave de API do provedor de LLM do cliente (`ai_byo_api_key_ciphertext`), cifrada
+   * com a chave GLOBAL da instalação. Um ciphertext fora do perímetro, com chave mestra reutilizada
+   * por toda a instalação, é o risco que motivou excluir `integration_connections`.
+   *
+   * **Fase 3 do doc 14**: aquela coluna foi REMOVIDA (migration 0040) — as credenciais viraram uma
+   * linha por provedor em `ai_credentials`, que está excluída como TABELA em
+   * `EXCLUDED_TABLES_REASON` acima. A entrada aqui deixou de ter alvo e sai, para ninguém ler esta
+   * lista e concluir que a proteção continua sendo por coluna: ela agora é por tabela.
+   *
+   * ⚠ Se um dia uma coluna de segredo voltar a `organizations`, é aqui que ela entra.
+   */
+};
+
+export const TENANT_EXPORT_FORMAT = "cmcrm-tenant-export";
+export const TENANT_EXPORT_VERSION = 1;
+
+export interface TenantExportManifest {
+  format: typeof TENANT_EXPORT_FORMAT;
+  version: number;
+  generatedAt: string;
+  organizationId: string;
+  organizationName: string;
+  rowCounts: Record<string, number>;
+  totalRows: number;
+  excludedTables: Record<string, string>;
+  /**
+   * SHA-256 do bloco `data` serializado de forma canônica (tabelas na ordem de
+   * `EXPORTED_TABLES`). É o que torna "arquivo íntegro" uma afirmação verificável em vez de
+   * uma promessa — o importador recusa o arquivo se o hash não bater.
+   */
+  checksumSha256: string;
+}
+
+export interface TenantExportFile {
+  manifest: TenantExportManifest;
+  data: Record<string, Record<string, unknown>[]>;
+}
+
+/**
+ * Serialização canônica usada tanto para calcular quanto para conferir o checksum: as tabelas
+ * saem sempre na ordem de `EXPORTED_TABLES` e as chaves de cada linha em ordem alfabética,
+ * para que o mesmo conteúdo produza sempre o mesmo hash, independentemente de como o driver
+ * do Postgres devolveu as colunas.
+ */
+export function canonicalizeExportData(data: Record<string, Record<string, unknown>[]>): string {
+  const ordered: Record<string, unknown[]> = {};
+  for (const table of EXPORTED_TABLES) {
+    const rows = data[table] ?? [];
+    ordered[table] = rows.map((row) => {
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(row).sort()) sorted[key] = row[key];
+      return sorted;
+    });
+  }
+  return JSON.stringify(ordered);
+}

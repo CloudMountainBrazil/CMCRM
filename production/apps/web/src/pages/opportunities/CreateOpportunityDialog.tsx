@@ -6,6 +6,12 @@ import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { createOpportunity, type OpportunityDetailDto } from "../../api/opportunities.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
+import {
+  DEAL_TYPE_LABEL,
+  listPipelines,
+  type DealType,
+  type PipelineDto,
+} from "../../api/pipelines.js";
 import { CompanySearchField } from "./CompanySearchField.js";
 
 const createOpportunitySchema = z.object({
@@ -13,6 +19,8 @@ const createOpportunitySchema = z.object({
   value: z.string().optional(),
   ownerUserId: z.string().optional(),
   origin: z.string().optional(),
+  /** Doc 14 Fase 5 escopo 2 (D19) — é o campo que escolhe o pipeline de destino. */
+  dealType: z.enum(["nova_venda", "renovacao", "expansao"]),
 });
 
 type CreateOpportunityFormValues = z.infer<typeof createOpportunitySchema>;
@@ -24,10 +32,12 @@ export interface CreateOpportunityDialogProps {
 /**
  * "+ Oportunidade" real (Fase 3, doc 10 §3) — no protótipo este botão só disparava um
  * toast "fora do escopo"; aqui cria de verdade via `POST /opportunities`, mesmo padrão de
- * dialog real já usado por `CreateCompanyDialog`/`CreatePersonDialog`. `pipelineId`/
- * `stageId` não são pedidos aqui — o backend usa o pipeline default e a primeira etapa
- * quando omitidos (contrato real desta fase), então a oportunidade sempre nasce em "Novo
- * Lead" e o usuário a move pelo Kanban a partir daí.
+ * dialog real já usado por `CreateCompanyDialog`/`CreatePersonDialog`.
+ *
+ * **Doc 14 Fase 5 (escopo 2, D19)**: `pipelineId`/`stageId` continuam não sendo pedidos, mas o
+ * destino deixou de ser "sempre o pipeline padrão" — quem escolhe é o **tipo de negócio**. Uma
+ * renovação cai no pipeline de renovação, se a organização tiver um. Se não tiver, cai no
+ * padrão, e a tela avisa em vez de fingir que roteou.
  */
 export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogProps) {
   const [open, setOpen] = useState(false);
@@ -36,6 +46,7 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
   const [companyId, setCompanyId] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState<string | null>(null);
   const [users, setUsers] = useState<UserDto[]>([]);
+  const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
 
   const {
     register,
@@ -46,12 +57,28 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
     formState: { errors },
   } = useForm<CreateOpportunityFormValues>({
     resolver: zodResolver(createOpportunitySchema),
-    defaultValues: { name: "", value: "", ownerUserId: "", origin: "" },
+    defaultValues: { name: "", value: "", ownerUserId: "", origin: "", dealType: "nova_venda" },
   });
 
   useEffect(() => {
-    if (open) listUsers().then(setUsers);
+    if (!open) return;
+    void listUsers().then(setUsers);
+    void listPipelines().then(setPipelines);
   }, [open]);
+
+  /**
+   * Honestidade sobre o roteamento (doc 14 §1.2 princípio 5): se a organização não tem pipeline
+   * para o tipo escolhido, a oportunidade cai no padrão — e o usuário precisa saber disso ANTES
+   * de salvar, não descobrir depois procurando o negócio no funil errado.
+   */
+  const selectedDealType = watch("dealType");
+  const routedPipeline = pipelines.find((pipeline) => pipeline.dealType === selectedDealType);
+  const fallbackPipeline = pipelines.find((pipeline) => pipeline.isDefault);
+  const dealTypeHelp = routedPipeline
+    ? `Vai para o pipeline "${routedPipeline.name}".`
+    : fallbackPipeline
+      ? `Nenhum pipeline atende ${DEAL_TYPE_LABEL[selectedDealType]} — vai para "${fallbackPipeline.name}" (padrão). Um administrador pode atribuir o tipo a um pipeline em Administração.`
+      : "Nenhum pipeline configurado nesta organização.";
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -75,6 +102,7 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
       const opportunity = await createOpportunity({
         name: values.name,
         companyId,
+        dealType: values.dealType,
         ownerUserId: values.ownerUserId || undefined,
         origin: values.origin || undefined,
         value: parsedValue !== undefined && Number.isFinite(parsedValue) ? parsedValue : undefined,
@@ -136,6 +164,19 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
             onValueChange={(value) => setValue("ownerUserId", value)}
             placeholder="Sem responsável"
             options={users.map((user) => ({ value: user.id, label: user.name }))}
+          />
+        </Field>
+        <Field label="Tipo de negócio" htmlFor="opportunity-deal-type" help={dealTypeHelp}>
+          <Select
+            id="opportunity-deal-type"
+            value={watch("dealType")}
+            onValueChange={(value) =>
+              setValue("dealType", value as CreateOpportunityFormValues["dealType"])
+            }
+            options={(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
+              value: key,
+              label: DEAL_TYPE_LABEL[key],
+            }))}
           />
         </Field>
         <Field label="Origem (opcional)" htmlFor="opportunity-origin">

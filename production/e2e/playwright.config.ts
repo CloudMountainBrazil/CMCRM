@@ -1,4 +1,36 @@
+/**
+ * Fase 4 do doc 14 — o `.env` do e2e passa a ser carregado **aqui**, uma vez, em vez de por um
+ * `import "dotenv/config"` no topo de cada spec.
+ *
+ * Fecha a recomendação registrada no §4.3 item 14: 15 specs não carregavam o `.env` e só
+ * funcionavam por efeito colateral da ordem de execução (outro spec importava `dotenv/config` no
+ * mesmo processo e populava `CMCRM_API_URL_BASE` para os seguintes). A Fase 1 corrigiu os 15 um
+ * a um; enquanto o carregamento dependesse de cada arquivo lembrar de fazê-lo, qualquer spec novo
+ * reintroduziria o bug — inclusive os desta fase, que precisam de `ECONODATA_API_KEY`.
+ *
+ * `production/.env` entra junto porque é onde vive a credencial real da Econodata (D05 tira ela
+ * do `.env` para o banco no runtime da aplicação; o e2e ainda precisa dela para CONFIGURAR a
+ * integração pela API, que é justamente o que o teste prova).
+ */
+import { config as loadEnv } from "dotenv";
 import { defineConfig } from "@playwright/test";
+
+loadEnv();
+
+/**
+ * ⚠ Do `.env` de PRODUÇÃO entra **só** `ECONODATA_API_KEY` (Baixo B4 da revisão de segurança da
+ * Fase 4). A primeira versão fazia `loadEnv({ path: "../.env" })`, que despejava o arquivo
+ * inteiro — senha do Postgres, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, segredos do Keycloak — no
+ * ambiente do runner e de todo processo filho (webServer, browsers). Qualquer dump de
+ * `process.env` num trace de falha levaria tudo junto.
+ */
+const production = loadEnv({
+  path: new URL("../.env", import.meta.url).pathname,
+  processEnv: {},
+});
+if (!process.env.ECONODATA_API_KEY && production.parsed?.ECONODATA_API_KEY) {
+  process.env.ECONODATA_API_KEY = production.parsed.ECONODATA_API_KEY;
+}
 
 export default defineConfig({
   testDir: "./tests",

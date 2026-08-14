@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
 /**
@@ -61,31 +62,36 @@ test("Análise de IA real: prompt em linguagem natural gera resposta rica real, 
 
   // Item de nav "Inteligência - Análise de IA" (doc 12 §3 Fase 19, Parte B).
   await page.goto("/app/intelligence/ai-analysis");
-  await expect(page.getByRole("heading", { name: "Inteligência — Análise de IA" })).toBeVisible();
+  // Fase 6 do doc 14: a tela foi redesenhada (resultado protagonista + galeria/sugestões na
+  // lateral + campo ancorado). O título passou a ser "Análise de IA".
+  await expect(page.getByRole("heading", { name: "Análise de IA", level: 1 })).toBeVisible();
 
-  await page.locator("#ai-analysis-prompt").fill("qual o valor total do meu pipeline aberto agora, por estágio?");
+  await page.locator("#analysis-prompt").fill("qual o valor total do meu pipeline aberto agora, por estágio?");
   await page.getByRole("button", { name: "Analisar" }).click();
 
   // Chamada real ao modelo + tool-calling real (query_pipeline_snapshot) — pode levar
   // dezenas de segundos, mesmo orçamento de tempo já usado pelos specs de IA existentes
   // (`account-intelligence.spec.ts`, até 45s de espera pela conclusão real).
-  await expect(page.getByRole("button", { name: "Salvar análise" })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("button", { name: "Salvar", exact: true })).toBeVisible({
+    timeout: 240_000,
+  });
   // Resposta rica real: resumo em texto (`summary`, sempre presente) + ao menos 1 bloco real
   // (gráfico ou tabela, `title` sempre presente no schema de `submit_ai_report` — `table` é
   // opcional exceto quando `type==='tabela'`, por isso a prova aqui é o título do bloco, não
   // a tabela especificamente).
   await expect(page.locator("h4").first()).toBeVisible();
 
-  await page.locator("#ai-analysis-save-name").fill(analysisName);
-  await page.getByRole("button", { name: "Salvar análise" }).click();
+  await page.locator("#save-name").fill(analysisName);
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByText(analysisName)).toBeVisible();
 
   // Reabertura real: recarrega a página, perde todo estado em memória, reabre pelo backend.
   await page.reload();
   await expect(page.getByText(analysisName)).toBeVisible();
-  await page
-    .locator("li", { hasText: analysisName })
-    .getByRole("button", { name: "Abrir" })
-    .click();
-  await expect(page.locator("li", { hasText: analysisName }).locator("h4").first()).toBeVisible();
+  // A lista lateral abre a análise salva pelo próprio nome (não há mais botão "Abrir").
+  await page.getByRole("button", { name: analysisName }).click();
+  // A análise salva reabre no PAINEL PRINCIPAL (não mais dentro do item da lista), com o
+  // título e os blocos reais — é o redesenho da Fase 6.
+  await expect(page.getByRole("heading", { name: analysisName })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rodar de novo" })).toBeVisible();
 });

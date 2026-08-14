@@ -102,7 +102,29 @@ async function bootstrap() {
   // Fastify nativo, não Multer/`@nestjs/platform-express` (fora da stack Fastify, doc 06
   // §21.2). Limite de tamanho de arquivo é defesa de borda (não o critério de negócio "limite
   // do plano", que é aplicado por linha em `CompaniesService.importCsv`).
-  await app.register(fastifyMultipart, { limits: { fileSize: 10 * 1024 * 1024 } });
+  /**
+   * Fase 3 do doc 14 (escopo 6 / auditoria A6): o teto de BORDA subiu de 10MB para 25MB — o valor
+   * que o dono do produto confirmou em 12/08/2026 e que `platform_settings.upload_max_bytes_ceiling`
+   * também guarda. É um valor por PROCESSO: o `@fastify/multipart` corta o stream antes de o tenant
+   * ser conhecido, então não pode variar por organização. O limite por organização
+   * (`organizations.upload_max_bytes`) é verificado depois, em `readUploads()`, e a API recusa
+   * configurá-lo acima deste teto.
+   *
+   * ⚠ Mudar este número exige mudar `upload_max_bytes_ceiling` junto, senão uma organização pode
+   * ser configurada com um limite que o processo corta antes de qualquer regra de negócio rodar.
+   */
+  await app.register(fastifyMultipart, {
+    limits: {
+      fileSize: 25 * 1024 * 1024,
+      /**
+       * Teto de BORDA para a quantidade de arquivos — achado da revisão de segurança desta fase.
+       * Sem ele, `fileSize` sozinho limita cada arquivo e nada limita quantos vêm na requisição.
+       * O teto agregado em bytes fica em `multipart-upload.ts` (`MAX_AGGREGATE_BYTES`); este aqui
+       * corta o stream antes de o handler ser chamado.
+       */
+      files: 20,
+    },
+  });
 
   // CMCRM-P3-004 (Fase 3, segurança — Alto): API sem NENHUM header de segurança HTTP até
   // aqui (confirmado por probe real contra /api/health). `contentSecurityPolicy: false`

@@ -20,6 +20,13 @@ export type AgentTargetType = "lead" | "opportunity" | "company" | "none";
 export type AgentRunMode = "real" | "dry_run";
 export type AiByoProvider = "openai" | "anthropic" | "gemini";
 
+/** Fase 2 (doc 14 §2) — estado real de verificação de cada adaptador de provedor. */
+export interface ProviderVerificationDto {
+  verified: boolean;
+  verifiedAt: string | null;
+  note: string;
+}
+
 export interface AgentDto {
   key: AgentKey;
   name: string;
@@ -41,6 +48,7 @@ export interface OrgAiSettingsDto {
   currentMonthUsageUsd: number;
   currentMonthKey: string;
   byoProvider: AiByoProvider | null;
+  providerVerification: Record<AiByoProvider, ProviderVerificationDto>;
   byoConfigured: boolean;
   byoKeyMasked: string | null;
   byoConfiguredAt: string | null;

@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ReportsViewGuard } from "../permissions/reports-view.guard.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { CreateReportDefinitionDto } from "./dto/create-report-definition.dto.js";
 import { ReportDefinitionsService } from "./report-definitions.service.js";
@@ -16,7 +17,7 @@ export class ReportDefinitionsController {
   ) {}
 
   @Get()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary: "Lista relatórios manuais reais salvos pela organização (doc 12 §3 Fase 19, Parte A)",
@@ -26,7 +27,7 @@ export class ReportDefinitionsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -41,7 +42,7 @@ export class ReportDefinitionsController {
   }
 
   @Post("preview")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -56,7 +57,7 @@ export class ReportDefinitionsController {
   }
 
   @Get(":id/data")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
@@ -71,7 +72,7 @@ export class ReportDefinitionsController {
   }
 
   @Delete(":id")
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, ReportsViewGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:

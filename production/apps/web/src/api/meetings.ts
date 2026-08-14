@@ -54,6 +54,24 @@ export function getMeeting(id: string): Promise<MeetingDto> {
   return apiGet(`/meetings/${id}`);
 }
 
+/** Fase 7 do doc 14 — dupla análise (CMCRM + Read.ai) para a MESMA reunião. */
+export interface MeetingReadaiComparisonDto {
+  meetingId: string;
+  cmcrm: { summary: string | null; actionItems: string[] };
+  readai: {
+    summary: string | null;
+    actionItems: string[];
+    participants: string[];
+    topics: string[];
+    receivedAt: string;
+  };
+}
+
+/** 404 quando não há dupla análise para esta reunião — o chamador trata como "sem comparação", não como erro. */
+export function getMeetingReadaiComparison(id: string): Promise<MeetingReadaiComparisonDto> {
+  return apiGet(`/meetings/${id}/readai-comparison`);
+}
+
 export function createMeeting(payload: CreateMeetingPayload): Promise<MeetingDto> {
   return apiPost("/meetings", payload);
 }
@@ -67,6 +85,37 @@ export async function uploadMeetingRecording(meetingId: string, file: File): Pro
   const form = new FormData();
   form.set("file", file);
   const response = await fetch(`${apiBaseUrl}/meetings/${meetingId}/recording`, {
+    method: "POST",
+    headers,
+    body: form,
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const message = Array.isArray(body.message)
+      ? body.message.join("; ")
+      : (body.message ?? `upload -> ${response.status}`);
+    throw new ApiError(response.status, message);
+  }
+  return response.json() as Promise<MeetingDto>;
+}
+
+/**
+ * Fase 7 do doc 14 — `POST /opportunities/:id/voice-note`. Reusa o MESMO pipeline de reunião
+ * (scan ClamAV + transcrição + briefing real + gatilho do agente Reuniões) — a resposta é uma
+ * reunião real (`record_kind: 'nota_voz'`), mesmo formato de `uploadMeetingRecording`.
+ */
+export async function uploadOpportunityVoiceNote(
+  opportunityId: string,
+  file: Blob,
+  fileName: string,
+): Promise<MeetingDto> {
+  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const user = await getActiveUser();
+  const headers = new Headers();
+  if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
+  const form = new FormData();
+  form.set("file", file, fileName);
+  const response = await fetch(`${apiBaseUrl}/opportunities/${opportunityId}/voice-note`, {
     method: "POST",
     headers,
     body: form,

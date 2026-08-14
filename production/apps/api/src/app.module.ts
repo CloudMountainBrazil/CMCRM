@@ -1,12 +1,15 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { EventEmitterModule } from "@nestjs/event-emitter";
+import { GlobalRateLimitGuard } from "./modules/shared/global-rate-limit.guard.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { DbModule } from "./db/db.module.js";
 import { ObservabilityLoggerModule } from "./observability/logger.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
 import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
+import { AiActionsModule } from "./modules/ai-actions/ai-actions.module.js";
+import { AccountObjectionsModule } from "./modules/account-objections/account-objections.module.js";
 import { CalendarEventsModule } from "./modules/calendar-events/calendar-events.module.js";
 import { AiKnowledgeModule } from "./modules/ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "./modules/ai-memory/ai-memory.module.js";
@@ -18,6 +21,7 @@ import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
 import { CnpjEnrichmentModule } from "./modules/cnpj-enrichment/cnpj-enrichment.module.js";
+import { EnrichmentModule } from "./modules/enrichment/enrichment.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
 import { EconomicGroupsModule } from "./modules/economic-groups/economic-groups.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
@@ -26,6 +30,7 @@ import { IntegrationsModule } from "./modules/integrations/integrations.module.j
 import { JobsModule } from "./modules/jobs/jobs.module.js";
 import { LeadsModule } from "./modules/leads/leads.module.js";
 import { MeetingsModule } from "./modules/meetings/meetings.module.js";
+import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
@@ -39,6 +44,8 @@ import { ReportDefinitionsModule } from "./modules/report-definitions/report-def
 import { AiAnalysisModule } from "./modules/ai-analysis/ai-analysis.module.js";
 import { CopilotModule } from "./modules/copilot/copilot.module.js";
 import { SalesTargetsModule } from "./modules/sales-targets/sales-targets.module.js";
+import { DedupModule } from "./modules/dedup/dedup.module.js";
+import { SearchModule } from "./modules/search/search.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
 import { TodayModule } from "./modules/today/today.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
@@ -63,6 +70,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     OrganizationsModule,
     CompaniesModule,
     CnpjEnrichmentModule,
+    EnrichmentModule,
     PeopleModule,
     EconomicGroupsModule,
     PipelinesModule,
@@ -82,8 +90,12 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiKnowledgeModule,
     AiMemoryModule,
     AiAgentsModule,
+    AiActionsModule,
+    AccountObjectionsModule,
     AuditModule,
     SalesTargetsModule,
+    DedupModule,
+    SearchModule,
     AnalyticsModule,
     ReportDefinitionsModule,
     AiAnalysisModule,
@@ -94,12 +106,23 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     HealthModule,
     NotificationsModule,
     JobsModule,
+    PrivacyModule,
   ],
   providers: [
     // Fase 6 (doc 10 §3): toda exceção não tratada por um handler passa a gerar uma linha
     // de log estruturado (nunca só o `console.error` implícito do Nest) — ver
     // `all-exceptions.filter.ts`.
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    /**
+     * Fase 3 do doc 14 (escopo 5 / auditoria A10) — **rate limit global**, que não existia: havia
+     * dois guards ad-hoc protegendo uma rota cada (CNPJ e copiloto) e todo o resto da API era
+     * ilimitado. Registrado como `APP_GUARD` justamente para valer em toda rota por default, em vez
+     * de depender de alguém lembrar de anotar cada controller novo.
+     *
+     * Rotas caras usam `@HeavyRoute()` e caem numa cota muito mais apertada — a exportação de
+     * tenant é a primeira (§4.3 item 7).
+     */
+    { provide: APP_GUARD, useClass: GlobalRateLimitGuard },
   ],
 })
 export class AppModule {}

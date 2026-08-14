@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createDb, createPool, withTenant, type Database, type TenantContext } from "db";
 import type { Kysely } from "kysely";
+import { SYSTEM_PROFILE_SEEDS } from "../../src/modules/permissions/permission-profiles.service.js";
 
 /**
  * Duas conexões deliberadamente distintas, espelhando exatamente o que a aplicação real usa
@@ -61,11 +62,100 @@ export interface SyntheticUser {
 export async function createSyntheticOrg(namePrefix: string): Promise<SyntheticOrg> {
   const id = randomUUID();
   const slug = `${namePrefix}-${id.slice(0, 8)}`;
-  await getMigratorDb()
+  const db = getMigratorDb();
+  await db
     .insertInto("organizations")
     .values({ id, name: `${namePrefix} (teste Fase 2)`, slug })
     .execute();
+
+  /**
+   * Fase 3 (doc 14 §2, escopo 5): uma organização sintética é inserida direto, sem passar pelo
+   * bootstrap real — então ela não recebe as faixas de alçada nem as taxonomias que
+   * `insertApprovalTierSeeds`/`insertTaxonomySeeds` semeiam em `POST /organizations/bootstrap`.
+   * Sem isto, todo spec que exercita desconto quebra em `beforeAll` com "no result" ao procurar
+   * a faixa automática, e specs que criam empresa/lead/tarefa passariam a depender de uma lista
+   * de escolha vazia. Semear aqui mantém a organização de teste equivalente a uma real nas
+   * tabelas de configuração — que é a premissa de todos estes testes de integração.
+   *
+   * Escada idêntica à do bootstrap (0-15 automático / 15-30 Gestor / 30-50 Diretor). Specs que
+   * precisam de outro teto usam `setOrgDiscountThreshold`/`setOrgTopTierCeiling`.
+   */
+  await db
+    .insertInto("approval_tiers")
+    .values([
+      {
+        organization_id: id,
+        level: 1,
+        min_percent: 0,
+        max_percent: 15,
+        auto_approve: true,
+        required_capability: null,
+        deadline_hours: null,
+      },
+      {
+        organization_id: id,
+        level: 2,
+        min_percent: 15,
+        max_percent: 30,
+        auto_approve: false,
+        required_capability: "approvals.decide",
+        deadline_hours: 24,
+      },
+      {
+        organization_id: id,
+        level: 3,
+        min_percent: 30,
+        max_percent: 50,
+        auto_approve: false,
+        required_capability: "approvals.decide.exception",
+        deadline_hours: 48,
+      },
+    ])
+    .execute();
+
   return { id, slug, name: namePrefix };
+}
+
+/**
+ * Fase 1 do doc 14: a permissão virou DADO (`permission_profiles.capabilities`, migration
+ * 0036) e um `member` sem perfil atribuído não tem capacidade nenhuma — recebe 403 real nos
+ * guards de escrita. Isso é o comportamento correto (o modelo antigo comparava
+ * `slug !== "visualizador"`, então "sem perfil" passava por acidente do `!==`), e não afeta
+ * dado real: no banco de dev, todos os usuários sem perfil são `org_admin`, que é papel
+ * estrutural e passa sempre.
+ *
+ * Um `member` de teste, porém, precisa refletir o usuário real — que sempre nasce com perfil,
+ * porque o convite (`POST /users/invite`) exige um. Este helper passa a garantir o perfil
+ * padrão de escrita comercial da organização sintética, para que specs de OUTROS assuntos
+ * (IDOR, aprovações) não fiquem testando permissão sem querer.
+ */
+async function ensureBusinessWriteProfile(org: SyntheticOrg): Promise<string> {
+  const existing = await getMigratorDb()
+    .selectFrom("permission_profiles")
+    .select("id")
+    .where("organization_id", "=", org.id)
+    .where("slug", "=", "executivo-comercial")
+    .executeTakeFirst();
+  if (existing) return existing.id;
+
+  const created = await getMigratorDb()
+    .insertInto("permission_profiles")
+    .values({
+      organization_id: org.id,
+      slug: "executivo-comercial",
+      name: "Executivo Comercial",
+      capabilities: JSON.stringify([
+        "business.write",
+        "reports.view",
+        "sales_targets.write",
+        "approvals.decide",
+        "ai.governance",
+      ]),
+      is_system: true,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  return created.id;
 }
 
 export async function createSyntheticUser(
@@ -73,9 +163,16 @@ export async function createSyntheticUser(
   email: string,
   role: "org_admin" | "member" = "member",
 ): Promise<SyntheticUser> {
+  const permissionProfileId = role === "member" ? await ensureBusinessWriteProfile(org) : null;
   const row = await getMigratorDb()
     .insertInto("users")
-    .values({ organization_id: org.id, email, name: email, role })
+    .values({
+      organization_id: org.id,
+      email,
+      name: email,
+      role,
+      ...(permissionProfileId ? { permission_profile_id: permissionProfileId } : {}),
+    })
     .returning(["id", "email", "role"])
     .executeTakeFirstOrThrow();
   return row;
@@ -122,10 +219,20 @@ export async function createSyntheticPipelineStage(
   return { pipelineId: pipeline.id, stageId: stage.id };
 }
 
-export async function createSyntheticCompany(org: SyntheticOrg, name: string): Promise<string> {
+export async function createSyntheticCompany(
+  org: SyntheticOrg,
+  name: string,
+  overrides: { taxId?: string; domain?: string; sector?: string } = {},
+): Promise<string> {
   const row = await getMigratorDb()
     .insertInto("companies")
-    .values({ organization_id: org.id, name })
+    .values({
+      organization_id: org.id,
+      name,
+      ...(overrides.taxId !== undefined ? { tax_id: overrides.taxId } : {}),
+      ...(overrides.domain !== undefined ? { domain: overrides.domain } : {}),
+      ...(overrides.sector !== undefined ? { sector: overrides.sector } : {}),
+    })
     .returning(["id"])
     .executeTakeFirstOrThrow();
   return row.id;
@@ -208,14 +315,107 @@ export async function createSyntheticProposal(
   return { id: proposal.id, itemIds };
 }
 
+/**
+ * Fase 3 (doc 14 §2, escopo 5): o teto de auto-aprovação deixou de ser uma coluna
+ * (`organizations.discount_approval_threshold_percent`) e passou a ser o `max_percent` da faixa
+ * automática de `approval_tiers` (migration 0042). Este helper move esse teto — e empurra o
+ * `min_percent` da faixa seguinte junto, para as faixas não ficarem sobrepostas, exatamente como
+ * `OrganizationsService.updateApprovalSettings` faz na API real.
+ */
 export async function setOrgDiscountThreshold(
   org: SyntheticOrg,
   thresholdPercent: number,
 ): Promise<void> {
-  await getMigratorDb()
-    .updateTable("organizations")
-    .set({ discount_approval_threshold_percent: String(thresholdPercent) })
-    .where("id", "=", org.id)
+  const db = getMigratorDb();
+  const auto = await db
+    .selectFrom("approval_tiers")
+    .select(["id", "level"])
+    .where("organization_id", "=", org.id)
+    .where("auto_approve", "=", true)
+    .executeTakeFirstOrThrow();
+
+  await db
+    .updateTable("approval_tiers")
+    .set({ max_percent: String(thresholdPercent) })
+    .where("id", "=", auto.id)
+    .execute();
+  await db
+    .updateTable("approval_tiers")
+    .set({ min_percent: String(thresholdPercent) })
+    .where("organization_id", "=", org.id)
+    .where("level", "=", auto.level + 1)
+    .execute();
+}
+
+/**
+ * Fase 3: teto da ÚLTIMA faixa — o maior desconto que alguma alçada consegue aprovar. Acima
+ * disto o envio da proposta é recusado, porque nenhuma alçada cobre o valor.
+ */
+export async function setOrgTopTierCeiling(
+  org: SyntheticOrg,
+  ceilingPercent: number,
+): Promise<void> {
+  const db = getMigratorDb();
+  const top = await db
+    .selectFrom("approval_tiers")
+    .select(["id"])
+    .where("organization_id", "=", org.id)
+    .orderBy("level", "desc")
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("approval_tiers")
+    .set({ max_percent: String(ceilingPercent) })
+    .where("id", "=", top.id)
+    .execute();
+}
+
+/**
+ * Fase 3: atribui a um usuário sintético o perfil de sistema de um slug (ex. `gestor-comercial`,
+ * `diretor-comercial`) — é assim que um teste consegue exercitar uma faixa de alçada que exige
+ * uma capability específica, em vez de depender de `org_admin` (que passa sempre por ser papel
+ * estrutural e por isso não prova nada sobre a alçada).
+ */
+export async function assignProfileBySlug(
+  org: SyntheticOrg,
+  userId: string,
+  slug: string,
+): Promise<void> {
+  const db = getMigratorDb();
+  let profile = await db
+    .selectFrom("permission_profiles")
+    .select(["id"])
+    .where("organization_id", "=", org.id)
+    .where("slug", "=", slug)
+    .executeTakeFirst();
+
+  if (!profile) {
+    // Organização sintética não passa pelo bootstrap, então só tem os perfis que algum helper
+    // criou. Cria sob demanda a partir de `SYSTEM_PROFILE_SEEDS` — a MESMA fonte de verdade que
+    // o bootstrap usa, para o teste não afirmar sobre capacidades inventadas aqui.
+    const seed = SYSTEM_PROFILE_SEEDS.find((candidate) => candidate.slug === slug);
+    if (!seed) {
+      throw new Error(
+        `slug de perfil desconhecido em teste: ${slug} (não está em SYSTEM_PROFILE_SEEDS)`,
+      );
+    }
+    profile = await db
+      .insertInto("permission_profiles")
+      .values({
+        organization_id: org.id,
+        slug: seed.slug,
+        name: seed.name,
+        job_role: seed.job_role,
+        capabilities: JSON.stringify(seed.capabilities),
+        is_system: true,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+  }
+
+  await db
+    .updateTable("users")
+    .set({ permission_profile_id: profile.id, role: "member" })
+    .where("id", "=", userId)
     .execute();
 }
 
@@ -243,6 +443,60 @@ export async function createSyntheticCalendarEvent(
       starts_at: startsAt.toISOString(),
       ends_at: endsAt.toISOString(),
       timezone: "America/Sao_Paulo",
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** doc 14 Fase 7 (dedup/busca global) — pessoa sintética mínima, inserida direto (bypass de `PeopleService.create`). */
+export async function createSyntheticPerson(
+  org: SyntheticOrg,
+  name: string,
+  emails: string[] = [],
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("people")
+    .values({ organization_id: org.id, name, emails })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
+/** doc 14 Fase 7 — vínculo N:N `company_people` sintético (mesma tabela usada pelo merge de duplicata). */
+export async function linkSyntheticCompanyPerson(
+  org: SyntheticOrg,
+  companyId: string,
+  personId: string,
+): Promise<void> {
+  await getMigratorDb()
+    .insertInto("company_people")
+    .values({ organization_id: org.id, company_id: companyId, person_id: personId })
+    .execute();
+}
+
+/** doc 14 Fase 7 (ações em massa/dedup) — tarefa sintética mínima, inserida direto (bypass de `TasksService.create`). */
+export async function createSyntheticTask(
+  org: SyntheticOrg,
+  spec: {
+    title: string;
+    companyId?: string;
+    personId?: string;
+    assigneeUserId?: string;
+    createdByUserId?: string;
+    priority?: "alta" | "media" | "baixa";
+  },
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("tasks")
+    .values({
+      organization_id: org.id,
+      title: spec.title,
+      company_id: spec.companyId ?? null,
+      person_id: spec.personId ?? null,
+      assignee_user_id: spec.assigneeUserId ?? null,
+      created_by_user_id: spec.createdByUserId ?? null,
+      priority: spec.priority ?? "media",
     })
     .returning(["id"])
     .executeTakeFirstOrThrow();

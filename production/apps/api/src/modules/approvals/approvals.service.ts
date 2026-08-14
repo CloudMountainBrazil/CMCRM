@@ -13,6 +13,7 @@ import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProposalsService } from "../proposals/proposals.service.js";
+import { ApprovalTiersService } from "../permissions/approval-tiers.service.js";
 import type { DecideApprovalItemDto } from "./dto/decide-approval-item.dto.js";
 
 const APPROVAL_COLUMNS = [
@@ -29,6 +30,11 @@ const APPROVAL_COLUMNS = [
   "approvals.status",
   "approvals.created_at as createdAt",
   "approvals.updated_at as updatedAt",
+  // Fase 6 do doc 14: a central de pendências do Meu Dia mostra prazo e alçada da aprovação —
+  // as colunas já existiam (migration 0042) e simplesmente não eram lidas.
+  "approvals.deadline_at as deadlineAt",
+  "approvals.required_tier_level as requiredTierLevel",
+  "approvals.current_tier_level as currentTierLevel",
 ] as const;
 
 const ITEM_COLUMNS = [
@@ -81,6 +87,8 @@ export class ApprovalsService {
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(EventEmitter2) private readonly events: EventEmitter2,
+    // Fase 3 (doc 14 §2, escopo 5) — teto de auto-aprovação vem das faixas, não de uma coluna.
+    @Inject(ApprovalTiersService) private readonly approvalTiers: ApprovalTiersService,
   ) {}
 
   private async resolveActor(
@@ -384,14 +392,14 @@ export class ApprovalsService {
           item.proposalItemId,
         );
       } else {
-        const orgThreshold = await withTenant(this.db, tenantContext, async (trx) => {
-          const org = await trx
-            .selectFrom("organizations")
-            .select("discount_approval_threshold_percent as threshold")
-            .where("id", "=", tenantContext.organizationId)
-            .executeTakeFirstOrThrow();
-          return Number(org.threshold);
-        });
+        /**
+         * Fase 3 (doc 14 §2, escopo 5): rejeitar continua capando o desconto no teto de
+         * AUTO-APROVAÇÃO — o `max_percent` da faixa automática de `approval_tiers`, que é o
+         * substituto exato do antigo `organizations.discount_approval_threshold_percent`.
+         * Capar no teto da faixa em que o item caiu deixaria o desconto ainda pendente de
+         * aprovação depois de uma rejeição, o que não é rejeitar.
+         */
+        const orgThreshold = await this.approvalTiers.autoApproveCeiling(tenantContext);
         await this.proposals.capItemDiscount(
           tenantContext,
           viewerEmail,

@@ -5,6 +5,7 @@ services:
     image: postgres:17
     container_name: cmcrm-prod-keycloak-db
     restart: unless-stopped
+    mem_limit: 768m
     environment:
       POSTGRES_DB: keycloak
       POSTGRES_USER: keycloak
@@ -23,6 +24,7 @@ services:
     image: quay.io/keycloak/keycloak:26.4
     container_name: cmcrm-prod-keycloak
     restart: unless-stopped
+    mem_limit: 1536m
     # start-dev por enquanto (host de desenvolvimento, cmcrm-dev-01) — troca para `start`
     # com TLS/hostname real fica para a Fase 14 (hardening e release), não bloqueia a
     # Fase 0. Instância nova e nomeada como produção desde já (não cmcrm-spike03-*), para

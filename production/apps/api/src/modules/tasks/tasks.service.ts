@@ -9,11 +9,33 @@ import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
 import type { CreateTaskDto } from "./dto/create-task.dto.js";
 import type { UpdateTaskDto } from "./dto/update-task.dto.js";
+import type { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
+
+/**
+ * Fase 7 do doc 14 — quando o chamador SABE que a criação está ligada a uma execução real de
+ * IA (o listener de aprovação, `ai-approval-decision.listener.ts`), passa o `aiRunId`/
+ * `approvalId` reais aqui para a entrada de `ai_action_undo_log` carregar a proveniência
+ * completa. Omitido (ex. `AccountIntelligencePanel.tsx` → `POST /tasks` direto, sem passar por
+ * aprovação) → gravado com `null` nos dois, mesmo assim (ver `dto.origin` abaixo).
+ */
+export interface CreateTaskAiContext {
+  aiRunId: string | null;
+  approvalId: string | null;
+  /** Sobrescreve o `action_type` gravado em `ai_action_undo_log` (default: derivado de `dto.origin`) — ex. `sync_meeting_to_crm`, que também cria tarefas com `origin: 'reuniao'` mas não é `create_meeting_action_items`. */
+  actionType?: string;
+}
+
+export interface BulkTaskActionResult {
+  updated: number;
+  /** Ids que vieram no pedido mas ficaram fora do escopo de visibilidade do viewer — nunca tocados (doc 14 Fase 7: id fora do escopo é ignorado silenciosamente, nunca 403 — mesma filosofia de `list`/`findById`, que já excluem em vez de recusar). */
+  skipped: string[];
+}
 
 interface ViewerScope {
   userId: string;
@@ -58,6 +80,7 @@ export class TasksService {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
   ) {}
 
   private async resolveViewer(trx: Transaction<Database>, email: string): Promise<ViewerScope> {
@@ -109,6 +132,22 @@ export class TasksService {
       return sql<boolean>`(tasks.assignee_user_id = ${viewer.userId} or tasks.created_by_user_id = ${viewer.userId})`;
     }
     return null;
+  }
+
+  /**
+   * Entrypoint público para OUTRO módulo aplicar o MESMO recorte de `tasks` sem reimplementar a
+   * regra — `resolveViewer`/`resolveScopeCondition` continuam privados (encapsulamento normal
+   * do módulo), só este método é exposto. Nasceu do achado Alto da revisão de segurança da Fase
+   * 7 (doc 14): `AiActionsService` fazia SELECT/DELETE direto em `tasks` no caminho de "desfazer
+   * ação de IA" sem nenhum recorte por perfil — `opportunities`/`leads` já delegavam
+   * corretamente (`OpportunitiesService.findById`/`LeadsService.update`), só `tasks` ficou de
+   * fora. `trx` é recebido de fora (não abre transação própria) para o chamador poder aplicar a
+   * checagem de escopo DENTRO da mesma transação que faz a leitura/escrita real — sem esse
+   * cuidado, a checagem viraria mais um passo TOCTOU.
+   */
+  async resolveTaskScopeCondition(trx: Transaction<Database>, viewerEmail: string) {
+    const viewer = await this.resolveViewer(trx, viewerEmail);
+    return this.resolveScopeCondition(trx, viewer);
   }
 
   private selectDetail(trx: Transaction<Database>, id?: string) {
@@ -195,7 +234,12 @@ export class TasksService {
     if (!row) throw new BadRequestException("responsável inválido");
   }
 
-  async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateTaskDto) {
+  async create(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateTaskDto,
+    aiContext?: CreateTaskAiContext,
+  ) {
     const actorScope = await withTenant(this.db, tenantContext, (trx) =>
       this.resolveViewer(trx, viewerEmail),
     );
@@ -204,7 +248,7 @@ export class TasksService {
       await this.assertOpportunityRef(tenantContext, viewerEmail, dto.opportunityId);
     if (dto.personId) await this.assertPersonRef(tenantContext, dto.personId);
 
-    return withTenant(this.db, tenantContext, async (trx) => {
+    const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.assigneeUserId) await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
 
       const inserted = await trx
@@ -226,6 +270,27 @@ export class TasksService {
         .executeTakeFirstOrThrow();
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
+
+    // Fase 7 do doc 14 — toda tarefa criada por IA (origin 'ia', ex. create_task/o botão direto
+    // da aba Inteligência; ou 'reuniao', ex. create_meeting_action_items/sync_meeting_to_crm)
+    // grava sua entrada de undo aqui, num único lugar — nunca duplicado no listener, que só
+    // precisa passar `aiContext` quando tiver aiRunId/approvalId reais (o botão direto não tem,
+    // e por isso grava com os dois `null`, limitação documentada em `CreateTaskAiContext`).
+    if (dto.origin === "ia" || dto.origin === "reuniao") {
+      await this.aiRuns.recordUndoLog(tenantContext, {
+        aiRunId: aiContext?.aiRunId ?? null,
+        approvalId: aiContext?.approvalId ?? null,
+        actionType:
+          aiContext?.actionType ??
+          (dto.origin === "reuniao" ? "create_meeting_action_items" : "create_task"),
+        entityTable: "tasks",
+        entityId: created.id,
+        undoPayload: { taskId: created.id },
+        performedByUserId: actorScope.userId,
+      });
+    }
+
+    return created;
   }
 
   async update(tenantContext: TenantContext, viewerEmail: string, id: string, dto: UpdateTaskDto) {
@@ -288,6 +353,62 @@ export class TasksService {
         .execute();
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `PATCH /tasks/bulk` — ação em massa real da seleção múltipla de `TasksPage` (doc 14 Fase 7).
+   * MESMO filtro de escopo de `update()`/`complete()`: nunca confia só nos ids recebidos — filtra
+   * pelo escopo real do viewer primeiro, e um id fora do escopo (de outra equipe, de outro
+   * responsável) é ignorado silenciosamente (relatado em `skipped`), nunca executa.
+   */
+  async bulkAction(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: BulkTaskActionDto,
+  ): Promise<BulkTaskActionResult> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+
+      if (dto.action === "reassign") {
+        if (!dto.assigneeUserId)
+          throw new BadRequestException("informe assigneeUserId para reatribuir");
+        await this.assertAssigneeInOrg(trx, dto.assigneeUserId);
+      }
+      if (dto.action === "set-priority" && !dto.priority) {
+        throw new BadRequestException("informe priority para mudar prioridade");
+      }
+
+      let visibleBuilder = trx.selectFrom("tasks").select("tasks.id").where("id", "in", dto.ids);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) visibleBuilder = visibleBuilder.where(scopeCondition);
+      const visibleRows = await visibleBuilder.execute();
+      const visibleIds = visibleRows.map((row) => row.id);
+      const skipped = dto.ids.filter((id) => !visibleIds.includes(id));
+
+      if (visibleIds.length === 0) return { updated: 0, skipped };
+
+      if (dto.action === "complete") {
+        await trx
+          .updateTable("tasks")
+          .set({ status: "concluida", completed_at: new Date().toISOString() })
+          .where("id", "in", visibleIds)
+          .execute();
+      } else if (dto.action === "reassign") {
+        await trx
+          .updateTable("tasks")
+          .set({ assignee_user_id: dto.assigneeUserId! })
+          .where("id", "in", visibleIds)
+          .execute();
+      } else {
+        await trx
+          .updateTable("tasks")
+          .set({ priority: dto.priority! })
+          .where("id", "in", visibleIds)
+          .execute();
+      }
+
+      return { updated: visibleIds.length, skipped };
     });
   }
 

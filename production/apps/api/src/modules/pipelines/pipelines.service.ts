@@ -1,6 +1,12 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import type { CreatePipelineDto } from "./dto/create-pipeline.dto.js";
 import type { CreateStageDto } from "./dto/create-stage.dto.js";
@@ -11,6 +17,7 @@ const PIPELINE_COLUMNS = [
   "id",
   "name",
   "is_default as isDefault",
+  "deal_type as dealType",
   "created_at as createdAt",
 ] as const;
 
@@ -49,10 +56,14 @@ function stageTone(type: string): "success" | "danger" | null {
  * já suportava isso desde a migration 0005 (`opportunities.pipeline_id`, RLS e grants completos
  * em `pipelines`/`stages` para `cmcrm_app`) — nenhuma migration nova foi necessária para
  * multi-pipeline em si, só para a coluna `stages.is_active` (migration 0033, "ativar/desativar
- * etapa"). `OpportunitiesService.resolveDefaultPipelineAndStage()`/`moveStage()` continuam
- * dirigidos pelo pipeline com `is_default = true` — criar um pipeline novo não muda o Kanban
- * de Oportunidades até ele ser marcado como padrão (nenhuma mudança estrutural em
- * `Kanban.tsx`/`OpportunitiesPage.tsx` além do badge "Desativada" numa etapa inativa).
+ * etapa"). `OpportunitiesService.resolveDefaultPipelineAndStage()` era dirigido só pelo
+ * pipeline com `is_default = true` — criar um pipeline novo não mudava nada.
+ *
+ * **Fase 5 do doc 14 (escopo 2, D19) desfez isso**: `pipelines.deal_type` (migration 0052)
+ * declara qual tipo de negócio o pipeline atende, e `resolvePipelineAndStageFor(dealType)`
+ * roteia a oportunidade nova pelo tipo dela. `is_default` continua existindo com um papel
+ * menor e bem definido: é o fallback quando o tipo não tem pipeline próprio, e é o pipeline
+ * que o Kanban abre por padrão.
  */
 @Injectable()
 export class PipelinesService {
@@ -79,12 +90,14 @@ export class PipelinesService {
 
   async createPipeline(tenantContext: TenantContext, dto: CreatePipelineDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      if (dto.dealType) await this.assertDealTypeFree(trx, dto.dealType, null);
       const created = await trx
         .insertInto("pipelines")
         .values({
           organization_id: tenantContext.organizationId,
           name: dto.name,
           is_default: false,
+          deal_type: dto.dealType ?? null,
         })
         .returning(PIPELINE_COLUMNS)
         .executeTakeFirstOrThrow();
@@ -92,12 +105,53 @@ export class PipelinesService {
     });
   }
 
-  async renamePipeline(tenantContext: TenantContext, pipelineId: string, dto: UpdatePipelineDto) {
+  /**
+   * Doc 14 Fase 5 escopo 2: um tipo de negócio tem no máximo um pipeline de destino
+   * (`pipelines_org_deal_type_uidx`). A checagem aqui existe para o usuário receber uma
+   * mensagem que diz QUAL pipeline já ocupa o tipo, em vez do 23505 cru do Postgres — o
+   * índice continua sendo a garantia real contra corrida entre dois admins.
+   */
+  private async assertDealTypeFree(
+    trx: Transaction<Database>,
+    dealType: DealType,
+    exceptPipelineId: string | null,
+  ): Promise<void> {
+    let query = trx
+      .selectFrom("pipelines")
+      .select(["id", "name"])
+      .where("deal_type", "=", dealType);
+    if (exceptPipelineId) query = query.where("id", "<>", exceptPipelineId);
+    const taken = await query.executeTakeFirst();
+    if (taken) {
+      throw new ConflictException(
+        `o tipo de negócio já é atendido pelo pipeline "${taken.name}" — remova o tipo dele antes`,
+      );
+    }
+  }
+
+  /**
+   * Nome e/ou tipo de negócio. Trocar o tipo NÃO move oportunidade nenhuma: as que já estão
+   * neste pipeline continuam onde estão (mesma regra da migração declarada na 0052) — o tipo
+   * decide apenas para onde vão as PRÓXIMAS.
+   */
+  async updatePipeline(tenantContext: TenantContext, pipelineId: string, dto: UpdatePipelineDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requirePipeline(trx, pipelineId);
+      if (dto.dealType) await this.assertDealTypeFree(trx, dto.dealType, pipelineId);
+      const patch = {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.dealType !== undefined ? { deal_type: dto.dealType } : {}),
+      };
+      if (Object.keys(patch).length === 0) {
+        return trx
+          .selectFrom("pipelines")
+          .select(PIPELINE_COLUMNS)
+          .where("id", "=", pipelineId)
+          .executeTakeFirstOrThrow();
+      }
       return trx
         .updateTable("pipelines")
-        .set({ name: dto.name })
+        .set(patch)
         .where("id", "=", pipelineId)
         .returning(PIPELINE_COLUMNS)
         .executeTakeFirstOrThrow();
@@ -317,6 +371,10 @@ export class PipelinesService {
         organization_id: organizationId,
         name: "Vendas Diretas",
         is_default: true,
+        // Doc 14 Fase 5: organização nova já nasce com destino para "nova venda" — sem isto,
+        // toda organização criada depois da migration 0052 cairia no caminho de fallback
+        // (mesma classe de bug da migration 0046/§4.3 item 23: seed no bootstrap E backfill).
+        deal_type: "nova_venda",
       })
       .execute();
 

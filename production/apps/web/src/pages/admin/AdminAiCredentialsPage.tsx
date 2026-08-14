@@ -168,6 +168,42 @@ export function AdminAiCredentialsPage() {
             options={PROVIDER_OPTIONS}
           />
         </label>
+
+        {/*
+          Fase 2 (doc 14 §2, "Escopo — adapters não provados"): o plano exige provar cada
+          adaptador com credencial real OU marcá-lo explicitamente como não suportado na UI.
+          Anthropic e Gemini nunca foram executados de verdade — o administrador precisa saber
+          disso ANTES de cadastrar uma chave e descobrir na produção.
+        */}
+        <div
+          data-testid={`provider-verification-${providerInput}`}
+          className={`flex flex-col gap-1 rounded-ds border p-3 ${
+            org.providerVerification?.[providerInput]?.verified
+              ? "border-success/40 bg-success/5"
+              : "border-warning/50 bg-warning/5"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            <Badge
+              variant={org.providerVerification?.[providerInput]?.verified ? "success" : "warning"}
+            >
+              {org.providerVerification?.[providerInput]?.verified
+                ? "Adaptador verificado"
+                : "Adaptador NÃO verificado"}
+            </Badge>
+            {org.providerVerification?.[providerInput]?.verifiedAt ? (
+              <span className="font-sans text-[11px] text-text-muted">
+                verificado em{" "}
+                {new Date(org.providerVerification[providerInput].verifiedAt!).toLocaleDateString(
+                  "pt-BR",
+                )}
+              </span>
+            ) : null}
+          </div>
+          <p className="font-sans text-xs text-text-soft">
+            {org.providerVerification?.[providerInput]?.note}
+          </p>
+        </div>
         <label className="flex flex-col gap-1.5">
           <span className="font-sans text-xs font-medium text-text">
             Cadastrar/trocar chave própria (BYO) da {PROVIDER_LABEL[providerInput]}

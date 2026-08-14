@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
 import { signOut } from "../auth/oidc.js";
@@ -14,6 +14,11 @@ export interface SidebarProps {
   navCounts: NavCounts;
   /** Fase 11.4 Parte C: gate real de `NavItem.requiresWhatsapp` ("Mensagens"), mesmo padrão de `requiresManageTeam`. */
   whatsappConfigured: boolean;
+  /**
+   * Fase 3 do doc 14 (escopo 4, D21): gate real de `NavItem.requiresPresales` (Produtos e
+   * Propostas), alimentado por `unlocked.productsProposals` do catálogo de integrações.
+   */
+  presalesConfigured: boolean;
 }
 
 /**
@@ -49,19 +54,23 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
   // Âncora + navegação manual, não `<Link>`: o `<Link>` do TanStack Router
   // força `aria-current`/`data-status` sozinho sempre que `to` bate com a
   // URL atual, sem respeitar props do chamador — isso quebraria tanto os
-  // apelidos de nav que apontam para a mesma rota do item canônico (ex.
-  // "Pipeline" → `/app/opportunities`, decisão 17) quanto o item
-  // "Administração", que precisa ficar ativo em qualquer sub-rota de
-  // `/app/admin/*`, não só em correspondência exata.
+  // apelidos de nav que apontam para a mesma rota do item canônico (na Fase 5
+  // do doc 14 sobraram só os que se distinguem por ABA — "Pipeline em risco"
+  // e "Qualidade dos dados") quanto o item "Administração", que precisa ficar
+  // ativo em qualquer sub-rota de `/app/admin/*`, não só em correspondência
+  // exata.
+  const href = item.tab ? `${item.path}?tab=${item.tab}` : item.path;
   return (
     <a
-      href={item.path}
+      href={href}
       title={item.label}
       aria-current={isActive ? "page" : undefined}
       onClick={(event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        void navigate({ to: item.path });
+        // A aba viaja na query: é o que faz o item de menu abrir a seção certa, e o que
+        // permite ao usuário guardar/compartilhar o link daquela aba.
+        void navigate({ to: item.path, search: item.tab ? { tab: item.tab } : {} });
       }}
       className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
@@ -93,27 +102,62 @@ export function Sidebar({
   user,
   navCounts,
   whatsappConfigured,
+  presalesConfigured,
 }: SidebarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const searchTab = useRouterState({
+    select: (state) => (state.location.search as { tab?: string }).tab,
+  });
   const isNarrow = useIsNarrowViewport();
   const effectiveCollapsed = collapsed || isNarrow;
 
-  const visibleNavTop = useMemo(
-    () => NAV_TOP.filter((item) => !item.requiresWhatsapp || whatsappConfigured),
-    [whatsappConfigured],
+  /**
+   * Fase 3 do doc 14: um único predicado de gate para TODOS os itens, em vez de filtrar só o
+   * `NAV_TOP`. Antes desta fase os grupos (`NAV_GROUPS`) não passavam por filtro nenhum — o que
+   * bastava enquanto só "Mensagens" tinha gate, e deixaria Produtos/Propostas visíveis sem a
+   * integração se o filtro não fosse generalizado aqui.
+   */
+  const isNavItemVisible = useCallback(
+    (item: NavItem) => {
+      if (item.requiresWhatsapp && !whatsappConfigured) return false;
+      if (item.requiresPresales && !presalesConfigured) return false;
+      return true;
+    },
+    [whatsappConfigured, presalesConfigured],
   );
 
+  const visibleNavTop = useMemo(() => NAV_TOP.filter(isNavItemVisible), [isNavItemVisible]);
+
+  /**
+   * Desempate por rótulo canônico: dois itens que apontam para o mesmo path sem aba (não há
+   * nenhum hoje — a Fase 5 do doc 14 desfez os dois casos que existiam) marcariam os dois como
+   * ativos, então só o primeiro registrado vence.
+   */
   const canonicalLabelForPath = useMemo(() => {
     const map = new Map<string, string>();
     for (const item of [...ALL_NAV_ITEMS]) {
-      if (!map.has(item.path)) map.set(item.path, item.label);
+      const key = item.tab ? `${item.path}?${item.tab}` : item.path;
+      if (!map.has(key)) map.set(key, item.label);
     }
     return map;
   }, []);
 
+  /**
+   * Doc 14 Fase 5: itens que compartilham path se distinguem pela ABA. "Relatórios" (sem aba)
+   * só fica ativo quando não há aba selecionada; "Pipeline em risco" só quando a aba dele está
+   * na URL. Comparar apenas o pathname acenderia os três ao mesmo tempo.
+   */
   function isActive(item: NavItem): boolean {
-    return pathname === item.path && canonicalLabelForPath.get(item.path) === item.label;
+    if (pathname !== item.path) return false;
+    const activeTab = typeof searchTab === "string" ? searchTab : null;
+    if (item.tab) return activeTab === item.tab;
+    const sameRouteHasTabbedSibling = ALL_NAV_ITEMS.some(
+      (other) => other.path === item.path && other.tab,
+    );
+    if (sameRouteHasTabbedSibling && activeTab) return false;
+    const key = item.path;
+    return canonicalLabelForPath.get(key) === item.label;
   }
 
   function countFor(item: NavItem): number | undefined {
@@ -179,7 +223,7 @@ export function Sidebar({
               </div>
             ) : null}
             <div className="flex flex-col gap-0.5">
-              {group.items.map((item) => (
+              {group.items.filter(isNavItemVisible).map((item) => (
                 <NavLink
                   key={item.label}
                   item={item}

@@ -1,4 +1,4 @@
-import { apiGet } from "./client.js";
+import { apiGet, apiPost, apiPut } from "./client.js";
 
 export interface TodayTrendMetric {
   value: number;
@@ -47,4 +47,170 @@ export function getTodayMetrics(): Promise<TodayMetricsDto> {
 /** Fila real de recomendações de IA pendentes (categoria 'ia' de `approvals`, doc 12 §3 Fase 2). */
 export function getTodayRecommendations(): Promise<TodayRecommendationDto[]> {
   return apiGet("/today/recommendations");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+// Fase 6 do doc 14 (escopo 2) — o agregador. A tela passa a fazer UMA requisição em vez de 7.
+// Os endpoints antigos continuam existindo: outras telas e a suíte e2e os usam.
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+
+export type MyDayBlock =
+  "pendencias" | "painel_comercial" | "briefing" | "foco" | "metas_pessoais" | "agenda" | "equipe";
+
+export interface TodayOverviewDto {
+  role: {
+    userId: string | null;
+    isManager: boolean;
+    profileSlug: string | null;
+    teamMemberCount: number;
+  };
+  preferences: { hiddenBlocks: MyDayBlock[] };
+  pending: {
+    approvals: Array<{
+      id: string;
+      category: string;
+      categoryLabel: string;
+      subject: string;
+      pendingItems: number;
+      totalItems: number;
+      deadlineAt: string | null;
+      overdue: boolean;
+      requiredTierLevel: number | null;
+      currentTierLevel: number | null;
+      requestedByUserName: string | null;
+      relatedOpportunityId: string | null;
+      createdAt: string;
+      items: Array<{ id: string; label: string; status: string }>;
+    }>;
+    aiRecommendations: TodayRecommendationDto[];
+    overdueTasks: Array<{
+      id: string;
+      title: string;
+      dueAt: string | null;
+      priority: string;
+      companyId: string | null;
+    }>;
+    overdueClosings: Array<{
+      id: string;
+      name: string;
+      value: number;
+      expectedCloseDate: string | null;
+      daysOverdue: number;
+    }>;
+    waitingCommunications: Array<{
+      id: string;
+      channel: string;
+      contactName: string | null;
+      lastMessageAt: string | null;
+    }>;
+    ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
+  };
+  commercial: TodayMetricsDto & {
+    originDistribution: Array<{ key: string; label: string; value: number }>;
+    monthTarget: {
+      label: string;
+      targetValue: number;
+      actualValue: number;
+      attainmentRatio: number;
+      status: string;
+      unit: string;
+    } | null;
+  };
+  briefing: {
+    lines: string[];
+    status: "sem_briefing" | "em_execucao" | "concluido" | "falha";
+    generatedAt: string | null;
+    runId: string | null;
+    errorMessage: string | null;
+  };
+  focus: {
+    opportunities: Array<{
+      id: string;
+      name: string;
+      value: number;
+      severity: string;
+      why: string[];
+    }>;
+    accountsAtRisk: Array<{
+      companyId: string;
+      name: string;
+      score: number;
+      previousScore: number | null;
+      delta: number | null;
+      capturedOn: string;
+      previousCapturedOn: string | null;
+      topFactor: string | null;
+    }>;
+    riskSeriesIncomplete: boolean;
+  };
+  personalTargets: Array<{
+    id: string;
+    label: string;
+    metricLabel: string;
+    unit: string;
+    targetValue: number;
+    actualValue: number;
+    attainmentRatio: number;
+    status: string;
+  }>;
+  agenda: {
+    meetings: Array<{ id: string; title: string; scheduledAt: string; status: string }>;
+    calendarEvents: Array<{ id: string; title: string; startsAt: string; endsAt: string | null }>;
+    tasks: Array<{
+      id: string;
+      title: string;
+      dueAt: string | null;
+      status: string;
+      priority: string;
+    }>;
+  };
+  team: {
+    ranking: Array<{
+      userId: string;
+      name: string;
+      openValue: number;
+      wonValue12m: number;
+      openCount: number;
+    }>;
+    interventions: Array<{ userId: string; name: string; reason: string }>;
+  } | null;
+  generatedAt: string;
+}
+
+export function getTodayOverview(): Promise<TodayOverviewDto> {
+  return apiGet("/today/overview");
+}
+
+export function saveMyDayPreferences(
+  hiddenBlocks: MyDayBlock[],
+): Promise<{ hiddenBlocks: MyDayBlock[] }> {
+  return apiPut("/today/preferences", { hiddenBlocks });
+}
+
+export function generateDailyBriefing(): Promise<TodayOverviewDto["briefing"]> {
+  return apiPost("/today/briefing", {});
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+// Fase 7 do doc 14 — digest proativo: entrega o MESMO briefing de sempre, adiantado de manhã
+// para quem optar, nunca uma segunda análise (índice único de `daily_briefings` garante isso).
+// ═══════════════════════════════════════════════════════════════════════════════════════════
+
+export type DigestChannel = "email" | "whatsapp";
+
+export interface DigestPreferencesDto {
+  digestEnabled: boolean;
+  digestChannel: DigestChannel | null;
+  channelAvailability: Record<DigestChannel, boolean>;
+}
+
+export function getDigestPreferences(): Promise<DigestPreferencesDto> {
+  return apiGet("/today/digest-preferences");
+}
+
+export function saveDigestPreferences(
+  digestEnabled: boolean,
+  digestChannel: DigestChannel | null,
+): Promise<{ digestEnabled: boolean; digestChannel: DigestChannel | null }> {
+  return apiPut("/today/digest-preferences", { digestEnabled, digestChannel });
 }

@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { Badge } from "design-system";
+import { useEffect, useState } from "react";
+import { Badge, FileDropzone } from "design-system";
+import { useShellData } from "../../shell/useSession.js";
 import type { BadgeVariant } from "design-system";
-import { ApiError } from "../../api/client.js";
 import {
   listDocuments,
-  uploadDocument,
+  uploadDocumentWithProgress,
   type DocumentDto,
   type DocumentStatus,
 } from "../../api/documents.js";
@@ -46,13 +46,39 @@ export interface DocumentsPanelProps {
  * padrão de `useMyDayTasks`/`useCommunicationsQueue`) enquanto algum documento está
  * `processando`, para refletir o resultado do processamento sem reload.
  */
+/**
+ * Fase 3 do doc 14 (escopo 6): allowlist espelhada do backend (`multipart-upload.ts`, perfil
+ * `documento`). Deliberadamente **sem** `.html`, `.svg` e `.js` — são executáveis no navegador e,
+ * servidos a partir do domínio da aplicação, viram XSS ou phishing com URL confiável.
+ *
+ * ⚠ Manter em sincronia com `PROFILES.documento` do backend. A duplicação é consciente: o backend
+ * não pode confiar no cliente, e o cliente não deve gastar rede com um arquivo que será recusado.
+ */
+const DOCUMENT_EXTENSIONS = [
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".xls",
+  ".xlsx",
+  ".ppt",
+  ".pptx",
+  ".txt",
+  ".csv",
+  ".md",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".webp",
+  ".zip",
+] as const;
+
 export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps) {
+  // Fase 3 (A6): o limite real desta organização, não um número cravado no código.
+  const { organization } = useShellData();
+  const uploadMaxBytes = organization?.uploadMaxBytes ?? 25 * 1024 * 1024;
   const [documents, setDocuments] = useState<DocumentDto[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -74,35 +100,26 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
     return () => clearInterval(interval);
   }, [documents]);
 
-  async function handleFileChange() {
-    const file = inputRef.current?.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setError(null);
-    try {
-      await uploadDocument(file, { companyId, opportunityId });
-      setGeneration((g) => g + 1);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível enviar o documento.");
-    } finally {
-      setUploading(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  }
-
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
-        <input
-          ref={inputRef}
-          type="file"
-          disabled={uploading}
-          onChange={() => void handleFileChange()}
-          className="font-sans text-xs text-text"
-        />
-        {uploading ? <span className="font-sans text-xs text-text-muted">Enviando…</span> : null}
-      </div>
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {/*
+        Fase 3 do doc 14 (escopo 6, decisão D09): era um `<input type="file">` solto — um arquivo por
+        vez, sem progresso, sem lista, e **aceitando qualquer tipo de arquivo** (achado explícito do
+        §2). Agora é o `FileDropzone`: arrastar-soltar e botão, lote, progresso por arquivo e retry
+        individual. A allowlist é a MESMA do backend (`multipart-upload.ts`, perfil `documento`) —
+        aqui ela evita gastar rede com um arquivo que seria recusado, lá ela é a barreira de verdade.
+      */}
+      <FileDropzone
+        data-testid="documents-dropzone"
+        accept={DOCUMENT_EXTENSIONS}
+        maxBytes={uploadMaxBytes}
+        label="Arraste documentos aqui ou clique para escolher"
+        hint="O arquivo passa por verificação antivírus e extração de texto antes de ficar disponível."
+        upload={(file, onProgress) =>
+          uploadDocumentWithProgress(file, { companyId, opportunityId }, onProgress)
+        }
+        onQueueSettled={() => setGeneration((g) => g + 1)}
+      />
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : documents.length === 0 ? (
@@ -112,6 +129,16 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
           {documents.map((document) => (
             <div
               key={document.id}
+              /**
+               * Fase 3 do doc 14: identificador estável para a LISTA de documentos já persistidos,
+               * distinta da fila transitória do `FileDropzone`. Existe por um motivo concreto: com o
+               * dropzone, o nome do arquivo passa a aparecer na tela assim que ele entra na fila —
+               * **antes** de o upload terminar. Qualquer código (ou teste) que usava "nome visível"
+               * como "upload concluído" passou a seguir adiante cedo demais; o e2e de documentos
+               * fazia isso e abortava o XHR ao fechar a aba. O sinal correto de "documento existe" é
+               * uma linha desta lista.
+               */
+              data-testid="document-row"
               className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2">

@@ -1,25 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import {
-  Badge,
-  type BadgeVariant,
-  DataTable,
-  EmptyState,
-  FilterBar,
-  SkeletonStack,
-} from "design-system";
+import { Badge, DataTable, EmptyState, FilterBar, SkeletonStack } from "design-system";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { formatLastInteraction } from "../companies/format.js";
 import { CreatePersonDialog } from "./CreatePersonDialog.js";
-import { decisionRoleLabel } from "./format.js";
+import { decisionRoleLabel, influenceBadge, stanceBadge } from "./format.js";
 
-const INFLUENCE_VARIANT: Record<string, BadgeVariant> = {
-  alta: "success",
-  media: "warning",
-  baixa: "inactive",
-};
-const INFLUENCE_LABEL: Record<string, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
+/**
+ * Fase 4 do doc 14 (§4.2): os mapas de influência que viviam aqui foram para `format.js` e
+ * passaram a aceitar as DUAS grafias que existiam em produção (`alta/media/baixa` desta tela e
+ * `alto/medio/baixo` do `AccountIntelligencePanel`), normalizando na leitura. Duplicar o mapa em
+ * cada tela foi o que permitiu as duas divergirem sem ninguém notar.
+ */
 
 /**
  * Pessoas (Fase 2, doc 10 §3, módulo `people`) — primeira vez que esta lista existe em
@@ -76,14 +69,28 @@ export function PeoplePage() {
       id: "influencia",
       header: "Influência",
       accessorFn: (row) => row.influence ?? "",
-      cell: ({ row }) =>
-        row.original.influence ? (
-          <Badge variant={INFLUENCE_VARIANT[row.original.influence] ?? "inactive"}>
-            {INFLUENCE_LABEL[row.original.influence] ?? row.original.influence}
-          </Badge>
+      cell: ({ row }) => {
+        const badge = influenceBadge(row.original.influence);
+        return badge ? (
+          <Badge variant={badge.variant}>{badge.label}</Badge>
         ) : (
           <span className="text-text-muted">—</span>
-        ),
+        );
+      },
+    },
+    {
+      /** Campo NOVO da Fase 4 (D11) — postura, distinta do papel na decisão. */
+      id: "postura",
+      header: "Postura",
+      accessorFn: (row) => row.stance ?? "",
+      cell: ({ row }) => {
+        const badge = stanceBadge(row.original.stance);
+        return badge ? (
+          <Badge variant={badge.variant}>{badge.label}</Badge>
+        ) : (
+          <span className="text-text-muted">—</span>
+        );
+      },
     },
     {
       id: "ultima",

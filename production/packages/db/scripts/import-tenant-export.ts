@@ -1,0 +1,346 @@
+import "dotenv/config";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
+
+/**
+ * Reimportação do arquivo gerado por `GET /privacy/export` (Fase 1 do doc 14 §2 item 5 — o
+ * critério de aceite é "arquivo íntegro E REIMPORTÁVEL", e um export que ninguém consegue
+ * carregar de volta não cumpre a segunda metade).
+ *
+ * É um script de OPERADOR, não uma rota da aplicação: restaurar um tenant inteiro exige
+ * escrever em tabelas com RLS de outra organização e ligar as chaves estrangeiras na ordem
+ * certa — poder que a role da aplicação não tem e não deve ter. Roda com
+ * `MIGRATOR_DATABASE_URL` (dona dos objetos), igual às migrations.
+ *
+ * Uso:
+ *   pnpm --filter db exec tsx scripts/import-tenant-export.ts <arquivo.json> [--database-url=…]
+ *
+ * O que ele garante, nesta ordem:
+ *  1. O arquivo é do formato esperado e a versão é suportada.
+ *  2. O checksum SHA-256 do bloco `data` bate com o do manifesto (arquivo íntegro).
+ *  3. A organização ainda não existe no banco alvo (importar por cima seria fusão silenciosa).
+ *  4. Tudo entra numa única transação — ou o tenant volta inteiro, ou não volta nada.
+ */
+
+const EXPORT_FORMAT = "cmcrm-tenant-export";
+const SUPPORTED_VERSION = 1;
+
+/**
+ * Mesma ordem de `apps/api/src/modules/privacy/tenant-export.ts` — topológica por FK.
+ *
+ * ⚠ **Esta lista é uma cópia deliberada e tem de ficar em sincronia.** O checksum do arquivo é
+ * calculado serializando o bloco `data` NA ORDEM desta lista; uma tabela nova só no lado do
+ * exportador faz o importador serializar em ordem diferente e **recusar o arquivo por checksum**,
+ * com a mensagem enganosa de "truncado ou corrompido em trânsito" — foi exatamente o que aconteceu
+ * ao adicionar as tabelas da Fase 3 e o que o teste de roundtrip pegou. A duplicação existe porque
+ * este script é um utilitário de operador em `packages/db`, que não importa de `apps/api`; o guarda
+ * real é o teste `tenant-export-roundtrip.spec.ts`, que falha no instante em que as duas divergem.
+ */
+const TABLE_ORDER = [
+  "organizations",
+  "users",
+  "teams",
+  "permission_profiles",
+  "companies",
+  "people",
+  "company_people",
+  "pipelines",
+  "stages",
+  "opportunities",
+  "opportunity_stage_history",
+  "leads",
+  "sla_events",
+  "activities",
+  "tasks",
+  "communications",
+  "communication_messages",
+  "communication_message_attachments",
+  "documents",
+  "meetings",
+  "products",
+  "proposals",
+  "proposal_items",
+  "approvals",
+  "approval_items",
+  "ai_agent_settings",
+  "ai_runs",
+  "ai_knowledge_entries",
+  "ai_memory_entries",
+  "audit_log",
+  "economic_groups",
+  "economic_group_key_people",
+  "calendar_events",
+  "sales_targets",
+  "report_definitions",
+  "ai_saved_analyses",
+  "copilot_conversations",
+  "copilot_messages",
+  "notifications",
+  "data_retention_policies",
+  "data_subject_requests",
+  // Fase 3 do doc 14 — configuração de tenant (migrations 0041/0042/0043).
+  "organization_holidays",
+  "approval_tiers",
+  "taxonomy_terms",
+  "notification_templates",
+  // Fase 4 do doc 14 — ver a nota acima: adicionar só no exportador quebra o checksum.
+  // `enrichment_runs` antes de `company_enrichment_fields` (a segunda referencia a primeira).
+  "enrichment_runs",
+  "company_enrichment_fields",
+  // Fase 5 do doc 14 — mesma nota: a série histórica de saúde do pipeline não é recalculável
+  // depois do fato, então é exportada; adicionar só no exportador quebraria o checksum aqui.
+  "pipeline_health_snapshots",
+  // Fase 6 do doc 14 — cópia deliberada da lista de `tenant-export.ts`, na MESMA ordem: o
+  // checksum é serializado por ela.
+  "account_intelligence_snapshots",
+  "account_health_snapshots",
+  "account_visits",
+  "user_ui_preferences",
+  "daily_briefings",
+  "today_digest_preferences",
+  "ai_analysis_threads",
+  "ai_analysis_turns",
+  "ai_analysis_schedules",
+  // Fase 7 do doc 14 (migration 0057) — cópia deliberada de `tenant-export.ts`, mesma ordem.
+  // `ai_action_undo_log` fica de fora dos dois lados (trilha operacional, ver
+  // `EXCLUDED_TABLES_REASON` em `tenant-export.ts`).
+  "account_objections",
+  // Doc 14 Fase 7 (migration 0058) — integração Read.ai, cópia deliberada de `tenant-export.ts`.
+  "readai_meetings",
+  // Doc 14 Fase 7 (migration 0061) — deduplicação assistida, cópia deliberada de
+  // `tenant-export.ts`: `entity_merges.loser_snapshot` é a única cópia que sobra do registro
+  // apagado pelo merge, por isso entra na exportação (ver rationale completo lá).
+  "entity_merges",
+] as const;
+
+/**
+ * `users` é criada ANTES de `teams`/`permission_profiles` (migrations 0002/0003), mas aponta
+ * para as duas — e para si mesma (`deactivated_by_user_id`, migration 0037). Estas colunas
+ * entram num segundo passo, depois de todas as linhas existirem.
+ */
+const USERS_DEFERRED_COLUMNS = [
+  "team_id",
+  "permission_profile_id",
+  "deactivated_by_user_id",
+  "removed_by_user_id",
+];
+
+function canonicalize(data: Record<string, Record<string, unknown>[]>): string {
+  const ordered: Record<string, unknown[]> = {};
+  for (const table of TABLE_ORDER) {
+    const rows = data[table] ?? [];
+    ordered[table] = rows.map((row) => {
+      const sorted: Record<string, unknown> = {};
+      for (const key of Object.keys(row).sort()) sorted[key] = row[key];
+      return sorted;
+    });
+  }
+  return JSON.stringify(ordered);
+}
+
+/**
+ * `pg` serializa `Date` e primitivos sozinho, mas objeto/array precisa de tratamento — e o
+ * VALOR sozinho não diz qual: `["business.write"]` pode ser uma coluna `jsonb`
+ * (`permission_profiles.capabilities`) ou `text[]` (`people.emails`), e cada uma exige uma
+ * serialização diferente. Adivinhar por "é array de string?" produz `{"business.write"}` numa
+ * coluna jsonb, que o Postgres recusa como JSON inválido (bug real, pego pelo teste de ida e
+ * volta antes desta correção). A resposta certa vem do schema do banco DESTINO, lido uma vez
+ * no começo.
+ */
+type ColumnTypes = Map<string, Map<string, string>>;
+
+async function loadColumnTypes(client: Client): Promise<ColumnTypes> {
+  const { rows } = await client.query<{
+    table_name: string;
+    column_name: string;
+    data_type: string;
+  }>(
+    "select table_name, column_name, data_type from information_schema.columns where table_schema = 'public'",
+  );
+  const types: ColumnTypes = new Map();
+  for (const row of rows) {
+    const table = types.get(row.table_name) ?? new Map<string, string>();
+    table.set(row.column_name, row.data_type);
+    types.set(row.table_name, table);
+  }
+  return types;
+}
+
+function toParameter(value: unknown, dataType: string | undefined): unknown {
+  if (value === null || value === undefined) return null;
+  const isJson = dataType === "jsonb" || dataType === "json";
+  if (isJson) return JSON.stringify(value);
+  // `data_type = 'ARRAY'` é como o information_schema descreve `text[]` e afins — aí o driver
+  // do `pg` sabe mapear o array nativo sozinho.
+  if (dataType === "ARRAY") return value;
+  if (Array.isArray(value)) return JSON.stringify(value);
+  if (typeof value === "object" && !(value instanceof Date)) return JSON.stringify(value);
+  return value;
+}
+
+async function main() {
+  const filePath = process.argv[2];
+  if (!filePath) {
+    throw new Error(
+      "uso: tsx scripts/import-tenant-export.ts <arquivo.json> [--database-url=postgres://…]",
+    );
+  }
+  const urlArgument = process.argv.find((arg) => arg.startsWith("--database-url="));
+  const connectionString = urlArgument
+    ? urlArgument.slice("--database-url=".length)
+    : process.env.MIGRATOR_DATABASE_URL;
+  if (!connectionString)
+    throw new Error("MIGRATOR_DATABASE_URL ausente (ou passe --database-url=)");
+
+  const file = JSON.parse(readFileSync(filePath, "utf-8")) as {
+    manifest: {
+      format: string;
+      version: number;
+      organizationId: string;
+      organizationName: string;
+      totalRows: number;
+      checksumSha256: string;
+    };
+    data: Record<string, Record<string, unknown>[]>;
+  };
+
+  if (file.manifest?.format !== EXPORT_FORMAT) {
+    throw new Error(`formato inesperado: ${file.manifest?.format}`);
+  }
+  if (file.manifest.version !== SUPPORTED_VERSION) {
+    throw new Error(
+      `versão ${file.manifest.version} não suportada por este importador (suporta ${SUPPORTED_VERSION})`,
+    );
+  }
+
+  const checksum = createHash("sha256").update(canonicalize(file.data)).digest("hex");
+  if (checksum !== file.manifest.checksumSha256) {
+    throw new Error(
+      `checksum não confere — o arquivo foi truncado ou corrompido em trânsito (esperado ${file.manifest.checksumSha256}, calculado ${checksum})`,
+    );
+  }
+  // O checksum é de INTEGRIDADE, não de autenticidade: é um SHA-256 simples, sem assinatura,
+  // então quem edita o arquivo consegue recalculá-lo. Tratar o conteúdo como confiável seria
+  // um erro — por isso o schema e o escopo do tenant são revalidados linha a linha abaixo,
+  // e o arquivo de origem continua sendo responsabilidade do operador.
+  console.log(
+    `[import] arquivo íntegro (checksum confere): ${file.manifest.organizationName}, ${file.manifest.totalRows} linhas`,
+  );
+
+  const conhecidas = new Set<string>(TABLE_ORDER);
+  const desconhecidas = Object.keys(file.data).filter((table) => !conhecidas.has(table));
+  if (desconhecidas.length > 0) {
+    throw new Error(
+      `arquivo inválido: tabelas fora do contrato de exportação (${desconhecidas.join(", ")})`,
+    );
+  }
+
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    const existing = await client.query("select 1 from organizations where id = $1", [
+      file.manifest.organizationId,
+    ]);
+    if (existing.rowCount && existing.rowCount > 0) {
+      throw new Error(
+        `organização ${file.manifest.organizationId} já existe no banco alvo — importe num banco onde ela não exista (este script nunca sobrescreve dado existente)`,
+      );
+    }
+
+    const columnTypes = await loadColumnTypes(client);
+
+    // Achado ALTO da revisão de segurança desta fase: os nomes de coluna vinham das CHAVES DO
+    // JSON, não do schema — uma chave como `id") select …` reescrevia o INSERT, executando
+    // como dono dos objetos (RLS irrelevante). Agora toda coluna precisa existir de verdade na
+    // tabela de destino, e o identificador é escapado pelo driver.
+    const assertKnownColumn = (table: string, column: string): string => {
+      const known = columnTypes.get(table);
+      if (!known?.has(column)) {
+        throw new Error(
+          `arquivo inválido: coluna '${column}' não existe em '${table}' no banco de destino`,
+        );
+      }
+      return client.escapeIdentifier(column);
+    };
+
+    await client.query("begin");
+    let inserted = 0;
+    for (const table of TABLE_ORDER) {
+      const rows = file.data[table] ?? [];
+      if (rows.length === 0) continue;
+
+      for (const row of rows) {
+        const payload = { ...row };
+        if (table === "users") {
+          for (const column of USERS_DEFERRED_COLUMNS) delete payload[column];
+        }
+        // Segundo vetor do mesmo achado: a barreira "organização ainda não existe" só olhava o
+        // MANIFESTO. As linhas carregam o próprio `organization_id`, e um arquivo adulterado
+        // podia enxertar, por exemplo, um `users` com `role='org_admin'` dentro de uma
+        // organização JÁ EXISTENTE no banco alvo. Toda linha agora precisa pertencer ao tenant
+        // declarado no manifesto.
+        const rowOrganizationId = payload.organization_id ?? payload.id;
+        if (table !== "organizations" && payload.organization_id !== undefined) {
+          if (payload.organization_id !== file.manifest.organizationId) {
+            throw new Error(
+              `arquivo inválido: linha de '${table}' pertence à organização ${String(payload.organization_id)}, diferente do manifesto (${file.manifest.organizationId})`,
+            );
+          }
+        } else if (
+          table === "organizations" &&
+          rowOrganizationId !== file.manifest.organizationId
+        ) {
+          throw new Error(
+            `arquivo inválido: a organização do arquivo (${String(rowOrganizationId)}) não é a do manifesto`,
+          );
+        }
+
+        const columns = Object.keys(payload);
+        const placeholders = columns.map((_, index) => `$${index + 1}`);
+        const quotedColumns = columns.map((column) => assertKnownColumn(table, column)).join(", ");
+        // Identificadores vêm do próprio schema exportado, e as tabelas de `TABLE_ORDER` são
+        // uma constante do módulo; valores vão sempre como bind parameter.
+        // eslint-disable-next-line sonarjs/sql-queries
+        await client.query(
+          `insert into ${table} (${quotedColumns}) values (${placeholders.join(", ")})`,
+          columns.map((column) =>
+            toParameter(payload[column], columnTypes.get(table)?.get(column)),
+          ),
+        );
+        inserted += 1;
+      }
+      console.log(`[import] ${table}: ${rows.length} linha(s)`);
+    }
+
+    // Segundo passo dos vínculos adiados de `users`.
+    for (const row of file.data.users ?? []) {
+      const updates = USERS_DEFERRED_COLUMNS.filter((column) => row[column] != null);
+      if (updates.length === 0) continue;
+      const assignments = updates
+        .map((column, index) => `${assertKnownColumn("users", column)} = $${index + 1}`)
+        .join(", ");
+      const idPlaceholder = `$${updates.length + 1}`;
+      // eslint-disable-next-line sonarjs/sql-queries
+      await client.query(`update users set ${assignments} where id = ${idPlaceholder}`, [
+        ...updates.map((column) => toParameter(row[column], columnTypes.get("users")?.get(column))),
+        row.id,
+      ]);
+    }
+
+    await client.query("commit");
+    console.log(
+      `[import] concluído: ${inserted} linha(s) restauradas em ${TABLE_ORDER.length} tabelas`,
+    );
+  } catch (error) {
+    await client.query("rollback").catch(() => undefined);
+    throw error;
+  } finally {
+    await client.end();
+  }
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

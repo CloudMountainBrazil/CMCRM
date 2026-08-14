@@ -1,0 +1,240 @@
+import { execFileSync } from "node:child_process";
+import { promises as fs } from "node:fs";
+import { writeFileSync, rmSync } from "node:fs";
+import path from "node:path";
+import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
+import { Client } from "pg";
+import { createDb, createPool } from "db";
+import { FileMigrationProvider, Migrator } from "kysely/migration";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { DataExportService } from "../../src/modules/privacy/data-export.service.js";
+
+/**
+ * Fase 1 do doc 14, critério de aceite "Export gera arquivo íntegro E REIMPORTÁVEL". Um dump
+ * que ninguém consegue carregar de volta cumpre metade do requisito, então este teste faz a
+ * volta inteira, com dois bancos Postgres reais:
+ *
+ *   banco ORIGEM  --(DataExportService)-->  arquivo .json  --(import-tenant-export.ts)-->  banco DESTINO
+ *
+ * e compara as contagens tabela a tabela no fim. O caminho crítico que ele cobre e que nenhum
+ * teste de unidade pegaria: a ORDEM de inserção respeitar as chaves estrangeiras, e o vínculo
+ * circular de `users` (que aponta para `teams`/`permission_profiles`, criadas depois dela)
+ * ser religado no segundo passo do importador.
+ */
+const here = path.dirname(fileURLToPath(import.meta.url));
+const migrationFolder = path.resolve(here, "../../../../packages/db/migrations");
+const dbPackageDir = path.resolve(here, "../../../../packages/db");
+const sourceDbName = "cmcrm_test_export_origem";
+const targetDbName = "cmcrm_test_export_destino";
+
+function adminUrl(): string {
+  const base = process.env.MIGRATOR_DATABASE_URL;
+  if (!base) throw new Error("MIGRATOR_DATABASE_URL ausente");
+  return base;
+}
+
+function urlFor(dbName: string): string {
+  const url = new URL(adminUrl());
+  url.pathname = `/${dbName}`;
+  return url.toString();
+}
+
+async function createFreshDatabase(name: string): Promise<void> {
+  const admin = new Client({ connectionString: adminUrl() });
+  await admin.connect();
+  try {
+    // eslint-disable-next-line sonarjs/sql-queries
+    await admin.query(`drop database if exists ${name} with (force)`);
+    // eslint-disable-next-line sonarjs/sql-queries
+    await admin.query(`create database ${name}`);
+  } finally {
+    await admin.end();
+  }
+  const db = createDb(createPool(urlFor(name), 1));
+  try {
+    const migrator = new Migrator({
+      db,
+      provider: new FileMigrationProvider({ fs, path, migrationFolder }),
+    });
+    const { error } = await migrator.migrateToLatest();
+    expect(error).toBeUndefined();
+  } finally {
+    await db.destroy();
+  }
+}
+
+async function dropDatabase(name: string): Promise<void> {
+  const admin = new Client({ connectionString: adminUrl() });
+  await admin.connect();
+  try {
+    // eslint-disable-next-line sonarjs/sql-queries
+    await admin.query(`drop database if exists ${name} with (force)`);
+  } finally {
+    await admin.end();
+  }
+}
+
+const exportFilePath = path.join(tmpdir(), `cmcrm-export-roundtrip-${Date.now()}.json`);
+
+describe("exportação do tenant: íntegra e reimportável", () => {
+  let organizationId: string;
+
+  beforeAll(async () => {
+    await createFreshDatabase(sourceDbName);
+    await createFreshDatabase(targetDbName);
+
+    const client = new Client({ connectionString: urlFor(sourceDbName) });
+    await client.connect();
+    try {
+      organizationId = (
+        await client.query(
+          "insert into organizations (name, slug) values ('Export Roundtrip', 'export-roundtrip') returning id",
+        )
+      ).rows[0].id as string;
+
+      const teamId = (
+        await client.query(
+          "insert into teams (organization_id, name) values ($1, 'Equipe Export') returning id",
+          [organizationId],
+        )
+      ).rows[0].id as string;
+
+      const profileId = (
+        await client.query(
+          `insert into permission_profiles (organization_id, slug, name, capabilities, is_system)
+           values ($1, 'executivo-comercial', 'Executivo Comercial', '["business.write"]'::jsonb, true) returning id`,
+          [organizationId],
+        )
+      ).rows[0].id as string;
+
+      // Usuário com os DOIS vínculos que criam a circularidade de FK no import.
+      const userId = (
+        await client.query(
+          `insert into users (organization_id, email, name, role, status, team_id, permission_profile_id)
+           values ($1, 'export@roundtrip.test', 'Usuário Export', 'org_admin', 'ativo', $2, $3) returning id`,
+          [organizationId, teamId, profileId],
+        )
+      ).rows[0].id as string;
+
+      await client.query("update teams set manager_user_id = $1 where id = $2", [userId, teamId]);
+
+      await client.query(
+        `insert into companies (organization_id, name, owner_user_id) values ($1, 'Empresa Export', $2)`,
+        [organizationId, userId],
+      );
+      await client.query(
+        `insert into people (organization_id, name, emails, phones) values ($1, 'Pessoa Export', ARRAY['pessoa@export.test'], ARRAY['+5511999999999'])`,
+        [organizationId],
+      );
+      await client.query(
+        `insert into data_retention_policies (organization_id, data_type, retention_days, enabled) values ($1, 'audit_log', 365, true)`,
+        [organizationId],
+      );
+    } finally {
+      await client.end();
+    }
+  }, 120_000);
+
+  afterAll(async () => {
+    rmSync(exportFilePath, { force: true });
+    await dropDatabase(sourceDbName);
+    await dropDatabase(targetDbName);
+  });
+
+  it("exporta com checksum verificável e reimporta em um banco vazio preservando todos os vínculos", async () => {
+    const sourceDb = createDb(createPool(urlFor(sourceDbName), 1));
+    let file;
+    try {
+      const service = new DataExportService(sourceDb);
+      file = await service.exportTenant({ organizationId });
+    } finally {
+      await sourceDb.destroy();
+    }
+
+    expect(file.manifest.format).toBe("cmcrm-tenant-export");
+    expect(file.manifest.organizationId).toBe(organizationId);
+    expect(file.manifest.rowCounts.users).toBe(1);
+    expect(file.manifest.rowCounts.companies).toBe(1);
+    expect(file.manifest.rowCounts.people).toBe(1);
+    expect(file.manifest.checksumSha256).toMatch(/^[0-9a-f]{64}$/);
+    // Credencial de integração nunca entra no arquivo (ver `tenant-export.ts`).
+    expect(Object.keys(file.data)).not.toContain("integration_connections");
+
+    writeFileSync(exportFilePath, JSON.stringify(file), "utf-8");
+
+    // Binário resolvido pelo PATH de propósito: é o mesmo `pnpm` que roda esta suíte, num
+    // ambiente de desenvolvimento/CI controlado, e o comando é uma constante deste arquivo.
+    const output = execFileSync(
+      // eslint-disable-next-line sonarjs/no-os-command-from-path
+      "pnpm",
+      [
+        "exec",
+        "tsx",
+        "scripts/import-tenant-export.ts",
+        exportFilePath,
+        `--database-url=${urlFor(targetDbName)}`,
+      ],
+      { cwd: dbPackageDir, encoding: "utf-8", env: { ...process.env } },
+    );
+    expect(output).toContain("arquivo íntegro");
+    expect(output).toContain("concluído");
+
+    // O banco destino tem exatamente o mesmo conteúdo, com os vínculos religados.
+    const target = new Client({ connectionString: urlFor(targetDbName) });
+    await target.connect();
+    try {
+      const user = await target.query(
+        `select u.email, u.status, t.name as team_name, p.slug as profile_slug, t.manager_user_id
+           from users u
+           left join teams t on t.id = u.team_id
+           left join permission_profiles p on p.id = u.permission_profile_id
+          where u.organization_id = $1`,
+        [organizationId],
+      );
+      expect(user.rows).toHaveLength(1);
+      expect(user.rows[0].email).toBe("export@roundtrip.test");
+      expect(user.rows[0].team_name).toBe("Equipe Export");
+      expect(user.rows[0].profile_slug).toBe("executivo-comercial");
+      // `teams.manager_user_id` aponta de volta para o usuário — o ciclo sobreviveu à ida e volta.
+      expect(user.rows[0].manager_user_id).toBeTruthy();
+
+      for (const table of ["companies", "people", "data_retention_policies"]) {
+        // eslint-disable-next-line sonarjs/sql-queries
+        const count = await target.query(
+          `select count(*)::int as total from ${table} where organization_id = $1`,
+          [organizationId],
+        );
+        expect(count.rows[0].total).toBe(file.manifest.rowCounts[table]);
+      }
+    } finally {
+      await target.end();
+    }
+  }, 180_000);
+
+  it("recusa um arquivo adulterado (checksum não confere)", async () => {
+    const tampered = JSON.parse(await fs.readFile(exportFilePath, "utf-8"));
+    tampered.data.companies[0].name = "Empresa Adulterada";
+    const tamperedPath = `${exportFilePath}.tampered.json`;
+    writeFileSync(tamperedPath, JSON.stringify(tampered), "utf-8");
+
+    try {
+      expect(() =>
+        execFileSync(
+          // eslint-disable-next-line sonarjs/no-os-command-from-path
+          "pnpm",
+          [
+            "exec",
+            "tsx",
+            "scripts/import-tenant-export.ts",
+            tamperedPath,
+            `--database-url=${urlFor(targetDbName)}`,
+          ],
+          { cwd: dbPackageDir, encoding: "utf-8", stdio: "pipe" },
+        ),
+      ).toThrow();
+    } finally {
+      rmSync(tamperedPath, { force: true });
+    }
+  }, 120_000);
+});

@@ -6,6 +6,7 @@ export type AdminSection =
   | "usuarios"
   | "equipes"
   | "integracoes"
+  | "readai-fila"
   | "comercial"
   | "pipelines"
   | "ia-skills"
@@ -13,9 +14,12 @@ export type AdminSection =
   | "ia-autonomia"
   | "ia-credenciais"
   | "ia-execucoes"
+  | "ia-acoes"
   | "privacidade"
+  | "retencao"
   | "auditoria"
-  | "auditoria-geral";
+  | "auditoria-geral"
+  | "duplicatas";
 
 interface AdminNavItem {
   section: AdminSection;
@@ -37,9 +41,19 @@ const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
+  // Fase 7 do doc 14: fila de resolução manual das reuniões do Read.ai sem casamento automático.
+  {
+    section: "readai-fila",
+    label: "Read.ai — reuniões pendentes",
+    path: "/app/admin/integrations/read-ai/unmatched",
+  },
   { section: "comercial", label: "Regras comerciais", path: "/app/admin/commercial-rules" },
   { section: "pipelines", label: "Pipelines e etapas", path: "/app/admin/pipelines" },
   { section: "auditoria-geral", label: "Trilha de auditoria", path: "/app/admin/audit-trail" },
+  // Fase 1 do doc 14 (LGPD): retenção, pedidos de titular e exportação do tenant.
+  { section: "retencao", label: "Dados e retenção", path: "/app/admin/data-retention" },
+  // Fase 7 do doc 14: deduplicação assistida de empresas/pessoas.
+  { section: "duplicatas", label: "Duplicatas", path: "/app/admin/duplicates" },
 ];
 
 const AI_NAV_ITEMS: AdminNavItem[] = [
@@ -48,6 +62,8 @@ const AI_NAV_ITEMS: AdminNavItem[] = [
   { section: "ia-autonomia", label: "Autonomia", path: "/app/admin/ai/autonomy" },
   { section: "ia-credenciais", label: "Credenciais de IA", path: "/app/admin/ai/credentials" },
   { section: "ia-execucoes", label: "Execuções (trace)", path: "/app/admin/ai/runs" },
+  // Fase 7 do doc 14: "desfazer ação de IA" em um clique — lista geral, mais recentes primeiro.
+  { section: "ia-acoes", label: "Ações da IA recentes", path: "/app/admin/ai/actions" },
   { section: "privacidade", label: "Privacidade", path: "/app/admin/privacy" },
   { section: "auditoria", label: "Auditoria de IA", path: "/app/admin/audit" },
 ];

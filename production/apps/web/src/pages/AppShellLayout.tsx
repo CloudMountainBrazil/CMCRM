@@ -32,7 +32,7 @@ import { useShellData } from "../shell/useSession.js";
  */
 export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const { organization, user, navCounts, whatsappConfigured } = useShellData();
+  const { organization, user, navCounts, whatsappConfigured, presalesConfigured } = useShellData();
 
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -88,6 +88,7 @@ export function AppShellLayout() {
         user={user}
         navCounts={navCounts}
         whatsappConfigured={whatsappConfigured}
+        presalesConfigured={presalesConfigured}
       />
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar

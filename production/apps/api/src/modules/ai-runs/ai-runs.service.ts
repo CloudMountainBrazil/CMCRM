@@ -1,4 +1,4 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -25,6 +25,24 @@ export interface CompleteAiRunInput {
   errorMessage?: string | null;
 }
 
+/**
+ * Fase 7 do doc 14 (migration 0057) — uma linha por sub-ação real executada por um agente de
+ * IA aprovado. `aiRunId`/`approvalId` são `null` quando a execução não passou pela fila de
+ * aprovação (ex. o botão direto da aba Inteligência, `AccountIntelligencePanel.tsx` →
+ * `POST /tasks` com `origin: 'ia'`) — limitação documentada: esse caminho não carrega um
+ * `aiRunId` até esta fase (fora de escopo religar isso agora), mas o efeito real ainda precisa
+ * da entrada de undo.
+ */
+export interface RecordAiActionUndoInput {
+  aiRunId: string | null;
+  approvalId: string | null;
+  actionType: string;
+  entityTable: string;
+  entityId: string;
+  undoPayload: Record<string, unknown>;
+  performedByUserId: string | null;
+}
+
 const RUN_COLUMNS = [
   "ai_runs.id",
   "ai_runs.agent_key as agentKey",
@@ -40,6 +58,8 @@ const RUN_COLUMNS = [
   "ai_runs.tokens_input as tokensInput",
   "ai_runs.tokens_output as tokensOutput",
   "ai_runs.cost_usd as costUsd",
+  "ai_runs.provider",
+  "ai_runs.model",
   "ai_runs.related_approval_id as relatedApprovalId",
   "ai_runs.error_message as errorMessage",
   "ai_runs.created_by_user_id as createdByUserId",
@@ -57,7 +77,40 @@ const RUN_COLUMNS = [
  */
 @Injectable()
 export class AiRunsService {
+  private readonly logger = new Logger(AiRunsService.name);
+
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+
+  /**
+   * Fase 7 do doc 14 — grava a fundação do "desfazer ação de IA" (`ai_action_undo_log`,
+   * migration 0057). Best-effort de propósito: o efeito real (tarefa criada, contato gravado,
+   * etapa movida) JÁ aconteceu e já foi confirmado ao usuário antes desta chamada — uma falha
+   * aqui é uma lacuna na trilha de undo, nunca motivo para desfazer ou reportar erro sobre uma
+   * ação que já teve sucesso real.
+   */
+  async recordUndoLog(tenantContext: TenantContext, input: RecordAiActionUndoInput): Promise<void> {
+    try {
+      await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .insertInto("ai_action_undo_log")
+          .values({
+            organization_id: tenantContext.organizationId,
+            ai_run_id: input.aiRunId,
+            approval_id: input.approvalId,
+            action_type: input.actionType,
+            entity_table: input.entityTable,
+            entity_id: input.entityId,
+            undo_payload: JSON.stringify(input.undoPayload),
+            performed_by_user_id: input.performedByUserId,
+          })
+          .execute(),
+      );
+    } catch (err) {
+      this.logger.error(
+        `falha ao gravar ai_action_undo_log (actionType=${input.actionType}, entityTable=${input.entityTable}, entityId=${input.entityId}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
 
   async create(tenantContext: TenantContext, input: CreateAiRunInput) {
     return withTenant(this.db, tenantContext, async (trx) => {

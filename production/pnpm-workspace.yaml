@@ -54,3 +54,9 @@ overrides:
   # instância de `fastify` em toda a árvore, mesmo padrão já usado acima para as 4
   # dependências do achado Dependabot da Fase 1.
   "fastify": "5.11.2"
+  # Fase 5 (doc 14, 13/08/2026): GHSA-2v37-7h3g-55p8 (high) em `nanoid` <3.3.18, publicado
+  # depois do merge da Fase 4 — o gate `sca (pnpm audit)` da CI passou a bloquear. Chega só por
+  # ferramenta de DESENVOLVIMENTO (depcheck e madge, ambos via postcss); nenhum código de
+  # runtime do produto importa nanoid. Mesmo assim é corrigido em vez de ignorado: o gate existe
+  # para não acumular dívida silenciosa, e o bump é de patch.
+  "nanoid": ">=3.3.18"

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Badge,
@@ -17,13 +17,24 @@ import {
   type CommunicationStatus,
   listCommunications,
 } from "../../api/communications.js";
-import { type MeetingDto, listMeetings } from "../../api/meetings.js";
+import {
+  type MeetingDto,
+  getMeeting,
+  listMeetings,
+  uploadOpportunityVoiceNote,
+} from "../../api/meetings.js";
 import {
   getOpportunity,
   moveOpportunityStage,
   type OpportunityListItemDto,
+  rerouteOpportunity,
 } from "../../api/opportunities.js";
-import { listPipelines, type PipelineStageDto } from "../../api/pipelines.js";
+import {
+  DEAL_TYPE_LABEL,
+  listPipelines,
+  type PipelineDto,
+  type PipelineStageDto,
+} from "../../api/pipelines.js";
 import { ActivityTimeline } from "../activities/ActivityTimeline.js";
 import { DocumentsPanel } from "../documents/DocumentsPanel.js";
 import {
@@ -131,6 +142,9 @@ export function OpportunityDetailPage() {
 
   const [opportunity, setOpportunity] = useState<OpportunityListItemDto | null>(null);
   const [stages, setStages] = useState<PipelineStageDto[]>([]);
+  const [pipelines, setPipelines] = useState<PipelineDto[]>([]);
+  const [rerouting, setRerouting] = useState(false);
+  const [rerouteError, setRerouteError] = useState<string | null>(null);
   const [meetings, setMeetings] = useState<MeetingDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
   const [auditEntries, setAuditEntries] = useState<AuditLogEntryDto[]>([]);
@@ -139,6 +153,94 @@ export function OpportunityDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [pendingAdvance, setPendingAdvance] = useState<PendingAdvance | null>(null);
   const [advanceError, setAdvanceError] = useState<string | null>(null);
+
+  // Fase 7 do doc 14 — nota de voz vira reunião real (`POST /opportunities/:id/voice-note`,
+  // mesmo pipeline de scan/transcrição/briefing/agente Reuniões da gravação de reunião).
+  const [voiceNoteRecording, setVoiceNoteRecording] = useState(false);
+  const [voiceNoteBusy, setVoiceNoteBusy] = useState(false);
+  const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
+  const [voiceNoteResult, setVoiceNoteResult] = useState<MeetingDto | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const voiceNoteFileInputRef = useRef<HTMLInputElement>(null);
+  const canRecordAudio =
+    typeof window !== "undefined" &&
+    "MediaRecorder" in window &&
+    Boolean(navigator.mediaDevices?.getUserMedia);
+
+  async function uploadVoiceNoteBlob(blob: Blob, fileName: string) {
+    if (!opportunityId) return;
+    setVoiceNoteBusy(true);
+    setVoiceNoteError(null);
+    try {
+      const created = await uploadOpportunityVoiceNote(opportunityId, blob, fileName);
+      setVoiceNoteResult(created);
+      setMeetings((current) => [created, ...current]);
+    } catch (err) {
+      setVoiceNoteError(
+        err instanceof ApiError ? err.message : "Não foi possível enviar a nota de voz.",
+      );
+    } finally {
+      setVoiceNoteBusy(false);
+    }
+  }
+
+  async function startVoiceRecording() {
+    setVoiceNoteError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      audioChunksRef.current = [];
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) audioChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(audioChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        void uploadVoiceNoteBlob(blob, `nota-de-voz-${Date.now()}.webm`);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setVoiceNoteRecording(true);
+    } catch {
+      setVoiceNoteError("Não foi possível acessar o microfone — use o envio de arquivo abaixo.");
+    }
+  }
+
+  function stopVoiceRecording() {
+    mediaRecorderRef.current?.stop();
+    setVoiceNoteRecording(false);
+  }
+
+  function handleVoiceNoteFileChange() {
+    const file = voiceNoteFileInputRef.current?.files?.[0];
+    if (!file) return;
+    void uploadVoiceNoteBlob(file, file.name);
+    if (voiceNoteFileInputRef.current) voiceNoteFileInputRef.current.value = "";
+  }
+
+  function applyVoiceNoteUpdate(updated: MeetingDto) {
+    setVoiceNoteResult(updated);
+    setMeetings((current) =>
+      current.map((meeting) => (meeting.id === updated.id ? updated : meeting)),
+    );
+  }
+
+  async function pollVoiceNote(meetingId: string) {
+    const updated = await getMeeting(meetingId).catch(() => null);
+    if (updated) applyVoiceNoteUpdate(updated);
+  }
+
+  // Mesmo padrão de polling de `MeetingDetailPage`: a nota de voz processa de verdade no
+  // Temporal (transcrição + briefing); esta aba reflete o status real sem WebSocket.
+  useEffect(() => {
+    if (voiceNoteResult?.status !== "processando") return;
+    const meetingId = voiceNoteResult.id;
+    const interval = window.setInterval(() => void pollVoiceNote(meetingId), 15_000);
+    return () => window.clearInterval(interval);
+  }, [voiceNoteResult]);
 
   useEffect(() => {
     if (!opportunityId) return;
@@ -154,6 +256,7 @@ export function OpportunityDetailPage() {
       .then(([opportunityData, pipelines, meetingsData, communicationsData]) => {
         if (cancelled) return;
         setOpportunity(opportunityData);
+        setPipelines(pipelines);
         setStages(pipelines.flatMap((pipeline) => pipeline.stages));
         setMeetings(meetingsData);
         setCommunications(communicationsData);
@@ -206,6 +309,29 @@ export function OpportunityDetailPage() {
 
   const isClosed = opportunity.status !== "aberta";
   const closedBadge = outcomeBadge(opportunity);
+  /**
+   * O pipeline que ATENDE o tipo de negócio desta oportunidade, quando não é o pipeline em que
+   * ela está. `undefined` nos dois casos em que não há nada a oferecer: já está no funil certo,
+   * ou nenhum pipeline declara atender aquele tipo.
+   */
+  const wrongPipeline = pipelines.find(
+    (pipeline) =>
+      pipeline.dealType === opportunity.dealType && pipeline.id !== opportunity.pipelineId,
+  );
+
+  async function handleReroute() {
+    setRerouting(true);
+    try {
+      const updated = await rerouteOpportunity(opportunity!.id);
+      setOpportunity(updated);
+    } catch (err) {
+      setRerouteError(
+        err instanceof ApiError ? err.message : "Não foi possível mover a oportunidade.",
+      );
+    } finally {
+      setRerouting(false);
+    }
+  }
   const riskLevel = opportunityRiskLevel(opportunity);
 
   const openStagesOrdered = stages
@@ -285,6 +411,16 @@ export function OpportunityDetailPage() {
             {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
           </div>
           <div className="flex gap-2">
+            {/*
+              Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
+              migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
+              humana explícita que move, e só aparece quando há de fato outro destino.
+            */}
+            {!isClosed && wrongPipeline ? (
+              <Button variant="secondary" onClick={handleReroute} disabled={rerouting}>
+                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              </Button>
+            ) : null}
             {!isClosed && nextStage ? (
               <Button variant="primary" onClick={handleAdvance}>
                 Avançar
@@ -292,6 +428,7 @@ export function OpportunityDetailPage() {
             ) : null}
           </div>
         </div>
+        {rerouteError ? <p className="font-sans text-[12px] text-danger">{rerouteError}</p> : null}
         <span className="font-sans text-xs text-text-soft">
           {[
             opportunity.stageName,
@@ -414,6 +551,7 @@ export function OpportunityDetailPage() {
                 </AccountCard>
                 <AccountCard title="Detalhes comerciais">
                   <ListRow name="Etapa" meta={opportunity.stageName} />
+                  <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
                   <ListRow
                     name="Valor"
                     meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
@@ -512,31 +650,94 @@ export function OpportunityDetailPage() {
           {
             value: "reunioes",
             label: "Reuniões",
-            content:
-              meetings.length === 0 ? (
-                <EmptyState
-                  title="Nenhuma reunião vinculada"
-                  description="Reuniões associadas a esta oportunidade aparecem aqui."
-                />
-              ) : (
-                <AccountCard title="Reuniões">
-                  {meetings.map((meeting) => (
-                    <button
-                      key={meeting.id}
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
-                      onClick={() => void navigate({ to: `/app/meetings/${meeting.id}` })}
-                    >
-                      <span className="flex-1 font-sans text-xs font-semibold text-text">
-                        {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
+            content: (
+              <div className="flex flex-col gap-3">
+                {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
+                <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+                  <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                    Nota de voz
+                  </h4>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canRecordAudio ? (
+                      <Button
+                        variant={voiceNoteRecording ? "danger" : "secondary"}
+                        className="h-8 px-3 text-xs"
+                        disabled={voiceNoteBusy}
+                        onClick={() =>
+                          voiceNoteRecording ? stopVoiceRecording() : void startVoiceRecording()
+                        }
+                      >
+                        {voiceNoteRecording
+                          ? "Parar gravação"
+                          : voiceNoteBusy
+                            ? "Enviando…"
+                            : "Gravar nota de voz"}
+                      </Button>
+                    ) : null}
+                    <span className="font-sans text-[11px] text-text-muted">
+                      {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um
+                      arquivo de áudio:
+                    </span>
+                    <input
+                      ref={voiceNoteFileInputRef}
+                      type="file"
+                      accept="audio/*"
+                      disabled={voiceNoteBusy || voiceNoteRecording}
+                      onChange={handleVoiceNoteFileChange}
+                      className="font-sans text-xs text-text"
+                    />
+                  </div>
+                  {voiceNoteRecording ? (
+                    <p className="font-sans text-[11px] text-warning">
+                      Gravando… clique em "Parar gravação" quando terminar.
+                    </p>
+                  ) : null}
+                  {voiceNoteError ? (
+                    <p className="font-sans text-[11px] text-danger">{voiceNoteError}</p>
+                  ) : null}
+                  {voiceNoteResult ? (
+                    <div className="flex items-center gap-2">
+                      <span className="font-sans text-[11px] text-text-muted">
+                        {voiceNoteResult.title}:
                       </span>
-                      <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
-                        {MEETING_STATUS_LABEL[meeting.status]}
+                      <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
+                        {MEETING_STATUS_LABEL[voiceNoteResult.status]}
                       </Badge>
-                    </button>
-                  ))}
-                </AccountCard>
-              ),
+                      {voiceNoteResult.status === "processando" ? (
+                        <span className="font-sans text-[11px] text-text-muted">
+                          processando de verdade no Temporal — esta aba pode ser fechada.
+                        </span>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
+                {meetings.length === 0 ? (
+                  <EmptyState
+                    title="Nenhuma reunião vinculada"
+                    description="Reuniões associadas a esta oportunidade aparecem aqui."
+                  />
+                ) : (
+                  <AccountCard title="Reuniões">
+                    {meetings.map((meeting) => (
+                      <button
+                        key={meeting.id}
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+                        onClick={() => void navigate({ to: `/app/meetings/${meeting.id}` })}
+                      >
+                        <span className="flex-1 font-sans text-xs font-semibold text-text">
+                          {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
+                        </span>
+                        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+                          {MEETING_STATUS_LABEL[meeting.status]}
+                        </Badge>
+                      </button>
+                    ))}
+                  </AccountCard>
+                )}
+              </div>
+            ),
           },
           {
             value: "produtos",

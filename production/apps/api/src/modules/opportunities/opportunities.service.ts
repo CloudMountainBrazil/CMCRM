@@ -7,11 +7,12 @@ import {
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, type Database, type DealType, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
+import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 
 interface ViewerScope {
   userId: string;
@@ -19,6 +20,13 @@ interface ViewerScope {
   profileSlug: string | null;
   teamId: string | null;
 }
+
+/**
+ * Janela padrão de leitura do histórico de etapa (achado M4 da revisão de segurança da Fase 5).
+ * 180 dias cobre com folga o ciclo de venda típico do produto e mantém a consulta limitada
+ * mesmo numa organização com anos de operação.
+ */
+const STAGE_HISTORY_WINDOW_DAYS = 180;
 
 const DETAIL_COLUMNS = [
   "opportunities.id",
@@ -47,6 +55,7 @@ const DETAIL_COLUMNS = [
   "opportunities.risks",
   "opportunities.last_contact_at as lastContactAt",
   "opportunities.created_at as createdAt",
+  "opportunities.deal_type as dealType",
   "opportunities.updated_at as updatedAt",
 ] as const;
 
@@ -140,8 +149,18 @@ export class OpportunitiesService {
 
       const trimmed = query?.trim();
       if (trimmed) {
+        /**
+         * doc 14 Fase 7 (achado real do teste de escopo de `SearchService`, mesmo padrão
+         * copiado daqui): SEM os parênteses externos ao redor de toda a expressão OR, o SQL
+         * final virava `WHERE (scope) AND (companyId) AND (A) OR (B)` — como AND tem
+         * precedência maior que OR, isso equivale a `((scope) AND (companyId) AND (A)) OR (B)`,
+         * ou seja, o fallback de trigram (B) sozinho bypassava TANTO o escopo quanto o filtro de
+         * empresa. Corrigido envolvendo a expressão inteira, para o AND com `scopeCondition`
+         * combinar como `(scope) AND (companyId) AND ((A) OR (B))`, que é o que sempre foi a
+         * intenção.
+         */
         builder = builder.where(
-          sql<boolean>`(opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed}))`,
+          sql<boolean>`((opportunities.search_vector @@ websearch_to_tsquery('portuguese', ${trimmed})) or (f_unaccent(opportunities.name) % f_unaccent(${trimmed})))`,
         );
       }
 
@@ -234,12 +253,28 @@ export class OpportunitiesService {
     });
   }
 
-  private async resolveDefaultPipelineAndStage(trx: Transaction<Database>) {
-    const pipeline = await trx
+  /**
+   * Doc 14 Fase 5, escopo 2 (D19) — substitui `resolveDefaultPipelineAndStage()`.
+   *
+   * O pipeline de destino é o que **declara atender aquele tipo de negócio**
+   * (`pipelines.deal_type`, migration 0052, único por organização). Só quando o tipo não tem
+   * pipeline próprio é que se cai no `is_default` — e o retorno diz que caiu (`routedByDealType
+   * = false`), para a tela poder avisar "não existe pipeline de renovação; usando Vendas
+   * Diretas" em vez de fingir que roteou.
+   */
+  private async resolvePipelineAndStageFor(trx: Transaction<Database>, dealType: DealType) {
+    const byDealType = await trx
       .selectFrom("pipelines")
       .select("id")
-      .where("is_default", "=", true)
+      .where("deal_type", "=", dealType)
       .executeTakeFirst();
+    const pipeline =
+      byDealType ??
+      (await trx
+        .selectFrom("pipelines")
+        .select("id")
+        .where("is_default", "=", true)
+        .executeTakeFirst());
     if (!pipeline)
       throw new BadRequestException("organização sem pipeline default — contate o administrador");
     // Fase 22 (doc 12): primeira etapa ATIVA em ordem, não necessariamente stage_order=1 —
@@ -252,8 +287,14 @@ export class OpportunitiesService {
       .orderBy("stage_order", "asc")
       .executeTakeFirst();
     if (!stage)
-      throw new BadRequestException("pipeline default sem etapa ativa — contate o administrador");
-    return { pipelineId: pipeline.id, stageId: stage.id };
+      throw new BadRequestException(
+        "pipeline de destino sem etapa ativa — contate o administrador",
+      );
+    return {
+      pipelineId: pipeline.id,
+      stageId: stage.id,
+      routedByDealType: byDealType !== undefined,
+    };
   }
 
   /**
@@ -285,6 +326,68 @@ export class OpportunitiesService {
     if (!row) throw new BadRequestException("usuário inválido");
   }
 
+  /**
+   * `true` quando o perfil do viewer NÃO enxerga a organização inteira (achado M1 da revisão de
+   * segurança da Fase 5). Existe para o módulo de analytics poder recusar servir um agregado
+   * organizacional a quem tem recorte, sem duplicar a regra de escopo que vive aqui.
+   */
+  async viewerHasScopeRestriction(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<boolean> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      return (await this.resolveScopeCondition(trx, viewer)) !== null;
+    });
+  }
+
+  /**
+   * Transições reais de etapa do escopo visível (doc 14 Fase 5 escopo 3) — a matéria-prima de
+   * "tempo médio na etapa" e "gargalo". O `OpportunitiesService` é o dono de
+   * `opportunity_stage_history` (doc 10 §2 item 3), então a leitura sai daqui e não de um
+   * SELECT do módulo de analytics.
+   *
+   * Toda oportunidade tem ao menos uma linha (a criação, com `from_stage_id` nulo), o que dá o
+   * instante de entrada na primeira etapa sem precisar inferir de `created_at`.
+   */
+  async listStageTransitions(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    windowDays = STAGE_HISTORY_WINDOW_DAYS,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let builder = trx
+        .selectFrom("opportunity_stage_history as osh")
+        .innerJoin("opportunities", "opportunities.id", "osh.opportunity_id")
+        .innerJoin("stages as to_stage", "to_stage.id", "osh.to_stage_id")
+        .select([
+          "osh.opportunity_id as opportunityId",
+          "osh.from_stage_id as fromStageId",
+          "osh.to_stage_id as toStageId",
+          "to_stage.name as toStageName",
+          "to_stage.type as toStageType",
+          "to_stage.stage_order as toStageOrder",
+          "to_stage.pipeline_id as pipelineId",
+          "osh.changed_at as changedAt",
+          "opportunities.status",
+          "opportunities.value",
+          "opportunities.owner_user_id as ownerUserId",
+          "opportunities.deal_type as dealType",
+        ]);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) builder = builder.where(scopeCondition);
+      // Achado M4 da revisão de segurança da Fase 5: `opportunity_stage_history` é append-only e
+      // cresce sem teto; ler a série inteira a cada abertura da tela de Pipeline é custo que só
+      // piora com o tempo. A janela é o recorte honesto — e a tela já exibe desde quando o
+      // histórico considerado começa, então o número não fica mentindo sobre a base.
+      return builder
+        .where("osh.changed_at", ">=", sql<Date>`now() - make_interval(days => ${windowDays})`)
+        .orderBy("osh.changed_at", "asc")
+        .execute();
+    });
+  }
+
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateOpportunityDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       // Achado 1.2 item 4 (doc 10 §6), repetido aqui: `tenantContext.userId` é o `sub` do
@@ -296,10 +399,28 @@ export class OpportunitiesService {
       await this.assertCompanyInOrg(trx, dto.companyId);
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
+      const dealType: DealType = dto.dealType ?? "nova_venda";
       const defaults =
-        dto.pipelineId && dto.stageId ? null : await this.resolveDefaultPipelineAndStage(trx);
+        dto.pipelineId && dto.stageId ? null : await this.resolvePipelineAndStageFor(trx, dealType);
       const pipelineId = dto.pipelineId ?? defaults!.pipelineId;
       const stageId = dto.stageId ?? defaults!.stageId;
+      // Pipeline explícito é permitido pelo contrato (nenhuma tela usa hoje), mas mandar uma
+      // renovação para um pipeline que declara atender nova venda é incoerência silenciosa: a
+      // oportunidade some do funil de renovação sem ninguém perceber. Pipeline SEM tipo aceita
+      // qualquer coisa — é o caso de uso do funil manual.
+      if (dto.pipelineId) {
+        const target = await trx
+          .selectFrom("pipelines")
+          .select(["deal_type as dealType", "name"])
+          .where("id", "=", dto.pipelineId)
+          .executeTakeFirst();
+        if (!target) throw new BadRequestException("pipeline inválido");
+        if (target.dealType !== null && target.dealType !== dealType) {
+          throw new BadRequestException(
+            `o pipeline "${target.name}" atende ${DEAL_TYPE_LABEL[target.dealType]}, não ${DEAL_TYPE_LABEL[dealType]}`,
+          );
+        }
+      }
       // Fase 22 (doc 12): mesma regra de "etapa desativada não pode receber oportunidade" quando o
       // caller informa stageId explícito (nenhuma tela hoje faz isso, mas o contrato do endpoint permite).
       if (dto.stageId) {
@@ -319,6 +440,7 @@ export class OpportunitiesService {
       const inserted = await trx
         .insertInto("opportunities")
         .values({
+          deal_type: dealType,
           organization_id: tenantContext.organizationId,
           name: dto.name,
           company_id: dto.companyId,
@@ -402,8 +524,90 @@ export class OpportunitiesService {
             ? { latest_proposal_summary: dto.latestProposalSummary }
             : {}),
           ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
+          // Reclassificar NÃO move de pipeline (mesma regra da migração declarada na 0052:
+          // negócio real não muda de etapa sem ação humana). Quem quiser mover chama
+          // `POST /opportunities/:id/reroute`, que é explícito e grava histórico.
+          ...(dto.dealType !== undefined ? { deal_type: dto.dealType } : {}),
         })
         .where("id", "=", id)
+        .execute();
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * `POST /opportunities/:id/reroute` (doc 14 Fase 5 escopo 2) — move a oportunidade para o
+   * pipeline que atende o tipo de negócio DELA.
+   *
+   * Existe porque reclassificar não move (ver `update()`): sem este endpoint, uma
+   * oportunidade marcada como renovação depois de criada ficaria para sempre no funil de nova
+   * venda, e a única saída seria SQL. É ação humana explícita, grava
+   * `opportunity_stage_history` como qualquer outra movimentação, e escolhe a etapa de destino
+   * por `key` igual (funis criados a partir do mesmo seed compartilham as chaves) caindo na
+   * primeira etapa ativa quando não há correspondência — nunca numa etapa `ganha`/`perdida`,
+   * que faria a oportunidade nascer fechada no funil novo.
+   */
+  async reroute(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let existingBuilder = trx
+        .selectFrom("opportunities")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .select([
+          "opportunities.id",
+          "opportunities.deal_type as dealType",
+          "opportunities.pipeline_id as pipelineId",
+          "opportunities.stage_id as stageId",
+          "stages.key as stageKey",
+        ])
+        .where("opportunities.id", "=", id);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) existingBuilder = existingBuilder.where(scopeCondition);
+      const existing = await existingBuilder.executeTakeFirst();
+      if (!existing) throw new NotFoundException("oportunidade não encontrada");
+
+      const target = await trx
+        .selectFrom("pipelines")
+        .select(["id", "name"])
+        .where("deal_type", "=", existing.dealType)
+        .executeTakeFirst();
+      if (!target) {
+        throw new BadRequestException(
+          `nenhum pipeline atende ${DEAL_TYPE_LABEL[existing.dealType]} — defina o tipo de negócio de um pipeline na Administração`,
+        );
+      }
+      if (target.id === existing.pipelineId) {
+        throw new BadRequestException("a oportunidade já está no pipeline do tipo de negócio dela");
+      }
+
+      const stages = await trx
+        .selectFrom("stages")
+        .select(["id", "key", "type", "stage_order as order"])
+        .where("pipeline_id", "=", target.id)
+        .where("is_active", "=", true)
+        .orderBy("stage_order", "asc")
+        .execute();
+      const openStages = stages.filter((stage) => stage.type === "aberta");
+      const destination =
+        openStages.find((stage) => stage.key === existing.stageKey) ?? openStages[0];
+      if (!destination)
+        throw new BadRequestException(`o pipeline "${target.name}" não tem etapa aberta ativa`);
+
+      await trx
+        .updateTable("opportunities")
+        .set({ pipeline_id: target.id, stage_id: destination.id })
+        .where("id", "=", id)
+        .execute();
+      await trx
+        .insertInto("opportunity_stage_history")
+        .values({
+          organization_id: tenantContext.organizationId,
+          opportunity_id: id,
+          from_stage_id: existing.stageId,
+          to_stage_id: destination.id,
+          changed_by_user_id: viewer.userId,
+        })
         .execute();
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();

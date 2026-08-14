@@ -17,6 +17,7 @@ import {
   type CompanyDetailDto,
   type CompanyListItemDto,
 } from "../../api/companies.js";
+import { isIrregularRegistration } from "../../api/enrichment.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
@@ -40,6 +41,14 @@ export function CompaniesPage() {
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [generation, setGeneration] = useState(0);
+  /**
+   * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento. Diferente de Segmento/Responsável
+   * (que filtram em memória a página já carregada), estes vão para o BACKEND: "empresas com
+   * situação cadastral irregular" é uma pergunta de risco comercial e precisa varrer a base
+   * inteira, não as 500 linhas que por acaso vieram.
+   */
+  const [registrationFilter, setRegistrationFilter] = useState(ALL_FILTER);
+  const [enrichmentFilter, setEnrichmentFilter] = useState(ALL_FILTER);
   const [selectedCompanies, setSelectedCompanies] = useState<CompanyListItemDto[]>([]);
   const [bulkOwnerId, setBulkOwnerId] = useState("");
   const [assigning, setAssigning] = useState(false);
@@ -56,7 +65,10 @@ export function CompaniesPage() {
     let cancelled = false;
     setLoading(true);
     const handle = setTimeout(() => {
-      listCompanies(searchQuery).then((data) => {
+      listCompanies(searchQuery, {
+        irregular: registrationFilter === "irregular",
+        enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
+      }).then((data) => {
         if (!cancelled) {
           setCompanies(data);
           setLoading(false);
@@ -67,7 +79,7 @@ export function CompaniesPage() {
       cancelled = true;
       clearTimeout(handle);
     };
-  }, [searchQuery, generation]);
+  }, [searchQuery, generation, registrationFilter, enrichmentFilter]);
 
   function refetch() {
     setGeneration((g) => g + 1);
@@ -134,11 +146,17 @@ export function CompaniesPage() {
     const matchesOwner = ownerFilter === ALL_FILTER || company.ownerUserId === ownerFilter;
     return matchesSegment && matchesOwner;
   });
-  const filtersActive = segmentFilter !== ALL_FILTER || ownerFilter !== ALL_FILTER;
+  const filtersActive =
+    segmentFilter !== ALL_FILTER ||
+    ownerFilter !== ALL_FILTER ||
+    registrationFilter !== ALL_FILTER ||
+    enrichmentFilter !== ALL_FILTER;
 
   function clearFilters() {
     setSegmentFilter(ALL_FILTER);
     setOwnerFilter(ALL_FILTER);
+    setRegistrationFilter(ALL_FILTER);
+    setEnrichmentFilter(ALL_FILTER);
   }
 
   const columns: ColumnDef<CompanyListItemDto>[] = [
@@ -188,6 +206,65 @@ export function CompaniesPage() {
       ),
     },
     { id: "proxima", header: "Próxima ação", accessorFn: (row) => row.nextAction ?? "—" },
+    {
+      /**
+       * Fase 4 do doc 14 (escopo 4) — **situação cadastral na lista**, com destaque. Vender para
+       * um CNPJ baixado ou inapto é risco de faturamento e de compliance; deixar isso só na
+       * ficha significa descobrir depois de já ter trabalhado a conta. Por isso é uma coluna, e
+       * por isso o irregular usa a variante de perigo em vez de um cinza discreto.
+       */
+      id: "situacao",
+      header: "Situação cadastral",
+      accessorFn: (row) => row.registrationStatus ?? "",
+      cell: ({ row }) => {
+        const status = row.original.registrationStatus;
+        if (!status) return <span className="text-text-muted">—</span>;
+        return isIrregularRegistration(status) ? (
+          <Badge variant="danger">{status}</Badge>
+        ) : (
+          <span className="text-text-muted">{status}</span>
+        );
+      },
+    },
+    {
+      id: "porte",
+      header: "Porte / funcionários",
+      accessorFn: (row) => row.headcount ?? 0,
+      cell: ({ row }) => {
+        const company = row.original;
+        // Faixa mostrada como faixa: a Econodata deriva `headcount` do ponto médio quando não há
+        // valor pontual, e "40 funcionários" a partir de "30 a 49" é precisão inventada.
+        const range =
+          company.headcountMin !== null &&
+          company.headcountMax !== null &&
+          company.headcountMin !== company.headcountMax
+            ? `${company.headcountMin}–${company.headcountMax}`
+            : company.headcount !== null
+              ? String(company.headcount)
+              : null;
+        if (!range && !company.businessSize) return <span className="text-text-muted">—</span>;
+        return (
+          <div className="flex flex-col text-[11px]">
+            {company.businessSize ? (
+              <span className="text-text">{company.businessSize}</span>
+            ) : null}
+            {range ? <span className="text-text-muted">{range} funcionários</span> : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: "enriquecida",
+      header: "Enriquecida em",
+      accessorFn: (row) => row.enrichedAt ?? "",
+      cell: ({ row }) => (
+        <span className="text-text-muted">
+          {row.original.enrichedAt
+            ? new Date(row.original.enrichedAt).toLocaleDateString("pt-BR")
+            : "—"}
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -232,6 +309,27 @@ export function CompaniesPage() {
             ...ownerOptions.map((owner) => ({ value: owner.id, label: owner.name })),
           ]}
           className="w-44"
+        />
+        <Select
+          aria-label="Filtrar por situação cadastral"
+          value={registrationFilter}
+          onValueChange={setRegistrationFilter}
+          options={[
+            { value: ALL_FILTER, label: "Situação: todas" },
+            { value: "irregular", label: "Somente irregulares" },
+          ]}
+          className="w-44"
+        />
+        <Select
+          aria-label="Filtrar por enriquecimento"
+          value={enrichmentFilter}
+          onValueChange={setEnrichmentFilter}
+          options={[
+            { value: ALL_FILTER, label: "Enriquecimento: todos" },
+            { value: "enriquecida", label: "Já enriquecidas" },
+            { value: "nao-enriquecida", label: "Nunca enriquecidas" },
+          ]}
+          className="w-48"
         />
         {filtersActive ? (
           <Button variant="secondary" className="h-8 px-2.5 text-xs" onClick={clearFilters}>

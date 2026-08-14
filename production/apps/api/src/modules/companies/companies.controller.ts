@@ -1,10 +1,10 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
   Inject,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -13,15 +13,23 @@ import {
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { FastifyRequest } from "fastify";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { readSingleUpload } from "../shared/multipart-upload.js";
 import type { TenantContext } from "db";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
+import { DedupService } from "../dedup/dedup.service.js";
+import { MergeEntityDto } from "../dedup/dto/merge-entity.dto.js";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CompaniesService } from "./companies.service.js";
 import { CreateCompanyDto } from "./dto/create-company.dto.js";
 import { UpdateCompanyDto } from "./dto/update-company.dto.js";
+import { AskAccountQuestionDto } from "./dto/ask-account-question.dto.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest (esbuild/tsx não emite design:paramtypes). */
 @ApiTags("companies")
@@ -31,6 +39,11 @@ export class CompaniesController {
     @Inject(CompaniesService) private readonly companies: CompaniesService,
     @Inject(AccountIntelligenceService)
     private readonly accountIntelligence: AccountIntelligenceService,
+    // Fase 3: limite de upload por organização exige o banco.
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    // Fase 6: as duas rotas de IA desta aba consomem a cota pesada por usuário (A4).
+    @Inject(HeavyQuotaService) private readonly heavyQuota: HeavyQuotaService,
+    @Inject(DedupService) private readonly dedup: DedupService,
   ) {}
 
   @Get()
@@ -40,8 +53,33 @@ export class CompaniesController {
     summary:
       "Lista empresas reais da organização; ?q= aciona busca full-text real (FTS + pg_trgm), nunca filtro em memória",
   })
-  list(@TenantCtx() tenantContext: TenantContext, @Query("q") q?: string) {
-    return this.companies.list(tenantContext, q);
+  list(
+    @TenantCtx() tenantContext: TenantContext,
+    @Query("q") q?: string,
+    /**
+     * Fase 4 do doc 14 (escopo 4) — filtros de enriquecimento resolvidos no BANCO. Os filtros
+     * de segmento/responsável que já existiam são de memória, sobre a página carregada; estes
+     * varrem a base, que é o que "empresas com situação cadastral irregular" exige para ser uma
+     * resposta de risco comercial e não uma amostra.
+     */
+    @Query("irregular") irregular?: string,
+    @Query("businessSize") businessSize?: string,
+    @Query("headcountMin") headcountMin?: string,
+    @Query("headcountMax") headcountMax?: string,
+    @Query("enrichment") enrichment?: string,
+  ) {
+    const toInt = (value: string | undefined): number | undefined => {
+      if (value === undefined || value.trim() === "") return undefined;
+      const parsed = Number(value);
+      return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+    };
+    return this.companies.list(tenantContext, q, {
+      irregularOnly: irregular === "true",
+      businessSize: businessSize?.trim() || undefined,
+      headcountMin: toInt(headcountMin),
+      headcountMax: toInt(headcountMax),
+      enrichment: enrichment?.trim() || undefined,
+    });
   }
 
   @Get(":id")
@@ -83,30 +121,41 @@ export class CompaniesController {
     return this.companies.update(tenantContext, id, dto, viewerEmail);
   }
 
-  @Get(":id/account-intelligence")
+  /**
+   * Aba Inteligência — **leitura, custo zero** (doc 14 Fase 6, escopo 1). Devolve os fatos
+   * determinísticos (recalculados no banco a cada chamada) + a última análise de IA em cache,
+   * com o motivo de estar velha quando estiver. Nenhum provedor é chamado aqui.
+   */
+  @Get(":id/intelligence")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Última análise real de inteligência de conta (mapa de influência/SOW/poder de compra, doc 12 §3 Fase 16) — null se nunca rodou para esta empresa.",
+      "Painel real da aba Inteligência: health score e fatores, riscos, o que mudou desde a última visita, whitespace, benchmark e a análise de IA em cache (custo zero).",
   })
-  async getAccountIntelligence(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    await this.companies.findById(tenantContext, id);
-    return this.accountIntelligence.getLatest(tenantContext, id);
-  }
-
-  @Post(":id/account-intelligence/enrich")
-  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Dispara sob demanda (botão 'Enriquecer', doc 12 §3 Fase 16) o mesmo fluxo real do gatilho automático: contatos via Econodata + síntese real de IA.",
-  })
-  async enrichAccountIntelligence(
+  async getIntelligence(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,
     @Param("id") id: string,
   ) {
+    await this.companies.findById(tenantContext, id);
+    return this.accountIntelligence.getPanel(tenantContext, viewerEmail, id);
+  }
+
+  /** Dispara a geração — a ÚNICA operação da aba que custa dinheiro (uma chamada estruturada). */
+  @Post(":id/intelligence/generate")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Gera a análise de IA da conta em UMA chamada estruturada (contatos via Econodata + síntese real), atualizando o cache. Cooldown real de 10 minutos por empresa.",
+  })
+  async generateIntelligence(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    await this.heavyQuota.consume(viewerEmail, "account-intelligence-generate");
     const company = await this.companies.findById(tenantContext, id);
     return this.accountIntelligence.enrich(
       tenantContext,
@@ -114,6 +163,68 @@ export class CompaniesController {
       { id: company.id, taxId: company.taxId, domain: company.domain, name: company.name ?? "" },
       "manual",
     );
+  }
+
+  /** Pergunta pontual com escopo travado nesta conta (terminal `submit_account_answer`). */
+  @Post(":id/intelligence/ask")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pergunta em linguagem natural sobre ESTA conta — o escopo é garantido pelas ferramentas do agente, que só leem a empresa alvo.",
+  })
+  async askIntelligence(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: AskAccountQuestionDto,
+  ) {
+    /**
+     * Achado ALTO (A4): `ask` não tinha cooldown, cota nem rate limit — só o teto global de
+     * 600 req/min por IP. Um usuário com `business.write` conseguia disparar centenas de
+     * execuções pagas por minuto. A cota pesada é por USUÁRIO e já existe no produto.
+     */
+    await this.heavyQuota.consume(viewerEmail, "account-intelligence-ask");
+    const company = await this.companies.findById(tenantContext, id);
+    return this.accountIntelligence.ask(
+      tenantContext,
+      viewerEmail,
+      { id: company.id, taxId: company.taxId, domain: company.domain, name: company.name ?? "" },
+      dto.question,
+    );
+  }
+
+  /**
+   * Polling da execução. Consolidar aqui (e não na Activity do Temporal) mantém a regra de
+   * negócio no serviço e é idempotente: o `on conflict` grava sempre o mesmo run.
+   */
+  @Get(":id/intelligence/runs/:runId")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Status real de uma execução de inteligência de conta; ao concluir, consolida a análise no cache da empresa.",
+  })
+  async getIntelligenceRun(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("runId", ParseUUIDPipe) runId: string,
+  ) {
+    await this.companies.findById(tenantContext, id);
+    const result = await this.accountIntelligence.consolidateRun(tenantContext, id, runId);
+    const run = result.run;
+    if (!run) return null;
+    return {
+      id: run.id,
+      status: run.status,
+      output: run.output,
+      evidence: run.evidence,
+      confidence: run.confidence,
+      errorMessage: run.errorMessage,
+      consolidated: result.consolidated,
+      createdAt: run.createdAt,
+      finishedAt: run.finishedAt,
+    };
   }
 
   /**
@@ -130,9 +241,56 @@ export class CompaniesController {
       "Import real de lista de empresas via CSV (campo multipart 'file'), respeitando o limite de linhas por arquivo",
   })
   async importCsv(@TenantCtx() tenantContext: TenantContext, @Req() request: FastifyRequest) {
-    const file = await request.file();
-    if (!file) throw new BadRequestException("nenhum arquivo enviado (campo multipart 'file')");
-    const buffer = await file.toBuffer();
+    /**
+     * Fase 3 (doc 14 §2, escopo 6 / A6): allowlist de tipo (só CSV) e limite de tamanho **por
+     * organização** em vez dos 10MB cravados em `main.ts`.
+     */
+    const file = await readSingleUpload(request, this.db, tenantContext, "planilha");
+    const buffer = file.data;
     return this.companies.importCsv(tenantContext, buffer.toString("utf-8"));
+  }
+  /** doc 14 Fase 7 — candidatos a duplicata (heurística determinística: CNPJ igual ou nome muito similar via pg_trgm). */
+  @Get("dedup-candidates")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pares de empresas candidatas a duplicata (CNPJ normalizado igual ou nome muito similar) — heurística determinística, sem IA",
+  })
+  dedupCandidates(@TenantCtx() tenantContext: TenantContext) {
+    return this.dedup.companyDedupCandidates(tenantContext);
+  }
+
+  /** doc 14 Fase 7 — preview obrigatório antes de qualquer merge: nunca executa nada. */
+  @Get(":winnerId/merge-preview")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Preview do merge de duplicata (não executa nada): campos que mudariam no vencedor e toda FK que seria reatribuída",
+  })
+  mergePreview(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("winnerId") winnerId: string,
+    @Query("loserId") loserId: string,
+  ) {
+    return this.dedup.mergePreview(tenantContext, "companies", winnerId, loserId);
+  }
+
+  /** doc 14 Fase 7 — merge real e destrutivo, mas reversível via `POST /entity-merges/:id/undo`. */
+  @Post(":winnerId/merge")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Merge real de duplicata: reatribui toda FK do perdedor para o vencedor, mescla campos vazios e apaga o perdedor (reversível)",
+  })
+  merge(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("winnerId") winnerId: string,
+    @Body() dto: MergeEntityDto,
+  ) {
+    return this.dedup.merge(tenantContext, viewerEmail, "companies", winnerId, dto.loserId);
   }
 }

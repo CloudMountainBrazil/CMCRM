@@ -1,0 +1,1035 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { sql } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
+import { fetchCnpjFromBrasilApi } from "../cnpj-enrichment/brasilapi.client.js";
+import { decryptSecret } from "../integrations/shared/token-crypto.js";
+import { PeopleService } from "../people/people.service.js";
+import {
+  ECONODATA_DEFAULT_BUCKETS,
+  EconodataInsufficientBalanceError,
+  EconodataNotConfiguredError,
+  estimateSearch,
+  fetchBalance,
+  estimatePeoplePage,
+  fetchPeoplePage,
+  searchCompany,
+  type EconodataBucket,
+} from "./econodata.client.js";
+import {
+  FIELD_TO_COMPANY_COLUMN,
+  FIELD_TO_COMPANY_JSON_COLUMN,
+  fieldsFromBrasilApi,
+  fieldsFromEconodata,
+  normalizeEconodataPerson,
+  type EnrichedField,
+} from "./enrichment-fields.js";
+
+/** Chave da entrada Econodata no catálogo de integrações (D05 — credencial POR ORGANIZAÇÃO). */
+export const ECONODATA_INTEGRATION_KEY = "econodata";
+
+/**
+ * Cap de itens por lista pedido à Econodata. A API corta **antes** de cobrar, então este número
+ * é o principal controle de custo da chamada (§5.0.1 do guia oficial).
+ *
+ * **5 é o default da própria Econodata, e foi mantido de propósito** depois de uma medição real
+ * (12/08/2026): a regra de "re-acesso grátis por 24h" vale para o volume **já entregue** — pedir
+ * mais itens do que a última consulta trouxe cobra a diferença (medido: subir de 5 para 10 itens
+ * na mesma empresa custou 2.300 tokens; repetir com 5 custou `X-Tokens-Charged: 0`). Um cap maior
+ * que o default transforma todo re-enriquecimento numa cobrança nova, que é exatamente o que a
+ * cota do escopo 3 existe para evitar. Para o conjunto completo há a paginação explícita, que é
+ * uma escolha consciente do usuário.
+ */
+const ITEM_LIMIT = 5;
+
+/** Páginas do organograma que uma execução puxa no máximo — teto duro contra laço caro. */
+const MAX_PEOPLE_PAGES = 5;
+const PEOPLE_PAGE_SIZE = 50;
+
+export type EnrichmentTrigger = "manual" | "agendado" | "criacao";
+
+export interface EnrichmentFieldDto {
+  fieldKey: string;
+  value: unknown;
+  source: string | null;
+  sourceDetail: string | null;
+  confidence: string | null;
+  observedAt: string | null;
+  updatedAt: string;
+  isManual: boolean;
+  suggestedValue: unknown;
+  suggestedSource: string | null;
+  suggestedAt: string | null;
+}
+
+export interface EnrichmentRunDto {
+  id: string;
+  status: string;
+  triggerType: string;
+  sources: string[];
+  buckets: string[];
+  estimatedTokens: number | null;
+  tokensCharged: number;
+  fieldsWritten: number;
+  fieldsSkippedManual: number;
+  errorMessage: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface EnrichmentQuotaDto {
+  monthlyTokenCap: number | null;
+  currentMonthTokens: number;
+  remaining: number | null;
+  usageMonth: string | null;
+  refreshDays: number;
+  econodataConfigured: boolean;
+  /** Saldo real da conta na Econodata — `null` quando não há credencial ou a consulta falhou. */
+  providerBalance: number | null;
+  providerBalanceError: string | null;
+}
+
+export interface CompanyEnrichmentDto {
+  companyId: string;
+  fields: EnrichmentFieldDto[];
+  latestRun: EnrichmentRunDto | null;
+  quota: EnrichmentQuotaDto;
+}
+
+interface CompanyRow {
+  id: string;
+  name: string;
+  taxId: string | null;
+  domain: string | null;
+}
+
+/**
+ * **Orquestrador único de enriquecimento** (doc 14 §2 Fase 4, escopos 1 a 3).
+ *
+ * Substitui a divisão anterior em que `cnpj-enrichment` (BrasilAPI) e `account-intelligence`
+ * (Econodata) eram módulos independentes que gravavam em lugares diferentes sem saber um do
+ * outro. Aqui as duas fontes produzem o MESMO vocabulário de campos (`enrichment-fields.ts`) e
+ * este serviço decide, campo a campo, o que grava.
+ *
+ * ### As três regras que governam a escrita
+ *
+ * 1. **Campo editado à mão nunca é sobrescrito** (a regra dura do escopo 2). O valor que a
+ *    fonte trouxe não é jogado fora: vira `suggested_value`, para a ficha poder mostrar a
+ *    divergência sem decidir pelo usuário.
+ * 2. **Precedência entre fontes é fixa e declarada.** Para o conjunto puramente cadastral
+ *    (CNAE, situação, natureza jurídica, porte RFB, endereço, razão social) a BrasilAPI tem
+ *    precedência: é espelho direto da Receita Federal, é gratuita e não gasta cota. A Econodata
+ *    preenche esses campos apenas quando a BrasilAPI não respondeu — e é a única fonte de tudo
+ *    o mais (faturamento, headcount, decisores, tecnologias). Sem uma regra fixa, duas fontes
+ *    disputando o mesmo campo dariam resultado diferente conforme a ordem de chegada.
+ * 3. **A cota é verificada ANTES de gastar.** `X-Estimate-Only` dá o custo exato sem debitar;
+ *    só se couber no que resta do teto do mês a chamada paga é confirmada. O consumo somado é o
+ *    REAL (`X-Tokens-Charged`), nunca a estimativa.
+ *
+ * ### O que este serviço não faz
+ * Não decide sozinho quando enriquecer. D07 é explícito: manual + agendado + teto, **nunca**
+ * automático na criação. O gatilho agendado é uma varredura do Temporal que chama
+ * `enrichCompany` com `trigger: "agendado"` — a mesma porta, sem caminho paralelo.
+ */
+@Injectable()
+export class EnrichmentService {
+  private readonly logger = new Logger(EnrichmentService.name);
+
+  /**
+   * Campos cadastrais em que a BrasilAPI ganha da Econodata quando as duas responderam.
+   * Ver regra 2 acima.
+   */
+  private static readonly BRASILAPI_PRECEDENCE = new Set([
+    "legalName",
+    "tradeName",
+    "cnaeCode",
+    "cnaeDescription",
+    "cnaeSecondary",
+    "registrationStatus",
+    "legalNature",
+    "companySize",
+    "address",
+  ]);
+
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(PeopleService) private readonly people: PeopleService,
+  ) {}
+
+  // --- credencial (D05) --------------------------------------------------------------------
+
+  /**
+   * Chave da Econodata **da organização**, decifrada de `integration_settings` (D05: "por
+   * organização, cifrada no banco — sai do `.env`").
+   *
+   * ⚠ Não há fallback para `process.env.ECONODATA_API_KEY`, e isso é deliberado. Um fallback de
+   * instalação faria uma organização sem credencial gastar silenciosamente o saldo da conta da
+   * plataforma — e o consumo apareceria no teto da organização errada. Sem credencial, o
+   * enriquecimento roda só com a BrasilAPI e diz isso no relatório da execução.
+   */
+  private async loadEconodataKey(tenantContext: TenantContext): Promise<string | null> {
+    const row = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("integration_settings")
+        .select(["enabled", "secret_ciphertext as secretCiphertext"])
+        .where("integration_key", "=", ECONODATA_INTEGRATION_KEY)
+        .executeTakeFirst(),
+    );
+    if (!row?.enabled || !row.secretCiphertext) return null;
+    try {
+      const secrets = JSON.parse(decryptSecret(row.secretCiphertext)) as { apiKey?: unknown };
+      const key = typeof secrets.apiKey === "string" ? secrets.apiKey.trim() : "";
+      return key.length > 0 ? key : null;
+    } catch (err) {
+      // Blob ilegível é erro de operação (chave de cifra trocada), não do usuário — registra e
+      // segue sem Econodata, em vez de derrubar o enriquecimento inteiro.
+      this.logger.error(
+        `credencial Econodata da organização ${tenantContext.organizationId} não pôde ser decifrada: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    }
+  }
+
+  // --- cota (D07) --------------------------------------------------------------------------
+
+  private currentMonthStart(): string {
+    const now = new Date();
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  }
+
+  /**
+   * Consumo do mês corrente, com virada de mês resolvida na LEITURA em vez de por um job de
+   * meia-noite: se `enrichment_usage_month` é de um mês anterior, o acumulado que vale é zero.
+   * Um job de virada seria mais uma coisa para falhar em silêncio no dia 1º.
+   */
+  private async readQuota(
+    trx: Transaction<Database>,
+    organizationId: string,
+  ): Promise<{ cap: number | null; used: number; month: string | null; refreshDays: number }> {
+    const org = await trx
+      .selectFrom("organizations")
+      .select([
+        "enrichment_monthly_token_cap as cap",
+        "enrichment_current_month_tokens as used",
+        "enrichment_usage_month as month",
+        "enrichment_refresh_days as refreshDays",
+      ])
+      .where("id", "=", organizationId)
+      .executeTakeFirstOrThrow();
+
+    const month = org.month ? new Date(org.month).toISOString().slice(0, 10) : null;
+    const currentMonth = this.currentMonthStart();
+    return {
+      cap: org.cap ?? null,
+      used: month === currentMonth ? org.used : 0,
+      month,
+      refreshDays: org.refreshDays,
+    };
+  }
+
+  /**
+   * **Reserva atômica de cota, ANTES de gastar** (Alto A1 da revisão de segurança da Fase 4).
+   *
+   * A versão anterior era um read-modify-write em JavaScript: lia o acumulado, checava o teto e
+   * só depois da chamada paga gravava `used + tokens` — em transação separada. O revisor mostrou
+   * o furo: 200 execuções em paralelo leem `used = 0`, todas passam no gate, todas gastam, e no
+   * fim cada uma grava `0 + o próprio custo`. O acumulado final é o de **uma** execução, e o lote
+   * seguinte passa de novo. O teto não segurava dinheiro nenhum.
+   *
+   * Agora é **um único UPDATE condicional**: o incremento e a verificação do teto acontecem na
+   * mesma instrução, e o Postgres serializa as escritas concorrentes na mesma linha. Quem não
+   * couber no teto simplesmente não afeta nenhuma linha — `undefined` de volta significa
+   * "bloqueado", sem corrida possível.
+   *
+   * A virada de mês entra na própria expressão (`case when`), pelo mesmo motivo de `readQuota`:
+   * um job de meia-noite é mais uma coisa para falhar no dia 1º.
+   *
+   * Devolve `null` quando a reserva não coube; caso contrário, o novo acumulado.
+   */
+  private async reserveTokens(
+    trx: Transaction<Database>,
+    organizationId: string,
+    tokens: number,
+  ): Promise<{ used: number } | null> {
+    if (tokens <= 0) return { used: (await this.readQuota(trx, organizationId)).used };
+    const month = this.currentMonthStart();
+    const result = await sql<{ used: number }>`
+      update organizations
+         set enrichment_current_month_tokens =
+               (case when enrichment_usage_month = ${month}::date
+                     then enrichment_current_month_tokens else 0 end) + ${tokens},
+             enrichment_usage_month = ${month}::date
+       where id = ${organizationId}
+         and (
+           enrichment_monthly_token_cap is null
+           or (case when enrichment_usage_month = ${month}::date
+                    then enrichment_current_month_tokens else 0 end) + ${tokens}
+              <= enrichment_monthly_token_cap
+         )
+      returning enrichment_current_month_tokens as used
+    `.execute(trx);
+    return result.rows[0] ?? null;
+  }
+
+  /**
+   * Acerta a reserva contra o consumo REAL depois da chamada.
+   *
+   * A reserva usa a estimativa, que é um teto — a Econodata frequentemente cobra menos (ou zero,
+   * na janela de re-acesso gratuito de 24h). Sem este acerto, uma organização que re-enriquecesse
+   * as mesmas empresas veria o teto se esgotar por gasto que nunca existiu.
+   *
+   * `greatest(0, …)` porque o acerto pode ser negativo e o acumulado nunca deve ficar abaixo de
+   * zero, mesmo se um mês virar entre a reserva e o acerto.
+   */
+  private async settleTokens(
+    trx: Transaction<Database>,
+    organizationId: string,
+    reserved: number,
+    actual: number,
+  ): Promise<void> {
+    const delta = actual - reserved;
+    if (delta === 0) return;
+    await sql`
+      update organizations
+         set enrichment_current_month_tokens =
+               greatest(0, enrichment_current_month_tokens + ${delta})
+       where id = ${organizationId}
+    `.execute(trx);
+  }
+
+  async getQuota(tenantContext: TenantContext): Promise<EnrichmentQuotaDto> {
+    const quota = await withTenant(this.db, tenantContext, (trx) =>
+      this.readQuota(trx, tenantContext.organizationId),
+    );
+    const apiKey = await this.loadEconodataKey(tenantContext);
+
+    let providerBalance: number | null = null;
+    let providerBalanceError: string | null = null;
+    if (apiKey) {
+      try {
+        // Endpoint grátis (`X-Tokens-Charged: 0`, verificado) — consultar o saldo real não
+        // consome saldo, então a tela pode mostrá-lo sem ressalva.
+        providerBalance = await fetchBalance(apiKey);
+      } catch (err) {
+        providerBalanceError = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    return {
+      monthlyTokenCap: quota.cap,
+      currentMonthTokens: quota.used,
+      remaining: quota.cap === null ? null : Math.max(0, quota.cap - quota.used),
+      usageMonth: quota.month,
+      refreshDays: quota.refreshDays,
+      econodataConfigured: apiKey !== null,
+      providerBalance,
+      providerBalanceError,
+    };
+  }
+
+  async updateQuotaSettings(
+    tenantContext: TenantContext,
+    settings: { monthlyTokenCap?: number | null; refreshDays?: number },
+  ): Promise<EnrichmentQuotaDto> {
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("organizations")
+        .set({
+          ...(settings.monthlyTokenCap !== undefined
+            ? { enrichment_monthly_token_cap: settings.monthlyTokenCap }
+            : {}),
+          ...(settings.refreshDays !== undefined
+            ? { enrichment_refresh_days: settings.refreshDays }
+            : {}),
+        })
+        .where("id", "=", tenantContext.organizationId)
+        .execute(),
+    );
+    return this.getQuota(tenantContext);
+  }
+
+  // --- leitura -------------------------------------------------------------------------------
+
+  private mapField(row: {
+    field_key: string;
+    value: unknown;
+    source: string | null;
+    source_detail: string | null;
+    confidence: string | null;
+    observed_at: Date | null;
+    updated_at: Date;
+    is_manual: boolean;
+    suggested_value: unknown;
+    suggested_source: string | null;
+    suggested_at: Date | null;
+  }): EnrichmentFieldDto {
+    return {
+      fieldKey: row.field_key,
+      value: row.value,
+      source: row.source,
+      sourceDetail: row.source_detail,
+      confidence: row.confidence,
+      observedAt: row.observed_at ? new Date(row.observed_at).toISOString() : null,
+      updatedAt: new Date(row.updated_at).toISOString(),
+      isManual: row.is_manual,
+      suggestedValue: row.suggested_value,
+      suggestedSource: row.suggested_source,
+      suggestedAt: row.suggested_at ? new Date(row.suggested_at).toISOString() : null,
+    };
+  }
+
+  private mapRun(row: {
+    id: string;
+    status: string;
+    trigger_type: string;
+    sources: string[];
+    buckets: string[];
+    estimated_tokens: number | null;
+    tokens_charged: number;
+    fields_written: number;
+    fields_skipped_manual: number;
+    error_message: string | null;
+    started_at: Date;
+    finished_at: Date | null;
+  }): EnrichmentRunDto {
+    return {
+      id: row.id,
+      status: row.status,
+      triggerType: row.trigger_type,
+      sources: row.sources,
+      buckets: row.buckets,
+      estimatedTokens: row.estimated_tokens,
+      tokensCharged: row.tokens_charged,
+      fieldsWritten: row.fields_written,
+      fieldsSkippedManual: row.fields_skipped_manual,
+      errorMessage: row.error_message,
+      startedAt: new Date(row.started_at).toISOString(),
+      finishedAt: row.finished_at ? new Date(row.finished_at).toISOString() : null,
+    };
+  }
+
+  async getCompanyEnrichment(
+    tenantContext: TenantContext,
+    companyId: string,
+  ): Promise<CompanyEnrichmentDto> {
+    const { fields, latestRun } = await withTenant(this.db, tenantContext, async (trx) => {
+      const company = await trx
+        .selectFrom("companies")
+        .select(["id"])
+        .where("id", "=", companyId)
+        .executeTakeFirst();
+      if (!company) throw new NotFoundException("empresa não encontrada");
+
+      const fieldRows = await trx
+        .selectFrom("company_enrichment_fields")
+        .selectAll()
+        .where("company_id", "=", companyId)
+        .orderBy("field_key")
+        .execute();
+
+      const runRow = await trx
+        .selectFrom("enrichment_runs")
+        .selectAll()
+        .where("company_id", "=", companyId)
+        .orderBy("started_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+
+      return {
+        fields: fieldRows.map((row) => this.mapField(row)),
+        latestRun: runRow ? this.mapRun(runRow) : null,
+      };
+    });
+
+    return { companyId, fields, latestRun, quota: await this.getQuota(tenantContext) };
+  }
+
+  async listRuns(tenantContext: TenantContext, companyId: string): Promise<EnrichmentRunDto[]> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const rows = await trx
+        .selectFrom("enrichment_runs")
+        .selectAll()
+        .where("company_id", "=", companyId)
+        .orderBy("started_at", "desc")
+        .limit(50)
+        .execute();
+      return rows.map((row) => this.mapRun(row));
+    });
+  }
+
+  // --- escrita manual ------------------------------------------------------------------------
+
+  /**
+   * Marca um campo como **editado à mão**. A partir daqui nenhum enriquecimento o sobrescreve.
+   *
+   * É chamado de dois lugares: do card de enriquecimento (o usuário corrige o headcount que a
+   * Econodata errou) e de `CompaniesService.update` (o usuário edita a razão social pelo
+   * formulário da empresa — o campo é o mesmo, e seria absurdo protegê-lo num caminho e não no
+   * outro; a lição está registrada em
+   * `feedback_precedencia_dado_nao_confiavel_criacao_execucao`).
+   */
+  async setManualField(
+    tenantContext: TenantContext,
+    companyId: string,
+    fieldKey: string,
+    value: unknown,
+  ): Promise<EnrichmentFieldDto> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const company = await trx
+        .selectFrom("companies")
+        .select(["id"])
+        .where("id", "=", companyId)
+        .executeTakeFirst();
+      if (!company) throw new NotFoundException("empresa não encontrada");
+
+      await this.writeManualField(trx, tenantContext.organizationId, companyId, fieldKey, value);
+      const row = await trx
+        .selectFrom("company_enrichment_fields")
+        .selectAll()
+        .where("company_id", "=", companyId)
+        .where("field_key", "=", fieldKey)
+        .executeTakeFirstOrThrow();
+      return this.mapField(row);
+    });
+  }
+
+  private async writeManualField(
+    trx: Transaction<Database>,
+    organizationId: string,
+    companyId: string,
+    fieldKey: string,
+    value: unknown,
+  ): Promise<void> {
+    const now = new Date().toISOString();
+    await trx
+      .insertInto("company_enrichment_fields")
+      .values({
+        organization_id: organizationId,
+        company_id: companyId,
+        field_key: fieldKey,
+        value: JSON.stringify(value ?? null),
+        source: "manual",
+        source_detail: null,
+        confidence: "alta",
+        observed_at: now,
+        is_manual: true,
+      })
+      .onConflict((oc) =>
+        oc.columns(["organization_id", "company_id", "field_key"]).doUpdateSet({
+          value: JSON.stringify(value ?? null),
+          source: "manual",
+          source_detail: null,
+          confidence: "alta",
+          observed_at: now,
+          is_manual: true,
+          // A sugestão pendente da fonte é limpa: o usuário acabou de decidir.
+          suggested_value: null,
+          suggested_source: null,
+          suggested_at: null,
+        }),
+      )
+      .execute();
+
+    await this.projectToCompanyColumns(trx, companyId, [
+      {
+        fieldKey,
+        value,
+        source: "econodata",
+        sourceDetail: null,
+        confidence: null,
+        observedAt: null,
+      },
+    ]);
+  }
+
+  /**
+   * Ponte chamada por `CompaniesService.update`: os campos do formulário de empresa que também
+   * são campos enriquecidos passam a contar como edição manual. Sem isto, editar a razão social
+   * pela tela de Empresa e depois re-enriquecer devolveria o valor da fonte — exatamente o
+   * comportamento que o escopo 2 proíbe.
+   */
+  async markCompanyFieldsManual(
+    tenantContext: TenantContext,
+    companyId: string,
+    changes: Record<string, unknown>,
+  ): Promise<void> {
+    const entries = Object.entries(changes).filter(([key]) => key in FIELD_TO_COMPANY_COLUMN);
+    if (entries.length === 0) return;
+    await withTenant(this.db, tenantContext, async (trx) => {
+      for (const [fieldKey, value] of entries) {
+        await this.writeManualField(trx, tenantContext.organizationId, companyId, fieldKey, value);
+      }
+    });
+  }
+
+  // --- projeção para colunas de `companies` -----------------------------------------------------
+
+  /**
+   * Espelha nas colunas escalares de `companies` os campos que a LISTA filtra/ordena. A fonte de
+   * verdade da proveniência continua sendo `company_enrichment_fields`; isto aqui é índice, não
+   * um segundo registro — por isso só os campos declarados no mapa entram.
+   */
+  private async projectToCompanyColumns(
+    trx: Transaction<Database>,
+    companyId: string,
+    fields: EnrichedField[],
+  ): Promise<void> {
+    const update: Record<string, unknown> = {};
+
+    for (const field of fields) {
+      if (field.fieldKey === "headcount" || field.fieldKey === "annualRevenue") {
+        // Campos de FAIXA: viram três colunas (valor, mínimo, máximo) para a lista poder
+        // filtrar por intervalo sem desmontar jsonb.
+        const range = field.value as {
+          value?: number | null;
+          min?: number | null;
+          max?: number | null;
+        };
+        const prefix = field.fieldKey === "headcount" ? "headcount" : "annual_revenue";
+        update[prefix] = range?.value ?? null;
+        update[`${prefix}_min`] = range?.min ?? null;
+        update[`${prefix}_max`] = range?.max ?? null;
+        continue;
+      }
+      /**
+       * `Object.hasOwn` e não `mapa[chave]` (Baixo B2 da revisão de segurança da Fase 4): a chave
+       * vem do corpo de uma requisição, e `"__proto__"`/`"constructor"` devolveriam um valor
+       * herdado truthy que viraria nome de coluna e derrubaria a query com 500. Não é injeção —
+       * o Kysely escapa o identificador — mas é erro não tratado a partir de entrada do usuário.
+       */
+      if (Object.hasOwn(FIELD_TO_COMPANY_JSON_COLUMN, field.fieldKey)) {
+        const jsonColumn =
+          FIELD_TO_COMPANY_JSON_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_JSON_COLUMN];
+        update[jsonColumn] = JSON.stringify(field.value ?? null);
+        continue;
+      }
+      if (Object.hasOwn(FIELD_TO_COMPANY_COLUMN, field.fieldKey)) {
+        const column =
+          FIELD_TO_COMPANY_COLUMN[field.fieldKey as keyof typeof FIELD_TO_COMPANY_COLUMN];
+        update[column] = field.value ?? null;
+      }
+    }
+
+    if (Object.keys(update).length === 0) return;
+    await trx
+      .updateTable("companies")
+      .set(update as never)
+      .where("id", "=", companyId)
+      .execute();
+  }
+
+  // --- execução ------------------------------------------------------------------------------
+
+  /**
+   * Aplica os campos coletados, respeitando as três regras da documentação da classe.
+   * Devolve quantos foram escritos e quantos foram preservados por edição manual.
+   */
+  private async applyFields(
+    trx: Transaction<Database>,
+    organizationId: string,
+    companyId: string,
+    runId: string,
+    fields: EnrichedField[],
+  ): Promise<{ written: number; skippedManual: number }> {
+    const existing = await trx
+      .selectFrom("company_enrichment_fields")
+      .select(["field_key as fieldKey", "is_manual as isManual"])
+      .where("company_id", "=", companyId)
+      .execute();
+    const manualKeys = new Set(existing.filter((row) => row.isManual).map((row) => row.fieldKey));
+
+    // Regra 2 — precedência fixa entre fontes dentro da MESMA execução.
+    const winners = new Map<string, EnrichedField>();
+    for (const field of fields) {
+      const current = winners.get(field.fieldKey);
+      if (!current) {
+        winners.set(field.fieldKey, field);
+        continue;
+      }
+      const preferBrasilApi = EnrichmentService.BRASILAPI_PRECEDENCE.has(field.fieldKey);
+      const currentIsBrasilApi = current.source === "brasilapi";
+      const candidateIsBrasilApi = field.source === "brasilapi";
+      if (preferBrasilApi ? candidateIsBrasilApi && !currentIsBrasilApi : !candidateIsBrasilApi) {
+        winners.set(field.fieldKey, field);
+      }
+    }
+
+    let written = 0;
+    let skippedManual = 0;
+    const projectable: EnrichedField[] = [];
+    const now = new Date().toISOString();
+
+    for (const field of winners.values()) {
+      if (manualKeys.has(field.fieldKey)) {
+        // Regra 1 — não sobrescreve, mas também não descarta: guarda como sugestão.
+        await trx
+          .updateTable("company_enrichment_fields")
+          .set({
+            suggested_value: JSON.stringify(field.value ?? null),
+            suggested_source: field.source,
+            suggested_at: now,
+          })
+          .where("company_id", "=", companyId)
+          .where("field_key", "=", field.fieldKey)
+          .execute();
+        skippedManual += 1;
+        continue;
+      }
+
+      await trx
+        .insertInto("company_enrichment_fields")
+        .values({
+          organization_id: organizationId,
+          company_id: companyId,
+          field_key: field.fieldKey,
+          value: JSON.stringify(field.value ?? null),
+          source: field.source,
+          source_detail: field.sourceDetail,
+          confidence: field.confidence,
+          observed_at: field.observedAt,
+          enrichment_run_id: runId,
+          is_manual: false,
+        })
+        .onConflict((oc) =>
+          oc.columns(["organization_id", "company_id", "field_key"]).doUpdateSet({
+            value: JSON.stringify(field.value ?? null),
+            source: field.source,
+            source_detail: field.sourceDetail,
+            confidence: field.confidence,
+            observed_at: field.observedAt,
+            enrichment_run_id: runId,
+          }),
+        )
+        .execute();
+      written += 1;
+      projectable.push(field);
+    }
+
+    await this.projectToCompanyColumns(trx, companyId, projectable);
+    return { written, skippedManual };
+  }
+
+  /**
+   * Enriquecimento real de uma empresa. Nunca lança por falha de fonte externa: a execução é
+   * registrada com o status honesto (`parcial`, `falha`, `bloqueado_cota`) e o chamador decide o
+   * que fazer. Lança apenas para erro de USO (empresa inexistente, CNPJ inválido) — que é o que
+   * o usuário pode corrigir.
+   */
+  async enrichCompany(
+    tenantContext: TenantContext,
+    companyId: string,
+    options: {
+      trigger: EnrichmentTrigger;
+      requestedByUserId?: string | null;
+      buckets?: readonly EconodataBucket[];
+      /** Puxa o organograma completo paginado além do preview do bucket. Custa mais. */
+      includeFullOrgChart?: boolean;
+    },
+  ): Promise<EnrichmentRunDto> {
+    const company = await withTenant(this.db, tenantContext, async (trx) => {
+      const row = await trx
+        .selectFrom("companies")
+        .select(["id", "name", "tax_id as taxId", "domain"])
+        .where("id", "=", companyId)
+        .executeTakeFirst();
+      if (!row) throw new NotFoundException("empresa não encontrada");
+      return row as CompanyRow;
+    });
+
+    const digits = company.taxId ? normalizeCnpj(company.taxId) : "";
+    if (!digits || !isValidCnpj(digits)) {
+      throw new BadRequestException(
+        "esta empresa não tem um CNPJ válido cadastrado — o enriquecimento identifica a empresa pelo CNPJ nas duas fontes",
+      );
+    }
+
+    const buckets = options.buckets ?? ECONODATA_DEFAULT_BUCKETS;
+
+    const runId = await withTenant(this.db, tenantContext, async (trx) => {
+      const inserted = await trx
+        .insertInto("enrichment_runs")
+        .values({
+          organization_id: tenantContext.organizationId,
+          company_id: companyId,
+          status: "em_execucao",
+          trigger_type: options.trigger,
+          requested_by_user_id: options.requestedByUserId ?? null,
+          buckets: [...buckets],
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+      return inserted.id;
+    });
+
+    const collected: EnrichedField[] = [];
+    const sourcesUsed: string[] = [];
+    const problems: string[] = [];
+    let estimatedTokens: number | null = null;
+    let tokensCharged = 0;
+    let quotaBlocked = false;
+
+    // --- fonte 1: BrasilAPI (gratuita, sem cota) -------------------------------------------
+    try {
+      const result = await fetchCnpjFromBrasilApi(digits);
+      collected.push(...fieldsFromBrasilApi(result));
+      sourcesUsed.push("brasilapi");
+    } catch (err) {
+      problems.push(`BrasilAPI: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    // --- fonte 2: Econodata (paga, com cota e credencial por organização) -------------------
+    const apiKey = await this.loadEconodataKey(tenantContext);
+    if (!apiKey) {
+      problems.push(
+        "Econodata não configurada para esta organização (Administração › Integrações) — só os dados da Receita Federal foram atualizados",
+      );
+    } else {
+      try {
+        // Custo exato ANTES de gastar. Sem isto o teto só descobriria o estouro depois de pago.
+        const searchEstimate = await estimateSearch(apiKey, {
+          cnpjDigits: digits,
+          buckets,
+          itemLimit: ITEM_LIMIT,
+        });
+        estimatedTokens = searchEstimate;
+
+        /**
+         * ⚠ **A estimativa é um teto, não a cobrança.** Medido em 12/08/2026: `X-Estimate-Only`
+         * devolveu 3.945 tokens para uma consulta que, por cair na janela de re-acesso gratuito
+         * de 24h da Econodata, cobrou **0**. A estimativa não conhece o que a conta já comprou.
+         *
+         * O gate continua sendo a estimativa, e isso é deliberado: errar para o lado de bloquear
+         * uma chamada que seria grátis é recuperável (o usuário tenta de novo ou o admin sobe o
+         * teto); errar para o lado de deixar passar é gasto irreversível na conta do cliente. A
+         * diferença é devolvida por `settleTokens` assim que o custo real é conhecido.
+         */
+        const reserved = await withTenant(this.db, tenantContext, (trx) =>
+          this.reserveTokens(trx, tenantContext.organizationId, searchEstimate),
+        );
+
+        if (!reserved) {
+          quotaBlocked = true;
+          const quota = await withTenant(this.db, tenantContext, (trx) =>
+            this.readQuota(trx, tenantContext.organizationId),
+          );
+          const remaining = quota.cap === null ? 0 : Math.max(0, quota.cap - quota.used);
+          problems.push(
+            `teto mensal de enriquecimento atingido: esta consulta custaria ${searchEstimate} tokens e restam ${remaining} no mês`,
+          );
+        } else {
+          // Tudo o que a Econodata cobrar daqui em diante já está reservado; o acerto no `finally`
+          // devolve a diferença. Nenhum caminho de saída pode pular esse acerto, senão a reserva
+          // vira gasto fantasma que o cliente não fez.
+          let reservedTotal = searchEstimate;
+          try {
+            const search = await searchCompany(apiKey, {
+              cnpjDigits: digits,
+              buckets,
+              itemLimit: ITEM_LIMIT,
+            });
+            tokensCharged += search.tokensCharged;
+            const payload = search.body.empresa;
+            if (payload) {
+              collected.push(...fieldsFromEconodata(payload));
+              sourcesUsed.push("econodata");
+
+              const contacts = [
+                ...(payload.contatosAvancados?.decisores?.itens ?? []),
+                ...(payload.contatosAvancados?.colaboradores?.itens ?? []),
+              ];
+
+              if (options.includeFullOrgChart) {
+                /**
+                 * Paginação obrigatória do escopo 1: o bucket traz só um preview capado
+                 * (`temMais`/`total` dizem o quanto ficou de fora).
+                 *
+                 * **Alto A2 da revisão de segurança**: antes, este laço cobrava FORA do gate de
+                 * cota — a reserva cobria só a busca, e cada página (medida em 350 tokens) era
+                 * somada depois do fato. Uma organização com 100 tokens restantes passava no gate
+                 * com uma busca de 90 e em seguida gastava milhares aqui, sem nada checar. Agora
+                 * cada página é estimada e **reservada antes** de ser pedida; a primeira que não
+                 * couber interrompe o laço e é dita no relatório da execução.
+                 */
+                let page = 1;
+                let totalPages = 1;
+                do {
+                  const pageEstimate = await estimatePeoplePage(apiKey, digits, {
+                    role: "decisores",
+                    page,
+                    pageSize: PEOPLE_PAGE_SIZE,
+                  });
+                  const pageReserved = await withTenant(this.db, tenantContext, (trx) =>
+                    this.reserveTokens(trx, tenantContext.organizationId, pageEstimate),
+                  );
+                  if (!pageReserved) {
+                    problems.push(
+                      `organograma completo interrompido na página ${page}: o teto mensal não cobre mais ${pageEstimate} tokens`,
+                    );
+                    break;
+                  }
+                  reservedTotal += pageEstimate;
+
+                  const pageResult = await fetchPeoplePage(apiKey, digits, {
+                    role: "decisores",
+                    page,
+                    pageSize: PEOPLE_PAGE_SIZE,
+                  });
+                  tokensCharged += pageResult.tokensCharged;
+                  contacts.push(...pageResult.body.itens);
+                  totalPages = pageResult.body.totalPaginas ?? 1;
+                  page += 1;
+                } while (page <= Math.min(totalPages, MAX_PEOPLE_PAGES));
+              }
+
+              await this.upsertContacts(tenantContext, companyId, contacts);
+            }
+          } finally {
+            await withTenant(this.db, tenantContext, (trx) =>
+              this.settleTokens(trx, tenantContext.organizationId, reservedTotal, tokensCharged),
+            );
+          }
+        }
+      } catch (err) {
+        if (err instanceof EconodataInsufficientBalanceError) {
+          quotaBlocked = true;
+        }
+        const isConfig = err instanceof EconodataNotConfiguredError;
+        problems.push(`Econodata: ${err instanceof Error ? err.message : String(err)}`);
+        this.logger[isConfig ? "warn" : "error"](
+          `enriquecimento Econodata falhou para a empresa ${companyId}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
+
+    // --- gravação ----------------------------------------------------------------------------
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const applied =
+        collected.length > 0
+          ? await this.applyFields(trx, tenantContext.organizationId, companyId, runId, collected)
+          : { written: 0, skippedManual: 0 };
+
+      // O consumo já foi reservado e acertado durante a chamada (ver `reserveTokens`/
+      // `settleTokens`) — somar de novo aqui contaria o gasto duas vezes.
+
+      if (sourcesUsed.length > 0) {
+        await trx
+          .updateTable("companies")
+          .set({
+            enrichment_source: sourcesUsed[sourcesUsed.length - 1] ?? null,
+            enriched_at: new Date().toISOString(),
+            last_enrichment_run_id: runId,
+            enrichment_sources: sourcesUsed,
+          })
+          .where("id", "=", companyId)
+          .execute();
+      }
+
+      const status = quotaBlocked
+        ? "bloqueado_cota"
+        : sourcesUsed.length === 0
+          ? "falha"
+          : problems.length > 0
+            ? "parcial"
+            : "concluido";
+
+      const updated = await trx
+        .updateTable("enrichment_runs")
+        .set({
+          status,
+          sources: sourcesUsed,
+          estimated_tokens: estimatedTokens,
+          tokens_charged: tokensCharged,
+          fields_written: applied.written,
+          fields_skipped_manual: applied.skippedManual,
+          error_message: problems.length > 0 ? problems.join(" | ") : null,
+          finished_at: new Date().toISOString(),
+        })
+        .where("id", "=", runId)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return this.mapRun(updated);
+    });
+  }
+
+  /**
+   * Grava os contatos trazidos pela Econodata. Delega em `PeopleService` — `people` tem dono
+   * (doc 10 §2 item 3) e este módulo não escreve nela direto.
+   */
+  private async upsertContacts(
+    tenantContext: TenantContext,
+    companyId: string,
+    people: Parameters<typeof normalizeEconodataPerson>[0][],
+  ): Promise<void> {
+    const seen = new Set<string>();
+    for (const raw of people) {
+      const contact = normalizeEconodataPerson(raw);
+      if (!contact) continue;
+      // A paginação pode repetir alguém que já veio no preview do bucket.
+      const dedupKey = `${contact.name.toLowerCase()}|${contact.emails[0]?.toLowerCase() ?? ""}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+
+      await this.people.upsertEnrichedContact(tenantContext, companyId, {
+        name: contact.name,
+        title: contact.title,
+        emails: contact.emails,
+        // ⚠ Vazio de propósito: **o decisor da Econodata não tem telefone**. O cliente antigo
+        // lia `d.telefone`, campo que não existe no contrato, e gravava `[undefined]`.
+        phones: [],
+        source: "econodata",
+        department: contact.department,
+        decisionLevel: contact.decisionLevel,
+        linkedinUrl: contact.linkedinUrl,
+        photoUrl: contact.photoUrl,
+        observedAt: contact.observedAt,
+      });
+    }
+  }
+
+  // --- varredura agendada (escopo 3) ------------------------------------------------------------
+
+  /**
+   * Empresas da organização cujo enriquecimento passou do prazo configurado
+   * (`organizations.enrichment_refresh_days`). `0` = agendamento desligado, que é o default —
+   * ligar sozinho gastaria a cota do cliente sem ele pedir (D07).
+   */
+  async listCompaniesDueForRefresh(
+    tenantContext: TenantContext,
+    limit: number,
+  ): Promise<{ id: string; name: string }[]> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const { refreshDays } = await this.readQuota(trx, tenantContext.organizationId);
+      if (refreshDays <= 0) return [];
+      const cutoff = new Date(Date.now() - refreshDays * 24 * 60 * 60 * 1000).toISOString();
+      return trx
+        .selectFrom("companies")
+        .select(["id", "name"])
+        .where("tax_id", "is not", null)
+        .where((eb) =>
+          eb.or([eb("enriched_at", "is", null), eb("enriched_at", "<", cutoff as never)]),
+        )
+        .orderBy("enriched_at", "asc")
+        .limit(limit)
+        .execute();
+    });
+  }
+
+  /** Guarda de permissão reusada pelo controller — enriquecer gasta dinheiro real. */
+  assertCanSpend(hasBusinessWrite: boolean): void {
+    if (!hasBusinessWrite) {
+      throw new ForbiddenException(
+        "enriquecer uma empresa consome cota paga — ação restrita a perfis com permissão de escrita",
+      );
+    }
+  }
+}

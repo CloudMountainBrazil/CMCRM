@@ -51,6 +51,28 @@ export interface AgentDefinition {
   realExecutionSupport: "full" | "read_only" | "catalog_only";
 }
 
+/**
+ * Tools que devolvem **agregado da organização inteira**, sem recorte por dono (achado M5 da
+ * revisão de segurança da Fase 5). Um agente que carrega qualquer uma delas entrega, por
+ * conversa, o mesmo número que a tela de Relatórios entrega — então precisa da mesma permissão
+ * que a tela, e não apenas de `business.write`.
+ */
+export const ORG_WIDE_TOOLS = new Set([
+  "list_open_opportunities_summary",
+  "query_stage_bottlenecks",
+  "query_pipeline_forecast",
+  "query_pipeline_hygiene",
+  "query_win_rate_series",
+  "query_pipeline_snapshot",
+  "query_seller_activity",
+  "query_lead_origin_performance",
+  "query_top_accounts",
+]);
+
+export function agentReadsOrgWideData(definition: AgentDefinition): boolean {
+  return definition.tools.some((tool) => ORG_WIDE_TOOLS.has(tool));
+}
+
 export const AGENT_CATALOG: AgentDefinition[] = [
   {
     key: "assistente-comercial",
@@ -72,7 +94,7 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio) e extrai telefone/cargo da assinatura quando divergem do já cadastrado (doc 12 §3 Fase 13).",
+      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais (doc 12 §3 Fase 13, doc 14 Fase 7).",
     targetTypes: ["lead", "company"],
     skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
     tools: [
@@ -89,10 +111,10 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "reunioes",
     name: "Reuniões",
     description:
-      "Briefing pré-reunião, transcrição, resumo, decisões, tarefas e follow-up, sugestões de atualização do CRM.",
+      "Reunião real vira CRM real: tarefas dos itens de ação, contato novo, objeção e sugestão de mudança de etapa — tudo em UM pacote de aprovação (doc 12 §3 Fase 17, doc 14 Fase 7).",
     targetTypes: ["opportunity"],
     skills: ["gerar-briefing-pre-reuniao", "extrair-decisoes-e-tarefas"],
-    tools: ["list_recent_meetings"],
+    tools: ["list_recent_meetings", "list_opportunity_stage_options"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel: "Tarefas extraídas — pacote de aprovação (doc 01 §11.2)",
     realExecutionSupport: "full",
@@ -128,7 +150,10 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "Duplicidades, dados incompletos, registros sem ação, associações e inconsistências, registros desatualizados.",
     targetTypes: ["lead", "company", "opportunity"],
     skills: ["detectar-dado-incompleto", "detectar-registro-sem-acao"],
-    tools: ["get_lead", "get_company", "get_account_contacts"],
+    // `query_pipeline_hygiene` (doc 14 Fase 5 escopo 3, "higiene do funil"): o §2 manda REUSAR
+    // este agente em vez de criar um nono. Ele já é o dono de "dados incompletos e registros
+    // sem ação" — só lhe faltava enxergar o funil inteiro, e não apenas o alvo da execução.
+    tools: ["get_lead", "get_company", "get_account_contacts", "query_pipeline_hygiene"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel:
       "Tarefas extraídas (ou campo real resolvido sozinho) — pacote de aprovação (doc 01 §11.2, doc 12 §3 Fase 17)",
@@ -141,7 +166,15 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "Pipeline em risco, oportunidades paradas, forecast, concentração, coaching, resumo da equipe.",
     targetTypes: ["none"],
     skills: ["resumir-pipeline-em-risco", "gerar-forecast-simples"],
-    tools: ["list_open_opportunities_summary"],
+    // Doc 14 Fase 5 escopo 3: as 3 tools novas são o que torna a IA do Pipeline possível —
+    // antes o agente só tinha um agregado sem tempo, sem conversão e sem histórico, e
+    // "gargalo" era necessariamente chute.
+    tools: [
+      "list_open_opportunities_summary",
+      "query_stage_bottlenecks",
+      "query_pipeline_forecast",
+      "query_pipeline_hygiene",
+    ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
     realExecutionSupport: "full",
@@ -150,14 +183,20 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "inteligencia-conta",
     name: "Inteligência de Conta",
     description:
-      "Mapa de influência, estimativa de Share of Wallet e poder de compra da empresa alvo, sintetizados a partir de contatos reais + histórico real do CRM (doc 12 Fase 16).",
+      "Inteligência real da conta em uma chamada estruturada: sumário executivo, SOW estruturado, poder de compra justificado, mapa de influência, próximas melhores ações, briefing pré-reunião e temas/objeções/sentimento (doc 14 Fase 6). Os números (health score, riscos, whitespace, benchmark) são determinísticos e chegam prontos do banco.",
     targetTypes: ["company"],
     skills: ["sintetizar-mapa-de-influencia", "estimar-sow-e-poder-de-compra"],
+    // Fase 6 do doc 14 — pré-requisito do §2: sem estas 4, os grupos "ação e contexto" e
+    // "conversa e comparação" da aba Inteligência não teriam matéria-prima real.
     tools: [
       "get_company",
       "get_account_contacts",
       "list_company_opportunities",
       "list_recent_communications",
+      "list_company_meetings",
+      "list_company_tasks",
+      "list_company_proposals",
+      "search_company_documents",
     ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel:
@@ -171,11 +210,17 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       'Análise real sob pedido em linguagem natural ("Inteligência - Análise de IA") — decide quantos gráficos/tabelas a resposta precisa a partir de ferramentas de consulta reais (período/trimestre/comparativo, doc 12 §3 Fase 19).',
     targetTypes: ["none"],
     skills: ["responder-pedido-analitico-livre", "compor-grafico-e-tabela-sob-demanda"],
+    // Fase 6 do doc 14: 4 → 8. A galeria de análises prontas pergunta por gargalo, previsão,
+    // higiene e ranking de contas — nenhuma tinha ferramenta que respondesse com dado real.
     tools: [
       "query_win_rate_series",
       "query_pipeline_snapshot",
       "query_seller_activity",
       "query_lead_origin_performance",
+      "query_stage_bottlenecks",
+      "query_pipeline_forecast",
+      "query_pipeline_hygiene",
+      "query_top_accounts",
     ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Análise de IA — automática e informativa (doc 12 §3 Fase 19)",

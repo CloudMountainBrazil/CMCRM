@@ -60,7 +60,8 @@ export class OpportunitiesController {
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Cria oportunidade real na etapa inicial do pipeline default (ou na etapa informada)",
+    summary:
+      "Cria oportunidade real roteada pelo TIPO DE NEGÓCIO (doc 14 Fase 5): cai no pipeline que atende o tipo, com fallback para o padrão",
   })
   create(
     @TenantCtx() tenantContext: TenantContext,
@@ -99,6 +100,21 @@ export class OpportunitiesController {
     @Body() dto: MoveStageDto,
   ) {
     return this.opportunities.moveStage(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Post(":id/reroute")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Move a oportunidade para o pipeline que atende o tipo de negócio dela (doc 14 Fase 5) — ação explícita, grava histórico de etapa",
+  })
+  reroute(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+  ) {
+    return this.opportunities.reroute(tenantContext, viewerEmail, id);
   }
 
   @Get(":id/sla-events")

@@ -4,8 +4,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { inviteUser, type TeamDto } from "../../api/users-teams.js";
-import { PERFIL_OPTIONS } from "../setup/steps.js";
+import { inviteUser, type PermissionProfileDto, type TeamDto } from "../../api/users-teams.js";
 
 const inviteSchema = z.object({
   name: z.string().min(2, "Informe o nome."),
@@ -18,6 +17,14 @@ type InviteFormValues = z.infer<typeof inviteSchema>;
 
 export interface InviteUserDialogProps {
   teams: TeamDto[];
+  /**
+   * Fase 1 do doc 14 — achado real desta fase: este seletor usava `PERFIL_OPTIONS`, uma lista
+   * HARDCODED dos 4 perfis originais (`pages/setup/steps.ts`). Com perfis agora editáveis por
+   * organização (migration 0036), isso significaria criar um perfil novo e nunca conseguir
+   * atribuí-lo a ninguém pela tela de convite — a funcionalidade inteira ficaria decorativa.
+   * Passa a vir do banco, via a mesma listagem que a página já carrega.
+   */
+  profiles: PermissionProfileDto[];
   onInvited: () => void;
 }
 
@@ -27,7 +34,7 @@ export interface InviteUserDialogProps {
  * toast "fora de escopo"; aqui é a ação real que faltava (doc 10 §2 item 7: evolução, não
  * redesenho — mesmo botão, mesma posição, agora com efeito real).
  */
-export function InviteUserDialog({ teams, onInvited }: InviteUserDialogProps) {
+export function InviteUserDialog({ teams, profiles, onInvited }: InviteUserDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +139,7 @@ export function InviteUserDialog({ teams, onInvited }: InviteUserDialogProps) {
               onValueChange={(value) =>
                 setValue("permissionProfileSlug", value, { shouldValidate: true })
               }
-              options={PERFIL_OPTIONS}
+              options={profiles.map((profile) => ({ value: profile.slug, label: profile.name }))}
               placeholder="Selecione…"
             />
           </Field>

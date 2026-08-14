@@ -1,0 +1,288 @@
+import { useEffect, useState } from "react";
+import { Button, EmptyState, Input, SkeletonStack } from "design-system";
+import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
+import { listOpportunities, type OpportunityListItemDto } from "../../api/opportunities.js";
+import {
+  discardReadAiMeeting,
+  listUnmatchedReadAiMeetings,
+  matchReadAiMeeting,
+  type ReadAiUnmatchedMeetingDto,
+} from "../../api/readai.js";
+import { ApiError } from "../../api/client.js";
+import { AdminLayout } from "./AdminLayout.js";
+
+/** Estado de resolução em andamento para UMA reunião (busca de empresa/oportunidade) — só uma por vez, mantido fora do array principal para não re-renderizar tudo a cada tecla. */
+interface ResolvingState {
+  meetingId: string;
+  companyQuery: string;
+  companyResults: CompanyListItemDto[];
+  selectedCompanyId: string | null;
+  opportunities: OpportunityListItemDto[];
+  selectedOpportunityId: string;
+  searching: boolean;
+  saving: boolean;
+  error: string | null;
+}
+
+/**
+ * `/app/admin/integrations/read-ai/unmatched` (Fase 7 do doc 14) — fila real de reuniões do
+ * Read.ai que o matching automático (webhook → agente Reuniões) não conseguiu casar sozinho
+ * (domínio ambíguo, empresa sem oportunidade única aberta etc). Associar aqui reaproveita a
+ * MESMA regra do match automático (`ReadAiService.match`); descartar marca como "não pertence
+ * ao CRM" (ex. 1:1 interna), sem apagar o dado recebido do webhook.
+ */
+export function AdminReadAiUnmatchedPage() {
+  const [meetings, setMeetings] = useState<ReadAiUnmatchedMeetingDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [resolving, setResolving] = useState<ResolvingState | null>(null);
+  const [discardingId, setDiscardingId] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      const data = await listUnmatchedReadAiMeetings();
+      setMeetings(data);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Não foi possível carregar a fila do Read.ai.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  function startResolving(meetingId: string) {
+    setResolving({
+      meetingId,
+      companyQuery: "",
+      companyResults: [],
+      selectedCompanyId: null,
+      opportunities: [],
+      selectedOpportunityId: "",
+      searching: false,
+      saving: false,
+      error: null,
+    });
+  }
+
+  async function searchCompanies() {
+    if (!resolving) return;
+    setResolving({ ...resolving, searching: true, error: null });
+    try {
+      const results = await listCompanies(resolving.companyQuery);
+      setResolving((current) => (current ? { ...current, companyResults: results } : current));
+    } catch (err) {
+      setResolving((current) =>
+        current
+          ? {
+              ...current,
+              error: err instanceof ApiError ? err.message : "Não foi possível buscar empresas.",
+            }
+          : current,
+      );
+    } finally {
+      setResolving((current) => (current ? { ...current, searching: false } : current));
+    }
+  }
+
+  async function selectCompany(company: CompanyListItemDto) {
+    if (!resolving) return;
+    setResolving({ ...resolving, selectedCompanyId: company.id, opportunities: [] });
+    try {
+      const opportunities = await listOpportunities(undefined, company.id);
+      setResolving((current) => (current ? { ...current, opportunities } : current));
+    } catch {
+      // sem oportunidade aberta única cadastrada: o back-end recusa no match, com mensagem real.
+    }
+  }
+
+  async function confirmMatch() {
+    if (!resolving || !resolving.selectedCompanyId) return;
+    setResolving({ ...resolving, saving: true, error: null });
+    try {
+      await matchReadAiMeeting(resolving.meetingId, {
+        companyId: resolving.selectedCompanyId,
+        opportunityId: resolving.selectedOpportunityId || undefined,
+      });
+      setResolving(null);
+      await load();
+    } catch (err) {
+      setResolving((current) =>
+        current
+          ? {
+              ...current,
+              saving: false,
+              error: err instanceof ApiError ? err.message : "Não foi possível associar.",
+            }
+          : current,
+      );
+    }
+  }
+
+  async function handleDiscard(meetingId: string) {
+    setDiscardingId(meetingId);
+    try {
+      await discardReadAiMeeting(meetingId);
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível descartar.");
+    } finally {
+      setDiscardingId(null);
+    }
+  }
+
+  if (loading) {
+    return (
+      <AdminLayout active="readai-fila" title="Read.ai — reuniões sem associação">
+        <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+
+  return (
+    <AdminLayout
+      active="readai-fila"
+      title="Read.ai — reuniões sem associação"
+      description="Reuniões recebidas do Read.ai que o matching automático não conseguiu casar sozinho com empresa/oportunidade — associe manualmente ou descarte (ex. 1:1 interna)."
+    >
+      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+
+      {meetings.length === 0 ? (
+        <EmptyState
+          title="Nenhuma reunião pendente"
+          description="Todo evento recente do Read.ai já foi casado automaticamente ou resolvido."
+        />
+      ) : (
+        <div className="flex flex-col gap-2">
+          {meetings.map((meeting) => (
+            <div
+              key={meeting.id}
+              className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-sans text-[12px] font-semibold text-text">
+                    {meeting.summary?.slice(0, 140) || "Sem resumo — ver participantes/tópicos"}
+                  </span>
+                  <span className="font-sans text-[11px] text-text-muted">
+                    Recebida em {new Date(meeting.receivedAt).toLocaleString("pt-BR")}
+                    {meeting.participants.length > 0 ? ` · ${meeting.participants.join(", ")}` : ""}
+                  </span>
+                  {meeting.topics.length > 0 ? (
+                    <span className="font-sans text-[11px] text-text-muted">
+                      Tópicos: {meeting.topics.join(", ")}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="flex gap-1.5">
+                  <Button
+                    variant="secondary"
+                    className="h-7 px-2.5 text-[11px]"
+                    onClick={() => startResolving(meeting.id)}
+                  >
+                    Associar
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="h-7 px-2.5 text-[11px]"
+                    disabled={discardingId === meeting.id}
+                    onClick={() => void handleDiscard(meeting.id)}
+                  >
+                    {discardingId === meeting.id ? "Descartando…" : "Descartar"}
+                  </Button>
+                </div>
+              </div>
+
+              {resolving?.meetingId === meeting.id ? (
+                <div className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-3 py-3">
+                  <div className="flex gap-2">
+                    <Input
+                      id={`readai-company-search-${meeting.id}`}
+                      value={resolving.companyQuery}
+                      onChange={(event) =>
+                        setResolving({ ...resolving, companyQuery: event.target.value })
+                      }
+                      placeholder="Buscar empresa por nome/CNPJ"
+                      className="flex-1"
+                    />
+                    <Button
+                      variant="secondary"
+                      className="h-9 px-3 text-xs"
+                      disabled={resolving.searching}
+                      onClick={() => void searchCompanies()}
+                    >
+                      Buscar
+                    </Button>
+                  </div>
+                  {resolving.companyResults.length > 0 ? (
+                    <ul className="flex flex-col gap-1">
+                      {resolving.companyResults.map((company) => (
+                        <li key={company.id}>
+                          <button
+                            type="button"
+                            onClick={() => void selectCompany(company)}
+                            className={`w-full rounded-ds border px-2 py-1.5 text-left font-sans text-[12px] ${
+                              resolving.selectedCompanyId === company.id
+                                ? "border-accent bg-accent/10 text-text"
+                                : "border-border bg-surface text-text hover:bg-mist"
+                            }`}
+                          >
+                            {company.name}
+                            {company.domain ? ` · ${company.domain}` : ""}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {resolving.selectedCompanyId ? (
+                    <select
+                      id={`readai-opportunity-select-${meeting.id}`}
+                      value={resolving.selectedOpportunityId}
+                      onChange={(event) =>
+                        setResolving({ ...resolving, selectedOpportunityId: event.target.value })
+                      }
+                      className="h-9 rounded-ds border border-border bg-surface px-2 font-sans text-sm text-text"
+                    >
+                      <option value="">
+                        Oportunidade aberta automática (recusa se houver mais de uma)
+                      </option>
+                      {resolving.opportunities.map((opportunity) => (
+                        <option key={opportunity.id} value={opportunity.id}>
+                          {opportunity.name} ({opportunity.stageName})
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  {resolving.error ? (
+                    <p className="font-sans text-[11px] text-danger">{resolving.error}</p>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      variant="primary"
+                      className="h-8 px-3 text-xs"
+                      disabled={!resolving.selectedCompanyId || resolving.saving}
+                      onClick={() => void confirmMatch()}
+                    >
+                      {resolving.saving ? "Associando…" : "Confirmar associação"}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      className="h-8 px-3 text-xs"
+                      onClick={() => setResolving(null)}
+                    >
+                      Cancelar
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </AdminLayout>
+  );
+}

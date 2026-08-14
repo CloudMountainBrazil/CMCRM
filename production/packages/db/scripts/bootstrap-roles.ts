@@ -39,16 +39,19 @@ async function main() {
   const migratorUrl = process.env.MIGRATOR_DATABASE_URL;
   const appUrl = process.env.APP_DATABASE_URL;
   const bootstrapUrl = process.env.BOOTSTRAP_DATABASE_URL;
-  if (!migratorUrl || !appUrl || !bootstrapUrl) {
+  const retentionUrl = process.env.RETENTION_DATABASE_URL;
+  if (!migratorUrl || !appUrl || !bootstrapUrl || !retentionUrl) {
     throw new Error(
-      "MIGRATOR_DATABASE_URL, APP_DATABASE_URL e BOOTSTRAP_DATABASE_URL precisam estar no .env",
+      "MIGRATOR_DATABASE_URL, APP_DATABASE_URL, BOOTSTRAP_DATABASE_URL e RETENTION_DATABASE_URL precisam estar no .env",
     );
   }
 
   const appPassword = new URL(appUrl).password;
   const bootstrapPassword = new URL(bootstrapUrl).password;
+  const retentionPassword = new URL(retentionUrl).password;
   if (!appPassword) throw new Error("APP_DATABASE_URL precisa ter senha");
   if (!bootstrapPassword) throw new Error("BOOTSTRAP_DATABASE_URL precisa ter senha");
+  if (!retentionPassword) throw new Error("RETENTION_DATABASE_URL precisa ter senha");
 
   const client = new Client({ connectionString: migratorUrl });
   await client.connect();
@@ -73,6 +76,24 @@ async function main() {
     } else {
       console.log(
         "role cmcrm_bootstrap ainda não existe (roda a migration 0003 e execute este script de novo)",
+      );
+    }
+
+    // cmcrm_retention: mesma mecânica de cmcrm_bootstrap acima — a role e seus grants nascem
+    // na migration 0038 (Fase 1 do doc 14, retenção de `audit_log`), aqui só se sincroniza a
+    // senha real do .env. Idempotente enquanto a migration não rodou.
+    const retention = await client.query(
+      "select 1 from pg_roles where rolname = 'cmcrm_retention'",
+    );
+    if (retention.rows.length > 0) {
+      // eslint-disable-next-line sonarjs/sql-queries
+      await client.query(
+        `alter role cmcrm_retention with login password '${escapeLiteral(retentionPassword)}'`,
+      );
+      console.log("role cmcrm_retention: senha sincronizada com .env");
+    } else {
+      console.log(
+        "role cmcrm_retention ainda não existe (roda a migration 0038 e execute este script de novo)",
       );
     }
   } finally {

@@ -1,4 +1,5 @@
 import { apiGet, ApiError } from "./client.js";
+import { apiUploadWithProgress } from "./client.js";
 import { getActiveUser } from "../auth/oidc.js";
 
 export type DocumentStatus = "enviado" | "processando" | "infectado" | "processado" | "falha";
@@ -75,4 +76,26 @@ export async function uploadDocument(
     throw new ApiError(response.status, message);
   }
   return response.json() as Promise<DocumentDto>;
+}
+
+/**
+ * Fase 3 (doc 14 §2, escopo 6) — upload de documento com **progresso real** (XHR), para o
+ * `FileDropzone`. A versão sem progresso acima continua existindo: ela é usada por caminhos que não
+ * mostram barra e não vale reescrevê-los só por simetria.
+ *
+ * O backend passou a aceitar lote e a aplicar allowlist + limite por organização
+ * (`readUploads`/`multipart-upload.ts`); o dropzone envia **um arquivo por requisição** de
+ * propósito, porque é o que permite progresso, erro e retry individuais.
+ */
+export function uploadDocumentWithProgress(
+  file: File,
+  filter: { companyId?: string; opportunityId?: string },
+  onProgress: (percent: number) => void,
+): Promise<DocumentDto> {
+  const params = new URLSearchParams();
+  if (filter.companyId) params.set("companyId", filter.companyId);
+  if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
+  const query = params.toString();
+  const suffix = query ? `?${query}` : "";
+  return apiUploadWithProgress<DocumentDto>(`/documents${suffix}`, file, onProgress);
 }

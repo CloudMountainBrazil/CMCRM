@@ -78,6 +78,18 @@ export function apiPatch<T>(path: string, body?: unknown): Promise<T> {
   });
 }
 
+/**
+ * Fase 3 do doc 14 (escopo 5): primeiro `PUT` real do frontend — a escada de alçadas de
+ * aprovação é substituída por inteiro (`PUT /approval-tiers`), não faixa por faixa, porque a
+ * validação de contiguidade só faz sentido olhando o conjunto.
+ */
+export function apiPut<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(path, {
+    method: "PUT",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+}
+
 /** Fase 7 (doc 10 §3): primeiro `DELETE` real do frontend (desconectar integração) — sem corpo, mesmo cuidado de `Content-Type` do achado da Fase 4 (`PATCH /tasks/:id/complete`). */
 export function apiDelete<T>(path: string): Promise<T> {
   return request<T>(path, { method: "DELETE" });
@@ -138,4 +150,69 @@ export function apiPublicGet<T>(path: string): Promise<T> {
 
 export function apiPublicPost<T>(path: string, body: unknown): Promise<T> {
   return request<T>(path, { method: "POST", body: JSON.stringify(body), auth: false });
+}
+
+/**
+ * Fase 3 do plano de produção (doc 14 §2, escopo 6) — upload com **progresso real**, via
+ * `XMLHttpRequest`.
+ *
+ * O §2 da fase é explícito: *"progresso real exige XHR ou stream — `fetch` simples não reporta
+ * progresso de upload"*. E é literal: a Fetch API não expõe evento de bytes enviados. Todo o resto
+ * do cliente usa `fetch`; este é o único lugar que precisa do XHR, e é por isso que ele existe
+ * isolado aqui em vez de o `FileDropzone` conhecer autenticação.
+ *
+ * Mesmo cuidado de `apiUpload`: **sem `Content-Type` manual** — o browser monta o boundary do
+ * multipart a partir do `FormData`, e declarar `application/json` quebraria o parse no
+ * `@fastify/multipart` do backend (achado real da Fase 2).
+ */
+export async function apiUploadWithProgress<T>(
+  path: string,
+  file: File,
+  onProgress: (percent: number) => void,
+): Promise<T> {
+  const user = await getActiveUser();
+  const form = new FormData();
+  form.append("file", file);
+
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${API_BASE_URL}${path}`);
+    if (user) xhr.setRequestHeader("Authorization", `Bearer ${user.access_token}`);
+
+    xhr.upload.onprogress = (event) => {
+      // `lengthComputable` é false em alguns proxies; sem total confiável é melhor deixar a barra
+      // indeterminada (o `FileDropzone` trata `progress === null`) que inventar um percentual.
+      if (event.lengthComputable && event.total > 0) {
+        onProgress((event.loaded / event.total) * 100);
+      }
+    };
+
+    xhr.onload = () => {
+      const raw = xhr.responseText;
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve((raw ? JSON.parse(raw) : null) as T);
+        } catch {
+          reject(new ApiError(xhr.status, "resposta do servidor não é JSON válido"));
+        }
+        return;
+      }
+      // Mensagem real da API quando houver — é ela que diz "tipo não aceito" ou "acima do limite
+      // desta organização", e é o que o usuário precisa ler para corrigir.
+      let message = `falha no envio (HTTP ${xhr.status})`;
+      try {
+        const parsed = JSON.parse(raw) as { message?: string | string[] };
+        if (parsed.message) {
+          message = Array.isArray(parsed.message) ? parsed.message.join("; ") : parsed.message;
+        }
+      } catch {
+        /* corpo não-JSON: mantém a mensagem genérica com o status real */
+      }
+      reject(new ApiError(xhr.status, message));
+    };
+
+    xhr.onerror = () => reject(new ApiError(0, "falha de rede ao enviar o arquivo"));
+    xhr.onabort = () => reject(new ApiError(0, "envio cancelado"));
+    xhr.send(form);
+  });
 }

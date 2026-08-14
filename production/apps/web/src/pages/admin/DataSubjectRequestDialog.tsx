@@ -1,0 +1,121 @@
+import { useState } from "react";
+import { Button, Dialog, Field, Input, Select } from "design-system";
+import { ApiError } from "../../api/client.js";
+import { listPeople, type PersonListItemDto } from "../../api/people.js";
+import { createDataSubjectRequest } from "../../api/privacy.js";
+
+/**
+ * Fase 1 do doc 14 — registrar o pedido do titular (art. 18 da LGPD) pela interface. Sem esta
+ * tela o endpoint existiria e ninguém conseguiria usá-lo, que é exatamente o tipo de meia
+ * entrega que o §1.2 princípio 5 do plano proíbe.
+ *
+ * O pedido é só REGISTRADO aqui — a execução (irreversível) é um segundo clique explícito na
+ * lista, para que registrar e apagar nunca sejam o mesmo gesto.
+ */
+export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PersonListItemDto[]>([]);
+  const [selectedPersonId, setSelectedPersonId] = useState("");
+  const [kind, setKind] = useState<"acesso" | "esquecimento" | "portabilidade">("esquecimento");
+  const [notes, setNotes] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSearch() {
+    setSearching(true);
+    setError(null);
+    try {
+      const found = await listPeople(query.trim() || undefined);
+      setResults(found);
+      setSelectedPersonId(found[0]?.id ?? "");
+      if (found.length === 0) setError("Nenhuma pessoa encontrada com esse termo.");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível buscar.");
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  async function handleSubmit() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await createDataSubjectRequest({
+        kind,
+        subjectType: "pessoa",
+        subjectId: selectedPersonId,
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      });
+      setOpen(false);
+      setQuery("");
+      setResults([]);
+      setSelectedPersonId("");
+      setNotes("");
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível registrar o pedido.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      trigger={
+        <Button type="button" variant="secondary">
+          Registrar pedido de titular
+        </Button>
+      }
+      title="Registrar pedido de titular"
+      description="Registra o pedido com data, autor e titular. Nada é apagado agora — a execução do esquecimento é uma segunda confirmação, na lista."
+      className="max-h-[85vh] overflow-y-auto"
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setError(null);
+      }}
+    >
+      <div className="flex flex-col gap-3">
+        <Field label="Buscar pessoa" htmlFor="dsr-query" help="Nome ou parte do nome do titular.">
+          <Input id="dsr-query" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </Field>
+        <div>
+          <Button type="button" variant="secondary" disabled={searching} onClick={handleSearch}>
+            {searching ? "Buscando…" : "Buscar"}
+          </Button>
+        </div>
+        {results.length > 0 ? (
+          <Field label="Titular" htmlFor="dsr-person">
+            <Select
+              id="dsr-person"
+              value={selectedPersonId}
+              onValueChange={setSelectedPersonId}
+              options={results.map((person) => ({ value: person.id, label: person.name }))}
+            />
+          </Field>
+        ) : null}
+        <Field label="Tipo de pedido" htmlFor="dsr-kind">
+          <Select
+            id="dsr-kind"
+            value={kind}
+            onValueChange={(value) => setKind(value as typeof kind)}
+            options={[
+              { value: "esquecimento", label: "Esquecimento (anonimizar)" },
+              { value: "acesso", label: "Acesso aos dados" },
+              { value: "portabilidade", label: "Portabilidade" },
+            ]}
+          />
+        </Field>
+        <Field label="Observações (opcional)" htmlFor="dsr-notes">
+          <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
+        </Field>
+        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        <Button type="button" disabled={submitting || !selectedPersonId} onClick={handleSubmit}>
+          {submitting ? "Registrando…" : "Registrar pedido"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

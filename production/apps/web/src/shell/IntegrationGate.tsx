@@ -1,0 +1,76 @@
+import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
+import { Button, SkeletonStack } from "design-system";
+import { useShellData } from "./useSession.js";
+
+/**
+ * Fase 3 do plano de produção (doc 14 §2, escopos 3 e 4 — decisões D10 e D21) — **guard de rota**
+ * para telas que dependem de uma integração configurada.
+ *
+ * Esconder o item de menu não é um guard: `/app/messages` e `/app/products` continuam acessíveis
+ * digitando a URL, por um link salvo, por um histórico do navegador ou por uma notificação antiga.
+ * Sem isto, a tela abriria vazia ou com erro de API e o usuário concluiria que o produto está
+ * quebrado, em vez de descobrir que falta configurar a integração.
+ *
+ * A postura é **explicar e oferecer o caminho**, não um 404 seco: quem tem permissão vê o botão
+ * que leva direto à tela de Integrações; quem não tem vê o que pedir a quem administra.
+ */
+
+export interface IntegrationGateProps {
+  /** Recurso exigido — as duas chaves do catálogo que destravam navegação. */
+  requires: "messages" | "productsProposals";
+  children: ReactNode;
+}
+
+const COPY: Record<
+  IntegrationGateProps["requires"],
+  { title: string; body: string; integrationName: string }
+> = {
+  messages: {
+    title: "Mensagens exige a integração de WhatsApp",
+    integrationName: "WhatsApp Cloud API",
+    body: "Para receber e responder mensagens de WhatsApp dentro do CRM é preciso informar o Phone Number ID da conta do WhatsApp Business. Sem ele, o CRM não consegue descobrir a qual organização pertence uma mensagem recebida — e mensagens que chegam são descartadas.",
+  },
+  productsProposals: {
+    title: "Produtos e Propostas exigem a integração Pre-Sales",
+    integrationName: "Pre-Sales Compliance Platform",
+    body: "O catálogo de produtos e a geração de propostas vêm do Pre-Sales. Habilite a integração em Administração > Integrações para liberar estas telas.",
+  },
+};
+
+export function IntegrationGate({ requires, children }: IntegrationGateProps) {
+  const { whatsappConfigured, presalesConfigured, user, loading } = useShellData();
+
+  if (loading) return <SkeletonStack />;
+
+  const unlocked = requires === "messages" ? whatsappConfigured : presalesConfigured;
+  if (unlocked) return <>{children}</>;
+
+  const copy = COPY[requires];
+  // `org_admin` é o papel estrutural que edita integrações (`OrgAdminGuard` no backend). Para
+  // qualquer outro perfil, oferecer um botão que vai dar 403 seria pior que não oferecer.
+  const canConfigure = user?.role === "org_admin";
+
+  return (
+    <div className="flex max-w-xl flex-col gap-3 rounded-ds border border-border bg-surface p-6">
+      {/*
+        `h1`, não `h2`: quando o gate aparece, ele É o conteúdo principal da rota, e toda outra tela
+        do shell expõe um `h1`. Renderizar `h2` quebrava a hierarquia de cabeçalho da página (um
+        documento que começa no nível 2) e foi pego pelo e2e de navegação, que exige `h1` visível em
+        toda rota real.
+      */}
+      <h1 className="font-sans text-base font-semibold text-text">{copy.title}</h1>
+      <p className="font-sans text-sm text-text-soft">{copy.body}</p>
+      {canConfigure ? (
+        <Link to="/app/admin/integrations" className="self-start">
+          <Button variant="primary">Configurar {copy.integrationName}</Button>
+        </Link>
+      ) : (
+        <p className="font-sans text-xs text-text-muted">
+          Peça a quem administra a organização para habilitar “{copy.integrationName}” em
+          Administração &gt; Integrações.
+        </p>
+      )}
+    </div>
+  );
+}

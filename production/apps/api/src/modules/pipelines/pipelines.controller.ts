@@ -46,13 +46,16 @@ export class PipelinesController {
   @Patch(":id")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Renomeia um pipeline — só Administrador da Organização" })
-  renamePipeline(
+  @ApiOperation({
+    summary:
+      "Renomeia um pipeline e/ou define o tipo de negócio que ele atende (doc 14 Fase 5) — só Administrador da Organização",
+  })
+  updatePipeline(
     @TenantCtx() tenantContext: TenantContext,
     @Param("id") id: string,
     @Body() dto: UpdatePipelineDto,
   ) {
-    return this.pipelines.renamePipeline(tenantContext, id, dto);
+    return this.pipelines.updatePipeline(tenantContext, id, dto);
   }
 
   @Patch(":id/default")

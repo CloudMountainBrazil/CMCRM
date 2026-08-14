@@ -28,6 +28,55 @@ async function main() {
       .execute();
     console.log(`organization ${orgId} (${orgSlug}) ok`);
 
+    // Fase 1 do doc 14: perfis de acesso deixaram de ser catálogo global (migration 0036) e
+    // passam a nascer com a organização. Sem isto, um banco recriado do zero deixaria o tenant
+    // de desenvolvimento sem nenhum perfil — "Perfis de acesso" abriria vazia e nenhum convite
+    // conseguiria atribuir perfil. Mesmo conteúdo de `PermissionProfilesService`.
+    await db
+      .insertInto("permission_profiles")
+      .values([
+        {
+          organization_id: orgId,
+          slug: "executivo-comercial",
+          name: "Executivo Comercial",
+          job_role: "Executivo",
+          capabilities: JSON.stringify(["business.write", "reports.view", "sales_targets.write"]),
+          is_system: true,
+        },
+        {
+          organization_id: orgId,
+          slug: "gestor-comercial",
+          name: "Gestor Comercial",
+          job_role: "Gestora",
+          capabilities: JSON.stringify([
+            "business.write",
+            "reports.view",
+            "ai.governance",
+            "approvals.decide",
+          ]),
+          is_system: true,
+        },
+        {
+          organization_id: orgId,
+          slug: "pre-vendas",
+          name: "Pré-vendas",
+          job_role: "Pré-vendas",
+          capabilities: JSON.stringify(["business.write", "reports.view"]),
+          is_system: true,
+        },
+        {
+          organization_id: orgId,
+          slug: "visualizador",
+          name: "Visualizador",
+          job_role: null,
+          capabilities: JSON.stringify(["reports.view"]),
+          is_system: true,
+        },
+      ])
+      .onConflict((oc) => oc.columns(["organization_id", "slug"]).doNothing())
+      .execute();
+    console.log(`perfis de acesso da organização ${orgSlug} ok`);
+
     await db
       .insertInto("users")
       .values({

@@ -176,6 +176,16 @@ export function DataQualityIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+/** Doc 14 Fase 7 — dois cartões sobrepostos, para a tela de deduplicação assistida (Administração). */
+export function DuplicatesIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <rect x="2.5" y="2.5" width="8" height="8" rx="1.4" />
+      <rect x="5.5" y="5.5" width="8" height="8" rx="1.4" />
+    </Icon>
+  );
+}
+
 export function AdminIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -33,6 +33,11 @@ type CreateTaskFormValues = z.infer<typeof createTaskSchema>;
 
 export interface CreateTaskDialogProps {
   onCreated: (task: TaskDto) => void;
+  /** Override do elemento que abre o dialog (default: botão "+ Tarefa"). Doc 14 Fase 7 — o ⌘K reaproveita este MESMO componente com um trigger inline ("Criar tarefa") por resultado, em vez de duplicar o formulário. */
+  trigger?: ReactNode;
+  /** Doc 14 Fase 7 — pré-preenche e trava a empresa/oportunidade quando o dialog é aberto a partir de um resultado de busca já vinculado a um registro (evita o usuário escolher errado). */
+  initialCompanyId?: string;
+  initialOpportunityId?: string;
 }
 
 /**
@@ -41,8 +46,17 @@ export interface CreateTaskDialogProps {
  * `CreateCompanyDialog`/`CreateOpportunityDialog`. Listas de empresa/oportunidade/pessoa/
  * responsável são carregadas na abertura do dialog (não no mount da página) — mesmo custo
  * de uma consulta real a mais, evitado enquanto o dialog está fechado.
+ *
+ * Doc 14 Fase 7: `trigger`/`initialCompanyId`/`initialOpportunityId` tornam este MESMO
+ * componente reaproveitável pela ação rápida "Criar tarefa" do ⌘K (`CommandMenu`), sem
+ * duplicar o formulário — só o elemento que abre e os valores de partida mudam.
  */
-export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
+export function CreateTaskDialog({
+  onCreated,
+  trigger,
+  initialCompanyId,
+  initialOpportunityId,
+}: CreateTaskDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,8 +79,8 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
       assigneeUserId: NONE,
       priority: "media",
       dueAt: "",
-      companyId: NONE,
-      opportunityId: NONE,
+      companyId: initialCompanyId ?? NONE,
+      opportunityId: initialOpportunityId ?? NONE,
       personId: NONE,
     },
   });
@@ -113,9 +127,11 @@ export function CreateTaskDialog({ onCreated }: CreateTaskDialogProps) {
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="primary">
-          + Tarefa
-        </Button>
+        trigger ?? (
+          <Button type="button" variant="primary">
+            + Tarefa
+          </Button>
+        )
       }
       title="Nova tarefa"
       description="Cria uma tarefa real no CMCRM."

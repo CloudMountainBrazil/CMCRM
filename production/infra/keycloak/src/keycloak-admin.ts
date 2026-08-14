@@ -148,4 +148,55 @@ export class AdminClient {
     const { json } = await this.request<Array<{ id: string }>>("GET", `/admin/realms/${realm}/organizations/${orgId}/members`);
     return json?.some((m) => m.id === userId) ?? false;
   }
+
+  /**
+   * Fase 1 do doc 14 — ciclo de vida real de usuário. `enabled: false` impede EMISSÃO de
+   * token novo, mas não invalida o access token já emitido (JWT é auto-contido): quem estava
+   * logado continuaria trabalhando até o token expirar. Por isso desativar sempre combina os
+   * dois lados — `setUserEnabled(false)` aqui e `logoutUser()` abaixo, mais a checagem de
+   * `users.status` no `JwtAuthGuard` do CMCRM, que é a única barreira que age no mesmo
+   * instante para um token já em circulação.
+   */
+  async setUserEnabled(realm: string, userId: string, enabled: boolean): Promise<void> {
+    await this.request("PUT", `/admin/realms/${realm}/users/${userId}`, { enabled });
+  }
+
+  /** Revoga TODAS as sessões do usuário no realm (refresh tokens inclusive). */
+  async logoutUser(realm: string, userId: string): Promise<void> {
+    await this.request("POST", `/admin/realms/${realm}/users/${userId}/logout`);
+  }
+
+  async deleteUser(realm: string, userId: string): Promise<void> {
+    await this.request("DELETE", `/admin/realms/${realm}/users/${userId}`);
+  }
+
+  /**
+   * Organizations às quais a conta pertence. Achado ALTO da revisão de segurança da Fase 1 do
+   * doc 14: a conta do Keycloak é GLOBAL do realm, enquanto `users` é por organização (o mesmo
+   * e-mail existe legitimamente em dois tenants). Desabilitar ou apagar a conta a partir de um
+   * tenant derrubava o login da pessoa em TODOS os outros. Quem for desligar precisa saber
+   * antes se a conta é exclusiva daquela organização.
+   */
+  async listUserOrganizations(realm: string, userId: string): Promise<Array<{ id: string; alias?: string }>> {
+    // Caminho verificado contra o Keycloak REAL desta instalação (26.4.7): é
+    // `/organizations/members/{userId}/organizations`, não `/users/{userId}/organizations`
+    // (esse responde 404). Como `request()` trata 404 como resultado válido, um caminho errado
+    // aqui degradaria em silêncio para "usuário sem organização" — que é justamente o estado
+    // que faria o código voltar a desabilitar a conta global. Por isso o 404 é tratado como
+    // erro explícito abaixo.
+    const { status, json } = await this.request<Array<{ id: string; alias?: string }>>(
+      "GET",
+      `/admin/realms/${realm}/organizations/members/${userId}/organizations`,
+    );
+    if (status === 404) {
+      throw new Error(
+        `Keycloak não expôs as organizations do usuário (404 em /organizations/members/${userId}/organizations) — verifique a versão do realm antes de desligar usuários`,
+      );
+    }
+    return json ?? [];
+  }
+
+  async removeOrganizationMember(realm: string, orgId: string, userId: string): Promise<void> {
+    await this.request("DELETE", `/admin/realms/${realm}/organizations/${orgId}/members/${userId}`);
+  }
 }

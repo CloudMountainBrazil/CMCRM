@@ -1,3 +1,4 @@
+import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
 /**
@@ -44,10 +45,37 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
 
-  // Limite real de desconto (Fase 9, doc 10 §3/§6): default 10%, confirmado na tela de
+  // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
+  // percentual único (`organizations.discount_approval_threshold_percent`, default 10%) pela escada
+  // de faixas de `approval_tiers`, e o bootstrap semeia a escada aprovada pelo dono do produto
+  // (0-15 automático / 15-30 Gestor / 30-50 Diretor) — uma organização nova não tem histórico de
+  // teto a preservar. Organizações que JÁ existiam mantiveram o teto que praticavam (migration
+  // 0042 ancora a faixa 1 no valor real de cada uma), de propósito: semear 15 nelas faria passarem
+  // a auto-aprovar descontos que exigiam aprovação. Confirmado na tela de
   // Administração antes de qualquer proposta — não fabricado no teste, lido de verdade.
   await page.goto("/app/admin/commercial-rules");
-  await expect(page.locator("#discount-approval-threshold")).toHaveValue("10.00");
+  await expect(page.locator("#discount-approval-threshold")).toHaveValue("15");
+
+  /**
+   * **Pré-requisito novo da Fase 3 do doc 14 (escopo 4, decisão D21):** Produtos e Propostas ficam
+   * atrás do gate da integração Pre-Sales — o catálogo de produtos e a geração de proposta vêm
+   * dela. Numa organização nova o item de menu não aparece e `/app/products` é barrada pelo
+   * `IntegrationGate`, então este teste faz o que um administrador faria: habilita a integração em
+   * Administração > Integrações antes de cadastrar produto.
+   *
+   * ⚠ Consequência real, registrada no §4.3: como a sincronização com o Pre-Sales é pendência
+   * declarada, esse switch hoje **só destrava as telas** — e sem ele uma organização nova não
+   * consegue criar produto nem proposta. A própria tela diz isso, em vez de sugerir que habilitar
+   * importa catálogo.
+   */
+  await page.goto("/app/admin/integrations");
+  await page.getByRole("tab", { name: "Outras integrações" }).click();
+  const presalesCard = page.getByTestId("integration-catalog-presales");
+  await presalesCard.locator("#integration-presales-enabled").check();
+  await Promise.all([
+    page.waitForLoadState("load"),
+    presalesCard.getByRole("button", { name: "Salvar" }).click(),
+  ]);
 
   // Produto real (preço redondo, R$ 100,00) e empresa/oportunidade reais.
   await page.goto("/app/products");
@@ -78,7 +106,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await page.waitForURL(/\/app\/opportunities\/[0-9a-f-]+$/);
   await page.getByRole("tab", { name: "Propostas" }).click();
 
-  // --- Proposta v1: desconto de 5%, ABAIXO do limite (10%) — aprovação automática, sem fila. ---
+  // --- Proposta v1: desconto de 5%, ABAIXO do limite (15%) — aprovação automática, sem fila. ---
   await page.getByRole("button", { name: "+ Proposta" }).click();
   await page.locator("#proposal-item-0-product").click();
   await page.getByRole("option", { name: `${productCode} — ${productName}` }).click();
@@ -123,27 +151,38 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   const itemRows = approvalCard.locator("div.rounded-ds.border").filter({ hasText: "%" });
   await expect(itemRows).toHaveCount(2);
 
-  // Item de 30% -> "Aprovar" (mantém o desconto solicitado tal qual).
+  /**
+   * **APROVAÇÃO PARCIAL REAL — e é a prova, pela interface, do fix da pendência §4.3 item 5.**
+   *
+   * Até a Fase 3 do doc 14 este trecho afirmava o contrário: aprovar dava erro de "teto de alçada".
+   * O motivo era um beco sem saída — um item só entrava na fila por exceder o teto único, e o fix
+   * de CMCRM-P4-001 recusava aprovar acima do MESMO teto, então nada que chegava aqui podia ser
+   * aprovado. Aquele fix estava certo; ele só constatou que não existia segunda alçada.
+   *
+   * Agora quem decide é a FAIXA: 30% cai na faixa 2 (15-30%, exige `approvals.decide`) e o
+   * administrador aprova de verdade. O 40% é rejeitado, e a proposta termina com **um item
+   * aprovado e um capado** — que é exatamente o que "aprovação parcial" no título deste teste
+   * promete e que era impossível antes.
+   */
   await itemRows.filter({ hasText: "30%" }).getByRole("button", { name: "Aprovar" }).click();
   await expect(itemRows.filter({ hasText: "30%" }).getByText("Aprovado")).toBeVisible();
-  // Ainda parcial — o item de 40% segue pendente.
-  await expect(approvalCard.getByText("Aprovada parcialmente")).toBeVisible();
 
-  // Item de 40% -> "Rejeitar" (capa de volta ao limite real de 10%, nunca cancela o item).
+  // Rejeitar capa de volta ao teto de AUTO-APROVAÇÃO (15%, a faixa automática), nunca cancela o
+  // item. Capar no teto da faixa em que ele caiu deixaria o desconto ainda pendente de aprovação
+  // depois de uma rejeição, o que não é rejeitar.
   await itemRows.filter({ hasText: "40%" }).getByRole("button", { name: "Rejeitar" }).click();
   await expect(itemRows.filter({ hasText: "40%" }).getByText("Rejeitado")).toBeVisible();
-  await expect(approvalCard.getByText("Aprovada parcialmente")).toBeVisible();
 
-  // Efeito real no dado (doc 10 §3): nenhum item mais pendente -> proposta finalizada
-  // sozinha para "Enviada", com o item rejeitado CAPADO a 10% (não cancelado, não 0%) e o
-  // total recalculado pelo backend: 100*0,70 (aprovado, mantido) + 100*0,90 (capado) = 160,00.
+  // Efeito real no dado (doc 10 §3): nenhum item mais pendente -> proposta finalizada sozinha
+  // para "Enviada". O item aprovado MANTÉM os 30% pedidos; o rejeitado é capado a 15%.
+  // 100*0,70 + 100*0,85 = 155,00 — total recalculado pelo backend.
   await page.goto("/app/opportunities");
   await page.getByRole("group", { name: new RegExp(opportunityName) }).click();
   await page.getByRole("button", { name: "Abrir 360" }).click();
   await page.getByRole("tab", { name: "Propostas" }).click();
-  await expect(page.getByText(/Proposta v2 · R\$\s*160,00/)).toBeVisible();
+  await expect(page.getByText(/Proposta v2 · R\$\s*155,00/)).toBeVisible();
   await expect(page.getByText(/Proposta v2.*Enviada/)).toBeVisible();
 
   await page.getByRole("tab", { name: "Visão geral" }).click();
-  await expect(page.getByText(/Proposta v2 • Enviada • BRL 160\.00/)).toBeVisible();
+  await expect(page.getByText(/Proposta v2 • Enviada • BRL 155\.00/)).toBeVisible();
 });

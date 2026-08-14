@@ -16,6 +16,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CreateTaskDto } from "./dto/create-task.dto.js";
+import { BulkTaskActionDto } from "./dto/bulk-task-action.dto.js";
 import { UpdateTaskDto } from "./dto/update-task.dto.js";
 import { TasksService } from "./tasks.service.js";
 
@@ -96,6 +97,21 @@ export class TasksController {
     @Body() dto: UpdateTaskDto,
   ) {
     return this.tasks.update(tenantContext, viewerEmail, id, dto);
+  }
+
+  @Patch("bulk")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Ação em massa real: concluir/reatribuir/mudar prioridade de várias tarefas selecionadas, respeitando o escopo do perfil",
+  })
+  bulkAction(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: BulkTaskActionDto,
+  ) {
+    return this.tasks.bulkAction(tenantContext, viewerEmail, dto);
   }
 
   @Patch(":id/complete")

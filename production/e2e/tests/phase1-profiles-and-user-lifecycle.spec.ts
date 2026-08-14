@@ -1,0 +1,198 @@
+import "dotenv/config";
+import { test, expect, type Page } from "@playwright/test";
+
+/**
+ * Fase 1 do plano de produção (doc 14 §2) — os dois critérios de aceite mais críticos da
+ * fase, num fluxo real de ponta a ponta:
+ *
+ *  1. "Um 5º perfil é criado pela UI, restringe um módulo de verdade, e o guard respeita —
+ *     provado e2e com dois usuários de perfis diferentes."
+ *  2. "Usuário desativado não consegue autenticar e some das listas de atribuição."
+ *
+ * Nada é simulado: organização criada pelo bootstrap real, dois convites reais no Keycloak,
+ * dois logins reais (OIDC + troca de senha temporária), e as chamadas de API usam o access
+ * token que cada usuário realmente recebeu. O 403 e o 401 verificados aqui vêm do backend.
+ *
+ * O ponto mais importante do teste 2 é sutil: o token do usuário desativado foi emitido
+ * ANTES da desativação e continua criptograficamente válido. Se o único bloqueio fosse
+ * desabilitar a conta no Keycloak, esse token seguiria funcionando até expirar — é a
+ * checagem de `users.status` no `JwtAuthGuard` que o derruba na hora.
+ */
+const stamp = Date.now();
+const adminEmail = `admin@fase1-doc14-${stamp}.test`;
+const adminPassword = "SenhaForte123!";
+const orgDisplayName = `Fase1 Doc14 ${stamp}`;
+const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
+
+const executivoEmail = `exec+${stamp}@fase1-doc14.test`;
+const restritoEmail = `restrito+${stamp}@fase1-doc14.test`;
+const novaSenha = "NovaSenha456!";
+const NOVO_PERFIL = "Operacional Restrito";
+
+async function loginReal(page: Page, email: string, password: string, newPassword?: string) {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await page.locator("#username").fill(email);
+  await page.locator("#kc-login").click();
+  await page.locator("#password").fill(password);
+  await page.locator("#kc-login").click();
+  await page.waitForLoadState("networkidle");
+  if (newPassword && !page.url().endsWith("/app")) {
+    const passwordInputs = page.locator('input[type="password"]');
+    await passwordInputs.nth(0).fill(newPassword);
+    await passwordInputs.nth(1).fill(newPassword);
+    await page.locator('input[type="submit"], button[type="submit"]').first().click();
+  }
+  await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
+}
+
+async function readAccessToken(page: Page): Promise<string> {
+  const token = await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
+    if (!key) return null;
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
+  });
+  expect(token).toBeTruthy();
+  return token as string;
+}
+
+async function logout(page: Page) {
+  await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await page.getByRole("menuitem", { name: "Sair" }).click();
+  await page.waitForURL(/\/login$/);
+}
+
+async function inviteUser(page: Page, name: string, email: string, profileLabel: string) {
+  await page.getByRole("button", { name: "Convidar usuário" }).click();
+  await page.locator("#invite-name").fill(name);
+  await page.locator("#invite-email").fill(email);
+  await page.locator("#invite-perfil").click();
+  await page.getByRole("option", { name: profileLabel, exact: true }).click();
+  await page.getByRole("button", { name: "Convidar", exact: true }).click();
+  const code = page.locator("code");
+  await expect(code).toBeVisible();
+  const temporaryPassword = (await code.textContent())?.trim();
+  expect(temporaryPassword).toBeTruthy();
+  await page.getByRole("button", { name: "Concluir" }).click();
+  return temporaryPassword as string;
+}
+
+test("perfil novo criado pela UI restringe módulo de verdade, e usuário desativado perde o acesso na hora", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(240_000);
+
+  const bootstrapResponse = await request.post(`${apiBase}/organizations/bootstrap`, {
+    data: {
+      admin: { nomeCompleto: "Admin Fase1 Doc14", email: adminEmail, senha: adminPassword },
+      organization: {
+        nomeExibicao: orgDisplayName,
+        razaoSocial: `${orgDisplayName} Ltda`,
+        cnpj: "11.222.333/0001-44",
+        pais: "Brasil",
+        fusoHorario: "America/Sao_Paulo",
+        moeda: "BRL",
+      },
+      teams: [{ nome: "Equipe Base" }],
+    },
+  });
+  expect(bootstrapResponse.ok()).toBeTruthy();
+
+  await loginReal(page, adminEmail, adminPassword);
+
+  // --- 1. Organização nova já nasce com os 4 perfis próprios (migration 0036 + bootstrap) ---
+  await page.goto("/app/admin/users");
+  await page.getByRole("tab", { name: "Perfis de acesso" }).click();
+  for (const nome of ["Executivo Comercial", "Gestor Comercial", "Pré-vendas", "Visualizador"]) {
+    await expect(page.getByRole("button", { name: nome, exact: true })).toBeVisible();
+  }
+
+  // --- 2. O 5º perfil, criado pela UI, com "Ver relatórios" DESMARCADO -------------------
+  await page.getByRole("button", { name: "+ Novo perfil" }).click();
+  await page.locator("#profile-name").fill(NOVO_PERFIL);
+  // Só escrita comercial: sem `reports.view`, sem metas, sem aprovações, sem governança de IA.
+  // O <input> do Checkbox é transparente mas fica por cima do label (z-[2]) — marcar o
+  // próprio input é o alvo estável, e é o que um leitor de tela também aciona.
+  await page.locator('input[id="create-profile-business.write"]').check();
+  await page.getByRole("button", { name: "Criar perfil" }).click();
+  await expect(page.getByRole("button", { name: NOVO_PERFIL, exact: true })).toBeVisible();
+
+  // --- 3. Dois usuários reais, perfis diferentes -----------------------------------------
+  await page.getByRole("tab", { name: "Usuários" }).click();
+  const senhaExecutivo = await inviteUser(
+    page,
+    "Executivo Fase1",
+    executivoEmail,
+    "Executivo Comercial",
+  );
+  const senhaRestrito = await inviteUser(page, "Restrito Fase1", restritoEmail, NOVO_PERFIL);
+
+  // --- 4. Usuário COM `reports.view` lê relatórios ---------------------------------------
+  await logout(page);
+  await loginReal(page, executivoEmail, senhaExecutivo, novaSenha);
+  const tokenExecutivo = await readAccessToken(page);
+  const permitido = await page.request.get(`${apiBase}/analytics/pipeline-overview`, {
+    headers: { Authorization: `Bearer ${tokenExecutivo}` },
+  });
+  expect(permitido.status()).toBe(200);
+
+  // --- 5. Usuário do perfil NOVO recebe 403 real no MESMO endpoint ------------------------
+  await logout(page);
+  await loginReal(page, restritoEmail, senhaRestrito, novaSenha);
+  const tokenRestrito = await readAccessToken(page);
+  const negado = await page.request.get(`${apiBase}/analytics/pipeline-overview`, {
+    headers: { Authorization: `Bearer ${tokenRestrito}` },
+  });
+  expect(negado.status()).toBe(403);
+
+  // O perfil novo tem `business.write`: a restrição é do módulo escolhido, não um bloqueio geral.
+  const escritaPermitida = await page.request.get(`${apiBase}/companies`, {
+    headers: { Authorization: `Bearer ${tokenRestrito}` },
+  });
+  expect(escritaPermitida.status()).toBe(200);
+
+  // --- 6. Admin desativa o usuário restrito ----------------------------------------------
+  await logout(page);
+  await loginReal(page, adminEmail, adminPassword);
+  await page.goto("/app/admin/users");
+  const linhaRestrito = page.getByRole("row", { name: /Restrito Fase1/ });
+  await linhaRestrito.getByRole("button", { name: "Desativar" }).click();
+  await page.locator("#deactivate-reason").fill("desligamento de teste e2e");
+  await page.getByRole("button", { name: "Desativar usuário" }).click();
+  await expect(linhaRestrito.getByText("Desativado")).toBeVisible({ timeout: 15_000 });
+
+  // --- 7. O token JÁ EMITIDO do desativado para de funcionar imediatamente -----------------
+  const apósDesativacao = await page.request.get(`${apiBase}/companies`, {
+    headers: { Authorization: `Bearer ${tokenRestrito}` },
+  });
+  expect(apósDesativacao.status()).toBe(401);
+
+  // --- 8. E ele some das listas de atribuição (o default de GET /users) --------------------
+  const tokenAdmin = await readAccessToken(page);
+  const listaAtribuicao = await page.request.get(`${apiBase}/users`, {
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  expect(listaAtribuicao.status()).toBe(200);
+  const atribuiveis = (await listaAtribuicao.json()) as Array<{ email: string }>;
+  expect(atribuiveis.some((u) => u.email === restritoEmail)).toBe(false);
+  expect(atribuiveis.some((u) => u.email === executivoEmail)).toBe(true);
+
+  // ... mas continua visível para a Administração, que é quem pode reativá-lo.
+  const listaAdministracao = await page.request.get(`${apiBase}/users?includeInactive=true`, {
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  const todos = (await listaAdministracao.json()) as Array<{ email: string; status: string }>;
+  expect(todos.find((u) => u.email === restritoEmail)?.status).toBe("inativo");
+
+  // --- 9. Reativar devolve o acesso -------------------------------------------------------
+  await linhaRestrito.getByRole("button", { name: "Reativar" }).click();
+  await expect(linhaRestrito.getByText("Ativo")).toBeVisible({ timeout: 15_000 });
+  const depoisDeReativar = await page.request.get(`${apiBase}/users`, {
+    headers: { Authorization: `Bearer ${tokenAdmin}` },
+  });
+  const atribuiveisDepois = (await depoisDeReativar.json()) as Array<{ email: string }>;
+  expect(atribuiveisDepois.some((u) => u.email === restritoEmail)).toBe(true);
+});

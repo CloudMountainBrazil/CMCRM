@@ -1,0 +1,471 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import {
+  findRetentionDataType,
+  RETENTION_DATA_TYPES,
+  withTenant,
+  type Database,
+  type TenantContext,
+} from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import type { CreateDataSubjectRequestDto } from "./dto/create-data-subject-request.dto.js";
+import type { UpsertRetentionPolicyDto } from "./dto/upsert-retention-policy.dto.js";
+import { PrivacyTemporalClientService } from "./privacy-temporal-client.service.js";
+
+/** Marcador único usado no lugar do dado pessoal, para a anonimização ser reconhecível. */
+const ANONYMIZED_LABEL = "Titular anonimizado (LGPD)";
+
+/**
+ * Fase 1 do doc 14 — LGPD, a área que o §4.1 registrou como **zero linhas** no repositório
+ * inteiro. Este serviço cobre três coisas distintas que costumam ser confundidas:
+ *
+ * 1. **Retenção**: prazo por tipo de dado, configurado pela organização. Quem apaga é a
+ *    varredura no worker do Temporal (`privacy/retention-sweep.ts`) — aqui só se define a
+ *    política e se dispara a execução.
+ * 2. **Direito do titular** (art. 18): o pedido é registrado ANTES de ser executado, com quem
+ *    pediu e sobre quem, porque a prova de conformidade é o registro, não o efeito.
+ * 3. **Anonimização**: substituir o dado pessoal preservando a linha. Apagar o contato levaria
+ *    junto o histórico comercial (oportunidades, valores, funil) que não é dado pessoal e que
+ *    a organização tem obrigação legítima de manter.
+ */
+@Injectable()
+export class PrivacyService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(PrivacyTemporalClientService)
+    private readonly temporal: PrivacyTemporalClientService,
+  ) {}
+
+  /**
+   * Devolve o catálogo inteiro, com a política salva quando existe e o padrão sugerido quando
+   * não. Nada é gravado só por abrir a tela — política só nasce quando o admin salva, e nasce
+   * do jeito que ele escolheu.
+   */
+  async listRetentionPolicies(tenantContext: TenantContext) {
+    const saved = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("data_retention_policies")
+        .select([
+          "id",
+          "data_type as dataType",
+          "retention_days as retentionDays",
+          "enabled",
+          "updated_at as updatedAt",
+        ])
+        .execute(),
+    );
+    const byType = new Map(saved.map((p) => [p.dataType, p]));
+
+    return RETENTION_DATA_TYPES.map((definition) => {
+      const policy = byType.get(definition.key);
+      return {
+        dataType: definition.key,
+        label: definition.label,
+        description: definition.description,
+        defaultDays: definition.defaultDays,
+        privileged: definition.privileged ?? false,
+        hasStoredFiles: definition.hasStoredFiles ?? false,
+        configured: policy !== undefined,
+        retentionDays: policy?.retentionDays ?? definition.defaultDays,
+        enabled: policy?.enabled ?? false,
+        updatedAt: policy?.updatedAt ?? null,
+      };
+    });
+  }
+
+  async upsertRetentionPolicy(
+    tenantContext: TenantContext,
+    dataType: string,
+    dto: UpsertRetentionPolicyDto,
+  ) {
+    const definition = findRetentionDataType(dataType);
+    if (!definition) {
+      throw new BadRequestException(`tipo de dado sem política de retenção suportada: ${dataType}`);
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await trx
+        .selectFrom("data_retention_policies")
+        .select("id")
+        .where("data_type", "=", dataType)
+        .executeTakeFirst();
+
+      if (existing) {
+        return trx
+          .updateTable("data_retention_policies")
+          .set({
+            retention_days: dto.retentionDays,
+            enabled: dto.enabled,
+            updated_by_user_id: tenantContext.actorUserId ?? null,
+            updated_at: new Date().toISOString(),
+          })
+          .where("id", "=", existing.id)
+          .returning(["id", "data_type as dataType", "retention_days as retentionDays", "enabled"])
+          .executeTakeFirstOrThrow();
+      }
+
+      return trx
+        .insertInto("data_retention_policies")
+        .values({
+          organization_id: tenantContext.organizationId,
+          data_type: dataType,
+          retention_days: dto.retentionDays,
+          enabled: dto.enabled,
+          updated_by_user_id: tenantContext.actorUserId ?? null,
+        })
+        .returning(["id", "data_type as dataType", "retention_days as retentionDays", "enabled"])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  async listDataSubjectRequests(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("data_subject_requests")
+        .leftJoin(
+          "users as requester",
+          "requester.id",
+          "data_subject_requests.requested_by_user_id",
+        )
+        .select([
+          "data_subject_requests.id",
+          "data_subject_requests.kind",
+          "data_subject_requests.subject_type as subjectType",
+          "data_subject_requests.subject_id as subjectId",
+          "data_subject_requests.subject_label as subjectLabel",
+          "data_subject_requests.status",
+          "data_subject_requests.notes",
+          "data_subject_requests.result",
+          "data_subject_requests.executed_at as executedAt",
+          "data_subject_requests.created_at as createdAt",
+          "requester.name as requestedByName",
+        ])
+        .orderBy("data_subject_requests.created_at", "desc")
+        .limit(200)
+        .execute(),
+    );
+  }
+
+  /**
+   * Registra o pedido. Não executa nada — separar "pedido" de "execução" é o que permite ao
+   * encarregado revisar antes de uma ação irreversível, e é o que torna o registro utilizável
+   * como prova (existe pedido pendente, com data, mesmo que a execução venha depois).
+   */
+  async createDataSubjectRequest(tenantContext: TenantContext, dto: CreateDataSubjectRequestDto) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const subjectLabel = await this.resolveSubjectLabel(trx, dto.subjectType, dto.subjectId);
+      return trx
+        .insertInto("data_subject_requests")
+        .values({
+          organization_id: tenantContext.organizationId,
+          kind: dto.kind,
+          subject_type: dto.subjectType,
+          subject_id: dto.subjectId,
+          subject_label: subjectLabel,
+          status: "pendente",
+          requested_by_user_id: tenantContext.actorUserId ?? null,
+          notes: dto.notes ?? null,
+        })
+        .returning([
+          "id",
+          "kind",
+          "subject_type as subjectType",
+          "subject_id as subjectId",
+          "subject_label as subjectLabel",
+          "status",
+        ])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Executa o direito ao esquecimento: anonimiza o titular e apaga as comunicações em que ele
+   * é o interlocutor (o corpo das mensagens é dado pessoal e não sobrevive à anonimização do
+   * cadastro). O histórico comercial — oportunidades, valores, etapas — permanece, agora sem
+   * vínculo com uma pessoa identificável.
+   */
+  async executeForgetRequest(tenantContext: TenantContext, requestId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const request = await trx
+        .selectFrom("data_subject_requests")
+        .selectAll()
+        .where("id", "=", requestId)
+        .executeTakeFirst();
+      if (!request) throw new NotFoundException("pedido não encontrado");
+      if (request.status !== "pendente") {
+        throw new BadRequestException("pedido já foi concluído ou rejeitado");
+      }
+      if (request.kind !== "esquecimento") {
+        throw new BadRequestException(
+          "só pedidos de esquecimento são executados por aqui — acesso e portabilidade usam a exportação de dados",
+        );
+      }
+      if (!request.subject_id) throw new BadRequestException("pedido sem titular identificado");
+
+      const result =
+        request.subject_type === "pessoa"
+          ? await this.anonymizePerson(trx, request.subject_id)
+          : await this.anonymizeLead(trx, request.subject_id);
+
+      return { result, requestId };
+    }).then(async ({ result }) => {
+      // Fora da transação de propósito: as linhas de `audit_log` só existem depois que o
+      // trigger commitou. Sem este passo, a versão ORIGINAL do dado pessoal (nome, e-mails,
+      // telefones, preview das mensagens) continuaria no ledger e o pedido estaria marcado
+      // como concluído sem que a remoção tivesse acontecido — achado ALTO da revisão de
+      // segurança desta fase.
+      const trail = await this.temporal.purgeSubjectAudit(
+        tenantContext.organizationId,
+        result.auditEntityIds ?? [],
+      );
+      const fullResult = { ...result, auditEntriesDeleted: trail.auditEntriesDeleted };
+
+      return withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .updateTable("data_subject_requests")
+          .set({
+            status: "concluido",
+            executed_at: new Date().toISOString(),
+            executed_by_user_id: tenantContext.actorUserId ?? null,
+            result: JSON.stringify(fullResult),
+          })
+          .where("id", "=", requestId)
+          .returning([
+            "id",
+            "status",
+            "executed_at as executedAt",
+            "result",
+            "subject_label as subjectLabel",
+          ])
+          .executeTakeFirstOrThrow(),
+      );
+    });
+  }
+
+  async rejectDataSubjectRequest(tenantContext: TenantContext, requestId: string, notes?: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const request = await trx
+        .selectFrom("data_subject_requests")
+        .select(["id", "status"])
+        .where("id", "=", requestId)
+        .executeTakeFirst();
+      if (!request) throw new NotFoundException("pedido não encontrado");
+      if (request.status !== "pendente") {
+        throw new BadRequestException("pedido já foi concluído ou rejeitado");
+      }
+      return trx
+        .updateTable("data_subject_requests")
+        .set({
+          status: "rejeitado",
+          executed_at: new Date().toISOString(),
+          executed_by_user_id: tenantContext.actorUserId ?? null,
+          ...(notes !== undefined ? { notes } : {}),
+        })
+        .where("id", "=", requestId)
+        .returning(["id", "status", "notes"])
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Anonimização direta de um contato, sem passar por pedido formal — usada quando o próprio
+   * operador decide limpar um cadastro. Registra o pedido correspondente já concluído, para
+   * que toda anonimização apareça no mesmo lugar, independentemente de como começou.
+   */
+  async anonymizeContact(
+    tenantContext: TenantContext,
+    subjectType: "pessoa" | "lead",
+    subjectId: string,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const subjectLabel = await this.resolveSubjectLabel(trx, subjectType, subjectId);
+      const result =
+        subjectType === "pessoa"
+          ? await this.anonymizePerson(trx, subjectId)
+          : await this.anonymizeLead(trx, subjectId);
+
+      await trx
+        .insertInto("data_subject_requests")
+        .values({
+          organization_id: tenantContext.organizationId,
+          kind: "esquecimento",
+          subject_type: subjectType,
+          subject_id: subjectId,
+          subject_label: subjectLabel,
+          status: "concluido",
+          requested_by_user_id: tenantContext.actorUserId ?? null,
+          executed_by_user_id: tenantContext.actorUserId ?? null,
+          executed_at: new Date().toISOString(),
+          notes: "anonimização executada diretamente pela Administração",
+          result: JSON.stringify(result),
+        })
+        .execute();
+
+      return { subjectType, subjectId, subjectLabel, ...result };
+    }).then(async (outcome) => {
+      const trail = await this.temporal.purgeSubjectAudit(
+        tenantContext.organizationId,
+        outcome.auditEntityIds ?? [],
+      );
+      return { ...outcome, auditEntriesDeleted: trail.auditEntriesDeleted };
+    });
+  }
+
+  private async resolveSubjectLabel(
+    trx: Transaction<Database>,
+    subjectType: string,
+    subjectId: string,
+  ): Promise<string> {
+    if (subjectType === "pessoa") {
+      const person = await trx
+        .selectFrom("people")
+        .select(["name"])
+        .where("id", "=", subjectId)
+        .executeTakeFirst();
+      if (!person) throw new NotFoundException("pessoa não encontrada");
+      return person.name;
+    }
+    const lead = await trx
+      .selectFrom("leads")
+      .select(["contact_name", "channel_handle"])
+      .where("id", "=", subjectId)
+      .executeTakeFirst();
+    if (!lead) throw new NotFoundException("lead não encontrado");
+    return lead.contact_name ?? lead.channel_handle;
+  }
+
+  /**
+   * Limpa os identificadores diretos (nome, e-mails, telefones) e apaga as comunicações do
+   * contato. Cargo, departamento e influência ficam: sozinhos não identificam ninguém e são o
+   * que sustenta o histórico de relacionamento da conta.
+   *
+   * **Ampliado na Fase 4 do doc 14** (escopo 5). A fase acrescentou campos pessoais a `people`,
+   * e vários são identificadores diretos tão fortes quanto o nome — alguns mais:
+   *   - `birth_date` é dado pessoal sensível e o próprio escopo manda entrar na retenção;
+   *   - `photo_url` e `linkedin_url` identificam a pessoa sozinhos, e o LinkedIn ainda leva a
+   *     um perfil com o nome completo, ou seja, sobreviveria à anonimização do nome;
+   *   - `assistant_name`/`assistant_phone`/`assistant_email` são dados pessoais **de um
+   *     terceiro** que nunca foi o titular do pedido — manter isso depois de um esquecimento
+   *     seria manter dado pessoal de alguém que sequer aparece no cadastro;
+   *   - `notes` é texto livre digitado por vendedor, o lugar clássico onde nome, telefone e
+   *     preferências pessoais acabam anotados.
+   *
+   * `stance`, `decision_level`, `preferred_channel`, `language` e `timezone` **ficam**, pelo
+   * mesmo critério de cargo/departamento: sozinhos não identificam e sustentam o histórico.
+   */
+  private async anonymizePerson(trx: Transaction<Database>, personId: string) {
+    const person = await trx
+      .selectFrom("people")
+      .select(["id", "anonymized_at", "emails", "phones"])
+      .where("id", "=", personId)
+      .executeTakeFirst();
+    if (!person) throw new NotFoundException("pessoa não encontrada");
+    if (person.anonymized_at) throw new BadRequestException("pessoa já foi anonimizada");
+
+    const emails = person.emails ?? [];
+    const phones = person.phones ?? [];
+
+    // Apagar só por `person_id` não basta: `communications` guarda `contact_email`/
+    // `contact_phone` próprios e uma thread pode ter chegado sem nunca ter sido vinculada ao
+    // cadastro (e-mail de remetente desconhecido, WhatsApp de número novo). Deixar essas
+    // threads para trás manteria o e-mail e o telefone do titular no sistema depois de um
+    // pedido de esquecimento — ou seja, o pedido não teria sido atendido.
+    const communications = await trx
+      .selectFrom("communications")
+      .select("id")
+      .where((eb) => {
+        const conditions = [eb("person_id", "=", personId)];
+        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
+        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
+        return eb.or(conditions);
+      })
+      .execute();
+
+    await trx
+      .deleteFrom("communications")
+      .where((eb) => {
+        const conditions = [eb("person_id", "=", personId)];
+        if (emails.length > 0) conditions.push(eb("contact_email", "in", emails));
+        if (phones.length > 0) conditions.push(eb("contact_phone", "in", phones));
+        return eb.or(conditions);
+      })
+      .execute();
+
+    await trx
+      .updateTable("people")
+      .set({
+        name: ANONYMIZED_LABEL,
+        emails: [],
+        phones: [],
+        // Fase 4 do doc 14 — ver a nota do método sobre por que cada um destes sai.
+        birth_date: null,
+        photo_url: null,
+        linkedin_url: null,
+        notes: null,
+        assistant_name: null,
+        assistant_phone: null,
+        assistant_email: null,
+        anonymized_at: new Date().toISOString(),
+      })
+      .where("id", "=", personId)
+      .execute();
+
+    return {
+      anonymized: "pessoa",
+      communicationsDeleted: communications.length,
+      matchedByContact: emails.length + phones.length > 0,
+      // Entidades cujas linhas de `audit_log` guardam a versão ORIGINAL do dado pessoal
+      // (`to_jsonb(old)`): a própria pessoa e cada thread apagada.
+      auditEntityIds: [personId, ...communications.map((c) => c.id)],
+    };
+  }
+
+  private async anonymizeLead(trx: Transaction<Database>, leadId: string) {
+    const lead = await trx
+      .selectFrom("leads")
+      .select(["id", "anonymized_at", "channel_handle"])
+      .where("id", "=", leadId)
+      .executeTakeFirst();
+    if (!lead) throw new NotFoundException("lead não encontrado");
+    if (lead.anonymized_at) throw new BadRequestException("lead já foi anonimizado");
+
+    // Achado da revisão de segurança desta fase: o esquecimento de LEAD deixava as conversas
+    // do titular intactas. O lead é justamente quem chegou por WhatsApp/e-mail, e a thread
+    // correspondente é ligada por `contact_phone`/`contact_email` (nunca por `person_id`) —
+    // então limpar só `leads.channel_handle` deixava o mesmo telefone/e-mail, o preview da
+    // última mensagem e todas as mensagens acessíveis em Comunicações.
+    const handle = lead.channel_handle;
+    const communications = await trx
+      .selectFrom("communications")
+      .select("id")
+      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
+      .execute();
+
+    await trx
+      .deleteFrom("communications")
+      .where((eb) => eb.or([eb("contact_email", "=", handle), eb("contact_phone", "=", handle)]))
+      .execute();
+
+    await trx
+      .updateTable("leads")
+      .set({
+        contact_name: ANONYMIZED_LABEL,
+        // `channel_handle` É o dado de contato (telefone/e-mail de origem) — precisa sair, mas
+        // a coluna é NOT NULL, então recebe um marcador em vez de nulo.
+        channel_handle: "anonimizado",
+        message: null,
+        // `ambiguous_matches` guarda os candidatos correlacionados na triagem — pode conter
+        // dado de contato do titular.
+        ambiguous_matches: JSON.stringify([]),
+        anonymized_at: new Date().toISOString(),
+      })
+      .where("id", "=", leadId)
+      .execute();
+
+    return {
+      anonymized: "lead",
+      communicationsDeleted: communications.length,
+      auditEntityIds: [leadId, ...communications.map((c) => c.id)],
+    };
+  }
+}

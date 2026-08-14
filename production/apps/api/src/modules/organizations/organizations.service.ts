@@ -1,4 +1,4 @@
-import { ConflictException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -6,9 +6,13 @@ import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { sanitizeOutboundEmailHtml } from "../communications/outbound-email-sanitize.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
+import { insertApprovalTierSeeds } from "../permissions/approval-tiers.seed.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 import type { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
+import type { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
+import { insertTaxonomySeeds } from "./taxonomy.seed.js";
 
 // U+0300-U+036F = marcas diacríticas combinantes (resultado de normalize("NFD") separar
 // acento de letra base) — escape unicode explícito, não o caractere literal, por
@@ -38,6 +42,8 @@ export class OrganizationsService {
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
+    @Inject(PermissionProfilesService)
+    private readonly permissionProfiles: PermissionProfilesService,
   ) {}
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
@@ -65,7 +71,14 @@ export class OrganizationsService {
           "currency",
           "whatsapp_phone_number_id as whatsappPhoneNumberId",
           "whatsapp_business_account_id as whatsappBusinessAccountId",
-          "discount_approval_threshold_percent as discountApprovalThresholdPercent",
+          // Fase 3 (doc 14 §2, escopo 5) — configurações que só existiam no código/env var.
+          // `timezone`/`currency` já existiam desde a migration 0003 e nunca tiveram tela.
+          "locale",
+          "sla_reassign_threshold_days as slaReassignThresholdDays",
+          "sla_alert_threshold_days as slaAlertThresholdDays",
+          "business_hours as businessHours",
+          "business_days_only as businessDaysOnly",
+          "upload_max_bytes as uploadMaxBytes",
           "cnae_code as cnaeCode",
           "cnae_description as cnaeDescription",
           "cnae_secondary as cnaeSecondary",
@@ -120,27 +133,171 @@ export class OrganizationsService {
   }
 
   /**
-   * Fase 9 (doc 10 §3/§6): limite real de desconto sem escalonamento (acima disto,
-   * `ProposalsService.submitForSending` exige aprovação real do módulo `approvals`) — sem
-   * regra pronta no Spike 5 nem número específico no doc 07 §2.19, decisão desta fase:
-   * configurável por organização (não um valor fixo sem lastro no código), só editável pelo
-   * Administrador da Organização (`OrgAdminGuard`, mesmo padrão de `updateWhatsappConfig`).
+   * Fase 3 do plano de produção (doc 14 §2, escopo 5 / auditoria A3, A4, A6, A7) — grava as
+   * configurações operacionais que antes só existiam em variável de ambiente ou cravadas no
+   * código. `OrgAdminGuard` no controller.
+   *
+   * As validações que não cabem no DTO moram aqui porque dependem de contexto que o
+   * `class-validator` não tem: o teto de instalação (uma linha de `platform_settings`), a base de
+   * fusos do runtime, e a forma interna do jsonb de horário comercial.
+   */
+  async updateOperationalSettings(tenantContext: TenantContext, dto: UpdateOperationalSettingsDto) {
+    // A4: valida a forma do horário comercial. Um jsonb malformado aqui viraria SLA contando
+    // errado em silêncio no worker, que é o tipo de bug que só aparece semanas depois.
+    if (dto.businessHours !== undefined) {
+      for (const [day, hours] of Object.entries(dto.businessHours)) {
+        if (!/^[1-7]$/.test(day)) {
+          throw new BadRequestException(
+            `dia inválido em businessHours: "${day}" (esperado "1" a "7", ISO: 1=segunda, 7=domingo)`,
+          );
+        }
+        const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+        if (
+          typeof hours !== "object" ||
+          hours === null ||
+          !timePattern.test(String(hours.start)) ||
+          !timePattern.test(String(hours.end))
+        ) {
+          throw new BadRequestException(
+            `horário inválido no dia "${day}": esperado { start: "HH:MM", end: "HH:MM" }`,
+          );
+        }
+        if (hours.end <= hours.start) {
+          throw new BadRequestException(
+            `no dia "${day}", o fim (${hours.end}) tem de ser depois do início (${hours.start})`,
+          );
+        }
+      }
+    }
+
+    // A7: fuso conferido contra a base de fusos do próprio runtime — uma lista fixa aqui ficaria
+    // desatualizada, e um fuso inválido gravado quebraria a contagem de dias úteis do worker.
+    if (dto.timezone !== undefined) {
+      try {
+        new Intl.DateTimeFormat("en-CA", { timeZone: dto.timezone });
+      } catch {
+        throw new BadRequestException(`fuso horário desconhecido: ${dto.timezone}`);
+      }
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      // A6: o limite de negócio nunca pode passar do teto de borda do processo — acima dele o
+      // `@fastify/multipart` corta o upload antes de qualquer regra de negócio rodar, e a tela
+      // prometeria um limite que o servidor não honra.
+      if (dto.uploadMaxBytes !== undefined) {
+        const platform = await trx
+          .selectFrom("platform_settings")
+          .select(["upload_max_bytes_ceiling as ceiling"])
+          .executeTakeFirst();
+        const ceiling = platform?.ceiling ?? 25 * 1024 * 1024;
+        if (dto.uploadMaxBytes > ceiling) {
+          throw new BadRequestException(
+            `limite de upload (${Math.round(dto.uploadMaxBytes / 1024 / 1024)}MB) acima do teto ` +
+              `desta instalação (${Math.round(ceiling / 1024 / 1024)}MB)`,
+          );
+        }
+      }
+
+      const patch: Record<string, unknown> = {};
+      if (dto.slaAlertThresholdDays !== undefined)
+        patch.sla_alert_threshold_days = dto.slaAlertThresholdDays;
+      if (dto.slaReassignThresholdDays !== undefined)
+        patch.sla_reassign_threshold_days = dto.slaReassignThresholdDays;
+      if (dto.businessHours !== undefined) patch.business_hours = JSON.stringify(dto.businessHours);
+      if (dto.businessDaysOnly !== undefined) patch.business_days_only = dto.businessDaysOnly;
+      if (dto.uploadMaxBytes !== undefined) patch.upload_max_bytes = dto.uploadMaxBytes;
+      if (dto.timezone !== undefined) patch.timezone = dto.timezone;
+      if (dto.currency !== undefined) patch.currency = dto.currency;
+      if (dto.locale !== undefined) patch.locale = dto.locale;
+
+      if (Object.keys(patch).length > 0) {
+        await trx
+          .updateTable("organizations")
+          .set(patch)
+          .where("id", "=", tenantContext.organizationId)
+          .execute();
+      }
+
+      return trx
+        .selectFrom("organizations")
+        .select([
+          "id",
+          "timezone",
+          "currency",
+          "locale",
+          "sla_alert_threshold_days as slaAlertThresholdDays",
+          "sla_reassign_threshold_days as slaReassignThresholdDays",
+          "business_hours as businessHours",
+          "business_days_only as businessDaysOnly",
+          "upload_max_bytes as uploadMaxBytes",
+        ])
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Fase 9 (doc 10 §3/§6) → **reescrito na Fase 3 do doc 14** (escopo 5).
+   *
+   * O "limite real de desconto sem escalonamento" deixou de ser
+   * `organizations.discount_approval_threshold_percent` (uma coluna, um número global) e passou a
+   * ser o `max_percent` da **faixa automática** de `approval_tiers` (migration 0042) — porque um
+   * único percentual não conseguia representar "quem aprova acima do teto e até quanto", que é a
+   * pendência §4.3 item 5.
+   *
+   * Este endpoint continua existindo e continua fazendo a coisa mais próxima do que fazia: move
+   * o teto de auto-aprovação. É o atalho de um campo para o caso comum; a edição completa das
+   * faixas (aprovador, prazo, escalonamento) é `PUT /approval-tiers`.
+   *
+   * A faixa seguinte é **empurrada junto** (`min_percent` = novo teto) para as faixas nunca
+   * ficarem com um vão entre elas: com 0-10 / 10-30, subir o teto para 15 sem ajustar a segunda
+   * deixaria descontos entre 10% e 15% cobertos por duas faixas ao mesmo tempo.
    */
   async updateApprovalSettings(
     tenantContext: TenantContext,
     dto: { discountApprovalThresholdPercent: number },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
+      const auto = await trx
+        .selectFrom("approval_tiers")
+        .select(["id", "level"])
+        .where("auto_approve", "=", true)
+        .executeTakeFirst();
+      if (!auto) {
+        throw new BadRequestException(
+          "esta organização não tem faixa de aprovação automática — edite as faixas em PUT /approval-tiers",
+        );
+      }
+
+      const next = await trx
+        .selectFrom("approval_tiers")
+        .select(["id", "max_percent as maxPercent"])
+        .where("level", "=", auto.level + 1)
+        .executeTakeFirst();
+      if (next && dto.discountApprovalThresholdPercent >= Number(next.maxPercent)) {
+        throw new BadRequestException(
+          `o teto de auto-aprovação (${dto.discountApprovalThresholdPercent}%) tem de ser menor ` +
+            `que o teto da faixa seguinte (${Number(next.maxPercent)}%)`,
+        );
+      }
+
       await trx
-        .updateTable("organizations")
-        .set({ discount_approval_threshold_percent: dto.discountApprovalThresholdPercent })
-        .where("id", "=", tenantContext.organizationId)
+        .updateTable("approval_tiers")
+        .set({ max_percent: dto.discountApprovalThresholdPercent })
+        .where("id", "=", auto.id)
         .execute();
-      return trx
-        .selectFrom("organizations")
-        .select(["id", "discount_approval_threshold_percent as discountApprovalThresholdPercent"])
-        .where("id", "=", tenantContext.organizationId)
-        .executeTakeFirstOrThrow();
+      if (next) {
+        await trx
+          .updateTable("approval_tiers")
+          .set({ min_percent: dto.discountApprovalThresholdPercent })
+          .where("id", "=", next.id)
+          .execute();
+      }
+
+      return {
+        id: tenantContext.organizationId,
+        discountApprovalThresholdPercent: String(dto.discountApprovalThresholdPercent),
+      };
     });
   }
 
@@ -302,6 +459,12 @@ export class OrganizationsService {
         })
         .execute();
 
+      // Fase 1 do doc 14: os 4 perfis de acesso deixaram de ser catálogo global e passaram a
+      // ser dado da organização (migration 0036) — todo tenant novo precisa nascer com eles,
+      // senão "Perfis de acesso" abre vazia e nenhum convite consegue atribuir perfil.
+      // Antes do usuário admin de propósito: `insertAdminUser` não referencia perfil, mas a
+      // ordem deixa explícito que o catálogo da organização existe desde o primeiro INSERT.
+      await this.permissionProfiles.insertSystemProfiles(trx, organizationId);
       await this.usersTeams.insertAdminUser(trx, {
         organizationId,
         email: dto.admin.email,
@@ -312,6 +475,14 @@ export class OrganizationsService {
       // isso, Oportunidades ficaria vazia até um passo manual de setup que não existe em
       // nenhum wireframe (doc 04/05 nunca desenharam "criar pipeline" como etapa do wizard).
       await this.pipelines.seedDefaultPipeline(trx, organizationId);
+      /**
+       * Fase 3 (doc 14 §2, escopo 5): as migrations 0042/0043 semearam alçadas e taxonomias das
+       * organizações que já existiam. Sem estas duas linhas, toda organização criada depois
+       * nasceria sem faixa de aprovação (teto de auto-aprovação 0, nenhuma alçada decidível — o
+       * §4.3 item 5 de volta, só para tenants novos) e com as listas de escolha vazias.
+       */
+      await insertApprovalTierSeeds(trx, organizationId);
+      await insertTaxonomySeeds(trx, organizationId);
 
       return { organizationId, slug };
     });

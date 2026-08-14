@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiGet, apiPatch, apiPost, apiPut } from "./client.js";
 
 export interface PersonListItemDto {
   id: string;
@@ -7,10 +7,31 @@ export interface PersonListItemDto {
   department: string | null;
   emails: string[];
   phones: string[];
+  /**
+   * ⚠ Grafia `alta`/`media`/`baixa` (§4.2 do doc 14). O `AccountIntelligencePanel` usava
+   * `alto`/`medio`/`baixo` na saída do agente de IA — as duas foram unificadas nesta grafia,
+   * que é a persistida em banco; a outra passou a ser normalizada na leitura.
+   */
   influence: string | null;
   decisionRole: string | null;
   ownerUserId: string | null;
   ownerName: string | null;
+  /**
+   * Fase 4 do doc 14 (escopos 5 e 6) — campos que a API de enriquecimento **já devolvia** e a
+   * aba Pessoas descartava, mais os campos novos.
+   */
+  relationshipStrength: string | null;
+  /** Postura (D11) — taxonomia `contact_stance`. NÃO é `decisionRole`. */
+  stance: string | null;
+  /** `nivelDecisao` cru da Econodata (C-LEVEL, DIREÇÃO, …) — vocabulário da fonte. */
+  decisionLevel: string | null;
+  linkedinUrl: string | null;
+  photoUrl: string | null;
+  preferredChannel: string | null;
+  reportsToPersonId: string | null;
+  enrichmentSource: string | null;
+  /** Quando a FONTE observou os dados desta pessoa. */
+  enrichmentObservedAt: string | null;
   /** doc 12 Fase 4 — nome da empresa vinculada atual (ou mais antiga, se nenhuma marcada como atual); null se sem vínculo. */
   companyName: string | null;
   lastInteractionAt: string | null;
@@ -28,9 +49,34 @@ export interface PersonCompanyLinkDto {
 }
 
 export interface PersonDetailDto extends PersonListItemDto {
-  relationshipStrength: string | null;
   updatedAt: string;
   companyLinks: PersonCompanyLinkDto[];
+  /** ⚠ Dado pessoal sensível (LGPD) — limpo pelo direito ao esquecimento. */
+  birthDate: string | null;
+  joinedCompanyAt: string | null;
+  language: string | null;
+  timezone: string | null;
+  notes: string | null;
+  assistantName: string | null;
+  assistantPhone: string | null;
+  assistantEmail: string | null;
+}
+
+/** Uma pessoa no organograma da empresa, com a sugestão automática de gestor (escopo 7). */
+export interface HierarchyNodeDto {
+  id: string;
+  name: string;
+  title: string | null;
+  department: string | null;
+  decisionLevel: string | null;
+  influence: string | null;
+  decisionRole: string | null;
+  stance: string | null;
+  photoUrl: string | null;
+  reportsToPersonId: string | null;
+  /** Calculada por nível de decisão. **Nunca gravada** — o usuário confirma (D12). */
+  suggestedManagerId: string | null;
+  suggestedManagerName: string | null;
 }
 
 export interface CreatePersonPayload {
@@ -44,6 +90,19 @@ export interface CreatePersonPayload {
   ownerUserId?: string;
   status?: string;
   companyId?: string;
+  relationshipStrength?: string;
+  stance?: string;
+  birthDate?: string;
+  joinedCompanyAt?: string;
+  linkedinUrl?: string;
+  photoUrl?: string;
+  language?: string;
+  timezone?: string;
+  preferredChannel?: string;
+  notes?: string;
+  assistantName?: string;
+  assistantPhone?: string;
+  assistantEmail?: string;
 }
 
 export type UpdatePersonPayload = Partial<CreatePersonPayload>;
@@ -81,4 +140,22 @@ export function linkPersonToCompany(
   payload: LinkCompanyPayload,
 ): Promise<{ linked: true }> {
   return apiPost(`/people/${id}/companies`, payload);
+}
+
+/** Organograma da empresa: vínculos atuais + sugestão por nível de decisão (escopo 7). */
+export function getCompanyHierarchy(companyId: string): Promise<HierarchyNodeDto[]> {
+  return apiGet(`/people/hierarchy/${companyId}`);
+}
+
+/**
+ * Único caminho de escrita de "reporta a". Endpoint dedicado (e não um campo do
+ * `PATCH /people/:id`) porque as guardas contra ciclo e contra pessoa de outra organização
+ * vivem no serviço — um segundo caminho de escrita as contornaria.
+ */
+export function setReportsTo(
+  personId: string,
+  managerId: string | null,
+  fromSuggestion = false,
+): Promise<PersonListItemDto> {
+  return apiPut(`/people/${personId}/reports-to`, { managerId, fromSuggestion });
 }

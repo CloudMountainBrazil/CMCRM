@@ -1,0 +1,79 @@
+import { randomUUID } from "node:crypto";
+import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { Connection, WorkflowClient } from "@temporalio/client";
+
+/**
+ * `infra-temporal` não é dependência de workspace da API (mesmo achado registrado nos demais
+ * clientes Temporal) — o shape abaixo é duplicado de propósito; manter em sincronia com
+ * `RetentionSweepResult` de `infra/temporal/src/privacy/retention-sweep.ts`.
+ */
+export interface RetentionSweepWorkflowResult {
+  organizationsScanned: number;
+  deletedByType: Record<string, number>;
+  storageObjectsDeleted: number;
+  errors: string[];
+}
+
+const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
+
+/**
+ * Fase 1 do doc 14 (LGPD). `client.execute` (não `start`): "Executar expurgo agora" é ação
+ * administrativa consciente e o admin precisa ver, na hora, quanta coisa foi apagada — a
+ * durabilidade e o retry do Temporal continuam valendo, só que aguardados. O agendamento
+ * diário usa o mesmo workflow por outro caminho (`ensure-retention-schedule.ts`).
+ */
+@Injectable()
+export class PrivacyTemporalClientService implements OnModuleDestroy {
+  private clientPromise: Promise<WorkflowClient> | undefined;
+  private connection: Connection | undefined;
+
+  private async getClient(): Promise<WorkflowClient> {
+    if (!this.clientPromise) {
+      this.clientPromise = Connection.connect({
+        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+      }).then((connection) => {
+        this.connection = connection;
+        return new WorkflowClient({
+          connection,
+          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+        });
+      });
+    }
+    return this.clientPromise;
+  }
+
+  /** Sempre escopado à organização de quem clicou — nunca varre a instalação inteira daqui. */
+  async runRetentionSweep(
+    organizationId: string,
+    actorUserId?: string,
+  ): Promise<RetentionSweepWorkflowResult> {
+    const client = await this.getClient();
+    return client.execute("retentionSweepWorkflow", {
+      taskQueue: TASK_QUEUE,
+      workflowId: `retention-sweep-manual-${randomUUID()}`,
+      args: [{ organizationId, actorUserId }],
+    });
+  }
+
+  /**
+   * Redação da trilha de auditoria de um titular esquecido (achado ALTO da revisão de
+   * segurança da Fase 1). Vai pelo worker porque só ele carrega a credencial da role
+   * `cmcrm_retention` — a API não tem, e não deve ter, DELETE em `audit_log`.
+   */
+  async purgeSubjectAudit(
+    organizationId: string,
+    entityIds: string[],
+  ): Promise<{ auditEntriesDeleted: number }> {
+    if (entityIds.length === 0) return { auditEntriesDeleted: 0 };
+    const client = await this.getClient();
+    return client.execute("purgeSubjectAuditWorkflow", {
+      taskQueue: TASK_QUEUE,
+      workflowId: `purge-subject-audit-${randomUUID()}`,
+      args: [{ organizationId, entityIds }],
+    });
+  }
+
+  async onModuleDestroy() {
+    await this.connection?.close();
+  }
+}

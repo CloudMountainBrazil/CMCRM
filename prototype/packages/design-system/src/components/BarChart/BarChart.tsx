@@ -38,7 +38,15 @@ function defaultFormatValue(value: number): string {
   return value.toLocaleString("pt-BR");
 }
 
-/** Primitivo genérico — reaproveitável em qualquer tela que precise de barras categóricas (uma ou mais séries agrupadas). */
+/**
+ * Primitivo genérico — reaproveitável em qualquer tela que precise de barras categóricas (uma ou
+ * mais séries agrupadas).
+ *
+ * `maxBarSize` (doc 14 Fase 5, achado da crítica visual): sem teto, o recharts divide a largura
+ * disponível entre as categorias, e uma previsão com UM mês desenhava duas barras de ~400px de
+ * largura ocupando a tela — o gráfico deixava de comunicar proporção e virava um bloco de cor.
+ * O teto só tem efeito quando há poucas categorias, que é exatamente quando o problema aparece.
+ */
 export function BarChart({ data, series, formatValue = defaultFormatValue, className, animate = true }: BarChartProps) {
   if (data.length === 0 || series.length === 0) return null;
 
@@ -53,7 +61,7 @@ export function BarChart({ data, series, formatValue = defaultFormatValue, class
         <ChartTooltip content={<ChartTooltipContent formatter={(value) => <span className="font-mono font-medium text-text tabular-nums">{formatValue(Number(value))}</span>} />} />
         {series.length > 1 ? <ChartLegend content={<ChartLegendContent />} /> : null}
         {series.map((s, index) => (
-          <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color ?? `var(--chart-${(index % 6) + 1})`} radius={[4, 4, 0, 0]} isAnimationActive={animate} />
+          <Bar key={s.key} dataKey={s.key} name={s.label} fill={s.color ?? `var(--chart-${(index % 6) + 1})`} radius={[4, 4, 0, 0]} isAnimationActive={animate} maxBarSize={72} />
         ))}
       </RechartsBarChart>
     </ChartContainer>

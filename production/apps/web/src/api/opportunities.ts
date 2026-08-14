@@ -1,4 +1,5 @@
 import { apiGet, apiPatch, apiPost } from "./client.js";
+import type { DealType } from "./pipelines.js";
 
 export type OpportunityStageType = "aberta" | "ganha" | "perdida";
 export type OpportunityStatus = "aberta" | "ganha" | "perdida";
@@ -13,6 +14,8 @@ export interface OpportunityListItemDto {
   stageKey: string;
   stageName: string;
   stageType: OpportunityStageType;
+  /** doc 14 Fase 5 escopo 2 (D19): é o tipo que escolhe o pipeline na criação. */
+  dealType: DealType;
   ownerUserId: string | null;
   ownerName: string | null;
   presalesUserId: string | null;
@@ -39,6 +42,8 @@ export type OpportunityDetailDto = OpportunityListItemDto;
 export interface CreateOpportunityPayload {
   name: string;
   companyId: string;
+  /** Omitido = `nova_venda`. Roteia para o pipeline que atende o tipo. */
+  dealType?: DealType;
   pipelineId?: string;
   stageId?: string;
   ownerUserId?: string;
@@ -105,4 +110,13 @@ export function moveOpportunityStage(
   payload: MoveOpportunityStagePayload,
 ): Promise<OpportunityDetailDto> {
   return apiPatch(`/opportunities/${id}/stage`, payload);
+}
+
+/**
+ * Move a oportunidade para o pipeline que atende o TIPO DE NEGÓCIO dela (doc 14 Fase 5).
+ * Reclassificar o tipo não move nada sozinho — mudar de funil é ação humana explícita, e esta
+ * é ela. Grava histórico de etapa como qualquer outra movimentação.
+ */
+export function rerouteOpportunity(id: string): Promise<OpportunityDetailDto> {
+  return apiPost(`/opportunities/${id}/reroute`, {});
 }

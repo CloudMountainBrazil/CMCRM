@@ -24,6 +24,12 @@ export interface AiAgentRunWorkflowInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
+  /**
+   * Fase 6 do doc 14 — os FATOS determinísticos da conta (health score e fatores, riscos,
+   * whitespace, benchmark) vão no prompt, já contados pelo Postgres. O campo é o MESMO que o
+   * agente `analise-ia` já usa; nenhum contrato novo de workflow.
+   */
+  prompt?: string;
 }
 
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";

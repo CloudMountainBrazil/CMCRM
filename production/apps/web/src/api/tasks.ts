@@ -1,5 +1,21 @@
 import { apiGet, apiPatch, apiPost } from "./client.js";
 
+export const BULK_TASK_ACTIONS = ["complete", "reassign", "set-priority"] as const;
+export type BulkTaskAction = (typeof BULK_TASK_ACTIONS)[number];
+
+export interface BulkTaskActionPayload {
+  ids: string[];
+  action: BulkTaskAction;
+  assigneeUserId?: string;
+  priority?: TaskPriority;
+}
+
+export interface BulkTaskActionResult {
+  updated: number;
+  /** Ids que vieram no pedido mas ficaram fora do escopo de visibilidade do viewer — nunca tocados. */
+  skipped: string[];
+}
+
 export type TaskPriority = "alta" | "media" | "baixa";
 export type TaskStatus = "aberta" | "em-andamento" | "aguardando" | "concluida" | "cancelada";
 export type TaskOrigin = "manual" | "ia" | "reuniao";
@@ -75,6 +91,16 @@ export function updateTask(id: string, payload: UpdateTaskPayload): Promise<Task
 
 export function completeTask(id: string): Promise<TaskDto> {
   return apiPatch(`/tasks/${id}/complete`);
+}
+
+/**
+ * `PATCH /tasks/bulk` (doc 14 Fase 7) — ação em massa real da seleção múltipla de
+ * `TasksPage` (`DataTable` `selectable`). O backend filtra pelo escopo real do viewer;
+ * `skipped` reporta os ids que vieram no pedido mas ficaram fora do escopo — a UI usa isso
+ * para dizer honestamente que nem tudo foi aplicado, nunca finge sucesso total.
+ */
+export function bulkUpdateTasks(payload: BulkTaskActionPayload): Promise<BulkTaskActionResult> {
+  return apiPatch("/tasks/bulk", payload);
 }
 
 /**

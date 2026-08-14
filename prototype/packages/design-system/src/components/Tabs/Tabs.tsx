@@ -30,12 +30,30 @@ export interface TabsProps {
    * o que preserva a mecânica sem quebrar o layout).
    */
   variant?: TabsVariant;
+  /**
+   * Aba ativa controlada pelo pai (doc 14 Fase 5). Existe porque "Pipeline em risco" e
+   * "Qualidade dos dados" são itens de MENU que precisam abrir uma aba específica de
+   * Relatórios: sem modo controlado, o `defaultValue` só vale na montagem e navegar de um item
+   * para o outro (mesma rota, query diferente) não trocava a aba — que é exatamente o motivo
+   * de o usuário ver "não tem nada" nesses dois itens.
+   *
+   * Passar `value` sem `onValueChange` deixaria as abas travadas: clicar não mudaria nada. Por
+   * isso as duas propriedades andam juntas, e o componente continua não-controlado quando
+   * nenhuma das duas é passada.
+   */
+  value?: string;
+  onValueChange?: (value: string) => void;
 }
 
-export function Tabs({ items, defaultValue, ariaLabel, className, variant = "underline" }: TabsProps) {
+export function Tabs({ items, defaultValue, ariaLabel, className, variant = "underline", value, onValueChange }: TabsProps) {
+  const controlled = value !== undefined && onValueChange !== undefined;
+  const rootProps = controlled
+    ? { value, onValueChange }
+    : { defaultValue: defaultValue ?? items[0]?.value };
+
   if (variant === "dock") {
     return (
-      <RadixTabs.Root defaultValue={defaultValue ?? items[0]?.value} className={className}>
+      <RadixTabs.Root {...rootProps} className={className}>
         <DockTabList items={items} ariaLabel={ariaLabel} />
         {items.map((item) => (
           <RadixTabs.Content key={item.value} value={item.value} className="pt-4 font-sans text-xs text-text">
@@ -47,7 +65,7 @@ export function Tabs({ items, defaultValue, ariaLabel, className, variant = "und
   }
 
   return (
-    <RadixTabs.Root defaultValue={defaultValue ?? items[0]?.value} className={className}>
+    <RadixTabs.Root {...rootProps} className={className}>
       <RadixTabs.List aria-label={ariaLabel} className="flex gap-1 overflow-x-auto border-b border-border">
         {items.map((item) => (
           <RadixTabs.Trigger

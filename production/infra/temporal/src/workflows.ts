@@ -1,8 +1,40 @@
-import { proxyActivities, sleep, continueAsNew } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
 const { runSlaSweep } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
+/**
+ * Fase 1 do doc 14 (LGPD): expurgo agendado. Janela maior que a da varredura de SLA — apagar
+ * anos de comunicação/documento de várias organizações é I/O pesado, e um timeout curto faria
+ * o Temporal reiniciar a activity no meio, refazendo trabalho já feito. `maximumAttempts: 2`
+ * de propósito: expurgo é destrutivo e idempotente por natureza (o que já saiu não volta),
+ * então retry agressivo não ajuda — se falhar duas vezes, o operador precisa olhar.
+ */
+const { runRetentionSweepActivity,
+  capturePipelineHealthActivity,
+  captureAccountHealthActivity,
+  sweepAnalysisSchedulesActivity,
+  sweepDailyDigestActivity,
+} = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 minutes",
+  retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+/**
+ * Fase 7 do doc 14 -- digest proativo. Timeout curto e poucas tentativas de proposito: e um
+ * envio de e-mail/WhatsApp por usuario, uma falha real (SMTP fora do ar, Graph API rejeitando)
+ * nao deve travar o resto do sweep esperando -- o proximo ciclo (amanha) tenta de novo.
+ */
+const { finalizeDigestForUserActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
@@ -23,6 +55,150 @@ const { ingestWhatsappMessage } = proxyActivities<typeof activities>({
  */
 export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
   return runSlaSweep();
+}
+
+/**
+ * Alvo do Schedule diário `cmcrm-retention-sweep` (`ensure-retention-schedule.ts`) e também
+ * do botão "Executar agora" da Administração, que passa `organizationId` para limitar a
+ * varredura ao próprio tenant.
+ */
+export async function retentionSweepWorkflow(
+  input: activities.RunRetentionSweepInput = {},
+): Promise<activities.RetentionSweepResult> {
+  return runRetentionSweepActivity(input);
+}
+
+/**
+ * Alvo do Schedule diário `cmcrm-pipeline-health` (`ensure-health-snapshot-schedule.ts`), doc
+ * 14 Fase 5 escopo 5: grava a foto do dia de cada organização. É Schedule, e não `sleep()` em
+ * laço, pela mesma razão registrada em `slaSweepWorkflow`.
+ */
+export async function pipelineHealthSnapshotWorkflow(
+  input: activities.CapturePipelineHealthInput = {},
+): Promise<activities.PipelineHealthSnapshotResult> {
+  return capturePipelineHealthActivity(input);
+}
+
+/**
+ * Fase 6 do doc 14: alvo do Schedule diário `cmcrm-account-health` — a foto do dia de cada
+ * CONTA. É o que dá passado ao "contas cujo health score caiu" do Meu Dia.
+ */
+export async function accountHealthSnapshotWorkflow(
+  input: activities.CaptureAccountHealthInput = {},
+): Promise<activities.AccountHealthSnapshotResult> {
+  return captureAccountHealthActivity(input);
+}
+
+/**
+ * Fase 6 do doc 14: varredura das análises agendadas. A activity decide o que venceu e aplica
+ * a guarda de orçamento; este workflow apenas dispara os agentes das execuções que ela criou —
+ * cada um como child workflow, para uma análise que falha não derrubar as outras do ciclo.
+ */
+export async function analysisScheduleSweepWorkflow(): Promise<{
+  due: number;
+  triggered: number;
+  skippedBudget: number;
+}> {
+  const sweep = await sweepAnalysisSchedulesActivity();
+  for (const item of sweep.triggered) {
+    await startChild(aiAgentRunWorkflow, {
+      workflowId: `ai-agent-run-${item.runId}`,
+      args: [
+        {
+          runId: item.runId,
+          organizationId: item.organizationId,
+          agentKey: "analise-ia",
+          targetType: null,
+          targetId: null,
+          mode: "real" as const,
+          requestedByUserEmail: item.requestedByUserEmail,
+          prompt: item.prompt,
+        },
+      ],
+      parentClosePolicy: ParentClosePolicy.ABANDON,
+    });
+  }
+  return { due: sweep.due, triggered: sweep.triggered.length, skippedBudget: sweep.skippedBudget };
+}
+
+/**
+ * Fase 7 do doc 14 -- MESMO texto de `DAILY_BRIEFING_PROMPT` (`ai/daily-digest-sweep.ts`) e
+ * de `TodayBriefingService.generate` (apps/api) -- inline aqui (nao importado) de proposito:
+ * codigo de workflow roda sob sandbox deterministico do Temporal, que nao pode carregar
+ * modulos com I/O real (`daily-digest-sweep.ts` importa `kysely`/`db`) -- mesmo raciocinio ja
+ * documentado em `watch-renewal-timing.ts` ("logica pura determinística, segura sob o
+ * sandbox"). Mudar o prompt exige atualizar as TRES copias (aqui, `daily-digest-sweep.ts`,
+ * `today-briefing.service.ts`).
+ */
+const DIGEST_BRIEFING_PROMPT =
+  "Gere o briefing do dia deste usuário em EXATAMENTE 3 linhas curtas, em português, cada uma começando com '- '. Use as ferramentas para ler as tarefas abertas, os leads e as oportunidades REAIS dele. Linha 1: a prioridade do dia e por quê. Linha 2: o maior risco aberto. Linha 3: uma ação concreta sugerida. Se não houver dado real, diga isso na linha correspondente em vez de inventar.";
+
+/**
+ * Fase 7 do doc 14 -- digest proativo do Meu Dia. `sweepDailyDigestActivity` (fase "preparar")
+ * decide quem precisa de geracao nova vs. quem ja esta pronto para envio; este workflow e quem
+ * PODE chamar child workflow (uma Activity nao pode) -- `executeChild` (nao `startChild`)
+ * porque precisamos do RESULTADO da geracao antes de decidir o que enviar por e-mail/WhatsApp,
+ * diferente do sweep de Analise de IA (que so dispara e nao espera). Uma falha isolada de
+ * geracao ou envio de UM usuario nunca derruba o resto do ciclo (catch por item).
+ */
+export async function dailyDigestSweepWorkflow(): Promise<{
+  due: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}> {
+  const sweep = await sweepDailyDigestActivity();
+  let sent = 0;
+  let failed = 0;
+
+  for (const item of sweep.needsGeneration) {
+    try {
+      await executeChild(aiAgentRunWorkflow, {
+        workflowId: `ai-agent-run-${item.runId}`,
+        args: [
+          {
+            runId: item.runId,
+            organizationId: item.organizationId,
+            agentKey: "assistente-comercial",
+            targetType: null,
+            targetId: null,
+            mode: "real" as const,
+            requestedByUserEmail: item.requestedByUserEmail,
+            prompt: DIGEST_BRIEFING_PROMPT,
+          },
+        ],
+      });
+    } catch {
+      // aiAgentRunWorkflow ja grava o status real de falha em ai_runs -- finalizeDigestForUserActivity
+      // le esse status e decide sozinho não enviar; nada a fazer aqui além de seguir o ciclo.
+    }
+    const result = await finalizeDigestForUserActivity({
+      runId: item.runId,
+      organizationId: item.organizationId,
+      userId: item.userId,
+    });
+    if (result.sent) sent += 1;
+    else failed += 1;
+  }
+
+  for (const item of sweep.readyToSend) {
+    const result = await finalizeDigestForUserActivity({
+      runId: null,
+      organizationId: item.organizationId,
+      userId: item.userId,
+    });
+    if (result.sent) sent += 1;
+    else failed += 1;
+  }
+
+  return { due: sweep.due, sent, failed, skipped: sweep.skipped.length };
+}
+
+/** Fase 1 do doc 14 — redação da trilha de auditoria de um titular esquecido. */
+export async function purgeSubjectAuditWorkflow(
+  input: activities.PurgeSubjectAuditInput,
+): Promise<{ auditEntriesDeleted: number }> {
+  return purgeSubjectAuditActivity(input);
 }
 
 /**
@@ -102,7 +278,13 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
     }
 
     const { numPages, chunks } = await extractAndChunkDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
-    const { vectors, totalCostUsd } = await embedDocumentChunksActivity({ texts: chunks.map((c) => c.text) });
+    const { vectors, totalCostUsd } = await embedDocumentChunksActivity({
+      texts: chunks.map((c) => c.text),
+      // Fase 2 (doc 14 §2 item 4) — o custo de embeddings passa a entrar no acumulado mensal
+      // de IA, não só na coluna do próprio documento.
+      organizationId: input.organizationId,
+      documentId: input.documentId,
+    });
 
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
@@ -168,11 +350,16 @@ export async function meetingProcessingWorkflow(input: MeetingProcessingWorkflow
       organizationId: input.organizationId,
       storageKey: input.storageKey,
       declaredMimeType: input.declaredMimeType,
+      // Fase 2 (doc 14 §2 item 4) — alvo real do custo de transcrição em `ai_runs`.
+      meetingId: input.meetingId,
     });
     const briefing = await generateMeetingBriefingActivity({
       title: input.title,
       attendeeNames: input.attendeeNames,
       transcript: transcription.text,
+      // Fase 2 — sem estes dois o briefing não tinha como checar orçamento nem registrar custo.
+      organizationId: input.organizationId,
+      meetingId: input.meetingId,
     });
     await persistMeetingResultActivity({
       organizationId: input.organizationId,
@@ -315,13 +502,55 @@ export async function ingestMicrosoftNotificationWorkflow(input: activities.Inge
 // `proxyActivities` abaixo) quando o worker voltar, sem o usuário precisar disparar de novo.
 // =============================================================================================
 
+// Fase 2 (doc 14 §2 item 1) — o retry abaixo sempre existiu, mas NUNCA disparava: a Activity
+// tratava qualquer falha de IA internamente, gravava `ai_runs.status = 'falha'` e retornava
+// normalmente. Desde esta fase uma falha transitória (429/5xx que sobreviveu às 3 tentativas
+// com backoff do próprio loop) SOBE como exceção, e este retry passa a ter efeito real.
+// `maximumAttempts` sobe de 2 para 3 e o intervalo inicial de 5s para 15s: o caso típico é
+// rate limit do provedor, que não passa em 5 segundos. `startToCloseTimeout` sobe para 5
+// minutos porque o loop agora pode gastar até 8 passos de 30s mais os backoffs internos.
 const { runAiAgentActivity } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "2 minutes",
-  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
 export async function aiAgentRunWorkflow(input: activities.RunAiAgentActivityInput): Promise<activities.RunAiAgentActivityResult> {
   return runAiAgentActivity(input);
+}
+
+// =============================================================================================
+// Fase 2 (doc 14 §2 item 13) — OCR de CNPJ. Saiu do request HTTP (onde bloqueava a conexão por
+// até 30s, sem retry, sem orçamento e sem medir custo) para cá. O endpoint devolve o `runId`
+// na hora e o navegador acompanha por `GET /cnpj-enrichment/extract/:runId`.
+// =============================================================================================
+
+const { extractCnpjFromImageActivity, finishCnpjOcrRunActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  // `AiNotAllowedError` (IA desligada / orçamento estourado) é erro de política: não adianta
+  // retentar (revisão de segurança da fase, Médio #2).
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3, nonRetryableErrorTypes: ["AiNotAllowedError"] },
+});
+
+export interface CnpjOcrWorkflowInput {
+  organizationId: string;
+  runId: string;
+  storageKey: string;
+  mimeType: string;
+}
+
+export async function cnpjOcrWorkflow(input: CnpjOcrWorkflowInput): Promise<{ status: string }> {
+  try {
+    const { cnpj, ...extraction } = await extractCnpjFromImageActivity(input);
+    return await finishCnpjOcrRunActivity({ organizationId: input.organizationId, runId: input.runId, storageKey: input.storageKey, cnpj, extraction });
+  } catch (err) {
+    return await finishCnpjOcrRunActivity({
+      organizationId: input.organizationId,
+      runId: input.runId,
+      storageKey: input.storageKey,
+      cnpj: null,
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 // =============================================================================================
@@ -382,4 +611,23 @@ const { runCalendarPoll } = proxyActivities<typeof activities>({
 
 export async function calendarPollWorkflow(): Promise<activities.CalendarPollResult> {
   return runCalendarPoll();
+}
+
+/**
+ * Fase 7 do doc 14 — alvo de execução ASSÍNCRONA disparada pelo webhook real do Read.ai
+ * (`ReadAiWebhookController`, `apps/api`, `client.start` — não `client.execute`: o controller
+ * responde 200 ao Read.ai sem esperar o matching/disparo do agente `reunioes` terminar, mesma
+ * disciplina "webhook deve responder rápido" já aplicada ao WhatsApp). Retry via
+ * `proxyActivities` cobre o caso real de o Postgres estar momentaneamente indisponível quando o
+ * webhook chega — mesma garantia de durabilidade já provada em `ingestWhatsappMessageWorkflow`.
+ */
+const { processReadAiMeetingActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 seconds",
+  retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
+});
+
+export async function readAiMeetingIngestWorkflow(
+  input: activities.ProcessReadAiMeetingInput,
+): Promise<activities.ProcessReadAiMeetingResult> {
+  return processReadAiMeetingActivity(input);
 }

@@ -1,0 +1,537 @@
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Check, Pencil, RefreshCw } from "lucide-react";
+import { Badge, type BadgeVariant, Button, Dialog, Field, Input } from "design-system";
+import { ApiError } from "../../api/client.js";
+import type { CompanyDetailDto } from "../../api/companies.js";
+import {
+  ENRICHMENT_FIELD_LABELS,
+  ENRICHMENT_SOURCE_LABELS,
+  getCompanyEnrichment,
+  isIrregularRegistration,
+  runEnrichment,
+  setEnrichmentField,
+  type CompanyEnrichmentDto,
+  type EnrichmentFieldDto,
+  type EnrichmentRunDto,
+} from "../../api/enrichment.js";
+
+/**
+ * **Card próprio de dados enriquecidos** na ficha da empresa (doc 14 §2 Fase 4, escopo 4 /
+ * decisão D08).
+ *
+ * O achado que este componente resolve: o backend já devolvia CNAE, situação cadastral, porte e
+ * endereço em `GET /companies/:id`, e a UI **não mostrava nada disso**. O dado era buscado numa
+ * API externa, gravado, trafegado e descartado no cliente.
+ *
+ * Três decisões de apresentação que vêm direto dos princípios do §1.2:
+ *
+ * 1. **Proveniência sempre visível** (princípio 6). Cada linha mostra de onde veio e quando —
+ *    e não só "Econodata", mas o `origem` que a própria Econodata dá por dado: funcionários
+ *    "segundo o Linkedin", faturamento "segundo Rankings setoriais". Um número de faturamento
+ *    sem origem é um número que ninguém defende numa reunião.
+ * 2. **Honestidade sobre estimativa** (princípio 5). Faixa é mostrada como faixa
+ *    ("30 a 50 funcionários"), nunca como o ponto médio disfarçado de medição. `origem:
+ *    "Presumido"` vira confiança baixa, dita na tela.
+ * 3. **Situação cadastral irregular é risco comercial**, não detalhe cadastral — por isso ela
+ *    sobe para um aviso no topo do card, com cor de alerta, em vez de ficar como a décima linha
+ *    de uma lista.
+ */
+
+const CONFIDENCE_VARIANT: Record<string, BadgeVariant> = {
+  alta: "success",
+  media: "warning",
+  baixa: "inactive",
+};
+
+const CONFIDENCE_LABEL: Record<string, string> = {
+  alta: "Confiança alta",
+  media: "Confiança média",
+  baixa: "Estimativa",
+};
+
+const RUN_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
+  concluido: { label: "Concluído", variant: "success" },
+  parcial: { label: "Parcial", variant: "warning" },
+  falha: { label: "Falhou", variant: "danger" },
+  bloqueado_cota: { label: "Bloqueado por cota", variant: "danger" },
+  em_execucao: { label: "Em execução", variant: "inactive" },
+};
+
+/** Ordem de leitura da ficha: identidade, porte, contato, presença. Não é a ordem alfabética. */
+const FIELD_ORDER = [
+  "registrationStatus",
+  "legalName",
+  "tradeName",
+  "cnaeCode",
+  "cnaeDescription",
+  "legalNature",
+  "openedOn",
+  "companySize",
+  "businessSize",
+  "headcount",
+  "annualRevenue",
+  "groupHeadcount",
+  "groupAnnualRevenue",
+  "shareCapital",
+  "taxRegime",
+  "simplesStatus",
+  "sectors",
+  "activityLevel",
+  "phones",
+  "registryEmail",
+  "sectorEmails",
+  "publicEmails",
+  "websites",
+  "socialProfiles",
+  "technologies",
+  "partners",
+  "decisionMakerCount",
+  "address",
+];
+
+function fieldRank(fieldKey: string): number {
+  const index = FIELD_ORDER.indexOf(fieldKey);
+  return index === -1 ? FIELD_ORDER.length : index;
+}
+
+const numberFormat = new Intl.NumberFormat("pt-BR");
+const currencyFormat = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
+
+function formatDate(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleDateString("pt-BR");
+}
+
+interface RangeValue {
+  value?: number | null;
+  min?: number | null;
+  max?: number | null;
+  currency?: string | null;
+}
+
+function isRange(value: unknown): value is RangeValue {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    ("min" in value || "max" in value) &&
+    "value" in value
+  );
+}
+
+/**
+ * Faixa mostrada COMO faixa. A Econodata trabalha em faixa a nível de CNPJ e deriva `valor` do
+ * ponto médio — exibir "R$ 40.000.001" a partir de uma faixa de R$ 30M a R$ 50M seria inventar
+ * nove dígitos de precisão que a fonte não tem.
+ */
+function formatRange(range: RangeValue, asCurrency: boolean): string {
+  const fmt = (n: number) => (asCurrency ? currencyFormat.format(n) : numberFormat.format(n));
+  const { min, max, value } = range;
+  if (min !== null && min !== undefined && max !== null && max !== undefined && min !== max) {
+    return `${fmt(min)} a ${fmt(max)}`;
+  }
+  if (value !== null && value !== undefined) return fmt(value);
+  if (min !== null && min !== undefined) return `a partir de ${fmt(min)}`;
+  return "—";
+}
+
+/** Renderização por forma do valor: escalar, faixa, lista de objetos, endereço. */
+function formatValue(fieldKey: string, value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (isRange(value)) {
+    return formatRange(value, fieldKey.toLowerCase().includes("revenue"));
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "—";
+    const items = value.map((item) => {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+        return String(
+          record.name ?? record.email ?? record.number ?? record.domain ?? record.description ?? "",
+        );
+      }
+      return String(item);
+    });
+    // Corta em 3 e diz quantos ficaram — a lista pode ter 35 CNAEs secundários.
+    const shown = items.slice(0, 3).filter(Boolean).join(" · ");
+    return items.length > 3 ? `${shown} · +${items.length - 3}` : shown || "—";
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    if (fieldKey === "address") {
+      return [record.street, record.neighborhood, record.city, record.state]
+        .filter(Boolean)
+        .join(", ");
+    }
+    if (fieldKey === "technologies") {
+      const items = Array.isArray(record.items) ? (record.items as unknown[]) : [];
+      return items.length > 0 ? items.map(String).slice(0, 4).join(" · ") : "—";
+    }
+    return JSON.stringify(value);
+  }
+  if (typeof value === "number") {
+    return fieldKey === "shareCapital" || fieldKey === "governmentReceipts"
+      ? currencyFormat.format(value)
+      : numberFormat.format(value);
+  }
+  const asDate = /^\d{4}-\d{2}-\d{2}/.test(String(value)) ? formatDate(String(value)) : null;
+  return asDate ?? String(value);
+}
+
+function FieldRow({
+  field,
+  onEdit,
+}: {
+  field: EnrichmentFieldDto;
+  onEdit: (field: EnrichmentFieldDto) => void;
+}) {
+  const label = ENRICHMENT_FIELD_LABELS[field.fieldKey] ?? field.fieldKey;
+  const sourceLabel = field.source
+    ? (ENRICHMENT_SOURCE_LABELS[field.source] ?? field.source)
+    : null;
+  /**
+   * Crítica visual da fase: a linha saía como "Receita Federal (BrasilAPI) · via Receita
+   * Federal". O `sourceDetail` da BrasilAPI é fixo e repete o nome da fonte — dizer duas vezes
+   * a mesma coisa faz o leitor procurar a diferença que não existe. Só mostramos o detalhe
+   * quando ele acrescenta ("via Linkedin", "via Rankings setoriais").
+   */
+  const detail =
+    field.sourceDetail && !sourceLabel?.toLowerCase().includes(field.sourceDetail.toLowerCase())
+      ? field.sourceDetail
+      : null;
+  /**
+   * `observedAt` é quando a FONTE viu o dado; `updatedAt` é quando NÓS consultamos. A BrasilAPI
+   * não informa o primeiro, então cair no segundo é o comportamento certo — mas rotular os dois
+   * igual faria a tela afirmar que o dado da Receita é de hoje, o que não se sabe.
+   */
+  const observed = formatDate(field.observedAt);
+  const fetched = formatDate(field.updatedAt);
+
+  return (
+    <div className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-b-0">
+      {/* Empilha abaixo de `sm`: a 390px o rótulo de largura fixa espremia o valor em 4 linhas. */}
+      <div className="flex flex-col gap-0.5 font-sans text-xs sm:flex-row sm:items-start sm:gap-2">
+        <span className="text-text-muted sm:w-40 sm:shrink-0">{label}</span>
+        <span className="flex-1 font-medium text-text">
+          {formatValue(field.fieldKey, field.value)}
+        </span>
+        <button
+          type="button"
+          className="shrink-0 self-start text-text-muted hover:text-accent"
+          onClick={() => onEdit(field)}
+          aria-label={`Corrigir ${label} à mão`}
+          title={`Corrigir ${label} à mão`}
+        >
+          <Pencil aria-hidden className="h-3 w-3" />
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 font-sans text-[10px] text-text-muted sm:pl-40">
+        {field.isManual ? (
+          <Badge variant="success">Editado por você</Badge>
+        ) : (
+          <>
+            {sourceLabel ? <span>{sourceLabel}</span> : null}
+            {detail ? <span>· via {detail}</span> : null}
+            {field.confidence && field.confidence !== "alta" ? (
+              <Badge variant={CONFIDENCE_VARIANT[field.confidence] ?? "inactive"}>
+                {CONFIDENCE_LABEL[field.confidence] ?? field.confidence}
+              </Badge>
+            ) : null}
+          </>
+        )}
+        {observed ? (
+          <span>· observado em {observed}</span>
+        ) : fetched ? (
+          <span>· consultado em {fetched}</span>
+        ) : null}
+      </div>
+      {field.isManual && field.suggestedValue !== null && field.suggestedValue !== undefined ? (
+        <p className="font-sans text-[10px] text-warning sm:pl-40">
+          {ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""] ?? "A fonte"} indica{" "}
+          <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
+          {formatDate(field.suggestedAt) ? ` em ${formatDate(field.suggestedAt)}` : ""} — seu valor
+          foi mantido.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
+  if (!quota.econodataConfigured) {
+    return (
+      <p className="font-sans text-[11px] text-text-muted">
+        Econodata não configurada nesta organização — o enriquecimento usa apenas os dados públicos
+        da Receita Federal. Cadastre a chave em Administração › Integrações.
+      </p>
+    );
+  }
+  const capLabel =
+    quota.monthlyTokenCap === null
+      ? "sem teto definido"
+      : `${numberFormat.format(quota.currentMonthTokens)} de ${numberFormat.format(quota.monthlyTokenCap)} no mês`;
+  const exhausted = quota.remaining !== null && quota.remaining <= 0;
+  return (
+    <p
+      className={`font-sans text-[11px] ${exhausted ? "font-semibold text-danger" : "text-text-muted"}`}
+    >
+      Consumo: {capLabel}
+      {quota.providerBalance !== null
+        ? ` · saldo na Econodata: ${numberFormat.format(quota.providerBalance)} tokens`
+        : ""}
+      {exhausted ? " · teto atingido, novas consultas pagas estão bloqueadas" : ""}
+    </p>
+  );
+}
+
+/**
+ * `showError` fica em falso quando o banner de bloqueio acima já está exibindo a mesma
+ * mensagem — o e2e desta fase pegou o texto renderizado duas vezes na mesma tela, e repetir o
+ * mesmo aviso em dois pesos diferentes faz o leitor procurar a diferença que não existe.
+ */
+function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean }) {
+  const status = RUN_STATUS[run.status] ?? {
+    label: run.status,
+    variant: "inactive" as BadgeVariant,
+  };
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-text-muted">
+        <Badge variant={status.variant}>{status.label}</Badge>
+        <span>{formatDate(run.startedAt)}</span>
+        <span>· {run.triggerType === "agendado" ? "agendado" : "manual"}</span>
+        <span>· {run.fieldsWritten} campos atualizados</span>
+        {run.fieldsSkippedManual > 0 ? (
+          <span>· {run.fieldsSkippedManual} preservados por edição manual</span>
+        ) : null}
+        {run.tokensCharged > 0 ? (
+          <span>· {numberFormat.format(run.tokensCharged)} tokens</span>
+        ) : null}
+      </div>
+      {run.errorMessage && showError ? (
+        <p className="font-sans text-[10px] text-warning">{run.errorMessage}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export function CompanyEnrichmentCard({
+  company,
+  onCompanyChanged,
+}: {
+  company: CompanyDetailDto;
+  onCompanyChanged?: () => void;
+}) {
+  const [data, setData] = useState<CompanyEnrichmentDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<EnrichmentFieldDto | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const [showAll, setShowAll] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setData(await getCompanyEnrichment(company.id));
+      setError(null);
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "não foi possível carregar o enriquecimento",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [company.id]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleRun() {
+    setRunning(true);
+    setError(null);
+    try {
+      await runEnrichment(company.id);
+      await load();
+      onCompanyChanged?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "falha ao enriquecer");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function handleSaveField() {
+    if (!editing) return;
+    try {
+      await setEnrichmentField(company.id, editing.fieldKey, editValue);
+      setEditing(null);
+      await load();
+      onCompanyChanged?.();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "falha ao gravar a correção");
+    }
+  }
+
+  const fields = (data?.fields ?? [])
+    .slice()
+    .sort((a, b) => fieldRank(a.fieldKey) - fieldRank(b.fieldKey));
+  const visible = showAll ? fields : fields.slice(0, 10);
+  const registration = fields.find((field) => field.fieldKey === "registrationStatus");
+  const irregular = isIrregularRegistration(
+    typeof registration?.value === "string" ? registration.value : company.registrationStatus,
+  );
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface px-3.5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Dados enriquecidos
+        </h4>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => void handleRun()}
+          disabled={running || !company.taxId}
+        >
+          <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
+          {running ? "Enriquecendo…" : "Enriquecer agora"}
+        </Button>
+      </div>
+
+      {/**
+       * Escopo 4: "situação cadastral irregular é risco comercial — destaque visual". Sobe para
+       * o topo com cor de alerta em vez de ficar como mais uma linha da lista.
+       */}
+      {irregular ? (
+        <div className="flex items-start gap-2 rounded-ds border border-danger bg-danger-bg px-2.5 py-2">
+          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+          <div className="font-sans text-xs">
+            <p className="font-semibold text-danger">
+              Situação cadastral irregular na Receita Federal:{" "}
+              {formatValue("registrationStatus", registration?.value ?? company.registrationStatus)}
+            </p>
+            <p className="text-[11px] text-text-muted">
+              Risco comercial: faturamento, emissão de nota e contratação podem estar comprometidos.
+              Confirme antes de avançar a negociação.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {!company.taxId ? (
+        <p className="font-sans text-xs text-text-muted">
+          Esta empresa não tem CNPJ cadastrado. O enriquecimento identifica a empresa pelo CNPJ nas
+          duas fontes — cadastre o CNPJ para habilitar.
+        </p>
+      ) : null}
+
+      {/**
+       * **Bloqueio de cota é aviso, não nota de rodapé** (escopo 3: "consumo visível e bloqueio
+       * ao atingir o teto"). Achado do próprio e2e desta fase: a linha de consumo só destacava
+       * quando o acumulado chegava ao teto, mas o caso real é outro — o teto pode ter folga e a
+       * PRÓXIMA consulta não caber nela. Quem apertou "Enriquecer agora" e não viu nada mudar
+       * precisa saber por quê, com o número na frente.
+       */}
+      {data?.latestRun?.status === "bloqueado_cota" ? (
+        <div className="flex items-start gap-2 rounded-ds border border-danger bg-danger-bg px-2.5 py-2">
+          <AlertTriangle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+          <div className="font-sans text-xs">
+            <p className="font-semibold text-danger">
+              Enriquecimento bloqueado: teto de cota atingido
+            </p>
+            <p className="text-[11px] text-text-muted">
+              {data.latestRun.errorMessage ??
+                "A consulta paga não foi executada e nada foi cobrado."}{" "}
+              Um administrador pode ajustar o teto mensal em Administração.
+            </p>
+          </div>
+        </div>
+      ) : null}
+
+      {error ? <p className="font-sans text-xs text-danger">{error}</p> : null}
+
+      {loading ? (
+        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+      ) : fields.length === 0 ? (
+        <p className="font-sans text-xs text-text-muted">
+          Nenhum dado enriquecido ainda. Use “Enriquecer agora” para consultar a Receita Federal e a
+          Econodata.
+        </p>
+      ) : (
+        <div className="flex flex-col">
+          {visible.map((field) => (
+            <FieldRow
+              key={field.fieldKey}
+              field={field}
+              onEdit={(target) => {
+                setEditing(target);
+                setEditValue(
+                  typeof target.value === "string" || typeof target.value === "number"
+                    ? String(target.value)
+                    : "",
+                );
+              }}
+            />
+          ))}
+          {fields.length > 10 ? (
+            <button
+              type="button"
+              className="self-start pt-1.5 font-sans text-[11px] text-accent hover:underline"
+              onClick={() => setShowAll((current) => !current)}
+            >
+              {showAll ? "Mostrar menos" : `Mostrar todos os ${fields.length} campos`}
+            </button>
+          ) : null}
+        </div>
+      )}
+
+      {data?.latestRun ? (
+        <RunLine run={data.latestRun} showError={data.latestRun.status !== "bloqueado_cota"} />
+      ) : null}
+      {data ? <QuotaLine quota={data.quota} /> : null}
+
+      <Dialog
+        trigger={null}
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        title={`Corrigir ${editing ? (ENRICHMENT_FIELD_LABELS[editing.fieldKey] ?? editing.fieldKey) : ""}`}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-xs text-text-muted">
+            O valor que você gravar aqui passa a ser o oficial. Nenhum enriquecimento futuro vai
+            sobrescrevê-lo — o que a fonte trouxer fica registrado ao lado como sugestão.
+          </p>
+          <Field label="Valor" htmlFor="enrichment-field-value">
+            <Input
+              id="enrichment-field-value"
+              value={editValue}
+              onChange={(event) => setEditValue(event.target.value)}
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+              Cancelar
+            </Button>
+            <Button type="button" onClick={() => void handleSaveField()}>
+              <Check aria-hidden className="h-3.5 w-3.5" />
+              Gravar correção
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
+export function EnrichmentCardFallback({ children }: { children: ReactNode }) {
+  return <p className="font-sans text-xs text-text-muted">{children}</p>;
+}

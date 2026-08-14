@@ -5,6 +5,7 @@ services:
     image: pgvector/pgvector:pg18
     container_name: cmcrm-prod-postgres
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_DB: cmcrm_prod
       POSTGRES_USER: cmcrm_migrator
