@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -126,6 +127,24 @@ export class IntegrationCatalogService {
             enabled = Boolean(row?.enabled);
             values = (row?.config ?? {}) as Record<string, unknown>;
             configuredAt = row?.configuredAt ? new Date(row.configuredAt).toISOString() : null;
+            // Fase 7 do doc 14 — `webhookToken` é gerado pelo servidor (ver `configureGeneric`
+            // abaixo), nunca digitado pelo admin. A URL COMPLETA que o admin cola no painel do
+            // Read.ai só existe quando `API_PUBLIC_URL` está configurado neste ambiente (mesma
+            // disciplina de `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL`/`MS_GRAPH_NOTIFICATION_PUBLIC_URL`
+            // — sem túnel HTTPS público, não fabricamos uma URL de `localhost` que o Read.ai
+            // nunca conseguiria alcançar; devolvemos `null` e o motivo real).
+            if (entry.key === "read_ai" && typeof values.webhookToken === "string") {
+              const publicUrl = process.env.API_PUBLIC_URL;
+              values = {
+                ...values,
+                webhookUrl: publicUrl
+                  ? `${publicUrl.replace(/\/$/, "")}/integrations/webhooks/read-ai/${values.webhookToken}`
+                  : null,
+                webhookUrlUnavailableReason: publicUrl
+                  ? null
+                  : "API_PUBLIC_URL ausente neste ambiente — necessário para montar a URL pública que o Read.ai vai chamar.",
+              };
+            }
             break;
           }
           case "connection_table": {
@@ -250,6 +269,31 @@ export class IntegrationCatalogService {
 
       const secretCiphertext =
         Object.keys(secrets).length > 0 ? encryptSecret(JSON.stringify(secrets)) : null;
+
+      /**
+       * Fase 7 do doc 14 — `webhookToken` do Read.ai é o único campo "gerado pelo sistema,
+       * somente leitura" deste catálogo hoje. Não é um campo declarado (`declaredKeys` acima
+       * não o conhece, então o admin não pode mandá-lo pelo corpo do PUT) — é injetado aqui,
+       * DEPOIS da validação de campos desconhecidos, preservando o valor já existente (uma
+       * troca de `dualAnalysisWindow` não pode invalidar a URL que já está cadastrada no painel
+       * do Read.ai) e gerando um novo só na primeira configuração real.
+       */
+      if (key === "read_ai") {
+        const existing = await trx
+          .selectFrom("integration_settings")
+          .select(["config"])
+          .where("organization_id", "=", tenantContext.organizationId)
+          .where("integration_key", "=", key)
+          .executeTakeFirst();
+        const existingToken =
+          existing?.config && typeof existing.config === "object"
+            ? (existing.config as Record<string, unknown>).webhookToken
+            : undefined;
+        publicConfig.webhookToken =
+          typeof existingToken === "string" && existingToken.length > 0
+            ? existingToken
+            : randomBytes(24).toString("base64url");
+      }
 
       await trx
         .insertInto("integration_settings")

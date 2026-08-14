@@ -18,7 +18,12 @@ import { triggerCommunicationAgentRun } from "../ai/ai-agent-trigger.js";
  * Lista fechada dos provedores mais comuns no mercado BR/global — e-mail desses domínios não
  * dispara resolução por domínio nem o agente de IA (sem empresa real para servir de alvo).
  */
-const PUBLIC_WEBMAIL_DOMAINS = new Set([
+// Fase 7 do doc 14 — exportado para `processReadAiMeetingActivity` (`activities.ts`) reusar a
+// MESMA lista ao decidir se um domínio de participante do Read.ai pode virar match automático
+// de empresa: um decisor pode gravar `alguem@gmail.com` no cadastro do Read.ai como participante
+// externo tanto quanto num e-mail — a regra "webmail público nunca vira empresa" é a mesma nos
+// dois canais, e duplicar a lista arriscaria os dois divergirem com o tempo.
+export const PUBLIC_WEBMAIL_DOMAINS = new Set([
   "gmail.com",
   "googlemail.com",
   "hotmail.com",

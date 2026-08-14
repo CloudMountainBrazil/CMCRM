@@ -210,6 +210,53 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
       "A sincronização com o Pre-Sales ainda não existe (pendência registrada no §4.3 item 1 do plano de produção: contrato de API, direção do sincronismo, autenticação e dono do catálogo seguem em aberto). Habilitar aqui apenas libera as telas de Produtos e Propostas com os dados que já vivem no CRM — nada é importado nem enviado.",
     fields: [],
   },
+  {
+    /**
+     * Fase 7 do doc 14 — a integração que este comentário já previa desde a Fase 3 ("amanhã
+     * Read.ai"). `storage: "generic"` de novo: nenhuma migration nova PARA A CONFIGURAÇÃO (o
+     * segredo do webhook, a janela de comparação, a fonte preferida moram em
+     * `integration_settings.config`/`secret_ciphertext`, como qualquer entrada `generic`). A
+     * fundação de DADO (reunião recebida, matching, `has_dual_analysis`) é outra coisa — mora
+     * na tabela dedicada `readai_meetings` (migration 0058), porque não é configuração, é
+     * negócio real (mesmo raciocínio que já separa `integration_settings` de
+     * `integration_connections`/`integration_custom_email_connections`).
+     *
+     * `webhookToken` (usado para montar a URL do webhook devolvida por
+     * `IntegrationCatalogService.getCatalog`) é gerado pelo SERVIDOR na primeira configuração,
+     * nunca um campo deste formulário — declará-lo aqui deixaria o admin sobrescrever, pelo
+     * PUT genérico, o identificador que autentica de qual organização é cada notificação
+     * recebida (a autenticação REAL é a assinatura HMAC, mas o token ainda é o que resolve o
+     * tenant antes dela — mesmo papel do `phone_number_id` do WhatsApp).
+     */
+    key: "read_ai",
+    name: "Read.ai",
+    tab: "outras",
+    description:
+      "Recebe resumo, transcrição, capítulos e participantes de reuniões gravadas pelo Read.ai; tenta casar com a empresa/oportunidade certa e dispara o mesmo fluxo real de reunião do CRM.",
+    storage: "generic",
+    fields: [
+      {
+        key: "webhookSecret",
+        label: "Segredo do webhook",
+        secret: true,
+        required: true,
+        help: "Configurado também no painel do Read.ai para assinar as notificações (HMAC-SHA256, header X-Readai-Signature). Sem ele, todo webhook recebido é rejeitado com 401.",
+      },
+      {
+        key: "dualAnalysisWindow",
+        label: "Janela de comparação (reuniões)",
+        required: false,
+        placeholder: "20",
+        help: "Quantas reuniões com as duas análises (interna + Read.ai) até decidir qual fonte manter. Vazio = 20.",
+      },
+      {
+        key: "preferredAnalysisSource",
+        label: "Fonte de análise preferida",
+        required: false,
+        help: "'cmcrm' ou 'read_ai' — depois da janela de comparação, qual fonte passa a valer sozinha. Vazio = ainda comparando as duas.",
+      },
+    ],
+  },
 ];
 
 export function findIntegration(key: string): IntegrationDef | undefined {
