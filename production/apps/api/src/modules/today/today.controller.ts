@@ -23,6 +23,7 @@ import { TodayOverviewService } from "./today-overview.service.js";
 import { TodayPreferencesService } from "./today-preferences.service.js";
 import { TodayBriefingService } from "./today-briefing.service.js";
 import { SaveMyDayPreferencesDto } from "./dto/save-my-day-preferences.dto.js";
+import { SaveDigestPreferencesDto } from "./dto/save-digest-preferences.dto.js";
 
 /** doc 10 §6 item 1: @Inject() explícito em todo construtor Nest. */
 @ApiTags("today")
@@ -66,6 +67,51 @@ export class TodayController {
   ) {
     const userId = await this.resolveViewerId(tenantContext, viewerEmail);
     return this.preferences.save(tenantContext, userId, dto.hiddenBlocks);
+  }
+
+  /**
+   * Fase 7 do doc 14 — digest proativo. `channelAvailability` vai junto na MESMA resposta
+   * (não um segundo endpoint) para a tela mostrar o aviso "e-mail/WhatsApp não configurado"
+   * já no primeiro paint, sem uma segunda requisição em cascata.
+   */
+  @Get("digest-preferences")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Preferência de digest proativo do usuário autenticado + disponibilidade real de canal (e-mail/WhatsApp) da organização.",
+  })
+  async getDigestPreferences(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+  ) {
+    const userId = await this.resolveViewerId(tenantContext, viewerEmail);
+    const [preferences, channelAvailability] = await Promise.all([
+      this.preferences.getDigestPreferences(tenantContext, userId),
+      this.preferences.getChannelAvailability(tenantContext),
+    ]);
+    return { ...preferences, channelAvailability };
+  }
+
+  @Put("digest-preferences")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Liga/desliga o digest proativo e escolhe o canal (e-mail ou WhatsApp) — recusa (400) ligar um canal que a organização não tem configurado.",
+  })
+  async saveDigestPreferences(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: SaveDigestPreferencesDto,
+  ) {
+    const userId = await this.resolveViewerId(tenantContext, viewerEmail);
+    return this.preferences.saveDigestPreferences(
+      tenantContext,
+      userId,
+      dto.digestEnabled,
+      dto.digestChannel,
+    );
   }
 
   @Post("briefing")

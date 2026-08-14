@@ -123,6 +123,7 @@ export const EXPORTED_TABLES = [
   "account_visits",
   "user_ui_preferences",
   "daily_briefings",
+  "today_digest_preferences",
   "ai_analysis_threads",
   "ai_analysis_turns",
   "ai_analysis_schedules",

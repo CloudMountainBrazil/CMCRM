@@ -1520,6 +1520,24 @@ export interface UserUiPreferencesTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/**
+ * Dono: módulo `today` (doc 14 Fase 7 — digest proativo). Preferência dedicada (não um
+ * `scope` novo em `user_ui_preferences`) porque o worker do Temporal precisa varrer
+ * `digest_enabled = true` de todas as organizações a cada ciclo (mesmo raciocínio de
+ * `ai_analysis_schedules.enabled`) — ver comentário completo na migration 0062.
+ */
+export interface TodayDigestPreferencesTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  digest_enabled: ColumnType<boolean, boolean | undefined, boolean>;
+  /** 'email' | 'whatsapp' | null (desligado ou canal ainda não escolhido). */
+  digest_channel: string | null;
+  last_digest_sent_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 /** Dono: módulo `today` (doc 14 Fase 6 escopo 2). Briefing do dia por IA — o unique (org, user, dia) é o que garante "1 chamada paga por dia" no BANCO. */
 export interface DailyBriefingsTable {
   id: Generated<string>;
@@ -1726,6 +1744,7 @@ export interface Database {
   account_health_snapshots: AccountHealthSnapshotsTable;
   account_visits: AccountVisitsTable;
   user_ui_preferences: UserUiPreferencesTable;
+  today_digest_preferences: TodayDigestPreferencesTable;
   daily_briefings: DailyBriefingsTable;
   ai_analysis_threads: AiAnalysisThreadsTable;
   ai_analysis_turns: AiAnalysisTurnsTable;

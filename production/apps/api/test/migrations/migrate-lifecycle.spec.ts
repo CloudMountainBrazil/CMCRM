@@ -31,9 +31,9 @@ function lifecycleUrl(): string {
 }
 
 /** Número de migrations no repositório. Sobe junto com cada migration nova. */
-const EXPECTED_MIGRATIONS = 61;
+const EXPECTED_MIGRATIONS = 62;
 
-describe("migrations: up() e down() de verdade, todas as 61", () => {
+describe("migrations: up() e down() de verdade, todas as 62", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
