@@ -1387,7 +1387,17 @@ Destaques por gravidade:
     limpos. Não é vulnerabilidade (sem dado real, RLS isola tudo no Postgres), mas infla a
     base e nenhuma correção dos itens 53-56 os diferencia de usuário real.
     **Recomendação**: rotina de limpeza por padrão de nome/idade, ou realm dedicado a e2e.
-    Não corrigido nesta fase (não urgente).
+    **Corrigido em 15/08/2026** (fora do ritual de fase, a pedido direto do dono): apagados
+    3122 usuários com domínio `.test` (reservado pela IANA para teste, RFC 2606 — nunca um
+    domínio real) via o service account do item 58, excluindo explicitamente
+    `DEV_USER_EMAIL`. Depois, apagadas as 2533 organizations que ficaram sem nenhum membro
+    (checagem real por organization, não suposição) — `CMCRM Dev` e `CloudMountain`
+    sobreviveram naturalmente por ainda terem membro real. Realm foi de 3126 para 4
+    usuários, de 2537 para 4 organizations. Dois usuários fora do padrão `.test` mas com
+    nome claramente de teste (`admin1786419609@testeassinatura....com`,
+    `teste-curl@example.com`) foram **deliberadamente preservados** — não bateram no
+    critério seguro de domínio, decisão de apagar por nome fica para o dono se quiser.
+    Login real (`login.spec.ts`) reconfirmado passando depois da limpeza.
 
 58. **API usa o superadmin do `master` (servidor Keycloak inteiro), não um service
     account escopado ao realm `cmcrm`** (achado Alto, Fase 13, hardening doc 16).
