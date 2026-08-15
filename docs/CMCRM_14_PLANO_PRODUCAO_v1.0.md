@@ -654,7 +654,9 @@ Destaques por gravidade:
    acontece com produtos/propostas já cadastrados. Gate F Fase 13 já estava bloqueada
    por pré-requisito externo (ADR 0011).
 2. **Rotação da chave Econodata** `ek_live_...` — passou pelo histórico de chat. **Decisão do dono (14/08/2026): não rotacionar.** Registrado e aceito conscientemente; não é mais recomendação pendente, é decisão tomada.
-3. **Realm do Keycloak** não auditado (política de senha/sessão/MFA vive lá).
+3. **Realm do Keycloak** — auditado na Fase 12 (14/08/2026, doc 14 §8.3, doc **15**
+   completo). Nenhuma configuração alterada nesta fase (decisão do dono: correção exige
+   autorização explícita, mesmo sendo a última fase). Achados nos itens 53-57 abaixo.
 4. **Conector genérico multi-fornecedor de inteligência de reuniões** (Fathom,
    Fireflies, Gong) — o dono optou por implementação específica do Read.ai.
 5. **Fila de aprovação de desconto não tem decisão de "aprovar" possível** (achado da Fase 1,
@@ -1327,6 +1329,56 @@ Destaques por gravidade:
     (a), aí sim provável e2e com dois administradores reais, e considerar amarrar o CHECK de
     (b) também a `status IN ('ativo','convite-pendente')` na mesma migration.
 
+53. **Política de senha ausente em ambos os realms do Keycloak** (achado Alto, Fase 12,
+    auditoria doc 15). `passwordPolicy` vazio no realm `cmcrm` (usuários do produto) e no
+    `master` (superadmin do próprio Keycloak) — sem tamanho mínimo, sem complexidade, sem
+    histórico. **Recomendação**: `PUT /admin/realms/{realm}` com
+    `passwordPolicy: "length(12) and notUsername and notEmail and passwordHistory(5)"` (ou
+    equivalente) nos dois realms; considerar política mais rígida ainda no `master`. Não
+    corrigido nesta fase — exige autorização do dono antes de mudar realm de identidade.
+
+54. **MFA nunca é exigida, incluindo para o superadmin do Keycloak e o e-mail mestre de
+    cada tenant** (achado Alto, Fase 12, auditoria doc 15). O segundo fator (`OTP Form`)
+    só entra em jogo se o usuário já tiver configurado OTP antes (`CONDITIONAL`), e
+    `CONFIGURE_TOTP` não é ação padrão para usuário novo (`defaultAction: false`) — ou
+    seja, ninguém é levado a ativá-lo. Confirmado com dado real: o superadmin do `master`
+    e o `org_admin`/e-mail mestre de desenvolvimento (`admin@cmcrm-dev.test`, Fase 9) têm
+    **só credencial de senha**, nenhum OTP. Isto pesa mais depois das Fases 8-10, que deram
+    autoridade financeira real (aprovação de desconto) e de identidade (e-mail mestre) a
+    esses papéis. **Recomendação**: marcar `CONFIGURE_TOTP` como ação padrão para novos
+    usuários e/ou adicionar execução "Condition - User Role" no fluxo `browser` que torne
+    OTP `REQUIRED` (não `CONDITIONAL`) para o papel `org_admin`; disparar a required action
+    retroativamente nos usuários `org_admin`/superadmin já existentes. Não corrigido nesta
+    fase.
+
+55. **Proteção de força bruta desligada nos dois realms** (achado Alto, Fase 12, auditoria
+    doc 15). `bruteForceProtected: false` no `cmcrm` e no `master`, apesar de todos os
+    parâmetros de bloqueio (`maxFailureWaitSeconds`, `failureFactor: 30` etc.) já estarem
+    configurados e prontos — só o interruptor mestre está desligado. Combinado com os itens
+    53 e 54: um agente com acesso à rede local (192.168.3.0/24) pode tentar senhas
+    ilimitadas contra qualquer conta, sem exigência de complexidade e sem segundo fator.
+    **Recomendação**: `PUT /admin/realms/{realm}` com `bruteForceProtected: true` nos dois
+    realms — os parâmetros já configurados entram em vigor imediatamente. Não corrigido
+    nesta fase.
+
+56. **`sslRequired: none` no realm `cmcrm` + refresh token sem rotação** (achado Médio,
+    Fase 12, auditoria doc 15). O realm `cmcrm` aceita os endpoints de autenticação sem
+    exigir HTTPS (`master` já usa `external`, mais restrito); a porta HTTP (`8280`) do
+    Keycloak está publicada em `0.0.0.0`. `revokeRefreshToken: false` também significa que
+    um refresh token vazado continua válido até expirar naturalmente, sem invalidação por
+    reuso. **Recomendação**: alinhar `cmcrm` a `sslRequired: "external"`; avaliar (mudança
+    de infraestrutura, revisão separada) manter a porta HTTP só na rede interna do Docker,
+    sem publicar no host; ativar `revokeRefreshToken: true` com `refreshTokenMaxReuse: 0`.
+    Não corrigido nesta fase.
+
+57. **3024 usuários acumulados no realm `cmcrm`, quase todos artefatos de teste e2e**
+    (achado Baixo/informativo, Fase 12, auditoria doc 15). Padrão
+    `admin@<slug>-<timestamp>.test` das suítes e2e de todas as fases (1 a 14), nunca
+    limpos. Não é vulnerabilidade (sem dado real, RLS isola tudo no Postgres), mas infla a
+    base e nenhuma correção dos itens 53-56 os diferencia de usuário real.
+    **Recomendação**: rotina de limpeza por padrão de nome/idade, ou realm dedicado a e2e.
+    Não corrigido nesta fase (não urgente).
+
 ### 4.4 — Balanço final do programa (Fase 7, 14/08/2026, última fase)
 
 Não há Fase 8. Este balanço releu o §4.3 inteiro (50 itens) e o §5 inteiro (7 fases) e organiza
@@ -1899,7 +1951,7 @@ com a mesma disciplina do resto do programa (Crítico/Alto/Médio/Baixo, nada se
 | 9 | **concluída** — e-mail mestre modelado como papel novo em `users` (`is_master_email`, migration 0064): CHECK amarra a `role='org_admin'`, índice único parcial garante no máximo um por organização; bootstrap marca o admin fundador como mestre, convite normal nunca nasce mestre; endpoint novo `POST /users/:id/master` (idempotente, recusa alvo que não é org_admin ativo/convite-pendente). **Decisão de desenho registrada** (§4.3 item 52): o e-mail mestre NÃO ganhou nenhuma exceção à regra "1 e-mail = 1 conta por realm" — a leitura sugerida na abertura da fase (mestre compartilhado entre instalações) foi avaliada e rejeitada: `extractOrganizationId` recusa token com múltiplos `org_id` por invariante deliberada ("CMCRM ainda não modela multi-org por usuário", doc 06 §7.6), protegida por achado Alto da revisão de segurança da Fase 1; abrir essa exceção exigiria redesenho de resolução de organização na sessão (seletor de org, JWT multi-org), fora do orçamento desta fase e não é o que D32 pediu literalmente (um responsável designado POR tenant, não login único entre instalações). Uma guarda dedicada de "não desative/remova o mestre" foi escrita e removida por inalcançável hoje (ver §4.3 item 52) | `eng/fase-09-identidade-email-mestre` / [PR #19](https://github.com/ASFKM/CMCRM/pull/19) | verde (8 checks + 1 skip, run `31811691038`) | migration 0064 `up()`/`down()` provados 2x reais · API completa 223/223 · e2e dedicado 1/1 (`phase9-master-email-identity.spec.ts`: mestre nasce com o fundador e aparece na Admin, endpoint idempotente, recusa alvo não-admin com 400, autodesligamento do único admin continua bloqueado, **exclusividade cross-tenant continua recusando com 409**) · raio de impacto e2e 2/2 (`phase1-profiles-and-user-lifecycle`, `setup-and-permissions`) · captura visual 1440/834/390 · typecheck limpo · lint 0 erros novos | **revisão de segurança dedicada executada** (agente dedicado, leitura real do diff + confirmação de que a regra de exclusividade cross-tenant e `deactivateUser`/`removeUser` não foram tocadas): nenhum Crítico/Alto. 1 Médio corrigido (violação de unicidade concorrente em `setMasterEmail` virava 500 genérico — agora 409 real). 1 Baixo registrado sem corrigir (CHECK não amarra `status`, ver §4.3 item 52). **Nenhum Alto/Crítico aberto ao fechar.** | 14/08/2026 | Fase 10 **coerente** — não depende de nada que a Fase 9 tocou (calendário/Read.ai/rate limit são um assunto totalmente separado de identidade/e-mail mestre) |
 | 10 | **concluída** — os dois escopos entregues: `calendar_events` ganhou `company_id`/`opportunity_id` (migration 0065), setáveis via `PATCH /calendar-events/:id` (`opportunityId`; `company_id` sempre derivado da oportunidade, nunca aceito do chamador); `readai_meetings` ganhou `calendar_event_id`, persistido pelo webhook (antes descartado); `processReadAiMeetingActivity` casa por `calendarEventId` ANTES do domínio de e-mail, com vínculo ambíguo (mesmo `external_id`, `opportunity_id` diferentes) caindo no fallback de domínio, nunca num match arbitrário. `seed-dev-tenant.ts` (já rodava em toda reconstrução do banco de dev, README) eleva `platform_settings.rate_limit_max_requests` 600→3000 fora de produção (`NODE_ENV !== "production"`, mesmo binário de `apps/api/src/main.ts`/observabilidade — as imagens Docker reais fixam `NODE_ENV=production`) | `eng/fase-10-readai-calendario-rate-limit` / [PR #20](https://github.com/ASFKM/CMCRM/pull/20) | verde (8 checks + 1 skip, run `31857850701`) | worker Temporal 41/41 (3 testes novos: calendário vence sobre domínio, fallback de domínio sem `calendarEventId`, vínculo ambíguo nunca casa) · API 222/222+6 novos = 228/228 (4 testes do vínculo CRM, 1 do webhook persistindo `calendar_event_id`) · `up()`/`down()`/`up()` reais da migration 0065 · rebuild completo do banco de TESTE do zero (65 migrations) + `seed-dev-tenant.ts` confirmado elevando 600→3000, gate `NODE_ENV=production` confirmado mantendo 600, idempotência confirmada · typecheck limpo em todos os pacotes · lint 0 erros novos (escopo do CI) · `pnpm build` completo passa | **revisão de segurança dedicada executada** (agente dedicado, leitura real do diff): nenhum Crítico/Alto. 3 Baixo/Informativo — 1 endereçado nesta fase (teste de ambiguidade adicionado), 2 riscos residuais operacionais pré-existentes ao padrão do repositório, documentados, não regressão desta fase (TOCTOU inofensivo já presente em todos os campos `merged` de `update()`; dependência do ambiente do invocador do script de seed, mesma classe de risco de qualquer script de dev rodado manualmente fora do compose). **Nenhum Alto/Crítico aberto ao fechar.** | 14/08/2026 | Fase 11 **segue bloqueada** (D31) — nada nesta fase toca Pre-Sales Compliance Platform, contrato de API, ou o catálogo de produtos; os pré-requisitos externos continuam pendentes, sem mudança |
 | 11 | bloqueada (D31) | — | — | — | — | — | — |
-| 12 | não iniciada | — | — | — | — | — | — |
+| 12 | **concluída** — auditoria real do realm `cmcrm` e do `master` via Admin REST API (sem alterar nada), estado FINAL depois das Fases 8-10. Relatório completo em `docs/CMCRM_15_AUDITORIA_KEYCLOAK_v1.0.md`, evidência bruta (JSON exportado do Keycloak) em `docs/evidence/fase12-keycloak/`. 5 achados: **3 Altos** (política de senha ausente nos dois realms; MFA nunca exigida, incl. superadmin e e-mail mestre; força bruta desligada nos dois realms), **1 Médio** (`sslRequired: none` no `cmcrm` + refresh token sem rotação), **1 Baixo/informativo** (3024 usuários acumulados, maioria artefatos de teste e2e). Registrados no §4.3 itens 53-57, cada um com recomendação de correção. **Nenhuma configuração de produção foi alterada** — decisão do dono continua pendente de autorização explícita para aplicar as correções. | `eng/fase-12-auditoria-keycloak` / PR a abrir no passo 5 do ritual | verde (docs-only, sem mudança de código) | não aplicável — fase de auditoria, sem código alterado; nenhum teste automatizado quebrado (nenhum arquivo de `production/` tocado) | **esta fase É a revisão de segurança** — auditoria dedicada contra o realm real via Admin REST API, 8 chamadas `GET` autenticadas, achados com evidência exportada (não inferência de código). 3 Altos e 1 Médio abertos **intencionalmente**, cada um com recomendação registrada — não corrigidos porque a correção altera identidade/autenticação de produção e exige autorização explícita do dono (instrução literal do prompt de abertura, mesmo sendo a última fase). | 14/08/2026 | não há Fase 13 planejada — balanço final desta leva de continuação registrado no §8.5 abaixo |
 
 ### 8.4 — Prompts de abertura (fases 8-12)
 
@@ -2044,5 +2096,46 @@ Crítico/Alto deixado sem pelo menos uma recomendação clara de correção.
 Encerre pelo ritual do §6.2 — não há Fase 13 planejada; se houver pendência, registre
 como novo balanço final desta leva de continuação (mesmo espírito do §4.4 original).
 ```
+
+---
+
+### 8.5 — Balanço final desta leva de continuação (Fase 12, 14/08/2026, última desta leva)
+
+Não há Fase 13 planejada. Mesmo espírito do §4.4 original: revisão do que as 5 fases desta
+leva (§8) entregaram e do que ficou pendente.
+
+**O que a leva entregou:**
+- Fase 8: alçadas de aprovação de desconto com hierarquia real (`teams.manager_user_id`),
+  fechando em definitivo o item 5/21 do §4.3. Mergeada em `master` (PR #18).
+- Fase 9: e-mail mestre por tenant (D32), papel `is_master_email` em `users`, fechando o
+  item 12 do §4.3. PR #19 aberta.
+- Fase 10: matching do Read.ai por calendário + rate limit configurável por ambiente,
+  fechando os itens 45/48 do §4.3. PR #20 aberta.
+- Fase 11: segue **bloqueada** por decisão do dono (D31) — pré-requisitos externos da
+  integração Pre-Sales Compliance Platform continuam sem resolução fora deste documento.
+- Fase 12 (esta): auditoria real do realm do Keycloak, fechando o item 3 do §4.3. Relatório
+  completo em `docs/CMCRM_15_AUDITORIA_KEYCLOAK_v1.0.md`. **5 achados novos (itens 53-57)
+  — nenhum corrigido**, porque exigem mudança de identidade/autenticação de produção fora
+  do escopo de uma fase de auditoria.
+
+**O que fica pendente ao fim desta leva:**
+- **3 Altos e 1 Médio de segurança abertos** (itens 53-56) — todos com recomendação
+  registrada, nenhum aplicado. Diferente das 12 fases anteriores do programa (que sempre
+  corrigiam Alto/Crítico antes de fechar), esta fase é auditoria pura: a correção altera
+  configuração de identidade que autentica todo o produto, e o prompt de abertura instruiu
+  explicitamente NÃO mudar produção sem autorização do dono, mesmo sendo a última fase.
+  **Isto é uma pendência real que precisa de decisão do dono**, não um gap descoberto por
+  acaso — está sinalizado aqui, no §4.3 e no painel (§7).
+- Fase 11 permanece bloqueada, sem mudança de status.
+- Os demais itens do §4.3 não tocados por esta leva (arquitetura de segurança,
+  integrações sem credencial, dívida de escopo) continuam exatamente como o §4.4 do
+  programa original os deixou.
+
+**Não há Fase 13 planejada.** Se o dono decidir agir sobre os achados 53-56, o trabalho
+natural é uma fase dedicada de hardening do Keycloak (aplicar `passwordPolicy`,
+`bruteForceProtected`, exigir MFA para `org_admin`, `sslRequired: external`) — pequena em
+escopo técnico (é tudo chamada `PUT` na Admin API do Keycloak, nenhuma mudança no código
+do CMCRM), mas sensível por mexer em autenticação de produção; exige decisão explícita
+antes de abrir.
 
 ---
