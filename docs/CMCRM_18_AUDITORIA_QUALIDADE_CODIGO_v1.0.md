@@ -482,6 +482,17 @@ entrou como Alto.
   simultâneas para custar algo, mesma limitação single-instance já aceita como dívida) —
   revisão de segurança dedicada classificou como não bloqueante. Registrado para uma
   eventual melhoria de throttle de poda, sem prazo definido.
+- **[Fase 1, transversal, corrigido]** CI real do PR #25 quebrou em `typecheck` (cascata
+  até `apps/web`) por um gap que o desenvolvimento local nunca revelou: `apps/api`
+  consome `integrations-security` (pacote novo desta fase) via `dist/` compilado, mas o
+  job `typecheck`/`test` do `ci.yml` só reconstruía `db`+`infra-keycloak` antes do
+  checkout limpo do Actions (mesmo padrão já documentado no próprio `ci.yml` para esses
+  dois). Corrigido adicionando `integrations-security` a essa lista nos 2 pontos;
+  confirmado com simulação real de checkout limpo (`rm -rf` dos 3 `dist/`, rebuild,
+  typecheck do workspace inteiro) antes do commit, não só via CI. Mesma classe de achado
+  que o doc 18 pede prova real para: rodar local com `dist/` já presente de sessões
+  anteriores mascara exatamente este tipo de gap.
+
 ### 4.4 Registrado, sem ação necessária (positivo ou decisão consciente)
 
 - `apps/api/src`: zero `any`/`@ts-ignore`/TODO real/console.log esquecido — tipagem e
