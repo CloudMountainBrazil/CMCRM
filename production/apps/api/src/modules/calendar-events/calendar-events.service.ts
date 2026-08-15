@@ -48,6 +48,9 @@ interface CalendarEventSummary {
   timezone: string;
   status: string;
   externalId: string | null;
+  /** Fase 10 do doc 14 (D34) -- vinculo com o CRM, sempre derivado da oportunidade. */
+  companyId: string | null;
+  opportunityId: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -76,6 +79,8 @@ const ROW_COLUMNS = [
   "external_id as externalId",
   "integration_connection_id as integrationConnectionId",
   "calendar_connection_id as calendarConnectionId",
+  "company_id as companyId",
+  "opportunity_id as opportunityId",
   "created_at as createdAt",
   "updated_at as updatedAt",
 ] as const;
@@ -155,6 +160,8 @@ export class CalendarEventsService {
       timezone: row.timezone as string,
       status: row.status as string,
       externalId: (row.externalId as string | null) ?? null,
+      companyId: (row.companyId as string | null) ?? null,
+      opportunityId: (row.opportunityId as string | null) ?? null,
       createdAt: new Date(row.createdAt as string).toISOString(),
       updatedAt: new Date(row.updatedAt as string).toISOString(),
     };
@@ -487,7 +494,26 @@ export class CalendarEventsService {
           );
         pushTarget = await this.resolvePushTarget(trx, { kind, id: connectionId });
       }
-      return { row, pushTarget };
+      // Fase 10 do doc 14 (D34) — resolve o vínculo de oportunidade NA mesma transação (não é
+      // I/O externo, sem motivo para sair dela como o push ao provedor). `companyId` nunca é
+      // aceito do chamador: é sempre a `opportunities.company_id` real da oportunidade
+      // vinculada — nunca pode divergir.
+      let opportunityLink: { opportunityId: string | null; companyId: string | null } | undefined;
+      if (dto.opportunityId !== undefined) {
+        if (dto.opportunityId === null) {
+          opportunityLink = { opportunityId: null, companyId: null };
+        } else {
+          const opportunity = await trx
+            .selectFrom("opportunities")
+            .select(["id", "company_id as companyId"])
+            .where("id", "=", dto.opportunityId)
+            .executeTakeFirst();
+          if (!opportunity)
+            throw new BadRequestException("oportunidade não encontrada nesta organização.");
+          opportunityLink = { opportunityId: opportunity.id, companyId: opportunity.companyId };
+        }
+      }
+      return { row, pushTarget, opportunityLink };
     });
 
     const merged = {
@@ -527,6 +553,12 @@ export class CalendarEventsService {
           all_day: merged.allDay,
           timezone: merged.timezone,
           ...(externalUpdatedAt ? { external_updated_at: externalUpdatedAt } : {}),
+          ...(existing.opportunityLink !== undefined
+            ? {
+                opportunity_id: existing.opportunityLink.opportunityId,
+                company_id: existing.opportunityLink.companyId,
+              }
+            : {}),
         })
         .where("id", "=", id)
         .execute();

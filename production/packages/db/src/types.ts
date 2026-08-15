@@ -1063,6 +1063,9 @@ export interface CalendarEventsTable {
   timezone: string;
   /** 'confirmado' | 'cancelado'. */
   status: ColumnType<string, string | undefined, string>;
+  /** Fase 10 (doc 14, D34, migration 0065) — vínculo explícito com o CRM, sempre em par (nunca `opportunity_id` sem `company_id`). */
+  company_id: string | null;
+  opportunity_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -1668,6 +1671,8 @@ export interface ReadaiMeetingsTable {
   matched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   matched_by_user_id: string | null;
   match_method: string | null;
+  /** Fase 10 (doc 14, D34, migration 0065) — `calendarEventId` do payload do Read.ai, mesmo espaço de `calendar_events.external_id`. */
+  calendar_event_id: string | null;
   received_at: ColumnType<Date, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;

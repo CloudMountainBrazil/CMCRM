@@ -1,5 +1,14 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsBoolean, IsISO8601, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import {
+  IsBoolean,
+  IsISO8601,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+  ValidateIf,
+} from "class-validator";
 
 /**
  * Sem `target`/`kind` — a conexão de um evento sincronizado é imutável após criado (doc 12 Fase
@@ -46,4 +55,19 @@ export class UpdateCalendarEventDto {
   @IsOptional()
   @IsString()
   timezone?: string;
+
+  /**
+   * Fase 10 do doc 14 (D34) — vínculo com o CRM. Setado, é o critério MAIS PRECISO que o
+   * Read.ai usa para casar automaticamente uma reunião (`processReadAiMeetingActivity`,
+   * `infra/temporal/src/activities.ts`, roda antes do domínio de e-mail). `company_id` é
+   * sempre derivado da oportunidade pelo service, nunca aceito direto aqui — vincular só a
+   * empresa, sem oportunidade específica, ficou fora do escopo desta fase. `null` explícito
+   * desfaz o vínculo (e o `company_id` denormalizado junto); campo ausente preserva o valor
+   * atual (mesmo padrão dos demais campos deste DTO).
+   */
+  @ApiProperty({ required: false, nullable: true })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsUUID()
+  opportunityId?: string | null;
 }

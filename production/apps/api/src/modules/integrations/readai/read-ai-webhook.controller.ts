@@ -137,6 +137,7 @@ export class ReadAiWebhookController {
           .values({
             organization_id: resolved.organizationId,
             external_meeting_id: payload.externalMeetingId,
+            calendar_event_id: payload.calendarEventId,
             summary: payload.summary,
             transcript: payload.transcript,
             chapters: JSON.stringify(payload.chapters),
@@ -147,6 +148,7 @@ export class ReadAiWebhookController {
           })
           .onConflict((oc) =>
             oc.columns(["organization_id", "external_meeting_id"]).doUpdateSet({
+              calendar_event_id: payload.calendarEventId,
               summary: payload.summary,
               transcript: payload.transcript,
               chapters: JSON.stringify(payload.chapters),
