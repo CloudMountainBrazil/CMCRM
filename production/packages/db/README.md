@@ -29,7 +29,7 @@ checkout: ele exige o arquivo da migration para gerar o down.
 `apps/api` (e outros consumidores do workspace) importam os tipos de `db` via
 `dist/index.d.ts` (`package.json` `"types"`), **não** de `src/types.ts` direto. Se
 outra sessão rodou `pnpm --filter db run build` numa branch mais avançada (ex.: com uma
-coluna nova de uma migration ainda não mergeada), o `dist/` gerado fica *à frente* do
+coluna nova de uma migration ainda não mergeada), o `dist/` gerado fica _à frente_ do
 `src/` do seu checkout — e o `tsc --noEmit` de `apps/api` falha com um erro de tipo que
 não existe no seu código-fonte (ex.: `Property 'X' is missing ... but required`), porque
 está comparando contra um `Database` type de uma branch diferente. `dist/` é
