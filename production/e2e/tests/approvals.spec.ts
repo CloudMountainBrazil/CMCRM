@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
  * da oportunidade/proposta associada". Cobre os 3 caminhos reais do módulo `approvals`:
@@ -36,13 +37,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
@@ -202,13 +197,7 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(temporaryPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, temporaryPassword);
   await page.waitForLoadState("networkidle");
   if (!page.url().endsWith("/app")) {
     const passwordInputs = page.locator('input[type="password"]');
@@ -245,13 +234,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword2);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail2, adminPassword2);
   await page.waitForURL(/\/app$/);
 
   const adminToken = await page.evaluate(() => {

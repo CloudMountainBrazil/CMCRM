@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 3 (doc 10 §3), critério de validação central: "criar uma oportunidade real, movê-la
  * pelo funil, fechá-la — tudo persistido". Movimentação real pelo Kanban via TECLADO (setas
@@ -34,13 +35,7 @@ test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha �
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Empresa real (pré-requisito de negócio para a oportunidade).

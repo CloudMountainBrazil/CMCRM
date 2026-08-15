@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 12 (doc 10 §3), critérios de validação: "heartbeat real aceito pelo CMSaaS (200, não
  * mais 401)" e "instalação dedicada real sobe... com o produto de verdade dentro". Este spec
@@ -44,13 +45,7 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   await page.goto("/app/admin/organization");

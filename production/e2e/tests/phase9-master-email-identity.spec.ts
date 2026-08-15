@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 9 do plano de produção (doc 14 §8.2, decisão D32) — e-mail mestre por tenant.
  *
@@ -33,13 +34,7 @@ const orgNameB = `Fase9 Doc14 B ${stamp}`;
 const memberEmail = `membro+${stamp}@fase9-doc14.test`;
 
 async function loginReal(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, password);
   await page.waitForLoadState("networkidle");
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 }

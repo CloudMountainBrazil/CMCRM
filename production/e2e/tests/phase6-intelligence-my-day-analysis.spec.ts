@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 6 do plano de produção (doc 14 §2) — os **cinco critérios de aceite funcionais**, de
  * ponta a ponta, contra a instância real (HTTPS, Keycloak real, Postgres real, IA real).
@@ -55,13 +56,7 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, password);
   await page.waitForURL(/\/app$/);
 }
 
@@ -90,13 +85,7 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(temporaryPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, temporaryPassword);
   await page.waitForLoadState("networkidle");
   if (!page.url().endsWith("/app")) {
     const passwordInputs = page.locator('input[type="password"]');

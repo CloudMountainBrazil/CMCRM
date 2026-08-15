@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
  * um lead real, com evidência/confiança/ação/resultado registrados (doc 00 §5 regra 8); a
@@ -38,13 +39,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // --- lead real com dado incompleto (sem contactName, sem message) ---------------------
@@ -117,13 +112,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // --- desativa IA para a organização (N0, doc 01 §11.1) — não mexe no .env real ---------

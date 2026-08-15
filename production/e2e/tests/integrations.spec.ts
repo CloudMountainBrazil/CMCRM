@@ -6,6 +6,7 @@ import { test, expect } from "@playwright/test";
 import { Connection, WorkflowClient } from "@temporalio/client";
 import { createDb, createPool, withTenant } from "db";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real (ADR 0008/0009). Credencial real
  * ausente em todo o ecossistema (reconfirmado nesta fase, mesmo protocolo das Fases 5/6): os
@@ -39,13 +40,7 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 test("Integrações mostra status real desconectado e erro real ao tentar conectar sem credencial", async ({ page, request }) => {
   const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase7-integrations-e2e");
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   await page.goto("/app/admin/integrations");

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 1 do doc 14 — mesma verificação de estouro horizontal que
  * `navigation-and-responsiveness.spec.ts` faz para as telas antigas, estendida às telas novas
@@ -34,13 +35,7 @@ test("telas novas da Fase 1 não estouram horizontalmente em 1366px e 390px", as
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 
   for (const width of [1366, 390]) {

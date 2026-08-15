@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 8 (doc 10 §3), critério de validação central: "criar uma proposta real, anexá-la a
  * uma oportunidade, ver o resumo real na 360 (não mais o diálogo fixo do protótipo)".
@@ -33,13 +34,7 @@ test("produto real no catálogo + proposta real anexada a uma oportunidade, com 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Produto real no catálogo (Fase 8, doc 10 §3, "catálogo de produtos real") — preço

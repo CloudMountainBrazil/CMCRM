@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * doc 12 Fase 19, Parte A — critério de validação real: "usuário monta um relatório manual
  * real (ex. win rate por vendedor em barra), salva, reabre". Organização nova via bootstrap
@@ -34,13 +35,7 @@ test("relatório manual real: montar (métrica/dimensão/tipo de gráfico), salv
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Empresa + oportunidade real com valor, para o relatório de pipeline não ficar vazio.

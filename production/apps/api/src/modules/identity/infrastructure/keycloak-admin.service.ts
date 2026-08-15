@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { AdminClient, getAdminToken } from "infra-keycloak";
+import { AdminClient, getServiceAccountToken } from "infra-keycloak";
 
 /**
  * Fase 1 (doc 10 §3): primeira vez que a API real (não um script standalone) precisa criar
@@ -14,11 +14,17 @@ export class KeycloakAdminService {
   private readonly baseUrl = requireEnv("KEYCLOAK_BASE_URL");
   private readonly realm = requireEnv("KEYCLOAK_REALM");
 
+  /**
+   * Fase 14 (doc 14 §8, item 58): deixou de autenticar como o superadmin do realm `master`
+   * (controle do servidor Keycloak inteiro) via `password` grant. Usa `client_credentials`
+   * contra `cmcrm-api-service`, client confidencial escopado só ao realm `cmcrm`.
+   */
   private async client(): Promise<AdminClient> {
-    const token = await getAdminToken({
+    const token = await getServiceAccountToken({
       baseUrl: this.baseUrl,
-      adminUsername: requireEnv("KEYCLOAK_ADMIN_USER"),
-      adminPassword: requireEnv("KEYCLOAK_ADMIN_PASSWORD"),
+      realm: this.realm,
+      clientId: requireEnv("KEYCLOAK_SERVICE_CLIENT_ID"),
+      clientSecret: requireEnv("KEYCLOAK_SERVICE_CLIENT_SECRET"),
     });
     return new AdminClient(this.baseUrl, token);
   }

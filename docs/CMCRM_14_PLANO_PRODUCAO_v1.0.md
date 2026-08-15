@@ -1350,12 +1350,14 @@ Destaques por gravidade:
     usuários e/ou adicionar execução "Condition - User Role" no fluxo `browser` que torne
     OTP `REQUIRED` (não `CONDITIONAL`) para o papel `org_admin`; disparar a required action
     retroativamente nos usuários `org_admin`/superadmin já existentes.
-    **Parcialmente corrigido na Fase 13** (doc 16): `CONFIGURE_TOTP` virou ação padrão
-    para usuários NOVOS do realm `cmcrm`. A parte retroativa (exigir dos usuários
-    `org_admin`/superadmin já existentes) ficou **deliberadamente retida** — quebraria
-    a suíte e2e inteira (loga como o e-mail mestre de dev via Playwright) e a própria
-    função de ciclo de vida de usuário da API (usa o superadmin do `master` em
-    runtime, ver item 58 novo). Decisão do dono pendente sobre como sequenciar isso.
+    **Corrigido por completo na Fase 14** (doc 17, D38): Fase 13 já tinha ligado
+    `CONFIGURE_TOTP` como ação padrão para usuários NOVOS. A parte retroativa — dono
+    decidiu resolver junto com o item 58, numa fase só — está feita: e-mail mestre de dev
+    tem credencial `otp` real (setup completado pelo fluxo real do Keycloak, não simulado)
+    e superadmin do `master` tem `requiredActions: ["CONFIGURE_TOTP"]` pendente (setup
+    deliberadamente deixado para um humano completar quando precisar — nenhuma automação
+    depende mais dessa credencial, ver item 58). Suíte e2e completa provou que nada
+    quebrou (68/70, os 2 restantes são falha ambiental do Econodata, sem relação).
 
 55. **Proteção de força bruta desligada nos dois realms** (achado Alto, Fase 12, auditoria
     doc 15). `bruteForceProtected: false` no `cmcrm` e no `master`, apesar de todos os
@@ -1398,11 +1400,14 @@ Destaques por gravidade:
     qual a parte retroativa do item 54 não pôde ser aplicada: o fluxo `password` grant
     recusa emitir token quando há required action pendente no usuário — aplicar OTP nessa
     conta quebraria a função real de ciclo de vida de usuário do produto.
-    **Recomendação**: client confidencial dedicado no realm `cmcrm`, service account com
-    roles `realm-management` mínimas (`manage-users`, `view-users`,
-    `manage-organizations`), `client_credentials` em vez de `password` grant — migrar
-    `KeycloakAdminService` para essa credencial. Não corrigido nesta fase; é
-    pré-requisito para destravar a parte retroativa do item 54.
+    **Corrigido na Fase 14** (doc 17): client confidencial `cmcrm-api-service` criado no
+    realm `cmcrm`, service account com roles `realm-management` reais (`manage-users`,
+    `view-users`, `query-users`, `manage-realm` — não existe role fina para
+    `organizations` no Keycloak 26.4, verificado empiricamente). `KeycloakAdminService`
+    migrado para `client_credentials`. Provado com chamadas reais contra a API rodando:
+    `invite`→`deactivate`→`reactivate`→`remove`, todas via o client novo, `deactivate`
+    confirmando `keycloakSessionRevoked: true`. `bootstrap-realm.ts` continua no
+    superadmin do `master` (script manual raro, chicken-and-egg com o realm).
 
 59. **`e2e/tests/login.spec.ts` desatualizado, afirma um App Shell que não existe mais**
     (achado Baixo/informativo, Fase 13, descoberto ao provar que o hardening do Keycloak
@@ -1410,8 +1415,11 @@ Destaques por gravidade:
     a aplicação hoje redireciona para "Meu Dia" (mudança de fase posterior, doc 14 Fase 6,
     que tornou o Meu Dia o centro de operação). O login em si (fluxo OIDC completo,
     sessão, dado real sob RLS) funcionou de ponta a ponta — só a asserção de heading está
-    desatualizada. Não corrigido nesta fase (fora de escopo — hardening de identidade, não
-    manutenção de e2e); registrado para quem mexer no e2e em seguida.
+    desatualizada. **Corrigido na Fase 14** (doc 17), como parte da extração do helper de
+    login compartilhado (achado adicional: nenhum dos 37 specs tinha fixture de login, 50
+    blocos duplicados inline) — heading real hoje é "Meu Dia", e a prova de dado real foi
+    atualizada para o que a tela atual mostra (nome da organização + valor formatado em
+    R$), reconfirmada passando.
 
 ### 4.4 — Balanço final do programa (Fase 7, 14/08/2026, última fase)
 
@@ -1930,6 +1938,7 @@ o trabalho em fases novas — mesmo ritual do §6.2, mesmo ambiente do §6.1.
 | D35 | Rate limit por ambiente | **Deve ser configurável** — já é estruturalmente (`platform_settings.rate_limit_max_requests`, por isso o ajuste desta sessão foi um simples UPDATE), mas falta persistir o valor por ambiente (dev/test vs. produção) de forma que sobreviva a uma reconstrução do banco, em vez de ficar só na linha viva |
 | D36 | Auditoria do Realm do Keycloak | Roda **na última fase** desta leva de continuação (Fase 12), não antes |
 | D37 | Hardening do Keycloak | Dono decidiu, após a Fase 12 (auditoria, doc 15), abrir uma Fase 13 para corrigir os achados 53-56. Aplicado o que era seguro (senha, brute-force, TLS/refresh token, MFA para usuários novos); MFA retroativa em contas existentes ficou retida por dependência real (e2e + API), decisão de sequenciamento pendente |
+| D38 | Sequenciamento de item 54 retroativo + item 58 | Dono escolheu resolver os dois juntos numa fase só (Fase 14), em vez de sequenciar (opção alternativa seria service account primeiro, MFA retroativa depois, em duas fases) |
 
 ### 8.2 — As 5 fases de continuação
 
@@ -2201,5 +2210,49 @@ login desatualizado, achado incidental).
 dedicado) antes de reabrir a parte retroativa do item 54, e decidir se/quando atualizar
 `login.spec.ts` para lidar com a tela de configuração de OTP.
 
+**Atualização:** o dono decidiu resolver os dois juntos, numa fase só — ver §8.7, Fase 14 (D38). Itens 54, 58 e 59 todos fechados lá.
+
 ---
 
+### 8.7 — Fase 14 — Service Account + MFA Retroativa Completa (D38, combinando itens 54 e 58)
+
+Aberta por decisão explícita do dono, escolhendo combinar numa fase só o que a Fase 13 tinha
+deixado como duas pendências dependentes entre si: a parte retroativa do item 54 (MFA para
+contas já existentes) e o item 58 (API usando o superadmin do `master` em runtime, achado
+novo da própria Fase 13). Relatório completo em
+`docs/CMCRM_17_HARDENING_KEYCLOAK_MFA_RETROATIVA_v1.0.md`.
+
+**Item 58 — service account escopado.** Client confidencial `cmcrm-api-service` no realm
+`cmcrm`, roles `realm-management` reais determinadas por teste (`manage-users`,
+`view-users`, `query-users`, `manage-realm` — sem role fina de `organizations` no Keycloak
+26.4). `KeycloakAdminService` migrado de `password` grant no `master` para
+`client_credentials` nesse client. Provado com chamadas reais:
+`invite`→`deactivate`→`reactivate`→`remove` via API rodando de verdade, `deactivate`
+confirmando `keycloakSessionRevoked: true`.
+
+**Item 54 — MFA retroativa completa.** E-mail mestre de dev: setup real completado (não só
+a flag), credencial `otp` real na conta. Superadmin do `master`: `requiredActions` marcado,
+setup deliberadamente **não** completado (segredo do superadmin não é armazenado em lugar
+nenhum — só um humano deve completar isso, via navegador, quando precisar; confirmado que o
+`password` grant já recusa com "Account is not fully set up").
+
+**Achado adicional descoberto construindo isto:** nenhum dos 37 specs de e2e tinha
+fixture/helper de login — 50 blocos de código idênticos duplicados inline. Extraído para
+`e2e/tests/support/keycloak-login.ts`, que resolve as duas situações reais de MFA (conta já
+configurada → tela de código; conta nova criada pelo teste → tela de configurar, resolvida
+descobrindo o segredo ao vivo, com cache em memória para logins repetidos da mesma conta no
+mesmo teste). De caminho, fechou o item 59 (heading/prova de dado real desatualizados em
+`login.spec.ts`).
+
+**Prova: suíte e2e completa, duas rodadas.** 1ª rodada: 5 falhas no início (contas novas
+caindo na tela de configurar, helper só sabia da tela de código) — corrigido, suíte
+relançada do zero. 2ª rodada (completa): 67 passaram, 3 falharam — 1 era o mesmo tipo de bug
+num caso mais sutil (mesma conta nova logando duas vezes no teste, segredo da 1ª vez não
+cacheado), corrigido e **reconfirmado passando isoladamente**; 2 são falha ambiental do
+Econodata (`econodata.client.ts`, saldo de tokens externo), confirmada sem relação com
+Keycloak — mesmo padrão já registrado em fases anteriores do programa. **68/70 confirmados
+reais, 2 ambientais pré-existentes, zero regressão desta fase.**
+
+Fecha os itens 54 (por completo), 58 e 59 do §4.3. Nenhum achado novo de segurança.
+
+---

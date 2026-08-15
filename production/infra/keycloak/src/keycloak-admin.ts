@@ -26,6 +26,40 @@ export async function getAdminToken(cfg: KeycloakAdminConfig): Promise<string> {
   return body.access_token;
 }
 
+export interface KeycloakServiceAccountConfig {
+  baseUrl: string;
+  realm: string;
+  clientId: string;
+  clientSecret: string;
+}
+
+/**
+ * Fase 14 (doc 14 §8, item 58): `KeycloakAdminService` da API deixa de autenticar como o
+ * superadmin do realm `master` (controle do servidor Keycloak inteiro) via `password` grant
+ * e passa a usar `client_credentials` contra um client confidencial escopado só ao realm
+ * `cmcrm` (`cmcrm-api-service`, roles `realm-management`: `manage-users`, `view-users`,
+ * `query-users`, `manage-realm` — não existe role fina para `organizations` no Keycloak
+ * 26.4, verificado ao vivo: `manage-realm` foi o mínimo que desbloqueou os endpoints
+ * `/organizations`). Um vazamento desta credencial agora só dá controle do realm `cmcrm`,
+ * não do servidor inteiro. `getAdminToken` (password grant do master) continua existindo —
+ * `bootstrap-realm.ts` ainda precisa dele para provisionar o realm do zero (não dá para um
+ * client do realm `cmcrm` se autenticar antes desse realm existir).
+ */
+export async function getServiceAccountToken(cfg: KeycloakServiceAccountConfig): Promise<string> {
+  const res = await fetch(`${cfg.baseUrl}/realms/${cfg.realm}/protocol/openid-connect/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+    }),
+  });
+  if (!res.ok) throw new Error(`falha ao obter token de service account: ${res.status} ${await res.text()}`);
+  const body = (await res.json()) as { access_token: string };
+  return body.access_token;
+}
+
 export class AdminClient {
   constructor(
     private readonly baseUrl: string,

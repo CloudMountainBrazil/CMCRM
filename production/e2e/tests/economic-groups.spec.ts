@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginFromLoginPage, loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 1: "Grupos econômicos" — módulo de
  * backend construído do zero (decisão do proprietário do produto, doc01 §7.4), sem
@@ -16,13 +17,7 @@ const companyBName = `Atlas Logistica E2E ${stamp}`;
 const groupName = `Atlas Holding E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, password);
   await page.waitForURL(/\/app$/);
 }
 
@@ -140,12 +135,7 @@ test("perfil Visualizador recebe 403 real ao tentar criar grupo econômico — l
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(temporaryPassword!);
-  await page.locator("#kc-login").click();
+  await loginFromLoginPage(page, invitedEmail, temporaryPassword!);
   await page.waitForLoadState("networkidle");
   if (!page.url().endsWith("/app")) {
     const passwordInputs = page.locator('input[type="password"]');

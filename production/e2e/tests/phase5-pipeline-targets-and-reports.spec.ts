@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 5 do plano de produção (doc 14 §2) — os **cinco critérios de aceite**, de ponta a ponta,
  * contra a instância real (HTTPS, Keycloak real, Postgres real).
@@ -62,13 +63,7 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, email, password);
   await page.waitForURL(/\/app$/);
 }
 

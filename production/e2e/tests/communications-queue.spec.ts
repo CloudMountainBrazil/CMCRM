@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createHmac } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 5 (doc 10 §3): critério de validação real — "mensagem real aparece na fila real da
  * UI" — sem depender da credencial do Meta App (confirmada ausente em todo o ecossistema
@@ -50,13 +51,7 @@ function buildWebhookPayload() {
 }
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 }
 

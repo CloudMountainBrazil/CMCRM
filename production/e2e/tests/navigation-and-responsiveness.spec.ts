@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 
+import { loginFromLoginPage, loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
  * protótipo (Gate D, `prototype/e2e/tests/{smoke,routes,responsiveness}.spec.ts`) — a única
@@ -103,13 +104,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-    await page.locator("#username").fill(email);
-    await page.locator("#kc-login").click();
-    await page.locator("#password").fill(adminPassword);
-    await page.locator("#kc-login").click();
+    await loginViaKeycloak(page, email, adminPassword);
     await page.waitForURL(/\/app$/);
   }
 
@@ -197,13 +192,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-    await page.locator("#username").fill(adminEmail2);
-    await page.locator("#kc-login").click();
-    await page.locator("#password").fill(adminPassword);
-    await page.locator("#kc-login").click();
+    await loginViaKeycloak(page, adminEmail2, adminPassword);
     await page.waitForURL(/\/app$/);
 
     await page.goto("/app/admin/users");
@@ -221,12 +210,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-    await page.locator("#username").fill(invitedEmail);
-    await page.locator("#kc-login").click();
-    await page.locator("#password").fill(temporaryPassword!);
-    await page.locator("#kc-login").click();
+    await loginFromLoginPage(page, invitedEmail, temporaryPassword!);
     await page.waitForLoadState("networkidle");
     if (!page.url().endsWith("/app")) {
       const newPassword = "NovaSenhaNav789!";

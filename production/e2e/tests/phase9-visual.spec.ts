@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Captura da tela de Usuários com o e-mail mestre (Fase 9, doc 14 §6.2 passo 1). Não é teste
  * de comportamento — insumo repetível para a crítica visual (o comportamento já está provado
@@ -42,13 +43,7 @@ test("captura a tela de Usuários com o e-mail mestre em 3 breakpoints", async (
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 
   // Um segundo usuário comum, para o badge do e-mail mestre aparecer ao lado de quem NÃO o tem.

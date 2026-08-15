@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Captura das telas novas/alteradas da Fase 1 (doc 14 §6.2 passo 1: "screenshots em múltiplos
  * breakpoints com crítica visual de verdade"). Não é um teste de comportamento — é o insumo
@@ -41,13 +42,7 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 
   // Um usuário desativado e um perfil novo, para as telas mostrarem os estados reais da fase.

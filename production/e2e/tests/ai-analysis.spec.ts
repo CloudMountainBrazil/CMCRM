@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * doc 12 Fase 19, Parte B — critério de validação real: "pedido real em linguagem natural
  * gera resposta rica real (gráfico + tabela), salva e reabre". Chamada de IA REAL (mesma
@@ -35,13 +36,7 @@ test("Análise de IA real: prompt em linguagem natural gera resposta rica real, 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Dado real mínimo para a IA ter algo para analisar.

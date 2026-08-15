@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * doc 12 Fase 16 (§3), critério de validação real: "conta real marcada como estratégica
  * dispara enriquecimento automático com contatos reais aparecendo; conta não-estratégica só
@@ -44,13 +45,7 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // --- 1. Empresa COMUM (não estratégica) — enriquecimento nunca dispara sozinho --------

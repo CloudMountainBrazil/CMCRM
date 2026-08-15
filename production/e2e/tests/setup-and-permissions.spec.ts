@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginFromLoginPage } from "./support/keycloak-login.js";
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
  * ponta — nada mockado, nenhum MSW: (1) "um tenant novo criado do zero pela UI de Setup
@@ -49,12 +50,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.waitForURL(/\/login$/, { timeout: 20_000 });
 
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginFromLoginPage(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // Critério 1: persistiu no Postgres — lido de volta pela API real, sob RLS do novo tenant.
@@ -82,12 +78,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(temporaryPassword!);
-  await page.locator("#kc-login").click();
+  await loginFromLoginPage(page, invitedEmail, temporaryPassword!);
 
   // Senha temporária -> Keycloak exige troca antes de liberar o login.
   await page.waitForLoadState("networkidle");

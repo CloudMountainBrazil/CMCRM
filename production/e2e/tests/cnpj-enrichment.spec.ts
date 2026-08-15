@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginFromLoginPage } from "./support/keycloak-login.js";
 /**
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
  * (empresa real conhecida) preenchendo CNAE/razão social/endereço automaticamente —
@@ -42,12 +43,7 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
   await page.waitForURL(/\/login$/);
 
   // 4. Login real.
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginFromLoginPage(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 
   // 5. Empresa do CRM — CNPJ real digitado (Petrobras, distinto do da organização), mesma prova.

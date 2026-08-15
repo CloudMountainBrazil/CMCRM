@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 
+import { loginFromLoginPage, loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 2 (doc 10 §3): critérios de validação num único fluxo real de ponta a ponta — nada
  * mockado, nenhum MSW: (1) "criar/editar/buscar uma empresa real (busca full-text real, não
@@ -19,13 +20,7 @@ const invitedName = "Visualizador E2E";
 const newPasswordAfterForce = "NovaSenha456!";
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 }
 
@@ -117,13 +112,7 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail2, adminPassword);
   await page.waitForURL(/\/app$/);
 
   await page.goto("/app/admin/users");
@@ -141,12 +130,7 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(temporaryPassword!);
-  await page.locator("#kc-login").click();
+  await loginFromLoginPage(page, invitedEmail, temporaryPassword!);
   await page.waitForLoadState("networkidle");
   if (!page.url().endsWith("/app")) {
     const passwordInputs = page.locator('input[type="password"]');

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 
+import { loginViaKeycloak } from "./support/keycloak-login.js";
 /**
  * Fase 17 (doc 12 §3, catálogo de `actionType` expandido): critério central de validação —
  * "aprovar 'falta contact_name' com dado já enriquecido preenche o campo real (não cria
@@ -31,13 +32,7 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 }
 
 async function loginAsAdmin(page: import("@playwright/test").Page, adminEmail: string, adminPassword: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
+  await loginViaKeycloak(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 }
 

@@ -34,3 +34,7 @@ process.env.KEYCLOAK_ADMIN_USER ??= "test-admin";
 // nos testes de integração).
 // eslint-disable-next-line sonarjs/no-hardcoded-passwords
 process.env.KEYCLOAK_ADMIN_PASSWORD ??= "test-admin-password";
+// Fase 14 (item 58): mesmo motivo — dummy para o service account novo, nunca chamado de verdade.
+process.env.KEYCLOAK_SERVICE_CLIENT_ID ??= "test-service-client";
+
+process.env.KEYCLOAK_SERVICE_CLIENT_SECRET ??= "test-service-secret";
