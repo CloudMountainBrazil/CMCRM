@@ -9,7 +9,7 @@ import {
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
-import { decryptSecret, encryptSecret } from "../shared/token-crypto.js";
+import { decryptSecret, encryptSecret } from "integrations-security";
 import { CustomEmailConnectionError, testCustomEmailConnection } from "./custom-email-client.js";
 import type { CustomEmailConnectionDto } from "./dto/custom-email-connection.dto.js";
 

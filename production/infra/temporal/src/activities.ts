@@ -54,7 +54,7 @@ import {
   refreshMicrosoftAccessToken,
   renewGraphSubscription,
 } from "./integrations/microsoft-adapter.js";
-import { decryptSecret, encryptSecret } from "./integrations/token-crypto.js";
+import { decryptSecret, encryptSecret } from "integrations-security";
 import { syncCustomEmailConnection, PUBLIC_WEBMAIL_DOMAINS, type CustomEmailConnectionRow } from "./integrations/imap-sync.js";
 import {
   composeReadaiActionItems,

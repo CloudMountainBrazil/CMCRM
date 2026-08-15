@@ -1,7 +1,7 @@
 import { ImapFlow } from "imapflow";
 import nodemailer from "nodemailer";
 import type { CustomEmailConnectionDto } from "./dto/custom-email-connection.dto.js";
-import { resolvePublicHost, UnsafeHostError } from "./host-guard.js";
+import { resolvePublicHost, UnsafeHostError } from "integrations-security";
 
 export class CustomEmailConnectionError extends Error {
   constructor(

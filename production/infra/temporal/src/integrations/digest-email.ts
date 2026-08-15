@@ -1,6 +1,5 @@
 import nodemailer from "nodemailer";
-import { decryptSecret } from "./token-crypto.js";
-import { resolvePublicHost } from "./host-guard.js";
+import { decryptSecret, resolvePublicHost } from "integrations-security";
 
 /**
  * Fase 7 do doc 14 — digest proativo por e-mail. Duplicado deliberadamente do ramo de envio

@@ -430,6 +430,58 @@ entrou como Alto.
 - **[Transversal]** `@temporalio/client` importado em spec e2e sem estar declarado no
   `package.json` do pacote `e2e` (funciona por resolução transitiva, frágil).
 
+- **[Fase 1, api]** Fixture de teste `ensureBusinessWriteProfile` (`apps/api/test/helpers/test-db.ts`)
+  concedia `ai.governance`/`approvals.decide` ao perfil sintético "executivo-comercial" —
+  capacidades que o seed REAL da aplicação (`SYSTEM_PROFILE_SEEDS`) nunca deu a esse perfil.
+  Achado ao escrever o teste de negação de `billing` (item 1): um "member" genérico passava
+  onde nenhum usuário real desse perfil passaria. Corrigido para derivar de
+  `SYSTEM_PROFILE_SEEDS` (mesma fonte que `assignProfileBySlug` já usava) — nenhum teste
+  existente dependia da capacidade extra (verificado, só 2 specs usam o member genérico e
+  ambos só precisam de `business.write`, que permanece).
+- **[Fase 1, api]** Item 6 (centralizar leitura de env de segredo/credencial) migrou 4 dos
+  arquivos citados no escopo (`keycloak-jwt.service.ts`, `keycloak-admin.service.ts`,
+  `organizations.service.ts`, `billing-temporal-client.service.ts`) para `ConfigService`,
+  eliminando 2 cópias duplicadas de um `requireEnv()` local. Ficaram de fora, candidatos
+  reais para uma passada futura: `db/db.module.ts` (lê `APP_DATABASE_URL`/
+  `BOOTSTRAP_DATABASE_URL` — literalmente a string de conexão do Postgres — via
+  `process.env` direto num `useFactory`, `@Global()`, usado por toda a aplicação; não
+  tocado nesta fase pelo raio de impacto altíssimo de qualquer erro ali), os clientes OAuth
+  de `google/oauth-client.ts`/`microsoft/oauth-client.ts` (client secret real) e
+  `whatsapp/graph-client.ts` (`META_ACCESS_TOKEN`, hoje com non-null assertion `!` em vez
+  de validação) — os 3 são funções puras (não `@Injectable()`), migrar exigiria refatorá-las
+  para receber `ConfigService` como parâmetro, fora do raio mínimo desta fase.
+- **[Fase 1, api]** `main.ts` tem 2 leituras de env credencial-adjacentes deliberadamente
+  NÃO migradas: `httpsOptions`/certificado de dev (linha ~38) é calculado ANTES de
+  `NestFactory.create()` — não existe `ConfigService` ainda nesse ponto do bootstrap; e o
+  `if (process.env.GLITCHTIP_DSN)` (linha ~97) só espelha a MESMA checagem que
+  `observability/sentry.ts` já faz (também pré-bootstrap) para decidir se registra o error
+  handler do Fastify — migrar um dos dois sem o outro criaria inconsistência.
+- **[Fase 1, transversal]** `pdfjs-dist` foi atualizado só em `apps/api` (4.9.155 → 6.2.108)
+  — `infra/temporal` mantém sua própria cópia duplicada (`infra/temporal/src/documents/pdf.ts`,
+  mesmo padrão de duplicação documentado para host-guard.ts/token-crypto.ts antes desta fase,
+  mas não incluído no item 4 do escopo) na versão antiga. As duas cópias agora divergem de
+  major version, além de já divergirem de código — candidato real para a Fase 3 avaliar junto
+  com o item 11 dela.
+- **[Fase 1, api, ALTO — corrigido]** Revisão de segurança dedicada (item 4, consolidação
+  de `host-guard.ts`) achou uma regressão real: ao mover o guard de SSRF para o pacote
+  compartilhado, a checagem do endereço IPv6 "unspecified" (`::`, equivalente ao `0.0.0.0`
+  do IPv4) foi silenciosamente perdida — `isPrivateIpv6` só checava `::1`. Um host
+  configurado como `::` passaria pela allowlist como "público" (mesma classe de bypass de
+  SSRF que este guard existe para prevenir, achado HIGH original da Fase 12/doc 12).
+  Corrigido restaurando `normalized === "::1" || normalized === "::"` (idêntico ao original
+  em `apps/api`, confirmado via `git show HEAD:...`) e adicionado caso de teste de
+  regressão explícito. Nenhuma outra divergência de comportamento encontrada na
+  consolidação (`token-crypto.ts` e o resto de `host-guard.ts` confirmados byte-a-byte
+  idênticos ao original, só docstring/nome de variável mudaram).
+- **[Fase 1, api, Baixo — aceito sem bloqueio]** `RateLimitBucketStore.evictExpired`
+  varre o `Map` inteiro (O(n)) sempre que ele atinge 5000 chaves, a cada `consume()` — antes
+  da consolidação, `SimpleRateLimitGuard` podava só 1x por janela (mais barato);
+  `CopilotRateLimitGuard` nunca podava (o bug real que motivou a consolidação). Os 2 guards
+  migrados herdam agora o custo de `GlobalRateLimitGuard` (que já tinha essa característica
+  antes desta fase). Não é bypass nem vetor de DoS isolado (exige >5000 identidades
+  simultâneas para custar algo, mesma limitação single-instance já aceita como dívida) —
+  revisão de segurança dedicada classificou como não bloqueante. Registrado para uma
+  eventual melhoria de throttle de poda, sem prazo definido.
 ### 4.4 Registrado, sem ação necessária (positivo ou decisão consciente)
 
 - `apps/api/src`: zero `any`/`@ts-ignore`/TODO real/console.log esquecido — tipagem e
@@ -466,7 +518,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 
 | Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
 |---|---|---|---|---|---|---|---|
-| 1 | não iniciada | — | — | — | — | — | — |
+| 1 | fechada | eng/fase-01-backend-auditoria-qualidade (PR a abrir) | a confirmar | apps/api 247/247, integrations-security 22/22, infra-temporal 38/38 (typecheck/lint/build limpos) | revisão dedicada: 1 Alto corrigido (SSRF “::” perdido na consolidação de host-guard.ts, restaurado + teste de regressão), 1 Baixo aceito (evictExpired O(n), não bloqueante), zero Alto/Crítico aberto | 15/08/2026 | coerente (ver §5 nota) |
 | 2 | não iniciada | — | — | — | — | — | — |
 | 3 | não iniciada | — | — | — | — | — | — |
 

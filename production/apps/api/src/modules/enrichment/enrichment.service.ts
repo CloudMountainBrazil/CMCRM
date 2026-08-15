@@ -12,7 +12,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import { fetchCnpjFromBrasilApi } from "../cnpj-enrichment/brasilapi.client.js";
-import { decryptSecret } from "../integrations/shared/token-crypto.js";
+import { decryptSecret } from "integrations-security";
 import { PeopleService } from "../people/people.service.js";
 import {
   ECONODATA_DEFAULT_BUCKETS,

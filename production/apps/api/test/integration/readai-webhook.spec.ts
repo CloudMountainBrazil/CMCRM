@@ -11,7 +11,7 @@ import {
   type SyntheticOrg,
 } from "../helpers/test-db.js";
 import { ReadAiWebhookController } from "../../src/modules/integrations/readai/read-ai-webhook.controller.js";
-import { encryptSecret } from "../../src/modules/integrations/shared/token-crypto.js";
+import { encryptSecret } from "integrations-security";
 import { computeReadaiSignature } from "../../src/modules/integrations/readai/verify-readai-signature.js";
 
 /**

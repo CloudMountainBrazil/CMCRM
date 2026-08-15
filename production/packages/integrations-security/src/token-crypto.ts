@@ -11,6 +11,13 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
  * Fase 5): `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` ausente ou com tamanho errado é um erro real,
  * nunca uma chave sintética gerada silenciosamente — isso re-cifraria tokens diferentes a cada
  * boot e tornaria qualquer token já persistido irrecuperável.
+ *
+ * Consolidado num pacote de workspace compartilhado (doc 18 §2 Fase 1, item 4) — antes vivia
+ * duplicado em `apps/api` e `infra/temporal` (mesmo algoritmo, mesma chave — dois lugares para
+ * manter consistentes era risco de segurança real, não só estilo). `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`
+ * continua precisando ser o MESMO valor nos `.env` de `apps/api` e `infra/temporal` — um token
+ * cifrado por um processo é decifrável pelo outro só porque a chave é igual, nunca porque o
+ * código é o mesmo pacote.
  */
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH_BYTES = 12;
@@ -19,7 +26,7 @@ function loadKey(): Buffer {
   const base64Key = process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY;
   if (!base64Key) {
     throw new Error(
-      "INTEGRATIONS_TOKEN_ENCRYPTION_KEY ausente — necessária para cifrar/decifrar tokens de integração em repouso (copiar .env.example para .env).",
+      "INTEGRATIONS_TOKEN_ENCRYPTION_KEY ausente — necessária para cifrar/decifrar tokens de integração em repouso (copiar .env.example para .env; apps/api e infra/temporal precisam do MESMO valor).",
     );
   }
   const key = Buffer.from(base64Key, "base64");

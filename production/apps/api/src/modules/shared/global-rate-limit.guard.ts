@@ -1,15 +1,9 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  HttpException,
-  HttpStatus,
-  Inject,
-  Injectable,
-} from "@nestjs/common";
+import { CanActivate, ExecutionContext, Inject, Injectable } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { RateLimitBucketStore } from "./rate-limit-bucket-store.js";
 
 /**
  * Fase 3 do plano de produção (doc 14 §2, escopo 5 / auditoria A10) — **rate limit global de API**,
@@ -57,12 +51,6 @@ import { KYSELY_DB } from "../../db/db.module.js";
 
 export const HEAVY_ROUTE_METADATA = "cmcrm:heavy-route";
 
-interface Bucket {
-  count: number;
-  /** Epoch ms em que a janela atual expira. */
-  resetAt: number;
-}
-
 interface CachedSettings {
   enabled: boolean;
   windowSeconds: number;
@@ -77,7 +65,7 @@ const SETTINGS_TTL_MS = 30_000;
 
 @Injectable()
 export class GlobalRateLimitGuard implements CanActivate {
-  private readonly buckets = new Map<string, Bucket>();
+  private readonly store = new RateLimitBucketStore();
   private settings: CachedSettings | null = null;
 
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
@@ -123,51 +111,28 @@ export class GlobalRateLimitGuard implements CanActivate {
     return this.settings;
   }
 
-  /** Remove janelas expiradas — sem isto o mapa cresce por identidade vista, para sempre. */
-  private evictExpired(now: number): void {
-    if (this.buckets.size < 5_000) return;
-    for (const [key, bucket] of this.buckets) {
-      if (bucket.resetAt <= now) this.buckets.delete(key);
-    }
-  }
-
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const settings = await this.loadSettings();
-    if (!settings.enabled) return true;
+    if (settings.enabled) {
+      const request = context.switchToHttp().getRequest<FastifyRequest>();
 
-    const request = context.switchToHttp().getRequest<FastifyRequest>();
+      const windowSeconds = settings.windowSeconds;
+      const maxRequests = settings.maxRequests;
 
-    const windowSeconds = settings.windowSeconds;
-    const maxRequests = settings.maxRequests;
+      // Ver a nota de "Identidade da cota" no topo: aqui só existe o IP, porque este guard roda
+      // antes da autenticação. `request.ip` é o peer do socket — `trustProxy` NÃO está ativado no
+      // `FastifyAdapter`, então `X-Forwarded-For` não forja esta chave.
+      const key = `normal:${request.ip ?? "desconhecido"}`;
 
-    // Ver a nota de "Identidade da cota" no topo: aqui só existe o IP, porque este guard roda antes
-    // da autenticação. `request.ip` é o peer do socket — `trustProxy` NÃO está ativado no
-    // `FastifyAdapter`, então `X-Forwarded-For` não forja esta chave.
-    const key = `normal:${request.ip ?? "desconhecido"}`;
-
-    const now = Date.now();
-    this.evictExpired(now);
-
-    const bucket = this.buckets.get(key);
-    if (!bucket || bucket.resetAt <= now) {
-      this.buckets.set(key, { count: 1, resetAt: now + windowSeconds * 1000 });
-      return true;
-    }
-
-    bucket.count += 1;
-    if (bucket.count > maxRequests) {
-      const retryAfterSeconds = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       /**
-       * `Retry-After` é o que permite a um cliente bem-comportado esperar em vez de insistir — e é
-       * o que a UI usa para não entrar em laço de retry apertado.
+       * `Retry-After` (embutido na exceção pela store) é o que permite a um cliente bem-comportado
+       * esperar em vez de insistir — e é o que a UI usa para não entrar em laço de retry apertado.
        */
-      throw new HttpException(
-        {
-          statusCode: HttpStatus.TOO_MANY_REQUESTS,
-          message: `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s) — tente novamente em ${retryAfterSeconds}s`,
-          retryAfterSeconds,
-        },
-        HttpStatus.TOO_MANY_REQUESTS,
+      this.store.consume(
+        key,
+        windowSeconds * 1000,
+        maxRequests,
+        `limite de requisições atingido (${maxRequests} a cada ${windowSeconds}s)`,
       );
     }
     return true;

@@ -1,4 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { requireEnv } from "../../../config/require-env.js";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 
 export interface CmcrmTokenClaims extends JWTPayload {
@@ -19,7 +21,7 @@ export class KeycloakJwtService {
   private readonly issuer: string;
   private readonly audience: string;
 
-  constructor() {
+  constructor(@Inject(ConfigService) private readonly config: ConfigService) {
     // Achado real da Fase 14 ao validar a instalação dedicada do zero (doc 10 §3): em dev
     // (`apps/api` roda como processo nativo no host, não em container), `KEYCLOAK_BASE_URL`
     // serve para as DUAS coisas — buscar JWKS e validar o `iss` do token — porque tudo
@@ -34,10 +36,10 @@ export class KeycloakJwtService {
     // DOIS observadores (browser externo + API interna) em vez de um só. `KEYCLOAK_ISSUER_URL`
     // é opcional e cai para `KEYCLOAK_BASE_URL` quando ausente — não muda nada no ambiente de
     // dev nem no `.env.example` existente, só precisa ser setada em `infra/dedicated/api.env`.
-    const baseUrl = requireEnv("KEYCLOAK_BASE_URL");
-    const issuerBaseUrl = process.env.KEYCLOAK_ISSUER_URL ?? baseUrl;
-    const realm = requireEnv("KEYCLOAK_REALM");
-    this.audience = requireEnv("KEYCLOAK_AUDIENCE");
+    const baseUrl = requireEnv(this.config, "KEYCLOAK_BASE_URL");
+    const issuerBaseUrl = this.config.get<string>("KEYCLOAK_ISSUER_URL") ?? baseUrl;
+    const realm = requireEnv(this.config, "KEYCLOAK_REALM");
+    this.audience = requireEnv(this.config, "KEYCLOAK_AUDIENCE");
     this.issuer = `${issuerBaseUrl}/realms/${realm}`;
     this.jwks = createRemoteJWKSet(
       new URL(`${baseUrl}/realms/${realm}/protocol/openid-connect/certs`),
@@ -75,10 +77,4 @@ export class KeycloakJwtService {
     }
     return values[0]!;
   }
-}
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`variável de ambiente ${name} ausente — ver .env.example`);
-  return value;
 }

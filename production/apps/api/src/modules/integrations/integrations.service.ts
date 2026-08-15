@@ -25,7 +25,7 @@ import {
   extractRefreshTokenFromCache,
   loadMicrosoftOAuthEnvConfig,
 } from "./microsoft/oauth-client.js";
-import { encryptSecret } from "./shared/token-crypto.js";
+import { encryptSecret } from "integrations-security";
 
 export type IntegrationProvider = "google" | "microsoft";
 

@@ -31,7 +31,7 @@ import {
   loadMicrosoftOAuthEnvConfig,
   refreshMicrosoftAccessToken,
 } from "../integrations/microsoft/oauth-client.js";
-import { decryptSecret } from "../integrations/shared/token-crypto.js";
+import { decryptSecret } from "integrations-security";
 import type { CreateCalendarEventDto } from "./dto/create-calendar-event.dto.js";
 import type { UpdateCalendarEventDto } from "./dto/update-calendar-event.dto.js";
 

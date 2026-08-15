@@ -1,5 +1,7 @@
-import { Injectable } from "@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { AdminClient, getAdminToken } from "infra-keycloak";
+import { requireEnv } from "../../../config/require-env.js";
 
 /**
  * Fase 1 (doc 10 §3): primeira vez que a API real (não um script standalone) precisa criar
@@ -11,14 +13,19 @@ import { AdminClient, getAdminToken } from "infra-keycloak";
  */
 @Injectable()
 export class KeycloakAdminService {
-  private readonly baseUrl = requireEnv("KEYCLOAK_BASE_URL");
-  private readonly realm = requireEnv("KEYCLOAK_REALM");
+  private readonly baseUrl: string;
+  private readonly realm: string;
+
+  constructor(@Inject(ConfigService) private readonly config: ConfigService) {
+    this.baseUrl = requireEnv(this.config, "KEYCLOAK_BASE_URL");
+    this.realm = requireEnv(this.config, "KEYCLOAK_REALM");
+  }
 
   private async client(): Promise<AdminClient> {
     const token = await getAdminToken({
       baseUrl: this.baseUrl,
-      adminUsername: requireEnv("KEYCLOAK_ADMIN_USER"),
-      adminPassword: requireEnv("KEYCLOAK_ADMIN_PASSWORD"),
+      adminUsername: requireEnv(this.config, "KEYCLOAK_ADMIN_USER"),
+      adminPassword: requireEnv(this.config, "KEYCLOAK_ADMIN_PASSWORD"),
     });
     return new AdminClient(this.baseUrl, token);
   }
@@ -138,10 +145,4 @@ export class KeycloakAdminService {
     if (!userId) return 0;
     return (await admin.listUserOrganizations(this.realm, userId)).length;
   }
-}
-
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`variável de ambiente ${name} ausente — ver .env.example`);
-  return value;
 }

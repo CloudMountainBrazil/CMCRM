@@ -3,7 +3,7 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { encryptSecret } from "./shared/token-crypto.js";
+import { encryptSecret } from "integrations-security";
 import {
   INTEGRATION_CATALOG,
   findIntegration,

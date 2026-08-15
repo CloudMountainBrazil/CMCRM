@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { google, type calendar_v3 } from "googleapis";
 import type { Kysely } from "kysely";
 import { withTenant, type Database } from "db";
-import { decryptSecret } from "./token-crypto.js";
+import { decryptSecret } from "integrations-security";
 import { createGoogleOAuth2Client, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken } from "./google-adapter.js";
 import { createMicrosoftConfidentialClient, loadMicrosoftOAuthEnvConfig, refreshMicrosoftAccessToken } from "./microsoft-adapter.js";
 

@@ -3,13 +3,19 @@ import { isIP } from "node:net";
 
 /**
  * Fase 12 (doc 12), achado HIGH da revisão de segurança independente: sem isto, o handshake
- * IMAP/SMTP real (`custom-email-client.ts`/`imap-sync.ts`) conectava a QUALQUER host:porta que
- * o usuário autenticado informasse — inclusive rede interna (192.168.x.x/10.x.x.x/loopback) e
- * endpoints de metadata de nuvem (169.254.169.254), com mensagens de erro (host não
- * encontrado/conexão recusada/timeout) diferenciadas o bastante para funcionar como oráculo de
- * varredura de porta. Resolve o hostname UMA VEZ e devolve o IP já validado — quem chama deve
- * conectar a ESSE IP (nunca ao hostname de novo), para não abrir uma janela de DNS rebinding
- * entre a validação e a conexão real (o registro DNS podendo mudar entre as duas chamadas).
+ * IMAP/SMTP real (`custom-email-client.ts` em apps/api, `imap-sync.ts`/`digest-email.ts` em
+ * infra/temporal) conectava a QUALQUER host:porta que o usuário autenticado informasse —
+ * inclusive rede interna (192.168.x.x/10.x.x.x/loopback) e endpoints de metadata de nuvem
+ * (169.254.169.254), com mensagens de erro (host não encontrado/conexão recusada/timeout)
+ * diferenciadas o bastante para funcionar como oráculo de varredura de porta. Resolve o
+ * hostname UMA VEZ e devolve o IP já validado — quem chama deve conectar a ESSE IP (nunca ao
+ * hostname de novo), para não abrir uma janela de DNS rebinding entre a validação e a conexão
+ * real (o registro DNS podendo mudar entre as duas chamadas).
+ *
+ * Consolidado num pacote de workspace compartilhado (doc 18 §2 Fase 1, item 4) — antes vivia
+ * duplicado, byte a byte (só formatação divergia), em `apps/api` e `infra/temporal`. Os dois
+ * processos continuam independentemente deployáveis: cada um consome via `dist/` compilado
+ * deste pacote (mesmo padrão já usado por `db`), não por link direto de fonte.
  */
 export class UnsafeHostError extends Error {}
 
@@ -20,9 +26,9 @@ export class UnsafeHostError extends Error {}
 const PRIVATE_IPV4_RANGES: [string, number][] = [
   ["0.0.0.0", 8], // "esta rede"
   ["10.0.0.0", 8], // RFC 1918
-  ["100.64.0.0", 10], // CGNAT (RFC 6598)
+  ["100.64.0.0", 10], // CGNAT
   ["127.0.0.0", 8], // loopback
-  ["169.254.0.0", 16], // link-local — inclui metadata de nuvem (169.254.169.254)
+  ["169.254.0.0", 16], // link-local (inclui metadata de nuvem 169.254.169.254)
   ["172.16.0.0", 12], // RFC 1918
   ["192.168.0.0", 16], // RFC 1918
   ["198.18.0.0", 15], // benchmarking
@@ -34,20 +40,20 @@ function ipv4ToInt(ip: string): number {
 }
 
 function isPrivateIpv4(ip: string): boolean {
-  const ipInt = ipv4ToInt(ip);
+  const value = ipv4ToInt(ip);
   return PRIVATE_IPV4_RANGES.some(([base, bits]) => {
     const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;
-    return (ipInt & mask) === (ipv4ToInt(base) & mask);
+    return (value & mask) === (ipv4ToInt(base) & mask);
   });
 }
 
-/** IPv6: loopback (::1), link-local (fe80::/10 — inclui equivalente de metadata), site-local/ULA (fc00::/7) e mapeado-IPv4 (::ffff:a.b.c.d, reaplica a checagem v4). */
 function isPrivateIpv6(ip: string): boolean {
   const normalized = ip.toLowerCase();
-  if (normalized === "::1" || normalized === "::") return true;
+  if (normalized === "::1" || normalized === "::") return true; // loopback / unspecified (equivalente ao 0.0.0.0 do IPv4)
   if (normalized.startsWith("::ffff:")) {
-    const mapped = normalized.slice(7);
-    return isIP(mapped) === 4 ? isPrivateIpv4(mapped) : false;
+    // IPv4-mapped IPv6 — reaplica a checagem v4 sobre o sufixo.
+    const v4 = normalized.slice("::ffff:".length);
+    if (isIP(v4) === 4) return isPrivateIpv4(v4);
   }
   const firstGroup = normalized.split(":")[0] ?? "";
   const firstGroupValue = parseInt(firstGroup || "0", 16);
@@ -66,15 +72,12 @@ function isPrivateIp(ip: string): boolean {
   const version = isIP(ip);
   if (version === 4) return isPrivateIpv4(ip);
   if (version === 6) return isPrivateIpv6(ip);
-  return true; // não reconhecido como IP válido — trata como inseguro por padrão (fail-closed).
+  return true; // não é IP reconhecível — nunca tratar como público por omissão.
 }
 
 /**
- * Resolve `hostname` e devolve um IP público real — lança `UnsafeHostError` (mensagem genérica,
- * sem detalhe de rede interna) se o literal já for um IP privado/reservado, ou se TODOS os IPs
- * resolvidos forem privados/reservados. Se o DNS devolver uma MISTURA de IPs públicos e
- * privados, usa o primeiro público (comportamento real de qualquer cliente de rede — não é
- * uma lacuna introduzida aqui).
+ * Resolve `hostname` e devolve o primeiro endereço PÚBLICO real, ou lança `UnsafeHostError`.
+ * Se `hostname` já for um literal de IP, valida direto (sem consulta DNS).
  */
 export async function resolvePublicHost(hostname: string): Promise<string> {
   const literalVersion = isIP(hostname);
@@ -84,7 +87,7 @@ export async function resolvePublicHost(hostname: string): Promise<string> {
     return hostname;
   }
 
-  let addresses: { address: string }[];
+  let addresses;
   try {
     addresses = await dns.lookup(hostname, { all: true, verbatim: true });
   } catch {

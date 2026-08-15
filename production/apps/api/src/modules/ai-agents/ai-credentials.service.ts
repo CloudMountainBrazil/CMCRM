@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { decryptSecret, encryptSecret } from "../integrations/shared/token-crypto.js";
+import { decryptSecret, encryptSecret } from "integrations-security";
 import { PROVIDER_VERIFICATION, type AiProviderKey } from "./provider-verification.js";
 import { testProviderConnection } from "./provider-connection-test.js";
 

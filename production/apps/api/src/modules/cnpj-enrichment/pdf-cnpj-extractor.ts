@@ -6,10 +6,15 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export async function extractPdfFullText(data: Buffer): Promise<string> {
+  // pdfjs-dist 6.x (doc 18 §2 Fase 1, item 8 — bump preventivo de 2 majors, 4.9.155 -> 6.2.108):
+  // `isEvalSupported` foi removida de `DocumentInitParameters` (o motor de eval-based
+  // otimizacoes que essa flag controlava saiu da biblioteca) — nunca usávamos rendering, só
+  // extração de texto, então a opção não fazia nada relevante aqui; removida sem substituto.
+  // `PDFDocumentProxy` perdeu `.destroy()` — o cleanup agora só existe em
+  // `loadingTask.destroy()` (a task, não o documento resolvido).
   const loadingTask = getDocument({
     data: new Uint8Array(data),
     useSystemFonts: true,
-    isEvalSupported: false,
   });
   const doc = await loadingTask.promise;
 
@@ -21,6 +26,6 @@ export async function extractPdfFullText(data: Buffer): Promise<string> {
     fullText += (fullText.length > 0 ? "\n\n" : "") + text;
   }
 
-  await doc.destroy();
+  await loadingTask.destroy();
   return fullText;
 }
