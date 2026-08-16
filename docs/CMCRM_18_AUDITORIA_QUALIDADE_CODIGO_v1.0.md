@@ -295,6 +295,19 @@ cross-pacote do item 4 da Fase 1), mas tem o único bug real com efeito em clien
 programa inteiro (reenvio de mensagem) — não pode ficar para depois só porque é a
 "terceira fase".
 
+**⚠ Achado da Fase 2.5, relevante para o item 4 desta fase (`infra/keycloak`)**: o
+ambiente de dev (`cmcrm-dev-01`) tem `POST /organizations/bootstrap` quebrado desde a
+Fase 2 com `falha ao obter admin token: 400 invalid_grant "Account is not fully set up"`
+— reproduzido de novo ao vivo em 16/08/2026. Causa raiz mais provável: a Fase 14 do doc 14
+(`PR #23`, nunca mergeado) migrou `KeycloakAdminService` para um client de service account
+dedicado (`cmcrm-api-service`) e a mudança de REALM foi aplicada ao vivo no Keycloak do
+host, mas o "account" desse service account aparenta ter ficado com setup incompleto. Se
+o item 4 desta fase (provar que `bootstrap-realm.ts` é idempotente rodando 2x) usar o
+mesmo caminho de autenticação, é bem provável que esbarre no mesmo erro — investigar o
+client `cmcrm-api-service` no Keycloak antes de assumir que é um bug novo. Login de
+usuário comum (senha + TOTP) continua funcionando normalmente; só o caminho de
+service-account/admin API está afetado.
+
 **Escopo**
 
 1. **Corrigir o bug real de idempotência em `finalizeDigestForUserActivity`**
@@ -590,6 +603,86 @@ entrou como Alto.
   citadas agora importam a MESMA função de `shared/currency.ts`, então a divergência que o
   doc registrou como Médio deixa de ser possível por construção, não só por observação.
 
+- **[Fase 2.5, web, achado novo]** Ao rodar o lint real no início da Fase 2.5, `AdminAiCredentialsPage.tsx`, `AdminIntegrationsPage.tsx`, `AdminOrganizationPage.tsx`,
+  `AiAnalysisPage.tsx`, `ApprovalsPage.tsx`, `CompaniesPage.tsx`, `CompanyEnrichmentCard.tsx`
+  (3 funções), `LeadDetailPage.tsx`, `MeetingDetailPage.tsx`, `OpportunitiesPage.tsx`,
+  `PipelinePage.tsx` e `ProposalsPanel.tsx` tinham violações reais de
+  `sonarjs/cognitive-complexity` (16 a 34) que **não estavam** na lista original de 7 funções
+  do §2 da Fase 2 — surgiram entre a descoberta da Conversa 0 (15/08) e a abertura desta fase,
+  por outras fases paralelas do programa (doc 14) que tocaram essas telas sem rodar este lint
+  específico. Fora do escopo explícito desta fase ("só os 4 débitos que a Fase 2 registrou,
+  nada além disso") — não decompostas. Cada uma recebeu `eslint-disable-next-line` pontual
+  com referência a este achado, para a regra virar `"error"` sem quebrar o build com dívida
+  alheia ao escopo. Candidato real para uma fase futura dedicada.
+- **[Fase 2.5, web, correção de achado anterior]** O §4.4 registrava `ReportsPage.tsx` como
+  "achado de descoberta desatualizado, sem ação necessária" (a função de `:444` já estaria
+  abaixo do limite quando a Fase 2 abriu). Isso estava **errado**: rodando o lint real no
+  início da Fase 2.5, a função `ReportsPage()` (agora `:445`) segue com complexidade
+  cognitiva 40, idêntica ao achado original da Conversa 0 — não há evidência de que tenha
+  sido corrigida em algum momento; o mais provável é engano do revisor da Fase 2 (leu outro
+  arquivo ou rodou o lint num escopo que não cobria este arquivo). Mesmo tratamento dos itens
+  acima: fora do escopo desta fase, `eslint-disable-next-line` pontual registrado, dívida seguiu
+  para a Fase 3/uma fase futura em vez de fechada em silêncio.
+- **[Fase 2.5, item 2, set-state-in-effect]** Das 37 ocorrências restantes: a maioria (fetch
+  simples ao montar/quando dependências mudam) foi migrada para `useAsyncData`. Ficaram
+  justificadas individualmente, com `eslint-disable-next-line` + comentário no próprio
+  arquivo (mesmo critério do `TodayPage.tsx` já registrado na Fase 2): busca real com
+  debounce de 250ms (`CompaniesPage.tsx`, `EconomicGroupsPage.tsx`, `CompanySearchField.tsx`,
+  `OpportunitiesPage.tsx`, `PeoplePage.tsx`, `CommandMenu.tsx`), função de recarga reaproveitada
+  e AGUARDADA (`await`) fora do próprio efeito, em outro handler
+  (`AiAnalysisPage.tsx`/`CalendarPage.tsx`/`CompanyEnrichmentCard.tsx`/`CompanyHierarchyTab.tsx`),
+  polling condicional encadeado ao resultado do fetch inicial
+  (`AccountIntelligencePanel.tsx`), e carga de múltiplos estados via 2+ fetches paralelos com
+  fallback próprio por fetch (`OpportunityDetailPage.tsx`/`CompanyDetailPage.tsx`, mesmo
+  padrão). Resultado real: **0 ocorrências sem exceção explícita**, confirmado rodando o lint
+  com a regra em `"error"`.
+- **[Fase 2.5, item 3, InlineError]** Levantamento real (não a estimativa de 64 arquivos do
+  §2 da Fase 2.5, que era a contagem de arquivos com a classe `text-danger`): 89 usos reais em
+  60 arquivos migrados para `InlineError` (texto ou banner, com `className` só quando o
+  original tinha padding/tamanho diferente do padrão). Cerca de 21 ocorrências de
+  `text-danger` foram deliberadamente NÃO migradas por não serem mensagem de erro: cor de
+  status/risco (`OpportunityCard.tsx`, `AccountIntelligencePanel.tsx` health factor,
+  `ReportsPage.tsx` métrica em risco), banner de tom duplo sucesso/erro
+  (`OpportunityDetailPage.tsx`/`AdminIntegrationsPage.tsx`/`GoogleCalendarConnectionCard.tsx`/
+  `CustomEmailConnectionCard.tsx`), link de ação destrutiva (`EconomicGroupDetailPage.tsx`
+  "Remover"), indicador de permissão negada (`AdminUsersPage.tsx`), asterisco de campo
+  obrigatório (`OtherIntegrationsTab.tsx`), item de menu destrutivo (`Sidebar.tsx` "Sair"), e
+  um alerta composto de 2 linhas + ícone próprio (`CompanyEnrichmentCard.tsx`, situação
+  cadastral irregular) que não cabe no componente de mensagem única. **Achado real
+  corrigido durante a migração**: `PipelinePage.tsx` usava classes Tailwind inexistentes no
+  design system (`border-danger-border`/`bg-danger-surface`/`text-danger-text` — nenhum
+  token real, o banner de erro de IA nunca teve borda/fundo/texto vermelho de verdade,
+  achado silencioso desde a criação da tela) — corrigido ao migrar para `InlineError`, que
+  usa os tokens reais (`border-danger`/`bg-danger-bg`/`text-danger`).
+- **[Fase 2.5, item 4, prova visual]** `GET /organizations/bootstrap-status` confirma
+  `hasAnyOrganization: true` no ambiente de dev (`cmcrm-dev-01`), mas `POST
+  /organizations/bootstrap` **continua falhando** com o mesmo erro exato registrado pela
+  Fase 2 (`falha ao obter admin token: 400 invalid_grant "Account is not fully set up"`,
+  reproduzido ao vivo em 16/08/2026 contra o serviço real, log completo em
+  `/tmp/cmcrm-logs/api.log` no host — não é um erro antigo reaproveitado). Causa raiz mais
+  provável, cruzando com a memória do programa: a Fase 14 do doc 14 (`PR #23`, 14-15/08)
+  migrou `KeycloakAdminService` do superadmin do `master` para um client de service account
+  dedicado (`cmcrm-api-service`) — exatamente a "sessão paralela... Migrate Keycloak admin
+  auth to client credentials" que a Fase 2 já suspeitava. O PR #23 nunca foi mergeado
+  (decisão do dono), mas a mudança de REALM (criação do client/configuração) foi aplicada
+  ao vivo no Keycloak do host — o client existe mas seu próprio "account" (service account
+  user) aparenta estar com setup incompleto, causando o `invalid_grant`. Corrigir isso é
+  trabalho de Keycloak/infra fora do escopo desta fase (e possivelmente do programa doc 18
+  inteiro — é dívida do doc 14, não do doc 18).
+  Mesmo assim, a prova visual do item de formatação FOI capturada com sucesso, contornando o
+  bloqueio: a conta de dev persistente (`DEV_USER_EMAIL`/`DEV_USER_PASSWORD` +
+  `DEV_USER_OTP_SECRET`, mesma conta de `e2e/tests/login.spec.ts`) tem MFA/TOTP configurado
+  e login funcional — só o fluxo de BOOTSTRAP (criar organização nova) está quebrado, não o
+  login normal. Login real via Keycloak (senha + código TOTP calculado ao vivo a partir do
+  segredo), dado real criado via API autenticada (1 empresa + 1 oportunidade de R$ 250.000 +
+  1 grupo econômico com a mesma empresa como membro, tudo nomeado `"... Fase25 Screenshot"`,
+  reconhecível e não removido — sem endpoint de exclusão real para empresa/oportunidade/grupo
+  no backend, e apagar via SQL bruto no Postgres de dev compartilhado não é proporcional para
+  3 registros de teste claramente identificáveis). As 3 telas (Meu Dia → "Pipeline sob sua
+  responsabilidade", Oportunidades → cartão + total da coluna, Grupos econômicos → coluna
+  "Pipeline aberto") mostraram **"R$ 250mil" de forma idêntica**, confirmando ao vivo o que o
+  teste unitário já garantia por construção.
+
 ### 4.4 Registrado, sem ação necessária (positivo ou decisão consciente)
 
 - `apps/api/src`: zero `any`/`@ts-ignore`/TODO real/console.log esquecido — tipagem e
@@ -617,13 +710,13 @@ entrou como Alto.
   `integrations-oauth`, `readai-webhook`, `communications-webhook`, `health`) validam
   HMAC/assinatura inline ou são intencionalmente públicos (OAuth callback, health check)
   — não é achado.
-- **[Fase 2, web]** `ReportsPage.tsx` — achado original do §2 (Fase 2, item 2) media
-  complexidade cognitiva 40 na função de `:444` na época da descoberta (Conversa 0,
-  15/08/2026). Rodando o lint real no início da Fase 2, o arquivo não tinha mais nenhum
-  aviso de `sonarjs/cognitive-complexity` — já havia sido corrigido/reestruturado por outro
-  trabalho mergeado em `master` no intervalo entre a descoberta e a abertura desta fase
-  (`git diff` confirma `ReportsPage.tsx` não tocado por esta fase). Achado de descoberta
-  desatualizado, sem ação necessária.
+- **[Fase 2, web — CORRIGIDO pela Fase 2.5, ver §4.3]** Esta entrada registrava
+  `ReportsPage.tsx` como "achado de descoberta desatualizado, sem ação necessária" (a
+  função de `:444` já estaria abaixo do limite quando a Fase 2 abriu). O lint real rodado no
+  início da Fase 2.5 mostrou que isso estava **errado** — a função `ReportsPage()` segue com
+  complexidade cognitiva 40, idêntica à descoberta original. Mantido aqui riscado por
+  rastreabilidade; o registro correto (com a exceção justificada aplicada) está no novo item
+  de §4.3 "[Fase 2.5, web, correção de achado anterior]".
 
 ---
 
@@ -635,7 +728,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | fechada | eng/fase-01-backend-auditoria-qualidade / PR #25 | verde (8/8: build,lint,sast,sca,secrets,test,typecheck,iac-scan) | apps/api 247/247, integrations-security 22/22, infra-temporal 38/38 (typecheck/lint/build limpos) | revisão dedicada: 1 Alto corrigido (SSRF “::” perdido na consolidação de host-guard.ts, restaurado + teste de regressão), 1 Baixo aceito (evictExpired O(n), não bloqueante), zero Alto/Crítico aberto | 15/08/2026 | coerente (ver §5 nota) |
 | 2 | fechada (parcial, débitos registrados) | eng/fase-02-frontend-auditoria-qualidade / PR #26 | verde (9/9: build,lint,sast,sca,secrets,test,test-web,typecheck,iac-scan; container-scan pula em PR, roda só em push master) | apps/web 35/35 novos (lint/typecheck/build/format limpos) | revisão dedicada: 1 Médio corrigido (reverse tabnabbing via `target` sem `rel`, hook DOMPurify), 1 Baixo corrigido (RouteErrorFallback alinhado à convenção ApiError), zero Alto/Crítico aberto | 16/08/2026 | coerente (ver §5 nota) |
-| 2.5 | não iniciada | — | — | — | — | — | — |
+| 2.5 | fechada | eng/fase-02-5-frontend-fechamento-debitos / PR #27 | verificação real local (não via `gh pr checks` sozinho — ver `feedback_desenvolvimento_sem_dependencia_billing_externo`): lint 0 erros, typecheck limpo, build limpo, Prettier limpo | apps/web 66/66 (12 arquivos de teste, 4 novos com baseline pré-decomposição) | revisão dedicada: zero Alto/Crítico aberto; 1 achado real corrigido durante a migração do InlineError (`PipelinePage.tsx` usava classes Tailwind inexistentes — banner de erro nunca teve estilo real) | 16/08/2026 | coerente (ver §5 nota) |
 | 3 | não iniciada | — | — | — | — | — | — |
 
 A coluna **"Coerência da fase seguinte"** recebe a declaração do passo 6 do §6.2:
@@ -857,8 +950,9 @@ Encerre pelo ritual do §6.2, incluindo o passo 6 — agora a "fase seguinte" é
 Você vai executar a Fase 3 do plano de auditoria de qualidade de código do CMCRM (doc 18)
 — a última fase do programa.
 
-Leia primeiro: docs/CMCRM_18_AUDITORIA_QUALIDADE_CODIGO_v1.0.md — §1, §2 Fase 3, §3, §4,
-§5 (confirme se a Fase 1 fechou e o que ela registrou sobre host-guard.ts/token-
+Leia primeiro: docs/CMCRM_18_AUDITORIA_QUALIDADE_CODIGO_v1.0.md — §1, §2 Fase 3 (inclui
+um achado da Fase 2.5 sobre o Keycloak de dev relevante para o item 4 do seu escopo), §3,
+§4, §5 (confirme se a Fase 1 fechou e o que ela registrou sobre host-guard.ts/token-
 crypto.ts — item 11 do seu escopo depende disso), §6.1 e §6.2 (ritual, obrigatório).
 Rode `git log --oneline -15` antes de começar.
 
