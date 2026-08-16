@@ -1,6 +1,10 @@
-import { createRoute } from "@tanstack/react-router";
-import { ReportsPage } from "../../../pages/reports/ReportsPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyReportsPage = lazyRouteComponent(
+  () => import("../../../pages/reports/ReportsPage.js"),
+  "ReportsPage",
+);
 
 /**
  * `validateSearch` (doc 14 Fase 5, escopo 5): sem ele o TanStack Router descarta a query, e
@@ -14,5 +18,5 @@ export const reportsListRoute = createRoute({
   validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
   }),
-  component: ReportsPage,
+  component: LazyReportsPage,
 });

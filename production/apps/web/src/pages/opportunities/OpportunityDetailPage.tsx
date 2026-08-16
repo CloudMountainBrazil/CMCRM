@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { InlineError } from "../../shared/InlineError.js";
 import {
   Badge,
   type BadgeVariant,
@@ -428,7 +429,7 @@ export function OpportunityDetailPage() {
             ) : null}
           </div>
         </div>
-        {rerouteError ? <p className="font-sans text-[12px] text-danger">{rerouteError}</p> : null}
+        {rerouteError ? <InlineError message={rerouteError} /> : null}
         <span className="font-sans text-xs text-text-soft">
           {[
             opportunity.stageName,
@@ -441,12 +442,7 @@ export function OpportunityDetailPage() {
         </span>
       </div>
 
-      {advanceError ? (
-        <div className="flex items-start gap-2.5 rounded-ds border border-danger bg-danger-bg px-3.5 py-2.5 font-sans text-xs text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{advanceError}</span>
-        </div>
-      ) : null}
+      {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
 
       {closedBadge ? (
         <div
@@ -693,7 +689,7 @@ export function OpportunityDetailPage() {
                     </p>
                   ) : null}
                   {voiceNoteError ? (
-                    <p className="font-sans text-[11px] text-danger">{voiceNoteError}</p>
+                    <InlineError message={voiceNoteError} className="text-[11px]" />
                   ) : null}
                   {voiceNoteResult ? (
                     <div className="flex items-center gap-2">

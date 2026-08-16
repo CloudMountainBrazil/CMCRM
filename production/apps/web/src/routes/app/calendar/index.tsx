@@ -1,9 +1,13 @@
-import { createRoute } from "@tanstack/react-router";
-import { CalendarPage } from "../../../pages/calendar/CalendarPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyCalendarPage = lazyRouteComponent(
+  () => import("../../../pages/calendar/CalendarPage.js"),
+  "CalendarPage",
+);
 
 export const calendarRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/calendar",
-  component: CalendarPage,
+  component: LazyCalendarPage,
 });

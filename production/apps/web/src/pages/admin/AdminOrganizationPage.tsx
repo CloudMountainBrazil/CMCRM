@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { Badge, Button, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
@@ -315,11 +316,15 @@ export function AdminOrganizationPage() {
           <p className="mb-1.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
             Pré-visualização — como {shellUser?.name ?? "você"} veria
           </p>
-          {/* `signaturePreview` já vem com os valores substituídos escapados (`resolveEmailSignatureTemplate`) — só as tags do próprio modelo (sanitizado no servidor ao salvar) são HTML de verdade. */}
+          {/* Fase 2 (doc 18 §2 item 7): nivelado ao padrão de `communications-shared.tsx` —
+              todo HTML bruto passa por DOMPurify client-side antes de `dangerouslySetInnerHTML`,
+              mesmo já sanitizado no servidor ao salvar (defesa em profundidade, não redundância). */}
           <div
             className="font-sans text-[12px] text-text-soft [&_a]:text-accent [&_a]:underline"
             dangerouslySetInnerHTML={{
-              __html: signaturePreview || '<span class="text-text-muted">(modelo vazio)</span>',
+              __html: sanitizeHtml(
+                signaturePreview || '<span class="text-text-muted">(modelo vazio)</span>',
+              ),
             }}
           />
         </div>

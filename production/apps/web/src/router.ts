@@ -1,4 +1,7 @@
+import * as Sentry from "@sentry/react";
 import { createRouter } from "@tanstack/react-router";
+import { RouteErrorFallback } from "./shell/RouteErrorFallback.js";
+import { RoutePendingFallback } from "./shell/RoutePendingFallback.js";
 import {
   adminAiActionsRoute,
   adminAiAgentCommunicationTestRoute,
@@ -103,7 +106,26 @@ const routeTree = rootRoute.addChildren([
   ]),
 ]);
 
-export const router = createRouter({ routeTree });
+/**
+ * Doc 18 §2 Fase 2, item 1: `defaultErrorComponent` envolve TODA rota casada numa
+ * `CatchBoundary` propria (nao so as explicitas) - uma excecao de render em qualquer
+ * uma das paginas some so com o conteudo daquela rota, nao com o app inteiro (tela
+ * branca). `defaultOnCatch` reporta ao GlitchTip/Sentry ja inicializado em main.tsx
+ * (mesmo destino do resto do error tracking do frontend) antes do fallback aparecer.
+ */
+export const router = createRouter({
+  routeTree,
+  defaultErrorComponent: RouteErrorFallback,
+  defaultOnCatch: (error) => {
+    Sentry.captureException(error);
+  },
+  // Doc 18 §2 Fase 2, item 6: cada rota de /app agora importa sua página via `import()`
+  // dinâmico (`lazyRouteComponent`), e o TanStack Router só envolve o Match numa
+  // `Suspense` quando existe `pendingComponent` (por rota) ou `defaultPendingComponent`
+  // (aqui) — sem isto, a promise que o chunk lançado por `lazyRouteComponent` throwa
+  // não teria boundary nenhum para capturar.
+  defaultPendingComponent: RoutePendingFallback,
+});
 
 declare module "@tanstack/react-router" {
   interface Register {

@@ -1,5 +1,6 @@
 import type { BadgeVariant } from "design-system";
 import type { TaskDto, TaskPriority, TaskStatus } from "../../api/tasks.js";
+import { formatEventDateShort } from "../../shared/datetime.js";
 
 export const PRIORITY_VARIANT: Record<TaskPriority, BadgeVariant> = {
   alta: "danger",
@@ -39,9 +40,14 @@ export function isTaskOverdue(task: Pick<TaskDto, "dueAt" | "status">): boolean 
   return OPEN_STATUSES.includes(task.status) && new Date(task.dueAt) < new Date();
 }
 
+/**
+ * Fase 2 (doc 18 §2 item 4, achado real): `due_at` é `timestamptz` (migration 0006) e esta
+ * função não especificava fuso — caía no fuso do navegador. Corrigido delegando a
+ * `formatEventDateShort` (`shared/datetime.ts`), ancorada em América/São Paulo.
+ */
 export function formatDueAt(dueAt: string | null): string {
   if (!dueAt) return "Sem prazo";
-  return new Date(dueAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+  return formatEventDateShort(dueAt);
 }
 
 export interface RelatedInfo {

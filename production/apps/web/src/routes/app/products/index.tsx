@@ -1,7 +1,11 @@
-import { createRoute } from "@tanstack/react-router";
-import { ProductsPage } from "../../../pages/products/ProductsPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { IntegrationGate } from "../../../shell/IntegrationGate.js";
 import { appRoute } from "../shell.js";
+
+const LazyProductsPage = lazyRouteComponent(
+  () => import("../../../pages/products/ProductsPage.js"),
+  "ProductsPage",
+);
 
 export const productsListRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -13,7 +17,7 @@ export const productsListRoute = createRoute({
    */
   component: () => (
     <IntegrationGate requires="productsProposals">
-      <ProductsPage />
+      <LazyProductsPage />
     </IntegrationGate>
   ),
 });

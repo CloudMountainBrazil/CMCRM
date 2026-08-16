@@ -1,16 +1,23 @@
-import { createRoute } from "@tanstack/react-router";
-import { PeoplePage } from "../../../pages/people/PeoplePage.js";
-import { PersonDetailPage } from "../../../pages/people/PersonDetailPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyPeoplePage = lazyRouteComponent(
+  () => import("../../../pages/people/PeoplePage.js"),
+  "PeoplePage",
+);
+const LazyPersonDetailPage = lazyRouteComponent(
+  () => import("../../../pages/people/PersonDetailPage.js"),
+  "PersonDetailPage",
+);
 
 export const peopleListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/people",
-  component: PeoplePage,
+  component: LazyPeoplePage,
 });
 
 export const personDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/people/$personId",
-  component: PersonDetailPage,
+  component: LazyPersonDetailPage,
 });

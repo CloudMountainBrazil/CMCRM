@@ -1,69 +1,124 @@
-import { createRoute } from "@tanstack/react-router";
-import { AdminAiActionsPage } from "../../../pages/admin/AdminAiActionsPage.js";
-import { AdminAiAgentCommunicationTestPage } from "../../../pages/admin/AdminAiAgentCommunicationTestPage.js";
-import { AdminAiAutonomyPage } from "../../../pages/admin/AdminAiAutonomyPage.js";
-import { AdminAiCredentialsPage } from "../../../pages/admin/AdminAiCredentialsPage.js";
-import { AdminAiKnowledgePage } from "../../../pages/admin/AdminAiKnowledgePage.js";
-import { AdminAiRunsPage } from "../../../pages/admin/AdminAiRunsPage.js";
-import { AdminAiSkillsPage } from "../../../pages/admin/AdminAiSkillsPage.js";
-import { AdminAuditPage } from "../../../pages/admin/AdminAuditPage.js";
-import { AdminAuditTrailPage } from "../../../pages/admin/AdminAuditTrailPage.js";
-import { AdminCommercialRulesPage } from "../../../pages/admin/AdminCommercialRulesPage.js";
-import { AdminDuplicatesPage } from "../../../pages/admin/AdminDuplicatesPage.js";
-import { AdminIntegrationsPage } from "../../../pages/admin/AdminIntegrationsPage.js";
-import { AdminOrganizationPage } from "../../../pages/admin/AdminOrganizationPage.js";
-import { AdminPipelinesPage } from "../../../pages/admin/AdminPipelinesPage.js";
-import { AdminReadAiUnmatchedPage } from "../../../pages/admin/AdminReadAiUnmatchedPage.js";
-import { AdminDataRetentionPage } from "../../../pages/admin/AdminDataRetentionPage.js";
-import { AdminPrivacyPage } from "../../../pages/admin/AdminPrivacyPage.js";
-import { AdminUsersPage } from "../../../pages/admin/AdminUsersPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyAdminAiActionsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiActionsPage.js"),
+  "AdminAiActionsPage",
+);
+const LazyAdminAiAgentCommunicationTestPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiAgentCommunicationTestPage.js"),
+  "AdminAiAgentCommunicationTestPage",
+);
+const LazyAdminAiAutonomyPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiAutonomyPage.js"),
+  "AdminAiAutonomyPage",
+);
+const LazyAdminAiCredentialsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiCredentialsPage.js"),
+  "AdminAiCredentialsPage",
+);
+const LazyAdminAiKnowledgePage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiKnowledgePage.js"),
+  "AdminAiKnowledgePage",
+);
+const LazyAdminAiRunsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiRunsPage.js"),
+  "AdminAiRunsPage",
+);
+const LazyAdminAiSkillsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiSkillsPage.js"),
+  "AdminAiSkillsPage",
+);
+const LazyAdminAuditPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAuditPage.js"),
+  "AdminAuditPage",
+);
+const LazyAdminAuditTrailPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAuditTrailPage.js"),
+  "AdminAuditTrailPage",
+);
+const LazyAdminCommercialRulesPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminCommercialRulesPage.js"),
+  "AdminCommercialRulesPage",
+);
+const LazyAdminDuplicatesPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminDuplicatesPage.js"),
+  "AdminDuplicatesPage",
+);
+const LazyAdminIntegrationsPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminIntegrationsPage.js"),
+  "AdminIntegrationsPage",
+);
+const LazyAdminOrganizationPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminOrganizationPage.js"),
+  "AdminOrganizationPage",
+);
+const LazyAdminPipelinesPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminPipelinesPage.js"),
+  "AdminPipelinesPage",
+);
+const LazyAdminReadAiUnmatchedPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminReadAiUnmatchedPage.js"),
+  "AdminReadAiUnmatchedPage",
+);
+const LazyAdminDataRetentionPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminDataRetentionPage.js"),
+  "AdminDataRetentionPage",
+);
+const LazyAdminPrivacyPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminPrivacyPage.js"),
+  "AdminPrivacyPage",
+);
+const LazyAdminUsersPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminUsersPage.js"),
+  "AdminUsersPage",
+);
 
 export const adminOrganizationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/organization",
-  component: AdminOrganizationPage,
+  component: LazyAdminOrganizationPage,
 });
 
 export const adminUsersRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/users",
-  component: () => <AdminUsersPage initialTab="lista" />,
+  component: () => <LazyAdminUsersPage initialTab="lista" />,
 });
 
 /** Reaproveita a mesma tela de Usuários com a aba "Equipes" pré-selecionada (doc 10 §2 item 7, mesmo padrão do protótipo). */
 export const adminTeamsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/teams",
-  component: () => <AdminUsersPage initialTab="equipes" />,
+  component: () => <LazyAdminUsersPage initialTab="equipes" />,
 });
 
 /** Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real. */
 export const adminIntegrationsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/integrations",
-  component: AdminIntegrationsPage,
+  component: LazyAdminIntegrationsPage,
 });
 
 /** Fase 9 (doc 10 §3/§6) — limite real de desconto sem escalonamento, editável só pelo Administrador da Organização. */
 export const adminCommercialRulesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/commercial-rules",
-  component: AdminCommercialRulesPage,
+  component: LazyAdminCommercialRulesPage,
 });
 
 /** Fase 22 (doc 12 §3/§6) — CRUD real de pipeline/etapas, só Administrador da Organização. */
 export const adminPipelinesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/pipelines",
-  component: AdminPipelinesPage,
+  component: LazyAdminPipelinesPage,
 });
 
 /** Fase 7 do doc 14 — fila de resolução manual das reuniões do Read.ai sem casamento automático. */
 export const adminReadAiUnmatchedRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/integrations/read-ai/unmatched",
-  component: AdminReadAiUnmatchedPage,
+  component: LazyAdminReadAiUnmatchedPage,
 });
 
 // =============================================================================================
@@ -73,75 +128,75 @@ export const adminReadAiUnmatchedRoute = createRoute({
 export const adminAiSkillsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/skills",
-  component: AdminAiSkillsPage,
+  component: LazyAdminAiSkillsPage,
 });
 
 export const adminAiKnowledgeRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/knowledge",
-  component: AdminAiKnowledgePage,
+  component: LazyAdminAiKnowledgePage,
 });
 
 export const adminAiAutonomyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/autonomy",
-  component: AdminAiAutonomyPage,
+  component: LazyAdminAiAutonomyPage,
 });
 
 export const adminAiCredentialsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/credentials",
-  component: AdminAiCredentialsPage,
+  component: LazyAdminAiCredentialsPage,
 });
 
 export const adminAiRunsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/runs",
-  component: AdminAiRunsPage,
+  component: LazyAdminAiRunsPage,
 });
 
 /** Fase 7 do doc 14 — "desfazer ação de IA" em um clique (ai_action_undo_log). */
 export const adminAiActionsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/actions",
-  component: AdminAiActionsPage,
+  component: LazyAdminAiActionsPage,
 });
 
 export const adminPrivacyRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/privacy",
-  component: AdminPrivacyPage,
+  component: LazyAdminPrivacyPage,
 });
 
 export const adminAuditRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/audit",
-  component: AdminAuditPage,
+  component: LazyAdminAuditPage,
 });
 
 /** Fase 11 (doc 10 §3) — trilha de auditoria GERAL (empresas, oportunidades, propostas etc.), distinta de `adminAuditRoute` (Fase 10, auditoria de IA). */
 export const adminAuditTrailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/audit-trail",
-  component: AdminAuditTrailPage,
+  component: LazyAdminAuditTrailPage,
 });
 
 export const adminAiAgentCommunicationTestRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/agents/communication/test",
-  component: AdminAiAgentCommunicationTestPage,
+  component: LazyAdminAiAgentCommunicationTestPage,
 });
 
 /** Fase 1 do doc 14 — LGPD: política de retenção, pedidos de titular e exportação do tenant. */
 export const adminDataRetentionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/data-retention",
-  component: AdminDataRetentionPage,
+  component: LazyAdminDataRetentionPage,
 });
 
 /** Fase 7 do doc 14 — deduplicação assistida de empresas/pessoas (candidatos, preview, merge reversível). */
 export const adminDuplicatesRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/duplicates",
-  component: AdminDuplicatesPage,
+  component: LazyAdminDuplicatesPage,
 });

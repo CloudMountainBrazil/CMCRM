@@ -23,6 +23,10 @@ name: CI (production)
 #     operacional da Fase 5 ("SBOM e dashboard por último").
 #   - Fase 6 (Observabilidade): não adiciona job aqui — usa o pipeline de release (gancho
 #     da Fase 5) para publicar metadados de release nos dashboards.
+#   - Doc 18 Fase 2 (auditoria de qualidade, frontend): job "test-web" adicionado —
+#     apps/web tinha ZERO gate de teste automatizado antes desta fase (só apps/api).
+#     Vitest puro (jsdom), sem service container de Postgres (frontend não fala direto
+#     com o banco).
 
 on:
   push:
@@ -206,6 +210,36 @@ jobs:
         with:
           name: coverage-api
           path: artifacts/test-results/fase-02/coverage/api
+          retention-days: 30
+
+  test-web:
+    name: test-web
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    # Doc 18 (auditoria de qualidade) Fase 2, item 8: apps/web tinha ZERO gate de teste no
+    # CI antes desta fase (só apps/api, ver comentário do topo deste arquivo). Vitest puro
+    # (jsdom + @testing-library/react) sem Postgres/service container -- diferente do job
+    # "test" (api), não precisa de banco.
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Vitest (apps/web) com coverage
+        run: pnpm --filter web run test:cov
+      - name: Publicar coverage como artifact do run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-web
+          path: artifacts/test-results/fase-02-frontend/coverage/web
           retention-days: 30
 
   build:
