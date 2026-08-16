@@ -7,7 +7,7 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { IntegrationsTemporalClientService } from "./integrations-temporal-client.service.js";
 import { verifyGooglePushToken } from "./google/verify-push-token.js";
 import { verifySharedSecret } from "./shared/verify-shared-secret.js";
-import { decryptSecret } from "./shared/token-crypto.js";
+import { decryptSecret } from "integrations-security";
 
 interface GooglePubsubEnvelope {
   message?: { data?: string; messageId?: string };

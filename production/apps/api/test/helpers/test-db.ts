@@ -138,19 +138,27 @@ async function ensureBusinessWriteProfile(org: SyntheticOrg): Promise<string> {
     .executeTakeFirst();
   if (existing) return existing.id;
 
+  // Achado real da Fase 1 do doc 18 (item 1 — testes de integração de billing/users-teams):
+  // este fixture tinha "approvals.decide"/"ai.governance" hardcoded, capacidades que o
+  // seed REAL de "executivo-comercial" (SYSTEM_PROFILE_SEEDS) nunca concedeu — um teste de
+  // autorização escrito contra o "member" genérico via este helper media uma cota maior que
+  // qualquer usuário real desse perfil jamais tem. Deriva de SYSTEM_PROFILE_SEEDS, a MESMA
+  // fonte de verdade que `assignProfileBySlug` já usa, para nunca mais divergir do real.
+  const seed = SYSTEM_PROFILE_SEEDS.find((candidate) => candidate.slug === "executivo-comercial");
+  if (!seed) {
+    throw new Error(
+      'slug "executivo-comercial" ausente de SYSTEM_PROFILE_SEEDS — fixture desatualizado',
+    );
+  }
+
   const created = await getMigratorDb()
     .insertInto("permission_profiles")
     .values({
       organization_id: org.id,
-      slug: "executivo-comercial",
-      name: "Executivo Comercial",
-      capabilities: JSON.stringify([
-        "business.write",
-        "reports.view",
-        "sales_targets.write",
-        "approvals.decide",
-        "ai.governance",
-      ]),
+      slug: seed.slug,
+      name: seed.name,
+      job_role: seed.job_role,
+      capabilities: JSON.stringify(seed.capabilities),
       is_system: true,
     })
     .returning("id")

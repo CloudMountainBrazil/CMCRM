@@ -24,7 +24,8 @@
     "migrate:test:up": "DOTENV_CONFIG_PATH=.env.test tsx scripts/migrate.ts up",
     "migrate:test:down-all": "DOTENV_CONFIG_PATH=.env.test tsx scripts/migrate.ts down-all",
     "bootstrap:test:roles": "DOTENV_CONFIG_PATH=.env.test tsx scripts/bootstrap-roles.ts",
-    "test:setup": "pnpm run db:test:up && pnpm run bootstrap:test:roles && pnpm run migrate:test:up && pnpm run bootstrap:test:roles"
+    "test:setup": "pnpm run db:test:up && pnpm run bootstrap:test:roles && pnpm run migrate:test:up && pnpm run bootstrap:test:roles",
+    "db:test:reset": "pnpm run db:test:down && pnpm run test:setup"
   },
   "dependencies": {
     "kysely": "0.29.4",

@@ -17,7 +17,7 @@ import {
   exchangeGoogleCodeForTokens,
   loadGoogleOAuthEnvConfig,
 } from "../google/oauth-client.js";
-import { encryptSecret } from "../shared/token-crypto.js";
+import { encryptSecret } from "integrations-security";
 
 export interface CalendarConnectionSummary {
   status: string;

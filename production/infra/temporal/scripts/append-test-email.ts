@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { ImapFlow } from "imapflow";
 import { createDb, createPool, withTenant } from "db";
-import { decryptSecret } from "../src/integrations/token-crypto.js";
+import { decryptSecret } from "integrations-security";
 
 /**
  * doc 12 §3 Fase 13 — injeta uma mensagem REAL na caixa IMAP real de uma conexão já

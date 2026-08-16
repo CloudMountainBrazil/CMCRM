@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { Inject, Injectable, OnModuleDestroy } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { Connection, WorkflowClient } from "@temporalio/client";
 
 /**
@@ -24,8 +25,6 @@ export interface CmsaasAiProxyTestWorkflowResult {
   errorMessage?: string;
 }
 
-const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
-
 /**
  * Cliente Temporal do módulo `billing` (Fase 12, doc 10 §3) — mesma instalação real de
  * `production/infra/temporal` já em produção desde a Fase 3. Diferente de
@@ -38,16 +37,21 @@ const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
 export class BillingTemporalClientService implements OnModuleDestroy {
   private clientPromise: Promise<WorkflowClient> | undefined;
   private connection: Connection | undefined;
+  private readonly taskQueue: string;
+
+  constructor(@Inject(ConfigService) private readonly config: ConfigService) {
+    this.taskQueue = this.config.get<string>("TEMPORAL_TASK_QUEUE") ?? "cmcrm-prod-crm";
+  }
 
   private async getClient(): Promise<WorkflowClient> {
     if (!this.clientPromise) {
       this.clientPromise = Connection.connect({
-        address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+        address: this.config.get<string>("TEMPORAL_ADDRESS") ?? "127.0.0.1:7233",
       }).then((connection) => {
         this.connection = connection;
         return new WorkflowClient({
           connection,
-          namespace: process.env.TEMPORAL_NAMESPACE ?? "default",
+          namespace: this.config.get<string>("TEMPORAL_NAMESPACE") ?? "default",
         });
       });
     }
@@ -59,7 +63,7 @@ export class BillingTemporalClientService implements OnModuleDestroy {
   ): Promise<CmsaasAiProxyTestWorkflowResult> {
     const client = await this.getClient();
     return client.execute("cmsaasAiProxyTestWorkflow", {
-      taskQueue: TASK_QUEUE,
+      taskQueue: this.taskQueue,
       workflowId: `cmsaas-ai-proxy-test-${randomUUID()}`,
       args: [input],
     });

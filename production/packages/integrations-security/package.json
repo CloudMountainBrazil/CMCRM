@@ -1,0 +1,23 @@
+{
+  "name": "integrations-security",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Doc 18 §2 Fase 1, item 4 — consolida host-guard.ts (allowlist SSRF) e token-crypto.ts (AES-256-GCM de tokens de integração em repouso) num pacote único, antes duplicados byte a byte entre apps/api e infra/temporal. Cada consumidor importa o dist/ compilado (mesmo padrão de packages/db) — os 2 processos continuam independentemente deployáveis.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "typescript": "6.0.3",
+    "vitest": "^3.2.4"
+  }
+}

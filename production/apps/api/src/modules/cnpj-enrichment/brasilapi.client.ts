@@ -1,3 +1,4 @@
+import { Logger } from "@nestjs/common";
 import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
 
 /**
@@ -34,6 +35,8 @@ interface BrasilApiResponse {
 
 export class CnpjLookupNotFoundError extends Error {}
 export class CnpjLookupUpstreamError extends Error {}
+
+const logger = new Logger("BrasilApiClient");
 
 const BRASILAPI_TIMEOUT_MS = 10_000;
 
@@ -72,7 +75,7 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
      * da empresa desde a Fase 4 — repassar resposta de terceiro para dentro do CRM é a mesma
      * classe de achado que a Fase 2 corrigiu no provedor de IA. Fica no log, onde é útil.
      */
-    console.warn(`[brasilapi] ${response.status}: ${(await response.text()).slice(0, 500)}`);
+    logger.warn(`[brasilapi] ${response.status}: ${(await response.text()).slice(0, 500)}`);
     throw new CnpjLookupUpstreamError(
       `a BrasilAPI respondeu ${response.status} e não entregou os dados da Receita Federal`,
     );

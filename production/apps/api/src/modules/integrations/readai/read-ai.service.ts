@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
@@ -42,6 +42,8 @@ const DUAL_ANALYSIS_WINDOW_MS = 24 * 60 * 60 * 1000;
  */
 @Injectable()
 export class ReadAiService {
+  private readonly logger = new Logger(ReadAiService.name);
+
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CompaniesService) private readonly companies: CompaniesService,
@@ -263,9 +265,8 @@ export class ReadAiService {
         // Melhor esforço real (mesma disciplina do gatilho automático): o match em si já foi
         // persistido com sucesso — uma falha aqui só significa que o agente não rodou desta
         // vez, nunca desfaz o vínculo real já gravado.
-        console.error(
-          `[read-ai] falha ao disparar agente 'reunioes' após match manual (opportunity=${applied.opportunityId}, melhor esforço):`,
-          err instanceof Error ? err.message : err,
+        this.logger.error(
+          `[read-ai] falha ao disparar agente 'reunioes' após match manual (opportunity=${applied.opportunityId}, melhor esforço): ${err instanceof Error ? err.message : err}`,
         );
       }
     }

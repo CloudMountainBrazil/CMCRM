@@ -14,7 +14,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql, type Kysely } from "kysely";
 import { withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
-import { decryptSecret } from "../shared/token-crypto.js";
+import { decryptSecret } from "integrations-security";
 import { verifyReadaiSignature } from "./verify-readai-signature.js";
 import { parseReadaiWebhookPayload } from "./read-ai-webhook-payload.js";
 import { ReadAiTemporalClientService } from "./read-ai-temporal-client.service.js";

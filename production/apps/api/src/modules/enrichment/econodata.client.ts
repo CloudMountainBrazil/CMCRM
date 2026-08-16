@@ -1,3 +1,5 @@
+import { Logger } from "@nestjs/common";
+
 /**
  * Cliente real da **API v4 da Econodata** (`https://api.econodata.com.br/v4`).
  *
@@ -52,6 +54,8 @@
  * Econodata inclui, por exemplo, o identificador do cliente na conta. Traduzimos para mensagens
  * próprias, mantendo apenas o que o usuário precisa para agir.
  */
+
+const logger = new Logger("EconodataClient");
 
 const ECONODATA_BASE_URL = process.env.ECONODATA_BASE_URL ?? "https://api.econodata.com.br/v4";
 const ECONODATA_TIMEOUT_MS = 15_000;
@@ -305,7 +309,7 @@ function throwForStatus(status: number, problem: ProblemJson, retryAfter: string
      * conta. Ressalva levantada pela revisão de segurança da Fase 4.
      */
     if (problem.detail) {
-      console.warn(`[econodata] 422 recusou os parâmetros: ${problem.detail}`);
+      logger.warn(`[econodata] 422 recusou os parâmetros: ${problem.detail}`);
     }
     throw new EconodataUpstreamError(
       "a Econodata recusou os parâmetros da consulta (422) — erro de integração, não de dado do usuário",

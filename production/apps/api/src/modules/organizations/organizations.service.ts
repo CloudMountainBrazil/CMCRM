@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
@@ -44,6 +45,7 @@ export class OrganizationsService {
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
     @Inject(PermissionProfilesService)
     private readonly permissionProfiles: PermissionProfilesService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   /** Único uso legítimo de leitura fora de `withTenant()`: não existe tenant ainda. */
@@ -388,7 +390,7 @@ export class OrganizationsService {
    */
   async bootstrap(dto: BootstrapOrganizationDto) {
     if (
-      process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true" &&
+      this.config.get<string>("ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE") !== "true" &&
       (await this.hasAnyOrganization())
     ) {
       throw new ConflictException(
@@ -447,7 +449,7 @@ export class OrganizationsService {
       // resultado real da primeira antes de decidir se segue. Chave arbitrária fixa (não
       // depende de nenhuma linha existir ainda, ao contrário de `SELECT ... FOR UPDATE`).
       await sql`select pg_advisory_xact_lock(727001)`.execute(trx);
-      if (process.env.ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE !== "true") {
+      if (this.config.get<string>("ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE") !== "true") {
         const already = await trx
           .selectFrom("organizations")
           .select("id")

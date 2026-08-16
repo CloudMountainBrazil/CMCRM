@@ -15,7 +15,7 @@ import { OpportunitiesService } from "../opportunities/opportunities.service.js"
 import { PeopleService } from "../people/people.service.js";
 import { CustomEmailIntegrationService } from "../integrations/custom-email/custom-email-integration.service.js";
 import { describeError } from "../integrations/custom-email/custom-email-client.js";
-import { resolvePublicHost } from "../integrations/custom-email/host-guard.js";
+import { resolvePublicHost } from "integrations-security";
 // Reaproveitado do módulo `documents` (Fase 6 do Gate F) — utilitário de storage sem estado,
 // não é acesso a tabela de outro módulo (a regra absoluta doc 10 §2 item 3 é sobre SELECT em
 // tabela alheia, não sobre compartilhar uma função pura de ler/gravar bytes em disco).
