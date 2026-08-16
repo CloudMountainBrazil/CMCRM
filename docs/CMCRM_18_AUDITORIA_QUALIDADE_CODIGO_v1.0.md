@@ -423,8 +423,11 @@ entrou como Alto.
 - **[Fase 1, api]** `process.env` lido direto em 36 arquivos sem `ConfigService`
   central, apesar de `@nestjs/config` instalado.
 - **[Fase 1, api]** 3 usos de `console.warn`/`console.error` fora do logger estruturado.
-- **[Fase 2, web]** `AdminOrganizationPage.tsx:321` renderiza HTML sem DOMPurify
-  client-side (mitigado por sanitização server-side) — único caso fora do padrão.
+- **[Fase 2, web, corrigido]** `AdminOrganizationPage.tsx:321` renderizava HTML sem
+  DOMPurify client-side — nivelado, e consolidado com `communications-shared.tsx` num
+  `shared/sanitizeHtml.ts` único. Revisão de segurança dedicada da própria Fase 2 achou um
+  achado Médio nesse consolidado (`target="_blank"` sem `rel="noopener noreferrer"`,
+  reverse tabnabbing) — corrigido com hook do DOMPurify antes do fechamento.
 - **[Transversal]** 9 devDependencies de qualidade instaladas e nunca usadas (husky,
   lint-staged, jscpd, madge, depcheck, eslint-config-prettier, pino-pretty x2).
 - **[Transversal]** `@temporalio/client` importado em spec e2e sem estar declarado no
@@ -493,6 +496,39 @@ entrou como Alto.
   que o doc 18 pede prova real para: rodar local com `dist/` já presente de sessões
   anteriores mascara exatamente este tipo de gap.
 
+- **[Fase 2, web]** 4 das 7 funções de maior complexidade cognitiva ainda acima do limite
+  do linter (15): `AccountIntelligencePanel.tsx` (63), `AdminDuplicatesPage.tsx` (55),
+  `OpportunityDetailPage.tsx` (46), `CommunicationsQueueView.tsx` (45). `EmailQueueView.tsx`
+  (88) e `TodayPage.tsx` (83) foram decompostas nesta fase (teste de baseline escrito antes,
+  sem alterar asserção depois); `ReportsPage.tsx` (44, achado original do doc) já estava
+  abaixo do limite em `master` antes de a fase abrir — achado de descoberta desatualizado,
+  sem ação necessária (ver §4.4). Candidato natural para reabrir como continuação da Fase 2
+  se o dono priorizar.
+- **[Fase 2, web]** 37 das 41 ocorrências de `react-hooks/set-state-in-effect`
+  remanescentes. O hook único `useAsyncData` (`shared/useAsyncData.ts`, testado) resolve o
+  padrão dominante (~30 ocorrências de "buscar ao montar", técnica "ajustar estado durante o
+  render" documentada pelo React) e foi aplicado em `useCommunicationsQueue.ts` como prova;
+  falta migrar o resto (`TodayPage.tsx` mantém deliberadamente o próprio efeito de polling de
+  15s — ver comentário no arquivo — não é um bom candidato para o hook genérico).
+- **[Fase 2, web]** Consolidação do tratamento de erro de API aplicada só nas telas de maior
+  uso (Meu Dia, Oportunidades — 4 arquivos, componente `shared/InlineError.tsx` testado).
+  Descoberta durante a execução corrigiu a premissa do escopo original: o app não tinha
+  fragmentação toast-vs-inline (o `Toast` do design-system nunca chegou a ser montado de
+  verdade em produção) — 100% já era inline, só com variações de classe CSS copiadas.
+  ~64 arquivos (149 usos de `instanceof ApiError`, contagem real corrigida da estimativa do
+  doc de 49) ainda não migrados para `InlineError`.
+- **[Fase 2, web]** Prova visual (screenshot lado a lado Meu Dia/Oportunidades/Grupos
+  Econômicos) do critério de aceite do item 4 não foi capturada — `POST
+  /organizations/bootstrap` no ambiente de dev (`cmcrm-dev-01`) começou a falhar durante a
+  execução desta fase com `falha ao obter admin token: 400 invalid_grant "Account is not
+  fully set up"` no service account do Keycloak, coincidindo com uma sessão paralela
+  observada como "Migrate Keycloak admin auth to client credentials" no mesmo host — não é
+  causado por nenhuma mudança desta fase (confirmado: `apps/web` não toca Keycloak). Coberto
+  em vez disso por teste unitário determinístico no valor limite exato do exemplo do doc
+  (`formatCurrencyBRL(250_000)` → `"R$ 250mil"`, `shared/currency.test.ts`) — as 3 telas
+  citadas agora importam a MESMA função de `shared/currency.ts`, então a divergência que o
+  doc registrou como Médio deixa de ser possível por construção, não só por observação.
+
 ### 4.4 Registrado, sem ação necessária (positivo ou decisão consciente)
 
 - `apps/api/src`: zero `any`/`@ts-ignore`/TODO real/console.log esquecido — tipagem e
@@ -520,6 +556,13 @@ entrou como Alto.
   `integrations-oauth`, `readai-webhook`, `communications-webhook`, `health`) validam
   HMAC/assinatura inline ou são intencionalmente públicos (OAuth callback, health check)
   — não é achado.
+- **[Fase 2, web]** `ReportsPage.tsx` — achado original do §2 (Fase 2, item 2) media
+  complexidade cognitiva 40 na função de `:444` na época da descoberta (Conversa 0,
+  15/08/2026). Rodando o lint real no início da Fase 2, o arquivo não tinha mais nenhum
+  aviso de `sonarjs/cognitive-complexity` — já havia sido corrigido/reestruturado por outro
+  trabalho mergeado em `master` no intervalo entre a descoberta e a abertura desta fase
+  (`git diff` confirma `ReportsPage.tsx` não tocado por esta fase). Achado de descoberta
+  desatualizado, sem ação necessária.
 
 ---
 
@@ -530,7 +573,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 | Fase | Status | Branch / PR | CI | Testes | Segurança | Data | Coerência da fase seguinte |
 |---|---|---|---|---|---|---|---|
 | 1 | fechada | eng/fase-01-backend-auditoria-qualidade / PR #25 | verde (8/8: build,lint,sast,sca,secrets,test,typecheck,iac-scan) | apps/api 247/247, integrations-security 22/22, infra-temporal 38/38 (typecheck/lint/build limpos) | revisão dedicada: 1 Alto corrigido (SSRF “::” perdido na consolidação de host-guard.ts, restaurado + teste de regressão), 1 Baixo aceito (evictExpired O(n), não bloqueante), zero Alto/Crítico aberto | 15/08/2026 | coerente (ver §5 nota) |
-| 2 | não iniciada | — | — | — | — | — | — |
+| 2 | fechada (parcial, débitos registrados) | eng/fase-02-frontend-auditoria-qualidade / PR #26 | verde (9/9: build,lint,sast,sca,secrets,test,test-web,typecheck,iac-scan; container-scan pula em PR, roda só em push master) | apps/web 35/35 novos (lint/typecheck/build/format limpos) | revisão dedicada: 1 Médio corrigido (reverse tabnabbing via `target` sem `rel`, hook DOMPurify), 1 Baixo corrigido (RouteErrorFallback alinhado à convenção ApiError), zero Alto/Crítico aberto | 16/08/2026 | coerente (ver §5 nota) |
 | 3 | não iniciada | — | — | — | — | — | — |
 
 A coluna **"Coerência da fase seguinte"** recebe a declaração do passo 6 do §6.2:
