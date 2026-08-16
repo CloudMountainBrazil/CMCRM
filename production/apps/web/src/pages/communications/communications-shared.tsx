@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import DOMPurify from "dompurify";
+import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { SkeletonStack, type BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
@@ -108,7 +108,7 @@ export function EmailBodyHtml({
           // para ESSA imagem específica, nunca trava o resto da mensagem.
         }
       }
-      if (!cancelled) setResolvedHtml(DOMPurify.sanitize(working, { ADD_ATTR: ["target"] }));
+      if (!cancelled) setResolvedHtml(sanitizeHtml(working));
     }
 
     void resolve();

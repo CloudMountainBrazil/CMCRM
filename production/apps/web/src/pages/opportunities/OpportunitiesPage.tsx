@@ -16,6 +16,7 @@ import {
   type KanbanColumn,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
+import { InlineError } from "../../shared/InlineError.js";
 import {
   listOpportunities,
   moveOpportunityStage,
@@ -410,12 +411,7 @@ export function OpportunitiesPage() {
         <CreateOpportunityDialog onCreated={addOpportunity} />
       </div>
 
-      {moveError ? (
-        <div className="flex items-start gap-2.5 rounded-ds border border-danger bg-danger-bg px-3.5 py-2.5 font-sans text-xs text-danger">
-          <span aria-hidden="true">⚠</span>
-          <span>{moveError}</span>
-        </div>
-      ) : null}
+      {moveError ? <InlineError message={moveError} variant="banner" /> : null}
 
       {loading || !pipelinesLoaded ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">

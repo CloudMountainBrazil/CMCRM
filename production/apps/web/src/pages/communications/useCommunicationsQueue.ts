@@ -16,13 +16,20 @@ export function useCommunicationsQueue(params?: { search?: string }) {
   const search = params?.search ?? "";
   const [data, setData] = useState<CommunicationDto[] | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [prevSearch, setPrevSearch] = useState(search);
 
-  // Só reseta pra loading quando a BUSCA muda de verdade — não a cada poll de 15s (evita
-  // regredir o comportamento silencioso original do WhatsApp, que nunca usa `search`, e
-  // evita a lista de e-mail "piscar" pra skeleton a cada poll enquanto o usuário lê).
-  useEffect(() => {
+  // Fase 2 (doc 18 §2 item 3): ajuste de estado DURANTE o render (não dentro de um efeito)
+  // quando `search` muda de verdade — mesmo padrão documentado do React para "resetar
+  // estado quando uma prop muda". Substitui o `useEffect(() => setData(null), [search])`
+  // original, que chamava `setState` sincronamente no corpo do efeito
+  // (`react-hooks/set-state-in-effect`). Só reseta pra loading quando a BUSCA muda de
+  // verdade — não a cada poll de 15s (evita regredir o comportamento silencioso original do
+  // WhatsApp, que nunca usa `search`, e evita a lista de e-mail "piscar" pra skeleton a cada
+  // poll enquanto o usuário lê).
+  if (search !== prevSearch) {
+    setPrevSearch(search);
     setData(null);
-  }, [search]);
+  }
 
   useEffect(() => {
     let cancelled = false;

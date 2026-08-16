@@ -1,7 +1,11 @@
-import { createRoute } from "@tanstack/react-router";
-import { MessagesPage } from "../../../pages/messages/MessagesPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { IntegrationGate } from "../../../shell/IntegrationGate.js";
 import { appRoute } from "../shell.js";
+
+const LazyMessagesPage = lazyRouteComponent(
+  () => import("../../../pages/messages/MessagesPage.js"),
+  "MessagesPage",
+);
 
 export const messagesRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -13,7 +17,7 @@ export const messagesRoute = createRoute({
    */
   component: () => (
     <IntegrationGate requires="messages">
-      <MessagesPage />
+      <LazyMessagesPage />
     </IntegrationGate>
   ),
 });

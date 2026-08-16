@@ -1,4 +1,5 @@
 import type { ApprovalCategory, ApprovalDto } from "../../api/approvals.js";
+import { formatEventDateTime } from "../../shared/datetime.js";
 
 export const APPROVAL_CATEGORY_LABEL: Record<ApprovalCategory, string> = {
   comerciais: "Comerciais",
@@ -38,11 +39,11 @@ export function requesterLabel(approval: ApprovalDto): string {
   return "Solicitação";
 }
 
+/**
+ * Fase 2 (doc 18 §2 item 4, achado real): `created_at` é `timestamptz` (migrations
+ * 0011/0042) e esta função não especificava fuso — caía no fuso do navegador. Corrigido
+ * delegando a `formatEventDateTime` (`shared/datetime.ts`), ancorada em América/São Paulo.
+ */
 export function formatApprovalDate(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatEventDateTime(iso);
 }

@@ -1,16 +1,23 @@
-import { createRoute } from "@tanstack/react-router";
-import { EconomicGroupDetailPage } from "../../../pages/economic-groups/EconomicGroupDetailPage.js";
-import { EconomicGroupsPage } from "../../../pages/economic-groups/EconomicGroupsPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyEconomicGroupDetailPage = lazyRouteComponent(
+  () => import("../../../pages/economic-groups/EconomicGroupDetailPage.js"),
+  "EconomicGroupDetailPage",
+);
+const LazyEconomicGroupsPage = lazyRouteComponent(
+  () => import("../../../pages/economic-groups/EconomicGroupsPage.js"),
+  "EconomicGroupsPage",
+);
 
 export const economicGroupsListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups",
-  component: EconomicGroupsPage,
+  component: LazyEconomicGroupsPage,
 });
 
 export const economicGroupDetailRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/groups/$groupId",
-  component: EconomicGroupDetailPage,
+  component: LazyEconomicGroupDetailPage,
 });

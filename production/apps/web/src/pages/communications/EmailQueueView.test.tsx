@@ -1,0 +1,199 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { CommunicationDto, CommunicationMessageDto } from "../../api/communications.js";
+import type { ShellData } from "../../shell/useSession.js";
+
+const {
+  listCommunicationsMock,
+  listCommunicationMessagesMock,
+  sendCommunicationMessageMock,
+  claimCommunicationMock,
+} = vi.hoisted(() => ({
+  listCommunicationsMock: vi.fn(),
+  listCommunicationMessagesMock: vi.fn(),
+  sendCommunicationMessageMock: vi.fn(),
+  claimCommunicationMock: vi.fn(),
+}));
+
+vi.mock("../../api/communications.js", () => ({
+  listCommunications: listCommunicationsMock,
+  listCommunicationMessages: listCommunicationMessagesMock,
+  sendCommunicationMessage: sendCommunicationMessageMock,
+  claimCommunication: claimCommunicationMock,
+}));
+
+vi.mock("../../shell/useSession.js", () => ({
+  useShellData: (): ShellData => ({
+    organization: {
+      id: "org-1",
+      name: "Empresa Azul",
+      slug: "empresa-azul",
+      emailSignatureTemplate: null,
+      uploadMaxBytes: 10_000_000,
+    },
+    user: {
+      id: "u1",
+      name: "Ana Vendas",
+      email: "ana@empresaazul.test",
+      role: "member",
+      phone: null,
+      jobTitle: "Executiva de contas",
+    },
+    navCounts: { communications: 0, approvals: 0, leads: 0, messages: 0 },
+    whatsappConfigured: false,
+    presalesConfigured: false,
+    loading: false,
+  }),
+}));
+
+const { EmailQueueView } = await import("./EmailQueueView.js");
+
+function buildThread(overrides: Partial<CommunicationDto> = {}): CommunicationDto {
+  return {
+    id: "comm-1",
+    channel: "email",
+    contactPhone: "",
+    contactEmail: "carlos@comprador.test",
+    contactName: "Carlos Comprador",
+    subject: "Proposta comercial",
+    status: "aguardando_humano",
+    companyId: null,
+    companyName: null,
+    opportunityId: null,
+    opportunityName: null,
+    personId: null,
+    personName: null,
+    assigneeUserId: null,
+    assigneeUserName: null,
+    createdByUserId: null,
+    lastMessageAt: "2026-08-15T12:00:00.000Z",
+    lastMessagePreview: "Segue a proposta em anexo.",
+    lastMessageDirection: "inbound",
+    createdAt: "2026-08-14T12:00:00.000Z",
+    updatedAt: "2026-08-15T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function buildMessage(overrides: Partial<CommunicationMessageDto> = {}): CommunicationMessageDto {
+  return {
+    id: "msg-1",
+    direction: "inbound",
+    kind: "text",
+    body: "Segue a proposta em anexo.",
+    bodyHtml: null,
+    waMessageId: null,
+    deliveryStatus: null,
+    authorUserId: null,
+    authorName: null,
+    sentAt: "2026-08-15T12:00:00.000Z",
+    attachments: [],
+    ...overrides,
+  };
+}
+
+/**
+ * Fase 2 (doc 18 §2 item 2): baseline de `EmailQueueView` (cc88, maior função do app) ANTES
+ * de decompor em subcomponentes — cobre seleção de thread, abertura do composer
+ * (responder/encaminhar/nota), envio, e assumir conversa. Roda de novo, sem alterar nenhuma
+ * asserção, depois da decomposição.
+ */
+describe("EmailQueueView", () => {
+  beforeEach(() => {
+    listCommunicationsMock.mockReset().mockResolvedValue([buildThread()]);
+    listCommunicationMessagesMock.mockReset().mockResolvedValue([buildMessage()]);
+    sendCommunicationMessageMock.mockReset().mockResolvedValue(undefined);
+    claimCommunicationMock.mockReset().mockResolvedValue(undefined);
+  });
+
+  it("carrega a fila, seleciona a 1ª thread automaticamente e mostra a mensagem", async () => {
+    render(<EmailQueueView />);
+
+    await waitFor(() => expect(screen.getByTestId("email-thread-item")).toBeInTheDocument());
+    expect(
+      within(screen.getByTestId("email-thread-list")).getByText("Proposta comercial"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("email-message-card")).toHaveTextContent(
+        "Segue a proposta em anexo.",
+      ),
+    );
+  });
+
+  it("abrir composer de resposta pré-preenche destinatário e assunto, e enviar chama a API", async () => {
+    const user = userEvent.setup();
+    render(<EmailQueueView />);
+    await waitFor(() => expect(screen.getByTestId("email-message-card")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Responder" }));
+    expect(screen.getByTestId("email-compose-panel")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("carlos@comprador.test")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Re: Proposta comercial")).toBeInTheDocument();
+
+    const editor = screen.getByLabelText("Corpo do e-mail");
+    await user.type(editor, "Obrigado pelo contato.");
+
+    await user.click(screen.getByTestId("email-send-button"));
+
+    await waitFor(() => expect(sendCommunicationMessageMock).toHaveBeenCalledTimes(1));
+    const [threadId, payload] = sendCommunicationMessageMock.mock.calls[0]!;
+    expect(threadId).toBe("comm-1");
+    expect(payload.kind).toBe("text");
+    expect(payload.to).toEqual(["carlos@comprador.test"]);
+  });
+
+  it("encaminhar deixa o destinatário vazio e usa o prefixo Fwd:", async () => {
+    const user = userEvent.setup();
+    render(<EmailQueueView />);
+    await waitFor(() => expect(screen.getByTestId("email-message-card")).toBeInTheDocument());
+
+    await user.click(screen.getByTestId("email-forward-button"));
+    expect(screen.getByDisplayValue("Fwd: Proposta comercial")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("destinatario@exemplo.com")).toHaveValue("");
+  });
+
+  it("nota interna envia sem destinatário/assunto", async () => {
+    const user = userEvent.setup();
+    render(<EmailQueueView />);
+    await waitFor(() => expect(screen.getByTestId("email-message-card")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Nota interna" }));
+    await user.type(
+      screen.getByPlaceholderText("Escreva uma nota interna…"),
+      "Cliente pediu desconto.",
+    );
+    await user.click(screen.getByTestId("email-send-button"));
+
+    await waitFor(() => expect(sendCommunicationMessageMock).toHaveBeenCalledTimes(1));
+    const [, payload] = sendCommunicationMessageMock.mock.calls[0]!;
+    expect(payload.kind).toBe("note");
+    expect(payload.body).toBe("Cliente pediu desconto.");
+  });
+
+  it("assumir conversa chama claimCommunication quando a thread não tem responsável", async () => {
+    const user = userEvent.setup();
+    render(<EmailQueueView />);
+    await waitFor(() => expect(screen.getByTestId("email-message-card")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Assumir" }));
+    await waitFor(() => expect(claimCommunicationMock).toHaveBeenCalledWith("comm-1"));
+  });
+
+  it("troca de pasta e filtro de status filtram a lista de threads", async () => {
+    listCommunicationsMock.mockResolvedValue([
+      buildThread({ id: "comm-1", subject: "Recebido", lastMessageDirection: "inbound" }),
+      buildThread({ id: "comm-2", subject: "Enviado", lastMessageDirection: "outbound" }),
+    ]);
+    const user = userEvent.setup();
+    render(<EmailQueueView />);
+    await waitFor(() => expect(screen.getByTestId("email-thread-list")).toBeInTheDocument());
+    const threadList = () => within(screen.getByTestId("email-thread-list"));
+    await waitFor(() => expect(threadList().getByText("Recebido")).toBeInTheDocument());
+    expect(threadList().queryByText("Enviado")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("email-folder-sent"));
+    await waitFor(() => expect(threadList().getByText("Enviado")).toBeInTheDocument());
+    expect(threadList().queryByText("Recebido")).not.toBeInTheDocument();
+  });
+});

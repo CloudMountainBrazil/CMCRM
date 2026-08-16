@@ -5,8 +5,10 @@ import {
   claimCommunication,
   listCommunicationMessages,
   sendCommunicationMessage,
+  type CommunicationDto,
   type CommunicationMessageDto,
   type CommunicationStatus,
+  type SendMessagePayload,
 } from "../../api/communications.js";
 import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
@@ -47,6 +49,13 @@ function htmlToPlainTextFallback(html: string): string {
       .replace(/\s+/g, " ")
       .trim()
   );
+}
+
+/** Filtro client-side pela direção da mensagem mais recente — não é sincronização real de pastas IMAP. */
+function filterByFolder(emails: CommunicationDto[], folder: Folder): CommunicationDto[] {
+  if (folder === "inbox") return emails.filter((c) => c.lastMessageDirection !== "outbound");
+  if (folder === "sent") return emails.filter((c) => c.lastMessageDirection === "outbound");
+  return emails;
 }
 
 function threadDisplaySubject(
@@ -95,6 +104,486 @@ function CollapsedMessageRow({
   );
 }
 
+/** Trilha de pastas (inbox/sent/all) + filtro de status. Filtro client-side pela direção da mensagem mais recente — não é sincronização real de pastas IMAP. */
+function FolderRail({
+  folder,
+  statusFilter,
+  folderCounts,
+  onSelectFolder,
+  onSelectStatus,
+}: {
+  folder: Folder;
+  statusFilter: CommunicationStatus | null;
+  folderCounts: Record<Folder, number>;
+  onSelectFolder: (folder: Folder) => void;
+  onSelectStatus: (status: CommunicationStatus) => void;
+}) {
+  return (
+    <div
+      className="flex w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5"
+      data-testid="email-folder-rail"
+    >
+      {(["inbox", "sent", "all"] as Folder[]).map((f) => (
+        <button
+          key={f}
+          type="button"
+          data-testid={`email-folder-${f}`}
+          onClick={() => onSelectFolder(f)}
+          className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-sans text-[12.5px] ${
+            folder === f
+              ? "bg-mist font-semibold text-accent"
+              : "text-text-soft hover:bg-neutral-100"
+          }`}
+        >
+          {FOLDER_LABEL[f]}
+          <span className="font-mono text-[10.5px] text-text-muted">{folderCounts[f]}</span>
+        </button>
+      ))}
+      <div className="mt-2.5 px-2.5 pb-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+        Status
+      </div>
+      {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map(
+        (status) => (
+          <button
+            key={status}
+            type="button"
+            data-testid={`email-status-filter-${status}`}
+            onClick={() => onSelectStatus(status)}
+            className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-[11.5px] ${
+              statusFilter === status
+                ? "bg-neutral-100 text-text"
+                : "text-text-muted hover:bg-neutral-100"
+            }`}
+          >
+            <span
+              className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+              style={{ backgroundColor: "currentColor" }}
+            />
+            {STATUS_LABEL[status]}
+          </button>
+        ),
+      )}
+    </div>
+  );
+}
+
+/** Lista de threads da pasta/filtro atual (não vazia — o estado vazio é decidido pelo chamador). */
+function ThreadList({
+  emails,
+  selectedId,
+  onSelect,
+}: {
+  emails: CommunicationDto[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div
+      className="flex w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-border"
+      data-testid="email-thread-list"
+    >
+      {emails.map((communication) => (
+        <button
+          key={communication.id}
+          type="button"
+          data-testid="email-thread-item"
+          onClick={() => onSelect(communication.id)}
+          className={`flex flex-col gap-1 border-b border-border px-4 py-3 text-left hover:bg-neutral-50 ${
+            selectedId === communication.id ? "bg-mist" : ""
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-sans text-[13px] font-semibold text-text">
+              {threadDisplaySubject(
+                communication.subject,
+                communication.contactName,
+                communication.contactEmail,
+              )}
+            </span>
+            <Badge variant={STATUS_VARIANT[communication.status]}>
+              {STATUS_LABEL[communication.status]}
+            </Badge>
+          </div>
+          <span className="truncate font-sans text-[12px] text-text-muted">
+            {communication.contactName ?? communication.contactEmail ?? "—"}
+          </span>
+          <span className="truncate font-sans text-[12px] text-text-muted">
+            {communication.lastMessagePreview ?? "—"}
+          </span>
+          <span className="font-sans text-[11px] text-text-muted">
+            {formatTimestamp(communication.lastMessageAt)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Histórico da thread — mensagens antigas colapsadas (exceto as expandidas manualmente) + a mais recente sempre aberta. */
+function MessageHistory({
+  messagesLoading,
+  messages,
+  olderMessages,
+  latestMessage,
+  expandedMessageIds,
+  selected,
+  onExpand,
+}: {
+  messagesLoading: boolean;
+  messages: CommunicationMessageDto[];
+  olderMessages: CommunicationMessageDto[];
+  latestMessage: CommunicationMessageDto | undefined;
+  expandedMessageIds: Set<string>;
+  selected: { contactName: string | null; contactEmail: string | null };
+  onExpand: (messageId: string) => void;
+}) {
+  if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
+  if (messages.length === 0) {
+    return (
+      <span className="font-sans text-[12px] text-text-muted">
+        Nenhuma mensagem nesta thread ainda.
+      </span>
+    );
+  }
+  return (
+    <>
+      {olderMessages.map((message) =>
+        expandedMessageIds.has(message.id) ? (
+          <MessageCard key={message.id} message={message} selected={selected} />
+        ) : (
+          <CollapsedMessageRow
+            key={message.id}
+            message={message}
+            contactName={selected.contactName}
+            contactEmail={selected.contactEmail}
+            onExpand={() => onExpand(message.id)}
+          />
+        ),
+      )}
+      {latestMessage ? <MessageCard message={latestMessage} selected={selected} /> : null}
+    </>
+  );
+}
+
+/** Painel de composição — responder/encaminhar (destinatário+cc/bcc+assunto+rich text) ou nota interna (textarea simples). */
+function ComposerPanel({
+  composerMode,
+  composerSeq,
+  initialBodyHtml,
+  to,
+  onToChange,
+  ccBccVisible,
+  onShowCcBcc,
+  cc,
+  onCcChange,
+  bcc,
+  onBccChange,
+  subject,
+  onSubjectChange,
+  onBodyHtmlChange,
+  noteBody,
+  onNoteBodyChange,
+  sending,
+  sendDisabled,
+  onClose,
+  onSend,
+}: {
+  composerMode: ComposerMode;
+  composerSeq: number;
+  initialBodyHtml: string;
+  to: string;
+  onToChange: (value: string) => void;
+  ccBccVisible: boolean;
+  onShowCcBcc: () => void;
+  cc: string;
+  onCcChange: (value: string) => void;
+  bcc: string;
+  onBccChange: (value: string) => void;
+  subject: string;
+  onSubjectChange: (value: string) => void;
+  onBodyHtmlChange: (html: string) => void;
+  noteBody: string;
+  onNoteBodyChange: (value: string) => void;
+  sending: boolean;
+  sendDisabled: boolean;
+  onClose: () => void;
+  onSend: () => void;
+}) {
+  return (
+    <div
+      className="absolute inset-y-0 right-0 z-10 flex w-[600px] max-w-[92%] flex-col border-l border-border bg-surface shadow-[-4px_0_24px_rgba(22,50,79,0.12)]"
+      data-testid="email-compose-panel"
+    >
+      <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
+        <h3 className="font-sans text-[13px] font-semibold text-text">
+          {composerMode === "note"
+            ? "Nota interna"
+            : composerMode === "forward"
+              ? "Encaminhar"
+              : "Responder"}
+        </h3>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded p-1 text-text-muted hover:bg-neutral-100"
+          aria-label="Fechar"
+          data-testid="email-compose-close"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+        {composerMode !== "note" ? (
+          <>
+            <div className="flex items-center gap-2 border-b border-border pb-2">
+              <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">Para</span>
+              <Input
+                value={to}
+                onChange={(event) => onToChange(event.target.value)}
+                placeholder="destinatario@exemplo.com"
+                className="flex-1"
+              />
+              {!ccBccVisible ? (
+                <button
+                  type="button"
+                  onClick={onShowCcBcc}
+                  className="flex-shrink-0 font-sans text-[11px] text-accent"
+                >
+                  Cc/Cco
+                </button>
+              ) : null}
+            </div>
+            {ccBccVisible ? (
+              <>
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                    Cc
+                  </span>
+                  <Input
+                    value={cc}
+                    onChange={(event) => onCcChange(event.target.value)}
+                    placeholder="cc@exemplo.com"
+                    className="flex-1"
+                  />
+                </div>
+                <div className="flex items-center gap-2 border-b border-border pb-2">
+                  <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                    Cco
+                  </span>
+                  <Input
+                    value={bcc}
+                    onChange={(event) => onBccChange(event.target.value)}
+                    placeholder="cco@exemplo.com"
+                    className="flex-1"
+                  />
+                </div>
+              </>
+            ) : null}
+            <div className="flex items-center gap-2 border-b border-border pb-2">
+              <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
+                Assunto
+              </span>
+              <Input
+                value={subject}
+                onChange={(event) => onSubjectChange(event.target.value)}
+                className="flex-1"
+              />
+            </div>
+            <RichTextEditor
+              key={composerSeq}
+              initialHtml={initialBodyHtml}
+              onChangeHtml={onBodyHtmlChange}
+              ariaLabel="Corpo do e-mail"
+            />
+          </>
+        ) : (
+          <textarea
+            value={noteBody}
+            onChange={(event) => onNoteBodyChange(event.target.value)}
+            placeholder="Escreva uma nota interna…"
+            className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-shrink-0 justify-end gap-2 border-t border-border p-3">
+        <Button variant="secondary" onClick={onClose}>
+          Cancelar
+        </Button>
+        <Button
+          variant="primary"
+          disabled={sendDisabled}
+          onClick={onSend}
+          data-testid="email-send-button"
+        >
+          {sending ? "Enviando…" : composerMode === "note" ? "Adicionar nota" : "Enviar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Coluna do leitor — cabeçalho da thread, histórico, ações rápidas e o composer sobreposto. */
+function ReaderPane({
+  selected,
+  messagesLoading,
+  messages,
+  olderMessages,
+  latestMessage,
+  expandedMessageIds,
+  onExpand,
+  feedback,
+  composerOpen,
+  onOpenComposer,
+  onClaim,
+  composerProps,
+}: {
+  selected: CommunicationDto | null;
+  messagesLoading: boolean;
+  messages: CommunicationMessageDto[];
+  olderMessages: CommunicationMessageDto[];
+  latestMessage: CommunicationMessageDto | undefined;
+  expandedMessageIds: Set<string>;
+  onExpand: (messageId: string) => void;
+  feedback: string | null;
+  composerOpen: boolean;
+  onOpenComposer: (mode: ComposerMode) => void;
+  onClaim: () => void;
+  composerProps: Parameters<typeof ComposerPanel>[0];
+}) {
+  if (!selected) {
+    return (
+      <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
+        <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+          Selecione um e-mail.
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
+      <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
+        <div className="flex flex-col">
+          <span className="font-sans text-[14px] font-semibold text-text">
+            {threadDisplaySubject(selected.subject, selected.contactName, selected.contactEmail)}
+          </span>
+          <span className="font-sans text-[11px] text-text-muted">
+            {selected.contactName ? `${selected.contactName} · ` : ""}
+            {selected.contactEmail ?? "sem e-mail de contato"}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+          {!selected.assigneeUserId ? (
+            <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={onClaim}>
+              Assumir
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+        <MessageHistory
+          messagesLoading={messagesLoading}
+          messages={messages}
+          olderMessages={olderMessages}
+          latestMessage={latestMessage}
+          expandedMessageIds={expandedMessageIds}
+          selected={selected}
+          onExpand={onExpand}
+        />
+      </div>
+
+      {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+
+      {!composerOpen ? (
+        <div className="flex flex-shrink-0 gap-2 border-t border-border p-3">
+          <Button variant="primary" onClick={() => onOpenComposer("reply")}>
+            Responder
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => onOpenComposer("forward")}
+            data-testid="email-forward-button"
+          >
+            Encaminhar
+          </Button>
+          <Button variant="secondary" onClick={() => onOpenComposer("note")}>
+            Nota interna
+          </Button>
+        </div>
+      ) : null}
+
+      {composerOpen ? <ComposerPanel {...composerProps} /> : null}
+    </div>
+  );
+}
+
+/** Corpo da tela abaixo do cabeçalho: skeleton de carga, ou trilha de pastas + lista + leitor. */
+function EmailWorkspace(props: {
+  loading: boolean;
+  folder: Folder;
+  statusFilter: CommunicationStatus | null;
+  folderCounts: Record<Folder, number>;
+  onSelectFolder: (folder: Folder) => void;
+  onSelectStatus: (status: CommunicationStatus) => void;
+  emails: CommunicationDto[];
+  debouncedSearch: string;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  readerProps: Parameters<typeof ReaderPane>[0];
+}) {
+  if (props.loading) {
+    return (
+      <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-h-0 flex-1">
+      <FolderRail
+        folder={props.folder}
+        statusFilter={props.statusFilter}
+        folderCounts={props.folderCounts}
+        onSelectFolder={props.onSelectFolder}
+        onSelectStatus={props.onSelectStatus}
+      />
+      {props.emails.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center p-6">
+          <EmptyState
+            title={props.debouncedSearch ? "Nenhum e-mail encontrado" : "Nenhum e-mail nesta pasta"}
+            description={
+              props.debouncedSearch
+                ? "Nenhuma thread bate com essa busca."
+                : "A fila fica vazia até a primeira mensagem real chegar por e-mail (IMAP/SMTP ou OAuth Google/Microsoft já religados)."
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <ThreadList
+            emails={props.emails}
+            selectedId={props.selectedId}
+            onSelect={props.onSelect}
+          />
+          <ReaderPane {...props.readerProps} />
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Fase 12 ampliada (11/08/2026) — tela de e-mail estilo Outlook real (lista+leitor+compose
  * com assunto/CC/BCC/rich text/busca), substituindo a bolha de chat reaproveitada de
@@ -127,6 +616,12 @@ function CollapsedMessageRow({
  * backend só sabe responder dentro de uma comunicação já existente
  * (`POST /communications/:id/messages`). Criar isso é trabalho de backend novo, fora desta
  * rodada — botão fingido/fake teria sido pior que não ter o botão.
+ *
+ * Fase 2 (doc 18 §2 item 2): componente decomposto (cc88 → orquestrador + 5 subcomponentes
+ * acima: `FolderRail`, `ThreadList`, `MessageHistory`, `ComposerPanel`, mais os já
+ * existentes `CollapsedMessageRow`/`MessageCard`). Mesma renderização, mesmos callbacks,
+ * comportamento provado igual por `EmailQueueView.test.tsx` (baseline escrito e verde ANTES
+ * da decomposição, sem alterar nenhuma asserção depois).
  */
 export function EmailQueueView() {
   const { user: shellUser, organization: shellOrganization } = useShellData();
@@ -170,27 +665,29 @@ export function EmailQueueView() {
     sent: allEmails.filter((c) => c.lastMessageDirection === "outbound").length,
     all: allEmails.length,
   };
-  const byFolder = allEmails.filter((c) => {
-    if (folder === "inbox") return c.lastMessageDirection !== "outbound";
-    if (folder === "sent") return c.lastMessageDirection === "outbound";
-    return true;
-  });
+  const byFolder = filterByFolder(allEmails, folder);
   const emails = statusFilter ? byFolder.filter((c) => c.status === statusFilter) : byFolder;
   const selected = allEmails.find((c) => c.id === selectedId) ?? null;
 
-  useEffect(() => {
-    const first = emails[0];
-    if (
-      !queue.loading &&
-      (selectedId === null || !emails.some((e) => e.id === selectedId)) &&
-      first
-    ) {
-      setSelectedId(first.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `emails` é um array novo a cada render (filter); reagir a `queue.data`/`selectedId`/pasta/status evita loop
-  }, [queue.loading, queue.data, selectedId, folder, statusFilter]);
+  // Fase 2 (doc 18 §2 item 3): ajuste de estado DURANTE o render — mesma técnica do bloco
+  // abaixo. Substitui o `useEffect` original que chamava `setSelectedId` sincronamente no
+  // topo do efeito sempre que a seleção ficava inválida (pasta/status mudou, ou a thread
+  // selecionada sumiu da fila). Determinístico: converge em uma renderização extra, sem
+  // laço (a condição fica falsa assim que `selectedId` aponta para uma thread existente).
+  const firstEmail = emails[0];
+  const selectionIsStale = selectedId === null || !emails.some((e) => e.id === selectedId);
+  if (!queue.loading && selectionIsStale && firstEmail) {
+    setSelectedId(firstEmail.id);
+  }
 
-  useEffect(() => {
+  // Fase 2 (doc 18 §2 item 3): ajuste de estado DURANTE o render (não dentro de um efeito)
+  // quando `selectedId` muda — mesmo padrão documentado do React para "resetar estado
+  // quando uma prop muda". Substitui o bloco de `setComposerOpen(false)`/.../`setMessages([])`
+  // que rodava sincronamente no topo do `useEffect` original
+  // (`react-hooks/set-state-in-effect`), sem mudar nenhum valor resultante.
+  const [prevSelectedId, setPrevSelectedId] = useState(selectedId);
+  if (selectedId !== prevSelectedId) {
+    setPrevSelectedId(selectedId);
     setComposerOpen(false);
     setCcBccVisible(false);
     setCc("");
@@ -198,12 +695,13 @@ export function EmailQueueView() {
     setNoteBody("");
     setBodyHtml("");
     setExpandedMessageIds(new Set());
-    if (!selectedId) {
-      setMessages([]);
-      return;
-    }
+    setMessages([]);
+    if (selectedId) setMessagesLoading(true);
+  }
+
+  useEffect(() => {
+    if (!selectedId) return;
     let cancelled = false;
-    setMessagesLoading(true);
     listCommunicationMessages(selectedId).then((result) => {
       if (!cancelled) {
         setMessages(result);
@@ -263,26 +761,30 @@ export function EmailQueueView() {
     }
   }
 
+  function buildSendPayload(): SendMessagePayload | null {
+    if (composerMode === "note") {
+      return noteBody.trim() ? { body: noteBody.trim(), kind: "note" } : null;
+    }
+    const plainTextFallback = htmlToPlainTextFallback(bodyHtml);
+    if (!plainTextFallback) return null;
+    return {
+      body: plainTextFallback,
+      bodyHtml,
+      kind: "text",
+      subject: subject.trim() || undefined,
+      to: parseEmailList(to).length > 0 ? parseEmailList(to) : undefined,
+      cc: ccBccVisible && parseEmailList(cc).length > 0 ? parseEmailList(cc) : undefined,
+      bcc: ccBccVisible && parseEmailList(bcc).length > 0 ? parseEmailList(bcc) : undefined,
+    };
+  }
+
   async function handleSend() {
     if (!selected) return;
+    const payload = buildSendPayload();
+    if (!payload) return;
     setSending(true);
     try {
-      if (composerMode === "note") {
-        if (!noteBody.trim()) return;
-        await sendCommunicationMessage(selected.id, { body: noteBody.trim(), kind: "note" });
-      } else {
-        const plainTextFallback = htmlToPlainTextFallback(bodyHtml);
-        if (!plainTextFallback) return;
-        await sendCommunicationMessage(selected.id, {
-          body: plainTextFallback,
-          bodyHtml,
-          kind: "text",
-          subject: subject.trim() || undefined,
-          to: parseEmailList(to).length > 0 ? parseEmailList(to) : undefined,
-          cc: ccBccVisible && parseEmailList(cc).length > 0 ? parseEmailList(cc) : undefined,
-          bcc: ccBccVisible && parseEmailList(bcc).length > 0 ? parseEmailList(bcc) : undefined,
-        });
-      }
+      await sendCommunicationMessage(selected.id, payload);
       const refreshed = await listCommunicationMessages(selected.id);
       setMessages(refreshed);
       setFeedback(composerMode === "note" ? "Nota interna adicionada." : "E-mail enviado.");
@@ -297,8 +799,9 @@ export function EmailQueueView() {
     }
   }
 
-  const sendDisabled =
-    sending || (composerMode === "note" ? !noteBody.trim() : !htmlToPlainTextFallback(bodyHtml));
+  const composerHasContent =
+    composerMode === "note" ? Boolean(noteBody.trim()) : Boolean(htmlToPlainTextFallback(bodyHtml));
+  const sendDisabled = sending || !composerHasContent;
   const olderMessages = messages.slice(0, -1);
   const latestMessage = messages[messages.length - 1];
 
@@ -324,335 +827,55 @@ export function EmailQueueView() {
         </Button>
       </div>
 
-      {queue.loading ? (
-        <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
-        </div>
-      ) : (
-        <div className="flex min-h-0 flex-1">
-          <div
-            className="flex w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5"
-            data-testid="email-folder-rail"
-          >
-            {(["inbox", "sent", "all"] as Folder[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                data-testid={`email-folder-${f}`}
-                onClick={() => setFolder(f)}
-                className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left font-sans text-[12.5px] ${
-                  folder === f
-                    ? "bg-mist font-semibold text-accent"
-                    : "text-text-soft hover:bg-neutral-100"
-                }`}
-              >
-                {FOLDER_LABEL[f]}
-                <span className="font-mono text-[10.5px] text-text-muted">{folderCounts[f]}</span>
-              </button>
-            ))}
-            <div className="mt-2.5 px-2.5 pb-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
-              Status
-            </div>
-            {(["aguardando_humano", "em_atendimento", "resolvida"] as CommunicationStatus[]).map(
-              (status) => (
-                <button
-                  key={status}
-                  type="button"
-                  data-testid={`email-status-filter-${status}`}
-                  onClick={() => setStatusFilter((current) => (current === status ? null : status))}
-                  className={`flex items-center gap-2 rounded-md px-2.5 py-1 text-left font-sans text-[11.5px] ${
-                    statusFilter === status
-                      ? "bg-neutral-100 text-text"
-                      : "text-text-muted hover:bg-neutral-100"
-                  }`}
-                >
-                  <span
-                    className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
-                    style={{ backgroundColor: "currentColor" }}
-                  />
-                  {STATUS_LABEL[status]}
-                </button>
-              ),
-            )}
-          </div>
-
-          {emails.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <EmptyState
-                title={debouncedSearch ? "Nenhum e-mail encontrado" : "Nenhum e-mail nesta pasta"}
-                description={
-                  debouncedSearch
-                    ? "Nenhuma thread bate com essa busca."
-                    : "A fila fica vazia até a primeira mensagem real chegar por e-mail (IMAP/SMTP ou OAuth Google/Microsoft já religados)."
-                }
-              />
-            </div>
-          ) : (
-            <>
-              <div
-                className="flex w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-border"
-                data-testid="email-thread-list"
-              >
-                {emails.map((communication) => (
-                  <button
-                    key={communication.id}
-                    type="button"
-                    data-testid="email-thread-item"
-                    onClick={() => setSelectedId(communication.id)}
-                    className={`flex flex-col gap-1 border-b border-border px-4 py-3 text-left hover:bg-neutral-50 ${
-                      selectedId === communication.id ? "bg-mist" : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-sans text-[13px] font-semibold text-text">
-                        {threadDisplaySubject(
-                          communication.subject,
-                          communication.contactName,
-                          communication.contactEmail,
-                        )}
-                      </span>
-                      <Badge variant={STATUS_VARIANT[communication.status]}>
-                        {STATUS_LABEL[communication.status]}
-                      </Badge>
-                    </div>
-                    <span className="truncate font-sans text-[12px] text-text-muted">
-                      {communication.contactName ?? communication.contactEmail ?? "—"}
-                    </span>
-                    <span className="truncate font-sans text-[12px] text-text-muted">
-                      {communication.lastMessagePreview ?? "—"}
-                    </span>
-                    <span className="font-sans text-[11px] text-text-muted">
-                      {formatTimestamp(communication.lastMessageAt)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-                {selected ? (
-                  <>
-                    <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-                      <div className="flex flex-col">
-                        <span className="font-sans text-[14px] font-semibold text-text">
-                          {threadDisplaySubject(
-                            selected.subject,
-                            selected.contactName,
-                            selected.contactEmail,
-                          )}
-                        </span>
-                        <span className="font-sans text-[11px] text-text-muted">
-                          {selected.contactName ? `${selected.contactName} · ` : ""}
-                          {selected.contactEmail ?? "sem e-mail de contato"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={STATUS_VARIANT[selected.status]}>
-                          {STATUS_LABEL[selected.status]}
-                        </Badge>
-                        {!selected.assigneeUserId ? (
-                          <Button
-                            variant="secondary"
-                            className="h-7 px-2.5 text-xs"
-                            onClick={handleClaim}
-                          >
-                            Assumir
-                          </Button>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-                      {messagesLoading ? (
-                        <SkeletonStack widths={["40%", "60%", "30%"]} />
-                      ) : messages.length === 0 ? (
-                        <span className="font-sans text-[12px] text-text-muted">
-                          Nenhuma mensagem nesta thread ainda.
-                        </span>
-                      ) : (
-                        <>
-                          {olderMessages.map((message) =>
-                            expandedMessageIds.has(message.id) ? (
-                              <MessageCard key={message.id} message={message} selected={selected} />
-                            ) : (
-                              <CollapsedMessageRow
-                                key={message.id}
-                                message={message}
-                                contactName={selected.contactName}
-                                contactEmail={selected.contactEmail}
-                                onExpand={() =>
-                                  setExpandedMessageIds((prev) => new Set(prev).add(message.id))
-                                }
-                              />
-                            ),
-                          )}
-                          {latestMessage ? (
-                            <MessageCard message={latestMessage} selected={selected} />
-                          ) : null}
-                        </>
-                      )}
-                    </div>
-
-                    {feedback ? (
-                      <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p>
-                    ) : null}
-
-                    {!composerOpen ? (
-                      <div className="flex flex-shrink-0 gap-2 border-t border-border p-3">
-                        <Button variant="primary" onClick={() => openComposer("reply")}>
-                          Responder
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          onClick={() => openComposer("forward")}
-                          data-testid="email-forward-button"
-                        >
-                          Encaminhar
-                        </Button>
-                        <Button variant="secondary" onClick={() => openComposer("note")}>
-                          Nota interna
-                        </Button>
-                      </div>
-                    ) : null}
-
-                    {composerOpen ? (
-                      <div
-                        className="absolute inset-y-0 right-0 z-10 flex w-[600px] max-w-[92%] flex-col border-l border-border bg-surface shadow-[-4px_0_24px_rgba(22,50,79,0.12)]"
-                        data-testid="email-compose-panel"
-                      >
-                        <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-                          <h3 className="font-sans text-[13px] font-semibold text-text">
-                            {composerMode === "note"
-                              ? "Nota interna"
-                              : composerMode === "forward"
-                                ? "Encaminhar"
-                                : "Responder"}
-                          </h3>
-                          <button
-                            type="button"
-                            onClick={() => setComposerOpen(false)}
-                            className="rounded p-1 text-text-muted hover:bg-neutral-100"
-                            aria-label="Fechar"
-                            data-testid="email-compose-close"
-                          >
-                            <svg
-                              width="16"
-                              height="16"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                            >
-                              <path d="M18 6L6 18M6 6l12 12" />
-                            </svg>
-                          </button>
-                        </div>
-
-                        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-                          {composerMode !== "note" ? (
-                            <>
-                              <div className="flex items-center gap-2 border-b border-border pb-2">
-                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                                  Para
-                                </span>
-                                <Input
-                                  value={to}
-                                  onChange={(event) => setTo(event.target.value)}
-                                  placeholder="destinatario@exemplo.com"
-                                  className="flex-1"
-                                />
-                                {!ccBccVisible ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => setCcBccVisible(true)}
-                                    className="flex-shrink-0 font-sans text-[11px] text-accent"
-                                  >
-                                    Cc/Cco
-                                  </button>
-                                ) : null}
-                              </div>
-                              {ccBccVisible ? (
-                                <>
-                                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                                      Cc
-                                    </span>
-                                    <Input
-                                      value={cc}
-                                      onChange={(event) => setCc(event.target.value)}
-                                      placeholder="cc@exemplo.com"
-                                      className="flex-1"
-                                    />
-                                  </div>
-                                  <div className="flex items-center gap-2 border-b border-border pb-2">
-                                    <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                                      Cco
-                                    </span>
-                                    <Input
-                                      value={bcc}
-                                      onChange={(event) => setBcc(event.target.value)}
-                                      placeholder="cco@exemplo.com"
-                                      className="flex-1"
-                                    />
-                                  </div>
-                                </>
-                              ) : null}
-                              <div className="flex items-center gap-2 border-b border-border pb-2">
-                                <span className="w-10 flex-shrink-0 font-sans text-[11px] text-text-muted">
-                                  Assunto
-                                </span>
-                                <Input
-                                  value={subject}
-                                  onChange={(event) => setSubject(event.target.value)}
-                                  className="flex-1"
-                                />
-                              </div>
-                              <RichTextEditor
-                                key={composerSeq}
-                                initialHtml={initialBodyHtml}
-                                onChangeHtml={setBodyHtml}
-                                ariaLabel="Corpo do e-mail"
-                              />
-                            </>
-                          ) : (
-                            <textarea
-                              value={noteBody}
-                              onChange={(event) => setNoteBody(event.target.value)}
-                              placeholder="Escreva uma nota interna…"
-                              className="min-h-[140px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
-                            />
-                          )}
-                        </div>
-
-                        <div className="flex flex-shrink-0 justify-end gap-2 border-t border-border p-3">
-                          <Button variant="secondary" onClick={() => setComposerOpen(false)}>
-                            Cancelar
-                          </Button>
-                          <Button
-                            variant="primary"
-                            disabled={sendDisabled}
-                            onClick={handleSend}
-                            data-testid="email-send-button"
-                          >
-                            {sending
-                              ? "Enviando…"
-                              : composerMode === "note"
-                                ? "Adicionar nota"
-                                : "Enviar"}
-                          </Button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </>
-                ) : (
-                  <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
-                    Selecione um e-mail.
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+      <EmailWorkspace
+        loading={queue.loading}
+        folder={folder}
+        statusFilter={statusFilter}
+        folderCounts={folderCounts}
+        onSelectFolder={setFolder}
+        onSelectStatus={(status) =>
+          setStatusFilter((current) => (current === status ? null : status))
+        }
+        emails={emails}
+        debouncedSearch={debouncedSearch}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        readerProps={{
+          selected,
+          messagesLoading,
+          messages,
+          olderMessages,
+          latestMessage,
+          expandedMessageIds,
+          onExpand: (messageId) => setExpandedMessageIds((prev) => new Set(prev).add(messageId)),
+          feedback,
+          composerOpen,
+          onOpenComposer: openComposer,
+          onClaim: () => void handleClaim(),
+          composerProps: {
+            composerMode,
+            composerSeq,
+            initialBodyHtml,
+            to,
+            onToChange: setTo,
+            ccBccVisible,
+            onShowCcBcc: () => setCcBccVisible(true),
+            cc,
+            onCcChange: setCc,
+            bcc,
+            onBccChange: setBcc,
+            subject,
+            onSubjectChange: setSubject,
+            onBodyHtmlChange: setBodyHtml,
+            noteBody,
+            onNoteBodyChange: setNoteBody,
+            sending,
+            sendDisabled,
+            onClose: () => setComposerOpen(false),
+            onSend: () => void handleSend(),
+          },
+        }}
+      />
     </div>
   );
 }

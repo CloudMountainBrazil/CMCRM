@@ -1,9 +1,13 @@
-import { createRoute } from "@tanstack/react-router";
-import { MyAccountPage } from "../../../pages/my-account/MyAccountPage.js";
+import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
+
+const LazyMyAccountPage = lazyRouteComponent(
+  () => import("../../../pages/my-account/MyAccountPage.js"),
+  "MyAccountPage",
+);
 
 export const myAccountRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/my-account",
-  component: MyAccountPage,
+  component: LazyMyAccountPage,
 });
