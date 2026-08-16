@@ -300,13 +300,14 @@ jobs:
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
       - name: Vitest (infra/temporal)
-        # Chave de teste FAKE, fixa e commitada de proposito (mesmo espirito das credenciais
-        # do Postgres de teste acima) -- so test/imap-sync-real.spec.ts usa (cifra/decifra a
-        # senha de teste do Greenmail efemero em memoria, nunca persiste nada real). NUNCA
-        # reaproveitar este valor em .env real (apps/api/infra/temporal de producao/dev).
-        env:
-          INTEGRATIONS_TOKEN_ENCRYPTION_KEY: xJ3T9FGrTcScig8rHS7UEYEPYRpkV5iojP/8MpNjDN8=
-        run: pnpm --filter infra-temporal run test
+        # Achado real (PR #28): uma chave fake HARDCODED aqui disparava falso-positivo real
+        # do gitleaks (parece um segredo de verdade, mesmo sendo fake) -- gerada em runtime
+        # em vez disso. So test/imap-sync-real.spec.ts usa (cifra/decifra a senha de teste do
+        # Greenmail efemero em memoria dentro do MESMO processo, nunca persiste nem precisa
+        # ser estavel entre execucoes).
+        run: |
+          export INTEGRATIONS_TOKEN_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          pnpm --filter infra-temporal run test
 
   test-db:
     name: test-db
