@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -238,6 +239,7 @@ export function AdminIntegrationsPage() {
             label: "E-mail",
             content: (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {/* eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc18 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio). */}
                 {data.connections.map((connection) => {
                   const badge = statusBadge(connection.status);
                   const error = connectError[connection.provider] || connection.errorMessage;
@@ -285,7 +287,7 @@ export function AdminIntegrationsPage() {
                       ) : null}
 
                       {error ? (
-                        <p className="break-words font-sans text-[11px] text-danger">{error}</p>
+                        <InlineError message={error} className="break-words text-[11px]" />
                       ) : null}
 
                       <div className="flex justify-end gap-2 pt-1">

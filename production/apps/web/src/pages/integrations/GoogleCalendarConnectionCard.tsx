@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, Button, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 function statusBadge(status: CalendarConnectionSummaryDto["status"]): {
   label: string;
@@ -42,20 +44,18 @@ export function GoogleCalendarConnectionCard({
   /** Vem do redirect de callback OAuth (mensagem de sucesso/erro), controlado por quem usa o card. */
   banner?: { tone: "success" | "danger"; text: string } | null;
 }) {
-  const [connection, setConnection] = useState<CalendarConnectionSummaryDto | null>(null);
-  const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function refetch() {
-    setLoading(true);
-    getConnection()
-      .then(setConnection)
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(refetch, [])` para `useAsyncData` —
+   * mesmo caso de `CustomEmailConnectionCard.tsx`.
+   */
+  const connectionQuery = useAsyncData<CalendarConnectionSummaryDto>(getConnection, []);
+  const connection = connectionQuery.data;
+  const loading = connectionQuery.loading;
+  const refetch = connectionQuery.refetch;
 
   async function handleConnect() {
     setConnecting(true);
@@ -118,9 +118,9 @@ export function GoogleCalendarConnectionCard({
           {banner.text}
         </p>
       ) : null}
-      {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="break-words text-[11px]" /> : null}
       {connection.errorMessage ? (
-        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">

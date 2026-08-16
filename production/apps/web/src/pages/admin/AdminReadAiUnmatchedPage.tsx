@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, EmptyState, Input, SkeletonStack } from "design-system";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
@@ -149,7 +150,7 @@ export function AdminReadAiUnmatchedPage() {
       title="Read.ai — reuniões sem associação"
       description="Reuniões recebidas do Read.ai que o matching automático não conseguiu casar sozinho com empresa/oportunidade — associe manualmente ou descarte (ex. 1:1 interna)."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       {meetings.length === 0 ? (
         <EmptyState
@@ -258,7 +259,7 @@ export function AdminReadAiUnmatchedPage() {
                     </select>
                   ) : null}
                   {resolving.error ? (
-                    <p className="font-sans text-[11px] text-danger">{resolving.error}</p>
+                    <InlineError message={resolving.error} className="text-[11px]" />
                   ) : null}
                   <div className="flex gap-2">
                     <Button

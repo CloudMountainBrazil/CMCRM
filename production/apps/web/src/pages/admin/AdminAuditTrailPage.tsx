@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Button, EmptyState, Select, SkeletonStack } from "design-system";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
@@ -96,36 +98,35 @@ export function formatFieldValue(value: unknown): string {
  * de agente de IA — escopo diferente e intencional, não tocado aqui.
  */
 export function AdminAuditTrailPage() {
-  const [entries, setEntries] = useState<AuditLogEntryDto[]>([]);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [entityTable, setEntityTable] = useState(ALL_TABLES);
   const [action, setAction] = useState(ALL_ACTIONS);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    setLoading(true);
-    setError(null);
-    listAuditLog({
-      entityTable: entityTable === ALL_TABLES ? undefined : entityTable,
-      action: action === ALL_ACTIONS ? undefined : action,
-      page,
-      pageSize: PAGE_SIZE,
-    })
-      .then((result) => {
-        setEntries(result.items);
-        setTotal(result.total);
-      })
-      .catch((err) =>
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Não foi possível carregar a trilha de auditoria.",
-        ),
-      )
-      .finally(() => setLoading(false));
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` (sem guarda de `cancelled` —
+   * respostas fora de ordem podiam se sobrescrever, achado real corrigido de graça pela
+   * migração: `useAsyncData` já ignora respostas de gerações antigas) para `useAsyncData`.
+   */
+  const auditQuery = useAsyncData<{ items: AuditLogEntryDto[]; total: number }>(async () => {
+    try {
+      const result = await listAuditLog({
+        entityTable: entityTable === ALL_TABLES ? undefined : entityTable,
+        action: action === ALL_ACTIONS ? undefined : action,
+        page,
+        pageSize: PAGE_SIZE,
+      });
+      return { items: result.items, total: result.total };
+    } catch (err) {
+      throw new Error(
+        err instanceof ApiError ? err.message : "Não foi possível carregar a trilha de auditoria.",
+        { cause: err },
+      );
+    }
   }, [entityTable, action, page]);
+  const entries = auditQuery.data?.items ?? [];
+  const total = auditQuery.data?.total ?? 0;
+  const loading = auditQuery.loading;
+  const error = auditQuery.error?.message ?? null;
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -162,7 +163,7 @@ export function AdminAuditTrailPage() {
       {loading ? (
         <SkeletonStack />
       ) : error ? (
-        <p className="font-sans text-[12px] text-danger">{error}</p>
+        <InlineError message={error} />
       ) : entries.length === 0 ? (
         <EmptyState
           title="Nenhum registro de auditoria ainda"

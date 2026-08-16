@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -21,6 +22,7 @@ import { ApiError } from "../../api/client.js";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /**
  * **Pipeline** — visão gerencial (doc 14 §2 Fase 5 escopo 1, decisão D18).
@@ -73,11 +75,9 @@ function sampleLabel(stage: StageDurationDto): string {
   return `n=${stage.sampleSize}`;
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc31 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function PipelinePage() {
   const navigate = useNavigate();
-  const [data, setData] = useState<PipelineManagementDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [pipelineFilter, setPipelineFilter] = useState("todos");
   const [dealTypeFilter, setDealTypeFilter] = useState("todos");
 
@@ -85,25 +85,27 @@ export function PipelinePage() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `load` só era
+   * chamada por este efeito (nenhum outro handler reaproveita/aguarda), caso puro de "buscar
+   * quando os filtros mudam".
+   */
+  const pipelineQuery = useAsyncData<PipelineManagementDto>(async () => {
     try {
-      const result = await getPipelineManagement({
+      return await getPipelineManagement({
         pipelineId: pipelineFilter === "todos" ? undefined : pipelineFilter,
         dealType: dealTypeFilter === "todos" ? undefined : dealTypeFilter,
       });
-      setData(result);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível carregar o pipeline.");
-    } finally {
-      setLoading(false);
+      throw new Error(
+        err instanceof ApiError ? err.message : "Não foi possível carregar o pipeline.",
+        { cause: err },
+      );
     }
   }, [pipelineFilter, dealTypeFilter]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const data = pipelineQuery.data;
+  const loading = pipelineQuery.loading;
+  const error = pipelineQuery.error?.message ?? null;
 
   /**
    * Execução real do agente Gestor Comercial sobre as tools novas desta fase
@@ -550,11 +552,12 @@ export function PipelinePage() {
           </Button>
         </div>
 
-        {aiError ? (
-          <p className="rounded-ds border border-danger-border bg-danger-surface px-3 py-2 font-sans text-[12px] text-danger-text">
-            {aiError}
-          </p>
-        ) : null}
+        {/* Fase 2.5 (doc 18 §2.5 item 3): banner original usava classes Tailwind inexistentes
+            (border-danger-border/bg-danger-surface/text-danger-text — nenhum token real do
+            design system, nunca renderizavam borda/fundo/texto vermelho de verdade) — achado
+            novo corrigido ao migrar para InlineError, que usa os tokens reais (border-danger/
+            bg-danger-bg/text-danger). */}
+        {aiError ? <InlineError message={aiError} variant="banner" /> : null}
 
         {aiRun && !aiError ? (
           <div className="flex flex-col gap-2">

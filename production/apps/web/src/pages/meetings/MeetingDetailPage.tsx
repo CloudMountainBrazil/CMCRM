@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { Badge, EmptyState, SkeletonStack } from "design-system";
@@ -20,6 +21,7 @@ const POLL_INTERVAL_MS = 15_000;
  * backend-first: esta página pode ser fechada e reaberta (ou o processo que iniciou o upload
  * pode morrer) que o resultado aparece aqui assim que o worker terminar, sem WebSocket.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc27 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function MeetingDetailPage() {
   const params = useParams({ strict: false }) as { meetingId?: string };
   const meetingId = params.meetingId;
@@ -151,7 +153,7 @@ export function MeetingDetailPage() {
         </div>
       ) : null}
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       {meeting.status === "processando" ? (
         <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
@@ -163,11 +165,11 @@ export function MeetingDetailPage() {
       ) : null}
 
       {meeting.status === "falha" ? (
-        <div className="rounded-ds border border-danger bg-danger-bg px-3.5 py-3">
-          <p className="font-sans text-xs text-danger">
-            {meeting.processingError ?? "Falha no processamento."}
-          </p>
-        </div>
+        <InlineError
+          message={meeting.processingError ?? "Falha no processamento."}
+          variant="banner"
+          className="text-xs"
+        />
       ) : null}
 
       {meeting.status === "processada" ? (

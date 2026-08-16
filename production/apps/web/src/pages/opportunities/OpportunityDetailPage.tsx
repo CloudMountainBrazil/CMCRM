@@ -1,6 +1,6 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { InlineError } from "../../shared/InlineError.js";
 import {
   Badge,
   type BadgeVariant,
@@ -114,6 +114,573 @@ interface PendingAdvance {
   nextAction: string;
   expectedCloseDate: string;
   outcomeReason: string;
+}
+
+interface OpportunityCoreData {
+  opportunity: OpportunityListItemDto;
+  pipelines: PipelineDto[];
+  meetings: MeetingDto[];
+  communications: CommunicationDto[];
+}
+
+/**
+ * Fase 2.5 (doc 18 §2.5 item 1): busca oportunidade + pipelines + reuniões + comunicações em
+ * paralelo, extraída do `useEffect` de carga de `OpportunityDetailPage` (o corpo inline do
+ * efeito contribuía para a complexidade cognitiva do componente, cc46 → decomposto). Mesmo
+ * contrato de antes: `onError` dispara em qualquer falha (404 real ou erro de rede — o
+ * `catch` original também não distinguia), `isCancelled` evita `setState` após desmontagem.
+ */
+async function loadOpportunityCore(
+  opportunityId: string,
+  isCancelled: () => boolean,
+  onLoaded: (data: OpportunityCoreData) => void,
+  onError: () => void,
+): Promise<void> {
+  try {
+    const [opportunityData, pipelinesData, meetingsData, communicationsData] = await Promise.all([
+      getOpportunity(opportunityId),
+      listPipelines(),
+      listMeetings({ opportunityId }),
+      listCommunications({ opportunityId }),
+    ]);
+    if (!isCancelled()) {
+      onLoaded({
+        opportunity: opportunityData,
+        pipelines: pipelinesData,
+        meetings: meetingsData,
+        communications: communicationsData,
+      });
+    }
+  } catch {
+    if (!isCancelled()) onError();
+  }
+}
+
+/**
+ * `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) — buscado à
+ * parte para um 403 real (perfil sem a permissão) não derrubar o resto da página, só a aba
+ * "Histórico" (mesmo padrão de `CompanyDetailPage`). Extraída pelo mesmo motivo de
+ * `loadOpportunityCore` acima.
+ */
+/**
+ * O pipeline que ATENDE o tipo de negócio desta oportunidade, quando não é o pipeline em que
+ * ela está. `undefined` nos dois casos em que não há nada a oferecer: já está no funil certo,
+ * ou nenhum pipeline declara atender aquele tipo. Extraída de `OpportunityDetailPage`
+ * (Fase 2.5, doc 18 §2.5 item 1).
+ */
+function findWrongPipeline(
+  pipelines: PipelineDto[],
+  opportunity: OpportunityListItemDto,
+): PipelineDto | undefined {
+  return pipelines.find(
+    (pipeline) =>
+      pipeline.dealType === opportunity.dealType && pipeline.id !== opportunity.pipelineId,
+  );
+}
+
+/** Próxima etapa aberta do pipeline, na ordem — extraída de `OpportunityDetailPage`. */
+function findNextOpenStage(
+  stages: PipelineStageDto[],
+  opportunity: OpportunityListItemDto,
+): PipelineStageDto | undefined {
+  const openStagesOrdered = stages
+    .filter((stage) => stage.type === "aberta")
+    .sort((a, b) => a.order - b.order);
+  const currentOpenIndex = openStagesOrdered.findIndex(
+    (candidate) => candidate.id === opportunity.stageId,
+  );
+  if (currentOpenIndex < 0 || currentOpenIndex >= openStagesOrdered.length - 1) return undefined;
+  return openStagesOrdered[currentOpenIndex + 1];
+}
+
+async function loadAuditTrail(
+  opportunityId: string,
+  isCancelled: () => boolean,
+  onEntries: (items: AuditLogEntryDto[]) => void,
+  onForbidden: () => void,
+): Promise<void> {
+  try {
+    const page = await listAuditLog({ entityTable: "opportunities", entityId: opportunityId });
+    if (!isCancelled()) onEntries(page.items);
+  } catch (err) {
+    if (!isCancelled() && err instanceof ApiError && err.status === 403) onForbidden();
+  }
+}
+
+type AdvancePayload = { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string };
+
+/**
+ * Fase 2.5 (doc 18 §2.5 item 1): monta o payload de avanço a partir dos campos do formulário
+ * pendente, extraída de `submitAdvance` (função aninhada contribuía para a complexidade
+ * cognitiva de `OpportunityDetailPage`, cc46 → decomposto). `null` = campo obrigatório não
+ * preenchido, mesmo critério de validação de antes.
+ */
+function buildAdvancePayload(
+  stage: PipelineStageDto,
+  pendingAdvance: PendingAdvance,
+): AdvancePayload | null {
+  const payload: AdvancePayload = {};
+  if (stage.requiresNextAction) {
+    if (!pendingAdvance.nextAction.trim()) return null;
+    payload.nextAction = pendingAdvance.nextAction.trim();
+  }
+  if (stage.requiresExpectedCloseDate) {
+    const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
+    if (!iso) return null;
+    payload.expectedCloseDate = iso;
+  }
+  if (stage.type === "perdida") {
+    if (!pendingAdvance.outcomeReason.trim()) return null;
+    payload.outcomeReason = pendingAdvance.outcomeReason.trim();
+  }
+  return payload;
+}
+
+/**
+ * Fase 2.5 (doc 18 §2.5 item 1): campos condicionais do formulário de avanço pendente,
+ * extraídos da IIFE original dentro do `return` de `OpportunityDetailPage` (cc46 → decomposto
+ * em subcomponentes). Nenhuma marcação JSX mudou.
+ */
+function PendingAdvanceFields({
+  pendingAdvance,
+  stage,
+  onChangeNextAction,
+  onChangeCloseDate,
+  onChangeOutcomeReason,
+}: {
+  pendingAdvance: PendingAdvance;
+  stage: PipelineStageDto | undefined;
+  onChangeNextAction: (value: string) => void;
+  onChangeCloseDate: (value: string) => void;
+  onChangeOutcomeReason: (value: string) => void;
+}) {
+  if (!stage) return null;
+  return (
+    <>
+      {stage.requiresNextAction ? (
+        <label className="flex flex-col gap-1.5 font-sans text-xs">
+          <span className="font-medium text-text-soft">Próxima ação</span>
+          <Input
+            value={pendingAdvance.nextAction}
+            onChange={(event) => onChangeNextAction(event.target.value)}
+            error={pendingAdvance.nextAction.trim().length === 0}
+          />
+        </label>
+      ) : null}
+      {stage.requiresExpectedCloseDate ? (
+        <label className="flex flex-col gap-1.5 font-sans text-xs">
+          <span className="font-medium text-text-soft">Previsão de fechamento</span>
+          <Input
+            type="date"
+            value={pendingAdvance.expectedCloseDate}
+            onChange={(event) => onChangeCloseDate(event.target.value)}
+          />
+        </label>
+      ) : null}
+      {stage.type === "perdida" ? (
+        <label className="flex flex-col gap-1.5 font-sans text-xs">
+          <span className="font-medium text-text-soft">Motivo da perda</span>
+          <Input
+            value={pendingAdvance.outcomeReason}
+            onChange={(event) => onChangeOutcomeReason(event.target.value)}
+            error={pendingAdvance.outcomeReason.trim().length === 0}
+          />
+        </label>
+      ) : null}
+    </>
+  );
+}
+
+/** Bloco inteiro do formulário de avanço pendente (aviso + campos + ações) — extraído de `OpportunityDetailPage`. */
+function PendingAdvanceBlock({
+  pendingAdvance,
+  stages,
+  onChangeNextAction,
+  onChangeCloseDate,
+  onChangeOutcomeReason,
+  onCancel,
+  onSubmit,
+}: {
+  pendingAdvance: PendingAdvance;
+  stages: PipelineStageDto[];
+  onChangeNextAction: (value: string) => void;
+  onChangeCloseDate: (value: string) => void;
+  onChangeOutcomeReason: (value: string) => void;
+  onCancel: () => void;
+  onSubmit: () => void;
+}) {
+  const stage = stages.find((s) => s.id === pendingAdvance.targetStageId);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
+        <span aria-hidden="true">⚠</span>
+        <span>
+          Não foi possível avançar para {stage?.name} — faltam dados obrigatórios. Corrija abaixo
+          para continuar.
+        </span>
+      </div>
+      <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
+        <PendingAdvanceFields
+          pendingAdvance={pendingAdvance}
+          stage={stage}
+          onChangeNextAction={onChangeNextAction}
+          onChangeCloseDate={onChangeCloseDate}
+          onChangeOutcomeReason={onChangeOutcomeReason}
+        />
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={onSubmit}>
+            Salvar e avançar
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Cabeçalho (nome/badge/ações/resumo) — extraído de `OpportunityDetailPage`. */
+function OpportunityHeader({
+  opportunity,
+  closedBadge,
+  isClosed,
+  wrongPipeline,
+  nextStage,
+  rerouting,
+  rerouteError,
+  onReroute,
+  onAdvance,
+}: {
+  opportunity: OpportunityListItemDto;
+  closedBadge: ReturnType<typeof outcomeBadge>;
+  isClosed: boolean;
+  wrongPipeline: PipelineDto | undefined;
+  nextStage: PipelineStageDto | undefined;
+  rerouting: boolean;
+  rerouteError: string | null;
+  onReroute: () => void;
+  onAdvance: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[19px] font-semibold text-text">
+            {opportunity.name} · {opportunity.companyName}
+          </h1>
+          {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
+        </div>
+        <div className="flex gap-2">
+          {/*
+            Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
+            migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
+            humana explícita que move, e só aparece quando há de fato outro destino.
+          */}
+          {!isClosed && wrongPipeline ? (
+            <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
+              {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+            </Button>
+          ) : null}
+          {!isClosed && nextStage ? (
+            <Button variant="primary" onClick={onAdvance}>
+              Avançar
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      {rerouteError ? <InlineError message={rerouteError} /> : null}
+      <span className="font-sans text-xs text-text-soft">
+        {[
+          opportunity.stageName,
+          formatCurrencyBRL(opportunityValueNumber(opportunity)),
+          isClosed ? undefined : `Fechamento ${formatCloseDate(opportunity.expectedCloseDate)}`,
+          opportunity.ownerName,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+    </div>
+  );
+}
+
+/** Banner de "oportunidade fechada" — extraído de `OpportunityDetailPage`. */
+function ClosedBanner({
+  closedBadge,
+  opportunity,
+}: {
+  closedBadge: NonNullable<ReturnType<typeof outcomeBadge>>;
+  opportunity: OpportunityListItemDto;
+}) {
+  return (
+    <div
+      className={`rounded-ds border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
+    >
+      Oportunidade fechada como {closedBadge.label} —{" "}
+      {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
+    </div>
+  );
+}
+
+/** Aba "Visão geral" — extraída de `OpportunityDetailPage`. */
+function OverviewTab({
+  opportunity,
+  riskLevel,
+  isClosed,
+}: {
+  opportunity: OpportunityListItemDto;
+  riskLevel: ReturnType<typeof opportunityRiskLevel>;
+  isClosed: boolean;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <AccountCard title="Situação atual">
+        {opportunity.latestProposalSummary ? (
+          <p className="font-sans text-xs text-text">{opportunity.latestProposalSummary}</p>
+        ) : (
+          <CardEmpty>Sem resumo de situação registrado para esta oportunidade ainda.</CardEmpty>
+        )}
+      </AccountCard>
+      <AccountCard title="Detalhes comerciais">
+        <ListRow name="Etapa" meta={opportunity.stageName} />
+        <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
+        <ListRow name="Valor" meta={formatCurrencyBRL(opportunityValueNumber(opportunity))} />
+        <ListRow name="Origem" meta={opportunity.origin ?? "—"} />
+        {opportunity.presalesUserName ? (
+          <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
+        ) : null}
+      </AccountCard>
+      <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
+        {isClosed ? (
+          <ListRow name={opportunity.outcomeReason ?? "—"} />
+        ) : opportunity.nextAction ? (
+          <ListRow name={opportunity.nextAction} meta={opportunity.ownerName ?? undefined} />
+        ) : (
+          <CardEmpty>Nenhuma próxima ação registrada.</CardEmpty>
+        )}
+      </AccountCard>
+      <AccountCard title="Riscos">
+        <div className="flex items-center justify-between">
+          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            Nível
+          </span>
+          <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
+            {OPPORTUNITY_RISK_LABEL[riskLevel]}
+          </Badge>
+        </div>
+        {opportunity.risks && opportunity.risks.length > 0 ? (
+          opportunity.risks.map((risk, index) => (
+            <div key={index} className="flex items-start gap-1.5 font-sans text-xs text-warning">
+              <span aria-hidden="true">⚠</span>
+              <span>{risk}</span>
+            </div>
+          ))
+        ) : (
+          <CardEmpty>Nenhum risco registrado no momento.</CardEmpty>
+        )}
+      </AccountCard>
+    </div>
+  );
+}
+
+/** Aba "Comunicações" — extraída de `OpportunityDetailPage`. */
+function CommunicationsTab({
+  communications,
+  onOpenQueue,
+}: {
+  communications: CommunicationDto[];
+  onOpenQueue: () => void;
+}) {
+  if (communications.length === 0) {
+    return (
+      <EmptyState
+        title="Nenhuma conversa vinculada"
+        description="Comunicações associadas a esta oportunidade aparecem aqui."
+      />
+    );
+  }
+  return (
+    <AccountCard title="Conversas vinculadas">
+      {communications.map((communication) => (
+        // `communications` não tem rota própria por id (a fila em `/app/communications`
+        // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
+        // link morto (mesmo padrão de `CompanyDetailPage`).
+        <button
+          key={communication.id}
+          type="button"
+          className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+          onClick={onOpenQueue}
+        >
+          <span className="flex-1 font-sans text-xs font-semibold text-text">
+            {communication.contactName ?? communication.contactPhone} ·{" "}
+            {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
+          </span>
+          <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
+            {COMMUNICATION_STATUS_LABEL[communication.status]}
+          </Badge>
+        </button>
+      ))}
+    </AccountCard>
+  );
+}
+
+/** Aba "Reuniões" (nota de voz + lista) — extraída de `OpportunityDetailPage`. */
+function MeetingsTab({
+  canRecordAudio,
+  voiceNoteRecording,
+  voiceNoteBusy,
+  voiceNoteError,
+  voiceNoteResult,
+  meetings,
+  onStartRecording,
+  onStopRecording,
+  onFileChange,
+  fileInputRef,
+  onOpenMeeting,
+}: {
+  canRecordAudio: boolean;
+  voiceNoteRecording: boolean;
+  voiceNoteBusy: boolean;
+  voiceNoteError: string | null;
+  voiceNoteResult: MeetingDto | null;
+  meetings: MeetingDto[];
+  onStartRecording: () => void;
+  onStopRecording: () => void;
+  onFileChange: () => void;
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+  onOpenMeeting: (meetingId: string) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
+      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
+        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          Nota de voz
+        </h4>
+        <div className="flex flex-wrap items-center gap-2">
+          {canRecordAudio ? (
+            <Button
+              variant={voiceNoteRecording ? "danger" : "secondary"}
+              className="h-8 px-3 text-xs"
+              disabled={voiceNoteBusy}
+              onClick={() => (voiceNoteRecording ? onStopRecording() : onStartRecording())}
+            >
+              {voiceNoteRecording
+                ? "Parar gravação"
+                : voiceNoteBusy
+                  ? "Enviando…"
+                  : "Gravar nota de voz"}
+            </Button>
+          ) : null}
+          <span className="font-sans text-[11px] text-text-muted">
+            {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
+            áudio:
+          </span>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="audio/*"
+            disabled={voiceNoteBusy || voiceNoteRecording}
+            onChange={onFileChange}
+            className="font-sans text-xs text-text"
+          />
+        </div>
+        {voiceNoteRecording ? (
+          <p className="font-sans text-[11px] text-warning">
+            Gravando… clique em "Parar gravação" quando terminar.
+          </p>
+        ) : null}
+        {voiceNoteError ? <InlineError message={voiceNoteError} className="text-[11px]" /> : null}
+        {voiceNoteResult ? (
+          <div className="flex items-center gap-2">
+            <span className="font-sans text-[11px] text-text-muted">{voiceNoteResult.title}:</span>
+            <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
+              {MEETING_STATUS_LABEL[voiceNoteResult.status]}
+            </Badge>
+            {voiceNoteResult.status === "processando" ? (
+              <span className="font-sans text-[11px] text-text-muted">
+                processando de verdade no Temporal — esta aba pode ser fechada.
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {meetings.length === 0 ? (
+        <EmptyState
+          title="Nenhuma reunião vinculada"
+          description="Reuniões associadas a esta oportunidade aparecem aqui."
+        />
+      ) : (
+        <AccountCard title="Reuniões">
+          {meetings.map((meeting) => (
+            <button
+              key={meeting.id}
+              type="button"
+              className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
+              onClick={() => onOpenMeeting(meeting.id)}
+            >
+              <span className="flex-1 font-sans text-xs font-semibold text-text">
+                {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
+              </span>
+              <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
+                {MEETING_STATUS_LABEL[meeting.status]}
+              </Badge>
+            </button>
+          ))}
+        </AccountCard>
+      )}
+    </div>
+  );
+}
+
+/** Aba "Histórico" — extraída de `OpportunityDetailPage`. */
+function HistoryTab({
+  auditForbidden,
+  auditEntries,
+}: {
+  auditForbidden: boolean;
+  auditEntries: AuditLogEntryDto[];
+}) {
+  if (auditForbidden) {
+    return (
+      <EmptyState
+        title="Restrito ao Administrador da Organização"
+        description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
+      />
+    );
+  }
+  if (auditEntries.length === 0) {
+    return (
+      <EmptyState
+        title="Nenhuma alteração registrada"
+        description="O histórico de criação/edição desta oportunidade aparecerá aqui."
+      />
+    );
+  }
+  return (
+    <AccountCard title="Histórico de alterações">
+      {auditEntries.map((entry) => {
+        const { summary, title } = summarizeChanges(entry.changes);
+        return (
+          <div
+            key={entry.id}
+            className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
+            title={title}
+          >
+            <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+              <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+              <span>·</span>
+              <span>{entry.actorUserName ?? "Sistema"}</span>
+              <span>·</span>
+              <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
+            </div>
+            <span className="font-sans text-xs text-text">{summary}</span>
+          </div>
+        );
+      })}
+    </AccountCard>
+  );
 }
 
 /**
@@ -243,42 +810,39 @@ export function OpportunityDetailPage() {
     return () => window.clearInterval(interval);
   }, [voiceNoteResult]);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — popula 5
+   * estados (opportunity/pipelines/stages/meetings/communications) a partir de DUAS chamadas
+   * paralelas (`loadOpportunityCore`+`loadAuditTrail`, cada uma com seu próprio fallback:
+   * 404 vira `notFound`, 403 no audit vira `auditForbidden`). `useAsyncData` devolve um único
+   * `data`; encaixar isso exigiria um tipo composto artificial só para desmontar de novo no
+   * render, sem ganho real sobre o `cancelled`/callbacks já extraídos para funções nomeadas
+   * (não contribuem para a complexidade cognitiva do componente, ver Fase 2.5 item 1).
+   */
   useEffect(() => {
     if (!opportunityId) return;
     let cancelled = false;
+    const isCancelled = () => cancelled;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: carga de 5 estados via 2 fetches paralelos, não um caso simples de `useAsyncData`.
     setLoading(true);
     setNotFound(false);
-    Promise.all([
-      getOpportunity(opportunityId),
-      listPipelines(),
-      listMeetings({ opportunityId }),
-      listCommunications({ opportunityId }),
-    ])
-      .then(([opportunityData, pipelines, meetingsData, communicationsData]) => {
-        if (cancelled) return;
-        setOpportunity(opportunityData);
-        setPipelines(pipelines);
-        setStages(pipelines.flatMap((pipeline) => pipeline.stages));
-        setMeetings(meetingsData);
-        setCommunications(communicationsData);
+    void loadOpportunityCore(
+      opportunityId,
+      isCancelled,
+      (data) => {
+        setOpportunity(data.opportunity);
+        setPipelines(data.pipelines);
+        setStages(data.pipelines.flatMap((pipeline) => pipeline.stages));
+        setMeetings(data.meetings);
+        setCommunications(data.communications);
         setLoading(false);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
-      });
-    // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
-    // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
-    // página, só a aba "Histórico" (mesmo padrão de `CompanyDetailPage`).
-    listAuditLog({ entityTable: "opportunities", entityId: opportunityId })
-      .then((page) => {
-        if (!cancelled) setAuditEntries(page.items);
-      })
-      .catch((err) => {
-        if (!cancelled && err instanceof ApiError && err.status === 403) setAuditForbidden(true);
-      });
+      },
+      () => {
+        setNotFound(true);
+        setLoading(false);
+      },
+    );
+    void loadAuditTrail(opportunityId, isCancelled, setAuditEntries, () => setAuditForbidden(true));
     return () => {
       cancelled = true;
     };
@@ -310,15 +874,7 @@ export function OpportunityDetailPage() {
 
   const isClosed = opportunity.status !== "aberta";
   const closedBadge = outcomeBadge(opportunity);
-  /**
-   * O pipeline que ATENDE o tipo de negócio desta oportunidade, quando não é o pipeline em que
-   * ela está. `undefined` nos dois casos em que não há nada a oferecer: já está no funil certo,
-   * ou nenhum pipeline declara atender aquele tipo.
-   */
-  const wrongPipeline = pipelines.find(
-    (pipeline) =>
-      pipeline.dealType === opportunity.dealType && pipeline.id !== opportunity.pipelineId,
-  );
+  const wrongPipeline = findWrongPipeline(pipelines, opportunity);
 
   async function handleReroute() {
     setRerouting(true);
@@ -334,17 +890,7 @@ export function OpportunityDetailPage() {
     }
   }
   const riskLevel = opportunityRiskLevel(opportunity);
-
-  const openStagesOrdered = stages
-    .filter((stage) => stage.type === "aberta")
-    .sort((a, b) => a.order - b.order);
-  const currentOpenIndex = openStagesOrdered.findIndex(
-    (candidate) => candidate.id === opportunity.stageId,
-  );
-  const nextStage =
-    currentOpenIndex >= 0 && currentOpenIndex < openStagesOrdered.length - 1
-      ? openStagesOrdered[currentOpenIndex + 1]
-      : undefined;
+  const nextStage = findNextOpenStage(stages, opportunity);
 
   async function attemptAdvance(
     stageId: string,
@@ -383,147 +929,46 @@ export function OpportunityDetailPage() {
     if (!pendingAdvance) return;
     const stage = stages.find((candidate) => candidate.id === pendingAdvance.targetStageId);
     if (!stage) return;
-    const payload: { nextAction?: string; expectedCloseDate?: string; outcomeReason?: string } = {};
-    if (stage.requiresNextAction) {
-      if (!pendingAdvance.nextAction.trim()) return;
-      payload.nextAction = pendingAdvance.nextAction.trim();
-    }
-    if (stage.requiresExpectedCloseDate) {
-      const iso = dateInputValueToIso(pendingAdvance.expectedCloseDate);
-      if (!iso) return;
-      payload.expectedCloseDate = iso;
-    }
-    if (stage.type === "perdida") {
-      if (!pendingAdvance.outcomeReason.trim()) return;
-      payload.outcomeReason = pendingAdvance.outcomeReason.trim();
-    }
+    const payload = buildAdvancePayload(stage, pendingAdvance);
+    if (!payload) return;
     const success = await attemptAdvance(stage.id, payload);
     if (success) setPendingAdvance(null);
   }
 
   return (
     <div className="flex w-full flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[19px] font-semibold text-text">
-              {opportunity.name} · {opportunity.companyName}
-            </h1>
-            {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
-          </div>
-          <div className="flex gap-2">
-            {/*
-              Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
-              migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
-              humana explícita que move, e só aparece quando há de fato outro destino.
-            */}
-            {!isClosed && wrongPipeline ? (
-              <Button variant="secondary" onClick={handleReroute} disabled={rerouting}>
-                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
-              </Button>
-            ) : null}
-            {!isClosed && nextStage ? (
-              <Button variant="primary" onClick={handleAdvance}>
-                Avançar
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        {rerouteError ? <InlineError message={rerouteError} /> : null}
-        <span className="font-sans text-xs text-text-soft">
-          {[
-            opportunity.stageName,
-            formatCurrencyBRL(opportunityValueNumber(opportunity)),
-            isClosed ? undefined : `Fechamento ${formatCloseDate(opportunity.expectedCloseDate)}`,
-            opportunity.ownerName,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
+      <OpportunityHeader
+        opportunity={opportunity}
+        closedBadge={closedBadge}
+        isClosed={isClosed}
+        wrongPipeline={wrongPipeline}
+        nextStage={nextStage}
+        rerouting={rerouting}
+        rerouteError={rerouteError}
+        onReroute={handleReroute}
+        onAdvance={handleAdvance}
+      />
 
       {advanceError ? <InlineError message={advanceError} variant="banner" /> : null}
 
-      {closedBadge ? (
-        <div
-          className={`rounded-ds border px-3.5 py-2.5 font-sans text-xs ${opportunity.status === "ganha" ? "border-success bg-success-bg text-success" : "border-danger bg-danger-bg text-danger"}`}
-        >
-          Oportunidade fechada como {closedBadge.label} —{" "}
-          {opportunity.outcomeReason ?? formatCurrencyBRL(opportunityValueNumber(opportunity))}.
-        </div>
-      ) : null}
+      {closedBadge ? <ClosedBanner closedBadge={closedBadge} opportunity={opportunity} /> : null}
 
       {pendingAdvance ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
-            <span aria-hidden="true">⚠</span>
-            <span>
-              Não foi possível avançar para{" "}
-              {stages.find((s) => s.id === pendingAdvance.targetStageId)?.name} — faltam dados
-              obrigatórios. Corrija abaixo para continuar.
-            </span>
-          </div>
-          <div className="flex max-w-[420px] flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
-            {(() => {
-              const stage = stages.find((s) => s.id === pendingAdvance.targetStageId);
-              if (!stage) return null;
-              return (
-                <>
-                  {stage.requiresNextAction ? (
-                    <label className="flex flex-col gap-1.5 font-sans text-xs">
-                      <span className="font-medium text-text-soft">Próxima ação</span>
-                      <Input
-                        value={pendingAdvance.nextAction}
-                        onChange={(event) =>
-                          setPendingAdvance({ ...pendingAdvance, nextAction: event.target.value })
-                        }
-                        error={pendingAdvance.nextAction.trim().length === 0}
-                      />
-                    </label>
-                  ) : null}
-                  {stage.requiresExpectedCloseDate ? (
-                    <label className="flex flex-col gap-1.5 font-sans text-xs">
-                      <span className="font-medium text-text-soft">Previsão de fechamento</span>
-                      <Input
-                        type="date"
-                        value={pendingAdvance.expectedCloseDate}
-                        onChange={(event) =>
-                          setPendingAdvance({
-                            ...pendingAdvance,
-                            expectedCloseDate: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                  ) : null}
-                  {stage.type === "perdida" ? (
-                    <label className="flex flex-col gap-1.5 font-sans text-xs">
-                      <span className="font-medium text-text-soft">Motivo da perda</span>
-                      <Input
-                        value={pendingAdvance.outcomeReason}
-                        onChange={(event) =>
-                          setPendingAdvance({
-                            ...pendingAdvance,
-                            outcomeReason: event.target.value,
-                          })
-                        }
-                        error={pendingAdvance.outcomeReason.trim().length === 0}
-                      />
-                    </label>
-                  ) : null}
-                </>
-              );
-            })()}
-            <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => setPendingAdvance(null)}>
-                Cancelar
-              </Button>
-              <Button variant="primary" onClick={() => void submitAdvance()}>
-                Salvar e avançar
-              </Button>
-            </div>
-          </div>
-        </div>
+        <PendingAdvanceBlock
+          pendingAdvance={pendingAdvance}
+          stages={stages}
+          onChangeNextAction={(value) =>
+            setPendingAdvance({ ...pendingAdvance, nextAction: value })
+          }
+          onChangeCloseDate={(value) =>
+            setPendingAdvance({ ...pendingAdvance, expectedCloseDate: value })
+          }
+          onChangeOutcomeReason={(value) =>
+            setPendingAdvance({ ...pendingAdvance, outcomeReason: value })
+          }
+          onCancel={() => setPendingAdvance(null)}
+          onSubmit={() => void submitAdvance()}
+        />
       ) : null}
 
       <Tabs
@@ -533,66 +978,7 @@ export function OpportunityDetailPage() {
             value: "visao",
             label: "Visão geral",
             content: (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                <AccountCard title="Situação atual">
-                  {opportunity.latestProposalSummary ? (
-                    <p className="font-sans text-xs text-text">
-                      {opportunity.latestProposalSummary}
-                    </p>
-                  ) : (
-                    <CardEmpty>
-                      Sem resumo de situação registrado para esta oportunidade ainda.
-                    </CardEmpty>
-                  )}
-                </AccountCard>
-                <AccountCard title="Detalhes comerciais">
-                  <ListRow name="Etapa" meta={opportunity.stageName} />
-                  <ListRow name="Tipo de negócio" meta={DEAL_TYPE_LABEL[opportunity.dealType]} />
-                  <ListRow
-                    name="Valor"
-                    meta={formatCurrencyBRL(opportunityValueNumber(opportunity))}
-                  />
-                  <ListRow name="Origem" meta={opportunity.origin ?? "—"} />
-                  {opportunity.presalesUserName ? (
-                    <ListRow name="Pré-vendas" meta={opportunity.presalesUserName} />
-                  ) : null}
-                </AccountCard>
-                <AccountCard title={isClosed ? "Encerramento" : "Próxima ação"}>
-                  {isClosed ? (
-                    <ListRow name={opportunity.outcomeReason ?? "—"} />
-                  ) : opportunity.nextAction ? (
-                    <ListRow
-                      name={opportunity.nextAction}
-                      meta={opportunity.ownerName ?? undefined}
-                    />
-                  ) : (
-                    <CardEmpty>Nenhuma próxima ação registrada.</CardEmpty>
-                  )}
-                </AccountCard>
-                <AccountCard title="Riscos">
-                  <div className="flex items-center justify-between">
-                    <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                      Nível
-                    </span>
-                    <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
-                      {OPPORTUNITY_RISK_LABEL[riskLevel]}
-                    </Badge>
-                  </div>
-                  {opportunity.risks && opportunity.risks.length > 0 ? (
-                    opportunity.risks.map((risk, index) => (
-                      <div
-                        key={index}
-                        className="flex items-start gap-1.5 font-sans text-xs text-warning"
-                      >
-                        <span aria-hidden="true">⚠</span>
-                        <span>{risk}</span>
-                      </div>
-                    ))
-                  ) : (
-                    <CardEmpty>Nenhum risco registrado no momento.</CardEmpty>
-                  )}
-                </AccountCard>
-              </div>
+              <OverviewTab opportunity={opportunity} riskLevel={riskLevel} isClosed={isClosed} />
             ),
           },
           {
@@ -613,126 +999,30 @@ export function OpportunityDetailPage() {
           {
             value: "comunicacoes",
             label: "Comunicações",
-            content:
-              communications.length === 0 ? (
-                <EmptyState
-                  title="Nenhuma conversa vinculada"
-                  description="Comunicações associadas a esta oportunidade aparecem aqui."
-                />
-              ) : (
-                <AccountCard title="Conversas vinculadas">
-                  {communications.map((communication) => (
-                    // `communications` não tem rota própria por id (a fila em `/app/communications`
-                    // usa seleção em painel lateral, não navegação) — leva à fila real em vez de um
-                    // link morto (mesmo padrão de `CompanyDetailPage`).
-                    <button
-                      key={communication.id}
-                      type="button"
-                      className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
-                      onClick={() => void navigate({ to: "/app/communications" })}
-                    >
-                      <span className="flex-1 font-sans text-xs font-semibold text-text">
-                        {communication.contactName ?? communication.contactPhone} ·{" "}
-                        {communication.channel === "whatsapp" ? "WhatsApp" : communication.channel}
-                      </span>
-                      <Badge variant={COMMUNICATION_STATUS_VARIANT[communication.status]}>
-                        {COMMUNICATION_STATUS_LABEL[communication.status]}
-                      </Badge>
-                    </button>
-                  ))}
-                </AccountCard>
-              ),
+            content: (
+              <CommunicationsTab
+                communications={communications}
+                onOpenQueue={() => void navigate({ to: "/app/communications" })}
+              />
+            ),
           },
           {
             value: "reunioes",
             label: "Reuniões",
             content: (
-              <div className="flex flex-col gap-3">
-                {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
-                <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-                  <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                    Nota de voz
-                  </h4>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canRecordAudio ? (
-                      <Button
-                        variant={voiceNoteRecording ? "danger" : "secondary"}
-                        className="h-8 px-3 text-xs"
-                        disabled={voiceNoteBusy}
-                        onClick={() =>
-                          voiceNoteRecording ? stopVoiceRecording() : void startVoiceRecording()
-                        }
-                      >
-                        {voiceNoteRecording
-                          ? "Parar gravação"
-                          : voiceNoteBusy
-                            ? "Enviando…"
-                            : "Gravar nota de voz"}
-                      </Button>
-                    ) : null}
-                    <span className="font-sans text-[11px] text-text-muted">
-                      {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um
-                      arquivo de áudio:
-                    </span>
-                    <input
-                      ref={voiceNoteFileInputRef}
-                      type="file"
-                      accept="audio/*"
-                      disabled={voiceNoteBusy || voiceNoteRecording}
-                      onChange={handleVoiceNoteFileChange}
-                      className="font-sans text-xs text-text"
-                    />
-                  </div>
-                  {voiceNoteRecording ? (
-                    <p className="font-sans text-[11px] text-warning">
-                      Gravando… clique em "Parar gravação" quando terminar.
-                    </p>
-                  ) : null}
-                  {voiceNoteError ? (
-                    <InlineError message={voiceNoteError} className="text-[11px]" />
-                  ) : null}
-                  {voiceNoteResult ? (
-                    <div className="flex items-center gap-2">
-                      <span className="font-sans text-[11px] text-text-muted">
-                        {voiceNoteResult.title}:
-                      </span>
-                      <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
-                        {MEETING_STATUS_LABEL[voiceNoteResult.status]}
-                      </Badge>
-                      {voiceNoteResult.status === "processando" ? (
-                        <span className="font-sans text-[11px] text-text-muted">
-                          processando de verdade no Temporal — esta aba pode ser fechada.
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-
-                {meetings.length === 0 ? (
-                  <EmptyState
-                    title="Nenhuma reunião vinculada"
-                    description="Reuniões associadas a esta oportunidade aparecem aqui."
-                  />
-                ) : (
-                  <AccountCard title="Reuniões">
-                    {meetings.map((meeting) => (
-                      <button
-                        key={meeting.id}
-                        type="button"
-                        className="flex w-full items-center justify-between gap-2 py-1 text-left hover:text-accent"
-                        onClick={() => void navigate({ to: `/app/meetings/${meeting.id}` })}
-                      >
-                        <span className="flex-1 font-sans text-xs font-semibold text-text">
-                          {meeting.title} · {formatMeetingDateLabel(meeting.scheduledAt)}
-                        </span>
-                        <Badge variant={MEETING_STATUS_VARIANT[meeting.status]}>
-                          {MEETING_STATUS_LABEL[meeting.status]}
-                        </Badge>
-                      </button>
-                    ))}
-                  </AccountCard>
-                )}
-              </div>
+              <MeetingsTab
+                canRecordAudio={canRecordAudio}
+                voiceNoteRecording={voiceNoteRecording}
+                voiceNoteBusy={voiceNoteBusy}
+                voiceNoteError={voiceNoteError}
+                voiceNoteResult={voiceNoteResult}
+                meetings={meetings}
+                onStartRecording={() => void startVoiceRecording()}
+                onStopRecording={stopVoiceRecording}
+                onFileChange={handleVoiceNoteFileChange}
+                fileInputRef={voiceNoteFileInputRef}
+                onOpenMeeting={(meetingId) => void navigate({ to: `/app/meetings/${meetingId}` })}
+              />
             ),
           },
           {
@@ -775,39 +1065,7 @@ export function OpportunityDetailPage() {
           {
             value: "historico",
             label: "Histórico",
-            content: auditForbidden ? (
-              <EmptyState
-                title="Restrito ao Administrador da Organização"
-                description="A trilha de auditoria geral (doc 10 §3 Fase 11) é visível só para org_admin — mesma regra de /app/admin/audit-trail."
-              />
-            ) : auditEntries.length === 0 ? (
-              <EmptyState
-                title="Nenhuma alteração registrada"
-                description="O histórico de criação/edição desta oportunidade aparecerá aqui."
-              />
-            ) : (
-              <AccountCard title="Histórico de alterações">
-                {auditEntries.map((entry) => {
-                  const { summary, title } = summarizeChanges(entry.changes);
-                  return (
-                    <div
-                      key={entry.id}
-                      className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
-                      title={title}
-                    >
-                      <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
-                        <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
-                        <span>·</span>
-                        <span>{entry.actorUserName ?? "Sistema"}</span>
-                        <span>·</span>
-                        <span>{ACTION_LABEL[entry.action] ?? entry.action}</span>
-                      </div>
-                      <span className="font-sans text-xs text-text">{summary}</span>
-                    </div>
-                  );
-                })}
-              </AccountCard>
-            ),
+            content: <HistoryTab auditForbidden={auditForbidden} auditEntries={auditEntries} />,
           },
         ]}
       />

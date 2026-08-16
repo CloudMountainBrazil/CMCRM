@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, type BadgeVariant, Button, DistributionPieChart } from "design-system";
 import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
   getProposal,
   listProposalsByOpportunity,
@@ -63,12 +65,8 @@ export interface ProposalsPanelProps {
  * geral" (card "Situação atual").
  */
 export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPanelProps) {
-  const [proposals, setProposals] = useState<ProposalListItemDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
   // Fase 10 (doc 12 §3) — composição de produtos por proposta (`DistributionPieChart`,
   // design-system): lista de propostas (`ProposalListItemDto`) não carrega os itens, só
@@ -79,36 +77,34 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
   const [detailLoadingId, setDetailLoadingId] = useState<string | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!opportunityId) {
-      setLoading(false);
-      return;
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — `proposals` não tem mutação local fora do fetch, então é puramente
+   * derivado. `error` continua em `useState` própria (sincronizada do hook durante o
+   * render) porque `handleStatusChange`/`handleSend` gravam seus próprios erros.
+   */
+  const proposalsQuery = useAsyncData<ProposalListItemDto[]>(async () => {
+    if (!opportunityId) return [];
+    try {
+      return await listProposalsByOpportunity(opportunityId);
+    } catch (err) {
+      throw new Error(
+        err instanceof ApiError ? err.message : "Não foi possível carregar as propostas.",
+        { cause: err },
+      );
     }
-    let cancelled = false;
-    setLoading(true);
-    listProposalsByOpportunity(opportunityId).then(
-      (data) => {
-        if (!cancelled) {
-          setProposals(data);
-          setLoading(false);
-        }
-      },
-      (err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as propostas.",
-          );
-          setLoading(false);
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [opportunityId, generation]);
+  }, [opportunityId]);
+  const proposals = proposalsQuery.data ?? [];
+  const loading = proposalsQuery.loading;
+  const [error, setError] = useState<string | null>(null);
+  const [prevProposalsQueryError, setPrevProposalsQueryError] = useState(proposalsQuery.error);
+  if (proposalsQuery.error !== prevProposalsQueryError) {
+    setPrevProposalsQueryError(proposalsQuery.error);
+    setError(proposalsQuery.error?.message ?? null);
+  }
 
   function refetch() {
-    setGeneration((g) => g + 1);
+    proposalsQuery.refetch();
   }
 
   async function toggleComposition(proposal: ProposalListItemDto) {
@@ -194,7 +190,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
           }}
         />
       </div>
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
       {info ? <p className="font-sans text-[12px] text-warning">{info}</p> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
@@ -204,6 +200,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
         </p>
       ) : (
         <div className="flex flex-col gap-2">
+          {/* eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc27 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio). */}
           {proposals.map((proposal) => (
             <div
               key={proposal.id}
@@ -250,7 +247,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       {detailLoadingId === proposal.id ? (
                         <p className="font-sans text-xs text-text-muted">Carregando…</p>
                       ) : detailError ? (
-                        <p className="font-sans text-[12px] text-danger">{detailError}</p>
+                        <InlineError message={detailError} />
                       ) : detailById[proposal.id] ? (
                         <DistributionPieChart
                           slices={detailById[proposal.id]!.items.map((item) => ({

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -223,7 +224,7 @@ export function AdminPipelinesPage() {
         </Button>
       }
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       {pipelines.length === 0 ? (
         <EmptyState

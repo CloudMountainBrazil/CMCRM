@@ -23,8 +23,13 @@ export function CompanySearchField({ id, placeholder, onSelect }: CompanySearchF
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
+   * de `CompaniesPage.tsx`/`EconomicGroupsPage.tsx`: busca real debounced em 250ms.
+   */
   useEffect(() => {
     if (!query.trim()) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado abaixo: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
       setResults([]);
       setLoading(false);
       return;

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, Select, SkeletonStack } from "design-system";
 import {
@@ -36,6 +37,7 @@ const PROVIDER_KEY_PLACEHOLDER: Record<AiByoProvider, string> = {
  * Orçamento mensal real (doc 01 §11.3) também vive aqui — dial adjacente ao consumo da
  * própria credencial.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc20 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AdminAiCredentialsPage() {
   const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -266,7 +268,7 @@ export function AdminAiCredentialsPage() {
           Salvar orçamento
         </Button>
 
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
       </div>
     </AdminLayout>

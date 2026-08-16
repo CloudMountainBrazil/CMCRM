@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { getLead, type ConvertLeadResult, type LeadDto, type LeadStatus } from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const STATUS_VARIANT: Record<LeadStatus, BadgeVariant> = {
   novo: "warning",
@@ -30,40 +32,41 @@ const STATUS_LABEL: Record<LeadStatus, string> = {
  * (módulo `communications`) — esta tela mostra as correspondências ambíguas reais que já
  * vierem do backend (`ambiguousMatches`), mas não tenta resolvê-las aqui.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc25 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function LeadDetailPage() {
   const params = useParams({ strict: false }) as { leadId?: string };
   const navigate = useNavigate();
   const leadId = params.leadId;
 
-  const [lead, setLead] = useState<LeadDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
   const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!leadId) return;
-    let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    getLead(leadId)
-      .then((data) => {
-        if (!cancelled) {
-          setLead(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `lead`
+   * continua em `useState` própria (sincronizada do hook durante o render) porque
+   * `handleConverted`/o refresh após rodar IA gravam o resultado direto, sem esperar um novo
+   * fetch. `notFound` passa a ser derivado (`!loading && lead === null`) — mesmo critério do
+   * original (só ficava `true` quando o fetch falhava), com uma diferença de borda:
+   * `leadId` ausente (rota nunca deveria montar este componente sem ele) agora resolve para
+   * "não encontrado" em vez de skeleton perpétuo.
+   */
+  const leadQuery = useAsyncData<LeadDto | null>(async () => {
+    if (!leadId) return null;
+    try {
+      return await getLead(leadId);
+    } catch {
+      return null;
+    }
   }, [leadId]);
+  const loading = leadQuery.loading;
+  const [lead, setLead] = useState<LeadDto | null>(null);
+  const [prevLeadData, setPrevLeadData] = useState(leadQuery.data);
+  if (leadQuery.data !== prevLeadData) {
+    setPrevLeadData(leadQuery.data);
+    setLead(leadQuery.data);
+  }
+  const notFound = !loading && lead === null;
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -182,7 +185,7 @@ export function LeadDetailPage() {
         </div>
       </div>
 
-      {aiError ? <p className="font-sans text-[12px] text-danger">{aiError}</p> : null}
+      {aiError ? <InlineError message={aiError} /> : null}
       {aiRun && aiRun.status !== "em_execucao" ? (
         <div
           id="ai-analysis-result"

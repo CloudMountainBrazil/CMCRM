@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
@@ -298,7 +299,10 @@ function TeamsSubStep({
           </div>
         ))}
         {errors.equipes?.root ? (
-          <p className="font-sans text-[11px] text-danger">{errors.equipes.root.message}</p>
+          <InlineError
+            message={errors.equipes.root.message ?? "Erro de validação."}
+            className="text-[11px]"
+          />
         ) : null}
         <Button
           type="button"
@@ -308,7 +312,7 @@ function TeamsSubStep({
         >
           + Adicionar equipe
         </Button>
-        {submitError ? <p className="font-sans text-[12px] text-danger">{submitError}</p> : null}
+        {submitError ? <InlineError message={submitError} /> : null}
       </form>
     </SetupStepCard>
   );

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -167,11 +168,7 @@ export function AdminDataRetentionPage() {
           : "pedidos de titular pendentes"
       }`}
     >
-      {error ? (
-        <p className="mb-3 rounded-ds border border-danger bg-danger-bg px-3 py-2 font-sans text-[12px] text-danger">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError message={error} variant="banner" className="mb-3 text-[12px]" /> : null}
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
@@ -212,7 +209,7 @@ export function AdminDataRetentionPage() {
                       {sweepResult.storageObjectsDeleted} arquivo(s) removido(s) do storage
                     </span>
                     {sweepResult.errors.length > 0 ? (
-                      <span className="text-danger">{sweepResult.errors.join(" | ")}</span>
+                      <InlineError message={sweepResult.errors.join(" | ")} className="text-xs" />
                     ) : null}
                   </div>
                 ) : null}

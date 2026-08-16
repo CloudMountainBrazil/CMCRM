@@ -130,9 +130,16 @@ export function CompanyDetailPage() {
 
   const companyId = params.companyId;
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` (mesmo padrão
+   * de `OpportunityDetailPage.tsx`) — popula 6 estados a partir de DUAS chamadas paralelas
+   * (empresa/pessoas/oportunidades/comunicações + audit log à parte, com fallback próprio de
+   * 403). `useAsyncData` devolve um único `data`; não há ganho real em encaixar isso à força.
+   */
   useEffect(() => {
     if (!companyId) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: carga de 6 estados via 2 fetches paralelos, não um caso simples de `useAsyncData`.
     setLoading(true);
     setNotFound(false);
     Promise.all([

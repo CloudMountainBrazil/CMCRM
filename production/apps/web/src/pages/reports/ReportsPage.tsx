@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -417,7 +418,7 @@ function CreateSalesTargetDialog({
             {...register("targetValue")}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Cadastrando…" : "Cadastrar meta"}
         </Button>
@@ -441,6 +442,7 @@ const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {
  * vendedor" cria uma tarefa real (`api/tasks.ts`, mesma função da Fase 4), não mais um objeto
  * `Task` fictício em `useState` como no protótipo.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc40 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function ReportsPage() {
   const navigate = useNavigate();
   /**
@@ -561,8 +563,17 @@ export function ReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- carga inicial única, mesmo padrão do efeito de `overview`/`risky`/`quality` acima.
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): este e os 2 efeitos seguintes (`sellerActivity`/`risky`)
+   * são justificados como exceção ao `useAsyncData` — cada um reage a um filtro PRÓPRIO, mas
+   * só depois que a carga inicial (efeito acima) já preencheu o mesmo dado com os filtros
+   * padrão; migrar dispararia um fetch duplicado no mount (o hook sempre roda ao montar,
+   * não tem como herdar o "pulei porque a carga inicial já cobriu isso" do `if (loading)
+   * return`).
+   */
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: reage a filtro próprio depois da carga inicial já ter preenchido o mesmo dado, migrar duplicaria o fetch no mount.
     setClosingLoading(true);
     getClosingMetrics(closingPeriodStart || undefined, closingPeriodEnd || undefined)
       .then(setClosing)
@@ -579,6 +590,7 @@ export function ReportsPage() {
 
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado no efeito de `closing` acima: mesma classe de exceção.
     setSellerActivityLoading(true);
     getSellerActivity(sellerPeriodStart, sellerPeriodEnd)
       .then(setSellerActivity)
@@ -598,6 +610,7 @@ export function ReportsPage() {
   // o dado de equipe do dono (o DTO de risco não carrega `teamId`, só `ownerUserId`/`ownerName`).
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado no efeito de `closing` acima: mesma classe de exceção.
     setRiskyLoading(true);
     getPipelineRisk(
       teamFilter === ALL_TEAMS_FILTER ? undefined : teamFilter,
@@ -624,9 +637,10 @@ export function ReportsPage() {
   if (error || !overview || !quality) {
     return (
       <div className="px-6 py-8">
-        <p className="font-sans text-xs text-danger">
-          {error ?? "Não foi possível carregar os relatórios."}
-        </p>
+        <InlineError
+          message={error ?? "Não foi possível carregar os relatórios."}
+          className="text-xs"
+        />
       </div>
     );
   }
@@ -814,7 +828,7 @@ export function ReportsPage() {
    */
   const riskTab = (
     <div className="flex flex-col gap-3">
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
 
       {risky ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -933,7 +947,7 @@ export function ReportsPage() {
    */
   const qualityTab = (
     <div className="flex flex-col gap-3">
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
       {bulkResult ? (
         <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-[12px] text-text">
           {bulkResult}
@@ -1376,9 +1390,7 @@ export function ReportsPage() {
           onCreated={() => void reloadForecast()}
         />
       </div>
-      {targetActionError ? (
-        <p className="font-sans text-[12px] text-danger">{targetActionError}</p>
-      ) : null}
+      {targetActionError ? <InlineError message={targetActionError} /> : null}
 
       {leaderTargets.length === 0 ? (
         <EmptyState

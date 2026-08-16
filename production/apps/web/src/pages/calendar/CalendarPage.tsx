@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
 import { EventManager, SkeletonStack, type CalendarEvent } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -70,8 +71,16 @@ export function CalendarPage() {
     setEvents(rows.map(toCalendarEvent));
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `reload` é
+   * chamada e AGUARDADA (`await reload()`) em `handleCreate`/`handleUpdate`/`handleDelete`
+   * (fora deste efeito) antes de forçar o remount do `EventManager` via `reloadKey`.
+   * `useAsyncData.refetch()` não é aguardável, não serve como substituto aqui (mesmo motivo
+   * de `refreshSidebar` em `AiAnalysisPage.tsx`).
+   */
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `reload` é reaproveitada (aguardada) fora deste efeito também.
     setLoading(true);
     reload()
       .catch((err: unknown) => {
@@ -137,7 +146,7 @@ export function CalendarPage() {
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Calendário</h1>
       </div>
-      {error ? <p className="mb-4 break-words font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="mb-4 break-words" /> : null}
       {loading ? (
         <SkeletonStack widths={["100%", "100%", "100%"]} />
       ) : (

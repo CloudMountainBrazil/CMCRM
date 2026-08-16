@@ -1,0 +1,390 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { AuditLogEntryDto } from "../../api/audit.js";
+import type { CommunicationDto } from "../../api/communications.js";
+import type { MeetingDto } from "../../api/meetings.js";
+import type { OpportunityListItemDto } from "../../api/opportunities.js";
+import type { PipelineDto, PipelineStageDto } from "../../api/pipelines.js";
+
+const navigateMock = vi.fn();
+
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+  return {
+    ...actual,
+    useNavigate: () => navigateMock,
+    useParams: () => ({ opportunityId: "opp-1" }),
+  };
+});
+
+vi.mock("../activities/ActivityTimeline.js", () => ({
+  ActivityTimeline: () => <div data-testid="activity-timeline-stub" />,
+}));
+vi.mock("../proposals/ProposalsPanel.js", () => ({
+  ProposalsPanel: () => <div data-testid="proposals-panel-stub" />,
+}));
+vi.mock("../documents/DocumentsPanel.js", () => ({
+  DocumentsPanel: () => <div data-testid="documents-panel-stub" />,
+}));
+
+const {
+  getOpportunityMock,
+  moveOpportunityStageMock,
+  rerouteOpportunityMock,
+  listPipelinesMock,
+  listMeetingsMock,
+  listCommunicationsMock,
+  listAuditLogMock,
+} = vi.hoisted(() => ({
+  getOpportunityMock: vi.fn(),
+  moveOpportunityStageMock: vi.fn(),
+  rerouteOpportunityMock: vi.fn(),
+  listPipelinesMock: vi.fn(),
+  listMeetingsMock: vi.fn(),
+  listCommunicationsMock: vi.fn(),
+  listAuditLogMock: vi.fn(),
+}));
+
+vi.mock("../../api/opportunities.js", () => ({
+  getOpportunity: getOpportunityMock,
+  moveOpportunityStage: moveOpportunityStageMock,
+  rerouteOpportunity: rerouteOpportunityMock,
+}));
+
+vi.mock("../../api/pipelines.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/pipelines.js")>();
+  return { ...actual, listPipelines: listPipelinesMock };
+});
+
+vi.mock("../../api/meetings.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/meetings.js")>();
+  return {
+    ...actual,
+    listMeetings: listMeetingsMock,
+    getMeeting: vi.fn(),
+    uploadOpportunityVoiceNote: vi.fn(),
+  };
+});
+
+vi.mock("../../api/communications.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../api/communications.js")>();
+  return { ...actual, listCommunications: listCommunicationsMock };
+});
+
+vi.mock("../../api/audit.js", () => ({
+  listAuditLog: listAuditLogMock,
+}));
+
+const { OpportunityDetailPage } = await import("./OpportunityDetailPage.js");
+
+function buildOpportunity(overrides: Partial<OpportunityListItemDto> = {}): OpportunityListItemDto {
+  return {
+    id: "opp-1",
+    name: "Expansão Empresa Azul",
+    companyId: "company-1",
+    companyName: "Empresa Azul",
+    pipelineId: "pipeline-1",
+    stageId: "stage-1",
+    stageKey: "qualificacao",
+    stageName: "Qualificação",
+    stageType: "aberta",
+    dealType: "nova_venda",
+    ownerUserId: "user-1",
+    ownerName: "Ana Vendas",
+    presalesUserId: null,
+    presalesUserName: null,
+    origin: "Indicação",
+    status: "aberta",
+    value: "50000",
+    currency: "BRL",
+    expectedCloseDate: "2026-09-01",
+    probability: 60,
+    nextAction: "Enviar proposta",
+    nextActionDate: "2026-08-20",
+    outcomeReason: null,
+    latestProposalSummary: null,
+    risks: [],
+    lastContactAt: "2026-08-14T12:00:00.000Z",
+    createdAt: "2026-08-01T12:00:00.000Z",
+    updatedAt: "2026-08-14T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function buildStage(overrides: Partial<PipelineStageDto> = {}): PipelineStageDto {
+  return {
+    id: "stage-2",
+    pipelineId: "pipeline-1",
+    key: "proposta",
+    name: "Proposta",
+    order: 2,
+    type: "aberta",
+    tone: null,
+    description: null,
+    entryCriteria: null,
+    exitTrigger: null,
+    suggestedProbability: null,
+    requiresNextAction: false,
+    requiresExpectedCloseDate: false,
+    isActive: true,
+    ...overrides,
+  };
+}
+
+function buildPipeline(overrides: Partial<PipelineDto> = {}): PipelineDto {
+  return {
+    id: "pipeline-1",
+    name: "Pipeline padrão",
+    isDefault: true,
+    dealType: "nova_venda",
+    createdAt: "2026-01-01T00:00:00.000Z",
+    stages: [
+      { ...buildStage({ id: "stage-1", key: "qualificacao", name: "Qualificação", order: 1 }) },
+      buildStage(),
+    ],
+    ...overrides,
+  };
+}
+
+function buildCommunication(overrides: Partial<CommunicationDto> = {}): CommunicationDto {
+  return {
+    id: "comm-1",
+    channel: "whatsapp",
+    contactPhone: "+5511999999999",
+    contactEmail: "",
+    contactName: "Carlos Comprador",
+    subject: null,
+    status: "aguardando_humano",
+    companyId: "company-1",
+    companyName: "Empresa Azul",
+    opportunityId: "opp-1",
+    opportunityName: "Expansão Empresa Azul",
+    personId: null,
+    personName: null,
+    assigneeUserId: null,
+    assigneeUserName: null,
+    createdByUserId: null,
+    lastMessageAt: "2026-08-15T12:00:00.000Z",
+    lastMessagePreview: "Podemos fechar essa semana?",
+    lastMessageDirection: "inbound",
+    createdAt: "2026-08-14T12:00:00.000Z",
+    updatedAt: "2026-08-15T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function buildMeeting(overrides: Partial<MeetingDto> = {}): MeetingDto {
+  return {
+    id: "meeting-1",
+    title: "Reunião de descoberta",
+    kind: "externa",
+    scheduledAt: "2026-08-10T15:00:00.000Z",
+    attendeeNames: ["Ana Vendas", "Carlos Comprador"],
+    status: "processada",
+    companyId: "company-1",
+    companyName: "Empresa Azul",
+    opportunityId: "opp-1",
+    opportunityName: "Expansão Empresa Azul",
+    recordingStorageKey: null,
+    transcriptText: null,
+    transcriptProvider: null,
+    briefingSummary: null,
+    briefingActionItems: null,
+    processingError: null,
+    createdByUserId: null,
+    createdByUserName: null,
+    createdAt: "2026-08-10T15:00:00.000Z",
+    updatedAt: "2026-08-10T15:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function buildAuditEntry(overrides: Partial<AuditLogEntryDto> = {}): AuditLogEntryDto {
+  return {
+    id: "audit-1",
+    actorUserId: "user-1",
+    actorUserName: "Ana Vendas",
+    action: "update",
+    entityTable: "opportunities",
+    entityId: "opp-1",
+    changes: { old: { stageName: "Prospecção" }, new: { stageName: "Qualificação" } },
+    createdAt: "2026-08-14T12:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/**
+ * Fase 2.5 (doc 18 §2.5 item 1): baseline de `OpportunityDetailPage` (cc46) ANTES de
+ * decompor em subcomponentes — cobre cabeçalho/reroteamento, avanço de etapa (com e sem
+ * dados obrigatórios faltando), aba Comunicações, aba Reuniões e aba Histórico. Roda de
+ * novo, sem alterar nenhuma asserção, depois da decomposição. `ActivityTimeline`,
+ * `ProposalsPanel` e `DocumentsPanel` são mockados como stubs — não fazem parte desta
+ * decomposição, só são montados porque o `Tabs` do design-system monta todo o conteúdo das
+ * abas de uma vez.
+ */
+describe("OpportunityDetailPage", () => {
+  beforeEach(() => {
+    navigateMock.mockReset();
+    getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity());
+    listPipelinesMock.mockReset().mockResolvedValue([buildPipeline()]);
+    listMeetingsMock.mockReset().mockResolvedValue([buildMeeting()]);
+    listCommunicationsMock.mockReset().mockResolvedValue([buildCommunication()]);
+    listAuditLogMock
+      .mockReset()
+      .mockResolvedValue({ items: [buildAuditEntry()], page: 1, pageSize: 20, total: 1 });
+    moveOpportunityStageMock.mockReset();
+    rerouteOpportunityMock.mockReset();
+  });
+
+  it("carrega e mostra o cabeçalho com nome, empresa e resumo comercial", async () => {
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Expansão Empresa Azul · Empresa Azul")).toBeInTheDocument(),
+    );
+    expect(screen.getByText(/Qualificação · R\$ 50mil · Fechamento/)).toBeInTheDocument();
+  });
+
+  it("oportunidade não encontrada mostra estado vazio com botão de voltar", async () => {
+    getOpportunityMock.mockReset().mockRejectedValue(new Error("404"));
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(screen.getByText("Oportunidade não encontrada")).toBeInTheDocument(),
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Voltar para Oportunidades" }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/opportunities" });
+  });
+
+  it("aba Visão geral mostra detalhes comerciais e riscos reais", async () => {
+    getOpportunityMock
+      .mockReset()
+      .mockResolvedValue(buildOpportunity({ risks: ["Sem contato há 30 dias"] }));
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() => expect(screen.getByText("Detalhes comerciais")).toBeInTheDocument());
+    expect(screen.getByText("Nova venda")).toBeInTheDocument();
+    expect(screen.getByText("Sem contato há 30 dias")).toBeInTheDocument();
+    expect(screen.getByText("Enviar proposta")).toBeInTheDocument();
+  });
+
+  it("avançar sem requisito pendente chama moveOpportunityStage direto, sem formulário", async () => {
+    const user = userEvent.setup();
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-2", stageName: "Proposta" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Avançar" })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Avançar" }));
+
+    await waitFor(() =>
+      expect(moveOpportunityStageMock).toHaveBeenCalledWith("opp-1", { stageId: "stage-2" }),
+    );
+    expect(screen.queryByText(/faltam dados obrigatórios/)).not.toBeInTheDocument();
+  });
+
+  it("avançar com requisito pendente abre o formulário e só avança depois de preenchido", async () => {
+    const user = userEvent.setup();
+    getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity({ nextAction: null }));
+    listPipelinesMock.mockReset().mockResolvedValue([
+      buildPipeline({
+        stages: [
+          buildStage({ id: "stage-1", key: "qualificacao", name: "Qualificação", order: 1 }),
+          buildStage({ requiresNextAction: true }),
+        ],
+      }),
+    ]);
+    moveOpportunityStageMock.mockResolvedValue(
+      buildOpportunity({ stageId: "stage-2", stageName: "Proposta" }),
+    );
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Avançar" })).toBeInTheDocument(),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Avançar" }));
+
+    await waitFor(() => expect(screen.getByText(/faltam dados obrigatórios/)).toBeInTheDocument());
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Salvar e avançar" }));
+    expect(moveOpportunityStageMock).not.toHaveBeenCalled();
+  });
+
+  it("mover para outro pipeline chama rerouteOpportunity quando o tipo não bate", async () => {
+    const user = userEvent.setup();
+    listPipelinesMock
+      .mockReset()
+      .mockResolvedValue([
+        buildPipeline(),
+        buildPipeline({ id: "pipeline-2", name: "Pipeline de renovação", dealType: "renovacao" }),
+      ]);
+    getOpportunityMock.mockReset().mockResolvedValue(buildOpportunity({ dealType: "renovacao" }));
+    rerouteOpportunityMock.mockResolvedValue(
+      buildOpportunity({ dealType: "renovacao", pipelineId: "pipeline-2" }),
+    );
+    render(<OpportunityDetailPage />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Mover para Pipeline de renovação" }),
+      ).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("button", { name: "Mover para Pipeline de renovação" }));
+
+    await waitFor(() => expect(rerouteOpportunityMock).toHaveBeenCalledWith("opp-1"));
+  });
+
+  it("aba Comunicações lista as conversas vinculadas e navega ao clicar", async () => {
+    const user = userEvent.setup();
+    render(<OpportunityDetailPage />);
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Comunicações" })).toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole("tab", { name: "Comunicações" }));
+    await waitFor(() => expect(screen.getByText("Conversas vinculadas")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: /Carlos Comprador/ }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/communications" });
+  });
+
+  it("aba Reuniões lista as reuniões vinculadas e navega ao clicar", async () => {
+    const user = userEvent.setup();
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Reuniões" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Reuniões" }));
+    await waitFor(() => expect(screen.getByText("Nota de voz")).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: /Reunião de descoberta/ }));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/app/meetings/meeting-1" });
+  });
+
+  it("aba Histórico mostra as entradas reais de auditoria", async () => {
+    const user = userEvent.setup();
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() => expect(screen.getByText("Histórico de alterações")).toBeInTheDocument());
+    expect(screen.getByText("Ana Vendas")).toBeInTheDocument();
+  });
+
+  it("aba Histórico restrita mostra estado de acesso negado quando 403", async () => {
+    const user = userEvent.setup();
+    const { ApiError } = await import("../../api/client.js");
+    listAuditLogMock.mockReset().mockRejectedValue(new ApiError(403, "Forbidden"));
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Histórico" })).toBeInTheDocument());
+    await user.click(screen.getByRole("tab", { name: "Histórico" }));
+
+    await waitFor(() =>
+      expect(screen.getByText("Restrito ao Administrador da Organização")).toBeInTheDocument(),
+    );
+  });
+});

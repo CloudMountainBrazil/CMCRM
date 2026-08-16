@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { type ReactNode, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, Button, EmptyState, Select, SkeletonStack } from "design-system";
@@ -105,7 +106,13 @@ export function EconomicGroupDetailPage() {
     }
   }
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `loadAll` é
+   * chamada e AGUARDADA (`await loadAll()`) em 4 handlers fora deste efeito, antes de liberar
+   * o estado de "salvando"/fechar diálogos. `useAsyncData.refetch()` não é aguardável.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `loadAll` é reaproveitada (aguardada) em 4 handlers fora deste efeito.
     void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
@@ -222,7 +229,7 @@ export function EconomicGroupDetailPage() {
         </span>
       </div>
 
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <AccountCard title="Dados do grupo">

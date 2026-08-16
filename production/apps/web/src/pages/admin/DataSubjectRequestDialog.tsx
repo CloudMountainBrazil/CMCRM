@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -111,7 +112,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
         <Field label="Observações (opcional)" htmlFor="dsr-notes">
           <Input id="dsr-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="button" disabled={submitting || !selectedPersonId} onClick={handleSubmit}>
           {submitting ? "Registrando…" : "Registrar pedido"}
         </Button>

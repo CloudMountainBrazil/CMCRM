@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -107,7 +108,7 @@ export function DeactivateUserDialog({
             onChange={(event) => setReason(event.target.value)}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="button" disabled={submitting} onClick={handleConfirm}>
           {submitting ? "Desativando…" : "Desativar usuário"}
         </Button>
@@ -138,7 +139,7 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Reativando…" : "Reativar"}
       </Button>
-      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+      {error ? <InlineError message={error} className="text-[11px]" /> : null}
     </div>
   );
 }
@@ -224,7 +225,7 @@ export function RemoveUserDialog({
               onChange={(event) => setConfirmation(event.target.value)}
             />
           </Field>
-          {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+          {error ? <InlineError message={error} /> : null}
           <Button type="button" disabled={submitting || !canConfirm} onClick={handleConfirm}>
             {submitting ? "Removendo…" : "Remover em definitivo"}
           </Button>

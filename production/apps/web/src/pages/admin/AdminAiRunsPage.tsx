@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
 import {
@@ -187,7 +188,7 @@ export function AdminAiRunsPage() {
             {triggering ? "Executando…" : "Executar"}
           </Button>
         </div>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
       </div>
 
       {selected ? (
@@ -217,7 +218,7 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <p className="font-sans text-[11px] text-danger">Erro: {selected.errorMessage}</p>
+            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
           ) : null}
           <p className="font-sans text-[11px] text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo

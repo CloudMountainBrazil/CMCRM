@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button, Input } from "design-system";
 import {
   clearCalendarCallbackFlags,
@@ -34,34 +34,44 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
  */
 export function MyAccountPage() {
   const { user, loading: sessionLoading } = useShellData();
-  const [calendarBanner, setCalendarBanner] = useState<{
-    tone: "success" | "danger";
-    text: string;
-  } | null>(null);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(() => {...}, [])` para inicializador
+   * lazy de `useState` — lê/limpa a flag de callback do OAuth uma única vez no mount, nunca
+   * mais depois (mesmo padrão já usado em `CommunicationsQueueView.tsx` para `?communicationId=`).
+   * `setCalendarBanner` não é usado em mais nenhum lugar do arquivo, então não precisa de setter.
+   */
+  const [calendarBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(() => {
+    const flags = readCalendarCallbackFlags();
+    if (!flags) return null;
+    clearCalendarCallbackFlags();
+    return {
+      tone: flags.status === "conectado" ? "success" : "danger",
+      text:
+        flags.status === "conectado"
+          ? "Google Calendar conectado."
+          : (flags.message ?? "Falha ao conectar o Google Calendar."),
+    };
+  });
 
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
 
-  useEffect(() => {
-    const flags = readCalendarCallbackFlags();
-    if (!flags) return;
-    setCalendarBanner({
-      tone: flags.status === "conectado" ? "success" : "danger",
-      text:
-        flags.status === "conectado"
-          ? "Google Calendar conectado."
-          : (flags.message ?? "Falha ao conectar o Google Calendar."),
-    });
-    clearCalendarCallbackFlags();
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    setPhone(user.phone ?? "");
-    setJobTitle(user.jobTitle ?? "");
-  }, [user]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para ajuste de estado DURANTE o
+   * render (mesmo padrão de `AccountIntelligencePanel.tsx`) — `user` chega assíncrono de
+   * `useShellData()`; quando a referência muda de verdade, os campos editáveis são
+   * inicializados a partir dele (sem sobrescrever o que o usuário já digitou depois).
+   */
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
+    if (user) {
+      setPhone(user.phone ?? "");
+      setJobTitle(user.jobTitle ?? "");
+    }
+  }
 
   async function handleSaveProfile() {
     setProfileSaving(true);

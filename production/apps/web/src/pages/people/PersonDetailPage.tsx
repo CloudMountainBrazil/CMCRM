@@ -1,40 +1,31 @@
-import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Button, EmptyState, SkeletonStack } from "design-system";
 import { getPerson, type PersonDetailDto } from "../../api/people.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /** Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`, inclui empresas vinculadas reais (`company_people`). */
 export function PersonDetailPage() {
   const params = useParams({ strict: false }) as { personId?: string };
   const navigate = useNavigate();
-  const [person, setPerson] = useState<PersonDetailDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-
   const personId = params.personId;
 
-  useEffect(() => {
-    if (!personId) return;
-    let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    getPerson(personId)
-      .then((data) => {
-        if (!cancelled) {
-          setPerson(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `person` não
+   * tem mutação local em outro ponto do arquivo, então é puramente derivado (sem precisar do
+   * padrão de sincronização usado em `LeadDetailPage.tsx`). `notFound` deriva de
+   * `!loading && person === null` (mesmo critério do original).
+   */
+  const personQuery = useAsyncData<PersonDetailDto | null>(async () => {
+    if (!personId) return null;
+    try {
+      return await getPerson(personId);
+    } catch {
+      return null;
+    }
   }, [personId]);
+  const loading = personQuery.loading;
+  const person = personQuery.data;
+  const notFound = !loading && person === null;
 
   if (loading) {
     return (

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -108,7 +109,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
             onChange={(event) => setValue(event.target.value)}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={() => handleOpenChange(false)}>
             Cancelar

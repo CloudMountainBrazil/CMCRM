@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button, SkeletonStack } from "design-system";
 import { listAgents, type AgentDto } from "../../api/ai.js";
@@ -48,7 +49,7 @@ export function AdminAiSkillsPage() {
       title="Agentes e skills"
       description="Catálogo real dos 8 agentes (7 da Release 1, doc 01 §10.2 + Inteligência de Conta, doc 12 Fase 16) — responsabilidades, skills, ferramentas autorizadas e autonomia baseline."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
       <div className="flex flex-col gap-3">
         {agents.map((agent) => (
           <div

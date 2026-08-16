@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { Badge, Button, SkeletonStack } from "design-system";
@@ -66,6 +67,7 @@ function formatDateTimeBR(iso: string | null): string {
  * habilitados, ciclo de billing real, e um botão real para provar a chamada de IA governada
  * ponta a ponta.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc29 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AdminOrganizationPage() {
   const { organization: shellOrganization, user: shellUser } = useShellData();
   const [platform, setPlatform] = useState<PlatformInstallationStatusDto | null | undefined>(
@@ -273,7 +275,7 @@ export function AdminOrganizationPage() {
             >
               {testing ? "Chamando…" : "Testar chamada de IA governada"}
             </Button>
-            {testError ? <p className="font-sans text-[12px] text-danger">{testError}</p> : null}
+            {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text">
                 {testResult}

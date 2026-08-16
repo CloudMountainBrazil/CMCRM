@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, Checkbox } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -67,7 +68,7 @@ export function OtherIntegrationsTab({ canConfigure, onConfigured }: OtherIntegr
     return <p className="font-sans text-xs text-text-muted">Carregando integrações…</p>;
   }
   if (error) {
-    return <p className="font-sans text-[12px] text-danger">{error}</p>;
+    return <InlineError message={error} />;
   }
 
   return (
@@ -207,7 +208,7 @@ function IntegrationCard({
         </label>
       ) : null}
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
       {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
 
       {canConfigure ? (

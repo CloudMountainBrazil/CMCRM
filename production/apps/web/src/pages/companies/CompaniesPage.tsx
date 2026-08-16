@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -33,6 +34,7 @@ const ALL_FILTER = "todos";
  * "Importar" e "+ Empresa" eram toasts/simulação fora de escopo no protótipo; aqui são
  * ações reais (`ImportCompaniesDialog`/`CreateCompanyDialog`).
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc22 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function CompaniesPage() {
   const navigate = useNavigate();
   const [companies, setCompanies] = useState<CompanyListItemDto[]>([]);
@@ -61,8 +63,16 @@ export function CompaniesPage() {
       .catch(() => setOrgUsers([]));
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — a busca real
+   * (FTS/pg_trgm no backend) é debounced em 250ms (`setTimeout`); disparar a cada tecla
+   * sobrecarregaria o backend. O hook genérico não tem noção de debounce; embuti-lo aqui
+   * exigiria um segundo estado "debounced" atualizado por outro efeito — trocaria uma
+   * ocorrência da regra por duas.
+   */
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
       listCompanies(searchQuery, {
@@ -363,7 +373,7 @@ export function CompaniesPage() {
           >
             {assigning ? "Atribuindo…" : "Atribuir responsável"}
           </Button>
-          {bulkError ? <span className="font-sans text-xs text-danger">{bulkError}</span> : null}
+          {bulkError ? <InlineError message={bulkError} className="text-xs" /> : null}
         </div>
       ) : null}
 

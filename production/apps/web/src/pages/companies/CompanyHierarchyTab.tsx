@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
 import { Badge, Button, EmptyState, Select } from "design-system";
@@ -207,7 +208,14 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
     }
   }, [companyId]);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `load` é
+   * chamada e AGUARDADA (`await load()`) em `handleChange` ANTES do `finally` liberar
+   * `busyId` — sem o `await`, o botão reabilitaria antes do organograma refletir o novo
+   * vínculo. `useAsyncData.refetch()` não é aguardável, mudaria essa ordem.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `load` é reaproveitada (aguardada) fora deste efeito também.
     void load();
   }, [load]);
 
@@ -242,7 +250,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {error ? <p className="font-sans text-xs text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
       <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">

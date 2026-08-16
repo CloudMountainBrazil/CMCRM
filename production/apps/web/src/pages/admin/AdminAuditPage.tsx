@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "design-system";
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
@@ -50,7 +51,7 @@ export function AdminAuditPage() {
       title="Auditoria de IA"
       description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8)."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
       {runs.length === 0 ? (
         <EmptyState
           title="Nenhuma execução registrada ainda"

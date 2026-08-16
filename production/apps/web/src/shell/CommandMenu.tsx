@@ -1,3 +1,4 @@
+import { InlineError } from "../shared/InlineError.js";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
@@ -70,9 +71,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
   const trimmedQuery = query.trim();
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — busca real
+   * debounced em 250ms, mesmo motivo de `CompaniesPage.tsx`/`CompanySearchField.tsx`.
+   */
   useEffect(() => {
     if (!open) return;
     if (trimmedQuery.length === 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
       setSearchResults([]);
       setSearchError(null);
       setSearching(false);
@@ -215,7 +221,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     Resultados{searching ? " — buscando…" : ""}
                   </div>
                   {searchError ? (
-                    <p className="px-2.5 py-2 font-sans text-[12.5px] text-danger">{searchError}</p>
+                    <InlineError message={searchError} className="px-2.5 py-2 text-[12.5px]" />
                   ) : null}
                   {!searching && !searchError && searchResults.length === 0 ? (
                     <p className="px-2.5 py-2 font-sans text-[12.5px] text-text-soft">

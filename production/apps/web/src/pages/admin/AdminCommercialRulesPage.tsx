@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, Checkbox, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -139,7 +140,7 @@ export function AdminCommercialRulesPage() {
           </span>
         </label>
 
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         {saved ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
         <Button
           variant="primary"

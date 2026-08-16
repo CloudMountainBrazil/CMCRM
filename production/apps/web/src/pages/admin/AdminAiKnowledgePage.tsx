@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import {
   createKnowledgeEntry,
@@ -8,6 +9,7 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /**
  * `/app/admin/ai/knowledge` (Fase 10, doc 10 §3) — era `StubPage`. CRUD real da base de
@@ -17,32 +19,34 @@ import { AdminLayout } from "./AdminLayout.js";
  * rules`) — doc 01 §8.7: "conhecimento corporativo exige curadoria".
  */
 export function AdminAiKnowledgePage() {
-  const [entries, setEntries] = useState<KnowledgeEntryDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
   const [source, setSource] = useState("");
   const [saving, setSaving] = useState(false);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listKnowledgeEntries()
-      .then((data) => !cancelled && setEntries(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar o conhecimento.",
-          ),
-      )
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — caso puro de "buscar ao montar". `entriesQuery.refetch()` substitui
+   * `setGeneration((g) => g + 1)` em `handleCreate`/`handleArchiveToggle`.
+   */
+  const entriesQuery = useAsyncData<KnowledgeEntryDto[]>(async () => {
+    try {
+      return await listKnowledgeEntries();
+    } catch (err) {
+      throw new Error(
+        err instanceof ApiError ? err.message : "Não foi possível carregar o conhecimento.",
+        { cause: err },
+      );
+    }
+  }, []);
+  const entries = entriesQuery.data ?? [];
+  const loading = entriesQuery.loading;
+  const [error, setError] = useState<string | null>(null);
+  const [prevEntriesQueryError, setPrevEntriesQueryError] = useState(entriesQuery.error);
+  if (entriesQuery.error !== prevEntriesQueryError) {
+    setPrevEntriesQueryError(entriesQuery.error);
+    setError(entriesQuery.error?.message ?? null);
+  }
 
   async function handleCreate() {
     if (!title.trim() || !content.trim()) return;
@@ -53,7 +57,7 @@ export function AdminAiKnowledgePage() {
       setTitle("");
       setContent("");
       setSource("");
-      setGeneration((g) => g + 1);
+      entriesQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível salvar a entrada.");
     } finally {
@@ -64,7 +68,7 @@ export function AdminAiKnowledgePage() {
   async function handleArchiveToggle(entry: KnowledgeEntryDto) {
     try {
       await updateKnowledgeEntry(entry.id, { archived: !entry.archivedAt });
-      setGeneration((g) => g + 1);
+      entriesQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a entrada.");
     }
@@ -110,7 +114,7 @@ export function AdminAiKnowledgePage() {
           onChange={(e) => setSource(e.target.value)}
           className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
         />
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button
           variant="primary"
           className="self-start"

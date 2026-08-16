@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
@@ -216,7 +217,7 @@ export function ManualReportsPanel() {
 
   function renderSavedReportsBody(): ReactNode {
     if (listLoading) return <SkeletonStack widths={["40%", "60%"]} />;
-    if (listError) return <p className="font-sans text-xs text-danger">{listError}</p>;
+    if (listError) return <InlineError message={listError} className="text-xs" />;
     if (definitions.length === 0) {
       return (
         <EmptyState
@@ -340,7 +341,7 @@ export function ManualReportsPanel() {
             />
           </Field>
         </div>
-        {formError ? <p className="font-sans text-[12px] text-danger">{formError}</p> : null}
+        {formError ? <InlineError message={formError} /> : null}
         <div className="flex gap-2">
           <Button
             type="button"

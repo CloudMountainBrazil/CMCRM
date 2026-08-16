@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import {
@@ -108,7 +109,7 @@ export function AdminAiActionsPage() {
       title="Ações da IA recentes"
       description="Todo efeito real de IA aprovado (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       {actions.length === 0 ? (
         <EmptyState
@@ -143,7 +144,7 @@ export function AdminAiActionsPage() {
                 {new Date(entry.createdAt).toLocaleString("pt-BR")}
               </span>
               {rowError[entry.id] ? (
-                <p className="font-sans text-[11px] text-danger">{rowError[entry.id]}</p>
+                <InlineError message={rowError[entry.id]!} className="text-[11px]" />
               ) : null}
             </div>
           ))}

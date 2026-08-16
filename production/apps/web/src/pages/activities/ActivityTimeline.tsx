@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, Button, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
@@ -7,6 +8,7 @@ import {
   type ActivityDto,
   type ActivityKind,
 } from "../../api/activities.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const KIND_LABEL: Record<ActivityKind, string> = {
   ligacao: "Ligação",
@@ -29,27 +31,22 @@ export interface ActivityTimelineProps {
  * serviço dono (`OpportunitiesService`/`CompaniesService`), nunca lendo a tabela direto.
  */
 export function ActivityTimeline({ companyId, opportunityId, personId }: ActivityTimelineProps) {
-  const [activities, setActivities] = useState<ActivityDto[]>([]);
-  const [loading, setLoading] = useState(true);
   const [kind, setKind] = useState<ActivityKind>("nota");
   const [subject, setSubject] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listActivities({ companyId, opportunityId, personId }).then((data) => {
-      if (!cancelled) {
-        setActivities(data);
-        setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [companyId, opportunityId, personId, generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — caso puro de "buscar ao montar/quando dependências mudam".
+   * `activitiesQuery.refetch()` substitui `setGeneration((g) => g + 1)` em `handleAdd`.
+   */
+  const activitiesQuery = useAsyncData<ActivityDto[]>(
+    () => listActivities({ companyId, opportunityId, personId }),
+    [companyId, opportunityId, personId],
+  );
+  const activities = activitiesQuery.data ?? [];
+  const loading = activitiesQuery.loading;
 
   async function handleAdd() {
     if (!subject.trim()) return;
@@ -58,7 +55,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
     try {
       await createActivity({ kind, subject: subject.trim(), companyId, opportunityId, personId });
       setSubject("");
-      setGeneration((g) => g + 1);
+      activitiesQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível registrar a atividade.");
     } finally {
@@ -87,7 +84,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
           {submitting ? "Registrando…" : "Registrar"}
         </Button>
       </div>
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : activities.length === 0 ? (

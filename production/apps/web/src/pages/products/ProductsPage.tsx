@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Badge,
@@ -14,6 +14,7 @@ import { formatCurrencyBRL } from "../opportunities/format.js";
 import { listProducts, type ProductDto } from "../../api/products.js";
 import { CreateProductDialog } from "./CreateProductDialog.js";
 import { EditProductDialog } from "./EditProductDialog.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const STATUS_VARIANT: Record<ProductDto["status"], BadgeVariant> = {
   ativo: "success",
@@ -21,6 +22,7 @@ const STATUS_VARIANT: Record<ProductDto["status"], BadgeVariant> = {
 };
 const STATUS_LABEL: Record<ProductDto["status"], string> = { ativo: "Ativo", inativo: "Inativo" };
 const ALL_FILTER = "todas";
+const EMPTY_PRODUCTS: ProductDto[] = [];
 
 export function productReferencePriceNumber(product: Pick<ProductDto, "referencePrice">): number {
   const parsed = Number(product.referencePrice);
@@ -41,27 +43,18 @@ export function productReferencePriceNumber(product: Pick<ProductDto, "reference
  * replicada, registrado como gap real na seção 6).
  */
 export function ProductsPage() {
-  const [products, setProducts] = useState<ProductDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [generation, setGeneration] = useState(0);
   const [categoryFilter, setCategoryFilter] = useState(ALL_FILTER);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listProducts().then((data) => {
-      if (!cancelled) {
-        setProducts(data);
-        setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — caso puro de "buscar ao montar".
+   */
+  const productsQuery = useAsyncData<ProductDto[]>(listProducts, []);
+  const products = productsQuery.data ?? EMPTY_PRODUCTS;
+  const loading = productsQuery.loading;
 
   function refetch() {
-    setGeneration((g) => g + 1);
+    productsQuery.refetch();
   }
 
   const categoryOptions = useMemo(

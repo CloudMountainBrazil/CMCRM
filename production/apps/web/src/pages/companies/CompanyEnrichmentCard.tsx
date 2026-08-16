@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, Pencil, RefreshCw } from "lucide-react";
 import { Badge, type BadgeVariant, Button, Dialog, Field, Input } from "design-system";
@@ -141,6 +142,7 @@ function formatRange(range: RangeValue, asCurrency: boolean): string {
 }
 
 /** Renderização por forma do valor: escalar, faixa, lista de objetos, endereço. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc22 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 function formatValue(fieldKey: string, value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (isRange(value)) {
@@ -184,6 +186,7 @@ function formatValue(fieldKey: string, value: unknown): string {
   return asDate ?? String(value);
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc18 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 function FieldRow({
   field,
   onEdit,
@@ -321,6 +324,7 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
   );
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc21 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function CompanyEnrichmentCard({
   company,
   onCompanyChanged,
@@ -349,7 +353,14 @@ export function CompanyEnrichmentCard({
     }
   }, [company.id]);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `load` é
+   * chamada e AGUARDADA (`await load()`) em `handleRun`/`handleSaveField` ANTES de notificar
+   * o pai (`onCompanyChanged?.()`), para o pai só recarregar depois que o card já tem o dado
+   * novo. `useAsyncData.refetch()` não é aguardável, mudaria essa ordem.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `load` é reaproveitada (aguardada) fora deste efeito também.
     void load();
   }, [load]);
 
@@ -455,7 +466,7 @@ export function CompanyEnrichmentCard({
         </div>
       ) : null}
 
-      {error ? <p className="font-sans text-xs text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
 
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>

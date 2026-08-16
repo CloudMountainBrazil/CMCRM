@@ -1,3 +1,4 @@
+import { InlineError } from "../shared/InlineError.js";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Dialog as RadixDialog } from "radix-ui";
@@ -360,12 +361,10 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
           </div>
 
           {error ? (
-            <p
-              role="alert"
-              className="flex-shrink-0 border-t border-border/50 bg-surface/60 px-4 py-2 font-sans text-[12px] text-danger"
-            >
-              {error}
-            </p>
+            <InlineError
+              message={error}
+              className="flex-shrink-0 border-t border-border/50 bg-surface/60 px-4 py-2"
+            />
           ) : null}
 
           <div className="flex flex-shrink-0 items-end gap-2 border-t border-border/50 p-3">

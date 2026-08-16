@@ -103,6 +103,7 @@ function shineColorForTone(tone: PipelineStageTone): string | string[] {
   return SHINE_COLORFUL;
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
   const navigate = useNavigate();
 
@@ -124,8 +125,14 @@ export function OpportunitiesPage() {
     });
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
+   * de `CompaniesPage.tsx`/`EconomicGroupsPage.tsx`/`CompanySearchField.tsx`: busca real
+   * debounced em 250ms.
+   */
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
       listOpportunities(searchQuery).then((data) => {

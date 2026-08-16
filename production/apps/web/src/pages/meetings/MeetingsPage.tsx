@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge, DataTable, SkeletonStack } from "design-system";
 import { listMeetings, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /**
  * Reuniões (Fase 6, doc 10 §3) — evolução real de `MeetingsPage.tsx` do protótipo: mesma
@@ -17,26 +17,16 @@ import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } 
  */
 export function MeetingsPage() {
   const navigate = useNavigate();
-  const [meetings, setMeetings] = useState<MeetingDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [generation, setGeneration] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listMeetings().then((data) => {
-      if (!cancelled) {
-        setMeetings(data);
-        setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — caso puro de "buscar ao montar".
+   */
+  const meetingsQuery = useAsyncData<MeetingDto[]>(listMeetings, []);
+  const meetings = meetingsQuery.data ?? [];
+  const loading = meetingsQuery.loading;
 
   function handleCreated(meeting: MeetingDto) {
-    setGeneration((g) => g + 1);
+    meetingsQuery.refetch();
     void navigate({ to: `/app/meetings/${meeting.id}` });
   }
 

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
@@ -148,6 +149,7 @@ function ResultView({
   );
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc21 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AiAnalysisPage() {
   const [gallery, setGallery] = useState<GalleryAnalysisDto[]>([]);
   const [suggestions, setSuggestions] = useState<AnalysisSuggestionDto[]>([]);
@@ -184,7 +186,16 @@ export function AiAnalysisPage() {
     setSchedules(scheduleData);
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` —
+   * `refreshSidebar` não é um "buscar ao montar" isolado: `pollTurn` (abaixo) também chama
+   * e AGUARDA (`await refreshSidebar()`) fora de qualquer efeito, depois de um turno de
+   * análise terminar. `useAsyncData.refetch()` não é aguardável (dispara e não retorna
+   * promise), então não serve como substituto de uma função que precisa ser chamada e
+   * esperada de múltiplos pontos.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `refreshSidebar` é reaproveitada (aguardada) fora deste efeito também.
     refreshSidebar()
       .catch((err) =>
         setError(
@@ -293,11 +304,7 @@ export function AiAnalysisPage() {
         </p>
       </header>
 
-      {error ? (
-        <p className="rounded-ds border border-danger bg-danger-bg px-4 py-2.5 font-sans text-[12px] text-danger">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError message={error} variant="banner" className="text-[12px]" /> : null}
       {notice ? (
         <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-[12px] text-text-soft">
           {notice}

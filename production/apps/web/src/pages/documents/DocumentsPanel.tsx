@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, FileDropzone } from "design-system";
 import { useShellData } from "../../shell/useSession.js";
@@ -161,9 +162,10 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                 </span>
               ) : null}
               {document.status === "infectado" || document.status === "falha" ? (
-                <span className="font-sans text-[11px] text-danger">
-                  {document.errorMessage ?? "Falha no processamento."}
-                </span>
+                <InlineError
+                  message={document.errorMessage ?? "Falha no processamento."}
+                  className="text-[11px]"
+                />
               ) : null}
             </div>
           ))}

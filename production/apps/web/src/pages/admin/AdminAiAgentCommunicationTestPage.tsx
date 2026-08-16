@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { Badge, type BadgeVariant, Button } from "design-system";
 import { getAiRun, runAgent, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
@@ -102,7 +103,7 @@ export function AdminAiAgentCommunicationTestPage() {
         >
           {triggering ? "Testando…" : "Testar agente"}
         </Button>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
       </div>
 
       {run ? (
@@ -120,7 +121,7 @@ export function AdminAiAgentCommunicationTestPage() {
             <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
           ) : null}
           {run.errorMessage ? (
-            <p className="font-sans text-[11px] text-danger">{run.errorMessage}</p>
+            <InlineError message={run.errorMessage} className="text-[11px]" />
           ) : null}
         </div>
       ) : null}

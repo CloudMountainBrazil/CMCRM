@@ -1,4 +1,5 @@
-import { forwardRef, useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import type {
   CustomEmailConnectionDto,
   CustomEmailConnectionSummaryDto,
 } from "../../api/integrations.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -64,20 +66,19 @@ export function CustomEmailConnectionCard({
   saveConnection: (dto: CustomEmailConnectionDto) => Promise<CustomEmailConnectionSummaryDto>;
   disconnectConnection: () => Promise<CustomEmailConnectionSummaryDto>;
 }) {
-  const [connection, setConnection] = useState<CustomEmailConnectionSummaryDto | null>(null);
-  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
-  function refetch() {
-    setLoading(true);
-    getConnection()
-      .then(setConnection)
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função a cada chamada manual
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(refetch, [])` (função nomeada
+   * reaproveitada, mas SEM `await` em nenhum call site) para `useAsyncData` — `refetch()` do
+   * hook substitui a função local de mesmo nome.
+   */
+  const connectionQuery = useAsyncData<CustomEmailConnectionSummaryDto>(getConnection, []);
+  const connection = connectionQuery.data;
+  const loading = connectionQuery.loading;
+  const refetch = connectionQuery.refetch;
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -133,7 +134,7 @@ export function CustomEmailConnectionCard({
         </p>
       ) : null}
       {connection.errorMessage ? (
-        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -337,7 +338,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         {submitError ? (
-          <p className="break-words font-sans text-[11px] text-danger">{submitError}</p>
+          <InlineError message={submitError} className="break-words text-[11px]" />
         ) : null}
 
         <Button type="submit" disabled={submitting}>

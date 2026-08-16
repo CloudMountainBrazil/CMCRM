@@ -1,6 +1,6 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, type NavigateFn } from "@tanstack/react-router";
-import { InlineError } from "../../shared/InlineError.js";
 import {
   Badge,
   type BadgeVariant,
@@ -468,10 +468,13 @@ function BriefingSection({
           ))}
         </ul>
       ) : briefing.status === "falha" ? (
-        <p className="font-sans text-[12px] text-danger">
-          A geração do briefing falhou
-          {briefing.errorMessage ? `: ${briefing.errorMessage}` : "."}
-        </p>
+        <InlineError
+          message={
+            briefing.errorMessage
+              ? `A geração do briefing falhou: ${briefing.errorMessage}`
+              : "A geração do briefing falhou."
+          }
+        />
       ) : (
         <p className="font-sans text-[12px] text-text-muted">
           {briefing.status === "em_execucao"

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -132,7 +133,7 @@ export function EditEconomicGroupDialog({ group, onUpdated }: EditEconomicGroupD
             {...register("notes")}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Salvando…" : "Salvar alterações"}
         </Button>

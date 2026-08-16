@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import { archiveMemoryEntry, listMemoryEntries, type MemoryEntryDto } from "../../api/ai.js";
@@ -88,7 +89,7 @@ export function AdminPrivacyPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+          {error ? <InlineError message={error} /> : null}
           {entries.map((entry) => (
             <div
               key={entry.id}

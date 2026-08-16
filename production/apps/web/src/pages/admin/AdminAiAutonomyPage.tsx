@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, Button, SkeletonStack } from "design-system";
 import {
   getOrgAiSettings,
@@ -11,6 +12,7 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
   { value: "automatico_informativo", label: "Automático (informativo)" },
@@ -29,35 +31,41 @@ const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
  * preferências pessoais", doc 01 §11.3). Só o Administrador da Organização edita.
  */
 export function AdminAiAutonomyPage() {
-  const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
-  const [agents, setAgents] = useState<AgentDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([getOrgAiSettings(), listAgents()])
-      .then(([orgSettings, agentList]) => {
-        if (!cancelled) {
-          setOrg(orgSettings);
-          setAgents(agentList);
-        }
-      })
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA.",
-          ),
-      )
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — busca `org`+`agents` em paralelo. `org` continua em `useState` própria
+   * (sincronizada do hook durante o render, mesmo padrão de `AccountIntelligencePanel`)
+   * porque `handleToggleAiEnabled` precisa gravar o resultado do PATCH direto, sem esperar
+   * um novo fetch. `agents` não precisa disso — todo handler que muda um agente já chama
+   * `refetch()`.
+   */
+  const settingsQuery = useAsyncData<{ org: OrgAiSettingsDto; agents: AgentDto[] }>(async () => {
+    try {
+      const [orgSettings, agentList] = await Promise.all([getOrgAiSettings(), listAgents()]);
+      return { org: orgSettings, agents: agentList };
+    } catch (err) {
+      throw new Error(
+        err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA.",
+        { cause: err },
+      );
+    }
+  }, []);
+  const agents = settingsQuery.data?.agents ?? [];
+  const loading = settingsQuery.loading;
+  const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
+  const [prevSettingsData, setPrevSettingsData] = useState(settingsQuery.data);
+  if (settingsQuery.data !== prevSettingsData) {
+    setPrevSettingsData(settingsQuery.data);
+    setOrg(settingsQuery.data?.org ?? null);
+  }
+  const [error, setError] = useState<string | null>(null);
+  const [prevSettingsQueryError, setPrevSettingsQueryError] = useState(settingsQuery.error);
+  if (settingsQuery.error !== prevSettingsQueryError) {
+    setPrevSettingsQueryError(settingsQuery.error);
+    setError(settingsQuery.error?.message ?? null);
+  }
 
   async function handleToggleAiEnabled() {
     if (!org) return;
@@ -73,7 +81,7 @@ export function AdminAiAutonomyPage() {
     setSavingKey(agent.key);
     try {
       await updateAgentSettings(agent.key, { enabled: !agent.enabled });
-      setGeneration((g) => g + 1);
+      settingsQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar o agente.");
     } finally {
@@ -85,7 +93,7 @@ export function AdminAiAutonomyPage() {
     setSavingKey(agent.key);
     try {
       await updateAgentSettings(agent.key, { autonomyLevel: level });
-      setGeneration((g) => g + 1);
+      settingsQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a autonomia.");
     } finally {
@@ -129,7 +137,7 @@ export function AdminAiAutonomyPage() {
         </div>
       </div>
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (
