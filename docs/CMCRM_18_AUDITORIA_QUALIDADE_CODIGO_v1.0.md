@@ -82,7 +82,11 @@ se não, a Fase 1 precisa resetar o banco de teste antes de confiar no typecheck
 
 ---
 
-## §2 — As 3 fases
+## §2 — As fases do programa
+
+Plano original de 3 fases (Backend/Frontend/Worker+identidade+dados). A Fase 2.5
+foi inserida depois — decisão do dono, 16/08/2026: a Fase 2 fechou parcial e
+nenhuma pendência atravessa para a última fase do programa em silêncio.
 
 ### Fase 1 — Backend (`apps/api`)
 
@@ -224,6 +228,63 @@ programa inteiro, e independe da Fase 1.
 - Mudar o tratamento de erro de API em 49 arquivos de uma vez é grande demais para uma
   fase — priorizar as telas mais usadas (Meu Dia, Oportunidades, Comunicações) e registrar
   o resto como dívida explícita no §4.3 se não couber.
+
+---
+
+### Fase 2.5 — Frontend, fechamento de débitos (`apps/web`)
+
+**Por que agora**: a Fase 2 fechou parcial (16/08/2026, PR #26) por orçamento de tempo,
+não por bloqueio técnico — 4 itens do escopo original ficaram só parcialmente entregues
+e registrados como dívida explícita no §4.3. Decisão do dono: nenhuma pendência atravessa
+para a Fase 3 (última do programa) em silêncio — fecha os débitos antes de abri-la.
+
+**Escopo** (só os 4 débitos que a Fase 2 registrou no §4.3, nada além disso):
+
+1. Decompor as 4 funções de maior complexidade cognitiva que ficaram da Fase 2:
+   `AccountIntelligencePanel.tsx` (63), `AdminDuplicatesPage.tsx` (55),
+   `OpportunityDetailPage.tsx` (46), `CommunicationsQueueView.tsx` (45) — mesma
+   disciplina da Fase 2: escreva teste de baseline ANTES de decompor, sem alterar
+   nenhuma asserção depois (`EmailQueueView.tsx` cc88 e `TodayPage.tsx` cc83 já foram
+   decompostas assim na Fase 2 — use como referência de método).
+2. Migrar as 37 ocorrências restantes de `react-hooks/set-state-in-effect` para o hook
+   `useAsyncData` (`apps/web/src/shared/useAsyncData.ts`, já existe e testado desde a
+   Fase 2) — ou justificar individualmente as que não se encaixam no padrão (ex.:
+   `TodayPage.tsx` mantém deliberadamente seu próprio efeito de polling de 15s, não é
+   candidato ao hook genérico).
+3. Migrar o componente `InlineError` (`apps/web/src/shared/InlineError.tsx`, já existe e
+   testado) para os ~64 arquivos de tratamento de erro inline que ficaram de fora (149
+   usos de `instanceof ApiError` no total, só 4 arquivos migrados na Fase 2).
+4. Capturar a prova visual (screenshot) do item de formatação consolidada da Fase 2 —
+   comparar Meu Dia/Oportunidades/Grupos Econômicos lado a lado mostrando o mesmo valor
+   formatado igual. Bloqueada na Fase 2 por `POST /organizations/bootstrap` falhando no
+   Keycloak de dev (`falha ao obter admin token: 400 invalid_grant "Account is not fully
+   set up"`) — confirme primeiro se esse ambiente já foi corrigido (`GET
+   /organizations/bootstrap-status` + tentar um bootstrap real) antes de tentar de novo;
+   se ainda estiver quebrado, registre isso de novo com evidência, não simule.
+
+**Critério de aceite**
+
+- 7/7 das funções da lista original da Fase 2 abaixo do limite de complexidade do linter
+  (15) — ou exceção justificada e registrada individualmente.
+- 0 ocorrências remanescentes de `react-hooks/set-state-in-effect` em `apps/web` — ou
+  justificadas individualmente (mesmo padrão do `TodayPage.tsx`).
+- `InlineError` aplicado nos arquivos de erro inline restantes — ou justificativa
+  registrada para os que não se encaixam (ex.: estado "feedback" que não é
+  necessariamente erro, como em `CommunicationsQueueView.tsx`).
+- Screenshot real comparando as 3 telas — ou registro explícito e específico de por que
+  o ambiente segue bloqueado (não é aceitável fechar em silêncio sem tentar de novo).
+- As regras `sonarjs/cognitive-complexity` e `react-hooks/set-state-in-effect` (hoje
+  `"warn"` em `apps/web/eslint.config.js`) viram `"error"` ao final desta fase — prova de
+  que a dívida fechou de verdade, não só relato.
+- lint/typecheck/build/format/teste limpos; CI verde; revisão de segurança dedicada sem
+  Alto/Crítico aberto.
+
+**Riscos**
+
+Mesmo risco da Fase 2 original — decompor função de complexidade 45-63 sem teste prévio
+quebra comportamento sutil. As 4 telas restantes são de uso real (deduplicação de
+empresas/pessoas, detalhe de oportunidade, fila de comunicações) — não são páginas
+periféricas, tratar com o mesmo cuidado.
 
 ---
 
@@ -574,6 +635,7 @@ Preencher ao fim de cada fase. **Sem isso a fase não está fechada.**
 |---|---|---|---|---|---|---|---|
 | 1 | fechada | eng/fase-01-backend-auditoria-qualidade / PR #25 | verde (8/8: build,lint,sast,sca,secrets,test,typecheck,iac-scan) | apps/api 247/247, integrations-security 22/22, infra-temporal 38/38 (typecheck/lint/build limpos) | revisão dedicada: 1 Alto corrigido (SSRF “::” perdido na consolidação de host-guard.ts, restaurado + teste de regressão), 1 Baixo aceito (evictExpired O(n), não bloqueante), zero Alto/Crítico aberto | 15/08/2026 | coerente (ver §5 nota) |
 | 2 | fechada (parcial, débitos registrados) | eng/fase-02-frontend-auditoria-qualidade / PR #26 | verde (9/9: build,lint,sast,sca,secrets,test,test-web,typecheck,iac-scan; container-scan pula em PR, roda só em push master) | apps/web 35/35 novos (lint/typecheck/build/format limpos) | revisão dedicada: 1 Médio corrigido (reverse tabnabbing via `target` sem `rel`, hook DOMPurify), 1 Baixo corrigido (RouteErrorFallback alinhado à convenção ApiError), zero Alto/Crítico aberto | 16/08/2026 | coerente (ver §5 nota) |
+| 2.5 | não iniciada | — | — | — | — | — | — |
 | 3 | não iniciada | — | — | — | — | — | — |
 
 A coluna **"Coerência da fase seguinte"** recebe a declaração do passo 6 do §6.2:
@@ -746,6 +808,46 @@ inteiro na fase, priorize as telas mais usadas e registre o resto como pendênci
 explícita no §4.3 — não deixe pela metade em silêncio.
 
 Encerre pelo ritual do §6.2, incluindo o passo 6 (coerência da Fase 3).
+```
+
+---
+
+**FASE 2.5 — Frontend, fechamento de débitos (`apps/web`)**
+```
+Você vai executar a Fase 2.5 do plano de auditoria de qualidade de código do CMCRM
+(doc 18) — fase intermediária criada por decisão do dono para fechar os débitos que a
+Fase 2 registrou, antes de abrir a Fase 3 (última do programa).
+
+Leia primeiro: docs/CMCRM_18_AUDITORIA_QUALIDADE_CODIGO_v1.0.md — §1, §2 Fase 2.5, §3,
+§4.3 (os 4 débitos exatos que você vai fechar), §5 (linha da Fase 2, PR #26 — leia o que
+já foi entregue antes de mexer em qualquer arquivo), §6.1 e §6.2 (ritual de fechamento,
+obrigatório).
+Rode `git log --oneline -15` antes de começar — confirme que a Fase 2 (PR #26) já foi
+mergeada ou está pelo menos disponível para conferência; se não, pare e pergunte.
+
+Seu escopo é só o que a Fase 2 deixou pendente, nada além disso:
+1. Decompor as 4 funções restantes: AccountIntelligencePanel.tsx (63),
+   AdminDuplicatesPage.tsx (55), OpportunityDetailPage.tsx (46),
+   CommunicationsQueueView.tsx (45) — escreva teste ANTES de decompor, mesma disciplina
+   da Fase 2 (que já decompôs EmailQueueView cc88 e TodayPage cc83 com esse método, use
+   como referência).
+2. Migre as 37 ocorrências restantes de set-state-in-effect para o hook useAsyncData
+   (shared/useAsyncData.ts, já pronto e testado) — ou justifique individualmente as que
+   não se encaixam.
+3. Migre o componente InlineError (shared/InlineError.tsx, já pronto e testado) para os
+   ~64 arquivos de tratamento de erro inline restantes.
+4. Capture a prova visual (screenshot) do item de formatação da Fase 2 — confirme
+   primeiro se o ambiente de bootstrap do Keycloak de dev (cmcrm-dev-01) já foi
+   corrigido; se ainda estiver quebrado, registre isso de novo com evidência, não simule.
+
+Ao final desta fase, as regras sonarjs/cognitive-complexity e
+react-hooks/set-state-in-effect em apps/web devem virar "error" no eslint.config.js —
+elas só existem como "warn" porque a dívida ainda não tinha fechado.
+
+Atenção: mesmo risco da Fase 2 — decompor função de complexidade 45-63 sem teste prévio
+quebra comportamento sutil. As 4 telas restantes são de uso real, não periféricas.
+
+Encerre pelo ritual do §6.2, incluindo o passo 6 — agora a "fase seguinte" é a Fase 3.
 ```
 
 ---
