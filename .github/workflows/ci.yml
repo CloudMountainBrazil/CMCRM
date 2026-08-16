@@ -264,6 +264,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # test/imap-sync-real.spec.ts (doc 18 Fase 3, item 5) precisa de um servidor IMAP/SMTP
+      # real -- resolvePublicHost (SSRF guard) bloqueia qualquer endereco privado por design,
+      # entao so um container isolado tipo este serve; usuario/senha sao fixos e falsos
+      # (mailbox descartavel, nunca dado real).
+      greenmail:
+        image: greenmail/standalone:2.1.3
+        env:
+          GREENMAIL_OPTS: >-
+            -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap
+            -Dgreenmail.users=e2e-imap-test:e2eImapTest123!@localhost
+            -Dgreenmail.hostname=0.0.0.0
+        ports:
+          - 13025:3025
+          - 13143:3143
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -286,6 +300,12 @@ jobs:
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
       - name: Vitest (infra/temporal)
+        # Chave de teste FAKE, fixa e commitada de proposito (mesmo espirito das credenciais
+        # do Postgres de teste acima) -- so test/imap-sync-real.spec.ts usa (cifra/decifra a
+        # senha de teste do Greenmail efemero em memoria, nunca persiste nada real). NUNCA
+        # reaproveitar este valor em .env real (apps/api/infra/temporal de producao/dev).
+        env:
+          INTEGRATIONS_TOKEN_ENCRYPTION_KEY: xJ3T9FGrTcScig8rHS7UEYEPYRpkV5iojP/8MpNjDN8=
         run: pnpm --filter infra-temporal run test
 
   test-db:
