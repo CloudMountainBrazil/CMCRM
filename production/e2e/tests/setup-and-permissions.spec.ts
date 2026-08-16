@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
@@ -20,7 +21,7 @@ const stamp = Date.now();
 // instalar usando e-mail do MESMO domínio (ex. 2 tenants ambos com admin em @gmail.com) —
 // limitação conhecida, registrada no doc 10 §6, não corrigida nesta fase.
 const adminEmail = `admin@fase1-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 E2E ${stamp}`;
 const teamName = "Equipe E2E";
 const invitedEmail = `member+${stamp}@fase1-e2e.test`;

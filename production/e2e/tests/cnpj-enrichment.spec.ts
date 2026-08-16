@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
@@ -12,7 +13,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase15-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase15 E2E ${stamp}`;
 
 test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preenchem CNAE/razão social/endereço automaticamente", async ({ page }) => {
@@ -96,6 +97,10 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
       summary = run.output?.summary ?? "";
       break;
     }
+    // Mantido deliberadamente (doc 18 item 8): não é espera cega de UI — é o intervalo
+    // de polling de um loop que já checa uma condição real a cada volta (`run.status`
+    // via API), com teto de 20 tentativas. Sem sinal melhor: o AI run é assíncrono no
+    // backend, não existe evento de UI para esperar entre uma tentativa e a próxima.
     await page.waitForTimeout(1_000);
   }
 

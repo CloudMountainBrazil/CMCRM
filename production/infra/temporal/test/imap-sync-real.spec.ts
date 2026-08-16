@@ -1,0 +1,204 @@
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { config } from "dotenv";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createDb, createPool, withTenant, type Database } from "db";
+import type { Kysely } from "kysely";
+import { ImapFlow } from "imapflow";
+import { encryptSecret } from "integrations-security";
+
+/**
+ * Doc 18 Fase 3, item 5 (Alto §4.1 #7) — `imap-sync.ts` (487 linhas) tinha ZERO teste de
+ * qualquer tipo. Prova REAL contra um servidor IMAP/SMTP de verdade (Greenmail, container
+ * Docker efêmero e isolado — nunca contra caixa real de cliente): injeta uma mensagem real via
+ * `APPEND` (mesma técnica de `infra/temporal/scripts/append-test-email.ts`), roda
+ * `syncCustomEmailConnection` de verdade (protocolo IMAP real via `ImapFlow`, parsing real via
+ * `mailparser`, persistência real no Postgres de teste) e prova que a mensagem vira uma
+ * `communications`/`communication_messages` real, e que rodar a sincronização duas vezes não
+ * duplica nada (dedupe real por `external_message_id`).
+ *
+ * ⚠ Por que este teste vive em `infra/temporal` (vitest) e não em `e2e` (Playwright), embora o
+ * item do doc 18 fale em "gap de e2e": `syncCustomEmailConnection` chama `resolvePublicHost`
+ * (host-guard.ts) ANTES de qualquer coisa — bloqueio de SSRF real e SEM bypass por design (achado
+ * confirmado lendo o código: nenhuma flag de ambiente desativa isso, de propósito, já que a
+ * função existe justamente para impedir configurar IMAP/SMTP contra rede interna). Um Greenmail
+ * efêmero só existe em endereço privado (127.0.0.1/rede Docker) — logo NENHUM teste, e2e ou
+ * não, consegue exercitar o caminho HTTP real (`PATCH /integrations/custom-email/organization`
+ * → poll agendado) contra um servidor de teste local sem violar essa proteção real (e não faria
+ * sentido abrir uma exceção só para teste — seria reintroduzir a superfície de SSRF que a Fase
+ * 12 fechou). A guarda em si já tem 22 testes dedicados (`packages/integrations-security`,
+ * achado da Fase 1 deste programa) — não precisa ser reprovada aqui. Este teste mocka SÓ
+ * `resolvePublicHost` (permite o IP privado do Greenmail) para provar a metade que realmente
+ * não tinha nenhuma prova: o parsing/threading/persistência reais do e-mail sincronizado.
+ *
+ * Um único teste cobre os dois cenários (mensagem vira registro real + dedupe em retry) porque
+ * o Greenmail deste processo é UM mailbox compartilhado (`e2e-imap-test`) — testes separados
+ * chamando `search(since)` no mesmo INBOX veriam mensagens umas das outras (o filtro é por
+ * caixa, não por organização), contaminando a contagem de `messagesIngested`.
+ */
+vi.mock("integrations-security", async () => {
+  const actual = await vi.importActual<typeof import("integrations-security")>("integrations-security");
+  return {
+    ...actual,
+    resolvePublicHost: vi.fn(async (host: string) => host),
+  };
+});
+
+const { syncCustomEmailConnection } = await import("../src/integrations/imap-sync.js");
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
+config({ path: path.resolve(here, "../.env"), quiet: true });
+
+if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
+  throw new Error(
+    "APP_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando (mesma guarda dos demais specs de infra/temporal).",
+  );
+}
+if (!process.env.INTEGRATIONS_TOKEN_ENCRYPTION_KEY) {
+  throw new Error("INTEGRATIONS_TOKEN_ENCRYPTION_KEY ausente — necessário para cifrar a senha de teste do Greenmail de verdade.");
+}
+
+const GREENMAIL_HOST = "127.0.0.1";
+const GREENMAIL_IMAP_PORT = 13143;
+const GREENMAIL_SMTP_PORT = 13025;
+const GREENMAIL_USER = "e2e-imap-test";
+const GREENMAIL_PASS = "e2eImapTest123!";
+
+let migratorDb: Kysely<Database>;
+let appDb: Kysely<Database>;
+const createdOrgIds: string[] = [];
+
+beforeAll(() => {
+  migratorDb = createDb(createPool(process.env.MIGRATOR_DATABASE_URL!, 2));
+  appDb = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
+});
+
+afterEach(async () => {
+  while (createdOrgIds.length > 0) {
+    const id = createdOrgIds.pop()!;
+    await migratorDb.deleteFrom("organizations").where("id", "=", id).execute();
+  }
+});
+
+afterAll(async () => {
+  await migratorDb.destroy();
+  await appDb.destroy();
+});
+
+async function seedOrgWithConnection(namePrefix: string): Promise<{ orgId: string; connectionId: string }> {
+  const orgId = randomUUID();
+  const slug = `${namePrefix}-${orgId.slice(0, 8)}`;
+  await migratorDb
+    .insertInto("organizations")
+    .values({ id: orgId, name: `${namePrefix} (teste imap sync real)`, slug })
+    .execute();
+  createdOrgIds.push(orgId);
+
+  const connectionId = randomUUID();
+  await migratorDb
+    .insertInto("integration_custom_email_connections")
+    .values({
+      id: connectionId,
+      organization_id: orgId,
+      user_id: null,
+      imap_host: GREENMAIL_HOST,
+      imap_port: GREENMAIL_IMAP_PORT,
+      imap_use_tls: false,
+      smtp_host: GREENMAIL_HOST,
+      smtp_port: GREENMAIL_SMTP_PORT,
+      smtp_use_tls: false,
+      username: GREENMAIL_USER,
+      password_encrypted: encryptSecret(GREENMAIL_PASS),
+      status: "conectado",
+    })
+    .execute();
+  return { orgId, connectionId };
+}
+
+async function appendRealImapMessage(fromAddress: string, fromName: string, subject: string, bodyText: string): Promise<string> {
+  const client = new ImapFlow({
+    host: GREENMAIL_HOST,
+    port: GREENMAIL_IMAP_PORT,
+    secure: false,
+    auth: { user: GREENMAIL_USER, pass: GREENMAIL_PASS },
+    logger: false,
+  });
+  await client.connect();
+  const messageId = `<imap-sync-real-${Date.now()}-${randomUUID().slice(0, 8)}@e2e.cmcrm.local>`;
+  const raw = [
+    `From: "${fromName}" <${fromAddress}>`,
+    `To: ${GREENMAIL_USER}@localhost`,
+    `Subject: ${subject}`,
+    `Message-ID: ${messageId}`,
+    `Date: ${new Date().toUTCString()}`,
+    `MIME-Version: 1.0`,
+    `Content-Type: text/plain; charset=utf-8`,
+    `Content-Transfer-Encoding: 7bit`,
+    ``,
+    bodyText,
+    ``,
+  ].join("\r\n");
+  await client.append("INBOX", raw, [], new Date());
+  await client.logout();
+  return messageId;
+}
+
+describe("syncCustomEmailConnection — sincronização IMAP real (doc 18 Fase 3, item 5, contra Greenmail efêmero)", () => {
+  it("mensagem real via APPEND vira communications/communication_messages reais, e reprocessar não duplica (dedupe por external_message_id)", async () => {
+    const { orgId, connectionId } = await seedOrgWithConnection("fase3-imap-sync");
+    const fromAddress = `contato-real-${Date.now()}@imap-sync-teste.com`;
+    const fromName = "Contato Real do Teste";
+    const subject = `Assunto real do sync IMAP ${Date.now()}`;
+    const bodyText = "Corpo real da mensagem de teste, sincronizada via protocolo IMAP de verdade.";
+
+    await appendRealImapMessage(fromAddress, fromName, subject, bodyText);
+
+    const connection = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx.selectFrom("integration_custom_email_connections").selectAll().where("id", "=", connectionId).executeTakeFirstOrThrow(),
+    );
+
+    const first = await syncCustomEmailConnection(appDb, connection);
+    expect(first.status).toBe("conectado");
+    expect(first.errorMessage).toBeNull();
+    expect(first.messagesIngested).toBeGreaterThanOrEqual(1);
+
+    const communication = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx.selectFrom("communications").selectAll().where("contact_email", "=", fromAddress).executeTakeFirst(),
+    );
+    expect(communication, "deveria ter criado uma communication real para o contato novo").toBeTruthy();
+    expect(communication!.channel).toBe("email");
+    expect(communication!.subject).toBe(subject);
+    expect(communication!.contact_name).toBe(fromName);
+
+    const message = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx
+        .selectFrom("communication_messages")
+        .selectAll()
+        .where("communication_id", "=", communication!.id)
+        .executeTakeFirst(),
+    );
+    expect(message, "deveria ter criado a communication_message real com o corpo sincronizado").toBeTruthy();
+    // mailparser normaliza a parte de texto plano com uma quebra de linha final -- comportamento
+    // real e documentado do parser, nao um bug do codigo de sync; comparamos aparado.
+    expect(message!.body.trim(), `corpo real recebido: ${JSON.stringify(message!.body)}`).toBe(bodyText);
+    expect(message!.direction).toBe("inbound");
+
+    // Reprocessar (retry real, mesma conexão): IMAP SEARCH SINCE tem granularidade de dia
+    // (comentário do próprio código-fonte) — a mesma mensagem pode reaparecer na busca do
+    // próximo poll; a dedupe real é por `external_message_id`, é isso que a 2ª chamada prova.
+    const second = await syncCustomEmailConnection(appDb, connection);
+    expect(second.status).toBe("conectado");
+    expect(second.messagesIngested).toBe(0);
+
+    const countAfter = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx
+        .selectFrom("communication_messages")
+        .select(({ fn }) => [fn.count<number>("id").as("count")])
+        .where("communication_id", "=", communication!.id)
+        .executeTakeFirstOrThrow(),
+    );
+    expect(Number(countAfter.count), "reprocessar não deveria duplicar a mensagem").toBe(1);
+  });
+});

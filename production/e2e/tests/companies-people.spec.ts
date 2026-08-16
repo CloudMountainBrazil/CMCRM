@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 2 (doc 10 §3): critérios de validação num único fluxo real de ponta a ponta — nada
@@ -11,7 +12,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase2-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase2 E2E ${stamp}`;
 const companyName = `Atlas Robotica E2E ${stamp}`;
 const invitedEmail = `viewer+${stamp}@fase2-e2e.test`;

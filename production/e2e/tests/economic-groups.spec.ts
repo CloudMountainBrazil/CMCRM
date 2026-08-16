@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 1: "Grupos econômicos" — módulo de
@@ -9,7 +10,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@doc12-fase1-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Doc12Fase1 E2E ${stamp}`;
 const companyAName = `Atlas Componentes E2E ${stamp}`;
 const companyBName = `Atlas Logistica E2E ${stamp}`;

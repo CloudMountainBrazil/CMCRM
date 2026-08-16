@@ -242,6 +242,96 @@ jobs:
           path: artifacts/test-results/fase-02-frontend/coverage/web
           retention-days: 30
 
+  test-temporal:
+    name: test-temporal
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    # Doc 18 (auditoria de qualidade) Fase 3, item 10: infra/temporal já tinha script
+    # "test": "vitest run" (42 testes reais, incluindo specs que sobem Temporal de teste em
+    # memória e specs que falam com o MESMO Postgres de teste do job "test" acima) mas nunca
+    # rodava em CI — só localmente, por lembrança de quem mexesse no worker.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: cmcrm_test
+          POSTGRES_USER: cmcrm_migrator
+          POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+        ports:
+          - 5546:5432
+        options: >-
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      # infra/temporal importa via dist/ de packages/db e integrations-security (mesmo achado
+      # já resolvido nos jobs typecheck/test acima).
+      - name: Build de packages/db e integrations-security
+        run: pnpm --filter db --filter integrations-security run build
+      - name: Roles + schema no Postgres de teste
+        run: |
+          pnpm --filter db run bootstrap:test:roles
+          pnpm --filter db run migrate:test:up
+          pnpm --filter db run bootstrap:test:roles
+      - name: Vitest (infra/temporal)
+        run: pnpm --filter infra-temporal run test
+
+  test-db:
+    name: test-db
+    runs-on: ubuntu-latest
+    needs: [lint, typecheck]
+    # Doc 18 (auditoria de qualidade) Fase 3, item 10: packages/db tinha ZERO teste — as 63
+    # migrations só eram exercitadas via `migrate:up` real (nunca `down`) pelo job "test"
+    # acima. O spec novo (`test/migrations-roundtrip.spec.ts`) roda o próprio ciclo completo
+    # de down-all + up dentro do teste — por isso este job só precisa deixar os ROLES do
+    # Postgres prontos (objetos globais do cluster, sobrevivem ao down-all que o teste roda
+    # internamente); a migration em si é responsabilidade do teste, não deste step.
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: cmcrm_test
+          POSTGRES_USER: cmcrm_migrator
+          POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+        ports:
+          - 5546:5432
+        options: >-
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.17.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+          cache-dependency-path: production/pnpm-lock.yaml
+      - name: Instalar dependências
+        run: pnpm install --frozen-lockfile
+      - name: Roles + schema no Postgres de teste (baseline antes do teste rodar down-all/up)
+        run: |
+          pnpm --filter db run bootstrap:test:roles
+          pnpm --filter db run migrate:test:up
+          pnpm --filter db run bootstrap:test:roles
+      - name: Vitest (packages/db) — prova reversibilidade real das migrations
+        run: pnpm --filter db run test
+
   build:
     name: build
     runs-on: ubuntu-latest

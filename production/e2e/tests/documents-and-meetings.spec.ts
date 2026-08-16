@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 6 (doc 10 §3): critérios de validação da fase — "subir um PDF real, ver o resultado da
@@ -18,7 +19,7 @@ import { test, expect } from "@playwright/test";
 const stamp = Date.now();
 const adminEmail = `admin@fase6-e2e-${stamp}.test`;
 const adminName = "Admin Fase6 E2E";
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase6 E2E ${stamp}`;
 const companyName = `Zenith Robotics E2E ${stamp}`;
 const meetingTitle = `Reunião de descoberta E2E ${stamp}`;

@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 4 do plano de produção (doc 14 §2) — os quatro critérios de aceite, de ponta a ponta,
@@ -33,7 +34,7 @@ const REAL_CNPJ = "47.960.950/0001-21";
 
 async function bootstrapOrg(request: APIRequestContext, label: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `${label} ${stamp}`;
   const response = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {

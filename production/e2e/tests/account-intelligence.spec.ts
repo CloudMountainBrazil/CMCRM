@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * doc 12 Fase 16 (§3), critério de validação real: "conta real marcada como estratégica
@@ -25,7 +26,7 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
   test.setTimeout(420_000);
   const stamp = Date.now();
   const adminEmail = `admin@fase16-ai-e2e-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase16 AccountIntel E2E ${stamp}`;
 
   const bootstrapResponse = await request.post(`${process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api"}/organizations/bootstrap`, {

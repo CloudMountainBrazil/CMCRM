@@ -2,6 +2,7 @@ import "dotenv/config";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 4 e 5) — os dois critérios de aceite de LGPD:
@@ -21,7 +22,7 @@ import { createDb, createPool, withTenant } from "db";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-lgpd-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 LGPD ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 

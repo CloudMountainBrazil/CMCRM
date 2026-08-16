@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { createHmac } from "node:crypto";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 5 (doc 10 §3): critério de validação real — "mensagem real aparece na fila real da
@@ -18,7 +19,7 @@ const WEBHOOK_TEST_APP_SECRET = "cmcrm-e2e-test-app-secret-nao-e-credencial-real
 const stamp = Date.now();
 const adminEmail = `admin@fase5-e2e-${stamp}.test`;
 const adminName = "Admin Fase5 E2E";
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase5 E2E ${stamp}`;
 const phoneNumberId = `test-phone-${stamp}`;
 const contactWaId = `55119${String(stamp).slice(-8)}`;
@@ -139,6 +140,12 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
     data: payload,
   });
   expect(retryResponse.ok()).toBeTruthy();
+  // Mantido deliberadamente (doc 18 item 8): o objetivo aqui é provar AUSÊNCIA de
+  // duplicata após reentrega idempotente do webhook. `expect(...).toHaveCount(1)` só
+  // audita o estado no instante em que roda — se checar cedo demais, um bug real de
+  // duplicação criado de forma assíncrona (Temporal) apareceria DEPOIS da checagem e o
+  // teste passaria com falso negativo. O buffer fixo dá tempo real para o pior caso
+  // acontecer antes da asserção final; não há evento de UI para esperar em vez disso.
   await page.waitForTimeout(2_000);
   // `data-testid="message-bubble"` isola a bolha da mensagem na thread — `inboundBody`
   // sozinho casaria também com o preview (truncado) do roster, dando falso positivo de

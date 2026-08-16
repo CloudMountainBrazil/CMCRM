@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 4 (doc 10 §3): critério de validação real de ponta a ponta — "completar uma tarefa
@@ -13,7 +14,7 @@ import { test, expect } from "@playwright/test";
 const stamp = Date.now();
 const adminEmail = `admin@fase4-e2e-${stamp}.test`;
 const adminName = "Admin Fase4 E2E";
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase4 E2E ${stamp}`;
 const companyName = `Nimbus Data E2E ${stamp}`;
 const taskTitle = `Ligar para decisor E2E ${stamp}`;

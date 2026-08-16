@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
@@ -19,7 +20,7 @@ import { test, expect, type Page } from "@playwright/test";
  * `/app/admin/audit-trail` entre elas).
  */
 const stamp = Date.now();
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase14 Nav E2E ${stamp}`;
 
 const SETUP_ROUTES = ["/setup/welcome", "/setup/organization"];

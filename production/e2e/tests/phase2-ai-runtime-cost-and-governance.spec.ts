@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 2 do plano de produção (doc 14 §2) — provas reais dos critérios de aceite do runtime
@@ -41,7 +42,7 @@ async function readTenant<T>(organizationId: string, fn: (trx: Db) => Promise<T>
 async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: string) {
   const stamp = Date.now();
   const adminEmail = `admin@${slug}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase2 ${slug} ${stamp}`;
   const response = await request.post(`${API}/organizations/bootstrap`, {
     data: {
@@ -191,9 +192,18 @@ test("autonomy_level 'sempre_humana' muda o comportamento real do agente (nenhum
   await page.goto("/app/admin/ai/autonomy");
   const autonomySelect = page.locator("#autonomy-select-qualidade-crm");
   await expect(autonomySelect).toBeVisible();
-  await autonomySelect.selectOption("sempre_humana");
+  // Achado real ao rodar: o PATCH de `updateAgentSettings` termina rápido demais (LAN local)
+  // para o polling do `expect(...).toBeDisabled()` capturar de forma confiável a janela em
+  // que `savingKey` fica setado — o <select> já podia estar de volta a `enabled` antes do
+  // primeiro poll, fazendo o teste falhar por timing, não por bug real. Sinal real e sem
+  // corrida: a própria resposta de rede do PATCH `/ai/agents/:key/settings`.
+  await Promise.all([
+    page.waitForResponse(
+      (response) => response.url().includes("/ai/agents/qualidade-crm/settings") && response.request().method() === "PATCH",
+    ),
+    autonomySelect.selectOption("sempre_humana"),
+  ]);
   await expect(autonomySelect).toHaveValue("sempre_humana");
-  await page.waitForTimeout(2_000);
 
   const setting = await readTenant(organizationId, (trx) =>
     trx
@@ -246,6 +256,10 @@ test("agente desabilitado na Administração é barrado antes de qualquer chamad
   // A UI recusa disparar um agente desligado (checagem do serviço); e o custo não sobe de
   // qualquer forma — que é o ponto: o disparo deixou de contornar o toggle.
   await page.getByRole("button", { name: "Analisar com IA" }).click();
-  await page.waitForTimeout(8_000);
+  // Sinal real do ciclo do handler terminar (`aiRunning` volta a false no `finally` de
+  // `handleAnalyzeWithAi`, LeadDetailPage.tsx) — nunca dispara a chamada paga porque o
+  // serviço barra antes (comentário acima), então não há resposta de rede para esperar; o
+  // texto do botão voltando ao normal é o melhor sinal observável de "o clique terminou".
+  await expect(page.getByRole("button", { name: "Analisar com IA" })).toBeVisible({ timeout: 15_000 });
   expect(await monthlyUsage(organizationId)).toBe(usageBefore);
 });

@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Capturas da Fase 4 para a crítica visual do §6.2 passo 1 — em três larguras reais.
@@ -54,7 +55,7 @@ async function login(page: Page, email: string, password: string) {
 
 async function bootstrapOrg(request: APIRequestContext) {
   const adminEmail = `admin@fase4-visual-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const response = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Visual", email: adminEmail, senha: adminPassword },
@@ -109,23 +110,23 @@ test("capturas da Fase 4 em 1440, 1024 e 390", async ({ page, request }) => {
 
     await page.goto(`/app/companies/${company.id}`);
     await expect(page.getByText("Dados enriquecidos")).toBeVisible();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${OUT}/ficha-visao-geral-${breakpoint.label}.png`,
       fullPage: true,
     });
 
     await page.getByRole("tab", { name: "Pessoas" }).click();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${OUT}/aba-pessoas-${breakpoint.label}.png`, fullPage: true });
 
     await page.getByRole("tab", { name: "Hierarquia" }).click();
     await expect(page.getByText("Organograma")).toBeVisible();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${OUT}/aba-hierarquia-${breakpoint.label}.png`, fullPage: true });
 
     await page.goto("/app/companies");
-    await page.waitForTimeout(600);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({ path: `${OUT}/lista-empresas-${breakpoint.label}.png`, fullPage: true });
   }
 });

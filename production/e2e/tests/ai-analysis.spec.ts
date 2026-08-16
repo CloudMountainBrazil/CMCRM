@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * doc 12 Fase 19, Parte B — critério de validação real: "pedido real em linguagem natural
@@ -10,7 +11,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase19b-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase19B E2E ${stamp}`;
 const companyName = `Empresa Fase19B E2E ${stamp}`;
 const opportunityName = `Oportunidade Fase19B E2E ${stamp}`;

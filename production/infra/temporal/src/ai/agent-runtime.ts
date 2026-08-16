@@ -960,12 +960,16 @@ function parseRetryAfterMs(header: string | null): number | null {
  * de erro do provedor; o corpo inteiro só vai para o log do servidor, com redação de segredo.
  */
 function redactSecrets(text: string): string {
-  return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer <redacted>");
+  return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Z0-9._-]+/gi, "Bearer <redacted>");
 }
 
 async function readError(response: Response, provider: string): Promise<ModelCallError> {
   const body = await response.text().catch(() => "");
-  let code = "";
+  // `code` e sempre reatribuido nos 2 ramos abaixo antes do primeiro uso (linha com
+  // `code ? ...`) -- o inicializador "" so existia para satisfazer `let`, nunca era lido
+  // (achado real de lint, doc 18 Fase 3 item 2, no-useless-assignment). Declarar sem
+  // inicializador deixa o TS confirmar por analise de fluxo que esta sempre atribuido.
+  let code: string;
   try {
     const parsed = JSON.parse(body) as { error?: { code?: string; type?: string } };
     code = parsed.error?.code ?? parsed.error?.type ?? "";
@@ -1309,527 +1313,545 @@ function parseToolDate(value: unknown, endOfDay = false): Date | null {
 }
 
 /** Execução REAL de uma tool de leitura (nunca dado inventado) — cada tool consulta só o que precisa, sempre sob `withTenant()`. */
-async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
+type ReadToolHandler = (
+  db: Kysely<Database>,
+  input: RunAiAgentInput,
+  actorId: string | null,
+  args: Record<string, unknown>,
+) => Promise<unknown>;
+
+async function executeReadToolGetLead(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
+  if (input.targetType !== "lead" || !input.targetId) return { error: "esta execução não tem um lead como alvo" };
+  return withTenant(db, { organizationId }, async (trx) => {
+    const lead = await trx.selectFrom("leads").selectAll().where("id", "=", input.targetId as string).executeTakeFirst();
+    if (!lead) return { error: "lead não encontrado" };
+    const daysSinceCreated = Math.floor((Date.now() - new Date(lead.created_at).getTime()) / 86_400_000);
+    return {
+      id: lead.id,
+      contactName: lead.contact_name,
+      origin: lead.origin,
+      status: lead.status,
+      channelHandle: lead.channel_handle,
+      message: lead.message,
+      ownerUserId: lead.owner_user_id,
+      convertedCompanyId: lead.converted_company_id,
+      convertedOpportunityId: lead.converted_opportunity_id,
+      createdAt: lead.created_at,
+      daysSinceCreated,
+    };
+  });
+}
 
-  if (toolName === "get_lead") {
-    if (input.targetType !== "lead" || !input.targetId) return { error: "esta execução não tem um lead como alvo" };
-    return withTenant(db, { organizationId }, async (trx) => {
-      const lead = await trx.selectFrom("leads").selectAll().where("id", "=", input.targetId as string).executeTakeFirst();
-      if (!lead) return { error: "lead não encontrado" };
-      const daysSinceCreated = Math.floor((Date.now() - new Date(lead.created_at).getTime()) / 86_400_000);
-      return {
-        id: lead.id,
-        contactName: lead.contact_name,
-        origin: lead.origin,
-        status: lead.status,
-        channelHandle: lead.channel_handle,
-        message: lead.message,
-        ownerUserId: lead.owner_user_id,
-        convertedCompanyId: lead.converted_company_id,
-        convertedOpportunityId: lead.converted_opportunity_id,
-        createdAt: lead.created_at,
-        daysSinceCreated,
-      };
-    });
-  }
+async function executeReadToolGetOpportunity(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+  return withTenant(db, { organizationId }, async (trx) => {
+    const opp = await trx
+      .selectFrom("opportunities")
+      .leftJoin("stages", "stages.id", "opportunities.stage_id")
+      .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "opportunities.probability", "opportunities.next_action as nextAction", "opportunities.risks", "opportunities.last_contact_at as lastContactAt", "stages.name as stageName"])
+      .where("opportunities.id", "=", input.targetId as string)
+      .executeTakeFirst();
+    if (!opp) return { error: "oportunidade não encontrada" };
+    const daysSinceLastContact = Math.floor((Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000);
+    return { ...opp, daysSinceLastContact };
+  });
+}
 
-  if (toolName === "get_opportunity") {
-    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
-    return withTenant(db, { organizationId }, async (trx) => {
-      const opp = await trx
-        .selectFrom("opportunities")
-        .leftJoin("stages", "stages.id", "opportunities.stage_id")
-        .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "opportunities.probability", "opportunities.next_action as nextAction", "opportunities.risks", "opportunities.last_contact_at as lastContactAt", "stages.name as stageName"])
-        .where("opportunities.id", "=", input.targetId as string)
-        .executeTakeFirst();
-      if (!opp) return { error: "oportunidade não encontrada" };
-      const daysSinceLastContact = Math.floor((Date.now() - new Date(opp.lastContactAt).getTime()) / 86_400_000);
-      return { ...opp, daysSinceLastContact };
-    });
-  }
+async function executeReadToolGetCompany(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    let companyId: string | null = null;
+    if (input.targetType === "company") companyId = input.targetId;
+    else if (input.targetType === "lead" && input.targetId) {
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+      companyId = lead?.convertedCompanyId ?? null;
+    }
+    if (!companyId) return { error: "alvo não tem uma empresa real associada" };
 
-  if (toolName === "get_company") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      let companyId: string | null = null;
-      if (input.targetType === "company") companyId = input.targetId;
-      else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-        companyId = lead?.convertedCompanyId ?? null;
-      }
-      if (!companyId) return { error: "alvo não tem uma empresa real associada" };
+    const company = await trx
+      .selectFrom("companies")
+      .select([
+        "id",
+        "name",
+        "legal_name as legalName",
+        "tax_id as taxId",
+        "sector",
+        "segment",
+        "type",
+        "cnae_code as cnaeCode",
+        "cnae_description as cnaeDescription",
+        "registration_status as registrationStatus",
+        "legal_nature as legalNature",
+        "company_size as companySize",
+        "address",
+        "enrichment_source as enrichmentSource",
+      ])
+      .where("id", "=", companyId)
+      .executeTakeFirst();
+    if (!company) return { error: "empresa não encontrada" };
+    return company;
+  });
+}
 
-      const company = await trx
-        .selectFrom("companies")
-        .select([
-          "id",
-          "name",
-          "legal_name as legalName",
-          "tax_id as taxId",
-          "sector",
-          "segment",
-          "type",
-          "cnae_code as cnaeCode",
-          "cnae_description as cnaeDescription",
-          "registration_status as registrationStatus",
-          "legal_nature as legalNature",
-          "company_size as companySize",
-          "address",
-          "enrichment_source as enrichmentSource",
-        ])
-        .where("id", "=", companyId)
-        .executeTakeFirst();
-      if (!company) return { error: "empresa não encontrada" };
-      return company;
-    });
-  }
+async function executeReadToolListMyOpenTasks(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).orderBy("due_at", "asc").limit(10).execute(),
+  );
+}
 
-  if (toolName === "list_my_open_tasks") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("tasks").select(["id", "title", "priority", "due_at as dueAt", "status"]).where("assignee_user_id", "=", actorId).where("status", "in", ["aberta", "em-andamento", "aguardando"]).orderBy("due_at", "asc").limit(10).execute(),
-    );
-  }
+async function executeReadToolListMyLeads(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return withTenant(db, { organizationId }, (trx) => trx.selectFrom("leads").select(["id", "contact_name as contactName", "status", "created_at as createdAt"]).where("owner_user_id", "=", actorId).orderBy("created_at", "desc").limit(10).execute());
+}
 
-  if (toolName === "list_my_leads") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return withTenant(db, { organizationId }, (trx) => trx.selectFrom("leads").select(["id", "contact_name as contactName", "status", "created_at as createdAt"]).where("owner_user_id", "=", actorId).orderBy("created_at", "desc").limit(10).execute());
-  }
+async function executeReadToolListMyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return withTenant(db, { organizationId }, (trx) =>
+    trx.selectFrom("opportunities").select(["id", "name", "value", "status", "last_contact_at as lastContactAt"]).where("owner_user_id", "=", actorId).where("status", "=", "aberta").orderBy("last_contact_at", "asc").limit(10).execute(),
+  );
+}
 
-  if (toolName === "list_my_opportunities") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return withTenant(db, { organizationId }, (trx) =>
-      trx.selectFrom("opportunities").select(["id", "name", "value", "status", "last_contact_at as lastContactAt"]).where("owner_user_id", "=", actorId).where("status", "=", "aberta").orderBy("last_contact_at", "asc").limit(10).execute(),
-    );
-  }
+async function executeReadToolListRecentCommunications(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    let companyId: string | null = null;
+    if (input.targetType === "company") companyId = input.targetId;
+    else if (input.targetType === "lead" && input.targetId) {
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+      companyId = lead?.convertedCompanyId ?? null;
+    }
+    if (!companyId) return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
+    return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(5).execute();
+  });
+}
 
-  if (toolName === "list_recent_communications") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      let companyId: string | null = null;
-      if (input.targetType === "company") companyId = input.targetId;
-      else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-        companyId = lead?.convertedCompanyId ?? null;
-      }
-      if (!companyId) return { note: "alvo ainda não tem empresa associada — nenhuma comunicação real para ler" };
-      return trx.selectFrom("communications").select(["id", "channel", "status", "last_message_preview as lastMessagePreview", "last_message_at as lastMessageAt"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(5).execute();
-    });
-  }
+async function executeReadToolListOpportunityActivities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  // Fase 2 (doc 14 §2 item 12) — **catálogos duplicados sincronizados**. Esta tool era
+  // anunciada por `apps/api/src/modules/ai-agents/agent-catalog.ts` (e portanto exibida na
+  // Administração, em "Habilidades e ferramentas") mas NÃO existia no runtime: o agente
+  // Inteligência de Oportunidade nunca a recebeu, e se o modelo a chamasse cairia no
+  // "ferramenta desconhecida". Em vez de apagar a linha do catálogo da API, a tool foi
+  // implementada de verdade — é informação legítima para avaliar risco. O teste
+  // `agent-catalog-parity.spec.ts` passa a impedir que os dois catálogos divirjam de novo.
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+  return withTenant(db, { organizationId }, async (trx) => {
+    const activities = await trx
+      .selectFrom("activities")
+      .select(["id", "kind", "subject", "notes", "occurred_at as occurredAt"])
+      .where("opportunity_id", "=", input.targetId as string)
+      .orderBy("occurred_at", "desc")
+      .limit(20)
+      .execute();
+    return activities.map((activity) => ({
+      id: activity.id,
+      kind: activity.kind,
+      subject: activity.subject,
+      notes: activity.notes,
+      occurredAt: activity.occurredAt,
+      daysAgo: Math.floor((Date.now() - new Date(activity.occurredAt).getTime()) / 86_400_000),
+    }));
+  });
+}
 
-  if (toolName === "list_opportunity_activities") {
-    // Fase 2 (doc 14 §2 item 12) — **catálogos duplicados sincronizados**. Esta tool era
-    // anunciada por `apps/api/src/modules/ai-agents/agent-catalog.ts` (e portanto exibida na
-    // Administração, em "Habilidades e ferramentas") mas NÃO existia no runtime: o agente
-    // Inteligência de Oportunidade nunca a recebeu, e se o modelo a chamasse cairia no
-    // "ferramenta desconhecida". Em vez de apagar a linha do catálogo da API, a tool foi
-    // implementada de verdade — é informação legítima para avaliar risco. O teste
-    // `agent-catalog-parity.spec.ts` passa a impedir que os dois catálogos divirjam de novo.
-    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
-    return withTenant(db, { organizationId }, async (trx) => {
-      const activities = await trx
-        .selectFrom("activities")
-        .select(["id", "kind", "subject", "notes", "occurred_at as occurredAt"])
-        .where("opportunity_id", "=", input.targetId as string)
-        .orderBy("occurred_at", "desc")
-        .limit(20)
-        .execute();
-      return activities.map((activity) => ({
-        id: activity.id,
-        kind: activity.kind,
-        subject: activity.subject,
-        notes: activity.notes,
-        occurredAt: activity.occurredAt,
-        daysAgo: Math.floor((Date.now() - new Date(activity.occurredAt).getTime()) / 86_400_000),
-      }));
-    });
-  }
+async function executeReadToolListRecentMeetings(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+  // Fase 7 do doc 14 — achado real registrado no plano: `briefing_action_items` nunca entrava
+  // aqui, então o agente que deveria transformar os itens de ação reais em tarefas NUNCA
+  // conseguia vê-los (causa raiz de "action items nunca viraram nada"). `company_id` também
+  // passa a sair, para `sync_meeting_to_crm` poder gravar contato/objeção na empresa certa.
+  return withTenant(db, { organizationId }, (trx) =>
+    trx
+      .selectFrom("meetings")
+      .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
+      .where("opportunity_id", "=", input.targetId as string)
+      .orderBy("scheduled_at", "desc")
+      .limit(5)
+      .execute(),
+  );
+}
 
-  if (toolName === "list_recent_meetings") {
-    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
-    // Fase 7 do doc 14 — achado real registrado no plano: `briefing_action_items` nunca entrava
-    // aqui, então o agente que deveria transformar os itens de ação reais em tarefas NUNCA
-    // conseguia vê-los (causa raiz de "action items nunca viraram nada"). `company_id` também
-    // passa a sair, para `sync_meeting_to_crm` poder gravar contato/objeção na empresa certa.
-    return withTenant(db, { organizationId }, (trx) =>
-      trx
-        .selectFrom("meetings")
-        .select(["id", "title", "status", "scheduled_at as scheduledAt", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "company_id as companyId"])
-        .where("opportunity_id", "=", input.targetId as string)
-        .orderBy("scheduled_at", "desc")
-        .limit(5)
-        .execute(),
-    );
-  }
+async function executeReadToolListOpportunityStageOptions(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
+  return withTenant(db, { organizationId }, async (trx) => {
+    const opp = await trx
+      .selectFrom("opportunities")
+      .select(["pipeline_id as pipelineId"])
+      .where("id", "=", input.targetId as string)
+      .executeTakeFirst();
+    if (!opp) return { error: "oportunidade não encontrada" };
+    const stages = await trx
+      .selectFrom("stages")
+      .select(["id", "name", "stage_order as position"])
+      .where("pipeline_id", "=", opp.pipelineId)
+      .where("is_active", "=", true)
+      .orderBy("stage_order", "asc")
+      .execute();
+    return stages;
+  });
+}
 
-  if (toolName === "list_opportunity_stage_options") {
-    if (input.targetType !== "opportunity" || !input.targetId) return { error: "esta execução não tem uma oportunidade como alvo" };
-    return withTenant(db, { organizationId }, async (trx) => {
-      const opp = await trx
-        .selectFrom("opportunities")
-        .select(["pipeline_id as pipelineId"])
-        .where("id", "=", input.targetId as string)
-        .executeTakeFirst();
-      if (!opp) return { error: "oportunidade não encontrada" };
-      const stages = await trx
-        .selectFrom("stages")
-        .select(["id", "name", "stage_order as position"])
-        .where("pipeline_id", "=", opp.pipelineId)
-        .where("is_active", "=", true)
-        .orderBy("stage_order", "asc")
-        .execute();
-      return stages;
-    });
-  }
+async function executeReadToolListOpenOpportunitiesSummary(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").execute();
+    const totalValue = rows.reduce((sum, row) => sum + Number(row.value), 0);
+    const staleCount = rows.filter((row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000).length;
+    // doc 12 §3 Fase 17 — a oportunidade real de maior valor e sua participação real sobre o
+    // pipeline aberto, para o agente Gestor Comercial poder citar uma oportunidade real
+    // concreta ao propor `mark_opportunity_at_risk` (antes só existiam números agregados,
+    // sem nenhum id individual — nunca dava pra agir sobre nada específico).
+    const top = rows.reduce<(typeof rows)[number] | null>((max, row) => (!max || Number(row.value) > Number(max.value) ? row : max), null);
+    const topConcentration =
+      top && totalValue > 0 ? { id: top.id, name: top.name, value: Number(top.value), ownerUserId: top.ownerUserId, shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000 } : null;
+    return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount, topConcentration };
+  });
+}
 
-  if (toolName === "list_open_opportunities_summary") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const rows = await trx.selectFrom("opportunities").select(["id", "name", "value", "owner_user_id as ownerUserId", "last_contact_at as lastContactAt"]).where("status", "=", "aberta").execute();
-      const totalValue = rows.reduce((sum, row) => sum + Number(row.value), 0);
-      const staleCount = rows.filter((row) => Date.now() - new Date(row.lastContactAt).getTime() > 7 * 86_400_000).length;
-      // doc 12 §3 Fase 17 — a oportunidade real de maior valor e sua participação real sobre o
-      // pipeline aberto, para o agente Gestor Comercial poder citar uma oportunidade real
-      // concreta ao propor `mark_opportunity_at_risk` (antes só existiam números agregados,
-      // sem nenhum id individual — nunca dava pra agir sobre nada específico).
-      const top = rows.reduce<(typeof rows)[number] | null>((max, row) => (!max || Number(row.value) > Number(max.value) ? row : max), null);
-      const topConcentration =
-        top && totalValue > 0 ? { id: top.id, name: top.name, value: Number(top.value), ownerUserId: top.ownerUserId, shareOfPipeline: Math.round((Number(top.value) / totalValue) * 1000) / 1000 } : null;
-      return { openCount: rows.length, totalValue, staleOverSevenDaysCount: staleCount, topConcentration };
-    });
-  }
+async function executeReadToolQueryStageBottlenecks(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("opportunity_stage_history as osh")
+      .innerJoin("opportunities", "opportunities.id", "osh.opportunity_id")
+      .innerJoin("stages as to_stage", "to_stage.id", "osh.to_stage_id")
+      .select([
+        "osh.opportunity_id as opportunityId",
+        "osh.to_stage_id as toStageId",
+        "to_stage.name as toStageName",
+        "to_stage.type as toStageType",
+        "to_stage.stage_order as toStageOrder",
+        "osh.changed_at as changedAt",
+        "opportunities.status",
+        "opportunities.value",
+      ])
+      .orderBy("osh.changed_at", "asc")
+      .execute();
+    if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };
 
-  if (toolName === "query_stage_bottlenecks") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const rows = await trx
-        .selectFrom("opportunity_stage_history as osh")
-        .innerJoin("opportunities", "opportunities.id", "osh.opportunity_id")
-        .innerJoin("stages as to_stage", "to_stage.id", "osh.to_stage_id")
-        .select([
-          "osh.opportunity_id as opportunityId",
-          "osh.to_stage_id as toStageId",
-          "to_stage.name as toStageName",
-          "to_stage.type as toStageType",
-          "to_stage.stage_order as toStageOrder",
-          "osh.changed_at as changedAt",
-          "opportunities.status",
-          "opportunities.value",
-        ])
-        .orderBy("osh.changed_at", "asc")
-        .execute();
-      if (rows.length === 0) return { note: "ainda não há histórico de transição de etapa nesta organização" };
-
-      const byOpportunity = new Map<string, typeof rows>();
-      for (const row of rows) {
-        const list = byOpportunity.get(row.opportunityId) ?? [];
-        list.push(row);
-        byOpportunity.set(row.opportunityId, list);
-      }
-      const acc = new Map<string, { stageName: string; stageOrder: number; entries: number; completed: number[]; current: number[]; advanced: number }>();
-      for (const [, history] of byOpportunity) {
-        for (let i = 0; i < history.length; i += 1) {
-          const current = history[i]!;
-          const next = history[i + 1];
-          const bucket = acc.get(current.toStageId) ?? { stageName: current.toStageName, stageOrder: current.toStageOrder, entries: 0, completed: [], current: [], advanced: 0 };
-          bucket.entries += 1;
-          const enteredAt = new Date(current.changedAt).getTime();
-          if (next) {
-            bucket.completed.push((new Date(next.changedAt).getTime() - enteredAt) / 86_400_000);
-            if (next.toStageOrder > current.toStageOrder && next.toStageType !== "perdida") bucket.advanced += 1;
-          } else if (current.status === "aberta") {
-            bucket.current.push((Date.now() - enteredAt) / 86_400_000);
-          }
-          acc.set(current.toStageId, bucket);
+    const byOpportunity = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const list = byOpportunity.get(row.opportunityId) ?? [];
+      list.push(row);
+      byOpportunity.set(row.opportunityId, list);
+    }
+    const acc = new Map<string, { stageName: string; stageOrder: number; entries: number; completed: number[]; current: number[]; advanced: number }>();
+    for (const [, history] of byOpportunity) {
+      for (let i = 0; i < history.length; i += 1) {
+        const current = history[i]!;
+        const next = history[i + 1];
+        const bucket = acc.get(current.toStageId) ?? { stageName: current.toStageName, stageOrder: current.toStageOrder, entries: 0, completed: [], current: [], advanced: 0 };
+        bucket.entries += 1;
+        const enteredAt = new Date(current.changedAt).getTime();
+        if (next) {
+          bucket.completed.push((new Date(next.changedAt).getTime() - enteredAt) / 86_400_000);
+          if (next.toStageOrder > current.toStageOrder && next.toStageType !== "perdida") bucket.advanced += 1;
+        } else if (current.status === "aberta") {
+          bucket.current.push((Date.now() - enteredAt) / 86_400_000);
         }
+        acc.set(current.toStageId, bucket);
       }
-      const avg = (values: number[]) => (values.length > 0 ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null);
-      const oldest = Math.min(...rows.map((r) => new Date(r.changedAt).getTime()));
-      return {
-        historyDays: Math.round((Date.now() - oldest) / 86_400_000),
-        transitionsCount: rows.length,
-        stages: [...acc.values()]
-          .sort((a, b) => a.stageOrder - b.stageOrder)
-          .map((bucket) => ({
-            stageName: bucket.stageName,
-            entries: bucket.entries,
-            sampleSize: bucket.completed.length,
-            avgDaysCompleted: avg(bucket.completed),
-            currentCount: bucket.current.length,
-            avgDaysCurrent: avg(bucket.current),
-            conversionRate: bucket.entries > 0 ? Math.round((bucket.advanced / bucket.entries) * 100) / 100 : null,
-          })),
-      };
-    });
-  }
+    }
+    const avg = (values: number[]) => (values.length > 0 ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null);
+    const oldest = Math.min(...rows.map((r) => new Date(r.changedAt).getTime()));
+    return {
+      historyDays: Math.round((Date.now() - oldest) / 86_400_000),
+      transitionsCount: rows.length,
+      stages: [...acc.values()]
+        .sort((a, b) => a.stageOrder - b.stageOrder)
+        .map((bucket) => ({
+          stageName: bucket.stageName,
+          entries: bucket.entries,
+          sampleSize: bucket.completed.length,
+          avgDaysCompleted: avg(bucket.completed),
+          currentCount: bucket.current.length,
+          avgDaysCurrent: avg(bucket.current),
+          conversionRate: bucket.entries > 0 ? Math.round((bucket.advanced / bucket.entries) * 100) / 100 : null,
+        })),
+    };
+  });
+}
 
-  if (toolName === "query_pipeline_forecast") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const rows = await trx
-        .selectFrom("opportunities")
-        .innerJoin("stages", "stages.id", "opportunities.stage_id")
-        .select([
-          "opportunities.value",
-          "opportunities.probability",
-          "opportunities.expected_close_date as expectedCloseDate",
-          "stages.suggested_probability as stageProbability",
-        ])
-        .where("opportunities.status", "=", "aberta")
-        .execute();
-      const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
-      let withoutProbability = 0;
-      let withoutDate = 0;
-      for (const row of rows) {
-        const probability = row.probability ?? row.stageProbability ?? null;
-        if (probability === null) withoutProbability += 1;
-        const month = row.expectedCloseDate ? String(row.expectedCloseDate).slice(0, 7) : "sem-data";
-        if (!row.expectedCloseDate) withoutDate += 1;
-        const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
-        bucket.value += Number(row.value);
-        bucket.weighted += (Number(row.value) * (probability ?? 0)) / 100;
-        bucket.count += 1;
-        byMonth.set(month, bucket);
-      }
-      return {
-        openCount: rows.length,
-        totalValue: rows.reduce((sum, r) => sum + Number(r.value), 0),
-        weightedForecastValue: Math.round([...byMonth.values()].reduce((sum, b) => sum + b.weighted, 0) * 100) / 100,
-        opportunitiesWithoutProbability: withoutProbability,
-        opportunitiesWithoutCloseDate: withoutDate,
-        byMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
-      };
-    });
-  }
+async function executeReadToolQueryPipelineForecast(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("opportunities")
+      .innerJoin("stages", "stages.id", "opportunities.stage_id")
+      .select([
+        "opportunities.value",
+        "opportunities.probability",
+        "opportunities.expected_close_date as expectedCloseDate",
+        "stages.suggested_probability as stageProbability",
+      ])
+      .where("opportunities.status", "=", "aberta")
+      .execute();
+    const byMonth = new Map<string, { month: string; value: number; weighted: number; count: number }>();
+    let withoutProbability = 0;
+    let withoutDate = 0;
+    for (const row of rows) {
+      const probability = row.probability ?? row.stageProbability ?? null;
+      if (probability === null) withoutProbability += 1;
+      const month = row.expectedCloseDate ? String(row.expectedCloseDate).slice(0, 7) : "sem-data";
+      if (!row.expectedCloseDate) withoutDate += 1;
+      const bucket = byMonth.get(month) ?? { month, value: 0, weighted: 0, count: 0 };
+      bucket.value += Number(row.value);
+      bucket.weighted += (Number(row.value) * (probability ?? 0)) / 100;
+      bucket.count += 1;
+      byMonth.set(month, bucket);
+    }
+    return {
+      openCount: rows.length,
+      totalValue: rows.reduce((sum, r) => sum + Number(r.value), 0),
+      weightedForecastValue: Math.round([...byMonth.values()].reduce((sum, b) => sum + b.weighted, 0) * 100) / 100,
+      opportunitiesWithoutProbability: withoutProbability,
+      opportunitiesWithoutCloseDate: withoutDate,
+      byMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
+    };
+  });
+}
 
-  if (toolName === "query_pipeline_hygiene") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const row = await sql<{
-        sem_proxima_acao: string;
-        sem_responsavel: string;
-        sem_data_fechamento: string;
-        paradas_21d: string;
-        cnpj_irregular: string;
-        abertas: string;
-      }>`
-        select
-          (select count(*) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as sem_proxima_acao,
-          (select count(*) from opportunities where status = 'aberta' and owner_user_id is null) as sem_responsavel,
-          (select count(*) from opportunities where status = 'aberta' and expected_close_date is null) as sem_data_fechamento,
-          (select count(*) from opportunities o where o.status = 'aberta' and (
-             select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = o.id
-           ) < now() - interval '21 days') as paradas_21d,
-          (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) in ('BAIXADA', 'INAPTA', 'SUSPENSA', 'NULA')) as cnpj_irregular,
-          (select count(*) from opportunities where status = 'aberta') as abertas
-      `.execute(trx);
-      const r = row.rows[0];
-      if (!r) return { note: "sem dado" };
-      return {
-        openOpportunities: Number(r.abertas),
-        withoutNextAction: Number(r.sem_proxima_acao),
-        withoutOwner: Number(r.sem_responsavel),
-        withoutCloseDate: Number(r.sem_data_fechamento),
-        stalledOver21Days: Number(r.paradas_21d),
-        companiesWithIrregularTaxId: Number(r.cnpj_irregular),
-      };
-    });
-  }
+async function executeReadToolQueryPipelineHygiene(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const row = await sql<{
+      sem_proxima_acao: string;
+      sem_responsavel: string;
+      sem_data_fechamento: string;
+      paradas_21d: string;
+      cnpj_irregular: string;
+      abertas: string;
+    }>`
+      select
+        (select count(*) from opportunities where status = 'aberta' and (next_action is null or next_action = '')) as sem_proxima_acao,
+        (select count(*) from opportunities where status = 'aberta' and owner_user_id is null) as sem_responsavel,
+        (select count(*) from opportunities where status = 'aberta' and expected_close_date is null) as sem_data_fechamento,
+        (select count(*) from opportunities o where o.status = 'aberta' and (
+           select max(h.changed_at) from opportunity_stage_history h where h.opportunity_id = o.id
+         ) < now() - interval '21 days') as paradas_21d,
+        (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) in ('BAIXADA', 'INAPTA', 'SUSPENSA', 'NULA')) as cnpj_irregular,
+        (select count(*) from opportunities where status = 'aberta') as abertas
+    `.execute(trx);
+    const r = row.rows[0];
+    if (!r) return { note: "sem dado" };
+    return {
+      openOpportunities: Number(r.abertas),
+      withoutNextAction: Number(r.sem_proxima_acao),
+      withoutOwner: Number(r.sem_responsavel),
+      withoutCloseDate: Number(r.sem_data_fechamento),
+      stalledOver21Days: Number(r.paradas_21d),
+      companiesWithIrregularTaxId: Number(r.cnpj_irregular),
+    };
+  });
+}
 
-  if (toolName === "get_account_contacts") {
-    // doc 12 §3 Fase 17 — generalizado para também resolver via lead convertido (mesmo padrão
-    // já usado por `get_company`/`list_recent_communications`), não só empresa direta: permite
-    // ao agente "Qualidade do CRM" (alvo é sempre um lead) consultar contatos/decisores reais
-    // já enriquecidos (Fases 15/16) da empresa ligada ao lead, quando houver.
-    return withTenant(db, { organizationId }, async (trx) => {
-      let companyId: string | null = null;
-      if (input.targetType === "company") companyId = input.targetId;
-      else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-        companyId = lead?.convertedCompanyId ?? null;
-      }
-      if (!companyId) return { note: "alvo ainda não tem empresa real associada — nenhum contato real para ler" };
-      return trx
-        .selectFrom("company_people")
-        .innerJoin("people", "people.id", "company_people.person_id")
-        .select([
-          "people.id",
-          "people.name",
-          "company_people.title",
-          "company_people.department",
-          "people.emails",
-          "people.phones",
-          "people.influence",
-          "people.decision_role as decisionRole",
-          "people.relationship_strength as relationshipStrength",
-          "people.enrichment_source as enrichmentSource",
-        ])
-        .where("company_people.company_id", "=", companyId)
-        .execute();
-    });
-  }
+async function executeReadToolGetAccountContacts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  // doc 12 §3 Fase 17 — generalizado para também resolver via lead convertido (mesmo padrão
+  // já usado por `get_company`/`list_recent_communications`), não só empresa direta: permite
+  // ao agente "Qualidade do CRM" (alvo é sempre um lead) consultar contatos/decisores reais
+  // já enriquecidos (Fases 15/16) da empresa ligada ao lead, quando houver.
+  return withTenant(db, { organizationId }, async (trx) => {
+    let companyId: string | null = null;
+    if (input.targetType === "company") companyId = input.targetId;
+    else if (input.targetType === "lead" && input.targetId) {
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+      companyId = lead?.convertedCompanyId ?? null;
+    }
+    if (!companyId) return { note: "alvo ainda não tem empresa real associada — nenhum contato real para ler" };
+    return trx
+      .selectFrom("company_people")
+      .innerJoin("people", "people.id", "company_people.person_id")
+      .select([
+        "people.id",
+        "people.name",
+        "company_people.title",
+        "company_people.department",
+        "people.emails",
+        "people.phones",
+        "people.influence",
+        "people.decision_role as decisionRole",
+        "people.relationship_strength as relationshipStrength",
+        "people.enrichment_source as enrichmentSource",
+      ])
+      .where("company_people.company_id", "=", companyId)
+      .execute();
+  });
+}
 
   // ── Fase 6 do doc 14 — as 4 tools que faltavam ao `inteligencia-conta` + o ranking de contas.
   // Todas resolvem a empresa alvo pelo MESMO caminho de `get_company`/`get_account_contacts`
   // (empresa direta, ou empresa convertida do lead), para nenhum agente descobrir um jeito
   // diferente de responder "qual é a conta desta execução".
-  if (
-    toolName === "list_company_meetings" ||
-    toolName === "list_company_tasks" ||
-    toolName === "list_company_proposals" ||
-    toolName === "search_company_documents"
-  ) {
-    return withTenant(db, { organizationId }, async (trx) => {
-      let companyId: string | null = null;
-      if (input.targetType === "company") companyId = input.targetId;
-      else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-        companyId = lead?.convertedCompanyId ?? null;
-      }
-      if (!companyId) return { note: "esta execução não tem uma empresa real como alvo — nada real para ler" };
+async function executeReadToolCompanySubTool(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>, toolName: string): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    let companyId: string | null = null;
+    if (input.targetType === "company") companyId = input.targetId;
+    else if (input.targetType === "lead" && input.targetId) {
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+      companyId = lead?.convertedCompanyId ?? null;
+    }
+    if (!companyId) return { note: "esta execução não tem uma empresa real como alvo — nada real para ler" };
 
-      if (toolName === "list_company_meetings") {
-        const rows = await trx
-          .selectFrom("meetings")
-          .select(["id", "title", "kind", "scheduled_at as scheduledAt", "status", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "attendee_names as attendeeNames"])
-          .where("company_id", "=", companyId)
-          .orderBy("scheduled_at", "desc")
-          .limit(10)
-          .execute();
-        return rows.map((row) => ({
-          ...row,
-          daysAgo: Math.floor((Date.now() - new Date(row.scheduledAt).getTime()) / 86_400_000),
-        }));
-      }
-
-      if (toolName === "list_company_tasks") {
-        const rows = await trx
-          .selectFrom("tasks")
-          .leftJoin("users", "users.id", "tasks.assignee_user_id")
-          .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName"])
-          .where("tasks.company_id", "=", companyId)
-          .orderBy("tasks.due_at", "asc")
-          .limit(20)
-          .execute();
-        return rows.map((row) => ({
-          ...row,
-          overdue: row.status === "aberta" && row.dueAt !== null && new Date(row.dueAt) < new Date(),
-        }));
-      }
-
-      if (toolName === "list_company_proposals") {
-        const proposals = await trx
-          .selectFrom("proposals")
-          .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
-          .select(["proposals.id", "proposals.version", "proposals.status", "proposals.total_value as totalValue", "proposals.currency", "proposals.sent_at as sentAt", "opportunities.name as opportunityName", "opportunities.status as opportunityStatus"])
-          .where("opportunities.company_id", "=", companyId)
-          .orderBy("proposals.created_at", "desc")
-          .limit(10)
-          .execute();
-        if (proposals.length === 0) return { note: "nenhuma proposta real registrada para esta conta" };
-        const items = await trx
-          .selectFrom("proposal_items")
-          .leftJoin("products", "products.id", "proposal_items.product_id")
-          .select(["proposal_items.proposal_id as proposalId", "proposal_items.description", "proposal_items.quantity", "proposal_items.unit_price as unitPrice", "proposal_items.discount_percent as discountPercent", "proposal_items.line_total as lineTotal", "products.name as productName", "products.category as productCategory"])
-          .where("proposal_items.proposal_id", "in", proposals.map((proposal) => proposal.id))
-          .execute();
-        return proposals.map((proposal) => ({
-          ...proposal,
-          items: items.filter((item) => item.proposalId === proposal.id).map(({ proposalId, ...rest }) => rest),
-        }));
-      }
-
-      // search_company_documents — busca LEXICAL declarada (ver descrição da tool).
-      const term = typeof args.query === "string" ? args.query.trim() : "";
-      let query = trx
-        .selectFrom("document_chunks")
-        .innerJoin("documents", "documents.id", "document_chunks.document_id")
-        .select(["documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
-        .where("documents.company_id", "=", companyId)
-        .where("documents.status", "=", "processado")
-        .limit(8);
-      // B3 da revisão de segurança: o valor É parametrizado (sem injeção), mas `%`/`_` vindos
-      // do modelo viram curinga e transformam a busca numa varredura completa dos trechos da
-      // conta. Escapados, o termo é procurado literalmente.
-      const escapedTerm = term.replace(/([%_\\])/g, "\\$1");
-      query = term.length > 0 ? query.where(sql`document_chunks.text`, "ilike", `%${escapedTerm}%`) : query.orderBy("document_chunks.chunk_index", "asc");
-      const chunks = await query.execute();
-      if (chunks.length === 0) {
-        return { note: term.length > 0 ? `nenhum trecho real com "${term}" nos documentos desta conta` : "nenhum documento processado nesta conta" };
-      }
-      return chunks.map((chunk) => ({ fileName: chunk.fileName, page: chunk.page, excerpt: chunk.text.slice(0, 600) }));
-    });
-  }
-
-  if (toolName === "query_top_accounts") {
-    return withTenant(db, { organizationId }, async (trx) => {
+    if (toolName === "list_company_meetings") {
       const rows = await trx
-        .selectFrom("opportunities")
-        .innerJoin("companies", "companies.id", "opportunities.company_id")
-        .select([
-          "companies.id",
-          "companies.name",
-          sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'aberta'), 0)`.as("openValue"),
-          sql<number>`count(*) filter (where opportunities.status = 'aberta')`.as("openCount"),
-          sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
-          sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
-        ])
-        .groupBy(["companies.id", "companies.name"])
-        .orderBy("openValue", "desc")
-        .limit(15)
+        .selectFrom("meetings")
+        .select(["id", "title", "kind", "scheduled_at as scheduledAt", "status", "briefing_summary as briefingSummary", "briefing_action_items as briefingActionItems", "attendee_names as attendeeNames"])
+        .where("company_id", "=", companyId)
+        .orderBy("scheduled_at", "desc")
+        .limit(10)
         .execute();
       return rows.map((row) => ({
-        companyId: row.id,
-        name: row.name,
-        openValue: Number(row.openValue),
-        openCount: Number(row.openCount),
-        wonValue12m: Number(row.wonValue12m),
-        wonCount12m: Number(row.wonCount12m),
+        ...row,
+        daysAgo: Math.floor((Date.now() - new Date(row.scheduledAt).getTime()) / 86_400_000),
       }));
-    });
-  }
+    }
 
-  if (toolName === "list_company_opportunities") {
-    if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
-    return withTenant(db, { organizationId }, (trx) =>
-      trx
-        .selectFrom("opportunities")
-        .leftJoin("stages", "stages.id", "opportunities.stage_id")
-        .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
-        .where("opportunities.company_id", "=", input.targetId as string)
-        .orderBy("opportunities.created_at", "desc")
+    if (toolName === "list_company_tasks") {
+      const rows = await trx
+        .selectFrom("tasks")
+        .leftJoin("users", "users.id", "tasks.assignee_user_id")
+        .select(["tasks.id", "tasks.title", "tasks.status", "tasks.priority", "tasks.due_at as dueAt", "tasks.origin", "users.name as assigneeName"])
+        .where("tasks.company_id", "=", companyId)
+        .orderBy("tasks.due_at", "asc")
+        .limit(20)
+        .execute();
+      return rows.map((row) => ({
+        ...row,
+        overdue: row.status === "aberta" && row.dueAt !== null && new Date(row.dueAt) < new Date(),
+      }));
+    }
+
+    if (toolName === "list_company_proposals") {
+      const proposals = await trx
+        .selectFrom("proposals")
+        .innerJoin("opportunities", "opportunities.id", "proposals.opportunity_id")
+        .select(["proposals.id", "proposals.version", "proposals.status", "proposals.total_value as totalValue", "proposals.currency", "proposals.sent_at as sentAt", "opportunities.name as opportunityName", "opportunities.status as opportunityStatus"])
+        .where("opportunities.company_id", "=", companyId)
+        .orderBy("proposals.created_at", "desc")
         .limit(10)
-        .execute(),
-    );
-  }
+        .execute();
+      if (proposals.length === 0) return { note: "nenhuma proposta real registrada para esta conta" };
+      const items = await trx
+        .selectFrom("proposal_items")
+        .leftJoin("products", "products.id", "proposal_items.product_id")
+        .select(["proposal_items.proposal_id as proposalId", "proposal_items.description", "proposal_items.quantity", "proposal_items.unit_price as unitPrice", "proposal_items.discount_percent as discountPercent", "proposal_items.line_total as lineTotal", "products.name as productName", "products.category as productCategory"])
+        .where("proposal_items.proposal_id", "in", proposals.map((proposal) => proposal.id))
+        .execute();
+      return proposals.map((proposal) => ({
+        ...proposal,
+        items: items.filter((item) => item.proposalId === proposal.id).map(({ proposalId, ...rest }) => rest),
+      }));
+    }
 
-  if (toolName === "get_latest_inbound_message") {
-    // doc 12 §3 Fase 13 — o modelo precisa do corpo REAL e completo (não só o preview de 140
-    // caracteres de `list_recent_communications`) para conseguir ler uma assinatura real no
-    // rodapé da mensagem. Cap de tamanho real (12000 caracteres) só para conter custo/tokens
-    // de um e-mail anormalmente grande — nunca trunca no meio de um corpo normal.
-    const MAX_BODY_CHARS = 12_000;
-    return withTenant(db, { organizationId }, async (trx) => {
-      let companyId: string | null = null;
-      if (input.targetType === "company") companyId = input.targetId;
-      else if (input.targetType === "lead" && input.targetId) {
-        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-        companyId = lead?.convertedCompanyId ?? null;
-      }
-      if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
+    // search_company_documents — busca LEXICAL declarada (ver descrição da tool).
+    const term = typeof args.query === "string" ? args.query.trim() : "";
+    let query = trx
+      .selectFrom("document_chunks")
+      .innerJoin("documents", "documents.id", "document_chunks.document_id")
+      .select(["documents.file_name as fileName", "document_chunks.page", "document_chunks.text"])
+      .where("documents.company_id", "=", companyId)
+      .where("documents.status", "=", "processado")
+      .limit(8);
+    // B3 da revisão de segurança: o valor É parametrizado (sem injeção), mas `%`/`_` vindos
+    // do modelo viram curinga e transformam a busca numa varredura completa dos trechos da
+    // conta. Escapados, o termo é procurado literalmente.
+    const escapedTerm = term.replace(/([%_\\])/g, "\\$1");
+    query = term.length > 0 ? query.where(sql`document_chunks.text`, "ilike", `%${escapedTerm}%`) : query.orderBy("document_chunks.chunk_index", "asc");
+    const chunks = await query.execute();
+    if (chunks.length === 0) {
+      return { note: term.length > 0 ? `nenhum trecho real com "${term}" nos documentos desta conta` : "nenhum documento processado nesta conta" };
+    }
+    return chunks.map((chunk) => ({ fileName: chunk.fileName, page: chunk.page, excerpt: chunk.text.slice(0, 600) }));
+  });
+}
 
-      const communication = await trx.selectFrom("communications").select(["id", "contact_email as contactEmail", "contact_name as contactName"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(1).executeTakeFirst();
-      if (!communication) return { note: "empresa alvo ainda não tem nenhuma comunicação real" };
+async function executeReadToolQueryTopAccounts(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("opportunities")
+      .innerJoin("companies", "companies.id", "opportunities.company_id")
+      .select([
+        "companies.id",
+        "companies.name",
+        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'aberta'), 0)`.as("openValue"),
+        sql<number>`count(*) filter (where opportunities.status = 'aberta')`.as("openCount"),
+        sql<number>`coalesce(sum(opportunities.value) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days'), 0)`.as("wonValue12m"),
+        sql<number>`count(*) filter (where opportunities.status = 'ganha' and opportunities.updated_at >= now() - interval '365 days')`.as("wonCount12m"),
+      ])
+      .groupBy(["companies.id", "companies.name"])
+      .orderBy("openValue", "desc")
+      .limit(15)
+      .execute();
+    return rows.map((row) => ({
+      companyId: row.id,
+      name: row.name,
+      openValue: Number(row.openValue),
+      openCount: Number(row.openCount),
+      wonValue12m: Number(row.wonValue12m),
+      wonCount12m: Number(row.wonCount12m),
+    }));
+  });
+}
 
-      const message = await trx
-        .selectFrom("communication_messages")
-        .select(["body", "sent_at as sentAt"])
-        .where("communication_id", "=", communication.id)
-        .where("direction", "=", "inbound")
-        .orderBy("sent_at", "desc")
-        .limit(1)
-        .executeTakeFirst();
-      if (!message) return { note: "comunicação real sem nenhuma mensagem inbound ainda" };
+async function executeReadToolListCompanyOpportunities(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (input.targetType !== "company" || !input.targetId) return { error: "esta execução não tem uma empresa como alvo" };
+  return withTenant(db, { organizationId }, (trx) =>
+    trx
+      .selectFrom("opportunities")
+      .leftJoin("stages", "stages.id", "opportunities.stage_id")
+      .select(["opportunities.id", "opportunities.name", "opportunities.value", "opportunities.status", "stages.name as stageName", "opportunities.last_contact_at as lastContactAt"])
+      .where("opportunities.company_id", "=", input.targetId as string)
+      .orderBy("opportunities.created_at", "desc")
+      .limit(10)
+      .execute(),
+  );
+}
 
-      const body = (message.body ?? "").slice(0, MAX_BODY_CHARS);
-      return { fromEmail: communication.contactEmail, fromName: communication.contactName, sentAt: message.sentAt, body };
-    });
-  }
+async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  // doc 12 §3 Fase 13 — o modelo precisa do corpo REAL e completo (não só o preview de 140
+  // caracteres de `list_recent_communications`) para conseguir ler uma assinatura real no
+  // rodapé da mensagem. Cap de tamanho real (12000 caracteres) só para conter custo/tokens
+  // de um e-mail anormalmente grande — nunca trunca no meio de um corpo normal.
+  const MAX_BODY_CHARS = 12_000;
+  return withTenant(db, { organizationId }, async (trx) => {
+    let companyId: string | null = null;
+    if (input.targetType === "company") companyId = input.targetId;
+    else if (input.targetType === "lead" && input.targetId) {
+      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+      companyId = lead?.convertedCompanyId ?? null;
+    }
+    if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
+
+    const communication = await trx.selectFrom("communications").select(["id", "contact_email as contactEmail", "contact_name as contactName"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(1).executeTakeFirst();
+    if (!communication) return { note: "empresa alvo ainda não tem nenhuma comunicação real" };
+
+    const message = await trx
+      .selectFrom("communication_messages")
+      .select(["body", "sent_at as sentAt"])
+      .where("communication_id", "=", communication.id)
+      .where("direction", "=", "inbound")
+      .orderBy("sent_at", "desc")
+      .limit(1)
+      .executeTakeFirst();
+    if (!message) return { note: "comunicação real sem nenhuma mensagem inbound ainda" };
+
+    const body = (message.body ?? "").slice(0, MAX_BODY_CHARS);
+    return { fromEmail: communication.contactEmail, fromName: communication.contactName, sentAt: message.sentAt, body };
+  });
+}
 
   // ─────────────────────────────────────────────────────────────────────────────────────────
   // Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — ferramentas de consulta
@@ -1842,99 +1864,101 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
   // motivo de duplicação já documentado no topo de `agent-catalog.ts`).
   // ─────────────────────────────────────────────────────────────────────────────────────────
 
-  if (toolName === "query_win_rate_series") {
-    const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
-    const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
-    const bucketUnit = args.bucket === "quarter" || args.bucket === "year" ? args.bucket : "month";
-    const startDate = parseToolDate(periodStart);
-    const endDate = parseToolDate(periodEnd, true);
-    if (!startDate || !endDate) return { error: "periodStart e periodEnd são obrigatórios no formato YYYY-MM-DD, entre 2000 e 2100" };
-    if (startDate > endDate) return { error: "periodStart precisa ser anterior a periodEnd" };
+async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
+  const periodEnd = typeof args.periodEnd === "string" ? args.periodEnd : null;
+  const bucketUnit = args.bucket === "quarter" || args.bucket === "year" ? args.bucket : "month";
+  const startDate = parseToolDate(periodStart);
+  const endDate = parseToolDate(periodEnd, true);
+  if (!startDate || !endDate) return { error: "periodStart e periodEnd são obrigatórios no formato YYYY-MM-DD, entre 2000 e 2100" };
+  if (startDate > endDate) return { error: "periodStart precisa ser anterior a periodEnd" };
 
-    // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
-    // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
-    // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
-    // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
-    // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
-    return withTenant(db, { organizationId }, async (trx) => {
-      const startIso = startDate.toISOString();
-      const endIso = endDate.toISOString();
-      const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
+  // Fase 2 (doc 14 §2 item 10) — antes: TODAS as oportunidades fechadas da organização (sem
+  // recorte de período) + TODAS as transições de estágio delas, agrupadas em memória com
+  // dois `Map`. O período só era aplicado no laço em JS, depois de o banco já ter devolvido
+  // tudo. Agora o recorte de período, a data real de fechamento (primeira transição para um
+  // estágio ganha/perdida) e o agrupamento por mês/trimestre/ano acontecem no SQL.
+  return withTenant(db, { organizationId }, async (trx) => {
+    const startIso = startDate.toISOString();
+    const endIso = endDate.toISOString();
+    const truncUnit = bucketUnit === "year" ? "year" : bucketUnit === "quarter" ? "quarter" : "month";
 
-      const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
-        with fechadas as (
-          select o.id, s.type as stage_type
-          from opportunities o
-          join stages s on s.id = o.stage_id
-          where o.status in ('ganha', 'perdida')
-        ),
-        fechamento as (
-          select osh.opportunity_id, min(osh.changed_at) as closed_at
-          from opportunity_stage_history osh
-          join stages closing_stage on closing_stage.id = osh.to_stage_id
-          join fechadas f on f.id = osh.opportunity_id
-          where closing_stage.type in ('ganha', 'perdida')
-          group by osh.opportunity_id
-        )
-        select
-          date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
-          count(*) filter (where fechadas.stage_type = 'ganha') as won,
-          count(*) filter (where fechadas.stage_type = 'perdida') as lost
-        from fechamento
-        join fechadas on fechadas.id = fechamento.opportunity_id
-        where fechamento.closed_at between ${startIso}::timestamptz and ${endIso}::timestamptz
-        group by 1
-        order by 1
-      `.execute(trx);
+    const rows = await sql<{ bucketStart: Date; won: string; lost: string }>`
+      with fechadas as (
+        select o.id, s.type as stage_type
+        from opportunities o
+        join stages s on s.id = o.stage_id
+        where o.status in ('ganha', 'perdida')
+      ),
+      fechamento as (
+        select osh.opportunity_id, min(osh.changed_at) as closed_at
+        from opportunity_stage_history osh
+        join stages closing_stage on closing_stage.id = osh.to_stage_id
+        join fechadas f on f.id = osh.opportunity_id
+        where closing_stage.type in ('ganha', 'perdida')
+        group by osh.opportunity_id
+      )
+      select
+        date_trunc(${truncUnit}, fechamento.closed_at) as "bucketStart",
+        count(*) filter (where fechadas.stage_type = 'ganha') as won,
+        count(*) filter (where fechadas.stage_type = 'perdida') as lost
+      from fechamento
+      join fechadas on fechadas.id = fechamento.opportunity_id
+      where fechamento.closed_at between ${startIso}::timestamptz and ${endIso}::timestamptz
+      group by 1
+      order by 1
+    `.execute(trx);
 
-      const bucketKeyOf = (date: Date): string => {
-        const year = date.getUTCFullYear();
-        if (bucketUnit === "year") return `${year}`;
-        if (bucketUnit === "quarter") return `${year}-T${Math.floor(date.getUTCMonth() / 3) + 1}`;
-        return `${year}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
-      };
+    const bucketKeyOf = (date: Date): string => {
+      const year = date.getUTCFullYear();
+      if (bucketUnit === "year") return `${year}`;
+      if (bucketUnit === "quarter") return `${year}-T${Math.floor(date.getUTCMonth() / 3) + 1}`;
+      return `${year}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
+    };
 
-      return {
-        bucket: bucketUnit,
-        buckets: rows.rows.map((row) => {
-          const won = Number(row.won);
-          const lost = Number(row.lost);
-          return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
-        }),
-      };
-    });
-  }
+    return {
+      bucket: bucketUnit,
+      buckets: rows.rows.map((row) => {
+        const won = Number(row.won);
+        const lost = Number(row.lost);
+        return { bucketKey: bucketKeyOf(new Date(row.bucketStart)), won, lost, winRate: won + lost > 0 ? won / (won + lost) : 0 };
+      }),
+    };
+  });
+}
 
-  if (toolName === "query_pipeline_snapshot") {
-    return withTenant(db, { organizationId }, async (trx) => {
-      const openOpportunities = await trx
-        .selectFrom("opportunities")
-        .innerJoin("stages", "stages.id", "opportunities.stage_id")
-        .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
-        .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
-        .where("opportunities.status", "=", "aberta")
-        .execute();
+async function executeReadToolQueryPipelineSnapshot(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  return withTenant(db, { organizationId }, async (trx) => {
+    const openOpportunities = await trx
+      .selectFrom("opportunities")
+      .innerJoin("stages", "stages.id", "opportunities.stage_id")
+      .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+      .select(["opportunities.value", "opportunities.origin", "stages.name as stageName", "owner.name as ownerName"])
+      .where("opportunities.status", "=", "aberta")
+      .execute();
 
-      const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);
+    const openPipelineValue = openOpportunities.reduce((sum, o) => sum + Number(o.value), 0);
 
-      function groupBy(keyOf: (o: (typeof openOpportunities)[number]) => string | null, fallbackLabel: string) {
-        const buckets = new Map<string, number>();
-        for (const o of openOpportunities) {
-          const key = keyOf(o) ?? fallbackLabel;
-          buckets.set(key, (buckets.get(key) ?? 0) + Number(o.value));
-        }
-        return [...buckets.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+    function groupBy(keyOf: (o: (typeof openOpportunities)[number]) => string | null, fallbackLabel: string) {
+      const buckets = new Map<string, number>();
+      for (const o of openOpportunities) {
+        const key = keyOf(o) ?? fallbackLabel;
+        buckets.set(key, (buckets.get(key) ?? 0) + Number(o.value));
       }
+      return [...buckets.entries()].map(([label, value]) => ({ label, value })).sort((a, b) => b.value - a.value);
+    }
 
-      return {
-        openOpportunitiesCount: openOpportunities.length,
-        openPipelineValue,
-        byStage: groupBy((o) => o.stageName, "Sem estágio"),
-        byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
-        bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
-      };
-    });
-  }
+    return {
+      openOpportunitiesCount: openOpportunities.length,
+      openPipelineValue,
+      byStage: groupBy((o) => o.stageName, "Sem estágio"),
+      byOrigin: groupBy((o) => (o.origin && o.origin.trim().length > 0 ? o.origin.trim() : null), "Não informado"),
+      bySeller: groupBy((o) => o.ownerName, "Sem responsável"),
+    };
+  });
+}
 
   // ───────────────────────────────────────────────────────────────────────────────────────
   // Fase 20 (copiloto flutuante) — dispatch das tools com recorte real (`copilot-scoped-
@@ -1943,41 +1967,90 @@ async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, act
   // `list_my_*` acima.
   // ───────────────────────────────────────────────────────────────────────────────────────
 
-  if (toolName === "copilot_list_opportunities") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return copilotListOpportunities(db, organizationId, actorId, { companyName: typeof args.companyName === "string" ? args.companyName : undefined, status: typeof args.status === "string" ? args.status : undefined });
-  }
+async function executeReadToolCopilotListOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return copilotListOpportunities(db, organizationId, actorId, { companyName: typeof args.companyName === "string" ? args.companyName : undefined, status: typeof args.status === "string" ? args.status : undefined });
+}
 
-  if (toolName === "copilot_get_proposal") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    if (typeof args.companyName !== "string" || !args.companyName.trim()) return { error: "companyName é obrigatório" };
-    return copilotGetProposal(db, organizationId, actorId, { companyName: args.companyName });
-  }
+async function executeReadToolCopilotGetProposal(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  if (typeof args.companyName !== "string" || !args.companyName.trim()) return { error: "companyName é obrigatório" };
+  return copilotGetProposal(db, organizationId, actorId, { companyName: args.companyName });
+}
 
-  if (toolName === "copilot_seller_performance") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return copilotSellerPerformance(db, organizationId, actorId, { periodStart: typeof args.periodStart === "string" ? args.periodStart : undefined, periodEnd: typeof args.periodEnd === "string" ? args.periodEnd : undefined });
-  }
+async function executeReadToolCopilotSellerPerformance(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return copilotSellerPerformance(db, organizationId, actorId, { periodStart: typeof args.periodStart === "string" ? args.periodStart : undefined, periodEnd: typeof args.periodEnd === "string" ? args.periodEnd : undefined });
+}
 
-  if (toolName === "copilot_list_tasks") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return copilotListTasks(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
-  }
+async function executeReadToolCopilotListTasks(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return copilotListTasks(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+}
 
-  if (toolName === "copilot_list_meetings") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return copilotListMeetings(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
-  }
+async function executeReadToolCopilotListMeetings(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return copilotListMeetings(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+}
 
-  if (toolName === "copilot_list_communications") {
-    if (!actorId) return { error: "usuário não encontrado" };
-    return copilotListCommunications(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
-  }
+async function executeReadToolCopilotListCommunications(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  const organizationId = input.organizationId;
+  if (!actorId) return { error: "usuário não encontrado" };
+  return copilotListCommunications(db, organizationId, actorId, { status: typeof args.status === "string" ? args.status : undefined });
+}
 
-  if (toolName === "copilot_search_help") {
-    return copilotSearchHelp({ query: typeof args.query === "string" ? args.query : undefined });
-  }
+async function executeReadToolCopilotSearchHelp(_db: Kysely<Database>, _input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
+  return copilotSearchHelp({ query: typeof args.query === "string" ? args.query : undefined });
+}
 
+const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
+  get_lead: executeReadToolGetLead,
+  get_opportunity: executeReadToolGetOpportunity,
+  get_company: executeReadToolGetCompany,
+  list_my_open_tasks: executeReadToolListMyOpenTasks,
+  list_my_leads: executeReadToolListMyLeads,
+  list_my_opportunities: executeReadToolListMyOpportunities,
+  list_recent_communications: executeReadToolListRecentCommunications,
+  list_opportunity_activities: executeReadToolListOpportunityActivities,
+  list_recent_meetings: executeReadToolListRecentMeetings,
+  list_opportunity_stage_options: executeReadToolListOpportunityStageOptions,
+  list_open_opportunities_summary: executeReadToolListOpenOpportunitiesSummary,
+  query_stage_bottlenecks: executeReadToolQueryStageBottlenecks,
+  query_pipeline_forecast: executeReadToolQueryPipelineForecast,
+  query_pipeline_hygiene: executeReadToolQueryPipelineHygiene,
+  get_account_contacts: executeReadToolGetAccountContacts,
+  list_company_meetings: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_meetings"),
+  list_company_tasks: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_tasks"),
+  list_company_proposals: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "list_company_proposals"),
+  search_company_documents: (db, input, actorId, args) => executeReadToolCompanySubTool(db, input, actorId, args, "search_company_documents"),
+  query_top_accounts: executeReadToolQueryTopAccounts,
+  list_company_opportunities: executeReadToolListCompanyOpportunities,
+  get_latest_inbound_message: executeReadToolGetLatestInboundMessage,
+  query_win_rate_series: executeReadToolQueryWinRateSeries,
+  query_pipeline_snapshot: executeReadToolQueryPipelineSnapshot,
+  copilot_list_opportunities: executeReadToolCopilotListOpportunities,
+  copilot_get_proposal: executeReadToolCopilotGetProposal,
+  copilot_seller_performance: executeReadToolCopilotSellerPerformance,
+  copilot_list_tasks: executeReadToolCopilotListTasks,
+  copilot_list_meetings: executeReadToolCopilotListMeetings,
+  copilot_list_communications: executeReadToolCopilotListCommunications,
+  copilot_search_help: executeReadToolCopilotSearchHelp,
+};
+
+/**
+ * Fase 3 (doc 18, item 3) — dispatcher puro: cada tool de leitura vive na sua própria
+ * função (READ_TOOL_HANDLERS acima), extraída sem mudar nenhuma query/condição real —
+ * só reduz a complexidade cognitiva de um único bloco de 671 linhas (cc86) para um mapa
+ * de funções pequenas e testáveis isoladamente.
+ */
+async function executeReadTool(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, toolName: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const handler = READ_TOOL_HANDLERS[toolName];
+  if (handler) return handler(db, input, actorId, args);
   return { error: `ferramenta desconhecida: ${toolName}` };
 }
 

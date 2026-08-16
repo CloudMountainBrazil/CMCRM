@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Captura das telas novas/alteradas da Fase 1 (doc 14 §6.2 passo 1: "screenshots em múltiplos
@@ -11,7 +12,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-visual-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 Visual ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 const outputDir = process.env.SCREENSHOT_DIR ?? "/tmp/cmcrm-fase1-screens";
@@ -78,21 +79,21 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
 
     await page.goto("/app/admin/users");
     await expect(page.getByRole("tab", { name: "Usuários" })).toBeVisible();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/usuarios-${breakpoint.name}.png`,
       fullPage: true,
     });
 
     await page.getByRole("tab", { name: "Perfis de acesso" }).click();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/perfis-${breakpoint.name}.png`,
       fullPage: true,
     });
 
     await page.getByRole("tab", { name: "Equipes" }).click();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/equipes-${breakpoint.name}.png`,
       fullPage: true,
@@ -100,21 +101,21 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
 
     await page.goto("/app/admin/data-retention");
     await expect(page.getByRole("tab", { name: "Retenção" })).toBeVisible();
-    await page.waitForTimeout(400);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/retencao-${breakpoint.name}.png`,
       fullPage: true,
     });
 
     await page.getByRole("tab", { name: "Pedidos de titular" }).click();
-    await page.waitForTimeout(300);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/titulares-${breakpoint.name}.png`,
       fullPage: true,
     });
 
     await page.getByRole("tab", { name: "Exportação" }).click();
-    await page.waitForTimeout(300);
+    await page.waitForLoadState("networkidle");
     await page.screenshot({
       path: `${outputDir}/exportacao-${breakpoint.name}.png`,
       fullPage: true,
@@ -126,12 +127,12 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   await page.goto("/app/admin/users");
   await page.getByRole("tab", { name: "Perfis de acesso" }).click();
   await page.getByRole("button", { name: "+ Novo perfil" }).click();
-  await page.waitForTimeout(400);
+  await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${outputDir}/dialogo-novo-perfil-desktop-1440.png` });
   await page.keyboard.press("Escape");
 
   await page.getByRole("tab", { name: "Usuários" }).click();
   await page.getByRole("row", { name: /Admin Fase1 Visual/ }).getByRole("button", { name: "Desativar" }).click();
-  await page.waitForTimeout(400);
+  await page.waitForLoadState("networkidle");
   await page.screenshot({ path: `${outputDir}/dialogo-desativar-desktop-1440.png` });
 });

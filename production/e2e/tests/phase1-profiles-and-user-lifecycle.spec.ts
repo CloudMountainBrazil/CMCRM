@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2) — os dois critérios de aceite mais críticos da
@@ -20,7 +21,7 @@ import { test, expect, type Page } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-doc14-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 Doc14 ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 

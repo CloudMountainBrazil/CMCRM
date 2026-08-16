@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -12,7 +13,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase9-aprovacoes-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase9 Aprovacoes E2E ${stamp}`;
 const companyName = `Empresa Aprovacoes E2E ${stamp}`;
 const opportunityName = `Oportunidade Aprovacoes E2E ${stamp}`;
@@ -227,7 +228,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   const stamp = Date.now();
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
   const adminEmail2 = `admin@fase8-hierarquia-${stamp}.test`;
-  const adminPassword2 = "SenhaForte123!";
+  const adminPassword2 = E2E_TEST_PASSWORD;
 
   const bootstrapResponse = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {

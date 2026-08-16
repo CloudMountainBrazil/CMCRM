@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 5 do plano de produção (doc 14 §2) — os **cinco critérios de aceite**, de ponta a ponta,
@@ -22,7 +23,7 @@ const apiBase = process.env.CMCRM_API_URL_BASE ?? "https://192.168.3.197:3000/ap
 
 async function bootstrapOrg(request: APIRequestContext, label: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `${label} ${stamp}`;
   const response = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {

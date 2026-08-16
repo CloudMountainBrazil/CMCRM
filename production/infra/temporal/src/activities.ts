@@ -264,12 +264,31 @@ export async function finalizeDigestForUserActivity(
       if (lines.length === 0) return { sent: false, reason: "sem_conteudo" };
     }
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     const prefs = await trx
       .selectFrom("today_digest_preferences")
-      .select(["digest_channel as digestChannel"])
+      .select([
+        "digest_channel as digestChannel",
+        sql<boolean>`(last_digest_sent_at is not null and last_digest_sent_at::date = ${todayStr}::date)`.as(
+          "alreadySentToday",
+        ),
+      ])
       .where("user_id", "=", input.userId)
       .executeTakeFirst();
     const channel = prefs?.digestChannel;
+
+    // Guarda de idempotencia real (mesmo padrao de runAiAgentActivity, acima): a activity tem
+    // retry real ate 2 tentativas (workflows.ts) e so grava `last_digest_sent_at` DEPOIS do
+    // envio -- um crash do worker entre o envio e o UPDATE (ja aconteceu neste ambiente, ver
+    // memoria feedback_aegis_vm_ia_ops_oom_freeze) faz o Temporal reexecutar esta activity do
+    // zero, reenviando a mesma mensagem ao cliente real. O sweep (daily-digest-sweep.ts) so
+    // filtra quem recebe hoje ANTES de disparar o workflow -- protege contra o sweep rodar 2x
+    // no dia, mas nao protege contra o retry desta MESMA activity dentro do mesmo ciclo.
+    // Mesma comparacao de data (`::date`) usada pelo sweep, para ficar consistente.
+    if (prefs?.alreadySentToday) {
+      return { sent: true, reason: "ja_enviado_hoje" };
+    }
+
     const user = await trx
       .selectFrom("users")
       .select(["email", "name", "phone"])

@@ -2,6 +2,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 17 (doc 12 §3, catálogo de `actionType` expandido): critério central de validação —
@@ -17,7 +18,7 @@ const meetingAudioFixturePath = fileURLToPath(new URL("../fixtures/fixture-meeti
 
 async function bootstrapOrg(request: import("@playwright/test").APIRequestContext, params: { stamp: number; slug: string; cnpj: string }) {
   const adminEmail = `admin@fase17-${params.slug}-${params.stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase17 ${params.slug} ${params.stamp}`;
   const bootstrapResponse = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {

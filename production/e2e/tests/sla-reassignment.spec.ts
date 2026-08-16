@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 3 (doc 10 §3): critério de validação mais crítico da fase — "regra determinística de
@@ -21,7 +22,7 @@ import { createDb, createPool, withTenant } from "db";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase3-sla-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase3 SLA E2E ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 const temporalDir = fileURLToPath(new URL("../../infra/temporal", import.meta.url));

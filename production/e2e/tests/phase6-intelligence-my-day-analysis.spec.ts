@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 6 do plano de produção (doc 14 §2) — os **cinco critérios de aceite funcionais**, de
@@ -33,7 +34,7 @@ async function readTenant<T>(organizationId: string, fn: (trx: Db) => Promise<T>
 
 async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase6 ${label} ${stamp}`;
   const response = await request.post(`${API}/organizations/bootstrap`, {
     data: {

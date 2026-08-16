@@ -3,8 +3,8 @@ import { randomUUID } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
-import { Connection, WorkflowClient } from "@temporalio/client";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 
 /**
  * Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real (ADR 0008/0009). Credencial real
@@ -22,7 +22,7 @@ const temporalDir = fileURLToPath(new URL("../../infra/temporal", import.meta.ur
 
 async function bootstrapOrg(request: import("@playwright/test").APIRequestContext, label: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `${label} ${stamp}`;
   const response = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
