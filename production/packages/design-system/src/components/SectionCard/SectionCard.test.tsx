@@ -24,7 +24,11 @@ describe("SectionCard", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Bloco");
     unmount();
 
-    render(<SectionCard title="Sub-bloco" headingLevel={3}>x</SectionCard>);
+    render(
+      <SectionCard title="Sub-bloco" headingLevel={3}>
+        x
+      </SectionCard>,
+    );
     expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Sub-bloco");
   });
 

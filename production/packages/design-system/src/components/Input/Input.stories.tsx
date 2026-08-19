@@ -30,10 +30,19 @@ export const ComErro: Story = {
 export const LinhaDeCampos: Story = {
   render: () => (
     <div className="flex flex-wrap gap-5">
-      <Field label="Nome da oportunidade" htmlFor="ds-nome-2" help="Visível para a equipe Enterprise">
+      <Field
+        label="Nome da oportunidade"
+        htmlFor="ds-nome-2"
+        help="Visível para a equipe Enterprise"
+      >
         <Input id="ds-nome-2" type="text" defaultValue="Expansão Data Center" />
       </Field>
-      <Field label="Valor (R$)" htmlFor="ds-valor-2" help="Informe o valor para avançar de etapa" error>
+      <Field
+        label="Valor (R$)"
+        htmlFor="ds-valor-2"
+        help="Informe o valor para avançar de etapa"
+        error
+      >
         <Input id="ds-valor-2" type="text" error />
       </Field>
     </div>

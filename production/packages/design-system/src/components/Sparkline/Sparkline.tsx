@@ -59,7 +59,14 @@ export function Sparkline({ points, className }: SparklineProps) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx={dotX} cy={dotY} r="2.5" fill="var(--accent)" stroke="var(--surface)" strokeWidth="1.5" />
+      <circle
+        cx={dotX}
+        cy={dotY}
+        r="2.5"
+        fill="var(--accent)"
+        stroke="var(--surface)"
+        strokeWidth="1.5"
+      />
       <title>{`Últimos ${points.length} pontos, valor atual ${last}`}</title>
     </svg>
   );
@@ -80,12 +87,19 @@ const deltaTrendClasses: Record<"positivo" | "negativo", string> = {
 
 export function StatTile({ label, value, delta, sparklinePoints, className }: StatTileProps) {
   return (
-    <div className={cx("flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2.5", className)}>
+    <div
+      className={cx(
+        "flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2.5",
+        className,
+      )}
+    >
       <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
       <div className="flex items-end justify-between gap-2">
         <span className="font-sans text-lg font-semibold text-text">{value}</span>
         {delta ? (
-          <span className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}>
+          <span
+            className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}
+          >
             {delta.text}
           </span>
         ) : null}
@@ -106,12 +120,24 @@ export interface MeterTileProps {
 export function MeterTile({ label, valueLabel, pct, caption, className }: MeterTileProps) {
   const clampedPct = Math.min(100, Math.max(0, pct));
   return (
-    <div className={cx("flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5", className)}>
+    <div
+      className={cx(
+        "flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5",
+        className,
+      )}
+    >
       <div className="flex items-baseline justify-between">
         <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
         <span className="font-sans text-[15px] font-semibold text-text">{valueLabel}</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-mist" role="progressbar" aria-valuenow={clampedPct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-mist"
+        role="progressbar"
+        aria-valuenow={clampedPct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label={label}
+      >
         <div className="h-full rounded-full bg-accent" style={{ width: `${clampedPct}%` }} />
       </div>
       <span className="font-sans text-[10px] text-text-muted">{caption}</span>

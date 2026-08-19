@@ -12,7 +12,15 @@ export interface DialogProps {
   className?: string;
 }
 
-export function Dialog({ trigger, title, description, children, open, onOpenChange, className }: DialogProps) {
+export function Dialog({
+  trigger,
+  title,
+  description,
+  children,
+  open,
+  onOpenChange,
+  className,
+}: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
@@ -46,7 +54,9 @@ export function Dialog({ trigger, title, description, children, open, onOpenChan
               className,
             )}
           >
-            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">{title}</RadixDialog.Title>
+            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+              {title}
+            </RadixDialog.Title>
             {description ? (
               <RadixDialog.Description className="font-sans text-xs text-text-soft">
                 {description}

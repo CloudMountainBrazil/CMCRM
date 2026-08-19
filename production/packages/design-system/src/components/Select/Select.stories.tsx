@@ -28,7 +28,12 @@ export const Padrao: Story = {
 export const ComPlaceholder: Story = {
   render: () => (
     <Field label="Etapa" htmlFor="ds-etapa-vazio">
-      <Select id="ds-etapa-vazio" options={etapas} placeholder="Selecione a etapa" aria-label="Etapa" />
+      <Select
+        id="ds-etapa-vazio"
+        options={etapas}
+        placeholder="Selecione a etapa"
+        aria-label="Etapa"
+      />
     </Field>
   ),
 };

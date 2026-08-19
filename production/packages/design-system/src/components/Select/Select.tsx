@@ -32,7 +32,12 @@ export function Select({
   ...aria
 }: SelectProps) {
   return (
-    <RadixSelect.Root name={name} value={value} defaultValue={defaultValue} onValueChange={onValueChange}>
+    <RadixSelect.Root
+      name={name}
+      value={value}
+      defaultValue={defaultValue}
+      onValueChange={onValueChange}
+    >
       <RadixSelect.Trigger
         id={id}
         aria-label={aria["aria-label"]}
@@ -80,7 +85,13 @@ export function Select({
 function ChevronIcon() {
   return (
     <svg width="10" height="6" viewBox="0 0 10 6" fill="none" aria-hidden="true">
-      <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M1 1L5 5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -88,7 +99,13 @@ function ChevronIcon() {
 function CheckIcon() {
   return (
     <svg width="10" height="8" viewBox="0 0 10 8" fill="none" aria-hidden="true">
-      <path d="M1 4L3.5 6.5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M1 4L3.5 6.5L9 1"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

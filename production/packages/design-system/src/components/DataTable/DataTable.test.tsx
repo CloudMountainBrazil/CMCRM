@@ -59,7 +59,9 @@ describe("DataTable", () => {
   it("seleciona linhas e reporta via onSelectionChange", async () => {
     const user = userEvent.setup();
     const onSelectionChange = vi.fn();
-    render(<DataTable columns={columns} data={rows} selectable onSelectionChange={onSelectionChange} />);
+    render(
+      <DataTable columns={columns} data={rows} selectable onSelectionChange={onSelectionChange} />,
+    );
 
     await user.click(screen.getByRole("checkbox", { name: "Selecionar linha 1" }));
 

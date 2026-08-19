@@ -16,7 +16,15 @@ interface Company {
   nextAction: string;
 }
 
-const SEGMENTS = ["Infraestrutura", "Portos", "Mobilidade", "Telecom", "Energia", "Varejo", "Saúde"];
+const SEGMENTS = [
+  "Infraestrutura",
+  "Portos",
+  "Mobilidade",
+  "Telecom",
+  "Energia",
+  "Varejo",
+  "Saúde",
+];
 const OWNERS = ["Álvaro Sakae", "Marina Costa", "Bruno Lima", "Carla Nunes"];
 const COMPANY_PREFIXES = [
   "Atlas",
@@ -30,7 +38,15 @@ const COMPANY_PREFIXES = [
   "Litoral",
   "Serra Azul",
 ];
-const COMPANY_SUFFIXES = ["Engenharia", "Terminais", "Mobilidade", "Telecom", "Concessões", "Mineração", "Logística"];
+const COMPANY_SUFFIXES = [
+  "Engenharia",
+  "Terminais",
+  "Mobilidade",
+  "Telecom",
+  "Concessões",
+  "Mineração",
+  "Logística",
+];
 
 function pick<T>(list: T[], index: number): T {
   return list[index % list.length] as T;
@@ -56,7 +72,11 @@ function buildCompanies(count: number): Company[] {
 
 const companies = buildCompanies(52);
 
-const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const currency = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+});
 
 const columns: ColumnDef<Company>[] = [
   {
@@ -108,8 +128,15 @@ export const Selecionavel: Story = {
       const [selected, setSelected] = useState<Company[]>([]);
       return (
         <div className="flex w-[900px] flex-col gap-2">
-          <span className="font-sans text-xs text-text-muted">{selected.length} selecionada(s)</span>
-          <DataTable columns={columns} data={companies} selectable onSelectionChange={setSelected} />
+          <span className="font-sans text-xs text-text-muted">
+            {selected.length} selecionada(s)
+          </span>
+          <DataTable
+            columns={columns}
+            data={companies}
+            selectable
+            onSelectionChange={setSelected}
+          />
         </div>
       );
     }
@@ -140,13 +167,17 @@ export const AcionamentoPorLinha: Story = {
               <>
                 <SidePanel.Section>
                   <SidePanel.KeyValue label="Responsável" value={active.owner} />
-                  <SidePanel.KeyValue label="Oportunidades abertas" value={String(active.openDeals)} />
+                  <SidePanel.KeyValue
+                    label="Oportunidades abertas"
+                    value={String(active.openDeals)}
+                  />
                   <SidePanel.KeyValue label="Pipeline" value={currency.format(active.pipeline)} />
                   <SidePanel.KeyValue label="Última interação" value={active.lastInteraction} />
                 </SidePanel.Section>
                 <SidePanel.Section>
                   <SidePanel.AIInsight>
-                    Relacionamento ativo, próxima ação prevista para {active.nextAction.toLowerCase()}.
+                    Relacionamento ativo, próxima ação prevista para{" "}
+                    {active.nextAction.toLowerCase()}.
                   </SidePanel.AIInsight>
                 </SidePanel.Section>
                 <SidePanel.Actions>
@@ -166,7 +197,11 @@ export const AcionamentoPorLinha: Story = {
 export const Vazio: Story = {
   render: () => (
     <div className="w-[900px]">
-      <DataTable columns={columns} data={[]} emptyMessage="Nenhuma empresa encontrada para os filtros atuais." />
+      <DataTable
+        columns={columns}
+        data={[]}
+        emptyMessage="Nenhuma empresa encontrada para os filtros atuais."
+      />
     </div>
   ),
 };
@@ -184,7 +219,12 @@ export const Volume10Mil: Story = {
   name: "Volume (10 mil linhas)",
   render: () => (
     <div className="w-[900px]">
-      <DataTable columns={columns} data={volumeCompanies} pageSize={50} caption="Lista de empresas — volume de 10 mil linhas" />
+      <DataTable
+        columns={columns}
+        data={volumeCompanies}
+        pageSize={50}
+        caption="Lista de empresas — volume de 10 mil linhas"
+      />
     </div>
   ),
 };

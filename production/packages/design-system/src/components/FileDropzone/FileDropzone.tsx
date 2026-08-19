@@ -112,9 +112,7 @@ export function FileDropzone({
   const acceptAttr = useMemo(() => (accept ? accept.join(",") : undefined), [accept]);
 
   const patch = useCallback((id: string, changes: Partial<FileQueueItem>) => {
-    setItems((current) =>
-      current.map((item) => (item.id === id ? { ...item, ...changes } : item)),
-    );
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }, []);
 
   /** Validação local — recusa antes de gastar rede, com a razão exata por arquivo. */
@@ -246,9 +244,7 @@ export function FileDropzone({
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
-        {accept ? (
-          <span className="text-[11px] text-text-muted">{accept.join(", ")}</span>
-        ) : null}
+        {accept ? <span className="text-[11px] text-text-muted">{accept.join(", ")}</span> : null}
         {maxBytes ? (
           <span className="text-[11px] text-text-muted">
             até {formatBytes(maxBytes)} por arquivo

@@ -8,7 +8,11 @@ describe("Dialog", () => {
   it("mostra o conteúdo ao clicar no trigger", async () => {
     const user = userEvent.setup();
     render(
-      <Dialog trigger={<Button>Abrir</Button>} title="Aprovar atualização?" description="Descrição de exemplo">
+      <Dialog
+        trigger={<Button>Abrir</Button>}
+        title="Aprovar atualização?"
+        description="Descrição de exemplo"
+      >
         <p>Conteúdo do dialog</p>
       </Dialog>,
     );

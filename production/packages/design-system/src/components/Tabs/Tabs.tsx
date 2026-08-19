@@ -45,7 +45,15 @@ export interface TabsProps {
   onValueChange?: (value: string) => void;
 }
 
-export function Tabs({ items, defaultValue, ariaLabel, className, variant = "underline", value, onValueChange }: TabsProps) {
+export function Tabs({
+  items,
+  defaultValue,
+  ariaLabel,
+  className,
+  variant = "underline",
+  value,
+  onValueChange,
+}: TabsProps) {
   const controlled = value !== undefined && onValueChange !== undefined;
   const rootProps = controlled
     ? { value, onValueChange }
@@ -56,7 +64,11 @@ export function Tabs({ items, defaultValue, ariaLabel, className, variant = "und
       <RadixTabs.Root {...rootProps} className={className}>
         <DockTabList items={items} ariaLabel={ariaLabel} />
         {items.map((item) => (
-          <RadixTabs.Content key={item.value} value={item.value} className="pt-4 font-sans text-xs text-text">
+          <RadixTabs.Content
+            key={item.value}
+            value={item.value}
+            className="pt-4 font-sans text-xs text-text"
+          >
             {item.content}
           </RadixTabs.Content>
         ))}
@@ -66,7 +78,10 @@ export function Tabs({ items, defaultValue, ariaLabel, className, variant = "und
 
   return (
     <RadixTabs.Root {...rootProps} className={className}>
-      <RadixTabs.List aria-label={ariaLabel} className="flex gap-1 overflow-x-auto border-b border-border">
+      <RadixTabs.List
+        aria-label={ariaLabel}
+        className="flex gap-1 overflow-x-auto border-b border-border"
+      >
         {items.map((item) => (
           <RadixTabs.Trigger
             key={item.value}
@@ -82,7 +97,11 @@ export function Tabs({ items, defaultValue, ariaLabel, className, variant = "und
         ))}
       </RadixTabs.List>
       {items.map((item) => (
-        <RadixTabs.Content key={item.value} value={item.value} className="pt-4 font-sans text-xs text-text">
+        <RadixTabs.Content
+          key={item.value}
+          value={item.value}
+          className="pt-4 font-sans text-xs text-text"
+        >
           {item.content}
         </RadixTabs.Content>
       ))}
@@ -147,6 +166,10 @@ function useDockScale(mouseX: MotionValue<number>, ref: RefObject<HTMLButtonElem
     if (!bounds) return DOCK_MAGNIFY_DISTANCE + 1;
     return value - bounds.x - bounds.width / 2;
   });
-  const scaleTransform = useTransform(distance, [-DOCK_MAGNIFY_DISTANCE, 0, DOCK_MAGNIFY_DISTANCE], [1, DOCK_MAGNIFY_SCALE, 1]);
+  const scaleTransform = useTransform(
+    distance,
+    [-DOCK_MAGNIFY_DISTANCE, 0, DOCK_MAGNIFY_DISTANCE],
+    [1, DOCK_MAGNIFY_SCALE, 1],
+  );
   return useSpring(scaleTransform, { mass: 0.1, stiffness: 150, damping: 12 });
 }

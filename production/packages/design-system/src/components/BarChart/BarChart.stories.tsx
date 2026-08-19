@@ -37,9 +37,33 @@ export const AtividadePorVendedorMultiSerie: Story = {
     <div className="w-[560px]">
       <MetricBarChart
         series={[
-          { key: "reunioes", label: "Reuniões", points: [{ x: "Ana Souza", y: 12 }, { x: "Bruno Lima", y: 8 }, { x: "Carla Dias", y: 15 }] },
-          { key: "tarefas", label: "Tarefas concluídas", points: [{ x: "Ana Souza", y: 20 }, { x: "Bruno Lima", y: 14 }, { x: "Carla Dias", y: 22 }] },
-          { key: "comunicacoes", label: "Comunicações", points: [{ x: "Ana Souza", y: 30 }, { x: "Bruno Lima", y: 25 }, { x: "Carla Dias", y: 40 }] },
+          {
+            key: "reunioes",
+            label: "Reuniões",
+            points: [
+              { x: "Ana Souza", y: 12 },
+              { x: "Bruno Lima", y: 8 },
+              { x: "Carla Dias", y: 15 },
+            ],
+          },
+          {
+            key: "tarefas",
+            label: "Tarefas concluídas",
+            points: [
+              { x: "Ana Souza", y: 20 },
+              { x: "Bruno Lima", y: 14 },
+              { x: "Carla Dias", y: 22 },
+            ],
+          },
+          {
+            key: "comunicacoes",
+            label: "Comunicações",
+            points: [
+              { x: "Ana Souza", y: 30 },
+              { x: "Bruno Lima", y: 25 },
+              { x: "Carla Dias", y: 40 },
+            ],
+          },
         ]}
       />
     </div>

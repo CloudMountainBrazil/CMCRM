@@ -15,7 +15,11 @@ describe("Toast", () => {
   it("não renderiza a mensagem quando fechado", () => {
     render(
       <ToastProvider>
-        <Toast open={false} onOpenChange={() => {}} message="Proposta enviada para Carlos Mendes." />
+        <Toast
+          open={false}
+          onOpenChange={() => {}}
+          message="Proposta enviada para Carlos Mendes."
+        />
       </ToastProvider>,
     );
     expect(screen.queryByText("Proposta enviada para Carlos Mendes.")).toBeNull();

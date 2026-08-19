@@ -1,5 +1,12 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  DndContext,
+  PointerSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DropdownMenu } from "radix-ui";
@@ -122,14 +129,19 @@ export const defaultCalendarColors: EventColor[] = [
 const defaultCategories = ["Reunião", "Tarefa", "Lembrete", "Pessoal"];
 const defaultTags = ["Importante", "Urgente", "Trabalho", "Pessoal", "Equipe", "Cliente"];
 
-const surfaceCardClass = "overflow-hidden rounded-ds border border-border bg-surface shadow-ds-card";
+const surfaceCardClass =
+  "overflow-hidden rounded-ds border border-border bg-surface shadow-ds-card";
 
 function dateKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
 function sameDay(a: Date, b: Date): boolean {
-  return a.getDate() === b.getDate() && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear();
+  return (
+    a.getDate() === b.getDate() &&
+    a.getMonth() === b.getMonth() &&
+    a.getFullYear() === b.getFullYear()
+  );
 }
 
 function toLocalInputValue(date: Date): string {
@@ -184,13 +196,20 @@ export function EventManager({
         if (!matches) return false;
       }
       if (selectedColors.length > 0 && !selectedColors.includes(event.color)) return false;
-      if (selectedTags.length > 0 && !event.tags?.some((tag) => selectedTags.includes(tag))) return false;
-      if (selectedCategories.length > 0 && event.category && !selectedCategories.includes(event.category)) return false;
+      if (selectedTags.length > 0 && !event.tags?.some((tag) => selectedTags.includes(tag)))
+        return false;
+      if (
+        selectedCategories.length > 0 &&
+        event.category &&
+        !selectedCategories.includes(event.category)
+      )
+        return false;
       return true;
     });
   }, [events, searchQuery, selectedColors, selectedTags, selectedCategories]);
 
-  const hasActiveFilters = selectedColors.length > 0 || selectedTags.length > 0 || selectedCategories.length > 0;
+  const hasActiveFilters =
+    selectedColors.length > 0 || selectedTags.length > 0 || selectedCategories.length > 0;
 
   const clearFilters = () => {
     setSelectedColors([]);
@@ -200,7 +219,8 @@ export function EventManager({
   };
 
   const getColor = useCallback(
-    (value: string) => colors.find((c) => c.value === value) ?? colors[0] ?? defaultCalendarColors[0]!,
+    (value: string) =>
+      colors.find((c) => c.value === value) ?? colors[0] ?? defaultCalendarColors[0]!,
     [colors],
   );
 
@@ -302,15 +322,18 @@ export function EventManager({
     [rescheduleEvent],
   );
 
-  const navigateDate = useCallback((direction: "prev" | "next") => {
-    setCurrentDate((prev) => {
-      const next = new Date(prev);
-      if (view === "month") next.setMonth(prev.getMonth() + (direction === "next" ? 1 : -1));
-      else if (view === "week") next.setDate(prev.getDate() + (direction === "next" ? 7 : -7));
-      else if (view === "day") next.setDate(prev.getDate() + (direction === "next" ? 1 : -1));
-      return next;
-    });
-  }, [view]);
+  const navigateDate = useCallback(
+    (direction: "prev" | "next") => {
+      setCurrentDate((prev) => {
+        const next = new Date(prev);
+        if (view === "month") next.setMonth(prev.getMonth() + (direction === "next" ? 1 : -1));
+        else if (view === "week") next.setDate(prev.getDate() + (direction === "next" ? 7 : -7));
+        else if (view === "day") next.setDate(prev.getDate() + (direction === "next" ? 1 : -1));
+        return next;
+      });
+    },
+    [view],
+  );
 
   const toggleTag = (tag: string, creating: boolean) => {
     const toggle = (tags: string[] | undefined) =>
@@ -331,14 +354,21 @@ export function EventManager({
       : view === "week"
         ? `Semana de ${currentDate.toLocaleDateString("pt-BR", { month: "short", day: "numeric" })}`
         : view === "day"
-          ? currentDate.toLocaleDateString("pt-BR", { weekday: "long", month: "long", day: "numeric", year: "numeric" })
+          ? currentDate.toLocaleDateString("pt-BR", {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            })
           : "Todos os eventos";
 
   return (
     <div className={cx("flex flex-col gap-4", className)}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
-          <h2 className="font-sans text-lg font-semibold capitalize text-text sm:text-xl">{heading}</h2>
+          <h2 className="font-sans text-lg font-semibold capitalize text-text sm:text-xl">
+            {heading}
+          </h2>
           <div className="flex items-center gap-2">
             <Button
               variant="secondary"
@@ -392,7 +422,9 @@ export function EventManager({
                 onClick={() => setView(item.value)}
                 className={cx(
                   "flex h-8 items-center gap-1.5 rounded px-2.5 font-sans text-xs font-medium transition-colors",
-                  view === item.value ? "bg-mist text-accent" : "text-text-muted hover:bg-neutral-100",
+                  view === item.value
+                    ? "bg-mist text-accent"
+                    : "text-text-muted hover:bg-neutral-100",
                 )}
               >
                 {item.icon}
@@ -507,18 +539,45 @@ export function EventManager({
       )}
 
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-        {view === "month" && <MonthView currentDate={currentDate} events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />}
-        {view === "week" && <WeekView currentDate={currentDate} events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />}
-        {view === "day" && <DayView currentDate={currentDate} events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />}
+        {view === "month" && (
+          <MonthView
+            currentDate={currentDate}
+            events={filteredEvents}
+            onEventClick={openEventDialog}
+            getColor={getColor}
+          />
+        )}
+        {view === "week" && (
+          <WeekView
+            currentDate={currentDate}
+            events={filteredEvents}
+            onEventClick={openEventDialog}
+            getColor={getColor}
+          />
+        )}
+        {view === "day" && (
+          <DayView
+            currentDate={currentDate}
+            events={filteredEvents}
+            onEventClick={openEventDialog}
+            getColor={getColor}
+          />
+        )}
       </DndContext>
-      {view === "list" && <ListView events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />}
+      {view === "list" && (
+        <ListView events={filteredEvents} onEventClick={openEventDialog} getColor={getColor} />
+      )}
 
       <Dialog
         trigger={<span />}
         open={isDialogOpen}
         onOpenChange={closeDialog}
         title={isCreating ? "Criar evento" : "Detalhes do evento"}
-        description={isCreating ? "Adicionar um novo evento ao calendário" : "Ver e editar os detalhes do evento"}
+        description={
+          isCreating
+            ? "Adicionar um novo evento ao calendário"
+            : "Ver e editar os detalhes do evento"
+        }
         className="max-w-[420px] max-h-[85vh] overflow-y-auto"
       >
         <div className="space-y-4">
@@ -618,14 +677,20 @@ export function EventManager({
 
         <div className="mt-5 flex justify-end gap-2">
           {!isCreating && selectedEvent && (
-            <Button variant="danger" onClick={() => handleDeleteEvent(selectedEvent.id)} className="mr-auto">
+            <Button
+              variant="danger"
+              onClick={() => handleDeleteEvent(selectedEvent.id)}
+              className="mr-auto"
+            >
               Excluir
             </Button>
           )}
           <Button variant="secondary" onClick={() => closeDialog(false)}>
             Cancelar
           </Button>
-          <Button onClick={isCreating ? handleCreateEvent : handleUpdateEvent}>{isCreating ? "Criar" : "Salvar"}</Button>
+          <Button onClick={isCreating ? handleCreateEvent : handleUpdateEvent}>
+            {isCreating ? "Criar" : "Salvar"}
+          </Button>
         </div>
       </Dialog>
     </div>
@@ -655,7 +720,10 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content align="start" className="z-50 min-w-[200px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
+        <DropdownMenu.Content
+          align="start"
+          className="z-50 min-w-[200px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+        >
           <DropdownMenu.Label className="px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase text-text-muted">
             Filtrar por {label.toLowerCase()}
           </DropdownMenu.Label>
@@ -665,7 +733,9 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
               key={item.value}
               checked={selected.includes(item.value)}
               onCheckedChange={(checked) =>
-                onChange(checked ? [...selected, item.value] : selected.filter((v) => v !== item.value))
+                onChange(
+                  checked ? [...selected, item.value] : selected.filter((v) => v !== item.value),
+                )
               }
               className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
             >
@@ -688,7 +758,9 @@ interface EventChipProps {
 
 function EventChip({ event, onEventClick, getColor, variant = "default" }: EventChipProps) {
   const color = getColor(event.color);
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: event.id });
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: event.id,
+  });
 
   function handleKeyDown(keyboardEvent: KeyboardEvent<HTMLDivElement>) {
     if (keyboardEvent.key === "Enter" || keyboardEvent.key === " ") {
@@ -777,7 +849,10 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
     <div className={surfaceCardClass}>
       <div className="grid grid-cols-7 border-b border-border">
         {WEEKDAY_LABELS.map((day) => (
-          <div key={day} className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted last:border-r-0">
+          <div
+            key={day}
+            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted last:border-r-0"
+          >
             {day}
           </div>
         ))}
@@ -806,10 +881,18 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
               </div>
               <div className="space-y-1">
                 {dayEvents.slice(0, 3).map((event) => (
-                  <EventChip key={event.id} event={event} onEventClick={onEventClick} getColor={getColor} variant="compact" />
+                  <EventChip
+                    key={event.id}
+                    event={event}
+                    onEventClick={onEventClick}
+                    getColor={getColor}
+                    variant="compact"
+                  />
                 ))}
                 {dayEvents.length > 3 && (
-                  <div className="font-sans text-[11px] text-text-muted">+{dayEvents.length - 3} mais</div>
+                  <div className="font-sans text-[11px] text-text-muted">
+                    +{dayEvents.length - 3} mais
+                  </div>
                 )}
               </div>
             </DropZone>
@@ -836,11 +919,18 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   return (
     <div className={cx(surfaceCardClass, "overflow-x-auto")}>
       <div className="grid grid-cols-8 border-b border-border">
-        <div className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted">Hora</div>
+        <div className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text-muted">
+          Hora
+        </div>
         {weekDays.map((day) => (
-          <div key={dateKey(day)} className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text last:border-r-0">
+          <div
+            key={dateKey(day)}
+            className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text last:border-r-0"
+          >
             <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
-            <div className="font-sans text-[11px] text-text-muted">{day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}</div>
+            <div className="font-sans text-[11px] text-text-muted">
+              {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
+            </div>
           </div>
         ))}
       </div>
@@ -858,7 +948,13 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
               >
                 <div className="space-y-1">
                   {eventsForSlot(day, hour).map((event) => (
-                    <EventChip key={event.id} event={event} onEventClick={onEventClick} getColor={getColor} variant="default" />
+                    <EventChip
+                      key={event.id}
+                      event={event}
+                      onEventClick={onEventClick}
+                      getColor={getColor}
+                      variant="default"
+                    />
                   ))}
                 </div>
               </DropZone>
@@ -873,7 +969,9 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
 function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
   const hours = Array.from({ length: 24 }, (_, i) => i);
   const eventsForHour = (hour: number) =>
-    events.filter((event) => sameDay(event.startTime, currentDate) && event.startTime.getHours() === hour);
+    events.filter(
+      (event) => sameDay(event.startTime, currentDate) && event.startTime.getHours() === hour,
+    );
 
   return (
     <div className={cx(surfaceCardClass, "overflow-y-auto")}>
@@ -882,10 +980,19 @@ function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
           <div className="w-16 flex-shrink-0 border-r border-border p-2 font-sans text-xs text-text-muted">
             {hour.toString().padStart(2, "0")}:00
           </div>
-          <DropZone id={`slot::${currentDate.toISOString()}::${hour}`} className="min-h-16 flex-1 p-1.5 transition-colors">
+          <DropZone
+            id={`slot::${currentDate.toISOString()}::${hour}`}
+            className="min-h-16 flex-1 p-1.5 transition-colors"
+          >
             <div className="space-y-1.5">
               {eventsForHour(hour).map((event) => (
-                <EventChip key={event.id} event={event} onEventClick={onEventClick} getColor={getColor} variant="detailed" />
+                <EventChip
+                  key={event.id}
+                  event={event}
+                  onEventClick={onEventClick}
+                  getColor={getColor}
+                  variant="detailed"
+                />
               ))}
             </div>
           </DropZone>
@@ -898,14 +1005,23 @@ function DayView({ currentDate, events, onEventClick, getColor }: ViewProps) {
 function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDate">) {
   const sorted = [...events].sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
   const grouped = sorted.reduce<Record<string, CalendarEvent[]>>((acc, event) => {
-    const key = event.startTime.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    const key = event.startTime.toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
     acc[key] ??= [];
     acc[key].push(event);
     return acc;
   }, {});
 
   if (sorted.length === 0) {
-    return <div className={cx(surfaceCardClass, "p-8 text-center font-sans text-sm text-text-muted")}>Nenhum evento encontrado</div>;
+    return (
+      <div className={cx(surfaceCardClass, "p-8 text-center font-sans text-sm text-text-muted")}>
+        Nenhum evento encontrado
+      </div>
+    );
   }
 
   return (
@@ -931,13 +1047,19 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                   className="cursor-pointer rounded-ds border border-border bg-surface p-3 transition-colors hover:bg-neutral-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                 >
                   <div className="flex items-start gap-2.5">
-                    <span className={cx("mt-1 h-2.5 w-2.5 flex-shrink-0 rounded-full", color.dot)} />
+                    <span
+                      className={cx("mt-1 h-2.5 w-2.5 flex-shrink-0 rounded-full", color.dot)}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <h4 className="truncate font-sans text-sm font-semibold text-text">{event.title}</h4>
+                          <h4 className="truncate font-sans text-sm font-semibold text-text">
+                            {event.title}
+                          </h4>
                           {event.description && (
-                            <p className="mt-0.5 line-clamp-2 font-sans text-xs text-text-muted">{event.description}</p>
+                            <p className="mt-0.5 line-clamp-2 font-sans text-xs text-text-muted">
+                              {event.description}
+                            </p>
                           )}
                         </div>
                         {event.category && <Badge variant="inactive">{event.category}</Badge>}

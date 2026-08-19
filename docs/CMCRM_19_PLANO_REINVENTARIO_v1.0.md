@@ -429,6 +429,59 @@ A execução de referência foi feita **antes** do primeiro commit — é por is
 `~/e2e-runs/pilot-depois/`. **Zero rolagem horizontal** nas 8 medições, antes e depois. O
 catálogo também é medido nas 4 larguras dentro de `patterns-catalog.spec.ts`.
 
+#### 5.0.11 — A CI reprovou o que a validação local aprovou (segunda rodada)
+
+O PR #29 subiu com **dois gates vermelhos**, os dois reais e nenhum visível na validação
+local da primeira rodada:
+
+**1. `prettier --check` — 49 arquivos.** `pnpm lint` roda só o ESLint; o gate da CI roda
+`pnpm run lint` **e** `pnpm run format:check`. As duas configurações de Prettier (produção e
+protótipo) são idênticas (`printWidth: 100`), então o motivo não é divergência de regra: o
+pacote **nunca tinha passado pelo Prettier**, e só agora entrou no escopo
+(`prettier --check apps/api apps/web packages`). Corrigido rodando `pnpm format`, e o
+`storybook-static/` entrou no `.prettierignore` — mesmo tratamento já dado ao ESLint no
+§5.0.8, pelo mesmo motivo.
+
+O `@source "../src"` do `styles.css` **sobreviveu** à reformatação, e o `verify:ds-css`
+continua verde — verificado explicitamente, porque um gate cuja diretiva foi reformatada por
+outra ferramenta é exatamente o tipo de coisa que se presume e não se confere.
+
+**2. `pnpm audit` — GHSA-ggr8-5vv4-36mx (high), `deepmerge-ts <8.0.0`.** Advisory publicado
+depois do último CI verde da branch base. **Não tem relação com esta fase**: chega por
+`infra/temporal > mailparser > html-to-text > deepmerge-ts` (7.1.5 resolvido), e nenhum código
+do produto importa a biblioteca diretamente.
+
+A correção é um `override` para `>=8.0.0`, mesmo padrão das outras 6 do
+`pnpm-workspace.yaml` — mas é **bump de major**, e major transitivo não entra às cegas. O
+caminho real foi exercitado: `infra/temporal/test/imap-sync-real.spec.ts` faz APPEND de uma
+mensagem real num **Greenmail** efêmero e prova que ela vira `communications` /
+`communication_messages` reais, passando pelo `mailparser` → `html-to-text` → `deepmerge-ts`.
+**43/43 verdes** depois da troca (o teste falhava antes só por o Greenmail não estar de pé
+localmente — a CI o sobe como serviço).
+
+**Revalidação completa da segunda rodada** — 496 testes, todos os pacotes:
+
+| Pacote | Testes |
+|---|---|
+| `apps/api` | 247 |
+| `packages/design-system` | 97 |
+| `apps/web` | 80 |
+| `infra/temporal` | 43 (inclui o IMAP real) |
+| `packages/integrations-security` | 22 |
+| `infra/keycloak` | 4 |
+| `packages/db` | 3 (round-trip de migrations) |
+
+Mais `format:check` limpo, `lint` com 0 erros, `typecheck` nos 9 pacotes,
+`pnpm audit --audit-level high` sem nenhuma vulnerabilidade e `verify:ds-css` verde.
+
+**Lição registrada**: `pnpm lint` não é o gate de lint. O gate é `pnpm lint` **+**
+`pnpm format:check`, e um pacote que muda de árvore entra nos dois de uma vez.
+
+Dois gates de teste exigem infraestrutura que a stack de desenvolvimento **não** sobe: o
+Postgres de teste na porta **5546** (`pnpm --filter db test:setup`) e o **Greenmail** na
+**13143** (`docker run greenmail/standalone:2.1.3`). Sem eles, `packages/db` e
+`infra/temporal` falham com `ECONNREFUSED` e parecem regressão sem ser.
+
 #### 5.0.10 — Observações que atravessam para as fases seguintes
 
 1. **O rodapé de execuções ocupa boa parte da tela em 360px** — visível na captura de Pessoas.

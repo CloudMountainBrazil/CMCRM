@@ -22,7 +22,8 @@ export const Padrao: Story = {
 export const ComAcao: Story = {
   args: {
     title: "Nenhuma integração conectada",
-    description: "Conecte o CRM aos canais de comunicação da equipe para começar a receber conversas.",
+    description:
+      "Conecte o CRM aos canais de comunicação da equipe para começar a receber conversas.",
     action: <Button variant="secondary">Conectar integração</Button>,
   },
 };

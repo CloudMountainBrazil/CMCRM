@@ -113,7 +113,10 @@ export type ChartTooltipContentProps = React.ComponentProps<typeof RechartsPrimi
     indicator?: "line" | "dot" | "dashed";
     nameKey?: string;
     labelKey?: string;
-  } & Omit<RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>, "accessibilityLayer">;
+  } & Omit<
+    RechartsPrimitive.DefaultTooltipContentProps<TooltipValueType, TooltipNameType>,
+    "accessibilityLayer"
+  >;
 
 export function ChartTooltipContent({
   active,
@@ -139,10 +142,13 @@ export function ChartTooltipContent({
     const [item] = payload;
     const key = `${labelKey ?? item?.dataKey ?? item?.name ?? "value"}`;
     const itemConfig = getPayloadConfigFromPayload(config, item, key);
-    const value = !labelKey && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label;
+    const value =
+      !labelKey && typeof label === "string" ? (config[label]?.label ?? label) : itemConfig?.label;
 
     if (labelFormatter) {
-      return <div className={cx("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>;
+      return (
+        <div className={cx("font-medium", labelClassName)}>{labelFormatter(value, payload)}</div>
+      );
     }
     if (!value) {
       return null;
@@ -193,21 +199,29 @@ export function ChartTooltipContent({
                             "shrink-0 rounded-[2px] border-(--indicator-color) bg-(--indicator-color)",
                             indicator === "dot" && "h-2.5 w-2.5",
                             indicator === "line" && "w-1",
-                            indicator === "dashed" && "w-0 border-[1.5px] border-dashed bg-transparent",
+                            indicator === "dashed" &&
+                              "w-0 border-[1.5px] border-dashed bg-transparent",
                             nestLabel && indicator === "dashed" && "my-0.5",
                           )}
                           style={{ "--indicator-color": indicatorColor } as React.CSSProperties}
                         />
                       )
                     )}
-                    <div className={cx("flex flex-1 justify-between leading-none", nestLabel ? "items-end" : "items-center")}>
+                    <div
+                      className={cx(
+                        "flex flex-1 justify-between leading-none",
+                        nestLabel ? "items-end" : "items-center",
+                      )}
+                    >
                       <div className="grid gap-1.5">
                         {nestLabel ? tooltipLabel : null}
                         <span className="text-text-muted">{itemConfig?.label ?? item.name}</span>
                       </div>
                       {item.value != null && (
                         <span className="font-mono font-medium text-text tabular-nums">
-                          {typeof item.value === "number" ? item.value.toLocaleString() : String(item.value)}
+                          {typeof item.value === "number"
+                            ? item.value.toLocaleString()
+                            : String(item.value)}
                         </span>
                       )}
                     </div>
@@ -229,7 +243,13 @@ export type ChartLegendContentProps = React.ComponentProps<"div"> &
     nameKey?: string;
   };
 
-export function ChartLegendContent({ className, hideIcon = false, payload, verticalAlign = "bottom", nameKey }: ChartLegendContentProps) {
+export function ChartLegendContent({
+  className,
+  hideIcon = false,
+  payload,
+  verticalAlign = "bottom",
+  nameKey,
+}: ChartLegendContentProps) {
   const { config } = useChart();
 
   if (!payload?.length) {
@@ -237,7 +257,13 @@ export function ChartLegendContent({ className, hideIcon = false, payload, verti
   }
 
   return (
-    <div className={cx("flex items-center justify-center gap-4", verticalAlign === "top" ? "pb-3" : "pt-3", className)}>
+    <div
+      className={cx(
+        "flex items-center justify-center gap-4",
+        verticalAlign === "top" ? "pb-3" : "pt-3",
+        className,
+      )}
+    >
       {payload
         .filter((item) => item.type !== "none")
         .map((item, index) => {
@@ -245,11 +271,17 @@ export function ChartLegendContent({ className, hideIcon = false, payload, verti
           const itemConfig = getPayloadConfigFromPayload(config, item, key);
 
           return (
-            <div key={index} className="flex items-center gap-1.5 text-text-muted [&>svg]:h-3 [&>svg]:w-3">
+            <div
+              key={index}
+              className="flex items-center gap-1.5 text-text-muted [&>svg]:h-3 [&>svg]:w-3"
+            >
               {itemConfig?.icon && !hideIcon ? (
                 <itemConfig.icon />
               ) : (
-                <div className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: item.color }} />
+                <div
+                  className="h-2 w-2 shrink-0 rounded-[2px]"
+                  style={{ backgroundColor: item.color }}
+                />
               )}
               {itemConfig?.label}
             </div>
@@ -265,7 +297,9 @@ function getPayloadConfigFromPayload(config: ChartConfig, payload: unknown, key:
   }
 
   const payloadPayload =
-    "payload" in payload && typeof payload.payload === "object" && payload.payload !== null ? payload.payload : undefined;
+    "payload" in payload && typeof payload.payload === "object" && payload.payload !== null
+      ? payload.payload
+      : undefined;
 
   let configLabelKey: string = key;
 

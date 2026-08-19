@@ -64,7 +64,9 @@ describe("EventManager", () => {
     await user.click(screen.getByRole("button", { name: "Criar" }));
 
     expect(onEventCreate).toHaveBeenCalledTimes(1);
-    expect(onEventCreate).toHaveBeenCalledWith(expect.objectContaining({ title: "Evento de teste" }));
+    expect(onEventCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Evento de teste" }),
+    );
     expect(screen.getByText("Evento de teste")).toBeTruthy();
   });
 

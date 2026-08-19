@@ -44,8 +44,26 @@ export const WinRatePorTrimestreComparativo: Story = {
     <div className="w-[560px]">
       <MetricLineChart
         series={[
-          { key: "ano_atual", label: "2026", points: [{ x: "T1", y: 41 }, { x: "T2", y: 52 }, { x: "T3", y: 48 }, { x: "T4", y: 55 }] },
-          { key: "ano_anterior", label: "2025", points: [{ x: "T1", y: 35 }, { x: "T2", y: 40 }, { x: "T3", y: 38 }, { x: "T4", y: 44 }] },
+          {
+            key: "ano_atual",
+            label: "2026",
+            points: [
+              { x: "T1", y: 41 },
+              { x: "T2", y: 52 },
+              { x: "T3", y: 48 },
+              { x: "T4", y: 55 },
+            ],
+          },
+          {
+            key: "ano_anterior",
+            label: "2025",
+            points: [
+              { x: "T1", y: 35 },
+              { x: "T2", y: 40 },
+              { x: "T3", y: 38 },
+              { x: "T4", y: 44 },
+            ],
+          },
         ]}
         formatValue={(v) => `${v}%`}
       />

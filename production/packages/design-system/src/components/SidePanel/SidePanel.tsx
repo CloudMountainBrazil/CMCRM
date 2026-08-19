@@ -47,7 +47,11 @@ function SidePanelHeader({ title, subtitle, action }: SidePanelHeaderProps) {
 }
 
 function SidePanelSection({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0">{children}</div>;
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0">
+      {children}
+    </div>
+  );
 }
 
 function SidePanelKeyValue({ label, value }: { label: string; value: string }) {
@@ -83,7 +87,14 @@ export interface SidePanelOverlayProps {
   className?: string;
 }
 
-function SidePanelOverlay({ open, onOpenChange, title, subtitle, children, className }: SidePanelOverlayProps) {
+function SidePanelOverlay({
+  open,
+  onOpenChange,
+  title,
+  subtitle,
+  children,
+  className,
+}: SidePanelOverlayProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -106,7 +117,9 @@ function SidePanelOverlay({ open, onOpenChange, title, subtitle, children, class
           >
             <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
-                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">{title}</RadixDialog.Title>
+                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">
+                  {title}
+                </RadixDialog.Title>
                 <RadixDialog.Close asChild>
                   <button
                     type="button"
@@ -134,7 +147,12 @@ function SidePanelOverlay({ open, onOpenChange, title, subtitle, children, class
 function CloseIcon() {
   return (
     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path d="M1 1L11 11M11 1L1 11" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+      <path
+        d="M1 1L11 11M11 1L1 11"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

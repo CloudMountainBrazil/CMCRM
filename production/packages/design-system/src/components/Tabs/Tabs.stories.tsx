@@ -1,5 +1,15 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LayoutDashboard, Users, Target, Activity, MessageSquare, FileText, Package, Sparkles, History } from "lucide-react";
+import {
+  LayoutDashboard,
+  Users,
+  Target,
+  Activity,
+  MessageSquare,
+  FileText,
+  Package,
+  Sparkles,
+  History,
+} from "lucide-react";
 import { Tabs } from "./Tabs";
 
 const meta: Meta<typeof Tabs> = {

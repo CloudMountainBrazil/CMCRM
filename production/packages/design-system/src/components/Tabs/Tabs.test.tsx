@@ -25,8 +25,18 @@ describe("Tabs", () => {
 
 describe("Tabs (variant dock)", () => {
   const dockItems = [
-    { value: "geral", label: "Visão geral", icon: <span data-testid="icon-geral" />, content: <p>Conteúdo geral</p> },
-    { value: "pessoas", label: "Pessoas", icon: <span data-testid="icon-pessoas" />, content: <p>Conteúdo de pessoas</p> },
+    {
+      value: "geral",
+      label: "Visão geral",
+      icon: <span data-testid="icon-geral" />,
+      content: <p>Conteúdo geral</p>,
+    },
+    {
+      value: "pessoas",
+      label: "Pessoas",
+      icon: <span data-testid="icon-pessoas" />,
+      content: <p>Conteúdo de pessoas</p>,
+    },
   ];
 
   it("continua com role=tab real (acessibilidade preservada por trás da magnificação)", () => {
@@ -47,7 +57,6 @@ describe("Tabs (variant dock)", () => {
     await user.click(screen.getByRole("tab", { name: /Pessoas/ }));
     expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
   });
-
 });
 
 describe("Tabs (modo controlado)", () => {

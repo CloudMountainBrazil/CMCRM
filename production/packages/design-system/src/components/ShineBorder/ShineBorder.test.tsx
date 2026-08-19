@@ -20,7 +20,9 @@ describe("ShineBorder", () => {
   });
 
   it("aplica borderWidth/duration como variáveis CSS reais", () => {
-    render(<ShineBorder data-testid="shine" borderWidth={2} duration={8} shineColor="var(--danger)" />);
+    render(
+      <ShineBorder data-testid="shine" borderWidth={2} duration={8} shineColor="var(--danger)" />,
+    );
     const el = screen.getByTestId("shine");
     expect(el.style.getPropertyValue("--border-width")).toBe("2px");
     expect(el.style.getPropertyValue("--duration")).toBe("8s");

@@ -1,6 +1,11 @@
 import { Cell, LabelList, Pie, PieChart as RechartsPieChart } from "recharts";
 import { cx } from "../../utils/cx";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "../ChartContainer/ChartContainer";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "../ChartContainer/ChartContainer";
 
 /*
  * Fase 10 (docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §3) — adaptação de
@@ -75,7 +80,9 @@ export function PieChart({
   // externo crescente. `slice()` antes de `sort()` para nunca mutar o array recebido via prop.
   const sorted = data.slice().sort((a, b) => a.value - b.value);
 
-  const config: ChartConfig = Object.fromEntries(data.map((d) => [d.key, { label: d.label, color: d.color }]));
+  const config: ChartConfig = Object.fromEntries(
+    data.map((d) => [d.key, { label: d.label, color: d.color }]),
+  );
 
   let cumulative = 0;
   const arcs = sorted.map((slice, index) => {
@@ -95,7 +102,10 @@ export function PieChart({
         tem conteúdo próprio antes de medir) — sem `w-full`, `aspect-square` calcula altura
         sobre uma largura 0 e o gráfico nunca aparece, só a legenda embaixo.
       */}
-      <ChartContainer config={config} className="[&_.recharts-text]:fill-surface mx-auto aspect-square max-h-[260px] w-full max-w-[260px]">
+      <ChartContainer
+        config={config}
+        className="[&_.recharts-text]:fill-surface mx-auto aspect-square max-h-[260px] w-full max-w-[260px]"
+      >
         <RechartsPieChart>
           <ChartTooltip
             content={
@@ -103,8 +113,12 @@ export function PieChart({
                 hideLabel
                 formatter={(value, _name, item) => (
                   <div className="flex w-full items-center justify-between gap-3">
-                    <span className="text-text-muted">{(item?.payload as PieSlice | undefined)?.label ?? String(_name)}</span>
-                    <span className="font-mono font-medium text-text tabular-nums">{formatValue(Number(value))}</span>
+                    <span className="text-text-muted">
+                      {(item?.payload as PieSlice | undefined)?.label ?? String(_name)}
+                    </span>
+                    <span className="font-mono font-medium text-text tabular-nums">
+                      {formatValue(Number(value))}
+                    </span>
                   </div>
                 )}
               />
@@ -146,8 +160,14 @@ export function PieChart({
         // do recharts para este caso.
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           {data.map((d) => (
-            <span key={d.key} className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted">
-              <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ backgroundColor: d.color }} />
+            <span
+              key={d.key}
+              className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
+            >
+              <span
+                className="h-2 w-2 shrink-0 rounded-[2px]"
+                style={{ backgroundColor: d.color }}
+              />
               {d.label}
             </span>
           ))}
@@ -172,10 +192,21 @@ export interface DistributionPieChartProps {
   animate?: boolean;
 }
 
-const DISTRIBUTION_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)", "var(--chart-6)"];
+const DISTRIBUTION_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
 
 function defaultFormatBRL(value: number): string {
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+  });
 }
 
 /**
@@ -185,7 +216,12 @@ function defaultFormatBRL(value: number): string {
  * equipe/vendedor em Relatórios, e composição de produtos de uma proposta — todas reduzem à
  * mesma forma `{key,label,value}[]`, não precisam de um wrapper por tela.
  */
-export function DistributionPieChart({ slices, formatValue = defaultFormatBRL, className, animate }: DistributionPieChartProps) {
+export function DistributionPieChart({
+  slices,
+  formatValue = defaultFormatBRL,
+  className,
+  animate,
+}: DistributionPieChartProps) {
   const data: PieSlice[] = slices.map((slice, index) => ({
     ...slice,
     color: DISTRIBUTION_COLORS[index % DISTRIBUTION_COLORS.length],

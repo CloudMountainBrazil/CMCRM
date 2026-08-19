@@ -90,7 +90,9 @@ export function KpiCard({
           ) : null}
         </span>
         {delta ? (
-          <span className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}>
+          <span
+            className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}
+          >
             {delta.text}
           </span>
         ) : null}

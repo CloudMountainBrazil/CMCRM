@@ -4,7 +4,9 @@ import { BarChart, MetricBarChart } from "./BarChart";
 
 describe("BarChart", () => {
   it("não renderiza nada sem dado", () => {
-    const { container } = render(<BarChart data={[]} series={[{ key: "value", label: "Valor" }]} />);
+    const { container } = render(
+      <BarChart data={[]} series={[{ key: "value", label: "Valor" }]} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
@@ -47,7 +49,13 @@ describe("BarChart", () => {
 describe("MetricBarChart", () => {
   it("converte slices em série única", () => {
     const { container } = render(
-      <MetricBarChart slices={[{ key: "a", label: "A", value: 10 }, { key: "b", label: "B", value: 20 }]} animate={false} />,
+      <MetricBarChart
+        slices={[
+          { key: "a", label: "A", value: 10 },
+          { key: "b", label: "B", value: 20 },
+        ]}
+        animate={false}
+      />,
     );
     expect(container.querySelectorAll(".recharts-bar-rectangle")).toHaveLength(2);
   });
@@ -56,8 +64,22 @@ describe("MetricBarChart", () => {
     const { container } = render(
       <MetricBarChart
         series={[
-          { key: "reunioes", label: "Reuniões", points: [{ x: "Ana", y: 12 }, { x: "Bruno", y: 8 }] },
-          { key: "tarefas", label: "Tarefas", points: [{ x: "Ana", y: 20 }, { x: "Bruno", y: 14 }] },
+          {
+            key: "reunioes",
+            label: "Reuniões",
+            points: [
+              { x: "Ana", y: 12 },
+              { x: "Bruno", y: 8 },
+            ],
+          },
+          {
+            key: "tarefas",
+            label: "Tarefas",
+            points: [
+              { x: "Ana", y: 20 },
+              { x: "Bruno", y: 14 },
+            ],
+          },
         ]}
         animate={false}
       />,

@@ -102,7 +102,9 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
             style={{
               strokeDasharray: CHECK_LENGTH,
               strokeDashoffset: isChecked ? CHECK_VISIBLE_OFFSET : CHECK_HIDDEN_OFFSET,
-              transition: isChecked ? "stroke-dashoffset 0.2s linear 0.15s" : "stroke-dashoffset 0.2s linear",
+              transition: isChecked
+                ? "stroke-dashoffset 0.2s linear 0.15s"
+                : "stroke-dashoffset 0.2s linear",
             }}
           />
         </svg>

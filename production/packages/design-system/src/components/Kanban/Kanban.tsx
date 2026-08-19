@@ -1,5 +1,12 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { DndContext, PointerSensor, useDroppable, useDraggable, useSensor, useSensors } from "@dnd-kit/core";
+import {
+  DndContext,
+  PointerSensor,
+  useDroppable,
+  useDraggable,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { cx } from "../../utils/cx";
@@ -112,7 +119,9 @@ export function KanbanBoard<TCard extends KanbanCardData>({
     <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
       <div
         className={cx("grid gap-2 overflow-x-auto", className)}
-        style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(${minColumnWidth}px, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${columns.length}, minmax(${minColumnWidth}px, 1fr))`,
+        }}
       >
         {columns.map((column) => (
           <KanbanColumnView
@@ -149,7 +158,12 @@ function KanbanColumnView<TCard extends KanbanCardData>({
   return (
     <div className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-ds border border-border bg-neutral-50">
       <ShineBorder shineColor={toneShineColor[column.tone ?? "default"]} />
-      <div className={cx("flex flex-col gap-0.5 rounded-t-ds px-2.5 py-2", toneHeadClasses[column.tone ?? "default"])}>
+      <div
+        className={cx(
+          "flex flex-col gap-0.5 rounded-t-ds px-2.5 py-2",
+          toneHeadClasses[column.tone ?? "default"],
+        )}
+      >
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
         <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
       </div>
@@ -161,7 +175,12 @@ function KanbanColumnView<TCard extends KanbanCardData>({
         )}
       >
         {cards.map((card) => (
-          <KanbanCardView key={card.id} card={card} label={cardAriaLabel?.(card) ?? card.id} onMove={onMove}>
+          <KanbanCardView
+            key={card.id}
+            card={card}
+            label={cardAriaLabel?.(card) ?? card.id}
+            onMove={onMove}
+          >
             {renderCard(card)}
           </KanbanCardView>
         ))}
@@ -183,8 +202,15 @@ interface KanbanCardViewProps<TCard extends KanbanCardData> {
  * (ex. Oportunidades, cor por `tone` da etapa) sem precisar de um wrapper
  * extra por consumidor; não muda nada visualmente para quem não usa isso.
  */
-function KanbanCardView<TCard extends KanbanCardData>({ card, label, onMove, children }: KanbanCardViewProps<TCard>) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: card.id });
+function KanbanCardView<TCard extends KanbanCardData>({
+  card,
+  label,
+  onMove,
+  children,
+}: KanbanCardViewProps<TCard>) {
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: card.id,
+  });
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "ArrowRight") {

@@ -12,5 +12,7 @@ export type LabelProps = LabelHTMLAttributes<HTMLLabelElement>;
  * fidelidade de interface, componente `EventManager`).
  */
 export function Label({ className, ...props }: LabelProps) {
-  return <label className={cx("font-sans text-xs font-medium text-text-soft", className)} {...props} />;
+  return (
+    <label className={cx("font-sans text-xs font-medium text-text-soft", className)} {...props} />
+  );
 }

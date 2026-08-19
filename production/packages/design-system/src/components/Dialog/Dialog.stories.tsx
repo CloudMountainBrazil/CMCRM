@@ -13,11 +13,16 @@ type Story = StoryObj<typeof Dialog>;
 
 export const PacoteDeAprovacao: Story = {
   render: () => (
-    <Dialog trigger={<Button variant="primary">Abrir dialog de aprovação</Button>} title="Aprovar atualização da Atlas Engenharia?">
+    <Dialog
+      trigger={<Button variant="primary">Abrir dialog de aprovação</Button>}
+      title="Aprovar atualização da Atlas Engenharia?"
+    >
       <table className="w-full font-sans text-xs">
         <tbody>
           <tr className="border-b border-border">
-            <th scope="row" className="py-1.5 text-left font-normal text-text-soft">Fechamento</th>
+            <th scope="row" className="py-1.5 text-left font-normal text-text-soft">
+              Fechamento
+            </th>
             <td className="py-1.5">
               <span className="text-text-muted line-through">30/08/2026</span>
               {" → "}
@@ -25,7 +30,9 @@ export const PacoteDeAprovacao: Story = {
             </td>
           </tr>
           <tr>
-            <th scope="row" className="py-1.5 text-left font-normal text-text-soft">Risco</th>
+            <th scope="row" className="py-1.5 text-left font-normal text-text-soft">
+              Risco
+            </th>
             <td className="py-1.5">
               <span className="font-semibold text-success">Aprovação de compras</span>
             </td>

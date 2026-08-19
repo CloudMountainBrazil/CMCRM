@@ -56,14 +56,21 @@ describe("PipelineFunnelChart", () => {
 describe("FunnelChart", () => {
   it("orientação vertical usa a proporção 1/1.8 (mesma do componente original)", () => {
     stubMeasuredSize(300, 540);
-    const { container } = render(<FunnelChart orientation="vertical" data={stages.map((s) => ({ label: s.label, value: s.value }))} />);
+    const { container } = render(
+      <FunnelChart
+        orientation="vertical"
+        data={stages.map((s) => ({ label: s.label, value: s.value }))}
+      />,
+    );
     const root = container.firstChild as HTMLElement;
     expect(root.style.aspectRatio).toBe("1 / 1.8");
   });
 
   it("orientação horizontal (padrão) usa a proporção 2.2/1", () => {
     stubMeasuredSize(600, 260);
-    const { container } = render(<FunnelChart data={stages.map((s) => ({ label: s.label, value: s.value }))} />);
+    const { container } = render(
+      <FunnelChart data={stages.map((s) => ({ label: s.label, value: s.value }))} />,
+    );
     const root = container.firstChild as HTMLElement;
     expect(root.style.aspectRatio).toBe("2.2 / 1");
   });

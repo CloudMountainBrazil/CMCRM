@@ -4,12 +4,16 @@ import { LineChart, MetricLineChart } from "./LineChart";
 
 describe("LineChart", () => {
   it("não renderiza nada sem dado", () => {
-    const { container } = render(<LineChart data={[]} series={[{ key: "value", label: "Valor" }]} />);
+    const { container } = render(
+      <LineChart data={[]} series={[{ key: "value", label: "Valor" }]} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
   it("não renderiza nada sem série", () => {
-    const { container } = render(<LineChart data={[{ category: "2026-01", value: 1 }]} series={[]} />);
+    const { container } = render(
+      <LineChart data={[{ category: "2026-01", value: 1 }]} series={[]} />,
+    );
     expect(container.firstChild).toBeNull();
   });
 
@@ -49,7 +53,16 @@ describe("MetricLineChart", () => {
   it("converte series alinhando por categoria (x)", () => {
     const { container } = render(
       <MetricLineChart
-        series={[{ key: "win_rate", label: "Win rate", points: [{ x: "2026-01", y: 38 }, { x: "2026-02", y: 45 }] }]}
+        series={[
+          {
+            key: "win_rate",
+            label: "Win rate",
+            points: [
+              { x: "2026-01", y: 38 },
+              { x: "2026-02", y: 45 },
+            ],
+          },
+        ]}
         animate={false}
       />,
     );

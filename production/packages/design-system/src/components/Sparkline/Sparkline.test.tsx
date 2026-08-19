@@ -13,7 +13,14 @@ describe("Sparkline", () => {
 
 describe("StatTile", () => {
   it("mostra rótulo, valor e delta com a cor de tendência correta", () => {
-    render(<StatTile label="Pipeline" value="R$ 1,48M" delta={{ text: "▲ 12%", trend: "positivo" }} sparklinePoints={[1, 2, 3]} />);
+    render(
+      <StatTile
+        label="Pipeline"
+        value="R$ 1,48M"
+        delta={{ text: "▲ 12%", trend: "positivo" }}
+        sparklinePoints={[1, 2, 3]}
+      />,
+    );
     expect(screen.getByText("Pipeline")).toBeTruthy();
     expect(screen.getByText("R$ 1,48M")).toBeTruthy();
     expect(screen.getByText("▲ 12%").className).toContain("text-success");

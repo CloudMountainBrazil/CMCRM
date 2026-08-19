@@ -45,7 +45,14 @@ describe("PieChart", () => {
     // ver Storybook) é coberto visualmente pela validação de screenshot desta fase, não por
     // este teste geométrico.
     const { container } = render(
-      <PieChart data={slices} innerRadius={30} baseRadius={50} sizeIncrement={10} cornerRadius={0} animate={false} />,
+      <PieChart
+        data={slices}
+        innerRadius={30}
+        baseRadius={50}
+        sizeIncrement={10}
+        cornerRadius={0}
+        animate={false}
+      />,
     );
     const sectors = Array.from(container.querySelectorAll(".recharts-sector"));
     expect(sectors).toHaveLength(3);

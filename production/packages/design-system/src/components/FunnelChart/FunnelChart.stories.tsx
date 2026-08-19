@@ -39,7 +39,14 @@ export const FunilVertical: Story = {
     <div className="h-[520px] w-[280px]">
       <FunnelChart
         orientation="vertical"
-        data={demoStages.map((s) => ({ label: s.label, value: s.value, gradient: [{ offset: "0%", color: "var(--chart-1)" }, { offset: "100%", color: "var(--chart-3)" }] }))}
+        data={demoStages.map((s) => ({
+          label: s.label,
+          value: s.value,
+          gradient: [
+            { offset: "0%", color: "var(--chart-1)" },
+            { offset: "100%", color: "var(--chart-3)" },
+          ],
+        }))}
       />
     </div>
   ),
@@ -49,7 +56,9 @@ export const SemDado: Story = {
   render: () => (
     <div className="w-[720px]">
       <PipelineFunnelChart stages={[]} />
-      <p className="mt-2 font-sans text-xs text-text-muted">Nenhum estágio (retorna null) — mesmo comportamento de organização sem pipeline configurado.</p>
+      <p className="mt-2 font-sans text-xs text-text-muted">
+        Nenhum estágio (retorna null) — mesmo comportamento de organização sem pipeline configurado.
+      </p>
     </div>
   ),
 };

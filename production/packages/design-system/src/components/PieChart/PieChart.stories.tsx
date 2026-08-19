@@ -51,7 +51,10 @@ export const SemDado: Story = {
   render: () => (
     <div className="w-[360px]">
       <DistributionPieChart slices={[]} />
-      <p className="mt-2 font-sans text-xs text-text-muted">Sem fatias (retorna null) — mesmo comportamento de organização sem pipeline aberto ou proposta sem itens.</p>
+      <p className="mt-2 font-sans text-xs text-text-muted">
+        Sem fatias (retorna null) — mesmo comportamento de organização sem pipeline aberto ou
+        proposta sem itens.
+      </p>
     </div>
   ),
 };

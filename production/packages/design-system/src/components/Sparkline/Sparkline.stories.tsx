@@ -31,7 +31,12 @@ export const FaixaDeKPIs: Story = {
         delta={{ text: "▲ 4 pts", trend: "positivo" }}
         sparklinePoints={[13, 12, 14, 10, 11, 8, 9, 6]}
       />
-      <MeterTile label="Cobertura de stakeholders" valueLabel="68%" pct={68} caption="17 de 25 oportunidades com decisor mapeado" />
+      <MeterTile
+        label="Cobertura de stakeholders"
+        valueLabel="68%"
+        pct={68}
+        caption="17 de 25 oportunidades com decisor mapeado"
+      />
     </div>
   ),
 };

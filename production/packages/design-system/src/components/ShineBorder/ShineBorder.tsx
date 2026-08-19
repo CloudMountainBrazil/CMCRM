@@ -30,7 +30,14 @@ export interface ShineBorderProps extends HTMLAttributes<HTMLDivElement> {
  * `#A07CFE #FE8FB5 #FFBE7B`, os mesmos valores do exemplo "colorful" real
  * do magicui.design), nunca inventado aqui.
  */
-export function ShineBorder({ borderWidth = 1, duration = 14, shineColor = "#000000", className, style, ...props }: ShineBorderProps) {
+export function ShineBorder({
+  borderWidth = 1,
+  duration = 14,
+  shineColor = "#000000",
+  className,
+  style,
+  ...props
+}: ShineBorderProps) {
   return (
     <div
       style={
@@ -49,7 +56,10 @@ export function ShineBorder({ borderWidth = 1, duration = 14, shineColor = "#000
           ...style,
         } as CSSProperties
       }
-      className={cx("ds-shine pointer-events-none absolute inset-0 size-full rounded-[inherit]", className)}
+      className={cx(
+        "ds-shine pointer-events-none absolute inset-0 size-full rounded-[inherit]",
+        className,
+      )}
       {...props}
     />
   );

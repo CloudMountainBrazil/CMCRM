@@ -1,6 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "./ChartContainer";
+import {
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "./ChartContainer";
 
 /*
  * Stub mínimo da Fase 8 (fundação de gráficos) — prova que tokens
@@ -62,10 +69,16 @@ export const PaletaCategorica: Story = {
   render: () => (
     <div className="flex flex-wrap gap-3">
       {Object.entries(multiSerieConfig).map(([key, item]) => (
-        <div key={key} className="flex items-center gap-2 rounded-ds border border-border bg-surface px-3 py-2">
+        <div
+          key={key}
+          className="flex items-center gap-2 rounded-ds border border-border bg-surface px-3 py-2"
+        >
           <span className="h-3 w-3 rounded-[2px]" style={{ backgroundColor: item.color }} />
           <span className="font-sans text-xs text-text">
-            {item.label} <span className="text-text-muted">({key === "s1" ? "--chart-1" : `--chart-${key.slice(1)}`})</span>
+            {item.label}{" "}
+            <span className="text-text-muted">
+              ({key === "s1" ? "--chart-1" : `--chart-${key.slice(1)}`})
+            </span>
           </span>
         </div>
       ))}

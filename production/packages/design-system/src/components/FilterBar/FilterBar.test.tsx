@@ -7,7 +7,9 @@ describe("FilterBar", () => {
   it("chama onSearchChange ao digitar na busca", async () => {
     const user = userEvent.setup();
     const onSearchChange = vi.fn();
-    render(<FilterBar searchValue="" onSearchChange={onSearchChange} searchLabel="Buscar empresas" />);
+    render(
+      <FilterBar searchValue="" onSearchChange={onSearchChange} searchLabel="Buscar empresas" />,
+    );
 
     await user.type(screen.getByRole("searchbox", { name: "Buscar empresas" }), "Atlas");
 

@@ -64,7 +64,8 @@ export function DataTable<TData>({
               aria-label="Selecionar todas as linhas"
               checked={table.getIsAllRowsSelected()}
               ref={(el) => {
-                if (el) el.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();
+                if (el)
+                  el.indeterminate = table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected();
               }}
               onChange={table.getToggleAllRowsSelectedHandler()}
               onClick={(event) => event.stopPropagation()}
@@ -131,7 +132,13 @@ export function DataTable<TData>({
                     <th
                       key={header.id}
                       scope="col"
-                      aria-sort={sortState === "asc" ? "ascending" : sortState === "desc" ? "descending" : "none"}
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
                       className={cx(
                         "h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted",
                         align === "right" ? "text-right" : "text-left",
@@ -181,7 +188,8 @@ export function DataTable<TData>({
                   aria-label={onRowClick ? `Abrir detalhes da linha ${row.index + 1}` : undefined}
                   className={cx(
                     "border-b border-border last:border-b-0 hover:bg-mist",
-                    onRowClick && "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2",
+                    onRowClick &&
+                      "cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2",
                   )}
                   onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   onKeyDown={
@@ -246,17 +254,16 @@ export function DataTable<TData>({
 
 function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
   return (
-    <svg width="8" height="10" viewBox="0 0 8 10" fill="none" aria-hidden="true" className="flex-shrink-0">
-      <path
-        d="M4 0L7 3.5H1L4 0Z"
-        fill="currentColor"
-        opacity={direction === "asc" ? 1 : 0.35}
-      />
-      <path
-        d="M4 10L1 6.5H7L4 10Z"
-        fill="currentColor"
-        opacity={direction === "desc" ? 1 : 0.35}
-      />
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
     </svg>
   );
 }

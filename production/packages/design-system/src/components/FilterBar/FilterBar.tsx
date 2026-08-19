@@ -50,7 +50,14 @@ export function FilterBar({
 
 function SearchIcon({ className }: { className?: string }) {
   return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
       <circle cx="5.2" cy="5.2" r="4" stroke="currentColor" strokeWidth="1.3" />
       <path d="M8.2 8.2L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
     </svg>

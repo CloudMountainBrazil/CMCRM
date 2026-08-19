@@ -10,7 +10,10 @@ describe("Input", () => {
         <Input id="nome" defaultValue="Expansão Data Center" />
       </Field>,
     );
-    expect(screen.getByLabelText("Nome da oportunidade")).toHaveProperty("value", "Expansão Data Center");
+    expect(screen.getByLabelText("Nome da oportunidade")).toHaveProperty(
+      "value",
+      "Expansão Data Center",
+    );
   });
 
   it("aplica a borda de erro quando error é passado", () => {
