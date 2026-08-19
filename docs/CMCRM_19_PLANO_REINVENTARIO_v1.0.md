@@ -495,8 +495,9 @@ Postgres de teste na porta **5546** (`pnpm --filter db test:setup`) e o **Greenm
 ### 5.1 — Fase 1: Meu Dia
 
 **Branch**: `eng/fase-01-reinventario-meu-dia` (a partir de `f09e79b`, o merge do PR #29 —
-ver 5.1.0) · **PR #30**, CI 11/11 verde, **não mergeado** (a fase proíbe merge sem
-autorização explícita do dono)
+ver 5.1.0) · **PR #30**, CI 11/11 verde, **mergeado em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`** (`5d638ef`, 19/08/2026) com
+autorização explícita do dono — a base de integração da cadeia, **não** `master`
 **Executada em**: 19/08/2026, no host `cmcrm-dev-01`
 
 #### 5.1.0 — Onde a Fase 0 realmente ficou
@@ -781,8 +782,10 @@ antes e depois, com e sem falha injetada.
    spec intermitente não serve de prova de que o MFA continua de pé, e estabilizá-la é a
    primeira coisa daquela fase.
 4. **`master` está três fases atrás** (§5.1.0): a cadeia real de merges vive em
-   `eng/fase-03-worker-identidade-dados-auditoria-qualidade`. Confira `git log` antes de criar
-   branch.
+   `eng/fase-03-worker-identidade-dados-auditoria-qualidade`, que agora contém as Fases 0 e 1.
+   É dela que a Fase 2 parte. Confira `git log` antes de criar branch.
+5. **Validação da base depois do merge**: typecheck limpo, lint 0 erros, `format:check` limpo,
+   252 (api) + 88 (web) testes verdes na branch de integração já com a Fase 1 dentro.
 
 ---
 
