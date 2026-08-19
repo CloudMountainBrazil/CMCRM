@@ -214,6 +214,7 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
       ],
       interventions: [{ userId: "u3", name: "Carla Vendas", reason: "3 fechamentos atrasados" }],
     },
+    blockErrors: {},
     generatedAt: "2026-08-15T09:00:00.000Z",
     ...overrides,
   };
@@ -291,6 +292,49 @@ describe("TodayPage", () => {
     await waitFor(() => expect(saveMyDayPreferencesMock).toHaveBeenCalled());
     expect(saveMyDayPreferencesMock.mock.calls[0]![0]).toContain("painel_comercial");
     await waitFor(() => expect(screen.queryByText("R$ 1,25M")).not.toBeInTheDocument());
+  });
+
+  /**
+   * Fase 1 do doc 19, entregável 5 (achado A06 do §3). O 500 do cálculo de saúde de conta
+   * apagava aprovações, pipeline, agenda e equipe de uma vez. Agora o bloco que falhou diz o
+   * que faltou e **os outros continuam** — provado aqui do lado da tela, e do lado do
+   * agregador em `apps/api/test/unit/today-overview-resilience.spec.ts`.
+   */
+  it("um bloco com erro mostra o próprio aviso e não derruba os outros", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        focus: { opportunities: [], accountsAtRisk: [], riskSeriesIncomplete: false },
+        blockErrors: { foco: "Não foi possível carregar as contas em risco." },
+      }),
+    );
+    render(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+
+    // O bloco que falhou diz isso, com semântica de alerta.
+    expect(screen.getByText("Não foi possível carregar as contas em risco.")).toBeInTheDocument();
+
+    // E todo o resto continua com dado real — inclusive os blocos que o 500 antigo apagava.
+    expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
+    expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
+    expect(screen.getByText("Agenda e tarefas")).toBeInTheDocument();
+    expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
+  });
+
+  /** A preferência de layout não é bloco: o aviso dela vai para o topo da tela. */
+  it("falha de preferência avisa no topo e a tela continua no layout padrão", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        blockErrors: { preferencias: "Não foi possível carregar suas preferências de layout." },
+      }),
+    );
+    render(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    expect(
+      screen.getByText("Não foi possível carregar suas preferências de layout."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Painel comercial")).toBeInTheDocument();
   });
 
   it("mostra fallback de erro (não quebra a página) quando a busca falha", async () => {

@@ -18,7 +18,15 @@ export interface TodayTrendMetric {
   value: number;
   deltaPct?: number;
   deltaPts?: number;
-  trend: "positivo" | "negativo";
+  /**
+   * Direção SEMÂNTICA da variação (boa/ruim para este indicador), nunca o sinal do número —
+   * em "tempo médio de resposta", cair é `positivo`.
+   *
+   * `neutro` (Fase 1 do doc 19) é o estado de **sem base de comparação**: o indicador existe
+   * mas não há variação apurada. Antes só havia `positivo`/`negativo`, então um painel sem
+   * histórico era obrigado a afirmar uma direção que ninguém mediu.
+   */
+  trend: "positivo" | "negativo" | "neutro";
   sparkline: number[];
 }
 
