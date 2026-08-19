@@ -11,6 +11,7 @@ import {
   type MeetingReadaiComparisonDto,
 } from "../../api/meetings.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -236,8 +237,7 @@ export function MeetingDetailPage() {
                 </div>
               </div>
               <p className="mt-2 font-sans text-[11px] text-text-muted">
-                Recebido do Read.ai em{" "}
-                {new Date(comparison.readai.receivedAt).toLocaleString("pt-BR")}
+                Recebido do Read.ai em {formatEventTimestamp(comparison.readai.receivedAt)}
               </p>
             </div>
           ) : null}

@@ -44,6 +44,7 @@ import {
   formatMeetingDateLabel,
 } from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
   OPPORTUNITY_RISK_LABEL,
@@ -669,7 +670,7 @@ function HistoryTab({
             title={title}
           >
             <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
-              <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+              <span>{formatEventTimestamp(entry.createdAt)}</span>
               <span>·</span>
               <span>{entry.actorUserName ?? "Sistema"}</span>
               <span>·</span>

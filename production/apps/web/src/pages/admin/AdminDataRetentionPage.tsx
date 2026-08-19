@@ -16,6 +16,7 @@ import {
 } from "../../api/privacy.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const REQUEST_KIND_LABEL: Record<string, string> = {
   acesso: "Acesso aos dados",
@@ -34,7 +35,7 @@ const REQUEST_STATUS_BADGE: Record<
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString("pt-BR");
+  return formatEventTimestamp(value);
 }
 
 /**

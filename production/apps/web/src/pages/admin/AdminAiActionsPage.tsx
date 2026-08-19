@@ -8,6 +8,7 @@ import {
 } from "../../api/ai-actions.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const ENTITY_LABEL: Record<string, string> = {
   tasks: "Tarefa",
@@ -141,7 +142,7 @@ export function AdminAiActionsPage() {
               </div>
               <span className="font-sans text-[11px] text-text-muted">
                 {entry.performedByUserName ? `Aprovado por ${entry.performedByUserName} · ` : ""}
-                {new Date(entry.createdAt).toLocaleString("pt-BR")}
+                {formatEventTimestamp(entry.createdAt)}
               </span>
               {rowError[entry.id] ? (
                 <InlineError message={rowError[entry.id]!} className="text-[11px]" />

@@ -57,6 +57,7 @@ import {
 } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const ALL_TEAMS_FILTER = "todas";
 
@@ -74,7 +75,7 @@ const TAB_VALUES = [
 
 function formatPercent(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
-  return `${(value * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`;
+  return formatPercentFromRatio(value);
 }
 
 function formatDays(value: number | null): string {

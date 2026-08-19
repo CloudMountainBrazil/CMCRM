@@ -11,6 +11,8 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -214,7 +216,7 @@ export function AdminAiRunsPage() {
           ) : null}
           {selected.confidence ? (
             <p className="font-sans text-[11px] text-text-muted">
-              Confiança: {(Number(selected.confidence) * 100).toFixed(0)}%
+              Confiança: {formatPercentFromRatio(Number(selected.confidence))}
             </p>
           ) : null}
           {selected.errorMessage ? (
@@ -247,7 +249,7 @@ export function AdminAiRunsPage() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-sans text-[11px] text-text-muted">
-                  {new Date(run.createdAt).toLocaleString("pt-BR")}
+                  {formatEventTimestamp(run.createdAt)}
                 </span>
                 <Badge variant={statusBadge(run.status).variant}>
                   {statusBadge(run.status).label}

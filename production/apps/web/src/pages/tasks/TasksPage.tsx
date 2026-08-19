@@ -7,6 +7,10 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -31,10 +35,35 @@ import {
   STATUS_VARIANT,
 } from "./format.js";
 
+import { formatCount } from "../../shared/number.js";
+
 const ALL_FILTER = "todos";
 
 function taskCountLabel(count: number): string {
   return `${count} ${count === 1 ? "tarefa" : "tarefas"}`;
+}
+
+/**
+ * Fase 0 do doc 19 — tela piloto dos padrões de composição.
+ *
+ * A faixa de KPI mede a carteira de tarefas a partir da lista **já carregada**: nenhuma
+ * requisição nova, nenhum endpoint novo. É o que torna esta tela um piloto honesto do
+ * `KpiCard` — se a anatomia única só funcionasse com dado desenhado sob medida, ela não
+ * serviria para as 25 rotas.
+ *
+ * "Atrasadas" reusa `isTaskOverdue`, a mesma regra que já pinta o prazo de vermelho na tabela
+ * — a faixa não pode discordar da linha que ela resume.
+ */
+function summarize(tasks: TaskDto[]) {
+  const open = tasks.filter((task) =>
+    ["aberta", "em-andamento", "aguardando"].includes(task.status),
+  );
+  return {
+    total: tasks.length,
+    open: open.length,
+    overdue: open.filter((task) => isTaskOverdue(task)).length,
+    done: tasks.filter((task) => task.status === "concluida").length,
+  };
 }
 
 /**
@@ -144,6 +173,8 @@ export function TasksPage() {
   const filtersActive =
     searchQuery.trim().length > 0 || statusFilter !== ALL_FILTER || priorityFilter !== ALL_FILTER;
 
+  const summary = summarize(tasks);
+
   function clearFilters() {
     setSearchQuery("");
     setStatusFilter(ALL_FILTER);
@@ -241,10 +272,24 @@ export function TasksPage() {
       </div>
     );
   } else if (filteredTasks.length === 0 && !filtersActive) {
+    /**
+     * Fase 0 do doc 19: estado vazio **sempre com ação**. A frase solta informava o usuário e
+     * o deixava parado; a ação é o que o tira do lugar. Reaproveita o MESMO
+     * `CreateTaskDialog` do cabeçalho — só o elemento que abre muda, via `trigger`.
+     */
     tasksBody = (
       <EmptyState
         title="Nenhuma tarefa cadastrada ainda"
         description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa."
+        action={
+          <CreateTaskDialog
+            onCreated={() => {
+              refetch();
+              setFeedback("Tarefa criada.");
+            }}
+            trigger={<Button type="button">Criar primeira tarefa</Button>}
+          />
+        }
       />
     );
   } else if (filteredTasks.length === 0) {
@@ -275,23 +320,49 @@ export function TasksPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Tarefas</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : taskCountLabel(tasks.length)}
-          </p>
-        </div>
-        <CreateTaskDialog
-          onCreated={() => {
-            refetch();
-            setFeedback("Tarefa criada.");
-          }}
-        />
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Tarefas"
+        subtitle={loading ? "Carregando…" : taskCountLabel(tasks.length)}
+        actions={
+          <CreateTaskDialog
+            onCreated={() => {
+              refetch();
+              setFeedback("Tarefa criada.");
+            }}
+          />
+        }
+      />
 
       {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+
+      {loading ? null : (
+        <KpiRow columns={4}>
+          <KpiCard label="Total" value={formatCount(summary.total)} caption="na sua carteira" />
+          <KpiCard
+            label="Em aberto"
+            value={formatCount(summary.open)}
+            scale={`de ${formatCount(summary.total)}`}
+            caption="aberta, em andamento ou aguardando"
+          />
+          <KpiCard
+            label="Atrasadas"
+            value={formatCount(summary.overdue)}
+            scale={`de ${formatCount(summary.open)}`}
+            delta={
+              summary.overdue > 0
+                ? { text: "prazo vencido", trend: "negativo" }
+                : { text: "nenhuma vencida", trend: "positivo" }
+            }
+            caption="entre as que estão em aberto"
+          />
+          <KpiCard
+            label="Concluídas"
+            value={formatCount(summary.done)}
+            caption="no período carregado"
+          />
+        </KpiRow>
+      )}
 
       <FilterBar
         searchValue={searchQuery}

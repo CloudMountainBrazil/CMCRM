@@ -4,6 +4,7 @@ import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import { archiveMemoryEntry, listMemoryEntries, type MemoryEntryDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const SCOPE_LABEL: Record<string, string> = {
   corporativa: "Corporativa",
@@ -103,7 +104,7 @@ export function AdminPrivacyPage() {
               <p className="font-sans text-[11px] text-text-muted">
                 Fonte: {entry.source}
                 {entry.confidence
-                  ? ` · Confiança: ${(Number(entry.confidence) * 100).toFixed(0)}%`
+                  ? ` · Confiança: ${formatPercentFromRatio(Number(entry.confidence))}`
                   : ""}
               </p>
               {!entry.archivedAt ? (

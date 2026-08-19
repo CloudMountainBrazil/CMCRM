@@ -4,6 +4,8 @@ import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "design-syst
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -75,7 +77,7 @@ export function AdminAuditPage() {
               {runs.map((run) => (
                 <tr key={run.id} className="border-b border-border last:border-0">
                   <td className="px-3 py-2 text-text-muted">
-                    {new Date(run.createdAt).toLocaleString("pt-BR")}
+                    {formatEventTimestamp(run.createdAt)}
                   </td>
                   <td className="px-3 py-2 text-text">{run.agentKey}</td>
                   <td className="px-3 py-2 text-text-soft">
@@ -88,7 +90,9 @@ export function AdminAuditPage() {
                     {run.evidence ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
-                    {run.confidence ? `${(Number(run.confidence) * 100).toFixed(0)}%` : "—"}
+                    {formatPercentFromRatio(
+                      run.confidence === null ? null : Number(run.confidence),
+                    )}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
                     US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}
