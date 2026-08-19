@@ -492,6 +492,296 @@ Postgres de teste na porta **5546** (`pnpm --filter db test:setup`) e o **Greenm
 4. **O dev server esconde falha de geração de CSS** (§5.0.3). Vale para qualquer fase que mexa
    em classe de componente do pacote: `verify:ds-css` é o gate, a e2e não é.
 
+### 5.1 — Fase 1: Meu Dia
+
+**Branch**: `eng/fase-01-reinventario-meu-dia` (a partir de `f09e79b`, o merge do PR #29 —
+ver 5.1.0)
+**Executada em**: 19/08/2026, no host `cmcrm-dev-01`
+
+#### 5.1.0 — Onde a Fase 0 realmente ficou
+
+O prompt da fase mandava partir de `eng/fase-00-reinventario-fundacao-interface` ou, se ela já
+tivesse sido mergeada, de `master`. **Nenhuma das duas.** O PR #29 foi mergeado dentro de
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade` (commit `f09e79b`), não em `master` —
+`origin/master` ainda está em `8915a8f`, três fases atrás. Partir de `master` teria descartado
+a fundação inteira. A base correta é o próprio `f09e79b`, verificado por
+`git branch -r --contains 8e95077` antes de criar a branch.
+
+#### 5.1.1 — A execução de referência precisou ser feita duas vezes
+
+A primeira execução de referência foi **invalidada por contaminação**, e o motivo merece ficar
+registrado porque atinge qualquer fase futura: **a API roda em `tsx watch`**. Um patch aplicado
+no `apps/api` recarrega o servidor **no meio da suíte** — a referência acusou 4 falhas
+(`approvals-real-effect:222`, `mfa-totp:76`, `navigation-and-responsiveness:117` e `:163`) que
+não eram nem regressão nem falha pré-existente: eram a API reiniciando durante o teste.
+
+Abortada, `git stash`, stack reiniciada, referência refeita com a árvore limpa — e as duas
+specs de navegação passaram, confirmando o diagnóstico.
+
+Aproveitando a parada, foram encerrados **3 supervisores `tsx watch` acumulados** na VM
+(PIDs de execuções antigas que o `dev-stack.sh stop` não mata: o `pkill` dele não casa com o
+processo real). Ficou uma instância só.
+
+**Regra que sai daqui**: a execução de referência exige árvore limpa **e** ninguém tocando no
+repositório enquanto ela roda. Não é uma formalidade do ritual — é a condição para ela medir
+alguma coisa.
+
+#### 5.1.2 — O entregável 2 do prompt estava desatualizado
+
+O prompt dizia que "Funil" e "Oportunidades por origem" *"deixam de ser texto solto e passam a
+usar o `PipelineFunnelChart` e o `DistributionPieChart`, que já existem e nunca foram usados
+aqui"*. **Os dois já estavam sendo usados** — `TodayPage.tsx` os importava e renderizava desde
+a Fase 9 do doc 12.
+
+O que o dono viu como texto solto é real, mas é outra coisa: são os **fallbacks vazios** desses
+gráficos. Com os dados do tenant CloudMountain não há oportunidade aberta na carteira nem
+origem preenchida, então o que aparece na tela é sempre o `else` — duas frases soltas
+("Nenhuma oportunidade aberta na sua carteira — sem funil para mostrar.").
+
+Corrigido pelo entregável 3, não pelo 2: os dois fallbacks viraram `EmptyState` com ação real
+("Criar oportunidade", "Preencher origem"). Os gráficos ficaram como estavam, porque estavam
+certos.
+
+#### 5.1.3 — Anatomia única na faixa de KPI (entregável 1)
+
+Os quatro indicadores do painel comercial eram **três `StatTile` + um `MeterTile`**, e o
+`MeterTile` renderiza rótulo e valor na MESMA linha: na captura de 1440 antes, "Cobertura de
+stakeholders" aparece com `1/7` à direita do próprio rótulo, enquanto os outros três têm rótulo
+em cima e número embaixo. Era literalmente a inversão que o dono apontou.
+
+Os quatro passaram a `KpiCard` dentro de uma `KpiRow`. Duas decisões dentro disso:
+
+- **`MeterTile` não sumiu do Meu Dia — mudou de lugar.** Ele continua em "Minhas metas", onde a
+  barra de progresso **é** a informação (quanto do alvo já foi cumprido). Na faixa de KPI ela
+  não era informação, era uma quarta anatomia.
+- **Cobertura virou valor + escala**: `1` com `de 7` na tipografia de escala, a mesma resposta
+  que `formatScore` dá ao "48 de quanto". O score de saúde de conta, que aparecia como `48`,
+  `48`, `52`, `58` soltos, virou `48 de 100` via `formatScoreInline`.
+
+Percentual migrado para `formatPercentFromPoints` (o valor vem em pontos, 0–100) e atingimento
+de meta para `formatPercentFromRatio` (vem em fração). `0.0 h` virou `0,0 h` — havia um
+`toFixed(1)` cru, que devolve ponto decimal em português.
+
+`trend` ganhou o valor **`neutro`** (API e cliente). Antes só existiam `positivo`/`negativo`, e
+um painel sem histórico era obrigado a afirmar uma direção que ninguém apurou.
+
+#### 5.1.4 — Todo estado vazio com ação (entregável 3), e a exceção deliberada
+
+Onze estados vazios viraram `EmptyState` com ação. "Criar meta" é o caso que o prompt cita, e é
+o que exigiu mais trabalho: o diálogo real de criação vive em `ReportsPage` e depende de
+`users`, `teams` e do forecast — dados que o Meu Dia não carrega e não pode carregar sem
+quebrar o contrato de **uma requisição só**.
+
+Em vez de copiar o formulário (duas implementações da mesma regra, exatamente a divergência que
+este programa existe para eliminar), o diálogo foi **extraído** para
+`shared/CreateSalesTargetDialog.tsx`, com um modo `personalOnly` que some com a escolha de alvo
+e com a cascata — que não se aplicam quando o backend força o alvo para o próprio usuário. As
+duas telas usam a mesma implementação; `ReportsPage` só ganhou linhas de `import`, nenhuma de
+lógica.
+
+**Prova de que a extração preservou comportamento**: diff do corpo do diálogo contra
+`git show HEAD:…/ReportsPage.tsx` — as únicas diferenças são as quatro modificações declaradas
+(assinatura, `personal: personalOnly`, gatilho/título, checkbox condicional). Submit, validação
+Zod, cascata e catálogo de métricas são idênticos linha a linha.
+
+**A exceção, que é decisão e não esquecimento**: os quatro contadores da central de pendências
+("Tarefas vencidas", "Fechamentos atrasados"…) e "Onde intervir" continuam com uma frase curta.
+Zero tarefa vencida é o **resultado desejado**, não uma lacuna de cadastro: oferecer "criar
+tarefa vencida" seria absurdo, e quatro `EmptyState` de moldura cheia lado a lado transformariam
+a melhor notícia da tela no elemento mais pesado dela. A regra ficou escrita no código, em
+`PendingList`: **vazio que o usuário pode preencher ganha ação; vazio que significa "está tudo
+em dia" fica curto e discreto.**
+
+Regra visual que caiu por consequência: ação que **cria algo ali mesmo** é primária ("Criar
+meta", "Gerar briefing"); ação que **leva para outra tela** é secundária ("Criar oportunidade",
+"Abrir calendário").
+
+#### 5.1.5 — Resiliência por bloco (entregável 5), e a prova forçada
+
+`GET /today/overview` continua sendo **uma requisição** (decisão da Fase 6 do doc 14). O que
+mudou é que a falha deixou de ser da RESPOSTA e passou a ser do BLOCO.
+
+Cada uma das 15 fontes do agregador roda dentro de um `guard(blocos, nome, fn, vazio)` que
+captura a rejeição, **registra no log do servidor com a causa inteira** e devolve um vazio
+tipado; o bloco que dependia dela recebe uma linha em `blockErrors`. Uma fonte pode alimentar
+dois blocos — `listMyDay` é ao mesmo tempo as tarefas vencidas da central e a lista da agenda —,
+por isso `blocos` é lista.
+
+Três decisões dentro disso:
+
+1. **A tela nunca vê a mensagem interna.** `blockErrors` diz *o que* faltou ("as aprovações"),
+   nunca *por quê* — stack, SQL e mensagem de exceção ficam no log, com `trace_id`. Há teste
+   que injeta um erro contendo `permission denied` e um `select` e prova que nada disso chega
+   ao DTO.
+2. **`analytics.forecast` continua com `.catch` silencioso.** Ele recusa quem não tem
+   `reports.view`, e isso **não é falha**: é o recorte de permissão funcionando. Marcá-lo como
+   erro faria todo vendedor ver um aviso vermelho que não é erro nenhum.
+3. **`preferencias` entrou como chave** mesmo não sendo um bloco visível. Quando a preferência
+   de layout falha, a tela cai no padrão e **diz isso no topo**, em vez de fingir que o usuário
+   nunca desligou nada.
+
+**A prova foi forçada, não presumida.** Injetado um `throw` real em `readAccountsAtRisk` — o
+mesmo ponto do 500 que a Fase 0 corrigiu, o que apagava aprovações, pipeline, agenda e equipe de
+uma vez. Com a falha ativa, medido nas quatro larguras: **os 7 blocos continuaram renderizando**,
+o bloco "Foco e contas em risco" mostrou o próprio aviso, a coluna de oportunidades do mesmo
+bloco continuou com dado real, e o log do servidor registrou a causa completa com `trace_id`.
+Captura em `~/e2e-runs/today-falha-injetada/`.
+
+**A prova achou um defeito que a implementação tinha.** Na primeira captura, o bloco mostrava o
+banner de erro E, ao lado, o `EmptyState` "Nenhum snapshot de saúde registrado" — duas mensagens
+contraditórias no mesmo espaço. Um estado vazio **afirma ausência**, e quando a leitura falhou
+ninguém sabe o que existe do outro lado. Corrigido com `canAssertEmpty()`: bloco com erro não
+afirma vazio, o banner fala sozinho. É o tipo de coisa que só aparece quando se força a falha de
+verdade.
+
+Rede automatizada: 5 testes em `apps/api/test/unit/today-overview-resilience.spec.ts` (fonte
+que alimenta um bloco, fonte que alimenta dois, ausência de falha, não-vazamento) e 2 em
+`TodayPage.test.tsx`.
+
+#### 5.1.6 — Rodapé de execuções (entregável 6): duas causas, uma em cada camada
+
+O rodapé repetia quatro barras idênticas de "Sincronização de e-mail (IMAP)", paradas em zero. A
+causa foi medida no banco, não deduzida:
+
+**Camada 1 — `JobsService` não expirava execução abandonada.** `job_runs` só sai de
+`em_execucao` quando a atividade do worker escreve o desfecho; se o worker morre no meio, a linha
+fica `em_execucao` **para sempre**. Havia **3 linhas `imap_poll` presas desde 13, 14 e 16/08**
+(`completed_steps = 0`) — mais o poll real em curso, as quatro barras da captura.
+
+A janela de abandono saiu da medição: em 3.700 execuções registradas, a mais longa de toda a base
+é um `imap_poll` de **370 s** (média 6 s), e o pior caso de qualquer outro tipo é 27 s. **30
+minutos** dão ~5× de folga sobre o pior caso real e ainda expiram órfãos de dias. É filtro de
+leitura — nenhuma linha é apagada, a auditoria continua inteira.
+
+**Camada 2 — o rodapé desenhava uma barra por LINHA, não por tipo.** Agora agrupa por `kind`,
+com o percentual apurado sobre as **etapas somadas** — não pela média dos percentuais, que
+trataria um poll de 1 etapa e uma varredura de 2.800 como se pesassem igual. Grupo sem etapa
+contável fica sem percentual (a regra da Fase 21 do doc 12 continua valendo depois de agrupar), e
+um grupo com falha mostra o pior desfecho. A barra some abaixo de `sm`: em 360px, rótulo + barra
++ contagem quebravam em duas linhas por tipo.
+
+**Medido, com 4 execuções reais inseridas para a prova e removidas depois:**
+
+| Largura | Antes (3 órfãos parados) | Depois (3 execuções reais + SLA) |
+|---|---|---|
+| 1440 | 30px | 30px |
+| 1024 | 50px | **30px** |
+| 768 | 71px | **50px** |
+| 360 | **120px** | **67px** |
+
+Em 360px o rodapé encolheu 44% **mostrando mais trabalho real** do que antes. Sem job ativo, ele
+não renderiza nada (0px) — e as 3 linhas órfãs continuam no banco, agora corretamente invisíveis.
+
+#### 5.1.7 — Achado: `fullPage: true` não captura esta tela inteira
+
+A primeira captura de 1440 saiu com 900px de altura. O App Shell rola **dentro do
+`<main class="overflow-y-auto">`**, não no documento: o documento tem exatamente a altura da
+janela, então `fullPage: true` devolve só a primeira dobra. **As capturas da Fase 0 têm essa
+limitação** — o que foi revisado ali foi a primeira dobra de cada tela.
+
+O script desta fase (`~/e2e-runs/capture-today.mjs`) mede na altura real do breakpoint e só
+depois **cresce a janela** até a altura do conteúdo para capturar. A medição de estouro roda
+antes do redimensionamento, de propósito: com a janela esticada a barra de rolagem some e um
+transbordo marginal poderia passar despercebido.
+
+O script também mede **estouro por bloco** (cada `<section>` contra a largura do `<main>`), não
+só rolagem do documento — a Fase 0 provou que os dois podem divergir.
+
+#### 5.1.8 — Correções que vieram da crítica das capturas, não do código
+
+Três defeitos só apareceram olhando o resultado renderizado:
+
+1. **Sparklines em duas alturas.** O primeiro `KpiCard` era o único sem legenda, e a legenda
+   empurra a minissérie para baixo — as quatro ficavam desalinhadas. Agora ele sempre tem uma:
+   a base de comparação quando há variação, o denominador quando não há.
+2. **"Gerar briefing" duplicado.** O botão aparecia no cabeçalho do bloco E dentro do estado
+   vazio. O estado vazio existe para carregar a ação; o cabeçalho só a oferece quando já há
+   briefing na tela.
+3. **Colunas de Foco começando em alturas diferentes.** O aviso "a série ainda não tem dois
+   dias" vivia dentro da coluna da direita e empurrava o primeiro cartão dela para baixo. Ele
+   fala do BLOCO, então subiu para o bloco — e as duas colunas passaram a começar juntas.
+
+Para o resto do entregável 4: cada item das duas colunas tem `min-h` igual, título em uma linha
+(`truncate`) e motivo em no máximo duas (`line-clamp-2`), então o item N da esquerda alinha com o
+N da direita. Os badges de valor ganharam `min-w-[92px]` + `tabular-nums` — necessário porque
+`formatCurrencyBRL` abrevia acima de mil e não abrevia abaixo (§5.0.5), e `"R$ 0,00"` ao lado de
+`"R$ 540mil"` fazia a borda direita dançar entre linhas.
+
+**Custo consciente**: a página ficou mais alta em 360px (3.995 → 5.155px). Estados vazios com
+ação ocupam mais espaço que frases soltas. É o que o entregável 3 pede.
+
+#### 5.1.9 — Uma correção entrou DEPOIS da suíte final, e está declarada
+
+Revisando o próprio diff depois da execução final, apareceu um defeito de permissão: o estado
+vazio de "Equipe" oferecia **"Gerenciar equipe" apontando para `/app/admin/teams`**. O bloco de
+equipe é liberado por `reports.view` + gerenciar equipe (`canSeeTeamData` no agregador), o que
+**não implica perfil de administrador** — um gestor comercial sem `org_admin` clicaria e tomaria
+403. Trocado por "Ver pessoas" (`/app/people`), onde quem vê o botão pode entrar.
+
+Como a mudança entrou depois da suíte completa, foi validada por: `typecheck` limpo, `lint` 0
+erros, `format:check` limpo, 88/88 no web e a re-execução das **3 specs que exercitam o Meu
+Dia** (`phase6-intelligence-my-day-analysis`, `tasks-and-my-day`,
+`navigation-and-responsiveness`). O caminho alterado é o estado vazio de um bloco que só
+aparece com equipe sem membros ativos — condição que não ocorre no CloudMountain, e por isso
+nenhuma spec o cobre. **Declarado aqui em vez de silenciado**: a suíte completa da fase não viu
+esta linha.
+
+#### 5.1.10 — Validação real
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` (9 pacotes) | limpo |
+| `pnpm lint` | **0 erros** (140 warnings, todos preexistentes ou da dívida declarada da Fase 6) |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter api test` | **252/252** (eram 247 — os 5 de resiliência) |
+| `pnpm --filter web test` | **88/88** (eram 80 — 6 do agrupamento do rodapé, 2 de bloco isolado) |
+| `pnpm --filter web verify:ds-css` | verde (3 sentinelas no CSS de produção) |
+| Suíte e2e — **referência, árvore limpa** | **66 passed · 4 failed · 1 skipped** (21,0 min) |
+| Suíte e2e — **depois** | **67 passed · 3 failed · 1 skipped** (21,2 min) |
+
+**Comparação das falhas — nenhuma é regressão desta fase, e uma delas melhorou.**
+
+| Spec | Referência | Depois | O que é |
+|---|---|---|---|
+| `mfa-totp.spec.ts:76` | ✘ | ✓ | **instável.** Falhou na referência com a árvore limpa e passou depois, sem nenhuma alteração em identidade nesta fase. Mesmo padrão de `approvals-real-effect:143` na Fase 0 |
+| `phase4-enrichment-and-contacts.spec.ts:158` | ✘ | ✘ | pré-existente (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:338` | ✘ | ✘ | pré-existente (mesma causa) |
+| `phase4-visual.spec.ts:77` | ✘ | ✘ | pré-existente, mesma causa raiz — sem decisores enriquecidos, a aba Hierarquia mostra estado vazio em vez do "Organograma" que a spec espera (já diagnosticado no §5.0.9) |
+
+As três que sobraram são **exatamente** as três com que a Fase 0 terminou.
+
+**Capturas** em 1440, 1024, 768 e 360, com login real de `inventario@cmcrm-dev.test` no tenant
+CloudMountain: `~/e2e-runs/today-antes/`, `~/e2e-runs/today-depois/`,
+`~/e2e-runs/today-falha-injetada/` (prova de resiliência) e `~/e2e-runs/today-rodape/` (prova do
+agrupamento). **Zero rolagem horizontal e zero bloco excedendo o container** nas 4 larguras,
+antes e depois, com e sem falha injetada.
+
+#### 5.1.11 — O que NÃO foi provado
+
+- **O rodapé agrupado com uma execução que FALHA** (`status = "falhou"`) só foi provado em teste
+  unitário; não houve falha real de job durante a fase para capturar na tela.
+- **`personalOnly` do diálogo de meta** foi provado por typecheck, lint e pela suíte e2e que
+  cobre `/app/reports`; a criação de meta pessoal **pelo Meu Dia** não tem spec e2e própria.
+- **A expiração de 30 minutos** foi validada contra o histórico real de 3.700 execuções, mas
+  nenhuma execução real ultrapassou a janela durante a fase — o caminho "job legítimo longo some
+  do rodapé e continua rodando" é raciocínio sobre o filtro, não observação.
+
+#### 5.1.12 — Observações que atravessam para as fases seguintes
+
+1. **A API roda em `tsx watch`** (§5.1.1): tocar no repositório durante a referência ou a
+   execução final invalida a medição. Vale para toda fase.
+2. **`fullPage: true` não serve para este App Shell** (§5.1.7): quem for capturar tela precisa
+   crescer a janela, ou vai revisar só a primeira dobra.
+3. **`mfa-totp.spec.ts:76` é INSTÁVEL.** Falhou na execução de referência (árvore limpa, antes
+   de qualquer alteração) e passou na final, sem que nada de identidade tenha sido tocado — o
+   mesmo padrão de `approvals-real-effect:143` na Fase 0. Isso importa para a **Fase 2**, cujo
+   critério de fechamento é literalmente "`login.spec.ts` e `mfa-totp.spec.ts` verdes": uma
+   spec intermitente não serve de prova de que o MFA continua de pé, e estabilizá-la é a
+   primeira coisa daquela fase.
+4. **`master` está três fases atrás** (§5.1.0): a cadeia real de merges vive em
+   `eng/fase-03-worker-identidade-dados-auditoria-qualidade`. Confira `git log` antes de criar
+   branch.
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)

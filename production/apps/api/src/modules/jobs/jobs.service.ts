@@ -6,6 +6,30 @@ import { KYSELY_DB } from "../../db/db.module.js";
 /** Fase 21 (doc 12 §3, Tema 8, Parte C) — job recém-concluído continua visível por 15s no rodapé (transição percebível de 100%), depois some sozinho (leitura filtra por tempo, a escrita em `job_runs` nunca apaga linha). */
 const RECENTLY_FINISHED_WINDOW_MS = 15_000;
 
+/**
+ * **Expiração de execução abandonada** — Fase 1 do doc 19, entregável 6.
+ *
+ * `job_runs` só sai de `em_execucao` quando a atividade do worker escreve o desfecho. Se o
+ * worker morre no meio (reinício da stack, container derrubado), a linha fica em
+ * `em_execucao` **para sempre** — e o rodapé, que filtrava só por status, mostrava a barra
+ * dessas execuções mortas indefinidamente, paradas em 0%.
+ *
+ * Medido no banco de `cmcrm-dev-01` em 19/08/2026: **3 linhas `imap_poll` presas desde 13, 14
+ * e 16/08** (`completed_steps = 0`), somadas ao poll real em curso — as quatro barras
+ * repetidas de "Sincronização de e-mail (IMAP)" que a captura da Fase 0 registrou.
+ *
+ * A janela sai da MEDIÇÃO, não de chute: a execução mais longa já registrada em toda a base
+ * (3.700 linhas) é um `imap_poll` de **370s**, com média de 6s; o pior caso de qualquer outro
+ * tipo é 27s. 30 minutos dão quase 5× de folga sobre o pior caso real e ainda assim expiram
+ * órfãos de dias.
+ *
+ * ⚠ Isto é filtro de LEITURA, igual ao de cima: nenhuma linha é apagada nem reescrita, e a
+ * auditoria de `job_runs` continua inteira. Um job legítimo que ultrapasse 30 minutos some do
+ * rodapé mas segue rodando e grava o desfecho normalmente — o rodapé é feedback de execução
+ * em curso, não a fonte de verdade da execução.
+ */
+const ABANDONED_JOB_WINDOW_MS = 30 * 60_000;
+
 export interface ActiveBatchJob {
   id: string;
   kind: string;
@@ -39,6 +63,7 @@ export class JobsService {
 
   async listActiveBatchJobs(): Promise<ActiveBatchJob[]> {
     const cutoff = new Date(Date.now() - RECENTLY_FINISHED_WINDOW_MS);
+    const abandonedCutoff = new Date(Date.now() - ABANDONED_JOB_WINDOW_MS);
     const rows = await this.db
       .selectFrom("job_runs")
       .select([
@@ -51,7 +76,12 @@ export class JobsService {
         "started_at as startedAt",
         "finished_at as finishedAt",
       ])
-      .where((eb) => eb.or([eb("status", "=", "em_execucao"), eb("finished_at", ">", cutoff)]))
+      .where((eb) =>
+        eb.or([
+          eb.and([eb("status", "=", "em_execucao"), eb("started_at", ">", abandonedCutoff)]),
+          eb("finished_at", ">", cutoff),
+        ]),
+      )
       .orderBy("started_at", "desc")
       .limit(20)
       .execute();
