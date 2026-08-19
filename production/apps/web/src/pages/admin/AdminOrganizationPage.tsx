@@ -21,6 +21,7 @@ import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
 import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const SIGNATURE_PLACEHOLDERS = [
   "{{nome}}",
@@ -52,7 +53,7 @@ function InfoRow({ name, value }: { name: string; value: string }) {
 
 function formatDateTimeBR(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**

@@ -16,6 +16,7 @@ import {
 } from "../../api/dedup.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const REASON_LABEL: Record<DedupCandidateDto["reason"], string> = {
   cnpj_igual: "CNPJ igual",
@@ -147,7 +148,7 @@ function CandidateList({
                 {REASON_LABEL[candidate.reason]}
               </Badge>
               {candidate.score !== null
-                ? `similaridade ${(candidate.score * 100).toFixed(0)}%`
+                ? `similaridade ${formatPercentFromRatio(candidate.score)}`
                 : null}
             </span>
           </div>

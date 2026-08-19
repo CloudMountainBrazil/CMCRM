@@ -11,6 +11,7 @@ import {
 } from "../../api/readai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 /** Estado de resolução em andamento para UMA reunião (busca de empresa/oportunidade) — só uma por vez, mantido fora do array principal para não re-renderizar tudo a cada tecla. */
 interface ResolvingState {
@@ -170,7 +171,7 @@ export function AdminReadAiUnmatchedPage() {
                     {meeting.summary?.slice(0, 140) || "Sem resumo — ver participantes/tópicos"}
                   </span>
                   <span className="font-sans text-[11px] text-text-muted">
-                    Recebida em {new Date(meeting.receivedAt).toLocaleString("pt-BR")}
+                    Recebida em {formatEventTimestamp(meeting.receivedAt)}
                     {meeting.participants.length > 0 ? ` · ${meeting.participants.join(", ")}` : ""}
                   </span>
                   {meeting.topics.length > 0 ? (

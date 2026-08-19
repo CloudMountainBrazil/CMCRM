@@ -28,6 +28,7 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
 import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
@@ -108,7 +109,7 @@ function statusBadge(status: IntegrationConnectionDto["status"]): {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**

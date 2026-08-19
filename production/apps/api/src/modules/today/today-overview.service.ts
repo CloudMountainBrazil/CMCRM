@@ -3,7 +3,7 @@ import { sql, type Kysely } from "kysely";
 import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { assessAccountHealth } from "../account-intelligence/account-health.js";
-import { AnalyticsService } from "../analytics/analytics.service.js";
+import { AnalyticsService, toDateOnly } from "../analytics/analytics.service.js";
 import { assessOpportunityRisk } from "../analytics/risk-assessment.js";
 import { ApprovalsService } from "../approvals/approvals.service.js";
 import { CalendarEventsService } from "../calendar-events/calendar-events.service.js";
@@ -389,7 +389,7 @@ export class TodayOverviewService {
         id: o.id,
         name: o.name,
         value: Number(o.value ?? 0),
-        expectedCloseDate: o.expectedCloseDate ? String(o.expectedCloseDate).slice(0, 10) : null,
+        expectedCloseDate: o.expectedCloseDate ? toDateOnly(o.expectedCloseDate) : null,
         daysOverdue: Math.floor(
           (now.getTime() - new Date(o.expectedCloseDate as unknown as string).getTime()) / DAY_MS,
         ),
@@ -533,8 +533,8 @@ export class TodayOverviewService {
         .execute();
       if (days.length === 0) return { rows: [], incomplete: true };
 
-      const latestDay = String(days[0]!.capturedOn).slice(0, 10);
-      const previousDay = days[1] ? String(days[1]!.capturedOn).slice(0, 10) : null;
+      const latestDay = toDateOnly(days[0]!.capturedOn);
+      const previousDay = days[1] ? toDateOnly(days[1]!.capturedOn) : null;
 
       const rows = await trx
         .selectFrom("account_health_snapshots")
@@ -555,7 +555,7 @@ export class TodayOverviewService {
       const byCompany = new Map<string, { name: string; latest?: unknown; previous?: unknown }>();
       for (const row of rows) {
         const entry = byCompany.get(row.companyId) ?? { name: row.name };
-        const day = String(row.capturedOn).slice(0, 10);
+        const day = toDateOnly(row.capturedOn);
         if (day === latestDay) entry.latest = row.metrics;
         else entry.previous = row.metrics;
         byCompany.set(row.companyId, entry);

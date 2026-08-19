@@ -4,3 +4,9 @@ playwright-report
 test-results
 pnpm-lock.yaml
 packages/contracts/src/generated
+
+# doc 19 Fase 0: o design system passou a viver em packages/ (D07) e o `build-storybook` deixa
+# um storybook-static/ com 87 arquivos de bundle minificado no diretorio do pacote. Nao esta
+# versionado, mas existe em qualquer maquina que ja rodou o build, e o `format:check` da raiz
+# passou a varre-lo. Mesmo tratamento de `dist` acima: artefato de build nao e codigo-fonte.
+storybook-static

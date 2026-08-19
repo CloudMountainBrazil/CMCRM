@@ -39,7 +39,7 @@ import { UsersTeamsService } from "../users-teams/users-teams.service.js";
  * estourava mais adiante, num `toISOString()`, como 500 sem relação aparente com datas. Achado
  * do e2e da Fase 5.
  */
-function toDateOnly(value: Date | string): string {
+export function toDateOnly(value: Date | string): string {
   return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
 }
 
@@ -1109,7 +1109,7 @@ export class AnalyticsService {
         .execute();
       const points = rows
         .map((row) => ({
-          capturedOn: String(row.capturedOn).slice(0, 10),
+          capturedOn: toDateOnly(row.capturedOn),
           metrics: row.metrics as unknown as PipelineHealthMetrics,
         }))
         .reverse();

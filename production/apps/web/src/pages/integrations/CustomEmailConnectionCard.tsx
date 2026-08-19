@@ -10,6 +10,7 @@ import type {
   CustomEmailConnectionSummaryDto,
 } from "../../api/integrations.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -43,7 +44,7 @@ function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**

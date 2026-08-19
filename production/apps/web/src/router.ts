@@ -41,6 +41,7 @@ import {
   opportunitiesListRoute,
   opportunityDetailRoute,
 } from "./routes/app/opportunities/index.js";
+import { patternsCatalogRoute } from "./routes/app/patterns/index.js";
 import { peopleListRoute, personDetailRoute } from "./routes/app/people/index.js";
 import { productsListRoute } from "./routes/app/products/index.js";
 import { reportsListRoute } from "./routes/app/reports/index.js";
@@ -62,6 +63,7 @@ const routeTree = rootRoute.addChildren([
   appRoute.addChildren([
     appIndexRoute,
     myAccountRoute,
+    patternsCatalogRoute,
     adminOrganizationRoute,
     adminUsersRoute,
     adminTeamsRoute,

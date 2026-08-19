@@ -23,6 +23,7 @@ import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 /**
  * **Pipeline** — visão gerencial (doc 14 §2 Fase 5 escopo 1, decisão D18).
@@ -48,7 +49,7 @@ function formatDays(value: number | null): string {
 
 function formatPercent(value: number | null): string {
   if (value === null) return "—";
-  return `${Math.round(value * 100)}%`;
+  return formatPercentFromRatio(value);
 }
 
 function formatMonth(month: string): string {

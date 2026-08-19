@@ -5,6 +5,7 @@ import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 export const ACTION_LABEL: Record<string, string> = {
   insert: "Criação",
@@ -189,7 +190,7 @@ export function AdminAuditTrailPage() {
                   return (
                     <tr key={entry.id} className="border-b border-border last:border-0">
                       <td className="px-3 py-2 text-text-muted">
-                        {new Date(entry.createdAt).toLocaleString("pt-BR")}
+                        {formatEventTimestamp(entry.createdAt)}
                       </td>
                       <td className="px-3 py-2 text-text">{entry.actorUserName ?? "Sistema"}</td>
                       <td className="px-3 py-2 text-text-soft">

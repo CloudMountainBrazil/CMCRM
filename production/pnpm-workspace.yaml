@@ -4,10 +4,11 @@ packages:
   - "infra/keycloak"
   - "infra/temporal"
   - "e2e"
-  # design-system é reaproveitado do protótipo por referência de dependência workspace,
-  # nunca copiado (doc 10 §2 item 2) — o glob abaixo aponta para fora de production/,
-  # para o pacote físico que já existe em prototype/packages/design-system.
-  - "../prototype/packages/design-system"
+  # doc 19 Fase 0 (D07): o design system deixou de ser "reaproveitado do protótipo por
+  # referência" e passou a MORAR aqui (production/packages/design-system), coberto pelo glob
+  # `packages/*` acima. A linha que apontava para fora desta árvore
+  # (`../prototype/packages/design-system`) era a última dependência estrutural da produção
+  # numa pasta chamada "prototype" — é ela que este plano existe para cortar.
 allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
@@ -60,3 +61,11 @@ overrides:
   # runtime do produto importa nanoid. Mesmo assim é corrigido em vez de ignorado: o gate existe
   # para não acumular dívida silenciosa, e o bump é de patch.
   "nanoid": ">=3.3.18"
+  # doc 19 Fase 0 (19/08/2026): GHSA-ggr8-5vv4-36mx (high) — stack exhaustion em deepmerge-ts
+  # <8.0.0 ao mesclar grafo de objetos recursivo. O gate `sca (pnpm audit)` da CI passou a
+  # bloquear. Chega SO por caminho transitivo de runtime do worker:
+  # infra/temporal > mailparser > html-to-text > deepmerge-ts (7.1.5 resolvido). Nenhum codigo
+  # do produto importa deepmerge-ts diretamente. E bump de MAJOR (7 -> 8), entao nao entra as
+  # cegas: o caminho real (parsing de e-mail inbound pelo worker) foi exercitado depois da
+  # troca, ver o registro da fase no doc 19.
+  "deepmerge-ts": ">=8.0.0"

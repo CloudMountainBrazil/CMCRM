@@ -21,6 +21,7 @@ import { ApiError } from "../../api/client.js";
 import { createTask } from "../../api/tasks.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 /**
  * **Aba Inteligência da conta** — 13 recursos em 4 grupos (doc 14 §2 Fase 6, escopo 1; D14/D15).
@@ -942,7 +943,7 @@ function describeGeneration(
   const parts = [`Gerada em ${formatDateTime(generated.generatedAt)}`];
   if (generated.model) parts.push(`modelo ${generated.model}`);
   if (generated.confidence !== null) {
-    parts.push(`confiança ${Math.round(generated.confidence * 100)}%`);
+    parts.push(`confiança ${formatPercentFromRatio(generated.confidence)}`);
   }
   return parts.join(" · ");
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { SkeletonStack, type BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
+import { formatFileSize } from "../../shared/number.js";
 import {
   downloadCommunicationAttachment,
   type CommunicationMessageAttachmentDto,
@@ -19,8 +20,7 @@ export function formatBytes(sizeBytesStr: string): string {
   const bytes = Number(sizeBytesStr);
   if (!Number.isFinite(bytes)) return "";
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatFileSize(bytes);
 }
 
 export const ATTACHMENT_SCAN_LABEL: Record<

@@ -34,6 +34,7 @@ import { CompanyHierarchyTab } from "./CompanyHierarchyTab.js";
 import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -467,7 +468,7 @@ export function CompanyDetailPage() {
                       title={title}
                     >
                       <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
-                        <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+                        <span>{formatEventTimestamp(entry.createdAt)}</span>
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>
                         <span>·</span>
