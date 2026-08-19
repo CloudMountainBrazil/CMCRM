@@ -495,7 +495,8 @@ Postgres de teste na porta **5546** (`pnpm --filter db test:setup`) e o **Greenm
 ### 5.1 — Fase 1: Meu Dia
 
 **Branch**: `eng/fase-01-reinventario-meu-dia` (a partir de `f09e79b`, o merge do PR #29 —
-ver 5.1.0)
+ver 5.1.0) · **PR #30**, CI 11/11 verde, **não mergeado** (a fase proíbe merge sem
+autorização explícita do dono)
 **Executada em**: 19/08/2026, no host `cmcrm-dev-01`
 
 #### 5.1.0 — Onde a Fase 0 realmente ficou
@@ -736,6 +737,7 @@ esta linha.
 | `pnpm --filter api test` | **252/252** (eram 247 — os 5 de resiliência) |
 | `pnpm --filter web test` | **88/88** (eram 80 — 6 do agrupamento do rodapé, 2 de bloco isolado) |
 | `pnpm --filter web verify:ds-css` | verde (3 sentinelas no CSS de produção) |
+| **CI do PR #30** | **11/11 verdes na primeira tentativa** (`build`, `lint`, `typecheck`, `test`, `test-db`, `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan`) |
 | Suíte e2e — **referência, árvore limpa** | **66 passed · 4 failed · 1 skipped** (21,0 min) |
 | Suíte e2e — **depois** | **67 passed · 3 failed · 1 skipped** (21,2 min) |
 
