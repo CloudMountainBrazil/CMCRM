@@ -785,7 +785,12 @@ antes e depois, com e sem falha injetada.
    `eng/fase-03-worker-identidade-dados-auditoria-qualidade`, que agora contém as Fases 0 e 1.
    É dela que a Fase 2 parte. Confira `git log` antes de criar branch.
 5. **Validação da base depois do merge**: typecheck limpo, lint 0 erros, `format:check` limpo,
-   252 (api) + 88 (web) testes verdes na branch de integração já com a Fase 1 dentro.
+   252 (api) + 88 (web) testes verdes na branch de integração já com a Fase 1 dentro, e a tela
+   conferida no browser com login real (7 blocos, zero rolagem horizontal nas 4 larguras).
+   A **CI da própria branch de integração** fechou verde no commit `b4ea08e`
+   (run 32311189068): 11 jobs `success` — `typecheck`, `lint`, `build`, `test`, `test-db`,
+   `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan` — e `container-scan`
+   pulado por condição do workflow, igual no PR. **Gate confirmado, não presumido.**
 
 ---
 
