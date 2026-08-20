@@ -1540,6 +1540,46 @@ o serviço, passa.
    que a validação local tinha aprovado (§5.4.9.2).
 8. **`infra/temporal` fica 42/43 neste host** por falta do Greenmail (IMAP efêmero de teste),
    que nunca subiu aqui. É ambiente, não código: o job `test-temporal` da CI passa.
+#### 5.4.12 — Merge e revalidação da base
+
+PR **#32** mergeado na branch de integração com autorização do dono (commit de merge
+`0a95c78`) — **não** em `master`, que segue cinco fases atrás. A **CI da própria branch de
+integração** fechou os 11 jobs em `success` no commit de merge (`build`, `lint`, `typecheck`,
+`test`, `test-db`, `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan`), com
+`container-scan` pulado por condição do workflow, igual nas Fases 0, 1 e 2. **Gate confirmado,
+não presumido.**
+
+Base revalidada **depois** do merge, já com a Fase 4 dentro:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo |
+| `pnpm lint` | 0 erros (140 warnings) |
+| `pnpm run format:check` | limpo |
+| `apps/api` | 270/270 |
+| `apps/web` | 88/88 |
+| `packages/db` | 3/3 |
+| `packages/design-system` | 97/97 |
+| `packages/integrations-security` | 22/22 |
+| `infra/keycloak` | 4/4 |
+| `infra/temporal` | **43/43** |
+| Raio de impacto e2e (7 specs de identidade, navegação, CNPJ e grupos) | **14/14** |
+
+**O `infra/temporal` fechou 43/43 pela primeira vez neste host.** A falha que sobrava
+(`imap-sync-real`, `ECONNREFUSED 127.0.0.1:13143`) era o Greenmail — servidor IMAP efêmero que
+a spec espera encontrar de pé e que **nunca havia subido no `cmcrm-dev-01`**: a CI o declara
+como service container do job e localmente ninguém tinha replicado. Subido com a mesma imagem
+e as mesmas opções do workflow (`greenmail/standalone:2.1.3`, portas 13025/13143), a spec
+passa. A partir daqui, `pnpm test` recursivo é verde de ponta a ponta no host de
+desenvolvimento — o ponto cego era de ambiente, e fechou.
+
+**Uma observação sobre medir sob carga.** A primeira execução do raio de impacto acusou duas
+falhas (`cnpj-enrichment` e `mfa-totp`) que a suíte completa tinha dado verdes minutos antes.
+Repetido o **mesmo** conjunto, sem tocar em nada: **14/14 em 3,7 min**, contra 5,4 min da
+rodada que falhou. A diferença era o host — o `pnpm test` recursivo e o `infra/temporal`
+tinham acabado de rodar ali, junto com os dev servers. Vale como método: antes de atribuir uma
+falha ao código, repita a MESMA seleção e compare a duração; quando ela cai um terço, o que
+mudou foi a máquina, não o diff.
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
