@@ -1,6 +1,13 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  EmptyState,
+  SectionCard,
+  SkeletonStack,
+} from "design-system";
 import {
   getAiRun,
   listAiRuns,
@@ -134,10 +141,7 @@ export function AdminAiRunsPage() {
       title="Execuções (trace)"
       description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Nova execução
-        </h4>
+      <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
           <select
             id="run-agent-key"
@@ -191,7 +195,7 @@ export function AdminAiRunsPage() {
           </Button>
         </div>
         {error ? <InlineError message={error} /> : null}
-      </div>
+      </SectionCard>
 
       {selected ? (
         <div

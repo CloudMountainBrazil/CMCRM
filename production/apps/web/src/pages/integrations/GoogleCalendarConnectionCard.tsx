@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
@@ -89,16 +89,16 @@ export function GoogleCalendarConnectionCard({
 
   if (loading || !connection) {
     return (
-      <div className="rounded-ds border border-border bg-surface p-4">
+      <SectionCard>
         <SkeletonStack widths={["40%", "60%"]} />
-      </div>
+      </SectionCard>
     );
   }
 
   const badge = statusBadge(connection.status);
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
@@ -138,6 +138,6 @@ export function GoogleCalendarConnectionCard({
           </Button>
         )}
       </div>
-    </div>
+    </SectionCard>
   );
 }

@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import {
   getOrgAiSettings,
   listAgents,
@@ -115,7 +115,7 @@ export function AdminAiAutonomyPage() {
       title="Autonomia"
       description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
             <h4 className="font-sans text-[13px] font-semibold text-text">
@@ -135,7 +135,7 @@ export function AdminAiAutonomyPage() {
             {org.aiEnabled ? "Habilitada" : "Desabilitada"}
           </Button>
         </div>
-      </div>
+      </SectionCard>
 
       {error ? <InlineError message={error} /> : null}
 

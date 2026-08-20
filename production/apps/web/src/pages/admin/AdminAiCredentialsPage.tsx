@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, Select, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, Select, SkeletonStack } from "design-system";
 import {
   getOrgAiSettings,
   updateOrgAiSettings,
@@ -126,11 +126,9 @@ export function AdminAiCredentialsPage() {
       title="Credenciais de IA"
       description="BYO Key real (doc 01 §5.3) e orçamento mensal — a organização usa a chave da plataforma como fallback quando não há BYO configurada."
     >
-      <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Fonte ativa
-          </h4>
+          <h4 className="font-sans text-[13px] font-semibold text-text">Fonte ativa</h4>
           <Badge
             variant={
               org.activeSource === "byo"
@@ -270,7 +268,7 @@ export function AdminAiCredentialsPage() {
 
         {error ? <InlineError message={error} /> : null}
         {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
-      </div>
+      </SectionCard>
     </AdminLayout>
   );
 }

@@ -3,7 +3,7 @@ import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
+import { Badge, Button, Dialog, Field, Input, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type {
   CustomEmailConnectionDto,
@@ -99,16 +99,16 @@ export function CustomEmailConnectionCard({
 
   if (loading || !connection) {
     return (
-      <div className="rounded-ds border border-border bg-surface p-4">
+      <SectionCard>
         <SkeletonStack widths={["40%", "60%"]} />
-      </div>
+      </SectionCard>
     );
   }
 
   const badge = statusBadge(connection.status);
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
@@ -165,7 +165,7 @@ export function CustomEmailConnectionCard({
           refetch();
         }}
       />
-    </div>
+    </SectionCard>
   );
 }
 
@@ -237,9 +237,7 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            IMAP (recebimento)
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">IMAP (recebimento)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -272,9 +270,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            SMTP (envio)
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">SMTP (envio)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -307,9 +303,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Credenciais
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">Credenciais</span>
           <Field
             label="Usuário"
             htmlFor="ce-username"

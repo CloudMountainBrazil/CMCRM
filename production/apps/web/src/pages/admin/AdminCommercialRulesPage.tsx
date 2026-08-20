@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Button, Checkbox, SkeletonStack } from "design-system";
+import { Button, Checkbox, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   getMyOrganization,
@@ -104,7 +104,7 @@ export function AdminCommercialRulesPage() {
       title="Regras comerciais"
       description="Alçadas de aprovação de desconto por faixa: até onde vale a aprovação automática, quem decide acima disso e em quanto tempo."
     >
-      <div className="flex max-w-sm flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex max-w-sm flex-col gap-3">
         <label className="flex flex-col gap-1.5">
           <span className="font-sans text-xs font-medium text-text">
             Limite de desconto sem aprovação (%)
@@ -150,7 +150,7 @@ export function AdminCommercialRulesPage() {
         >
           {saving ? "Salvando…" : "Salvar"}
         </Button>
-      </div>
+      </SectionCard>
 
       {/*
         Fase 3 (doc 14 §2, escopo 5): a escada completa, visível. Antes desta fase existia um
@@ -159,10 +159,11 @@ export function AdminCommercialRulesPage() {
         REJEITAR. Mostrar quem decide em cada faixa é o que torna a correção verificável na tela,
         não só no banco.
       */}
-      <div className="mt-4 flex max-w-2xl flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Escada de alçadas
-        </h4>
+      <SectionCard
+        title="Escada de alçadas"
+        headingLevel={3}
+        bodyClassName="mt-4 flex max-w-2xl flex-col gap-2"
+      >
         <div className="overflow-x-auto">
           <table className="w-full min-w-[32rem] border-collapse font-sans text-xs">
             <thead>
@@ -218,7 +219,7 @@ export function AdminCommercialRulesPage() {
           escalonar (equipes não têm hierarquia recursiva); o Administrador da Organização continua
           podendo decidir qualquer faixa.
         </p>
-      </div>
+      </SectionCard>
     </AdminLayout>
   );
 }

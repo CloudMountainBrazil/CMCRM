@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, SkeletonStack, Tabs } from "design-system";
+import { Badge, SectionCard, SkeletonStack, Tabs } from "design-system";
 import {
   listCapabilities,
   listPermissionProfiles,
@@ -217,7 +217,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                     ))}
                   </div>
                   {activeProfile ? (
-                    <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+                    <SectionCard bodyClassName="flex flex-col gap-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
                           {activeProfile.name}
@@ -262,7 +262,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                           );
                         })}
                       </div>
-                    </div>
+                    </SectionCard>
                   ) : null}
                 </div>
               </div>
