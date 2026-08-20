@@ -2100,6 +2100,32 @@ e desativação de usuário — nada que esta fase toque.
 
 ---
 
+#### 5.5.10 — Merge e revalidação da base
+
+**PR #34**, base `eng/fase-03-worker-identidade-dados-auditoria-qualidade` (a branch de
+integração da cadeia — **não** `master`, que segue sete fases atrás e depende do PR #28, ainda
+aberto). CI **11/11 verde** (`container-scan` em *skipping*, como nas fases anteriores),
+confirmada por `gh pr checks` antes do merge, com autorização explícita do dono.
+
+Merge em `7a910b5`. Base revalidada depois, com a árvore limpa:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros** (140 warnings, o mesmo total desde a Fase 1) |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Testes de unidade | **api 270/270 · web 101/101 · db 3/3** |
+| Raio de impacto e2e (Análise de IA, navegação/responsividade, catálogo de padrões, estouro horizontal) | **10/10** |
+
+O raio de impacto substitui a suíte completa aqui pela decisão do dono registrada em 12/08: a
+suíte inteira roda na execução final da fase — que já rodou, em 69/5 — e na última fase do
+programa. As duas specs de responsividade (`navigation-and-responsiveness` e
+`phase1-overflow-check`) entram no raio porque esta fase mexeu em altura e rolagem, que é
+exatamente o que elas medem.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar
