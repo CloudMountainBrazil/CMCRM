@@ -46,7 +46,6 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
   // 4. Login real.
   await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

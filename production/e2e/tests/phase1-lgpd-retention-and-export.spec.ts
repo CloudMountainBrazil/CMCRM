@@ -63,7 +63,6 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
@@ -275,7 +274,6 @@ test("esquecimento anonimiza o titular e remove o dado pessoal também da trilha
 
     await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(forgetAdmin);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });

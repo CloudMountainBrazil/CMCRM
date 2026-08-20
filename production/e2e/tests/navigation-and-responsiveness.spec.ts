@@ -127,7 +127,6 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
 
     await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(email);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -219,7 +218,6 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
 
     await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(adminEmail2);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -241,7 +239,6 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.waitForURL(/\/login$/);
     await esperarTelaDeLoginDoKeycloak(page);
     await page.locator("#username").fill(invitedEmail);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(temporaryPassword!);
     await page.locator("#kc-login").click();
     await page.waitForLoadState("networkidle");

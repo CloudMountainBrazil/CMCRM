@@ -42,7 +42,6 @@ const BREAKPOINTS = [
 async function loginAsAdmin(page: Page) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

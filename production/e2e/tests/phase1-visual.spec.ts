@@ -45,7 +45,6 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });

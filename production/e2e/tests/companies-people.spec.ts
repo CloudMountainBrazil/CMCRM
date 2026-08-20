@@ -23,7 +23,6 @@ const newPasswordAfterForce = "NovaSenha456!";
 async function loginAsAdmin(page: import("@playwright/test").Page) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -119,7 +118,6 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -141,7 +139,6 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   await page.waitForURL(/\/login$/);
   await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

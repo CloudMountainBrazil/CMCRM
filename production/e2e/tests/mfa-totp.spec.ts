@@ -67,7 +67,6 @@ async function bootstrapOrgAdmin(request: APIRequestContext, email: string): Pro
 async function loginPassword(page: Page, email: string): Promise<void> {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(E2E_TEST_PASSWORD);
   await page.locator("#kc-login").click();
 }

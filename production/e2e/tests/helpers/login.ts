@@ -58,3 +58,38 @@ export async function irParaLoginDoKeycloak(page: Page): Promise<void> {
 export async function esperarTelaDeLoginDoKeycloak(page: Page): Promise<void> {
   await page.waitForURL(TELA_DE_LOGIN_DO_KEYCLOAK, { timeout: 30_000 });
 }
+
+/**
+ * Preenche credencial e entra — **numa submissão só**.
+ *
+ * Esta função existe por causa de uma pendência medida na Fase 2 (doc 19 §5.2.10) e corrigida
+ * na Fase 4. Usuário e senha ficam no MESMO formulário do Keycloak (`login.ftl`,
+ * `data-page-id=login-login`), mas 36 arquivos de spec faziam:
+ *
+ * ```ts
+ * await page.locator("#username").fill(email);
+ * await page.locator("#kc-login").click();   // <- submete com a senha VAZIA
+ * await page.locator("#password").fill(senha);
+ * await page.locator("#kc-login").click();
+ * ```
+ *
+ * O primeiro clique submetia o formulário **sem senha**, colhia "Nome de usuário ou senha
+ * inválida" e só o segundo entrava. Resultado medido nos eventos do próprio Keycloak, numa
+ * execução completa da suíte: **78 `LOGIN` e 78 `LOGIN_ERROR / invalid_user_credentials`** —
+ * uma falha de autenticação para cada login bem-sucedido, exatamente 1:1.
+ *
+ * Não era cosmético: o realm tem `bruteForceProtected: true` com
+ * `quickLoginCheckMilliSeconds: 1000` e `minimumQuickLoginWaitSeconds: 60`, ou seja, duas
+ * falhas do mesmo usuário a menos de um segundo rendem 60 segundos de espera imposta.
+ *
+ * Quem escrever spec nova usa esta função e não pensa mais no assunto.
+ */
+export async function entrarComCredencial(
+  page: Page,
+  email: string,
+  senha: string,
+): Promise<void> {
+  await page.locator("#username").fill(email);
+  await page.locator("#password").fill(senha);
+  await page.locator("#kc-login").click();
+}

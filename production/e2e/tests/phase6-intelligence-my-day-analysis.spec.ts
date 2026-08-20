@@ -59,7 +59,6 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 async function login(page: Page, email: string, password: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -92,7 +91,6 @@ async function loginWithForcedPasswordChange(
 ) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

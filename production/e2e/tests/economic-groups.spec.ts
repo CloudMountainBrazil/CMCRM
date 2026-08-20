@@ -20,7 +20,6 @@ const groupName = `Atlas Holding E2E ${stamp}`;
 async function loginAsAdmin(page: import("@playwright/test").Page, email: string, password: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -142,7 +141,6 @@ test("perfil Visualizador recebe 403 real ao tentar criar grupo econômico — l
   await page.waitForURL(/\/login$/);
   await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

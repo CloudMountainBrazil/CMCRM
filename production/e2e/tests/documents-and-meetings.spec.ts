@@ -32,7 +32,6 @@ const wavFixturePath = fileURLToPath(new URL("../fixtures/fixture.wav", import.m
 async function loginAsAdmin(page: import("@playwright/test").Page) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -135,7 +134,6 @@ test("reunião real: upload de gravação real, cliente morto no meio, Temporal 
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(meetingsAdminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

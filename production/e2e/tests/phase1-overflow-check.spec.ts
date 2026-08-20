@@ -38,7 +38,6 @@ test("telas novas da Fase 1 não estouram horizontalmente em 1366px e 390px", as
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
