@@ -1878,6 +1878,228 @@ falha ao código, repita a MESMA seleção e compare a duração; quando ela cai
 mudou foi a máquina, não o diff.
 ---
 
+### 5.5 — Fase 5: Análise de IA
+
+#### 5.5.0 — O enunciado descrevia o sintoma certo pela causa errada (armadilha nº 9, pela sexta vez)
+
+O prompt pede três coisas e dá três números. Dois dos três se confirmaram na medição desta
+árvore; o do meio não — e a diferença importa, porque muda o que precisava ser consertado.
+
+| O que o enunciado diz | O que a medição encontrou |
+|---|---|
+| campo de 320×66 dentro de um cartão de 880px | **confirmado**, com o cartão em 888px: `320×66` em 1440×900 |
+| "a da direita tinha 1.339px contra 460px da esquerda" | as duas colunas mediam **exatamente igual** — 1278px cada. O grid tem `align-items: stretch`, então a caixa da coluna curta é esticada até a altura da linha. O desequilíbrio é de **conteúdo**: 320px à esquerda contra 1278px à direita, razão 3,99 |
+| "era ela que fazia a PÁGINA inteira rolar" | **confirmado**: 519px de transbordo em 1440×900, 1070px em 360px, e 1703px em 360px com uma análise aberta |
+| sugestões e análises prontas sem rolagem própria | **confirmado**: zero painéis com rolagem própria, em qualquer largura |
+
+A consequência prática: medir "a altura das duas colunas", como o critério de aceite pede,
+só diz alguma coisa se separar **caixa** de **conteúdo**. A caixa é sempre igual em duas
+colunas e não prova nada; é o conteúdo que transborda. O script de medição desta fase reporta
+os dois números.
+
+#### 5.5.1 — Por que o campo tinha 320px, e por que a correção não é no design system
+
+`Field` (`packages/design-system/src/components/Input/Field.tsx:15`) carrega `max-w-80` fixo:
+
+```tsx
+<div className={cx("flex max-w-80 flex-col gap-1.5", className)}>
+```
+
+São exatamente os 320px medidos. Os 66px vêm de `rows={3}` com `text-xs` (3 × 16 + `py-2` +
+borda). Nada na tela de Análise de IA estava errado: ela usava o componente do jeito certo, e
+o componente tem o padrão certo — para um nome ou uma data dentro de um diálogo, que é onde
+`Field` aparece nas outras **29** telas que o usam.
+
+Errado era herdar esse padrão no **único campo desta tela**, que é o que a pessoa veio fazer
+aqui. Com 320px o próprio placeholder de exemplo ("compare o win rate deste ano com o do ano
+passado, por trimestre") não cabia em uma linha.
+
+Mexer no `max-w-80` do design system consertaria esta tela e mudaria 29 outras sem que
+ninguém tivesse medido nenhuma delas. A correção fica na página: `className="max-w-none"`, que
+`cx` resolve a favor de quem chama, porque ele usa `twMerge` — o último argumento vence
+(`packages/design-system/src/utils/cx.ts`, decisão da Fase 15 do doc 12).
+
+#### 5.5.2 — A tela passa a caber na altura, e só onde isso faz sentido
+
+O App Shell rola dentro de `<main class="flex-1 overflow-y-auto">`
+(`apps/web/src/pages/AppShellLayout.tsx:103`), não no documento. Uma tela que se declara
+`lg:h-full lg:min-h-0` ocupa exatamente aquela altura, e a partir daí quem rola é quem ela
+mandar rolar:
+
+- a **coluna do resultado** ganha uma área rolante (`ai-analysis-result`) e o cartão do pedido
+  fica fora dela, `shrink-0` — que é o que "campo ancorado" sempre quis dizer no comentário
+  do componente, e não era verdade: com gráfico e tabela na tela, o campo ficava centenas de
+  pixels abaixo da dobra e refinar exigia rolar de volta;
+- a **lateral** (`ai-analysis-aside`) rola sozinha;
+- cada lista de painel tem seu próprio teto (`max-h-*` + `overflow-y-auto`).
+
+**Abaixo de `lg` a página volta a rolar, de propósito.** Empilhar duas áreas de rolagem
+independentes numa tela de 360px troca uma rolagem legítima por duas armadilhas: o dedo
+raramente acerta qual delas quer mover. O que a fase entrega em telas estreitas é o teto por
+painel, que corta o transbordo pela metade sem inventar um modo novo de navegar. O padrão de
+alternância da Fase 3 (`EmailQueueView`, `leitorNaFrente`) **não** se aplica aqui: lá as duas
+colunas eram o mesmo assunto em dois passos (lista → leitor); aqui a lateral é apoio, e
+escondê-la atrás de um botão tiraria da tela justamente o que responde "por onde começo?".
+
+#### 5.5.3 — Salvar e agendar mudaram de coluna de dono
+
+"Salvar esta análise como" e "Agendar este pedido como" moravam dentro do cartão do pedido.
+Com o cartão ancorado, isso faria a barra fixa passar de ~150px para ~300px de altura — 40% da
+área útil — exatamente no momento em que existe um resultado para ler.
+
+Os dois blocos agem sobre **o resultado que está na tela**, não sobre o próximo pedido, então
+foram para o rodapé do resultado, dentro da área rolante. Nenhum campo, id ou rótulo mudou:
+`#save-name`, `#schedule-name`, `#schedule-cadence` e os botões "Salvar"/"Agendar" continuam
+onde a `ai-analysis.spec.ts` os procura (ela passou em 31,2s na execução final).
+
+#### 5.5.4 — A medição, antes e depois
+
+Login real da conta de inventário, quatro larguras, dois estados
+(`~/e2e-runs/fase5/capture-fase5.mjs`; capturas em `ia-antes/` e `ia-depois/`). "Conteúdo" é o
+que os filhos da coluna de fato ocupam; "transbordo" é `main.scrollHeight − main.clientHeight`,
+ou seja, quanto a página inteira rola.
+
+**Estado inicial (tela recém-aberta):**
+
+| Largura | Conteúdo esq. | Conteúdo dir. | Razão | Transbordo | Campo | Painéis rolantes |
+|---|---|---|---|---|---|---|
+| 1440 | 320 → **759** | 1278 → **984** | 3,99 → **1,30** | 519 → **0** | 320×66 → **854×96** | 0 → **2** |
+| 1024 | 320 → **627** | 1278 → **984** | 3,99 → **1,57** | 651 → **0** | 320×66 → **438×96** | 0 → **2** |
+| 768 | 320 → **350** | 1113 → **833** | 3,48 → **2,38** | 566 → **316** | 320×66 → **518×96** | 0 → **2** |
+| 360 | 320 → **350** | 1294 → **833** | 4,04 → **2,38** | 1070 → **639** | 262×66 → **262×96** | 0 → **2** |
+
+**Com uma análise aberta** (uma execução real do agente `analise-ia`, salva no tenant para que
+as duas medições comparem a mesma coisa):
+
+| Largura | Transbordo antes | Transbordo depois | Painéis rolantes |
+|---|---|---|---|
+| 1440 | 519 | **0** | 3 |
+| 1024 | 651 | **0** | 3 |
+| 768 | 1204 | **954** | 2 |
+| 360 | 1703 | **1272** | 2 |
+
+Em 1440 e 1024 a página deixou de rolar: **zero**. Em 768 e 360 ela rola menos — 44% e 40% a
+menos com o resultado aberto — e isso é o teto por painel funcionando, não a tela cabendo.
+Rolagem horizontal do documento: **0px em todas as oito medições**, antes e depois.
+
+O campo saiu de 37% da largura útil do cartão para **>99%** (854 de 856 em 1440), e de 66 para
+96px de altura.
+
+#### 5.5.5 — A prova que fica no repositório
+
+`e2e/tests/ai-analysis-geometry.spec.ts` (**nova**) mede os três entregáveis na tela real, com
+login real e org criada pelo bootstrap:
+
+1. o campo ocupa mais de 95% da largura útil do cartão, tem mais de 320px e ao menos 90px de
+   altura, e está `toBeInViewport()` sem rolar nada — que é o teste do "ancorado";
+2. o transbordo do `<main>` é ≤ 1px em 1440×900 **e em 1024×700**. A segunda largura é a
+   escolha que dá força à prova: é a menor área em que a tela ainda usa duas colunas, e a
+   galeria de análises prontas sozinha (catálogo do backend, sempre presente) já é maior do
+   que a altura disponível. Passar ali significa que a arquitetura contém a rolagem, não que
+   havia pouco conteúdo;
+3. a lateral e a galeria têm `overflow-y: auto` computado, a galeria rola de verdade
+   (`scrollHeight > clientHeight`), e **rolar a lateral até o fim não move a página** — que é
+   a definição operacional de "sem arrastar a página";
+4. em 360px o campo continua ocupando a largura toda.
+
+Roda em **7,5s**.
+
+#### 5.5.6 — Um achado que esta fase não corrigiu, e a prova de que ele não é dela
+
+O rótulo `1.000.000` do eixo Y do gráfico de barras aparece cortado ("000.000"). Medido:
+o texto começa em **x=237** e a área do gráfico começa em **x=248** — ele transborda 11px à
+esquerda e o SVG o corta. Os rótulos de 7 caracteres ("250.000", 44px de largura) cabem; os de
+9 ("1.000.000", 54px) não.
+
+Provado que é **pré-existente**, pelo procedimento que o §5.3 já usou: `git stash` do diff da
+fase, mesma medição, **x=237 igualmente**. A largura da coluna do resultado não muda com esta
+fase (888px antes e depois), então o gráfico tem exatamente a mesma caixa.
+
+Não foi corrigido aqui porque a causa é a largura reservada ao eixo em `MetricBarChart`, no
+design system — o mesmo raciocínio do §5.5.1: consertar um número desta tela mexendo num
+componente que outras telas usam, sem medir nenhuma delas, é trocar um defeito visível por um
+risco invisível. **Fica para a Fase 6**, que é a fase que toca o design system por mandato.
+
+#### 5.5.7 — Comparação com a referência
+
+Referência tirada **antes de qualquer alteração**, com a árvore limpa, e execução final na
+árvore que vai para o commit — as duas fora do gate recursivo, com
+`CMCRM_API_URL_BASE=https://192.168.3.197:3000/api` (armadilha nº 1 do programa).
+
+| Spec | Referência | Final | Leitura |
+|---|---|---|---|
+| `ai-analysis-geometry.spec.ts` (**nova**) | — | **✓** 7,5s | os três entregáveis, na tela |
+| `ai-analysis.spec.ts` | ✓ | **✓** 31,2s | a análise real continua rodando, salvando e reabrindo |
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | estrutural (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | estrutural (mesma causa) |
+| `phase4-visual.spec.ts:75` | ✘ | ✘ | mesma causa estrutural (§5.3.8): sem decisores, a aba Hierarquia fica vazia |
+| `mfa-totp.spec.ts:74` | ✘ 2,0 min | **✓** | contenção, provado (§5.5.7.1) |
+| `cnpj-enrichment.spec.ts:20` | ✓ | ✘ 28,3s | contenção, provado (§5.5.7.1) |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ 4,0 min | ✘ 4,0 min | **não é contenção** (§5.5.7.1) |
+
+**Referência: 68 passed · 5 failed (27,1 min). Final: 69 passed · 5 failed (24,7 min).** Uma a
+mais no verde — a spec nova — e o mesmo número de falhas, com uma troca entre as duas specs
+que este programa já conhece por nome.
+
+#### 5.5.7.1 — Duas das três eram a máquina; a terceira mudou de classificação
+
+Repetida a MESMA seleção isolada, na árvore final, com o host frio (load 2,68 contra 6,89 no
+instante em que `cnpj-enrichment` caiu):
+
+| Spec | Na suíte | Repetida isolada | Veredito |
+|---|---|---|---|
+| `cnpj-enrichment.spec.ts:20` | ✘ 28,3s | **✓ 25,6s** | contenção |
+| `mfa-totp.spec.ts:74` | ✘ 2,0 min (na referência) | **✓ 10,1s** | contenção — de 2,0 min para 10,1s |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ 4,0 min | **✘ 4,0 min** | **reprodutível** |
+
+As duas primeiras seguem o padrão que o §5.3.8.1 descreveu: quando a duração desaba na
+repetição, o que mudou foi a máquina, não o código. `mfa-totp` é a mesma spec cuja
+intermitência a Fase 2 mediu em **27% (3 falhas em 11 execuções)**, sempre por timeout e nunca
+por asserção.
+
+**A terceira precisa de correção de registro.** O §5.3.8.1 classificou
+`phase1-profiles-and-user-lifecycle.spec.ts:99` como contenção, e naquela medição era: 4,0 min
+com falha → 23,6s passando. **Hoje não é.** Ela falha na referência (antes de qualquer linha
+desta fase), falha na execução final e falha repetida isolada com o host frio — sempre em
+4,0 min, sempre estourando o teto de 240s no **terceiro** login real da spec
+(`loginReal`, linha 152), com `Target page, context or browser has been closed`.
+
+Não é regressão da Fase 5 — está na referência, que é o que o critério de aceite compara. Mas
+deixou de ser flutuação de máquina e virou falha estável, e ficar repetindo "é contenção"
+porque uma vez foi seria exatamente o erro que o §5.3.8.1 ensinou a não cometer. **Fica como
+pendência aberta, sem dono declarado**: a spec exercita criação de perfil, restrição de módulo
+e desativação de usuário — nada que esta fase toque.
+
+#### 5.5.8 — O que NÃO foi provado
+
+1. **A tela em 768 e 360 continua rolando a página** — por decisão, não por omissão (§5.5.2). O
+   que a fase mediu ali é redução de transbordo (−44% e −40% com resultado aberto), não
+   ausência dele.
+2. **A barra de navegação em 768px** ocupa 216 dos 768 pixels, expandida. É do App Shell, é
+   pré-existente e é assunto da **Fase 7** (responsividade das 25 rotas) — não foi tocada.
+3. **O estado com muitas conversas, salvas e agendadas** não foi medido com volume: o tenant de
+   inventário tem 1 conversa, 1 análise salva e 0 agendamentos. Os tetos desses três painéis
+   (`max-h-36`/`max-h-40`) foram dimensionados por cálculo, não por medição com dado real.
+
+#### 5.5.9 — Observações que atravessam para as fases seguintes
+
+1. **`Field` limita todo campo a `max-w-80`.** Quando um campo é o assunto da tela e não um
+   item de formulário, o override é `className="max-w-none"` na página. Vale para a Fase 6,
+   que vai encontrar isso de novo.
+2. **Medir coluna é medir conteúdo, não caixa.** Em `grid`/`flex` com stretch, as caixas
+   sempre têm a mesma altura e o número não significa nada.
+3. **`h-full` na raiz da página é o contrato do App Shell** para telas que não devem rolar:
+   quem rola é `<main>`, e uma tela que se declara `h-full` decide sozinha onde a rolagem mora.
+4. **O rótulo do eixo Y do `MetricBarChart` corta em 9 caracteres** (§5.5.6) — pendência com
+   dono declarado na Fase 6.
+5. **`phase1-profiles-and-user-lifecycle.spec.ts:99` deixou de ser contenção** (§5.5.7.1):
+   falha estável em 4,0 min, no terceiro login da spec. Sem dono ainda.
+6. **`pgrep -f "playwright test"` casa com o próprio laço de espera** que o usa — um
+   `until ! pgrep -f "playwright test"` nunca termina, e a suíte parece estar rodando por
+   tempo indeterminado depois de ter acabado. Use `pgrep -f "[p]laywright test"`.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

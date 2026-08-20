@@ -295,7 +295,7 @@ export function AiAnalysisPage() {
   if (loading) return <SkeletonStack />;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <header className="flex flex-col gap-0.5">
         <h1 className="text-xl font-semibold text-text">Análise de IA</h1>
         <p className="max-w-3xl font-sans text-[13px] text-text-soft">
@@ -311,93 +311,73 @@ export function AiAnalysisPage() {
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid grid-cols-1 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* ───────────────────────── resultado: o protagonista ──────────────────────────── */}
-        <div className="flex flex-col gap-3">
-          {openedSaved ? (
-            <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-sans text-sm font-semibold text-text">{openedSaved.name}</h2>
-                <Button
-                  variant="secondary"
-                  onClick={() => submit(openedSaved.prompt, { title: openedSaved.name })}
-                >
-                  Rodar de novo
-                </Button>
-              </div>
-              <p className="font-sans text-[11px] text-text-muted">Pedido: {openedSaved.prompt}</p>
-              <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
-            </section>
-          ) : thread ? (
-            <section className="flex flex-col gap-3">
-              {thread.turns.map((turn) =>
-                turn.role === "user" ? (
-                  <div
-                    key={turn.id}
-                    className="self-end rounded-ds border border-border bg-page-bg px-3.5 py-2.5 font-sans text-[13px] text-text lg:max-w-[80%]"
+        <div className="flex flex-col gap-3 lg:min-h-0">
+          {/*
+           * O resultado rola dentro de si, e não empurrando a página: o campo de pedido
+           * embaixo dele só é "ancorado" — como o desenho da tela sempre disse que era — se
+           * continuar visível quando a resposta é longa. Antes desta fase uma análise com
+           * gráfico e tabela empurrava o campo para centenas de pixels abaixo da dobra, e
+           * refinar exigia rolar de volta.
+           */}
+          <div
+            data-testid="ai-analysis-result"
+            className="flex flex-col gap-3 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1"
+          >
+            {openedSaved ? (
+              <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-sans text-sm font-semibold text-text">{openedSaved.name}</h2>
+                  <Button
+                    variant="secondary"
+                    onClick={() => submit(openedSaved.prompt, { title: openedSaved.name })}
                   >
-                    {turn.content}
-                  </div>
-                ) : (
-                  <div
-                    key={turn.id}
-                    className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4"
-                  >
-                    <ResultView
-                      title={turn.output?.title}
-                      summary={turn.output?.summary ?? turn.content}
-                      blocks={turn.output?.blocks}
-                    />
-                  </div>
-                ),
-              )}
-              {running ? (
-                <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                  <SkeletonStack />
+                    Rodar de novo
+                  </Button>
                 </div>
-              ) : null}
-            </section>
-          ) : (
-            <EmptyState
-              title="Nenhuma análise aberta"
-              description="Escolha uma análise pronta da galeria, siga uma sugestão do seu dado, ou escreva o que você quer entender."
-            />
-          )}
-
-          {/* ───────────────── campo ancorado: é onde o refinamento acontece ─────────────── */}
-          <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4">
-            <Field
-              htmlFor="analysis-prompt"
-              label={thread ? "Refinar esta análise" : "O que você quer analisar?"}
-            >
-              <Textarea
-                id="analysis-prompt"
-                rows={3}
-                value={prompt}
-                onChange={(event) => setPrompt(event.target.value)}
-                placeholder={
-                  thread
-                    ? "Ex.: agora só do último trimestre, separando por vendedor"
-                    : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
-                }
-              />
-            </Field>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
-                {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
-              </Button>
-              {thread ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setThread(null);
-                    setPrompt("");
-                  }}
-                >
-                  Nova análise
-                </Button>
-              ) : null}
-            </div>
+                <p className="font-sans text-[11px] text-text-muted">
+                  Pedido: {openedSaved.prompt}
+                </p>
+                <ResultView summary={openedSaved.summary} blocks={openedSaved.blocks} />
+              </section>
+            ) : thread ? (
+              <section className="flex flex-col gap-3">
+                {thread.turns.map((turn) =>
+                  turn.role === "user" ? (
+                    <div
+                      key={turn.id}
+                      className="self-end rounded-ds border border-border bg-page-bg px-3.5 py-2.5 font-sans text-[13px] text-text lg:max-w-[80%]"
+                    >
+                      {turn.content}
+                    </div>
+                  ) : (
+                    <div
+                      key={turn.id}
+                      className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4"
+                    >
+                      <ResultView
+                        title={turn.output?.title}
+                        summary={turn.output?.summary ?? turn.content}
+                        blocks={turn.output?.blocks}
+                      />
+                    </div>
+                  ),
+                )}
+                {running ? (
+                  <div className="rounded-ds border border-border bg-surface px-4 py-4">
+                    <SkeletonStack />
+                  </div>
+                ) : null}
+              </section>
+            ) : (
+              <div className="flex flex-1 items-center justify-center">
+                <EmptyState
+                  title="Nenhuma análise aberta"
+                  description="Escolha uma análise pronta da galeria, siga uma sugestão do seu dado, ou escreva o que você quer entender."
+                />
+              </div>
+            )}
 
             {lastAssistantTurn?.aiRunId && !running ? (
               <div className="flex flex-col gap-3 border-t border-border pt-3">
@@ -449,18 +429,65 @@ export function AiAnalysisPage() {
                 </div>
               </div>
             ) : null}
+          </div>
+
+          {/* ───────────────── campo ancorado: é onde o refinamento acontece ─────────────── */}
+          <section
+            data-testid="ai-analysis-composer"
+            className="flex shrink-0 flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4"
+          >
+            <Field
+              className="max-w-none"
+              htmlFor="analysis-prompt"
+              label={thread ? "Refinar esta análise" : "O que você quer analisar?"}
+            >
+              <Textarea
+                id="analysis-prompt"
+                className="min-h-24"
+                rows={4}
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+                placeholder={
+                  thread
+                    ? "Ex.: agora só do último trimestre, separando por vendedor"
+                    : "Ex.: compare o win rate deste ano com o do ano passado, por trimestre"
+                }
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => submit(prompt, { threadId: thread?.id })} disabled={running}>
+                {running ? "Analisando…" : thread ? "Refinar" : "Analisar"}
+              </Button>
+              {thread ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setThread(null);
+                    setPrompt("");
+                  }}
+                >
+                  Nova análise
+                </Button>
+              ) : null}
+            </div>
           </section>
         </div>
 
         {/* ───────────────────────── lateral: por onde começar ──────────────────────────── */}
-        <aside className="flex flex-col gap-4">
+        <aside
+          data-testid="ai-analysis-aside"
+          className="flex flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pr-1"
+        >
           <SideCard title="Sugestões do seu dado" hint="Variação detectada no banco, sem IA.">
             {suggestions.length === 0 ? (
               <p className="font-sans text-[12px] text-text-muted">
                 Nenhuma variação relevante entre este mês e o anterior.
               </p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul
+                data-testid="ai-analysis-suggestions"
+                className="flex max-h-44 flex-col gap-2 overflow-y-auto pr-0.5 lg:max-h-64"
+              >
                 {suggestions.map((suggestion) => (
                   <li key={suggestion.key}>
                     <button
@@ -488,7 +515,10 @@ export function AiAnalysisPage() {
           </SideCard>
 
           <SideCard title="Análises prontas">
-            <ul className="flex flex-col gap-1.5">
+            <ul
+              data-testid="ai-analysis-gallery"
+              className="flex max-h-52 flex-col gap-1.5 overflow-y-auto pr-0.5 lg:max-h-72"
+            >
               {gallery.map((item) => (
                 <li key={item.key}>
                   <button
@@ -512,7 +542,7 @@ export function AiAnalysisPage() {
             {threads.length === 0 ? (
               <p className="font-sans text-[12px] text-text-muted">Nenhuma conversa ainda.</p>
             ) : (
-              <ul className="flex flex-col gap-1">
+              <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto pr-0.5 lg:max-h-44">
                 {threads.slice(0, 8).map((item) => (
                   <li key={item.id}>
                     <button
@@ -532,7 +562,7 @@ export function AiAnalysisPage() {
             {saved.length === 0 ? (
               <p className="font-sans text-[12px] text-text-muted">Nenhuma análise salva.</p>
             ) : (
-              <ul className="flex flex-col gap-1">
+              <ul className="flex max-h-36 flex-col gap-1 overflow-y-auto pr-0.5 lg:max-h-44">
                 {saved.slice(0, 8).map((item) => (
                   <li key={item.id} className="flex items-center justify-between gap-2">
                     <button
@@ -565,7 +595,7 @@ export function AiAnalysisPage() {
             {schedules.length === 0 ? (
               <p className="font-sans text-[12px] text-text-muted">Nenhuma análise agendada.</p>
             ) : (
-              <ul className="flex flex-col gap-2">
+              <ul className="flex max-h-40 flex-col gap-2 overflow-y-auto pr-0.5 lg:max-h-52">
                 {schedules.map((schedule) => (
                   <li
                     key={schedule.id}
