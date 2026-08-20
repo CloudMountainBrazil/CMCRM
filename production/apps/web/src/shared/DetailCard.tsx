@@ -1,0 +1,79 @@
+import type { ReactNode } from "react";
+import { SectionCard, STACK_INSIDE } from "design-system";
+
+/**
+ * **Cartão e linha de ficha** — doc 19 Fase 6 (leva 2, telas de detalhe).
+ *
+ * `AccountCard`, `ListRow` e `CardEmpty` estavam **triplicados literalmente**: uma cópia em
+ * `CompanyDetailPage.tsx`, outra em `OpportunityDetailPage.tsx` e outra em
+ * `EconomicGroupDetailPage.tsx` — 23 usos de `AccountCard`, 29 de `ListRow` e 13 de
+ * `CardEmpty`, todos apontando para definições diferentes do mesmo componente. As três já
+ * tinham divergido: só a do grupo econômico aceita `action` no cabeçalho e só a dela tem
+ * `onRemove` na linha. Duplicar assim é exatamente como as 18 telas divergiram da primeira
+ * vez, e é o que esta fase existe para acabar.
+ *
+ * **`AccountCard` agora é um `SectionCard`**, não uma superfície própria. Isso muda dois
+ * números de propósito:
+ *
+ * - o padding do cartão passa de `px-3.5 py-3` para `px-4 py-3.5`, a densidade confortável
+ *   declarada em `foundations/layout.ts` — conteúdo de ficha é conteúdo de leitura;
+ * - o rótulo passa de 11px maiúsculo `text-muted` para 13px semibold `text-text`, a escala
+ *   de rótulo de bloco do design system. Eram **dois vocabulários** para a mesma ideia
+ *   convivendo no mesmo produto; agora é um.
+ *
+ * O nível semântico fica em `h3` porque estes cartões vivem sob o `h1` da ficha — o
+ * `SectionCard` separa nível semântico de escala visual justamente para isto (§5.0.4).
+ */
+export function AccountCard({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** Ação do bloco, à direita do rótulo. Só o Grupo econômico usava; agora todos podem. */
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <SectionCard title={title} actions={action} headingLevel={3} bodyClassName={STACK_INSIDE}>
+      {children}
+    </SectionCard>
+  );
+}
+
+/**
+ * Linha de par nome/valor dentro de um `AccountCard`.
+ *
+ * `onRemove` é o superconjunto das três cópias: só a do grupo econômico o tinha, e as outras
+ * duas teriam de reimplementar a linha inteira para ganhar um botão de remover.
+ */
+export function ListRow({
+  name,
+  meta,
+  onRemove,
+}: {
+  name: string;
+  meta?: string;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
+      <span className="flex-1 font-semibold text-text">{name}</span>
+      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
+      {onRemove ? (
+        <button
+          type="button"
+          className="text-[11px] text-danger hover:underline"
+          onClick={onRemove}
+        >
+          Remover
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** Vazio de bloco dentro de uma ficha — uma linha, sem a moldura do `EmptyState` de rota. */
+export function CardEmpty({ children }: { children: ReactNode }) {
+  return <p className="font-sans text-xs text-text-muted">{children}</p>;
+}

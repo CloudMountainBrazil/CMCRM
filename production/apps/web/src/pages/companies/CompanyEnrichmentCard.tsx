@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, Pencil, RefreshCw } from "lucide-react";
-import { Badge, type BadgeVariant, Button, Dialog, Field, Input } from "design-system";
+import { Badge, type BadgeVariant, Button, Dialog, Field, Input, SectionCard } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
 import {
@@ -400,11 +400,11 @@ export function CompanyEnrichmentCard({
   );
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Dados enriquecidos
-        </h4>
+    <SectionCard
+      title="Dados enriquecidos"
+      headingLevel={3}
+      bodyClassName="flex flex-col gap-2.5"
+      actions={
         <Button
           type="button"
           variant="secondary"
@@ -414,8 +414,8 @@ export function CompanyEnrichmentCard({
           <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
           {running ? "Enriquecendo…" : "Enriquecer agora"}
         </Button>
-      </div>
-
+      }
+    >
       {/**
        * Escopo 4: "situação cadastral irregular é risco comercial — destaque visual". Sobe para
        * o topo com cor de alerta em vez de ficar como mais uma linha da lista.
@@ -539,7 +539,7 @@ export function CompanyEnrichmentCard({
           </div>
         </div>
       </Dialog>
-    </div>
+    </SectionCard>
   );
 }
 
