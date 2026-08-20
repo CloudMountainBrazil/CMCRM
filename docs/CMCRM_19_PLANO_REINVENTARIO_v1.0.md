@@ -2469,6 +2469,35 @@ dois sentidos.
    `locator("li")`; trocar a marcação de uma lista quebra a spec **e** a leitura por leitor de
    tela, e as duas coisas apontam para a mesma conclusão.
 
+#### 5.6.12 — Merge e revalidação da base
+
+**PR #35**, base `eng/fase-03-worker-identidade-dados-auditoria-qualidade` (a branch de
+integração da cadeia — **não** `master`, que segue oito fases atrás e depende do PR #28, ainda
+aberto). CI **11/11 verde** (`container-scan` em *skipping*, como nas fases anteriores),
+confirmada por `gh pr checks` antes do merge, com autorização explícita do dono.
+
+Merge em `0f8887e` — 40 arquivos, 1.235 inserções, 640 remoções, e um arquivo novo
+(`production/apps/web/src/shared/DetailCard.tsx`, o cartão de ficha que substituiu as três
+cópias). Base revalidada depois, com a árvore limpa:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 139 warnings**, com as duas regras do design system ligadas |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Testes de unidade | **api 270/270 · web 101/101 · design-system 97/97 · db 3/3** |
+| Raio de impacto e2e | **22/22** |
+
+O raio de impacto substitui a suíte completa aqui pela decisão do dono registrada em 12/08: a
+suíte inteira roda na execução final da fase — que já rodou, em 69/5 contra a referência de 70/4
+— e na última fase do programa. Entraram nele as specs das quatro levas (`companies-people`,
+`opportunities-funnel`, `economic-groups`, `documents-and-meetings`, `report-definitions`,
+`phase5-pipeline-targets-and-reports`, `analytics-audit`), o catálogo de padrões
+(`patterns-catalog`, que renderiza os componentes convertidos pelo build real) e as duas specs
+de responsividade (`navigation-and-responsiveness` e `phase1-overflow-check`) — estas porque a
+fase mexeu em altura, padding e rolagem, que é o que elas medem.
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
