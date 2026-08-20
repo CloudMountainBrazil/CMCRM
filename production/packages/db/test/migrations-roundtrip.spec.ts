@@ -46,6 +46,9 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
   return tables.some((t) => t.name === tableName);
 }
 
+/** Sobe a cada migration nova. Vive aqui e em `migrate-lifecycle.spec.ts` — os dois precisam subir juntos. */
+const TOTAL_DE_MIGRATIONS = 64;
+
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;
 
@@ -61,7 +64,13 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     await ctx.pool.end();
   });
 
-  it("migrateToLatest() aplica as 63 migrations sem erro e o schema real existe (tabela organizations)", async () => {
+  /**
+   * Doc 19 Fase 4 — o número saiu de dentro da asserção. Ele estava cravado em dois lugares
+   * (aqui e em `apps/api/test/migrations/migrate-lifecycle.spec.ts`), e a migration desta
+   * fase atualizou um e não o outro: a validação local passou e a CI reprovou, porque
+   * `pnpm --filter api test` não alcança `packages/db`. O gate é `pnpm test`, recursivo.
+   */
+  it(`migrateToLatest() aplica as ${TOTAL_DE_MIGRATIONS} migrations sem erro e o schema real existe (tabela organizations)`, async () => {
     const { error, results } = await ctx.migrator.migrateToLatest();
     expect(error).toBeUndefined();
     expect(results?.some((r) => r.status === "Error")).toBe(false);
@@ -100,7 +109,7 @@ describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3,
     const backUp = await ctx.migrator.migrateToLatest();
     expect(backUp.error).toBeUndefined();
     expect(backUp.results?.some((r) => r.status === "Error")).toBe(false);
-    expect(backUp.results?.length).toBe(63);
+    expect(backUp.results?.length).toBe(TOTAL_DE_MIGRATIONS);
     expect(await tableExists(ctx.db, "organizations")).toBe(true);
     expect(await tableExists(ctx.db, "today_digest_preferences")).toBe(true);
   }, 120_000);
