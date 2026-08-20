@@ -155,6 +155,8 @@ function buildCommunication(overrides: Partial<CommunicationDto> = {}): Communic
     contactEmail: "",
     contactName: "Carlos Comprador",
     subject: null,
+    messageCount: 1,
+    hasAttachments: false,
     status: "aguardando_humano",
     companyId: "company-1",
     companyName: "Empresa Azul",

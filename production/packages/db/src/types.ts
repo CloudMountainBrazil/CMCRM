@@ -887,6 +887,12 @@ export interface CommunicationsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Endereço de e-mail como ele aparece no cabeçalho RFC 5322 — doc 19 Fase 3. `name` é null quando o cabeçalho traz só o endereço. */
+export interface EmailAddressEntry {
+  address: string;
+  name: string | null;
+}
+
 /** Dono: módulo `communications`. `wa_message_id` é a chave real de idempotência contra reentrega do webhook da Meta (ADR 0007 §4.4); `external_message_id` cumpre o mesmo papel para 'email' (Fase 7, `Message-Id`/`internetMessageId`). */
 export interface CommunicationMessagesTable {
   id: Generated<string>;
@@ -902,6 +908,18 @@ export interface CommunicationMessagesTable {
   wa_message_id: string | null;
   /** Chave de idempotência real para mensagens de e-mail (Fase 7) — nunca reaproveitar `wa_message_id` para isso. */
   external_message_id: string | null;
+  /** Remetente REAL desta mensagem (doc 19 Fase 3, migration 0067) — não confundir com `communications.contact_email`, que é o contato da thread inteira. Null em mensagem anterior à migration (D08: nada de backfill, a tela diz que não sabe). */
+  from_address: string | null;
+  /** Nome exibido do remetente, quando o cabeçalho traz um. */
+  from_name: string | null;
+  /** Destinatários desta mensagem, na ordem do cabeçalho. **`null` é "não sabemos"; `[]` é "sabemos, e não havia ninguém"** — a distinção é o que permite a tela dizer a verdade sobre mensagem antiga (doc 19 Fase 3). */
+  to_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Cópia desta mensagem. Mesma regra de `null` vs `[]` de `to_addresses`. */
+  cc_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Cópia oculta — só existe no que ESTE sistema enviou (um e-mail recebido nunca revela o Cco de quem o mandou). Mesma regra de `null` vs `[]`. */
+  bcc_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Assunto desta mensagem — pode divergir do da thread (`Re:`, `Fwd:`, assunto trocado no meio da conversa), que é fixado na criação e nunca sobrescrito. */
+  subject: string | null;
   /** 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null. */
   delivery_status: string | null;
   author_user_id: string | null;

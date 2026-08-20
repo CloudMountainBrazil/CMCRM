@@ -21,6 +21,8 @@ import {
   formatTimestamp,
 } from "./communications-shared.js";
 import { RichTextEditor } from "./RichTextEditor.js";
+import { EmailMessageHeader } from "./EmailMessageHeader.js";
+import { splitQuotedHtml, splitQuotedText } from "./email-quote.js";
 
 type Folder = "inbox" | "sent" | "all";
 type ComposerMode = "reply" | "forward" | "note";
@@ -58,12 +60,15 @@ function filterByFolder(emails: CommunicationDto[], folder: Folder): Communicati
   return emails;
 }
 
-function threadDisplaySubject(
-  subject: string | null,
-  contactName: string | null,
-  contactEmail: string | null,
-): string {
-  return subject ?? contactName ?? contactEmail ?? "(sem assunto)";
+/**
+ * doc 19 Fase 3, entregável 2: o fallback antigo mostrava o NOME ou o E-MAIL do contato no
+ * lugar do assunto — a mesma tipografia, a mesma posição, nenhuma diferença visual. Seis das
+ * doze threads de e-mail não têm assunto, e todas as seis apareciam como se tivessem um.
+ * Assunto que não existe agora diz que não existe; quem é o contato já está na linha de
+ * baixo, tanto na lista quanto no leitor.
+ */
+function threadDisplaySubject(subject: string | null): string {
+  return subject?.trim() ? subject : "(sem assunto)";
 }
 
 function CollapsedMessageRow({
@@ -77,10 +82,14 @@ function CollapsedMessageRow({
   contactEmail: string | null;
   onExpand: () => void;
 }) {
+  // doc 19 Fase 3: com cabeçalho por mensagem, quem mandou é o remetente REAL dela — o
+  // contato da thread só entra quando a mensagem é antiga e não tem cabeçalho nenhum.
   const label =
-    message.direction === "inbound"
+    message.fromName ??
+    message.fromAddress ??
+    (message.direction === "inbound"
       ? (contactName ?? contactEmail ?? "Contato")
-      : (message.authorName ?? "Você");
+      : (message.authorName ?? "Você"));
   const snippet =
     message.kind === "note" ? `Nota interna: ${message.body ?? ""}` : (message.body ?? "");
   return (
@@ -120,7 +129,7 @@ function FolderRail({
 }) {
   return (
     <div
-      className="flex w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5"
+      className="hidden w-44 flex-shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border bg-neutral-50 p-2.5 md:flex"
       data-testid="email-folder-rail"
     >
       {(["inbox", "sent", "all"] as Folder[]).map((f) => (
@@ -179,7 +188,7 @@ function ThreadList({
 }) {
   return (
     <div
-      className="flex w-72 flex-shrink-0 flex-col overflow-y-auto border-r border-border"
+      className="flex w-full min-w-0 flex-shrink-0 flex-col overflow-y-auto border-r border-border md:w-72"
       data-testid="email-thread-list"
     >
       {emails.map((communication) => (
@@ -194,18 +203,35 @@ function ThreadList({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="truncate font-sans text-[13px] font-semibold text-text">
-              {threadDisplaySubject(
-                communication.subject,
-                communication.contactName,
-                communication.contactEmail,
-              )}
+              {threadDisplaySubject(communication.subject)}
             </span>
             <Badge variant={STATUS_VARIANT[communication.status]}>
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="truncate font-sans text-[12px] text-text-muted">
-            {communication.contactName ?? communication.contactEmail ?? "—"}
+          <span className="flex items-center gap-1.5 font-sans text-[12px] text-text-muted">
+            <span className="min-w-0 truncate">
+              {communication.contactName ?? communication.contactEmail ?? "—"}
+            </span>
+            {communication.messageCount > 1 ? (
+              <span
+                className="flex-shrink-0 rounded-full bg-mist px-1.5 font-sans text-[10.5px] font-semibold text-accent"
+                data-testid="email-thread-message-count"
+                title={`${communication.messageCount} mensagens nesta conversa`}
+              >
+                {communication.messageCount}
+              </span>
+            ) : null}
+            {communication.hasAttachments ? (
+              <span
+                className="flex-shrink-0"
+                data-testid="email-thread-attachment-mark"
+                title="Esta conversa tem anexo"
+                aria-label="Esta conversa tem anexo"
+              >
+                📎
+              </span>
+            ) : null}
           </span>
           <span className="truncate font-sans text-[12px] text-text-muted">
             {communication.lastMessagePreview ?? "—"}
@@ -234,7 +260,7 @@ function MessageHistory({
   olderMessages: CommunicationMessageDto[];
   latestMessage: CommunicationMessageDto | undefined;
   expandedMessageIds: Set<string>;
-  selected: { contactName: string | null; contactEmail: string | null };
+  selected: { contactName: string | null; contactEmail: string | null; subject: string | null };
   onExpand: (messageId: string) => void;
 }) {
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
@@ -396,6 +422,7 @@ function ComposerPanel({
               <Input
                 value={subject}
                 onChange={(event) => onSubjectChange(event.target.value)}
+                placeholder="Assunto desta conversa"
                 className="flex-1"
               />
             </div>
@@ -446,6 +473,7 @@ function ReaderPane({
   composerOpen,
   onOpenComposer,
   onClaim,
+  onVoltarParaLista,
   composerProps,
 }: {
   selected: CommunicationDto | null;
@@ -459,6 +487,7 @@ function ReaderPane({
   composerOpen: boolean;
   onOpenComposer: (mode: ComposerMode) => void;
   onClaim: () => void;
+  onVoltarParaLista: () => void;
   composerProps: Parameters<typeof ComposerPanel>[0];
 }) {
   if (!selected) {
@@ -472,12 +501,20 @@ function ReaderPane({
   }
   return (
     <div className="relative flex min-w-0 flex-1 flex-col" data-testid="email-reader">
-      <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-        <div className="flex flex-col">
-          <span className="font-sans text-[14px] font-semibold text-text">
-            {threadDisplaySubject(selected.subject, selected.contactName, selected.contactEmail)}
+      <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-border px-4 py-2.5">
+        <button
+          type="button"
+          onClick={onVoltarParaLista}
+          className="-ml-1 flex-shrink-0 rounded px-1.5 py-1 font-sans text-[12px] text-accent hover:bg-neutral-100 lg:hidden"
+          data-testid="email-voltar-para-lista"
+        >
+          ‹ Caixa
+        </button>
+        <div className="order-last flex min-w-0 flex-1 basis-full flex-col lg:order-none lg:basis-0">
+          <span className="truncate font-sans text-[14px] font-semibold text-text">
+            {threadDisplaySubject(selected.subject)}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="truncate font-sans text-[11px] text-text-muted">
             {selected.contactName ? `${selected.contactName} · ` : ""}
             {selected.contactEmail ?? "sem e-mail de contato"}
           </span>
@@ -507,7 +544,7 @@ function ReaderPane({
       {feedback ? <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p> : null}
 
       {!composerOpen ? (
-        <div className="flex flex-shrink-0 gap-2 border-t border-border p-3">
+        <div className="flex flex-shrink-0 flex-wrap gap-2 border-t border-border p-3">
           <Button variant="primary" onClick={() => onOpenComposer("reply")}>
             Responder
           </Button>
@@ -541,6 +578,8 @@ function EmailWorkspace(props: {
   debouncedSearch: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  /** doc 19 Fase 3: em tela estreita, a lista e o leitor não cabem lado a lado — este estado diz qual dos dois está na frente. Acima de `lg` os dois aparecem sempre, e ele não tem efeito. */
+  leitorNaFrente: boolean;
   readerProps: Parameters<typeof ReaderPane>[0];
 }) {
   if (props.loading) {
@@ -572,12 +611,22 @@ function EmailWorkspace(props: {
         </div>
       ) : (
         <>
-          <ThreadList
-            emails={props.emails}
-            selectedId={props.selectedId}
-            onSelect={props.onSelect}
-          />
-          <ReaderPane {...props.readerProps} />
+          <div
+            className={`min-h-0 min-w-0 flex-1 lg:flex lg:flex-none ${
+              props.leitorNaFrente ? "hidden lg:flex" : "flex"
+            }`}
+          >
+            <ThreadList
+              emails={props.emails}
+              selectedId={props.selectedId}
+              onSelect={props.onSelect}
+            />
+          </div>
+          <div
+            className={`min-h-0 min-w-0 flex-1 ${props.leitorNaFrente ? "flex" : "hidden lg:flex"}`}
+          >
+            <ReaderPane {...props.readerProps} />
+          </div>
         </>
       )}
     </div>
@@ -631,6 +680,11 @@ export function EmailQueueView() {
   // Fase 21 (doc 12 §3, Tema 8 Parte B) — deep link real do sino de notificações
   // ("comunicação inbound nova"): `?communicationId=` abre a thread certa direto, sem
   // depender do comportamento padrão de selecionar a 1ª da fila.
+  // doc 19 Fase 3: abaixo de `lg` a tela mostra uma coisa de cada vez — abrir um e-mail
+  // traz o leitor para a frente, "‹ Caixa" devolve a lista. Antes desta fase, a trilha de
+  // pastas (176px) mais a lista (288px) não deixavam largura nenhuma para o leitor: em
+  // 360px ele ficava inteiramente fora da tela e não havia como ler e-mail nenhum.
+  const [leitorNaFrente, setLeitorNaFrente] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("communicationId"),
   );
@@ -734,17 +788,17 @@ export function EmailQueueView() {
     setCcBccVisible(false);
     setCc("");
     setBcc("");
-    const displaySubject = threadDisplaySubject(
-      selected.subject,
-      selected.contactName,
-      selected.contactEmail,
-    );
+    // doc 19 Fase 3: thread sem assunto abre o campo VAZIO em vez de prefixar "Re:" a um
+    // assunto que não existe. Seis das doze threads de e-mail estão nessa situação, e
+    // responder é justamente o momento em que alguém pode dar um assunto a elas — o serviço
+    // grava o que for escrito aqui na thread que ainda não tem nenhum.
+    const assuntoDaThread = selected.subject?.trim() ?? "";
     if (mode === "reply") {
       setTo(selected.contactEmail ?? "");
-      setSubject(`Re: ${displaySubject}`);
+      setSubject(assuntoDaThread ? `Re: ${assuntoDaThread}` : "");
     } else if (mode === "forward") {
       setTo("");
-      setSubject(`Fwd: ${displaySubject}`);
+      setSubject(assuntoDaThread ? `Fwd: ${assuntoDaThread}` : "");
     }
     setInitialBodyHtml(mode === "note" ? "" : computeSignatureHtml());
     setBodyHtml(mode === "note" ? "" : computeSignatureHtml());
@@ -807,14 +861,14 @@ export function EmailQueueView() {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div className="flex flex-shrink-0 items-center gap-3 border-b border-border bg-surface px-4 py-1.5">
+      <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-1.5">
         <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-Mail</h1>
         <Input
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
           placeholder="Buscar por assunto, contato ou conteúdo…"
           data-testid="email-search-input"
-          className="w-72"
+          className="w-full min-w-0 sm:w-72"
         />
         <span className="flex-1" />
         <Button
@@ -839,7 +893,11 @@ export function EmailQueueView() {
         emails={emails}
         debouncedSearch={debouncedSearch}
         selectedId={selectedId}
-        onSelect={setSelectedId}
+        leitorNaFrente={leitorNaFrente}
+        onSelect={(id) => {
+          setSelectedId(id);
+          setLeitorNaFrente(true);
+        }}
         readerProps={{
           selected,
           messagesLoading,
@@ -852,6 +910,7 @@ export function EmailQueueView() {
           composerOpen,
           onOpenComposer: openComposer,
           onClaim: () => void handleClaim(),
+          onVoltarParaLista: () => setLeitorNaFrente(false),
           composerProps: {
             composerMode,
             composerSeq,
@@ -880,47 +939,108 @@ export function EmailQueueView() {
   );
 }
 
+/** O "…" que todo cliente de e-mail tem: abre e fecha o histórico citado da mensagem. */
+function QuotedToggle({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      data-testid="email-quote-toggle"
+      aria-expanded={open}
+      aria-label={open ? "Ocultar histórico citado" : "Mostrar histórico citado"}
+      className="mt-2 self-start rounded border border-border bg-neutral-50 px-2 py-0.5 font-sans text-[12px] leading-tight text-text-muted hover:bg-neutral-100"
+    >
+      •••
+    </button>
+  );
+}
+
+/**
+ * doc 19 Fase 3, entregável 3: o corpo com a citação recolhida. Numa quinta resposta, a
+ * mensagem que a pessoa escreveu tem duas linhas e o que aparecia eram quatro cópias da
+ * conversa inteira coladas embaixo dela.
+ */
+function MessageBody({ message }: { message: CommunicationMessageDto }) {
+  const [quotedOpen, setQuotedOpen] = useState(false);
+  const html = message.bodyHtml;
+  const split = html ? splitQuotedHtml(html) : splitQuotedText(message.body ?? "");
+  return (
+    <div className="flex flex-col">
+      {html ? (
+        <EmailBodyHtml
+          messageId={message.id}
+          html={split.visible}
+          attachments={message.attachments}
+        />
+      ) : (
+        <p className="whitespace-pre-wrap break-words font-sans text-[13px] text-text">
+          {split.visible}
+        </p>
+      )}
+      {split.quoted ? (
+        <QuotedToggle open={quotedOpen} onToggle={() => setQuotedOpen((open) => !open)} />
+      ) : null}
+      {split.quoted && quotedOpen ? (
+        <div className="mt-2 border-l-2 border-border pl-3" data-testid="email-quoted-body">
+          {html ? (
+            <EmailBodyHtml
+              messageId={message.id}
+              html={split.quoted}
+              attachments={message.attachments}
+            />
+          ) : (
+            <p className="whitespace-pre-wrap break-words font-sans text-[12px] text-text-muted">
+              {split.quoted}
+            </p>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function MessageCard({
   message,
   selected,
 }: {
   message: CommunicationMessageDto;
-  selected: { contactName: string | null; contactEmail: string | null };
+  selected: { contactName: string | null; contactEmail: string | null; subject: string | null };
 }) {
+  // Nota interna não é e-mail: não tem remetente, destinatário nem cópia, e um cabeçalho de
+  // e-mail nela seria mentira. Continua com a identificação simples de quem escreveu.
+  if (message.kind === "note") {
+    return (
+      <div
+        data-testid="email-message-card"
+        className="rounded-md border border-border bg-surface p-3"
+      >
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="font-sans text-[12px] font-semibold text-text">
+            {message.authorName ?? "Você"}
+          </span>
+          <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
+            {formatTimestamp(message.sentAt)}
+          </span>
+        </div>
+        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans text-[12px] text-text-soft">
+          <span className="font-semibold">Nota interna:</span> {message.body}
+        </div>
+      </div>
+    );
+  }
   return (
     <div
       data-testid="email-message-card"
       className="rounded-md border border-border bg-surface p-3"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="font-sans text-[12px] font-semibold text-text">
-          {message.direction === "inbound"
-            ? (selected.contactName ?? selected.contactEmail ?? "Contato")
-            : (message.authorName ?? "Você")}
-        </span>
-        <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
-          {formatTimestamp(message.sentAt)}
-          {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
-        </span>
-      </div>
-      {message.kind === "note" ? (
-        <div className="rounded bg-warning-bg px-2 py-1.5 font-sans text-[12px] text-text-soft">
-          <span className="font-semibold">Nota interna:</span> {message.body}
-        </div>
-      ) : message.bodyHtml ? (
-        <EmailBodyHtml
-          messageId={message.id}
-          html={message.bodyHtml}
-          attachments={message.attachments}
-        />
-      ) : (
-        <p className="whitespace-pre-wrap break-words font-sans text-[13px] text-text">
-          {message.body}
-        </p>
-      )}
-      {message.kind !== "note" ? (
-        <MessageAttachments messageId={message.id} attachments={message.attachments} />
-      ) : null}
+      <EmailMessageHeader
+        message={message}
+        contactName={selected.contactName}
+        contactEmail={selected.contactEmail}
+        threadSubject={selected.subject}
+      />
+      <MessageBody message={message} />
+      <MessageAttachments messageId={message.id} attachments={message.attachments} />
     </div>
   );
 }
