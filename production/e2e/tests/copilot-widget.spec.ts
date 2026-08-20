@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 20 (doc 12 §3) — copiloto flutuante: os 4 critérios reais de validação da fase, num
@@ -32,9 +33,7 @@ const orgDisplayName = `Fase20 Copilot E2E ${stamp}`;
 const AI_RESPONSE_TIMEOUT_MS = 100_000; // loop real de tools + chamada real de IA — doc 12 §3 Fase 20, pode levar até ~60-90s
 
 async function loginRealUser(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
@@ -44,9 +43,7 @@ async function loginRealUser(page: Page, email: string, password: string) {
 
 /** Mesmo helper genérico de `setup-and-permissions.spec.ts`: resolve a troca de senha temporária forçada pelo Keycloak (`input[type="password"]`, não depende de ids do tema). */
 async function loginWithForcedPasswordChange(page: Page, email: string, temporaryPassword: string, newPassword: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);

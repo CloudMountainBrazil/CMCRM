@@ -19,6 +19,18 @@ async function main() {
   // cmcrm-web para só `http://localhost:5173`, derrubando o acesso via IP da rede local
   // que só existia como ajuste manual via admin API, perdido a cada recriação.
   const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
+  /**
+   * Doc 19, Fase 2 — para onde a tela de erro do Keycloak manda quem clicar em "Voltar para o
+   * CMCRM" (`rootUrl`/`baseUrl` do client, logo abaixo). `WEB_ORIGIN` é uma LISTA e a ordem
+   * dela é acidental: neste ambiente `http://localhost:5173` vem primeiro, e mandar para
+   * `localhost` quem acessa o produto pelo endereço da rede leva a uma página que não abre.
+   *
+   * Entre os endereços cadastrados, o HTTPS é o que uma pessoa realmente usa: o login depende
+   * de PKCE, que depende de Web Crypto, que só existe em contexto seguro — `localhost` é a
+   * exceção que o navegador abre para quem desenvolve na própria máquina, não o caminho de
+   * quem usa o sistema. Sem nenhum HTTPS na lista, o primeiro serve.
+   */
+  const enderecoDeVolta = webOrigins.find((o) => o.startsWith("https://")) ?? webOrigins[0];
 
   const token = await getAdminToken({ baseUrl, adminUsername, adminPassword });
   const admin = new AdminClient(baseUrl, token);
@@ -27,7 +39,22 @@ async function main() {
     organizationsEnabled: true,
     sslRequired: "none",
     accessTokenLifespan: 300,
-    displayName: "CMCRM (produção — cmcrm-dev-01)",
+    /**
+     * Doc 19, Fase 2 — o `displayName` NÃO é um rótulo interno de administração: o
+     * `template.ftl` do tema de login o injeta no `<title>` da aba (`loginTitle`) e no
+     * cabeçalho da página (`loginTitleHtml`). O valor anterior levava o ambiente junto e
+     * chegava assim a quem usa o sistema: "Entrar em CMCRM (produção — cmcrm-dev-01)". Quem
+     * precisa saber em que host está é quem administra, e para isso existe o console de
+     * administração — não a tela de entrada de quem só quer trabalhar.
+     */
+    displayName: "CMCRM",
+    /**
+     * O tema `cmcrm` existe desde a Fase 11.4 Parte B do doc 12, mas era aplicado à mão pelo
+     * console: `loginTheme` nunca esteve neste script. Recriar o realm — que é justamente o
+     * que este bootstrap idempotente serve para fazer — devolvia a instalação ao tema padrão
+     * do Keycloak, e ninguém saberia até ver a tela.
+     */
+    loginTheme: "cmcrm",
   });
   console.log(`realm ${realm} ok`);
 
@@ -52,6 +79,15 @@ async function main() {
     // — mesma variável, mesmo valor, sem introduzir uma segunda fonte de verdade.
     redirectUris: webOrigins.map((o) => `${o}/*`),
     webOrigins,
+    /**
+     * Doc 19, Fase 2 — sem `baseUrl` a tela de ERRO do Keycloak fica sem saída. O template
+     * só oferece o "Voltar para o CMCRM" dentro de um `<#if client.baseUrl?has_content>`, e o
+     * campo estava vazio: quem caísse num erro de login (endereço adulterado, cookie perdido,
+     * client errado) via a explicação e nenhum caminho de volta a não ser digitar o endereço
+     * de novo.
+     */
+    rootUrl: enderecoDeVolta,
+    baseUrl: enderecoDeVolta,
     attributes: { "pkce.code.challenge.method": "S256" },
   });
   console.log("client público cmcrm-web (PKCE) ok");

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real (ADR 0008/0009). Credencial real
@@ -39,9 +40,7 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 test("Integrações mostra status real desconectado e erro real ao tentar conectar sem credencial", async ({ page, request }) => {
   const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase7-integrations-e2e");
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);

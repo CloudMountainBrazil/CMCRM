@@ -792,6 +792,414 @@ antes e depois, com e sem falha injetada.
    `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan` — e `container-scan`
    pulado por condição do workflow, igual no PR. **Gate confirmado, não presumido.**
 
+### 5.2 — Fase 2: Login e primeira impressão
+
+**Branch**: `eng/fase-02-reinventario-login-primeira-impressao` (a partir de `2f4331e`, a ponta
+da branch de integração `eng/fase-03-worker-identidade-dados-auditoria-qualidade`, já com as
+Fases 0 e 1 dentro) · **PR #31**
+**Executada em**: 19/08/2026, no host `cmcrm-dev-01`
+
+#### 5.2.0 — A instabilidade que era o critério de fechamento
+
+O prompt desta fase abria com um problema legítimo: o critério de aceite é "`login.spec.ts` e
+`mfa-totp.spec.ts` verdes", e `mfa-totp.spec.ts:76` era intermitente — falhou na referência da
+Fase 1 com a árvore limpa e passou na execução final sem que nada de identidade tivesse sido
+tocado (§5.1.12 item 3). Verde nela não provava nada.
+
+**Medida antes de tocar em qualquer coisa**: 11 execuções seguidas, árvore limpa. **3 falhas
+(27%)**, todas com a mesma assinatura — `Test timeout of 30000ms exceeded`, nunca uma asserção.
+E as 8 que passaram levaram **27,4s / 28,7s / 29,3s / 29,3s / 29,3s / 29,4s / 29,5s** — todas
+encostadas no teto de 30s.
+
+A causa não é o Keycloak, nem o TOTP, nem estado deixado por execução anterior. É orçamento de
+tempo. O `timeout` global do `playwright.config.ts` é 30s, e o próprio teste contém uma espera
+por tempo real de **1s a 31s**: a linha que sincroniza com a virada da janela TOTP antes do
+segundo login. Sozinha, essa espera pode consumir o teste inteiro — e ainda faltam bootstrap de
+organização, enrollment via browser, logout real e um segundo login completo. Passar ou falhar
+era função de em que ponto da janela de 30s do relógio o teste começava. As durações quase
+idênticas nas execuções seguidas são o sintoma: cada rodada avançava ~1,3s em fase, marchando
+na direção do teto até estourar nas rodadas 6, 7 e 8.
+
+**Duas correções, uma para a causa e outra para o desperdício:**
+
+1. `test.setTimeout(120_000)` **no teste**, não no arquivo de configuração. Este teste espera
+   por tempo real de propósito — é isso que prova que a credencial vale na janela seguinte, e
+   não só na do enrollment. Os 30s do config continuam valendo para o resto da suíte, onde são
+   um teto saudável.
+2. A espera passou a ser **condicional**. O logout e o segundo login inteiro costumam levar
+   mais que uma janela de 30s, e nesse caso o código TOTP já é outro: esperar de novo era pagar
+   até 31s para reproduzir uma condição que o próprio fluxo já havia produzido. Quando o código
+   coincide, a espera acontece por inteiro, seguida de uma asserção de que o código realmente
+   mudou — é ela que garante que não se está apenas repetindo o código do enrollment.
+
+Depois disso, vermelho nesta spec passa a significar alguma coisa.
+
+#### 5.2.1 — `login.spec.ts` nunca tinha rodado
+
+Achado que atravessa todas as fases anteriores: o "1 skipped" que acompanha o relatório da
+suíte **desde a Fase 0** é o `login.spec.ts`.
+
+Ele começa com `test.skip(!email || !password, …)` sobre `DEV_USER_EMAIL`/`DEV_USER_PASSWORD`,
+e essas duas variáveis moram em `infra/keycloak/.env` — arquivo que o `playwright.config.ts`
+nunca leu (ele carrega `e2e/.env`, `production/.env` e `apps/api/.env`, cada um com escopo
+declarado). A guarda disparava em toda execução: o teste que prova o login real de ponta a
+ponta, e que é literalmente metade do critério de fechamento **desta** fase, jamais havia
+exercitado uma linha.
+
+O config passou a carregar as duas chaves — e só as duas, mesmo cuidado de escopo dos blocos
+vizinhos: a senha do banco do Keycloak e as credenciais de admin, que também vivem naquele
+arquivo, não entram no ambiente do runner por este caminho.
+
+É o mesmo padrão da memória `feedback_teste_com_optin_pula_sozinho`: `SKIPPED` sai com código 0
+e passa por verde.
+
+#### 5.2.1.1 — E, destravado, ele falhou três vezes seguidas — cada uma por um motivo diferente
+
+Esta é a parte que justifica o trabalho. Um teste que não roda não fica parado no tempo: ele
+**apodrece**, e cada coisa que muda no produto passa por ele sem ser notada. A primeira
+execução real do `login.spec.ts` desde a Fase 0 encontrou três mudanças acumuladas:
+
+1. **A conta de referência ganhou segundo fator.** `DEV_USER_EMAIL` é `admin@cmcrm-dev.test`,
+   a mesma conta que a Fase 3 do doc 18 passou a usar para provar MFA — e que, portanto, tem
+   TOTP obrigatório desde então. O teste parava na tela do código e morria por timeout, que foi
+   exatamente como a primeira execução real terminou (30,4s, `waitForURL` esperando `/app`
+   enquanto a página estava em `login-actions/authenticate`). O `DEV_USER_OTP_SECRET` **já
+   estava** no `.env` do e2e, sem ninguém usando.
+2. **O segredo TOTP está em outro formato.** Preenchido com `computeTotp(DEV_USER_OTP_SECRET)`
+   — o mesmo caminho que `mfa-totp.spec.ts` usa — o Keycloak responde "Código autenticador
+   inválido". As duas coisas são verdade ao mesmo tempo: `mfa-totp.spec.ts` lê o segredo do
+   campo oculto `#totpSecret` da tela de configuração, que traz a string **bruta**; um segredo
+   guardado num `.env` veio da outra ponta (do QR code / modo manual) e está em **base32**.
+   Testado contra o Keycloak real, lado a lado, no mesmo instante: bruto → "Código autenticador
+   inválido"; base32 decodificado → App Shell. `base32ToBytes` entrou em `helpers/totp.ts`, com
+   a distinção documentada — não é uma interpretação certa e outra errada, são dois formatos do
+   mesmo segredo, e quem chama é quem sabe qual tem em mãos.
+3. **A tela de destino não existe mais.** O teste esperava parar em `/app` e encontrar um
+   `<h1>Visão geral</h1>` com uma `<dl>` de prova de sessão (token, `org_id`, resultado de um
+   `SELECT 1` sob RLS). O commit **`bf14c9d`** removeu esse painel de depuração e fez `/app`
+   redirecionar para `/app/today`. O critério original foi preservado, medido onde a informação
+   vive hoje: o App Shell montou (sessão real, guard deixou passar) e o nome da organização,
+   lido do banco sob RLS, aparece no chrome do app.
+
+Nenhuma das três é regressão desta fase. Todas estavam lá, invisíveis, porque o teste que as
+detectaria se pulava sozinho.
+
+#### 5.2.2 — O clique morto, e por que ele tinha sobrevivido
+
+`LoginPage.tsx` explicava a própria existência do botão: o redirecionamento automático **já
+havia sido tentado** na Fase 11.4 Parte B do doc 12 e revertido, porque "um redirect automático
+no mount desabilita o botão rápido demais para a suíte e2e — que depende de clicar 'Entrar'
+antes de esperar a navegação — quebrando ~20 specs".
+
+O diagnóstico estava certo sobre o efeito e errado sobre a causa. O problema não era o produto:
+era a suíte descrever o caminho pelo **mecanismo** em vez da **intenção**. Trinta e seis
+arquivos repetiam as mesmas três linhas (`goto("/login")`, clicar em "Entrar", esperar a URL do
+Keycloak), e por isso trinta e seis arquivos dependiam de existir um botão ali. A tela não podia
+mudar sem quebrar a suíte.
+
+Criado `e2e/tests/helpers/login.ts`, com o caminho descrito num lugar só — mesmo motivo, mesma
+forma e mesma pasta de `helpers/test-credentials.ts`, que a Fase 3 do doc 18 criou pela senha
+duplicada em 33 arquivos. Duas funções, porque há dois casos reais:
+
+- `irParaLoginDoKeycloak(page)` — navega e espera (33 ocorrências);
+- `esperarTelaDeLoginDoKeycloak(page)` — só espera, para quando **o produto** é que levou até
+  `/login`: depois de um logout real, ou ao terminar a instalação inicial (5 ocorrências).
+
+A migração foi mecânica e verificada: nenhuma ocorrência de `name: "Entrar"` restou em
+`e2e/tests/`. Dois casos exigiram decisão, não substituição:
+
+- **`login.spec.ts`** tinha um comentário entre o clique e a espera.
+- **`navigation-and-responsiveness.spec.ts:59`** provava o guard do router com
+  `expect(page).toHaveURL(/\/login$/)` seguido de "o botão Entrar está visível". Com `/login`
+  virando passagem em vez de parada, a URL final passa a ser a do Keycloak e a asserção
+  original mediria outra coisa. O teste agora **segura a ida ao provedor** (`page.route` +
+  `abort`) para observar a URL intermediária e continuar provando o que sempre provou — e, com
+  o caminho solto, prova também que o fim da linha é a tela real de credencial. Passou a
+  cobrir mais do que antes, não menos.
+
+`LoginPage` ficou com `startedRef`, pelo mesmo motivo que `CallbackPage` já tinha o dele: o
+`StrictMode` do React 19 roda o efeito duas vezes em dev, e duas chamadas a `signinRedirect()`
+gravam dois `state` distintos no `sessionStorage` — o callback reconhece só o último, e o
+primeiro vira o erro "No matching state found in storage".
+
+E ganhou uma **saída para o caso de falha**: sem ela, um Keycloak fora do ar deixaria a pessoa
+numa tela que diz "aguarde" para sempre. Com ela, aparece o que houve e um botão "Tentar de
+novo".
+
+#### 5.2.3 — O que o enunciado descrevia como duas telas, e o que existe de verdade
+
+O prompt pedia o fim do texto de fase interna em dois lugares: `LoginPage.tsx:33` ("Gate F —
+Fase 0 (produção)") e o título de realm ("CMCRM (PRODUÇÃO — CMCRM-DEV-01)"). Os dois saíram. O
+segundo, porém, era maior do que parecia.
+
+`displayName` **não é um rótulo de administração**: o `template.ftl` do tema o injeta no
+`<title>` da aba (via `loginTitle`) e no cabeçalho da página (via `loginTitleHtml`). Medido no
+"antes" desta fase, o título `Entrar em CMCRM (produção — cmcrm-dev-01)` aparecia em **todas as
+20 capturas** — tela de login, tela de senha e tela de erro. Passou a ser `CMCRM` nas 20.
+
+No cabeçalho o texto já estava escondido visualmente (o CSS do tema o substitui pela logo via
+`text-indent: -9999px`), mas continuava no DOM e legível por leitor de tela — que é justamente
+o caminho de quem não pode ver a logo.
+
+#### 5.2.4 — As telas de erro e de sessão expirada: três defeitos, nenhum visível no código
+
+O tema `cmcrm` existe desde a Fase 11.4 Parte B do doc 12, mas cobria **só o login**. Nem ele
+nem o `keycloak.v2` de que herda trazem `error.ftl` ou `login-page-expired.ftl`: quem respondia
+era o tema `base`. Três defeitos, e nenhum deles apareceria lendo o código — os três exigiram
+renderizar a tela e medir.
+
+1. **A tela de erro não tinha título.** O `<h1 id="kc-page-title">` mora dentro de
+   `.pf-v5-c-login__main-header`, e o CSS do tema escondia esse container **em toda página**,
+   com uma regra criada na Fase 11.4 para tirar o "Entrar na sua conta" que duplicava o
+   formulário. A regra valia para telas onde não havia duplicação nenhuma, e ali o título é a
+   única frase que explica o que aconteceu. Escopada por `data-page-id` — atributo que o
+   próprio `template.ftl` já escreve no `<body>` — passou a valer só na tela de login. Fora
+   dela (erro, sessão expirada, configuração de TOTP, troca de senha obrigatória) o título
+   voltou a aparecer.
+2. **A tela de erro não tinha saída.** O link "Voltar" do tema base vive dentro de
+   `<#if client.baseUrl?has_content>`, e o campo estava **vazio** no client `cmcrm-web` — a
+   condição era falsa e nada era renderizado. Quem caísse num erro de login via a explicação e
+   nenhum caminho de volta a não ser digitar o endereço na barra. O `bootstrap-realm.ts` passou
+   a preencher `rootUrl`/`baseUrl`, e a saída virou um botão da largura do cartão, com o mesmo
+   peso do "Entrar" da tela de login.
+3. **O texto era o do Keycloak, não o do produto.** Não era falta de tradução — o realm já
+   tinha `pt-BR` como único idioma e o tema base traz `messages_pt_BR.properties`. Era o
+   português **do Keycloak**: "Sentimos muito...", "Voltar para o aplicativo", "Cookie de
+   reinício de login não encontrado", "Parâmetro inválido: redirect_uri". Cada mensagem que uma
+   pessoa do CMCRM pode ver foi reescrita em `messages/messages_pt_BR.properties` do tema, com
+   um critério só: dizer o que aconteceu e o que fazer agora, sem citar peça interna nenhuma.
+
+O que **não** foi reescrito é tão deliberado quanto o que foi: `invalidUserMessage` continua
+sendo a mensagem genérica do Keycloak, igual para usuário inexistente e senha errada, porque
+distinguir os dois casos entrega a quem tenta adivinhar a informação de que a conta existe.
+
+Também saiu o `{0}` de `invalidParameterMessage` (o "(redirect_uri)"): para quem lê a tela é
+ruído, e para quem investiga o dado continua registrado — o realm tem `eventsEnabled`.
+
+#### 5.2.5 — Onde a tela de "sessão expirada" realmente aparece (e onde não)
+
+O entregável pedia a tela de sessão expirada temada. Sondando os caminhos reais deste realm,
+descobriu-se que **o `login-page-expired.ftl` quase nunca é quem responde**. Cinco caminhos
+foram provocados de verdade:
+
+| Caminho provocado | O que o Keycloak 26.4 serve |
+|---|---|
+| Voltar a uma aba velha depois de concluir o login noutra | Tela do **app** (`CallbackPage`), não do Keycloak |
+| `tab_id` inexistente, cookie de reinício presente | Formulário de login **reiniciado**, com aviso `loginTimeout` |
+| Submeter o formulário antigo após login em outra aba | Formulário de login, aviso de credencial inválida |
+| GET na ação do passo anterior | Formulário de login, aviso `expiredActionMessage` |
+| Cookie de reinício ausente + `tab_id` inexistente | Tela de **erro** (`cookieNotFoundMessage`) |
+
+E, para não decidir por dedução, a expiração por **tempo** foi provocada de fato: o
+`accessCodeLifespanLogin` do realm foi reduzido de 1800s para 60s, quatro formulários foram
+abertos (um por largura), esperou-se 75s e os quatro foram submetidos. Resultado nas quatro
+larguras: `data-page-id=login-login` com o aviso `loginTimeout` — **o formulário reiniciado, não
+a página expirada**. O valor foi restaurado para 1800 na mesma execução, por `trap EXIT`, e a
+restauração foi conferida lendo o realm de novo.
+
+Conclusão registrada em vez de silenciada: **a tela de sessão expirada que uma pessoa do CMCRM
+vê é o formulário de login com o aviso** — e é por isso que a mensagem `loginTimeout` foi
+reescrita ("A entrada demorou mais do que o permitido e esta página expirou. Comece de novo
+abaixo."). O `login-page-expired.ftl` foi entregue temado de todo modo: é barato, o caminho
+existe no produto, e não faz sentido que a única tela sem cuidado seja a que ninguém consegue
+alcançar de propósito.
+
+#### 5.2.6 — A terceira tela de erro, que o enunciado não mencionava
+
+Provocando o caso mais comum de todos — abrir o login, concluí-lo em outro lugar, voltar à aba
+antiga — quem aparece não é nenhuma tela do Keycloak. É a `CallbackPage` do app, e o que ela
+mostrava era:
+
+> **Falha ao completar o login**
+> No matching state found in storage
+
+Uma frase em inglês, sobre armazenamento interno de biblioteca, sem nenhuma saída, exatamente
+no momento em que a pessoa só quer entrar. É a definição do que o entregável 1 chama de "tela
+que ninguém lembra de temar".
+
+Os identificadores que o `oidc-client-ts` devolve são estáveis, então cada um virou uma
+explicação com ação: "Esta página de entrada expirou" para `no matching state`, "Este link de
+entrada já foi usado" para `code not valid`/`invalid_grant`, e um texto genérico com saída para
+o resto. A tela ganhou a mesma anatomia da `/login` — logo, cartão, botão "Entrar de novo".
+
+#### 5.2.7 — Quatro defeitos visuais que só a crítica das capturas encontrou
+
+Nenhum destes estava no código; todos apareceram olhando o resultado renderizado e **medindo**,
+não estimando a olho:
+
+1. **Régua azul sob a logo.** Ao reexibir o título das telas de erro, veio junto um
+   `border-top: 4px solid #0066CC` do PatternFly — e no azul do PatternFly, que não é o acento
+   do CMCRM (`#1D5FC2`). Ficara invisível todo esse tempo porque o container inteiro estava
+   escondido. Removida.
+2. **Título "quase centralizado".** `.pf-v5-c-login__main-header` é `display: grid` com trilha
+   própria para o seletor de idioma: medido via `getBoundingClientRect`, o `<h1>` tinha **267px
+   dentro de um cartão de 382px**, então `text-align: center` o centrava em relação a si mesmo
+   e ele saía **57px à esquerda** do centro do cartão. A olho nu passava por certo. Agora os
+   cinco elementos do cartão têm o mesmo centro (720) e a mesma largura (382).
+3. **Cartão esticado na vertical em 360px.** `.pf-v5-c-login` é flex e o tema base só aplica
+   `align-items: center` a partir de um breakpoint maior. Em 360×740 o cartão ia a **692px de
+   altura para 177px de conteúdo** — a tela de erro, a mais curta de todas, virava uma moldura
+   quase vazia. Resolvido com `margin-block: auto`, e não com `align-self: center`, de
+   propósito: a margem automática só distribui espaço livre **positivo**, então com conteúdo
+   mais alto que a janela (a tela de configuração de TOTP em 360, por exemplo) ela simplesmente
+   não age, enquanto o centramento por alinhamento cortaria o topo e o deixaria inalcançável
+   pela rolagem. Medido nos dois regimes: em 360×400 o topo do cartão fica em 24px, positivo.
+4. **Cartão encostado nas bordas em 360px.** Pré-existente (visível na captura do "antes"): as
+   pontas arredondadas e a sombra eram cortadas pela própria janela. `padding-inline: 1rem` no
+   container do login.
+
+#### 5.2.7.1 — Duas corridas que só a suíte inteira encontrou
+
+Trocar uma parada por uma passagem cria concorrência onde não havia, e as duas apareceram
+**depois** de tudo passar isoladamente — na primeira execução completa da suíte com o
+redirecionamento automático ligado. Ambas são de método, não de produto:
+
+1. **`page.goto("/login")` esperando `load`.** O padrão do Playwright é aguardar o evento
+   `load` da página de destino, e `/login` agora sai de lá sozinha. Quando o redirecionamento
+   ganha a corrida, o próprio `goto` falha com "Navigation to … is interrupted by another
+   navigation" — descrição correta do que aconteceu e erro errado, porque sair dali é
+   exatamente o que se queria. **35 das 36 chamadas passaram**; uma caiu. Corrigido com
+   `waitUntil: "commit"` (basta que a navegação comece; quem confirma a chegada é a espera
+   seguinte) e com um `catch` para o caso em que a navegação já está em curso quando a função é
+   chamada — tipicamente logo após um logout real, quando o produto acabou de pousar em
+   `/login` e essa página já está saindo dali. Engolir o erro não esconde defeito: se a chegada
+   ao Keycloak não acontecer, quem falha é a espera, com a URL em que a página ficou parada.
+2. **Derrubar a navegação de autorização derruba o `goto` que a originou.** A primeira versão
+   do teste de guard abortava `**/protocol/openid-connect/auth*` para observar a URL
+   intermediária; o `page.goto("/app/today")` que disparou a cadeia falhava com
+   `net::ERR_ABORTED`. É o mesmo fenômeno que estragou a primeira captura de tela, e a solução
+   é a mesma: segurar **um passo antes**, no documento de descoberta OIDC.
+
+E um defeito de **método**, que vale para quem for capturar telas de transição: a primeira
+tentativa de fotografar a `/login` nova saiu **em branco**, com `document.title` vazio e a URL
+em `chrome-error://chromewebdata/`. Interferir na navegação de topo não serve — abortá-la
+derruba o documento, e atrasá-la não ajuda porque o Chrome descarta a página assim que a
+navegação comita. O que funciona é segurar **um passo antes**: `signinRedirect()` busca o
+documento de descoberta OIDC (`.well-known/openid-configuration`) para montar a URL de
+autorização e só então navega. Com essa requisição pendurada, a página continua viva, montada e
+exibindo o estado de transição — que é o objeto da captura.
+
+#### 5.2.8 — Divergências entre o enunciado e o código (armadilha nº 9)
+
+Como na Fase 1, o prompt descrevia o sistema em pontos onde ele já era outro:
+
+1. **O tema do Keycloak não precisava ser criado.** O entregável 1 pede "tema próprio do
+   Keycloak com a identidade do CMCRM, em português". Ele existe desde a Fase 11.4 Parte B do
+   doc 12, com logo, partículas na cor de acento e formulário sobre tokens do design system — e
+   o realm já estava em `pt-BR`. O que faltava eram as telas de erro e de sessão expirada, que
+   é exatamente o que o próprio entregável destaca. O trabalho foi o que o prompt pedia; a
+   premissa ("criar o tema") é que estava desatualizada.
+2. **`loginTheme` não estava no bootstrap.** O tema era aplicado à mão pelo console de
+   administração: `loginTheme` não constava do `bootstrap-realm.ts`. Recriar o realm — que é
+   justamente o que aquele script idempotente serve para fazer — devolveria a instalação ao
+   tema padrão do Keycloak, e ninguém saberia até ver a tela. Corrigido.
+3. **O login não é identity-first de duas telas.** O comentário de `login.spec.ts` (e o de
+   várias outras specs) afirma que "o realm usa fluxo identity-first (feature Organizations,
+   ver ADR 0004 §3.3) — usuário e senha ficam em duas telas separadas". **Não ficam.** A tela
+   servida é `login.ftl` (`data-page-id=login-login`) com `#username` e `#password` no mesmo
+   formulário, confirmado tanto no HTML servido quanto na captura do "antes", ANTES de qualquer
+   alteração desta fase. Ver 5.2.10, porque isso tem consequência.
+
+#### 5.2.9 — Validação real
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` (9 pacotes) | limpo |
+| `pnpm lint` | **0 erros** (140 warnings, o mesmo total da Fase 1 — preexistentes e a dívida declarada da Fase 6) |
+| `pnpm run format:check` | limpo (reprovou `LoginPage.tsx` na primeira passada — armadilha nº 6 confirmada de novo) |
+| `pnpm --filter e2e-production exec tsc --noEmit` | limpo (os 37 arquivos migrados) |
+| `pnpm --filter web test` | **88/88** |
+| `mfa-totp.spec.ts`, 11 execuções ANTES de qualquer alteração | **8 passed · 3 failed (27%)**, todas por `Test timeout of 30000ms` |
+| Suíte e2e — **referência, árvore limpa** | **66 passed · 4 failed · 1 skipped** (21,9 min) |
+| Suíte e2e — **depois** | **68 passed · 3 failed · 0 skipped** (21,1 min) |
+
+**Comparação — melhor que a referência nos três eixos, e nenhuma regressão:**
+
+| Spec | Referência | Depois | O que é |
+|---|---|---|---|
+| `login.spec.ts` | **skipped** | **✓** | destravado (§5.2.1). Passou a exercitar o login real, com MFA, pela primeira vez desde a Fase 0 |
+| `mfa-totp.spec.ts:76` | ✘ | **✓** | estabilizado (§5.2.0). A falha era orçamento de tempo, medida em 11 execuções |
+| `phase4-enrichment-and-contacts.spec.ts:157` | ✘ | ✘ | pré-existente (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:337` | ✘ | ✘ | pré-existente (mesma causa) |
+| `phase4-visual.spec.ts:76` | ✘ | ✘ | pré-existente, efeito colateral — sem decisores enriquecidos, a aba Hierarquia mostra estado vazio |
+
+As três que sobraram são **exatamente** as três com que as Fases 0 e 1 terminaram. O `1 skipped`
+que acompanhava o relatório desde a Fase 0 desapareceu.
+
+**Nota sobre a primeira execução final**: houve uma antes desta, com 5 falhas — as 3
+pré-existentes mais `login.spec.ts` e `navigation-and-responsiveness:61`, e ainda uma queda de
+`phase1-profiles-and-user-lifecycle:82`. As três eram desta fase e estão documentadas em
+5.2.1.1 e 5.2.7.1: o spec destravado encontrando três anos de mudança acumulada, e duas
+corridas criadas pelo redirecionamento automático. Corrigidas, as specs afetadas rodaram
+**três rodadas consecutivas** antes da execução final desta tabela.
+
+**Capturas** em 1440, 1024, 768 e 360, com login real de `inventario@cmcrm-dev.test` no tenant
+CloudMountain: `~/e2e-runs/fase2/login-antes/` e `~/e2e-runs/fase2/login-depois/` (20 capturas
+cada — `/login` do app, tela de usuário, tela de senha, tela de erro e sessão expirada por
+largura) e `~/e2e-runs/fase2/login-expirada/` (a expiração por tempo provocada de verdade).
+**Zero rolagem horizontal nas 20 capturas**, antes e depois. Script: `capture-login.mjs`.
+
+#### 5.2.10 — O que NÃO foi provado, e uma pendência que nasce aqui
+
+- **`login-page-expired.ftl` foi entregue sem nunca ter sido renderizado.** Nenhum dos cinco
+  caminhos provocados (5.2.5) chega até ele neste realm, inclusive a expiração por tempo. O
+  template está temado por precaução; a única prova que existe é a de que o FreeMarker não tem
+  erro de sintaxe, porque o tema inteiro carrega e as outras telas dele funcionam.
+- **A saída de falha da `/login`** ("Não foi possível abrir a tela de entrada" + "Tentar de
+  novo") foi exercitada derrubando a requisição de descoberta OIDC durante o desenvolvimento,
+  mas **nenhuma spec e2e a cobre**: reproduzi-la exige o provedor de identidade fora do ar, e
+  não há segunda instância de Keycloak isolada neste ambiente.
+- **A `CallbackPage` reescrita** foi provada no caminho `no matching state` (o real, provocado
+  com aba velha). Os ramos `code not valid`/`invalid_grant` e o genérico não foram provocados.
+- **Cada login da suíte gera uma tentativa de autenticação FALHA, e isso não foi corrigido.**
+  Consequência direta de 5.2.9 item 3: como usuário e senha estão na mesma tela, o padrão que
+  as 36 specs usam — preencher `#username`, clicar em "Entrar", preencher `#password`, clicar
+  de novo — submete o formulário uma primeira vez **com a senha vazia**. O Keycloak responde
+  "Nome de usuário ou senha inválida" (visível nas capturas `kc-senha-*` desta fase) e só a
+  segunda submissão entra.
+
+  Isso não é cosmético. O realm tem `bruteForceProtected: true`, com `failureFactor: 30`,
+  `maxDeltaTimeSeconds: 43200` (12h) e — o mais relevante — `quickLoginCheckMilliSeconds: 1000`
+  com `minimumQuickLoginWaitSeconds: 60`: duas falhas do mesmo usuário a menos de 1s de
+  distância rendem 60 segundos de espera imposta. Uma suíte que loga dezenas de vezes com o
+  mesmo administrador está acumulando falhas contra esse contador a cada execução, e é uma
+  candidata concreta a explicar instabilidades intermitentes da suíte inteira — inclusive as
+  quatro "falhas fantasma" da Fase 1 (§5.1.1), que na época foram atribuídas ao reinício do
+  `tsx watch`.
+
+  **Não foi corrigido nesta fase por escopo**: consertar exige mudar como as 36 specs preenchem
+  credencial (preencher os dois campos e clicar uma vez), o que é mexer na suíte inteira no
+  mesmo passo em que se mexe no login — e a restrição desta fase é justamente não pôr em risco
+  comportamento de segurança já provado. Fica registrado como pendência com evidência medida,
+  não como suspeita. O helper criado em 5.2.2 já é o lugar onde a correção cabe.
+- **`rootUrl`/`baseUrl` do client** passaram a apontar para o primeiro endereço `https://` de
+  `WEB_ORIGIN`, e não para o primeiro da lista — que neste ambiente é `http://localhost:5173` e
+  mandaria para uma página que não abre quem usa o produto pelo endereço da rede. A regra é
+  determinística, mas só foi exercitada com esta lista de dois endereços.
+
+#### 5.2.11 — Observações que atravessam para as fases seguintes
+
+1. **`mfa-totp.spec.ts` está estabilizado, e a causa era mundana.** Antes de caçar estado
+   residual ou janela de TOTP em spec intermitente, **leia a assinatura da falha**: "Test
+   timeout of Xms exceeded" não é falha de asserção, é o teste não caber no tempo que lhe
+   deram. Verificar as durações das execuções que PASSARAM é o que revela o teto — 8 execuções
+   entre 27,4s e 29,5s contra um limite de 30s não são "verde", são um aviso.
+2. **A suíte deixou de descrever o caminho até o login.** Quem for mexer em `/login`, no
+   callback ou no tema do Keycloak altera `e2e/tests/helpers/login.ts`, não 36 arquivos. Foi a
+   duplicação que travou esta mudança por duas fases.
+3. **`login.spec.ts` agora roda de verdade** (§5.2.1). O relatório da suíte passa a ter um
+   `skipped` menos — se ele reaparecer, é sinal de que o `.env` do Keycloak sumiu do ambiente,
+   não de que o teste está desnecessário.
+4. **Toda tela do Keycloak é temável, e as que ninguém olha são as que mais precisam.** O
+   gancho é `body[data-page-id="login-*"]`, escrito pelo próprio `template.ftl`. Regra de CSS
+   sem escopo no tema atinge tela que você nunca viu — foi assim que o título das telas de erro
+   ficou escondido por duas fases.
+5. **`displayName` do realm é texto de produto**, não rótulo de administração: ele aparece na
+   aba e no cabeçalho de toda tela de login. Nada de ambiente, host ou fase interna ali.
+6. **A pendência do 5.2.10 sobre falhas de autenticação por login** é o item mais valioso a
+   herdar: é medível, tem causa conhecida e pode estar por trás de intermitências atribuídas a
+   outras coisas.
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)

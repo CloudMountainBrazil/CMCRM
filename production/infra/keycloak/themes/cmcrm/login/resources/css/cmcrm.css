@@ -76,6 +76,11 @@ label,
 .pf-v5-c-login {
   position: relative;
   z-index: 1;
+  /* Doc 19 Fase 2 — em 360px o cartao encostava nas duas bordas da tela (medido no "antes"
+   * desta fase): as pontas arredondadas e a sombra ficavam cortadas pela propria janela, e o
+   * cartao deixava de parecer um cartao. O tema base so afasta o conteudo das bordas a partir
+   * de um breakpoint maior. */
+  padding-inline: 1rem;
 }
 
 /* Card único (achado real 09/08/2026, feedback do proprietario do produto: a logo deve
@@ -104,6 +109,17 @@ label,
   max-width: 28rem; /* container herda largura total do .pf-v5-c-login (flex) por padrão do
                         tema base -- sem isso o card translúcido esticava a tela inteira */
   margin-inline: auto;
+  /* Doc 19 Fase 2 — o mesmo esticamento acontecia na VERTICAL, so que apenas em telas
+   * estreitas: `.pf-v5-c-login` e flex e o tema base so aplica `align-items: center` a partir
+   * de um breakpoint. Medido em 360x740: o cartao ia a 692px de altura para 177px de
+   * conteudo, e a tela de erro — a mais curta de todas — virava uma moldura quase vazia.
+   *
+   * Margem automatica no eixo do bloco em vez de `align-self: center`: as duas centralizam,
+   * mas a margem automatica so distribui espaco livre POSITIVO. Com conteudo mais alto que a
+   * janela (a tela de configuracao de TOTP em 360, por exemplo) o centramento por alinhamento
+   * corta o topo e o deixa inalcancavel pela rolagem; a margem automatica simplesmente nao
+   * age. */
+  margin-block: auto;
   width: 100%;
   overflow: hidden;
 }
@@ -134,9 +150,42 @@ label,
 }
 
 /* Removido a pedido do proprietario do produto (09/08/2026): o titulo "Entrar na sua conta"
- * duplicava a intencao ja clara pelo logo/formulario logo abaixo. */
-.pf-v5-c-login__main-header {
+ * duplicava a intencao ja clara pelo logo/formulario logo abaixo.
+ *
+ * Doc 19 Fase 2 — a regra valia para TODA pagina do tema, e o titulo mora no mesmo container
+ * em todas elas. Nas telas de erro e de sessao expirada o titulo nao duplica nada: ele e a
+ * unica frase que diz o que aconteceu, e sumia junto. Escopado pelo `data-page-id` que o
+ * proprio `template.ftl` do keycloak.v2 ja escreve no `<body>` (`data-page-id="login-${pageId}"`),
+ * a regra passou a valer so onde a duplicacao existe — a tela de login. Fora dela (erro,
+ * sessao expirada, configuracao de TOTP, troca de senha obrigatoria) o titulo volta a
+ * aparecer. */
+body[data-page-id="login-login"] .pf-v5-c-login__main-header {
   display: none !important;
+}
+
+/* Tres defeitos que so apareceram DEPOIS de o titulo voltar a ser exibido — nenhum deles
+ * existia enquanto o container inteiro estava escondido, e nenhum apareceria sem medir:
+ *
+ * 1. `border-top: 4px solid #0066CC` — regua do PatternFly, e no azul do PatternFly
+ *    (#0066CC), que nem e o acento do CMCRM (#1D5FC2). Estava escondida junto com o header.
+ * 2. `display: grid` com trilha propria para o seletor de idioma: o `<h1>` ficava com 267px
+ *    dentro de um cartao de 382px, entao `text-align: center` o centrava em relacao a si
+ *    mesmo e ele saia 57px a esquerda do centro do cartao. Medido via getBoundingClientRect,
+ *    nao olhando o print — a olho nu passava por "quase centralizado".
+ * 3. `padding-top: 48px` abria um vao entre a logo e o titulo maior que o cartao inteiro de
+ *    conteudo. O respiro que separa logo de conteudo ja e dado pela margem do header. */
+.pf-v5-c-login__main-header {
+  border-top: none !important;
+  display: block !important;
+  padding-top: 0.5rem !important;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  color: var(--cmcrm-ink);
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
 }
 
 /* Esconde o seletor de idioma -- realm tem só pt-BR (decisão: CRM interno, sem necessidade
@@ -205,4 +254,61 @@ input#password:focus {
 
 html.pf-v5-theme-dark #kc-header-wrapper {
   background-image: url('../img/logo-lockup-dark.png');
+}
+
+/* --- Telas de erro e de sessao expirada (doc 19 Fase 2) --------------------------------
+ * Ate aqui as duas herdavam o `base` cru: paragrafo com a fonte e a cor do PatternFly, e a
+ * saida como um link de texto solto — quando havia saida. Sao as telas que a pessoa ve no
+ * pior momento, e as unicas do fluxo em que ela nao tem o que digitar: o unico trabalho da
+ * tela e explicar e oferecer o proximo passo. */
+#kc-error-message .instruction,
+body[data-page-id="login-page-expired"] .instruction {
+  color: var(--cmcrm-ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+/* O botao de saida ocupa a largura do cartao, como o "Entrar" da tela de login — mesma
+ * anatomia, mesmo peso, para a tela de erro nao parecer outro produto. */
+#backToApplication,
+#loginRestartLink,
+#loginContinueLink {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 6px !important;
+  font-weight: 600;
+}
+
+#backToApplication,
+#loginRestartLink {
+  background-color: var(--cmcrm-accent) !important;
+  border-color: var(--cmcrm-accent) !important;
+  color: #ffffff !important;
+}
+
+#backToApplication:hover,
+#loginRestartLink:hover {
+  background-color: var(--cmcrm-accent-hover) !important;
+  border-color: var(--cmcrm-accent-hover) !important;
+}
+
+/* Continuar de onde parou depende de a outra aba ainda existir; comecar de novo sempre
+ * funciona. A hierarquia visual diz qual das duas e a aposta segura. */
+#loginContinueLink {
+  background-color: transparent !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  color: var(--cmcrm-ink) !important;
+}
+
+#loginContinueLink:hover {
+  border-color: var(--cmcrm-accent) !important;
+  color: var(--cmcrm-accent) !important;
+}
+
+body[data-page-id="login-page-expired"] #instruction2 {
+  margin-top: 1.5rem;
 }

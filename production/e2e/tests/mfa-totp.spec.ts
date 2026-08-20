@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { computeTotp } from "./helpers/totp.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Doc 18 Fase 3, item 5 (Alto §4.1 #7) — zero cobertura e2e de MFA/TOTP até esta fase. A
@@ -64,9 +65,7 @@ async function bootstrapOrgAdmin(request: APIRequestContext, email: string): Pro
 }
 
 async function loginPassword(page: Page, email: string): Promise<void> {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(E2E_TEST_PASSWORD);
@@ -77,6 +76,25 @@ test("MFA/TOTP real: enrollment via browser + segundo login exige o código de n
   page,
   request,
 }) => {
+  /**
+   * Doc 19 Fase 2 — a intermitência deste spec, herdada como pendência da Fase 1 (§5.1.12
+   * item 3) e da Fase 0 (`approvals-real-effect:143`), NÃO era do Keycloak nem do TOTP: era
+   * orçamento de tempo. O `timeout` global do `playwright.config.ts` é de 30s, e só a espera
+   * pela virada da janela TOTP mais abaixo consome de 1s a 31s — sozinha, e antes de somar
+   * bootstrap, enrollment, logout e um segundo login inteiro.
+   *
+   * Medido, não suposto: 11 execuções seguidas com a árvore limpa deram **3 falhas (27%)**,
+   * todas com "Test timeout of 30000ms exceeded" — nunca uma asserção — e as 8 que passaram
+   * levaram entre 27,4s e 29,5s, ou seja, encostadas no teto. Passar era questão de em que
+   * ponto da janela de 30s do relógio o teste começava.
+   *
+   * Este teste espera por tempo real de propósito (é o que prova que a credencial vale na
+   * janela seguinte, não só na do enrollment), então o limite dele é declarado aqui em vez de
+   * herdado do arquivo de configuração — que existe para o resto da suíte, onde 30s é um teto
+   * saudável.
+   */
+  test.setTimeout(120_000);
+
   const email = `admin@mfa-e2e-${stamp}.test`;
   await bootstrapOrgAdmin(request, email);
 
@@ -128,10 +146,20 @@ test("MFA/TOTP real: enrollment via browser + segundo login exige o código de n
   // Replay protection real do Keycloak: o mesmo código de 30s do enrollment não é aceito de
   // novo dentro da mesma janela — espera a janela seguinte antes de calcular (sincronização
   // real com o relógio do algoritmo TOTP, não um `waitForTimeout` de UI disfarçado).
+  //
+  // Doc 19 Fase 2: a espera passou a acontecer só quando de fato é necessária. O logout e o
+  // segundo login inteiro costumam levar mais que uma janela, e nesse caso o código já é
+  // outro — esperar de novo era pagar até 31s para reproduzir uma condição que o próprio
+  // fluxo já produziu. Quando o código coincide, a espera continua acontecendo por inteiro:
+  // é ela que garante que o Keycloak não está apenas repetindo o código do enrollment.
   const stepMs = 30_000;
-  const msIntoStep = Date.now() % stepMs;
-  await new Promise((resolve) => setTimeout(resolve, stepMs - msIntoStep + 1_000));
-  const loginCode = computeTotp(rawSecret!);
+  let loginCode = computeTotp(rawSecret!);
+  if (loginCode === enrollmentCode) {
+    const msIntoStep = Date.now() % stepMs;
+    await new Promise((resolve) => setTimeout(resolve, stepMs - msIntoStep + 1_000));
+    loginCode = computeTotp(rawSecret!);
+    expect(loginCode, "a janela seguinte tem de produzir um código diferente do enrollment").not.toBe(enrollmentCode);
+  }
   await page.locator("#otp").fill(loginCode);
   await page.locator("#kc-login").click();
 
