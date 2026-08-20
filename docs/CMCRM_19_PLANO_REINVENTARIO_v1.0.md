@@ -1399,8 +1399,7 @@ tentativa** (`build`, `lint`, `typecheck`, `test`, `test-db`, `test-temporal`, `
 igual nas Fases 0, 1, 2 e 4. **`test-db` incluído**, que é o job que reprovou a Fase 4 pelo
 segundo contador de migrations: desta vez os dois subiram juntos.
 
-**O merge não foi feito**: depende de autorização explícita do dono, como nas fases
-anteriores (e nunca em `master`, que segue seis fases atrás).
+O merge está no §5.3.11.
 
 #### 5.3.8 — Comparação com a referência: uma a mais no verde, e nenhuma regressão
 
@@ -1472,6 +1471,40 @@ código; o registro fica aqui para que a próxima fase não as trate como heran�
    `shared/datetime.ts` (data completa com ano + hora, sem segundos) porque o cabeçalho de
    e-mail precisava disso; toda data de tela deve sair de lá, e a 13ª chamada solta encontrada
    nesta fase mostra que a família ainda reaparece em arquivo novo.
+
+
+#### 5.3.11 — Merge e revalidação da base
+
+PR **#33** mergeado na branch de integração com autorização do dono (commit de merge
+`7c953ba`) — **não** em `master`, que segue seis fases atrás. A **CI da própria branch de
+integração** fechou os 11 jobs em `success` no commit de merge (`build`, `lint`, `typecheck`,
+`test`, `test-db`, `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan`), com
+`container-scan` pulado por condição do workflow, igual nas Fases 0, 1, 2 e 4. **Gate
+confirmado, não presumido.**
+
+Base revalidada **depois** do merge, já com a Fase 3 dentro:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo |
+| `pnpm lint` | 0 erros (140 warnings) |
+| `pnpm run format:check` | limpo |
+| `apps/api` | 270/270 |
+| `apps/web` | 101/101 |
+| `packages/db` | 3/3 |
+| `packages/design-system` | 97/97 |
+| `packages/integrations-security` | 22/22 |
+| `infra/keycloak` | 4/4 |
+| `infra/temporal` | 43/43 |
+| Raio de impacto e2e (e-mail, fila de comunicações, login e navegação/responsividade) | **9/9** |
+
+**O raio de impacto precisou de duas rodadas, e a diferença foi medida.** Na primeira,
+`login.spec.ts` falhou; isolado, ele passa em **4,3s**. Repetida a MESMA seleção sem tocar em
+nada: **9/9 em 2,1 min**, contra 2,6 min da rodada que falhou. É o método do §5.4.12 outra
+vez — quando a duração cai e o conjunto fecha verde, o que mudou foi a máquina, não o
+código. Vale notar o agravante desta seleção em particular: ela concentra **três** specs que
+autenticam contra o mesmo realm em sequência, e o Keycloak impõe 60s de espera a duas falhas
+seguidas do mesmo usuário (`minimumQuickLoginWaitSeconds`).
 
 ---
 
