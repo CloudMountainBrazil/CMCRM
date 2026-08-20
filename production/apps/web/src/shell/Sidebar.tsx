@@ -22,25 +22,88 @@ export interface SidebarProps {
 }
 
 /**
- * Abaixo de 768px a sidebar recolhe automaticamente para a régua de ícones
- * (mesmo visual do recolhimento manual) — sem isso, os 216px fixos da
- * sidebar somados à topbar estouram os 390px exigidos pela validação da
- * Fase 4 (doc 08). Decisão local, o wireframe do Gate C é desktop-first e
- * não define esse comportamento.
+ * Em qual das três faixas de largura a janela está.
+ *
+ * Antes da Fase 7 do doc 19 havia só duas, e a fronteira ficava em 768px: abaixo dela a barra
+ * recolhia sozinha para a régua de ícones (senão os 216px fixos estouravam os 390px exigidos
+ * pela validação da Fase 4 do doc 08), acima ela ficava expandida. O problema é que **768px
+ * cai do lado de cima**: a barra ocupava 216 de 768 pixels — 28% da largura da janela — e
+ * sobravam 552px de conteúdo. Foi medido nas Fases 5 e 6, declarado nas duas como assunto
+ * desta, e é o que distorcia toda captura de tablet.
+ *
+ * A faixa `intermediaria` (768px até 1023px) resolve isso: recolhe por PADRÃO, e continua
+ * oferecendo o controle. Recolher sem oferecer o controle é o comportamento de telefone, onde
+ * expandir não caberia de qualquer jeito.
  */
-function useIsNarrowViewport(breakpointPx = 768): boolean {
-  const [isNarrow, setIsNarrow] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < breakpointPx,
-  );
+type FaixaDeLargura = "telefone" | "intermediaria" | "ampla";
+
+function faixaDaJanela(): FaixaDeLargura {
+  if (typeof window === "undefined") return "ampla";
+  if (window.innerWidth < 768) return "telefone";
+  if (window.innerWidth < 1024) return "intermediaria";
+  return "ampla";
+}
+
+function useFaixaDeLargura(): FaixaDeLargura {
+  const [faixa, setFaixa] = useState(faixaDaJanela);
 
   useEffect(() => {
-    const query = window.matchMedia(`(max-width: ${breakpointPx - 1}px)`);
-    const listener = (event: MediaQueryListEvent) => setIsNarrow(event.matches);
-    query.addEventListener("change", listener);
-    return () => query.removeEventListener("change", listener);
-  }, [breakpointPx]);
+    /*
+     * Duas consultas, não um `resize`: `matchMedia` só dispara quando a janela CRUZA a
+     * fronteira, e é isso que interessa aqui. Um ouvinte de `resize` recalcularia a cada
+     * pixel arrastado para devolver o mesmo valor.
+     */
+    const consultas = [
+      window.matchMedia("(max-width: 767px)"),
+      window.matchMedia("(max-width: 1023px)"),
+    ];
+    const aoCruzar = () => setFaixa(faixaDaJanela());
+    for (const consulta of consultas) consulta.addEventListener("change", aoCruzar);
+    return () => {
+      for (const consulta of consultas) consulta.removeEventListener("change", aoCruzar);
+    };
+  }, []);
 
-  return isNarrow;
+  return faixa;
+}
+
+/**
+ * A barra está recolhida?
+ *
+ * | Faixa           | Padrão                  | Controle disponível |
+ * |-----------------|-------------------------|---------------------|
+ * | telefone        | recolhida, sempre       | não (não caberia)   |
+ * | intermediária   | recolhida               | sim                 |
+ * | ampla           | o que o App Shell disser| sim                 |
+ */
+function estaRecolhida(
+  faixa: FaixaDeLargura,
+  recolhidaNoAppShell: boolean,
+  expandidaPorEscolha: boolean,
+): boolean {
+  if (faixa === "telefone") return true;
+  if (faixa === "intermediaria") return !expandidaPorEscolha;
+  return recolhidaNoAppShell;
+}
+
+/**
+ * Doc 14 Fase 5: itens que compartilham path se distinguem pela ABA. "Relatórios" (sem aba)
+ * só fica ativo quando não há aba selecionada; "Pipeline em risco" só quando a aba dele está
+ * na URL. Comparar apenas o pathname acenderia os três ao mesmo tempo.
+ *
+ * Pura de propósito (doc 19 Fase 7): não lê nada do render, então mora fora do componente.
+ */
+function estaAtivo(
+  item: NavItem,
+  pathname: string,
+  abaAtiva: string | null,
+  rotuloCanonicoPorPath: Map<string, string>,
+): boolean {
+  if (pathname !== item.path) return false;
+  if (item.tab) return abaAtiva === item.tab;
+  const irmaoComAba = ALL_NAV_ITEMS.some((outro) => outro.path === item.path && outro.tab);
+  if (irmaoComAba && abaAtiva) return false;
+  return rotuloCanonicoPorPath.get(item.path) === item.label;
 }
 
 function initials(name: string): string {
@@ -86,6 +149,73 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
 }
 
 /**
+ * Rodapé da barra: quem está usando o produto, e o menu da conta.
+ *
+ * Componente próprio desde a Fase 7 do doc 19 — não por tamanho, por assunto: ele só depende
+ * de `user` e de a barra estar recolhida, e não participa de nenhuma decisão de navegação.
+ */
+function RodapeDoUsuario({ user, recolhida }: { user: ShellUser | null; recolhida: boolean }) {
+  const navigate = useNavigate();
+  return (
+    <div className="flex flex-shrink-0 items-center gap-2 border-t border-border p-2.5">
+      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
+        {user ? initials(user.name) : "…"}
+      </div>
+      {!recolhida ? (
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-sans text-[13px] font-semibold text-text">
+            {user?.name ?? "Carregando…"}
+          </span>
+          <span className="truncate font-sans text-[11.5px] text-text-muted">
+            {user?.email ?? ""}
+          </span>
+        </div>
+      ) : null}
+      {!recolhida ? (
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button
+              type="button"
+              aria-label="Menu do usuário"
+              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
+            >
+              <MoreIcon />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content
+              align="end"
+              className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+            >
+              <DropdownMenu.Item
+                onSelect={() => {
+                  void navigate({ to: "/app/my-account" });
+                }}
+                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+              >
+                Minha conta
+              </DropdownMenu.Item>
+              <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                Ajuda
+              </DropdownMenu.Item>
+              <DropdownMenu.Separator className="my-1 h-px bg-border" />
+              <DropdownMenu.Item
+                onSelect={() => {
+                  void signOut();
+                }}
+                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+              >
+                Sair
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      ) : null}
+    </div>
+  );
+}
+
+/**
  * Sidebar do App Shell real (Fase 0 do plano de fidelidade de interface),
  * adaptado de `prototype/apps/web/src/shell/Sidebar.tsx`: mantém toda a
  * estrutura visual (grupos, active state, badges de contador, avatar com
@@ -104,13 +234,35 @@ export function Sidebar({
   whatsappConfigured,
   presalesConfigured,
 }: SidebarProps) {
-  const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const searchTab = useRouterState({
     select: (state) => (state.location.search as { tab?: string }).tab,
   });
-  const isNarrow = useIsNarrowViewport();
-  const effectiveCollapsed = collapsed || isNarrow;
+  const faixa = useFaixaDeLargura();
+  /*
+   * A escolha de quem está usando vence o padrão da faixa, mas só enquanto a janela continua
+   * naquela faixa: quem expandiu a barra em tablet e depois estreitou para telefone não pode
+   * ficar com 216px de barra num aparelho de 360.
+   *
+   * A faixa é guardada JUNTO com a escolha, e não zerada por um efeito quando a janela cruza a
+   * fronteira. Um `useEffect` que chama `setState` renderiza duas vezes — uma com o valor
+   * velho e outra com o corrigido — e o lint reprova exatamente isso. Aqui a comparação
+   * acontece no próprio render: a escolha vale onde foi feita, e em qualquer outra faixa o
+   * padrão volta sozinho, sem passo intermediário.
+   */
+  const [escolhaDeRecolhimento, setEscolhaDeRecolhimento] = useState<{
+    faixa: FaixaDeLargura;
+    expandida: boolean;
+  } | null>(null);
+  const expandidaPorEscolha =
+    escolhaDeRecolhimento?.faixa === faixa && escolhaDeRecolhimento.expandida;
+
+  const isNarrow = faixa === "telefone";
+  const effectiveCollapsed = estaRecolhida(faixa, collapsed, expandidaPorEscolha);
+  const alternarRecolhimento =
+    faixa === "intermediaria"
+      ? () => setEscolhaDeRecolhimento({ faixa, expandida: !expandidaPorEscolha })
+      : onToggleCollapse;
 
   /**
    * Fase 3 do doc 14: um único predicado de gate para TODOS os itens, em vez de filtrar só o
@@ -143,22 +295,13 @@ export function Sidebar({
     return map;
   }, []);
 
-  /**
-   * Doc 14 Fase 5: itens que compartilham path se distinguem pela ABA. "Relatórios" (sem aba)
-   * só fica ativo quando não há aba selecionada; "Pipeline em risco" só quando a aba dele está
-   * na URL. Comparar apenas o pathname acenderia os três ao mesmo tempo.
-   */
-  function isActive(item: NavItem): boolean {
-    if (pathname !== item.path) return false;
-    const activeTab = typeof searchTab === "string" ? searchTab : null;
-    if (item.tab) return activeTab === item.tab;
-    const sameRouteHasTabbedSibling = ALL_NAV_ITEMS.some(
-      (other) => other.path === item.path && other.tab,
+  const isActive = (item: NavItem) =>
+    estaAtivo(
+      item,
+      pathname,
+      typeof searchTab === "string" ? searchTab : null,
+      canonicalLabelForPath,
     );
-    if (sameRouteHasTabbedSibling && activeTab) return false;
-    const key = item.path;
-    return canonicalLabelForPath.get(key) === item.label;
-  }
 
   function countFor(item: NavItem): number | undefined {
     return item.countKey ? navCounts[item.countKey] : undefined;
@@ -181,7 +324,7 @@ export function Sidebar({
         {!effectiveCollapsed && !isNarrow ? (
           <button
             type="button"
-            onClick={onToggleCollapse}
+            onClick={alternarRecolhimento}
             title="Recolher menu"
             aria-label="Recolher menu"
             className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
@@ -195,7 +338,7 @@ export function Sidebar({
         {effectiveCollapsed && !isNarrow ? (
           <button
             type="button"
-            onClick={onToggleCollapse}
+            onClick={alternarRecolhimento}
             title="Expandir menu"
             aria-label="Expandir menu"
             className="mb-2 flex h-9 w-full items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
@@ -244,61 +387,7 @@ export function Sidebar({
         <NavLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} />
       </div>
 
-      <div className="flex flex-shrink-0 items-center gap-2 border-t border-border p-2.5">
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
-          {user ? initials(user.name) : "…"}
-        </div>
-        {!effectiveCollapsed ? (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-sans text-[13px] font-semibold text-text">
-              {user?.name ?? "Carregando…"}
-            </span>
-            <span className="truncate font-sans text-[11.5px] text-text-muted">
-              {user?.email ?? ""}
-            </span>
-          </div>
-        ) : null}
-        {!effectiveCollapsed ? (
-          <DropdownMenu.Root>
-            <DropdownMenu.Trigger asChild>
-              <button
-                type="button"
-                aria-label="Menu do usuário"
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
-              >
-                <MoreIcon />
-              </button>
-            </DropdownMenu.Trigger>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                align="end"
-                className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
-              >
-                <DropdownMenu.Item
-                  onSelect={() => {
-                    void navigate({ to: "/app/my-account" });
-                  }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
-                >
-                  Minha conta
-                </DropdownMenu.Item>
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
-                  Ajuda
-                </DropdownMenu.Item>
-                <DropdownMenu.Separator className="my-1 h-px bg-border" />
-                <DropdownMenu.Item
-                  onSelect={() => {
-                    void signOut();
-                  }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
-                >
-                  Sair
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
-        ) : null}
-      </div>
+      <RodapeDoUsuario user={user} recolhida={effectiveCollapsed} />
     </aside>
   );
 }

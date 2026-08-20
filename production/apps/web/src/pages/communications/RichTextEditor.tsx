@@ -70,7 +70,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           onChange={handleFormatBlock}
           defaultValue="p"
           title="Estilo de parágrafo"
-          className="mr-1 rounded border border-border bg-surface px-1.5 py-1 font-sans text-[11px] text-text-soft outline-none"
+          className="mr-1 min-h-6 rounded border border-border bg-surface px-1.5 py-1 font-sans text-[11px] text-text-soft"
         >
           <option value="p">Parágrafo</option>
           <option value="h1">Título 1</option>
@@ -81,7 +81,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("bold")}
           title="Negrito"
-          className="rounded px-2 py-1 font-sans text-[12px] font-bold text-text hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] font-bold text-text hover:bg-neutral-100"
         >
           B
         </button>
@@ -89,7 +89,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("italic")}
           title="Itálico"
-          className="rounded px-2 py-1 font-sans text-[12px] italic text-text hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] italic text-text hover:bg-neutral-100"
         >
           I
         </button>
@@ -97,7 +97,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           type="button"
           onClick={() => exec("underline")}
           title="Sublinhado"
-          className="rounded px-2 py-1 font-sans text-[12px] text-text underline hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] text-text underline hover:bg-neutral-100"
         >
           S
         </button>
@@ -106,7 +106,7 @@ export function RichTextEditor({ onChangeHtml, ariaLabel, initialHtml }: RichTex
           onClick={() => exec("strikeThrough")}
           title="Tachado"
           data-testid="rte-strikethrough"
-          className="rounded px-2 py-1 font-sans text-[12px] text-text line-through hover:bg-neutral-100"
+          className="min-h-6 min-w-6 rounded px-2 py-1 font-sans text-[12px] text-text line-through hover:bg-neutral-100"
         >
           T
         </button>

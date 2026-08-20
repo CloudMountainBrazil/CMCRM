@@ -85,7 +85,7 @@ export function MeetingDetailPage() {
 
   if (loading) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <SkeletonStack widths={["30%", "60%", "80%"]} />
       </div>
     );
@@ -93,7 +93,7 @@ export function MeetingDetailPage() {
 
   if (!meeting) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Reunião não encontrada"
           description="Verifique se o link está correto."
@@ -103,7 +103,7 @@ export function MeetingDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-text">{meeting.title}</h1>
@@ -141,6 +141,8 @@ export function MeetingDetailPage() {
           <input
             ref={inputRef}
             type="file"
+            /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
+            aria-label="Arquivo de gravação da reunião"
             accept="audio/*"
             disabled={uploading}
             onChange={() => void handleFileChange()}

@@ -43,7 +43,18 @@ export function Select({
         aria-label={aria["aria-label"]}
         className={cx(
           "flex h-8 w-full items-center justify-between gap-2 rounded-ds border bg-surface px-2.5 font-sans text-xs text-text",
-          "data-[placeholder]:text-text-muted focus:border-accent focus:outline-none",
+          /*
+           * doc 19 Fase 7: aqui havia `focus:outline-none` SEM substituto, e ele apagava o anel
+           * que `:focus-visible` desenha em `styles.css` — `.focus\:outline-none:focus` tem
+           * especificidade maior que `:focus-visible` sozinho. Quem chegava por Tab ao campo de
+           * busca das listas não via foco nenhum; medido em 17 rotas, nas quatro larguras.
+           *
+           * Não é preciso repor nada no lugar: o global já desenha o anel, e `:focus-visible`
+           * não dispara em clique de ponteiro sobre botão — que era o único motivo de existir o
+           * `outline-none`. Em campo de texto ele dispara também no clique, e isso é a regra do
+           * padrão, não um efeito colateral: quem está digitando precisa ver onde digita.
+           */
+          "data-[placeholder]:text-text-muted focus:border-accent",
           error ? "border-danger" : "border-border",
           className,
         )}

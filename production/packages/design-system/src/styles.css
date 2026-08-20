@@ -172,3 +172,24 @@
     }
   }
 }
+
+/*
+ * **Foco visível dentro de um gráfico** (doc 19 Fase 7).
+ *
+ * O recharts põe `tabindex="0"` no `<svg class="recharts-surface">` e distribui foco pelos
+ * `<g>` internos, então todo gráfico está na ordem de teclado. O `ChartContainer` (herdado do
+ * container do shadcn) traz `[&_.recharts-surface]:outline-hidden`, e quem navegava por
+ * teclado via o foco simplesmente sumir ao passar pelo gráfico e reaparecer depois dele.
+ *
+ * A regra mora FORA de `@layer base`, e isso não é detalhe de arrumação: `outline-hidden` é um
+ * utilitário, e utilitário vive em `@layer utilities`, que vence `base` por CAMADA — nenhuma
+ * especificidade escrita dentro de `base` alcança. Estilo sem camada tem precedência sobre
+ * todas elas, que é o que faz esta regra valer sem `!important`. A primeira tentativa desta
+ * fase foi uma variante arbitrária no próprio componente, a segunda foi uma regra dentro de
+ * `@layer base`: as duas foram medidas, e as duas continuaram com `outline-style: none`.
+ */
+.recharts-surface:focus-visible,
+svg [tabindex]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

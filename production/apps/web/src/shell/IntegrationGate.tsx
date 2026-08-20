@@ -61,10 +61,16 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
       */}
       <h1 className="font-sans text-base font-semibold text-text">{copy.title}</h1>
       <p className="font-sans text-sm text-text-soft">{copy.body}</p>
+      {/*
+        doc 19 Fase 7: o `<Button>` era filho do `<Link>` — conteúdo interativo dentro de
+        âncora. O alvo que o axe mediu era o do `<a>`, e ele tinha 2,5px de altura: a área
+        clicável de verdade estava toda no botão de dentro. `asChild` faz o Link virar a
+        própria âncora do botão, então há UM controle, com o tamanho que ele aparenta.
+      */}
       {canConfigure ? (
-        <Link to="/app/admin/integrations" className="self-start">
-          <Button variant="primary">Configurar {copy.integrationName}</Button>
-        </Link>
+        <Button variant="primary" className="self-start" asChild>
+          <Link to="/app/admin/integrations">Configurar {copy.integrationName}</Link>
+        </Button>
       ) : (
         <p className="font-sans text-xs text-text-muted">
           Peça a quem administra a organização para habilitar “{copy.integrationName}” em

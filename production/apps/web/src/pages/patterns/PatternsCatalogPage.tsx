@@ -40,7 +40,7 @@ export function PatternsCatalogPage() {
   const score = formatScore(48);
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8" data-testid="patterns-catalog">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8" data-testid="patterns-catalog">
       <PageHeader
         eyebrow="Fundação de interface"
         title="Catálogo de padrões"
@@ -190,7 +190,7 @@ export function PatternsCatalogPage() {
         description="Os números que este catálogo usa. Declarados uma vez em foundations/layout.ts do design system."
       >
         <dl className="grid gap-x-6 gap-y-2 font-sans text-[13px] sm:grid-cols-2">
-          <FormatRow term="Moldura da página" value="px-6 py-8" />
+          <FormatRow term="Moldura da página" value="px-4 py-6 · lg:px-6 lg:py-8" />
           <FormatRow term="Entre blocos" value="gap-3.5 (14px)" />
           <FormatRow term="Dentro de um bloco" value="gap-2 (8px)" />
           <FormatRow term="Cartão, confortável" value="px-4 py-3.5" />

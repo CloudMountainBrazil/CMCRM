@@ -127,7 +127,20 @@ export function DataTable<TData>({
                 {headerGroup.headers.map((header) => {
                   const align = header.column.columnDef.meta?.align;
                   const sortState = header.column.getIsSorted();
-                  const canSort = header.column.getCanSort();
+                  /*
+                   * doc 19 Fase 7: coluna SEM rótulo não é ordenável.
+                   *
+                   * Quatro tabelas do produto declaram uma coluna de ações com `header: ""`
+                   * (Tarefas, Produtos e duas de Relatórios). Como o TanStack liga a ordenação
+                   * por padrão, cada uma nascia com um botão de ordenar vazio — sem texto,
+                   * sem `aria-label`, reprovado pelo axe (`button-name`, critical) e inútil
+                   * para quem enxerga, porque ordenar por uma coluna de botões não significa
+                   * nada. O contrato passa a ser: quem não tem nome não vira controle.
+                   */
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
                   return (
                     <th
                       key={header.id}
@@ -147,8 +160,15 @@ export function DataTable<TData>({
                       {header.isPlaceholder ? null : canSort ? (
                         <button
                           type="button"
+                          /*
+                           * doc 19 Fase 7: o alvo de toque é a altura do cabeçalho, não a
+                           * altura da palavra. Medido antes: 7 botões de 15px de altura por
+                           * lista, abaixo do mínimo de 24px do WCAG 2.5.8 (AA na 2.2). O `-my`
+                           * anula o vão que o `h-9` do `<th>` já reservava, para o cabeçalho
+                           * não crescer: só o alvo cresce.
+                           */
                           className={cx(
-                            "inline-flex items-center gap-1 uppercase tracking-wide text-text-muted hover:text-text",
+                            "-my-2 inline-flex h-9 items-center gap-1 uppercase tracking-wide text-text-muted hover:text-text",
                             align === "right" && "flex-row-reverse",
                           )}
                           onClick={header.column.getToggleSortingHandler()}

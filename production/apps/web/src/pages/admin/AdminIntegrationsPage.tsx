@@ -432,11 +432,6 @@ function ConnectMicrosoftDialog({
 
   return (
     <Dialog
-      // Diálogo controlado externamente (aberto pelo botão "Conectar" do card, não por este
-      // gatilho) — `trigger` é obrigatório na API do `Dialog` (`RadixDialog.Trigger asChild`,
-      // que exige exatamente 1 elemento filho encaminhável por ref); um `span` oculto satisfaz
-      // o contrato sem nunca ser clicado de fato.
-      trigger={<span aria-hidden hidden />}
       title="Conectar Microsoft 365"
       description="O Tenant ID (Directory ID) identifica a organização no Entra ID — disponível no Azure Portal, em Microsoft Entra ID › Visão geral."
       open={open}

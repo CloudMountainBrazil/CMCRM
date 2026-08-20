@@ -194,7 +194,7 @@ export function PipelinePage() {
 
   if (loading && !data) {
     return (
-      <div className="flex flex-col gap-3.5 px-6 py-8">
+      <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
         <SkeletonStack widths={["70%", "45%", "85%", "60%", "80%"]} />
       </div>
     );
@@ -202,7 +202,7 @@ export function PipelinePage() {
 
   if (error) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState title="Erro ao carregar o pipeline" description={error} />
       </div>
     );

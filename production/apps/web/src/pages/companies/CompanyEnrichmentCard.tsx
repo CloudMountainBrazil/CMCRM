@@ -494,7 +494,7 @@ export function CompanyEnrichmentCard({
           {fields.length > 10 ? (
             <button
               type="button"
-              className="self-start pt-1.5 font-sans text-[11px] text-accent hover:underline"
+              className="-mb-1 self-start pb-1 pt-1.5 font-sans text-[11px] text-accent hover:underline"
               onClick={() => setShowAll((current) => !current)}
             >
               {showAll ? "Mostrar menos" : `Mostrar todos os ${fields.length} campos`}

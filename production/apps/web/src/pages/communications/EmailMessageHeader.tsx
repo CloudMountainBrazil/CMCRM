@@ -92,7 +92,7 @@ function RecipientsBlock({
       <button
         type="button"
         onClick={() => setDetailsOpen((open) => !open)}
-        className="self-start font-sans text-[11px] text-accent hover:underline"
+        className="-my-1 self-start py-1 font-sans text-[11px] text-accent hover:underline"
         data-testid="email-header-details-toggle"
         aria-expanded={detailsOpen}
       >

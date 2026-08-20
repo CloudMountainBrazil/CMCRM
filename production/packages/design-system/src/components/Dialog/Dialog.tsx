@@ -3,7 +3,14 @@ import { Dialog as RadixDialog } from "radix-ui";
 import { cx } from "../../utils/cx";
 
 export interface DialogProps {
-  trigger: ReactNode;
+  /**
+   * O elemento que abre o diálogo. **Opcional**: um diálogo controlado por estado (`open` +
+   * `onOpenChange`) não tem gatilho nenhum, e sete telas o declaravam como `<span />` só para
+   * satisfazer o tipo — o `Dialog.Trigger` do Radix então copiava para dentro do `<span>` os
+   * atributos que só existem em botão (`type`, `aria-haspopup`, `aria-expanded`), produzindo
+   * ARIA inválido em cada um (doc 19 Fase 7).
+   */
+  trigger?: ReactNode;
   title: string;
   description?: string;
   children?: ReactNode;
@@ -23,7 +30,7 @@ export function Dialog({
 }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
-      <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger>
+      {trigger ? <RadixDialog.Trigger asChild>{trigger}</RadixDialog.Trigger> : null}
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
         {/*

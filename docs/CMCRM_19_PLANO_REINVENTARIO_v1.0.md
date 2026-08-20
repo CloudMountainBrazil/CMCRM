@@ -173,7 +173,7 @@ Medido durante a execução da Fase 0, soma-se aos sete acima:
 
 ---
 
-## §4 — As 9 fases
+## §4 — As 10 fases
 
 Detalhe de escopo, entregáveis e critério de fechamento de cada fase vive no Artifact do §7,
 que é a fonte navegável do programa. Resumo normativo:
@@ -189,11 +189,21 @@ que é a fonte navegável do programa. Resumo normativo:
 | **6** | Padrão aplicado às demais rotas | Fases 0 e 1 | Rollout em levas: listas → detalhes → painéis → administração |
 | **7** | Responsividade e acessibilidade | Fase 6 | Varredura automatizada das 25 rotas em 360/768/1024/1440 + verificação a11y por rota |
 | **8** | Acabamento profissional | — | Voz do produto, limpeza dos registros de teste do CloudMountain, resiliência residual |
-| **9** | Grupo econômico de S.A. | **Bloqueada por saldo** | Econodata: precisa de recarga entre 90 e 120 mil tokens (saldo medido: 310) |
+| **8.5** | **Replanejamento** | Fase 8 | Fase de discussão, não de código: revisa o que as oito fases entregaram, o que ficou declarado como não provado, e **decide o que a Fase 9 vai ser** |
+| **9** | Grupo econômico de S.A. *(escopo em revisão na Fase 8.5)* | **Bloqueada por saldo** | Econodata: precisa de recarga entre 90 e 120 mil tokens (saldo medido: 310) |
 
-**Ordem de execução**: 0 → 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8 → (9 quando houver saldo).
+**Ordem de execução**: 0 → 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8 → 8.5 → 9.
 A Fase 0 vem primeiro porque bloqueia 1, 3, 5 e 6. A Fase 3 entra depois das fases sem risco
 de dado porque tem migração de banco.
+
+**A Fase 8.5 é de replanejamento, e existe por um motivo concreto**: a Fase 9 foi escrita no
+começo do programa e está bloqueada por saldo de uma integração externa desde então (D04). Ir
+direto da 8 para ela seria executar um escopo definido antes de oito fases de aprendizado, e
+que depende de uma recarga que pode não acontecer. A 8.5 não escreve código: ela lê o que as
+oito fases mediram — em especial o que cada uma registrou como **não provado** no seu §5 —,
+confronta com o estado real do produto e decide **o que a Fase 9 vai ser**, mantendo o escopo
+atual, substituindo-o ou dividindo-o. A entrega dela é uma decisão registrada aqui e no
+Artifact do §7, com o prompt de abertura da Fase 9 já reconciliado.
 
 ---
 
@@ -2497,6 +2507,289 @@ suíte inteira roda na execução final da fase — que já rodou, em 69/5 contr
 (`patterns-catalog`, que renderiza os componentes convertidos pelo build real) e as duas specs
 de responsividade (`navigation-and-responsiveness` e `phase1-overflow-check`) — estas porque a
 fase mexeu em altura, padding e rolagem, que é o que elas medem.
+
+### 5.7 — Fase 7: Responsividade e acessibilidade
+
+#### 5.7.0 — Quatro coisas que o enunciado dizia e o código não confirmou (armadilha nº 20, pela oitava vez)
+
+| O que o enunciado diz | O que a contagem encontrou |
+|---|---|
+| "as 25 rotas" | **25 é o número certo, e não é o total.** `router.ts` declara **44** rotas dentro de `/app`: as 25 fora de Administração e **19** de Administração. O "25" do inventário sempre foi o conjunto não-administrativo |
+| "as 18 de Administração entram por três amostras" | são **19**, não 18 (`/app/admin/*` em `routes/app/admin/index.tsx`): o §5.6.5 também escreveu 18. A conta certa é 19, e as três amostras seguem valendo — todas passam pelo mesmo `AdminLayout` |
+| "a barra de navegação em 768px ocupa 216 dos 768 pixels" | **confirmado, e a causa é uma comparação estrita**: `useIsNarrowViewport(768)` usava `max-width: 767px`, então exatamente 768 caía do lado "largo". O defeito estava a um pixel do limiar que ele mesmo declarava |
+| "o transbordo vertical em 360px, que a Fase 6 aumentou de propósito" | **confirmado nos quatro números**, e a maior causa isolada é a faixa de KPI: quatro cartões empilhados numa coluna só |
+
+Uma quinta divergência, esta a favor: o enunciado pede "detecção de tabela sem container
+rolável" como se fosse um defeito a corrigir. **As sete tabelas escritas à mão do produto já
+têm `overflow-x-auto`**, e o `DataTable` tem por construção. Como a rolagem horizontal do
+documento (armadilha nº 8), é um número que prova ausência de regressão — e é por isso que ele
+virou teste.
+
+#### 5.7.1 — O que esta fase mediu
+
+Duas medições independentes, de propósito:
+
+1. **A medição de fase** (`~/e2e-runs/fase7/medir-fase7.mjs`), com login real da conta de
+   inventário no tenant CloudMountain: **30 rotas × 4 larguras = 120 medições** de cada lado.
+   Ela vê as telas **cheias** — tabela com linha, Kanban com coluna, conversa com mensagem.
+2. **A suíte** (`production/e2e/tests/responsiveness-and-a11y.spec.ts`), num tenant criado pelo
+   próprio teste: **26 rotas × 4 larguras**, mais axe-core em 2 larguras. Ela vê as telas
+   **vazias** — moldura, navegação, filtro, formulário, estado vazio.
+
+**As duas encontraram defeitos que a outra não tinha como mostrar**, e é essa a razão de
+manter as duas: a pílula de percentual do funil e os botões do editor de texto rico só
+aparecem no tenant vazio; o botão de definição de etapa do Kanban e o "Remover" da empresa
+vinculada, só no cheio.
+
+#### 5.7.2 — O número, antes e depois
+
+| Medida (120 medições, tenant de inventário) | Antes | Depois |
+|---|---|---|
+| Rolagem horizontal do documento > 1px | **0** | **0** |
+| Tabela larga sem container rolável | **0** | **0** |
+| Elemento com `tabindex` positivo | **0** | **0** |
+| Barra de navegação em 768px | **216px (28% da janela)** | **64px (8%)** |
+| Largura útil do `<main>` em 768px | **552px** | **704px** |
+| Medições com ao menos uma violação do axe | **71 de 120** | **0 de 120** |
+| Rotas com passo de Tab sem indicador de foco | **17** | **0** |
+| Alvos abaixo de 24px — 1440 / 1024 / 768 / 360 | **135 / 135 / 132 / 128** | **15 / 15 / 14 / 21** |
+| Transbordo vertical somado em 360px | **25.859px** | **23.901px** |
+
+Os três números que fecham a fase:
+
+1. **Violações do axe: 71 medições afetadas → 0.** Seis regras distintas, três delas de
+   impacto `critical`.
+2. **Foco por teclado: 17 rotas cegas → nenhuma.** Era o defeito mais silencioso do conjunto:
+   nada aparece errado na tela até alguém tentar usar o produto sem mouse.
+3. **A barra de navegação devolveu 152px de conteúdo em 768px** — 27,5% a mais de largura
+   útil, na largura em que o produto tinha menos.
+
+#### 5.7.3 — As seis violações de acessibilidade, uma a uma
+
+| Regra (axe) | Impacto | Onde | Causa real |
+|---|---|---|---|
+| `button-name` | critical | 36 medições, **todas em 360px** | O botão "Criar" da barra superior perde o rótulo abaixo de `md` (`hidden md:inline`) e ficava sem nome acessível nenhum. Um defeito que **só existe em telefone**, invisível em qualquer captura de desktop |
+| `color-contrast` | serious | 33 medições, 56 nós | `--inactive` (#8592A0) reprovava contra TUDO, inclusive o próprio fundo do Badge "Inativo" (2,80:1) e o branco (3,17:1); `--text-muted` passava contra branco (5,01:1) e reprovava contra os fundos tintados sobre os quais o produto também escreve (4,17 a 4,32:1) |
+| `aria-allowed-attr` | critical | 12 medições, 40 nós | Duas famílias: `role="tab"` com `aria-pressed` (que é de botão de alternância, não de aba) nas cinco abas de Aprovações; e **oito** diálogos controlados por estado que declaravam `trigger={<span />}` só para satisfazer o tipo — o Radix então copiava `type`/`aria-haspopup`/`aria-expanded` para dentro de um `<span>` |
+| `target-size` | serious | 4 medições, 31 nós | A lista de seleção em massa da aba "Qualidade dos dados": caixas nativas de 13×13 com 4px entre linhas |
+| `label` | critical | 4 medições | O campo de arquivo da gravação da reunião, sem rótulo de espécie alguma |
+| `scrollable-region-focusable` | serious | 1 medição | As quatro conversas roláveis do produto (copiloto, fila de comunicações, dois painéis de e-mail): quem usa teclado não conseguia rolar o histórico |
+
+#### 5.7.4 — O foco invisível, e por que ele durou tanto
+
+`styles.css` declara `:focus-visible { outline: 2px solid var(--accent) }` desde a Fase 0, e
+mesmo assim **17 rotas tinham passos de Tab sem indicador nenhum**. Três causas, todas de
+precedência CSS:
+
+1. **`focus:outline-none` sem substituto** no `Input`, no `Textarea` e no `Select` do design
+   system, e também no `<select>` e no `<textarea>` nativos de duas telas.
+   `.focus\:outline-none:focus` tem especificidade maior que `:focus-visible` sozinho, e ganha.
+   A correção não é acrescentar um anel: é **remover o que apagava**. `:focus-visible` não
+   dispara em clique de ponteiro sobre botão — que era o único motivo de o `outline-none`
+   existir.
+2. **Camada de cascata, não especificidade.** O gráfico continuava sem anel mesmo com uma
+   regra `.recharts-surface:focus-visible` escrita dentro de `@layer base`: o
+   `[&_.recharts-surface]:outline-hidden` do `ChartContainer` é um **utilitário**, e utilitário
+   vive em `@layer utilities`, que vence `base` **por camada** — nenhuma especificidade escrita
+   dentro de `base` alcança. A regra teve de sair de qualquer camada.
+3. Foram **três** tentativas medidas até acertar: variante arbitrária no componente, regra em
+   `@layer base`, regra fora de camada. As duas primeiras compilaram, entraram no CSS e
+   continuaram devolvendo `outline-style: none`.
+
+**A lição que atravessa**: verificar foco com `.focus()` por script não prova nada —
+`:focus-visible` não liga em foco programático. O único jeito honesto é apertar Tab.
+
+#### 5.7.5 — A barra de navegação em 768px (o entregável 4)
+
+`useIsNarrowViewport(768)` casava `max-width: 767px`. Em 768 exatos a barra ficava expandida:
+**216 de 768 pixels, 28% da janela**, e sobravam 552px de conteúdo.
+
+A correção não foi mover o limiar de 768 para 1024 e pronto — isso trocaria um problema por
+outro, porque em tablet a régua de ícones sem controle nenhum é uma decisão tomada pelo produto
+no lugar de quem usa. Passaram a existir **três** faixas:
+
+| Faixa | Padrão | Controle de expandir |
+|---|---|---|
+| telefone (< 768px) | recolhida, sempre | não — não caberia |
+| intermediária (768–1023px) | **recolhida** | **sim** |
+| ampla (≥ 1024px) | o que o App Shell disser | sim |
+
+A escolha de quem usa é guardada **junto com a faixa em que foi feita**, não zerada por um
+efeito quando a janela cruza a fronteira: um `useEffect` que chama `setState` renderiza duas
+vezes, uma com o valor velho e outra com o corrigido, e o lint reprova exatamente isso
+(`Calling setState synchronously within an effect can trigger cascading renders`). Comparar no
+próprio render resolve sem passo intermediário — quem expandiu em tablet e estreitou para
+telefone não fica com 216px de barra num aparelho de 360.
+
+#### 5.7.6 — O transbordo vertical em 360px (o entregável 5)
+
+Duas mudanças, as duas medidas:
+
+1. **A faixa de KPI passou a ter duas colunas em telefone**, não uma
+   (`grid-cols-2 lg:grid-cols-4`). Quatro cartões empilhados somam ~330px antes de a primeira
+   linha da lista aparecer; com duas colunas isso cai pela metade **sem esconder indicador
+   nenhum**, que é o que um acordeão ou um carrossel fariam.
+2. **`PAGE_FRAME` virou responsivo**: `px-4 py-6 lg:px-6 lg:py-8`. O valor de telefone não é
+   inventado aqui — é exatamente o que o `AdminLayout` já usava, e que o §5.6.5 registrou como
+   deixado de fora da Fase 6 à espera desta medir. As 25 molduras escritas à mão nas rotas
+   receberam a mesma troca. De `lg` (1024px) para cima, nada muda.
+
+| Rota | 360px antes | 360px depois |
+|---|---|---|
+| Empresas | 586px | **344px** (−41%) |
+| Oportunidades | 701px | **420px** (−40%) |
+| Empresa 360 | 423px | **394px** (−7%) |
+| Grupo econômico | 1.132px | **1.081px** (−5%) |
+| **Soma das 30 rotas** | **25.859px** | **23.901px** |
+
+**O que NÃO foi feito, e por quê.** Meu Dia (4.107px) e Aprovações (2.977px) continuam sendo as
+telas mais altas em 360px, e não deveriam deixar de ser: são telas de fila, e uma fila é
+comprida. Transbordo vertical em telefone **não é defeito por si** — a página rola. Vira
+defeito quando a informação que decide a ação fica abaixo de três telas de rolagem, e isso é
+juízo de conteúdo, não de layout: é assunto da Fase 8, não desta.
+
+#### 5.7.7 — A varredura virou suíte (os entregáveis 1, 2 e 3)
+
+`production/e2e/tests/responsiveness-and-a11y.spec.ts`, dois testes, **6,6 min** somados:
+
+- **26 rotas × 4 larguras**, exigindo: rolagem horizontal do documento ≤ 1px; nenhuma tabela
+  larga sem container rolável; nenhum `tabindex` positivo; barra de navegação recolhida (≤64px)
+  em 768 e 360; nenhum alvo de toque abaixo de 24px nas duas larguras de toque;
+- **26 rotas × 2 larguras** de axe-core (WCAG 2.0/2.1/2.2, níveis A e AA) e 30 passos de Tab
+  por rota, exigindo indicador de foco em todos e nenhum retrocesso na ordem do documento.
+
+**Nenhuma regra do axe foi desligada** (exigência do enunciado). O `runOnly` restringe às tags
+`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` e `wcag22aa` — fica de fora só o que o axe classifica
+como *best practice* sem critério WCAG associado (`region`, `landmark-*`,
+`page-has-heading-one`), que é escolha de arquitetura de documento, não conformidade.
+
+**Três decisões de calibragem, todas por medição:**
+
+1. **44px não é exigido, é contado.** Os 44×44 do WCAG 2.5.5 são nível **AAA**, e das 1.066
+   medições de controle **1.020 já ficavam abaixo disso antes de qualquer mudança** — cada item
+   da navegação (36px), cada botão de ícone da barra superior (32px). Exigir 44px seria exigir
+   o redesenho da densidade do produto inteiro por um critério que ele nunca se propôs a
+   atender, e um teste que reprova tudo não protege nada. O número é impresso a cada execução
+   (`[fase7] alvos abaixo de 44px: 2.733 de 2.801`).
+2. **Porcentagem é a régua errada em telefone.** A primeira versão do teste reprovava a barra
+   acima de 15% da janela e falhava nas 26 rotas em 360px: 64px de régua de ícones são 18% de
+   360, e 64px já é o mínimo funcional. O teto virou absoluto.
+3. **Duas isenções, as duas normativas.** Controle inline dentro de uma frase (esticá-lo
+   quebraria a entrelinha do parágrafo) e elemento dentro de `<svg>` (um `<g>` de gráfico não é
+   alvo de dedo — o recharts distribui `tabindex` por setor). São as mesmas isenções que o
+   `target-size` do axe aplica.
+
+**Um falso positivo achado e eliminado.** Na primeira execução o axe reprovou a pílula de
+percentual do funil por contraste de 2,49:1, medindo "#C8CED5 sobre #708293" — duas cores que
+não existem em token nenhum. São a mistura da cor real com o fundo, porque o `motion.div` do
+`FunnelChart` ainda subia de `opacity: 0` para `1` quando o axe leu a tela. Medir cor durante
+uma transição produz falha que some sozinha na execução seguinte, que é o pior tipo de teste. A
+espera por `document.getAnimations()` corrigiu — **filtrando as infinitas**: o `ShineBorder` tem
+`animation: ds-shine 14s infinite linear`, e a primeira versão da espera gastava 10s de timeout
+em toda rota que o renderiza.
+
+#### 5.7.8 — Validação real
+
+Referência tirada **antes de qualquer alteração**, com a árvore limpa, e execução final na
+árvore que vai para o commit — as duas fora do gate recursivo, com
+`CMCRM_API_URL_BASE=https://192.168.3.197:3000/api` (armadilha nº 1 do programa). Load do host
+no instante de cada disparo: **1,98** na referência e **1,94** na final.
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 139 warnings** — o mesmo total da Fase 6, com as duas regras do design system ligadas |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Unidade | **web 101/101 · design-system 97/97** |
+| Medição comparativa | 30 rotas × 4 larguras × 2 estados, login real |
+
+| Spec | Referência | Final | Leitura |
+|---|---|---|---|
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | estrutural (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | estrutural (mesma causa) |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ | ✘ | reprodutível, sem dono (§5.5.7.1) |
+| `phase4-visual.spec.ts:75` | ✘ | ✘ | oscilante (passou na Fase 6, falhou na 5 e na 7) |
+| `mfa-totp.spec.ts:74` | ✓ | ✘ | contenção, provada abaixo |
+
+**Referência: 70 passed · 4 failed (24,5 min, 74 testes). Final: 71 passed · 5 failed (32,5 min,
+76 testes).** A suíte ganhou os dois testes desta fase, e ganhou 8 minutos: 6,6 deles são a spec
+nova, medida isolada.
+
+##### A que mudou de estado, e a prova de que não é do diff
+
+`mfa-totp.spec.ts:74` **passou na referência e falhou na final**, com
+`Test timeout of 120000ms exceeded` no `fill` do campo de usuário — antes de qualquer asserção,
+que é a assinatura que a Fase 2 mediu em 27% das execuções (3 falhas em 11, sempre por timeout,
+nunca por asserção). Repetida isolada, **na árvore final**:
+
+| Repetição isolada | Load do host no disparo | Resultado |
+|---|---|---|
+| primeira | **3,49** | ✘ (mesmo timeout) |
+| segunda, 2 minutos depois | **2,35** | **✓ 30,9s** |
+
+O que mudou entre as duas repetições **não foi o código** — foi a máquina. É o mesmo mecanismo
+da armadilha nº 3 do programa, e desta vez ele aparece nos dois sentidos: a falha reproduz sob
+carga e some sem carga, com o mesmo diff nos dois casos. Load do host: **1,98** no disparo da
+referência, **1,94** no da final, e **4,38** ao término dela — a suíte agora é mais longa e
+termina com a máquina mais quente do que começou.
+
+**Conclusão**: as 4 falhas da referência são as mesmas 4 da final; a quinta passa isolada na
+árvore que vai para o commit, com load abaixo de 2,5. Nenhuma regressão.
+
+#### 5.7.9 — O que NÃO foi provado
+
+1. **De 14 a 21 alvos continuam abaixo de 24px na medição de fase** (conforme a largura), e nenhum
+   deles é reprovado pelo axe — as famílias são: o "i" de definição de etapa do Kanban (o
+   retângulo do elemento tem 14×14; a área sensível foi estendida para 24×24 por
+   `before:-inset-[5px]`, e `getBoundingClientRect` não enxerga pseudo-elemento); links inline
+   dentro de frase (isentos por norma); `<g>` de gráfico; o campo de arquivo nativo da
+   gravação, cuja altura o navegador escolhe; e os botões da lista de qualidade de dados em
+   360px, comprimidos pelo truncamento a 10px de **largura**. O medidor de fase é
+   deliberadamente mais severo que a norma; a suíte aplica as isenções normativas.
+2. **A suíte não alcança as telas cheias.** Um tenant recém-criado não tem grupo econômico com
+   empresa vinculada, conversa com mensagem nem Kanban com coluna — e foi exatamente ali que a
+   medição de fase achou quatro dos alvos corrigidos. Uma regressão nesses pontos **não** ficaria
+   vermelha na suíte. Fechar essa lacuna custa criar seis entidades por execução, e é decisão de
+   custo, não de técnica.
+3. **O axe roda em 2 das 4 larguras.** Contraste, rótulo e ordem de teclado não mudam com a
+   largura; o que muda é o que a largura **esconde**, e os dois regimes (1440 e 360) cobrem esse
+   caso — foi assim que o `button-name` do botão "Criar" apareceu. As duas do meio repetiriam o
+   resultado ao custo de dobrar o tempo.
+4. **`prefers-reduced-motion` não é testado.** `styles.css` zera duração de animação e transição
+   sob a preferência, mas isso vale para CSS; o `framer-motion` das telas da Fase 6 é JavaScript,
+   e ninguém verificou se ele respeita a preferência do sistema.
+5. **Leitor de tela real não foi usado.** O axe verifica a árvore de acessibilidade, não a
+   experiência: ordem de leitura, anúncio de mudança de estado e verbosidade continuam sem
+   prova. O §5.6.10 item 2 (o rótulo de 16 cartões da Administração no corpo do `SectionCard`)
+   segue exatamente onde estava — a ordem de leitura está certa na árvore, e é só isso que se
+   sabe.
+6. **Tema escuro não foi medido.** As 120 medições rodaram no tema claro. Os tokens escuros
+   foram conferidos por cálculo (o `--neutral-500` escuro mede 6,24:1 contra `--surface` e
+   4,74:1 contra `--mist`; só `--mist-strong`, 3,72:1, ficaria abaixo, e nenhuma tela escreve
+   texto secundário sobre ele), mas cálculo não é a mesma coisa que rodar o axe na tela.
+
+#### 5.7.10 — Observações que atravessam para as fases seguintes
+
+1. **Precedência de CSS tem duas dimensões, e a segunda não se escreve com especificidade.**
+   Utilitário do Tailwind vive em `@layer utilities` e vence qualquer regra em `@layer base`,
+   por mais específica que ela seja. Quando um estilo "não pega" mesmo estando no CSS gerado,
+   a pergunta é em que camada ele está — não quantas classes tem o seletor.
+2. **Opacidade sobre cor de token desfaz a medição que o token carrega.** `opacity-70` sobre a
+   bolha de mensagem derrubou o contraste para 3,31:1 **depois** de o token ter sido escurecido
+   nesta mesma fase. Quem escolhe ênfase é a cor, não a transparência.
+3. **Defeito que só existe numa largura é invisível em captura de desktop.** A violação mais
+   repetida do produto (`button-name`, 36 medições) só acontece abaixo de 768px, porque é lá que
+   o rótulo do botão some. Toda verificação de acessibilidade que rode numa largura só vai
+   perder essa família inteira.
+4. **`.focus()` por script não prova foco visível.** `:focus-visible` não liga em foco
+   programático — é essa a diferença entre chegar por teclado e por clique. Verificação de foco
+   escrita com `.focus()` passa mesmo quando o anel não existe.
+5. **Medir cor exige esperar a animação terminar** — e a espera precisa ignorar as infinitas,
+   senão ela mesma vira o gargalo.
+6. **Duas medições com populações diferentes acham defeitos diferentes.** Tenant cheio e tenant
+   vazio não são a mesma tela, e nenhum dos dois é o "certo": o que a suíte não alcança precisa
+   estar escrito, não presumido.
 
 ---
 

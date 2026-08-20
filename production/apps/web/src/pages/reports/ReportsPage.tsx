@@ -333,7 +333,11 @@ export function ReportsPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -341,7 +345,7 @@ export function ReportsPage() {
 
   if (error || !overview || !quality) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <InlineError
           message={error ?? "Não foi possível carregar os relatórios."}
           className="text-xs"
@@ -761,12 +765,19 @@ export function ReportsPage() {
               </div>
             ) : null}
 
-            <ul className="flex flex-col gap-1">
+            {/*
+              doc 19 Fase 7: `gap-1` (4px) entre linhas selecionáveis deixava o alvo de cada
+              caixa de seleção com 20px de espaço livre em volta — abaixo dos 24px do WCAG
+              2.5.8. Esta é a maior concentração de alvo pequeno do produto: 46 controles
+              abaixo de 24px numa aba só.
+            */}
+            <ul className="flex flex-col gap-2">
               {group.items.slice(0, 25).map((item) => (
                 <li key={`${group.kind}-${item.entityId}`} className="flex items-center gap-2">
                   {group.bulkAction ? (
                     <input
                       type="checkbox"
+                      className="h-6 w-6 flex-shrink-0 cursor-pointer"
                       aria-label={`Selecionar ${item.entityLabel}`}
                       checked={selectedIssueIds.includes(item.entityId)}
                       onChange={(event) =>
@@ -776,7 +787,7 @@ export function ReportsPage() {
                   ) : null}
                   <button
                     type="button"
-                    className="truncate text-left font-sans text-xs text-accent hover:underline"
+                    className="-my-1 inline-flex min-h-6 items-center truncate py-1 text-left font-sans text-xs text-accent hover:underline"
                     onClick={() => {
                       if (group.entity === "opportunity") {
                         void navigate({

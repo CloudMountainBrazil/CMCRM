@@ -623,7 +623,13 @@ export function OpportunitiesPage() {
                       trigger={
                         <button
                           type="button"
-                          className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent"
+                          /*
+                           * doc 19 Fase 7: o disco mede 14x14 e o alvo tem de medir 24x24
+                           * (WCAG 2.5.8). `before:-inset-[5px]` estende a área sensível sem
+                           * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
+                           * ancorar neste botão, e não no cabeçalho da coluna.
+                           */
+                          className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
                         >
                           i
                         </button>
