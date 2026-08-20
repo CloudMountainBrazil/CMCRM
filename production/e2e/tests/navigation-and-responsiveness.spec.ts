@@ -64,8 +64,14 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
      * sem sessão segue sozinho para o Keycloak. Segurar a ida ao provedor é o que permite
      * observar a URL intermediária e continuar provando o que este teste sempre provou: que o
      * guard do router não entrega o app a quem não tem sessão.
+     *
+     * Segurar o documento de DESCOBERTA, e não a navegação de autorização: derrubar a
+     * navegação de topo faz o `page.goto` que a originou falhar com `net::ERR_ABORTED` (e, na
+     * captura de tela, deixa o documento em `chrome-error://`). `signinRedirect()` busca o
+     * `.well-known/openid-configuration` para montar a URL de autorização e só então navega —
+     * com essa requisição negada, a navegação nunca começa e a página fica onde está.
      */
-    await page.route("**/protocol/openid-connect/auth*", (route) => route.abort());
+    await page.route("**/.well-known/openid-configuration", (route) => route.abort());
 
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
@@ -75,8 +81,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
 
     // E, solto o caminho, o fim da linha é a tela real de credencial — a metade que o botão
     // "Entrar" escondia atrás de um clique.
-    await page.unroute("**/protocol/openid-connect/auth*");
-    await page.goto("/app/today");
+    await page.unroute("**/.well-known/openid-configuration");
+    await page.goto("/app/today", { waitUntil: "commit" });
     await esperarTelaDeLoginDoKeycloak(page);
     await expect(page.locator("#username")).toBeVisible();
   });
