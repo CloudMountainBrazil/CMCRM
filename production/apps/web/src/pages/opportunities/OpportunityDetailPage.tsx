@@ -836,7 +836,11 @@ export function OpportunityDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex w-full flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex w-full flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -844,7 +848,7 @@ export function OpportunityDetailPage() {
 
   if (notFound || !opportunity) {
     return (
-      <div className="flex w-full flex-col gap-4 px-6 py-8">
+      <div className="flex w-full flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Oportunidade não encontrada"
           description="Esta oportunidade não existe ou você não tem acesso a ela."

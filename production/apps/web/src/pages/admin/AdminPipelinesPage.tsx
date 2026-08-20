@@ -260,7 +260,6 @@ export function AdminPipelinesPage() {
       )}
 
       <Dialog
-        trigger={<span />}
         open={creatingPipeline}
         onOpenChange={setCreatingPipeline}
         title="Novo pipeline"
@@ -289,7 +288,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={renamingPipelineId !== null}
         onOpenChange={(open) => !open && setRenamingPipelineId(null)}
         title="Renomear pipeline"
@@ -316,7 +314,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={creatingStageForPipeline !== null}
         onOpenChange={(open) => !open && setCreatingStageForPipeline(null)}
         title="Nova etapa"
@@ -337,7 +334,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={editingStage !== null}
         onOpenChange={(open) => !open && setEditingStage(null)}
         title="Editar etapa"

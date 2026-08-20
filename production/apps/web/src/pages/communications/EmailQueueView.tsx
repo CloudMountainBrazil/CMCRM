@@ -368,7 +368,12 @@ function ComposerPanel({
         </button>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+      <div
+        role="region"
+        aria-label="Histórico da conversa"
+        tabIndex={0}
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+      >
         {composerMode !== "note" ? (
           <>
             <div className="flex items-center gap-2 border-b border-border pb-2">
@@ -529,7 +534,12 @@ function ReaderPane({
         </div>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+      <div
+        role="region"
+        aria-label="Histórico da conversa"
+        tabIndex={0}
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+      >
         <MessageHistory
           messagesLoading={messagesLoading}
           messages={messages}

@@ -130,7 +130,14 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
         <p className="whitespace-pre-wrap break-words">{message.body}</p>
       )}
       <MessageAttachments messageId={message.id} attachments={message.attachments} />
-      <span className="mt-1 block font-sans text-[10.5px] opacity-70">
+      {/*
+        doc 19 Fase 7: `opacity-70` sobre a bolha misturava o texto com o fundo e derrubava o
+        contraste para 3,31:1 (medido pelo axe: #778692 sobre #FBF0DD) — abaixo dos 4,5:1
+        exigidos, e isso DEPOIS de o token de texto secundário ter sido escurecido nesta mesma
+        fase. Opacidade sobre cor de token desfaz a medição que o token carrega: quem escolhe a
+        ênfase é a cor, não a transparência.
+      */}
+      <span className="mt-1 block font-sans text-[10.5px]">
         {formatTimestamp(message.sentAt)}
         {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
       </span>
@@ -185,14 +192,14 @@ function Composer({
         <button
           type="button"
           onClick={() => onComposerModeChange("reply")}
-          className={`font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Responder
         </button>
         <button
           type="button"
           onClick={() => onComposerModeChange("note")}
-          className={`font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Nota interna
         </button>
@@ -203,7 +210,7 @@ function Composer({
         placeholder={
           composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"
         }
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
       />
       <div className="flex justify-end">
         <Button variant="primary" disabled={sending || !draft.trim()} onClick={onSend}>
@@ -335,7 +342,12 @@ export function CommunicationsQueueView({
               <>
                 <ThreadHeader selected={selected} onClaim={handleClaim} />
 
-                <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+                <div
+                  role="region"
+                  aria-label="Histórico da conversa"
+                  tabIndex={0}
+                  className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+                >
                   <MessageThread messages={messages} messagesLoading={messagesLoading} />
                 </div>
 

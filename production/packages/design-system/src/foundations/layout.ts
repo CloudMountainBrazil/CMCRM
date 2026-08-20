@@ -30,8 +30,17 @@
 /** Densidade de um bloco. `confortavel` é o padrão de todo componente que aceita a prop. */
 export type Density = "confortavel" | "compacta";
 
-/** Moldura padrão de uma página inteira (o `<div>` externo de uma rota). */
-export const PAGE_FRAME = "flex flex-col gap-3.5 px-6 py-8";
+/**
+ * Moldura padrão de uma página inteira (o `<div>` externo de uma rota).
+ *
+ * **Responsiva desde a Fase 7 do doc 19.** Era `px-6 py-8` fixo, e em 360px isso é 48px dos
+ * 360 gastos em margem — 13% da largura da tela, com a barra de navegação já recolhida. O
+ * valor de telefone/tablet (`px-4 py-6`) não é inventado aqui: é exatamente o que o
+ * `AdminLayout` já usava, e o §5.6.5 registrou que ele NÃO foi trocado por `PAGE_FRAME` na
+ * Fase 6 justamente para não apertar a Administração antes desta fase medir. Medido a partir
+ * de `lg` (1024px) para cima, nada muda.
+ */
+export const PAGE_FRAME = "flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8";
 
 /** Espaçamento vertical entre blocos irmãos de uma página. */
 export const STACK_BLOCKS = "flex flex-col gap-3.5";

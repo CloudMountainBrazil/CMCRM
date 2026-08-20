@@ -350,7 +350,12 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
             )}
           </div>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
+          <div
+            role="region"
+            aria-label="Conversa com o copiloto"
+            tabIndex={0}
+            className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+          >
             {conversationBody}
             {pollingRunId ? (
               <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text-muted">

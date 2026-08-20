@@ -388,7 +388,6 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
       />
 
       <Dialog
-        trigger={<span aria-hidden hidden />}
         open={compareCandidate !== null}
         onOpenChange={(next) => {
           if (!next) closeCompare();

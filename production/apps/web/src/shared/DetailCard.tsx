@@ -63,7 +63,7 @@ export function ListRow({
       {onRemove ? (
         <button
           type="button"
-          className="text-[11px] text-danger hover:underline"
+          className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
           onClick={onRemove}
         >
           Remover

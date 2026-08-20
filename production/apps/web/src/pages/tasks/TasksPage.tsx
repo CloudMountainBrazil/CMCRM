@@ -204,7 +204,7 @@ export function TasksPage() {
         return related.to ? (
           <button
             type="button"
-            className="text-left font-sans text-xs text-accent hover:underline"
+            className="-my-1 inline-block py-1 text-left font-sans text-xs text-accent hover:underline"
             onClick={() => navigate({ to: related.to! })}
           >
             {related.label}

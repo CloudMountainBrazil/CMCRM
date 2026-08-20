@@ -105,9 +105,15 @@ export function KpiCard({
 
 export interface KpiRowProps {
   /**
-   * Número de colunas na largura cheia. Abaixo disso a faixa quebra sozinha (2 colunas em
-   * tablet, 1 em telefone) — as classes são literais porque o scanner do Tailwind lê o texto
-   * deste arquivo, então uma classe montada por template não geraria CSS nenhum.
+   * Número de colunas na largura cheia. Abaixo disso a faixa quebra sozinha — as classes são
+   * literais porque o scanner do Tailwind lê o texto deste arquivo, então uma classe montada
+   * por template não geraria CSS nenhum.
+   *
+   * **Em telefone são DUAS colunas, não uma** (Fase 7 do doc 19). A faixa de quatro cartões
+   * empilhados era a maior causa isolada do transbordo vertical em 360px que o §5.6.10 item 3
+   * mediu e deixou declarado para esta fase: quatro cartões de ~76px de altura mais os vãos
+   * somam ~330px antes de a primeira linha da lista aparecer. Com duas colunas isso cai pela
+   * metade sem esconder indicador nenhum, que é o que um acordeão ou um carrossel fariam.
    */
   columns?: 2 | 3 | 4;
   children: ReactNode;
@@ -115,9 +121,9 @@ export interface KpiRowProps {
 }
 
 const columnClasses: Record<2 | 3 | 4, string> = {
-  2: "grid-cols-1 sm:grid-cols-2",
-  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+  2: "grid-cols-2",
+  3: "grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-2 lg:grid-cols-4",
 };
 
 export function KpiRow({ columns = 4, children, className }: KpiRowProps) {

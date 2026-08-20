@@ -167,7 +167,11 @@ export function CompanyDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -175,7 +179,7 @@ export function CompanyDetailPage() {
 
   if (notFound || !company) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Empresa não encontrada"
           description="Esta empresa não existe ou você não tem acesso a ela."
@@ -230,7 +234,7 @@ export function CompanyDetailPage() {
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
                       <button
                         type="button"
-                        className="text-[11px] text-accent hover:underline"
+                        className="-my-1 inline-block py-1 text-[11px] text-accent hover:underline"
                         onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
                       >
                         {company.economicGroupName}

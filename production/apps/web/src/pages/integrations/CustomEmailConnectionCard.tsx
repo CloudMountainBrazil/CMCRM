@@ -229,7 +229,6 @@ function CustomEmailConnectionDialog({
 
   return (
     <Dialog
-      trigger={<span aria-hidden hidden />}
       title="Conectar e-mail (IMAP/SMTP)"
       description="A conexão é testada de verdade (handshake real) antes de salvar — se a credencial não autenticar, nada é persistido."
       open={open}

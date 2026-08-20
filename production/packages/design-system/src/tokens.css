@@ -20,6 +20,24 @@
  * (--warning-bg/--success-bg). Tema escuro já era conforme em todos os
  * três casos (>=6:1), não alterado.
  *
+ * Fase 7 do doc 19 (responsividade e acessibilidade), tema CLARO apenas, os dois
+ * valores medidos pelo axe-core nas 120 medições por rota x largura:
+ *
+ *  - --neutral-500 (#63717E -> #56626D), que é --text-muted: passava contra --surface
+ *    (5.01:1) e --page-bg (4.66:1), e reprovava contra os fundos tintados sobre os quais o
+ *    produto também escreve texto secundário — --neutral-100 (4.17:1), --mist (4.32:1) e
+ *    --mist-strong (3.63:1). O valor novo mede 6.24 / 5.86 / 5.51 / 5.38 / 4.52 nos mesmos
+ *    cinco fundos. É a SEGUNDA vez que este token escurece pelo mesmo motivo (a Fase 2 o
+ *    levou de #6B7A88 a #63717E contra branco); a diferença é que agora o fundo medido não é
+ *    só o branco.
+ *  - --inactive (#8592A0 -> #616E7D): reprovava contra TUDO, inclusive o próprio
+ *    --inactive-bg do Badge "Inativo" (2.80:1) e o branco (3.17:1). O valor novo mede 4.59
+ *    contra --inactive-bg, 5.20 contra --surface e 4.89 contra --page-bg.
+ *
+ * Tema escuro não alterado: --neutral-500 (#93A1AF) mede 6.24 contra --surface, 5.74 contra
+ * --neutral-100 e 4.74 contra --mist; só --mist-strong (3.72) ficaria abaixo, e nenhuma tela
+ * escreve texto secundário sobre ele (`bg-mist-strong` não aparece em nenhum .tsx do produto).
+ *
  * --chart-1..6 (Fase 8 do plano de enriquecimento visual, docs/
  * CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §1.2): paleta categórica nova
  * para gráficos com várias séries (funil, pizza), inexistente até aqui —
@@ -56,7 +74,7 @@
   --neutral-200: #dce3ea;
   --neutral-300: #c3cdd6;
   --neutral-400: #93a1af;
-  --neutral-500: #63717e;
+  --neutral-500: #56626d;
   --neutral-700: #3c4a57;
   --neutral-900: #1b2530;
 
@@ -66,7 +84,7 @@
   --warning-bg: #fbf0dd;
   --danger: #c23b31;
   --danger-bg: #fbeae8;
-  --inactive: #8592a0;
+  --inactive: #616e7d;
   --inactive-bg: #eef1f4;
 
   --chart-1: #136be7;
@@ -198,7 +216,7 @@
   --neutral-200: #dce3ea;
   --neutral-300: #c3cdd6;
   --neutral-400: #93a1af;
-  --neutral-500: #63717e;
+  --neutral-500: #56626d;
   --neutral-700: #3c4a57;
   --neutral-900: #1b2530;
   --success: #1b7a42;
@@ -207,7 +225,7 @@
   --warning-bg: #fbf0dd;
   --danger: #c23b31;
   --danger-bg: #fbeae8;
-  --inactive: #8592a0;
+  --inactive: #616e7d;
   --inactive-bg: #eef1f4;
   --chart-1: #136be7;
   --chart-2: #8d47f0;

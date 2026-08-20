@@ -86,7 +86,11 @@ export function EconomicGroupDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -94,7 +98,7 @@ export function EconomicGroupDetailPage() {
 
   if (notFound || !group) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Grupo não encontrado"
           description="Este grupo não existe ou você não tem acesso a ele."
@@ -286,7 +290,7 @@ export function EconomicGroupDetailPage() {
             <div key={company.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
               <button
                 type="button"
-                className="flex-1 text-left font-semibold text-text hover:text-accent"
+                className="-my-1 flex min-h-6 flex-1 items-center py-1 text-left font-semibold text-text hover:text-accent"
                 onClick={() => navigate({ to: `/app/companies/${company.id}` })}
               >
                 {company.name}
@@ -299,7 +303,7 @@ export function EconomicGroupDetailPage() {
               </span>
               <button
                 type="button"
-                className="text-[11px] text-danger hover:underline"
+                className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
                 onClick={() => void handleUnlinkCompany(company.id)}
               >
                 Remover

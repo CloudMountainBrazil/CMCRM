@@ -91,14 +91,14 @@ export function ApprovalsPage() {
 
   if (loading) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <SkeletonStack />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Aprovações</h1>
         <span className="font-sans text-xs text-text-muted">{pendingCount} pendentes</span>
@@ -110,7 +110,12 @@ export function ApprovalsPage() {
             key={tabOption.id}
             type="button"
             role="tab"
-            aria-pressed={tab === tabOption.id}
+            /*
+             * doc 19 Fase 7: `aria-pressed` é de botão de alternância, não de aba — o axe
+             * reprovava os cinco (`aria-allowed-attr`, critical). Numa `role="tablist"` quem
+             * diz qual está aberta é `aria-selected`, e é ele que o leitor de tela anuncia.
+             */
+            aria-selected={tab === tabOption.id}
             className={`rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-colors ${
               tab === tabOption.id
                 ? "border-accent bg-accent text-accent-contrast"

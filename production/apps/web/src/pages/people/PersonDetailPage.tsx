@@ -29,7 +29,11 @@ export function PersonDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -37,7 +41,7 @@ export function PersonDetailPage() {
 
   if (notFound || !person) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Pessoa não encontrada"
           description="Este contato não existe ou você não tem acesso a ele."
@@ -52,7 +56,7 @@ export function PersonDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
         <h1 className="text-[19px] font-semibold text-text">{person.name}</h1>
         <span className="font-sans text-xs text-text-soft">

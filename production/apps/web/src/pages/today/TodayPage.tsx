@@ -302,7 +302,7 @@ function PendingSection({
                   <button
                     type="button"
                     onClick={() => navigate({ to: "/app/approvals" })}
-                    className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     Abrir fila completa
                   </button>
@@ -1385,7 +1385,7 @@ function PendingList({
           <button
             type="button"
             onClick={onOpen}
-            className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Ver todos
           </button>

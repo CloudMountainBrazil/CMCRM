@@ -50,10 +50,12 @@ import {
  *  - `Select`/`Dialog` do CMCRM têm API própria (não compound components do
  *    shadcn) — adaptado para a API real (`options`/`value`/`onValueChange` no
  *    Select; `trigger`/`title`/`description`/`children` no Dialog). O diálogo
- *    de evento é 100% controlado por estado, sem um trigger visual único —
- *    usa `trigger={<span />}`, mesmo padrão já estabelecido no protótipo para
- *    esse caso (`MeetingBeforePage.tsx`, `AdminPipelinesPage.tsx`), não uma
- *    mudança de API do `Dialog`.
+ *    de evento é 100% controlado por estado, sem um trigger visual único.
+ *    Até a Fase 7 do doc 19 isso era escrito como `trigger={<span />}`, e o
+ *    `Dialog.Trigger` do Radix copiava para dentro do `<span>` os atributos
+ *    que só existem em botão (`type`, `aria-haspopup`, `aria-expanded`) —
+ *    ARIA inválido em toda tela de calendário, medido pelo axe. `trigger`
+ *    passou a ser opcional no `Dialog`, e aqui ele simplesmente não existe.
  *  - `defaultColors` (6 cores hardcoded `bg-blue-500`/`text-blue-700` etc.)
  *    substituído pelos 6 tokens categóricos já existentes (`--chart-1..6`,
  *    Fase 8), renomeados para bater com o matiz real de cada token em vez de
@@ -599,7 +601,6 @@ export function EventManager({
       )}
 
       <Dialog
-        trigger={<span />}
         open={isDialogOpen}
         onOpenChange={closeDialog}
         title={isCreating ? "Criar evento" : "Detalhes do evento"}
