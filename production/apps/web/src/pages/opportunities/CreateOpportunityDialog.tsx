@@ -27,6 +27,8 @@ const createOpportunitySchema = z.object({
 type CreateOpportunityFormValues = z.infer<typeof createOpportunitySchema>;
 
 export interface CreateOpportunityDialogProps {
+  /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
+  triggerLabel?: string;
   onCreated: (opportunity: OpportunityDetailDto) => void;
 }
 
@@ -40,7 +42,10 @@ export interface CreateOpportunityDialogProps {
  * renovação cai no pipeline de renovação, se a organização tiver um. Se não tiver, cai no
  * padrão, e a tela avisa em vez de fingir que roteou.
  */
-export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogProps) {
+export function CreateOpportunityDialog({
+  onCreated,
+  triggerLabel = "+ Oportunidade",
+}: CreateOpportunityDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +126,7 @@ export function CreateOpportunityDialog({ onCreated }: CreateOpportunityDialogPr
     <Dialog
       trigger={
         <Button type="button" variant="primary">
-          + Oportunidade
+          {triggerLabel}
         </Button>
       }
       title="Nova oportunidade"
