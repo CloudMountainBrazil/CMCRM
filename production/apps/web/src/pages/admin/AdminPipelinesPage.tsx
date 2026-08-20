@@ -7,6 +7,7 @@ import {
   EmptyState,
   Field,
   Input,
+  SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -388,7 +389,7 @@ function PipelineCard({
   const stages = [...pipeline.stages].sort((a, b) => a.order - b.order);
 
   return (
-    <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="font-sans text-[13px] font-semibold text-text">{pipeline.name}</span>
@@ -511,7 +512,7 @@ function PipelineCard({
           </div>
         </div>
       ) : null}
-    </div>
+    </SectionCard>
   );
 }
 

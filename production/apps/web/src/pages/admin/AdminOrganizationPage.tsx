@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   getAiGovernanceStatus,
@@ -167,11 +167,9 @@ export function AdminOrganizationPage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+          <SectionCard bodyClassName="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Dados e branding
-              </h4>
+              <h4 className="font-sans text-[13px] font-semibold text-text">Dados e branding</h4>
               <Badge variant={platform.license_verified ? "success" : "danger"}>
                 {platform.license_verified
                   ? "Licença verificada (Ed25519)"
@@ -195,10 +193,10 @@ export function AdminOrganizationPage() {
                 className="h-12 w-auto self-start rounded-ds border border-border bg-white p-1"
               />
             ) : null}
-          </div>
+          </SectionCard>
 
-          <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-            <h4 className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <SectionCard bodyClassName="flex flex-col gap-2">
+            <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
               Assinatura e contrato
               <Badge variant="inactive">CMSaaS</Badge>
             </h4>
@@ -223,13 +221,13 @@ export function AdminOrganizationPage() {
                 value={platform.last_heartbeat_error ?? "—"}
               />
             ) : null}
-          </div>
+          </SectionCard>
         </>
       )}
 
       {governance ? (
-        <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-          <h4 className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <SectionCard bodyClassName="flex flex-col gap-3">
+          <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
             Governança de IA (CMSaaS)
             <Badge variant={governance.ia_kb_enabled ? "success" : "inactive"}>
               {governance.ia_kb_enabled ? "Add-on ia_kb habilitado" : "Add-on ia_kb não habilitado"}
@@ -283,12 +281,12 @@ export function AdminOrganizationPage() {
               </p>
             ) : null}
           </div>
-        </div>
+        </SectionCard>
       ) : null}
 
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex flex-col gap-3">
         <div>
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-[13px] font-semibold text-text">
             Assinatura de e-mail padrão
           </h4>
           <p className="mt-1 font-sans text-[12px] text-text-soft">
@@ -345,7 +343,7 @@ export function AdminOrganizationPage() {
             <span className="font-sans text-[12px] text-text-soft">{signatureFeedback}</span>
           ) : null}
         </div>
-      </div>
+      </SectionCard>
     </AdminLayout>
   );
 }

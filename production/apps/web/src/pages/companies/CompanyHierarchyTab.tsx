@@ -1,7 +1,7 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
 import { Check, ChevronRight, X } from "lucide-react";
-import { Badge, Button, EmptyState, Select } from "design-system";
+import { Badge, Button, EmptyState, SectionCard, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { getCompanyHierarchy, setReportsTo, type HierarchyNodeDto } from "../../api/people.js";
 import { influenceBadge, stanceBadge } from "../people/format.js";
@@ -251,16 +251,16 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
   return (
     <div className="flex flex-col gap-3">
       {error ? <InlineError message={error} className="text-xs" /> : null}
-      <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Organograma
-          </h4>
+      <SectionCard
+        title="Organograma"
+        headingLevel={3}
+        actions={
           <span className="font-sans text-[11px] text-text-muted">
             {nodes.length} {nodes.length === 1 ? "pessoa" : "pessoas"}
             {withoutManager > 0 ? ` · ${withoutManager} sem gestor definido` : ""}
           </span>
-        </div>
+        }
+      >
         {forest.map((root) => (
           <NodeRow
             key={root.id}
@@ -273,7 +273,7 @@ export function CompanyHierarchyTab({ companyId }: { companyId: string }) {
             busyId={busyId}
           />
         ))}
-      </div>
+      </SectionCard>
       <p className="font-sans text-[11px] text-text-muted">
         As sugestões vêm do nível de decisão trazido pelo enriquecimento (C-LEVEL › DIREÇÃO ›
         GERÊNCIA › COORDENAÇÃO › OPERACIONAL) e da área da pessoa. Elas nunca são gravadas sozinhas

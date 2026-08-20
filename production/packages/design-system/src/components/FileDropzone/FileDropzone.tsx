@@ -1,6 +1,21 @@
 import { useCallback, useId, useMemo, useRef, useState, type DragEvent } from "react";
 
 /**
+ * Contador de id de item da fila.
+ *
+ * doc 19 Fase 6: era `Math.random().toString(36).slice(2, 8)`. O sufixo existe para desempatar
+ * o MESMO arquivo (mesmo nome, tamanho e data) adicionado duas vezes — e para isso um contador
+ * é estritamente melhor que aleatoriedade: seis dígitos de base 36 tornam a colisão
+ * improvável, um contador a torna impossível. O escopo é o módulo, então dois `FileDropzone`
+ * na mesma página também não colidem.
+ */
+let sequenciaDeItens = 0;
+function proximoIdDeItem(): string {
+  sequenciaDeItens += 1;
+  return String(sequenciaDeItens);
+}
+
+/**
  * Fase 3 do plano de produção (doc 14 §2, escopo 6 / decisão D09) — **`FileDropzone`**: o
  * componente de upload que o produto não tinha.
  *
@@ -111,6 +126,10 @@ export function FileDropzone({
 
   const acceptAttr = useMemo(() => (accept ? accept.join(",") : undefined), [accept]);
 
+  const removerDaFila = useCallback((id: string) => {
+    setItems((current) => current.filter((entry) => entry.id !== id));
+  }, []);
+
   const patch = useCallback((id: string, changes: Partial<FileQueueItem>) => {
     setItems((current) => current.map((item) => (item.id === id ? { ...item, ...changes } : item)));
   }, []);
@@ -142,9 +161,7 @@ export function FileDropzone({
         // Ver `clearCompletedAfterMs`: o item sai da fila para não duplicar o arquivo que já
         // apareceu na lista de destino. Tempo suficiente para a pessoa ver o "concluído".
         if (clearCompletedAfterMs > 0) {
-          setTimeout(() => {
-            setItems((current) => current.filter((entry) => entry.id !== item.id));
-          }, clearCompletedAfterMs);
+          setTimeout(() => removerDaFila(item.id), clearCompletedAfterMs);
         }
       } catch (error) {
         patch(item.id, {
@@ -154,6 +171,34 @@ export function FileDropzone({
       }
     },
     [patch, upload, onUploaded, clearCompletedAfterMs],
+  );
+
+  /**
+   * Envia em sequência e, no fim, avisa quem estava esperando a fila inteira.
+   *
+   * doc 19 Fase 6: era uma IIFE assíncrona escrita dentro de `enqueue`, com o
+   * `setItems(current => ...)` dentro dela — quatro níveis de função aninhada. Como função
+   * nomeada, o `enqueue` volta a ser legível de cima a baixo: valida, enfileira, envia.
+   */
+  const enviarEmSequencia = useCallback(
+    async (fila: FileQueueItem[]) => {
+      for (const item of fila) {
+        await runUpload(item);
+      }
+      setItems((current) => {
+        const settled = current.every(
+          (entry) => entry.status === "concluido" || entry.status === "erro",
+        );
+        if (settled) {
+          onQueueSettled?.({
+            concluidos: current.filter((entry) => entry.status === "concluido").length,
+            comErro: current.filter((entry) => entry.status === "erro").length,
+          });
+        }
+        return current;
+      });
+    },
+    [runUpload, onQueueSettled],
   );
 
   const enqueue = useCallback(
@@ -173,7 +218,7 @@ export function FileDropzone({
           continue;
         }
         accepted.push({
-          id: `${file.name}-${file.size}-${file.lastModified}-${Math.random().toString(36).slice(2, 8)}`,
+          id: `${file.name}-${file.size}-${file.lastModified}-${proximoIdDeItem()}`,
           file,
           status: "aguardando",
           progress: null,
@@ -190,25 +235,9 @@ export function FileDropzone({
        * banda do usuário e fazem todas as barras andarem devagar ao mesmo tempo — a fila
        * sequencial termina o primeiro arquivo mais rápido e dá feedback de progresso real.
        */
-      void (async () => {
-        for (const item of accepted) {
-          await runUpload(item);
-        }
-        setItems((current) => {
-          const settled = current.every(
-            (entry) => entry.status === "concluido" || entry.status === "erro",
-          );
-          if (settled) {
-            onQueueSettled?.({
-              concluidos: current.filter((entry) => entry.status === "concluido").length,
-              comErro: current.filter((entry) => entry.status === "erro").length,
-            });
-          }
-          return current;
-        });
-      })();
+      void enviarEmSequencia(accepted);
     },
-    [items.length, maxFiles, validate, runUpload, onQueueSettled],
+    [items.length, maxFiles, validate, enviarEmSequencia],
   );
 
   function onDrop(event: DragEvent<HTMLButtonElement>) {

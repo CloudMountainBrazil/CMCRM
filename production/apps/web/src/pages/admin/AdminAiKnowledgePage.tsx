@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
-import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
 import {
   createKnowledgeEntry,
   listKnowledgeEntries,
@@ -88,10 +88,7 @@ export function AdminAiKnowledgePage() {
       title="Conhecimento"
       description="Base de conhecimento corporativo curado (doc 01 §10.4) — usada como grounding real pelos agentes de IA."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Nova entrada
-        </h4>
+      <SectionCard title="Nova entrada" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <input
           id="knowledge-title"
           placeholder="Título"
@@ -123,7 +120,7 @@ export function AdminAiKnowledgePage() {
         >
           {saving ? "Salvando…" : "Adicionar"}
         </Button>
-      </div>
+      </SectionCard>
 
       {entries.length === 0 ? (
         <EmptyState

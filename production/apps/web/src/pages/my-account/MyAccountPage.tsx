@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, Input } from "design-system";
+import { Button, Input, PAGE_FRAME, PageHeader, SectionCard } from "design-system";
 import {
   clearCalendarCallbackFlags,
   connectPersonalCalendar,
@@ -89,22 +89,15 @@ export function MyAccountPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Minha conta</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          Configurações pessoais do seu usuário.
-        </p>
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader title="Minha conta" subtitle="Configurações pessoais do seu usuário." />
 
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Perfil
-        </h4>
-        <p className="font-sans text-[12px] text-text-soft">
-          Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização
-          tiver um modelo configurado em Administração).
-        </p>
+      <SectionCard
+        title="Perfil"
+        headingLevel={2}
+        description="Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração)."
+        bodyClassName="flex flex-col gap-3"
+      >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label className="font-sans text-[11px] font-medium text-text-muted">Nome</label>
@@ -150,7 +143,7 @@ export function MyAccountPage() {
             <span className="font-sans text-[12px] text-text-soft">{profileFeedback}</span>
           ) : null}
         </div>
-      </div>
+      </SectionCard>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CustomEmailConnectionCard

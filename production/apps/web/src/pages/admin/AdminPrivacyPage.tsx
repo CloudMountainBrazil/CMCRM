@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
 import { archiveMemoryEntry, listMemoryEntries, type MemoryEntryDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
@@ -58,10 +58,11 @@ export function AdminPrivacyPage() {
       title="Privacidade"
       description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7)."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Regras estruturais reais (doc 01 §13.7)
-        </h4>
+      <SectionCard
+        title="Regras estruturais reais (doc 01 §13.7)"
+        headingLevel={3}
+        bodyClassName="flex flex-col gap-2"
+      >
         <ul className="list-disc pl-4 font-sans text-xs text-text-soft">
           <li>
             Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver
@@ -79,7 +80,7 @@ export function AdminPrivacyPage() {
             Toda execução gera um registro real de auditoria (ver "Auditoria de IA" e "Execuções").
           </li>
         </ul>
-      </div>
+      </SectionCard>
 
       {loading ? (
         <SkeletonStack />

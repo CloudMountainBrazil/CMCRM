@@ -1,9 +1,13 @@
 import { InlineError } from "../../shared/InlineError.js";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Badge,
   type BadgeVariant,
+  CARD_PADDING,
+  CARD_SURFACE,
+  PAGE_FRAME,
+  PageHeader,
   Button,
   EmptyState,
   Input,
@@ -57,6 +61,7 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -69,30 +74,6 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
   em_atendimento: "success",
   resolvida: "inactive",
 };
-
-function AccountCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        {title}
-      </h4>
-      {children}
-    </div>
-  );
-}
-
-function ListRow({ name, meta }: { name: string; meta?: string }) {
-  return (
-    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
-      <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
-    </div>
-  );
-}
-
-function CardEmpty({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
-}
 
 /** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (mesmo padrão de `CompanyDetailPage`). */
 function ModuleNotBuiltYet({
@@ -363,44 +344,48 @@ function OpportunityHeader({
   onReroute: () => void;
   onAdvance: () => void;
 }) {
+  const linhaDeContexto = [
+    opportunity.stageName,
+    formatCurrencyBRL(opportunityValueNumber(opportunity)),
+    isClosed ? undefined : `Fechamento ${formatCloseDate(opportunity.expectedCloseDate)}`,
+    opportunity.ownerName,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-[19px] font-semibold text-text">
-            {opportunity.name} · {opportunity.companyName}
-          </h1>
-          {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
-        </div>
-        <div className="flex gap-2">
-          {/*
-            Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
-            migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
-            humana explícita que move, e só aparece quando há de fato outro destino.
-          */}
-          {!isClosed && wrongPipeline ? (
-            <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
-              {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
-            </Button>
-          ) : null}
-          {!isClosed && nextStage ? (
-            <Button variant="primary" onClick={onAdvance}>
-              Avançar
-            </Button>
-          ) : null}
-        </div>
-      </div>
+    <div className="flex flex-col gap-1">
+      <PageHeader
+        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
+        eyebrow="Oportunidade"
+        title={`${opportunity.name} · ${opportunity.companyName}`}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
+            {closedBadge ? <Badge variant={closedBadge.variant}>{closedBadge.label}</Badge> : null}
+            <span>{linhaDeContexto}</span>
+          </span>
+        }
+        actions={
+          <>
+            {/*
+              Doc 14 Fase 5 escopo 2: reclassificar o tipo NÃO move a oportunidade (regra da
+              migration 0052 — negócio real não troca de funil sozinho). Este botão é a ação
+              humana explícita que move, e só aparece quando há de fato outro destino.
+            */}
+            {!isClosed && wrongPipeline ? (
+              <Button variant="secondary" onClick={onReroute} disabled={rerouting}>
+                {rerouting ? "Movendo…" : `Mover para ${wrongPipeline.name}`}
+              </Button>
+            ) : null}
+            {!isClosed && nextStage ? (
+              <Button variant="primary" onClick={onAdvance}>
+                Avançar
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {rerouteError ? <InlineError message={rerouteError} /> : null}
-      <span className="font-sans text-xs text-text-soft">
-        {[
-          opportunity.stageName,
-          formatCurrencyBRL(opportunityValueNumber(opportunity)),
-          isClosed ? undefined : `Fechamento ${formatCloseDate(opportunity.expectedCloseDate)}`,
-          opportunity.ownerName,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
-      </span>
     </div>
   );
 }
@@ -937,7 +922,7 @@ export function OpportunityDetailPage() {
   }
 
   return (
-    <div className="flex w-full flex-col gap-3.5 px-6 py-8">
+    <div className={`w-full ${PAGE_FRAME}`}>
       <OpportunityHeader
         opportunity={opportunity}
         closedBadge={closedBadge}

@@ -28,6 +28,8 @@ const createMeetingSchema = z.object({
 type CreateMeetingFormValues = z.infer<typeof createMeetingSchema>;
 
 export interface CreateMeetingDialogProps {
+  /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
+  triggerLabel?: string;
   onCreated: (meeting: MeetingDto) => void;
 }
 
@@ -37,7 +39,10 @@ export interface CreateMeetingDialogProps {
  * shape `attendeeNames: string[]` da tabela, sem FK para `users`/`people` — o protótipo já
  * usava nomes livres em `Meeting.attendeeNames`, não uma lista de ids).
  */
-export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
+export function CreateMeetingDialog({
+  onCreated,
+  triggerLabel = "+ Reunião",
+}: CreateMeetingDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +111,7 @@ export function CreateMeetingDialog({ onCreated }: CreateMeetingDialogProps) {
     <Dialog
       trigger={
         <Button type="button" variant="primary">
-          + Reunião
+          {triggerLabel}
         </Button>
       }
       title="Nova reunião"

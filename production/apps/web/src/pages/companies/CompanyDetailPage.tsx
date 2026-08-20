@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Activity,
@@ -12,7 +12,17 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import { Badge, type BadgeVariant, EmptyState, SkeletonStack, Tabs } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  CARD_PADDING,
+  CARD_SURFACE,
+  EmptyState,
+  PAGE_FRAME,
+  PageHeader,
+  SkeletonStack,
+  Tabs,
+} from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
@@ -35,6 +45,7 @@ import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -47,30 +58,6 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
   em_atendimento: "success",
   resolvida: "inactive",
 };
-
-function AccountCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        {title}
-      </h4>
-      {children}
-    </div>
-  );
-}
-
-function ListRow({ name, meta }: { name: string; meta?: string }) {
-  return (
-    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
-      <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
-    </div>
-  );
-}
-
-function CardEmpty({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
-}
 
 /** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (doc 10 §2 item 9: nenhuma fase promete o que não construiu). */
 function ModuleNotBuiltYet({
@@ -198,25 +185,27 @@ export function CompanyDetailPage() {
   }
 
   const statusBadge = companyStatusBadge(company);
+  const linhaDeContexto = [
+    company.ownerName ? `Responsável ${company.ownerName}` : null,
+    segmentLabel(company),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[19px] font-semibold text-text">{company.name}</h1>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
+        eyebrow="Empresa"
+        title={company.name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-          </div>
-          <div className="flex gap-2">
-            <EditCompanyDialog company={company} onUpdated={setCompany} />
-          </div>
-        </div>
-        <span className="font-sans text-xs text-text-soft">
-          {[company.ownerName ? `Responsável ${company.ownerName}` : null, segmentLabel(company)]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
+            <span>{linhaDeContexto}</span>
+          </span>
+        }
+        actions={<EditCompanyDialog company={company} onUpdated={setCompany} />}
+      />
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}

@@ -1,10 +1,11 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, SkeletonStack } from "design-system";
+import { Badge, DataTable, EmptyState, PAGE_FRAME, PageHeader, SkeletonStack } from "design-system";
 import { listMeetings, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatCount } from "../../shared/number.js";
 
 /**
  * Reuniões (Fase 6, doc 10 §3) — evolução real de `MeetingsPage.tsx` do protótipo: mesma
@@ -14,6 +15,15 @@ import { useAsyncData } from "../../shared/useAsyncData.js";
  * fase (que entrega "transcrição + briefing", não sugestão de ação com fluxo de aprovação);
  * não fabricado aqui, mesma disciplina de "vazio real" já usada nas Fases 2-5 (doc 10 §2
  * item 9) — a coluna dessas colunas do protótipo foi substituída por "Status" real.
+ *
+ * **doc 19 Fase 6 (leva 1 — listas)**: era a lista mais divergente das quatro. A moldura
+ * era `px-6 py-8` **sem** a pilha (`flex flex-col gap-3.5`), então o espaçamento entre
+ * cabeçalho e tabela vinha de um `mb-6` avulso — 24px onde as outras listas usam 14px; o
+ * cabeçalho alinhava por `items-center` (as outras por `items-start`, que é o que mantém o
+ * botão no topo quando o subtítulo quebra em duas linhas); e não havia subtítulo nenhum,
+ * então esta era a única lista do sistema que não dizia quantos registros mostrava. O
+ * vazio também era o `emptyMessage` do `DataTable` — uma frase, sem saída: quem chegava
+ * aqui sem reunião nenhuma não tinha o que clicar.
  */
 export function MeetingsPage() {
   const navigate = useNavigate();
@@ -63,14 +73,34 @@ export function MeetingsPage() {
     },
   ];
 
+  const contagem = meetings.length;
+  const rotuloDeContagem = contagem === 1 ? "reunião" : "reuniões";
+
   return (
-    <div className="px-6 py-8">
-      <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-text">Reuniões</h1>
-        <CreateMeetingDialog onCreated={handleCreated} />
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Reuniões"
+        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
+        actions={<CreateMeetingDialog onCreated={handleCreated} />}
+      />
       {loading ? (
         <SkeletonStack />
+      ) : meetings.length === 0 ? (
+        /**
+         * doc 19 Fase 6: estado vazio **sempre com ação** — reaproveita o mesmo
+         * `CreateMeetingDialog` do cabeçalho, só com outro rótulo no gatilho, como a Fase 0
+         * fez em Tarefas e Pessoas.
+         */
+        <EmptyState
+          title="Nenhuma reunião cadastrada ainda"
+          description="Agende a primeira reunião ou conecte um calendário em Minha conta para que elas apareçam aqui."
+          action={
+            <CreateMeetingDialog
+              onCreated={handleCreated}
+              triggerLabel="Agendar primeira reunião"
+            />
+          }
+        />
       ) : (
         <DataTable
           columns={columns}
@@ -78,7 +108,6 @@ export function MeetingsPage() {
           getRowId={(meeting) => meeting.id}
           onRowClick={(meeting) => navigate({ to: `/app/meetings/${meeting.id}` })}
           caption="Lista de reuniões"
-          emptyMessage="Nenhuma reunião cadastrada ainda."
         />
       )}
     </div>

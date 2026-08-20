@@ -29,11 +29,13 @@ const createLeadSchema = z.object({
 type CreateLeadFormValues = z.infer<typeof createLeadSchema>;
 
 export interface CreateLeadDialogProps {
+  /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
+  triggerLabel?: string;
   onCreated: (lead: LeadDto) => void;
 }
 
 /** "+ Lead" real (Fase 3, doc 10 §3) — mesmo padrão de `CreateCompanyDialog`/`CreatePersonDialog`, real via `POST /leads`. */
-export function CreateLeadDialog({ onCreated }: CreateLeadDialogProps) {
+export function CreateLeadDialog({ onCreated, triggerLabel = "+ Lead" }: CreateLeadDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +82,7 @@ export function CreateLeadDialog({ onCreated }: CreateLeadDialogProps) {
     <Dialog
       trigger={
         <Button type="button" variant="primary">
-          + Lead
+          {triggerLabel}
         </Button>
       }
       title="Novo lead"

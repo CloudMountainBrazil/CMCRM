@@ -173,10 +173,30 @@ export default meta;
 
 type Story = StoryObj<typeof KanbanBoard<OpportunityCard>>;
 
+/**
+ * A transformacao em si, no nivel do modulo: e o ultimo nivel de aninhamento que sobrava
+ * (story > Board > moverCard > setCards > map). Como funcao pura ela tambem fica testavel.
+ */
+function comCardMovido(
+  cards: OpportunityCard[],
+  cardId: string,
+  toColumnId: string,
+): OpportunityCard[] {
+  return cards.map((card) => (card.id === cardId ? { ...card, columnId: toColumnId } : card));
+}
+
 export const FunilDeOportunidades: Story = {
   render: () => {
     function Board() {
       const [cards, setCards] = useState(initialCards);
+      /**
+       * doc 19 Fase 6: o `setCards(current => current.map(...))` estava escrito dentro do
+       * `onCardMove` de dentro do `render` de dentro do `Board` — quatro níveis. Nomeado, ele
+       * também documenta o que a story está exercitando: mover um card entre colunas.
+       */
+      const moverCard = (cardId: string, toColumnId: string) => {
+        setCards((current) => comCardMovido(current, cardId, toColumnId));
+      };
       return (
         // sem largura fixa: o board deve caber sem scroll horizontal na largura real
         // disponível no canvas do Storybook a 1366px (~1334px após o padding padrão),
@@ -186,13 +206,7 @@ export const FunilDeOportunidades: Story = {
             columns={columns}
             cards={cards}
             cardAriaLabel={(card) => `${card.company}, ${card.value}`}
-            onCardMove={(cardId, toColumnId) =>
-              setCards((current) =>
-                current.map((card) =>
-                  card.id === cardId ? { ...card, columnId: toColumnId } : card,
-                ),
-              )
-            }
+            onCardMove={moverCard}
             renderCard={(card) => <OpportunityCardContent card={card} />}
           />
         </div>

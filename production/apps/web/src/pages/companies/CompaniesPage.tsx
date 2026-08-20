@@ -8,6 +8,11 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -23,8 +28,26 @@ import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { ImportCompaniesDialog } from "./ImportCompaniesDialog.js";
+import { formatEventDate } from "../../shared/datetime.js";
+import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
+
+/**
+ * doc 19 Fase 6 (leva 1) — a faixa de KPI sai da lista **já carregada**, como em Pessoas
+ * (§5.0.7): nenhuma requisição nova, nenhum endpoint novo. Os três campos medidos são os
+ * que decidem se a carteira é operável — CNPJ (sem ele não há enriquecimento nem nota
+ * fiscal), responsável (sem ele ninguém cobra) e enriquecimento (a Fase 4 do doc 14 trouxe
+ * os campos e ninguém nunca mediu de quantas empresas eles estão preenchidos).
+ */
+function resumirCarteira(companies: CompanyListItemDto[]) {
+  return {
+    total: companies.length,
+    comCnpj: companies.filter((company) => Boolean(company.taxId)).length,
+    comResponsavel: companies.filter((company) => Boolean(company.ownerUserId)).length,
+    enriquecidas: companies.filter((company) => Boolean(company.enrichedAt)).length,
+  };
+}
 
 /**
  * Empresas (Fase 2, doc 10 §3) — evolução real de `CompaniesPage.tsx` do protótipo (Gate
@@ -162,6 +185,9 @@ export function CompaniesPage() {
     registrationFilter !== ALL_FILTER ||
     enrichmentFilter !== ALL_FILTER;
 
+  const carteira = resumirCarteira(companies);
+  const proporcao = (parte: number) => (carteira.total === 0 ? 0 : parte / carteira.total);
+
   function clearFilters() {
     setSegmentFilter(ALL_FILTER);
     setOwnerFilter(ALL_FILTER);
@@ -268,31 +294,57 @@ export function CompaniesPage() {
       header: "Enriquecida em",
       accessorFn: (row) => row.enrichedAt ?? "",
       cell: ({ row }) => (
-        <span className="text-text-muted">
-          {row.original.enrichedAt
-            ? new Date(row.original.enrichedAt).toLocaleDateString("pt-BR")
-            : "—"}
-        </span>
+        <span className="text-text-muted">{formatEventDate(row.original.enrichedAt)}</span>
       ),
     },
   ];
 
+  const contagem = companies.length;
+  const rotuloDeContagem = contagem === 1 ? "registro" : "registros";
+
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Empresas</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading
-              ? "Carregando…"
-              : `${companies.length} ${companies.length === 1 ? "registro" : "registros"}`}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <ImportCompaniesDialog onImported={refetch} />
-          <CreateCompanyDialog onCreated={handleCreated} />
-        </div>
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Empresas"
+        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
+        actions={
+          <>
+            <ImportCompaniesDialog onImported={refetch} />
+            <CreateCompanyDialog onCreated={handleCreated} />
+          </>
+        }
+      />
+
+      {loading || companies.length === 0 ? null : (
+        <SectionCard
+          title="Completude da carteira"
+          description="Quanto das empresas carregadas tem os campos que sustentam cobrança, enriquecimento e emissão."
+          density="compacta"
+        >
+          <KpiRow columns={4}>
+            <KpiCard
+              label="Empresas"
+              value={formatCount(carteira.total)}
+              caption="no resultado atual"
+            />
+            <KpiCard
+              label="Com CNPJ"
+              value={formatPercentFromRatio(proporcao(carteira.comCnpj))}
+              caption={`${formatCount(carteira.comCnpj)} de ${formatCount(carteira.total)}`}
+            />
+            <KpiCard
+              label="Com responsável"
+              value={formatPercentFromRatio(proporcao(carteira.comResponsavel))}
+              caption={`${formatCount(carteira.comResponsavel)} de ${formatCount(carteira.total)}`}
+            />
+            <KpiCard
+              label="Enriquecidas"
+              value={formatPercentFromRatio(proporcao(carteira.enriquecidas))}
+              caption={`${formatCount(carteira.enriquecidas)} de ${formatCount(carteira.total)}`}
+            />
+          </KpiRow>
+        </SectionCard>
+      )}
 
       <FilterBar
         searchValue={searchQuery}
@@ -349,7 +401,7 @@ export function CompaniesPage() {
       </FilterBar>
 
       {selectedCompanies.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-ds border border-border bg-surface px-4 py-2.5">
+        <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-3">
           <span className="font-sans text-xs text-text">
             {selectedCompanies.length}{" "}
             {selectedCompanies.length === 1 ? "empresa selecionada" : "empresas selecionadas"}
@@ -374,7 +426,7 @@ export function CompaniesPage() {
             {assigning ? "Atribuindo…" : "Atribuir responsável"}
           </Button>
           {bulkError ? <InlineError message={bulkError} className="text-xs" /> : null}
-        </div>
+        </SectionCard>
       ) : null}
 
       {loading ? (
@@ -385,11 +437,25 @@ export function CompaniesPage() {
         <EmptyState
           title="Nenhuma empresa cadastrada ainda"
           description="Crie a primeira empresa ou importe sua carteira atual por CSV."
+          action={
+            <>
+              <CreateCompanyDialog
+                onCreated={handleCreated}
+                triggerLabel="Cadastrar primeira empresa"
+              />
+              <ImportCompaniesDialog onImported={refetch} />
+            </>
+          }
         />
       ) : companies.length === 0 ? (
         <EmptyState
           title="Nenhum resultado para a busca"
           description="Ajuste o termo buscado ou limpe a busca."
+          action={
+            <Button variant="secondary" onClick={() => setSearchQuery("")}>
+              Limpar busca
+            </Button>
+          }
         />
       ) : filteredCompanies.length === 0 ? (
         <EmptyState

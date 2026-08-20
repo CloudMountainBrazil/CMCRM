@@ -40,6 +40,8 @@ const createCompanySchema = z.object({
 type CreateCompanyFormValues = z.infer<typeof createCompanySchema>;
 
 export interface CreateCompanyDialogProps {
+  /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
+  triggerLabel?: string;
   onCreated: (company: CompanyDetailDto) => void;
 }
 
@@ -145,7 +147,10 @@ function PainelDeVinculo({
  * checa cada campo antes de escrever: quem digitou "Petrobras da região Sul" no nome não
  * quer ver isso virar "PETROLEO BRASILEIRO S A PETROBRAS" por ter preenchido o CNPJ depois.
  */
-export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
+export function CreateCompanyDialog({
+  onCreated,
+  triggerLabel = "+ Empresa",
+}: CreateCompanyDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +241,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     <Dialog
       trigger={
         <Button type="button" variant="primary">
-          + Empresa
+          {triggerLabel}
         </Button>
       }
       title="Nova empresa"

@@ -450,9 +450,7 @@ function CompareCard({
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          {title}
-        </span>
+        <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
         {onChoose ? (
           <Button variant="ghost" className="h-6 px-2 text-[11px]" onClick={onChoose}>
             Usar esta como vencedora

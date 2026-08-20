@@ -152,6 +152,19 @@ function formatTime(date: Date): string {
   return date.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
+/**
+ * Contador de id de evento criado na tela.
+ *
+ * doc 19 Fase 6: era `Math.random().toString(36).slice(2, 11)`. Mesmo raciocínio do
+ * `FileDropzone` — é identificador de elemento de UI, nunca de segurança, e um contador
+ * garante a unicidade que o aleatório só tornava provável.
+ */
+let sequenciaDeEventos = 0;
+function proximoIdDeEvento(): string {
+  sequenciaDeEventos += 1;
+  return `evento-${sequenciaDeEventos}`;
+}
+
 export function EventManager({
   events: initialEvents = [],
   onEventCreate,
@@ -224,6 +237,23 @@ export function EventManager({
     [colors],
   );
 
+  /**
+   * doc 19 Fase 6: os três `setSelected*(prev => prev.filter(...))` moravam dentro do
+   * `onClick` de dentro do `.map` — quatro níveis de função aninhada. Subindo para cá eles
+   * ganham nome no ponto de uso e param de ser recriados a cada chip renderizado.
+   */
+  const removerCorDoFiltro = useCallback((value: string) => {
+    setSelectedColors((prev) => prev.filter((c) => c !== value));
+  }, []);
+
+  const removerTagDoFiltro = useCallback((tag: string) => {
+    setSelectedTags((prev) => prev.filter((t) => t !== tag));
+  }, []);
+
+  const removerCategoriaDoFiltro = useCallback((category: string) => {
+    setSelectedCategories((prev) => prev.filter((c) => c !== category));
+  }, []);
+
   const openCreateDialog = () => {
     setIsCreating(true);
     setIsDialogOpen(true);
@@ -252,7 +282,7 @@ export function EventManager({
   const handleCreateEvent = useCallback(() => {
     if (!newEvent.title || !newEvent.startTime || !newEvent.endTime) return;
     const event: CalendarEvent = {
-      id: Math.random().toString(36).slice(2, 11),
+      id: proximoIdDeEvento(),
       title: newEvent.title,
       description: newEvent.description,
       startTime: newEvent.startTime,
@@ -503,7 +533,7 @@ export function EventManager({
                 {color.name}
                 <button
                   type="button"
-                  onClick={() => setSelectedColors((prev) => prev.filter((c) => c !== value))}
+                  onClick={() => removerCorDoFiltro(value)}
                   aria-label={`Remover filtro de cor ${color.name}`}
                 >
                   <XIcon />
@@ -516,7 +546,7 @@ export function EventManager({
               {tag}
               <button
                 type="button"
-                onClick={() => setSelectedTags((prev) => prev.filter((t) => t !== tag))}
+                onClick={() => removerTagDoFiltro(tag)}
                 aria-label={`Remover filtro de tag ${tag}`}
               >
                 <XIcon />
@@ -528,7 +558,7 @@ export function EventManager({
               {category}
               <button
                 type="button"
-                onClick={() => setSelectedCategories((prev) => prev.filter((c) => c !== category))}
+                onClick={() => removerCategoriaDoFiltro(category)}
                 aria-label={`Remover filtro de categoria ${category}`}
               >
                 <XIcon />

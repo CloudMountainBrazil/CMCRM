@@ -4,12 +4,17 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   Badge,
   type BadgeVariant,
+  Button,
   DataTable,
   EmptyState,
   FilterBar,
+  PAGE_FRAME,
+  PageHeader,
   SkeletonStack,
 } from "design-system";
 import { listLeads, type LeadDto, type LeadStatus } from "../../api/leads.js";
+import { formatEventDateTime } from "../../shared/datetime.js";
+import { formatCount } from "../../shared/number.js";
 import { CreateLeadDialog } from "./CreateLeadDialog.js";
 
 const STATUS_VARIANT: Record<LeadStatus, BadgeVariant> = {
@@ -26,15 +31,6 @@ const STATUS_LABEL: Record<LeadStatus, string> = {
   convertido: "Convertido",
   descartado: "Descartado",
 };
-
-function formatCreatedAt(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 
 /**
  * Leads (Fase 3, doc 10 §3, módulo `leads`) — evolução real da lista do protótipo
@@ -140,22 +136,21 @@ export function LeadsPage() {
       header: "Criado em",
       accessorFn: (lead) => lead.createdAt,
       cell: ({ row }) => (
-        <span className="text-text-muted">{formatCreatedAt(row.original.createdAt)}</span>
+        <span className="text-text-muted">{formatEventDateTime(row.original.createdAt)}</span>
       ),
     },
   ];
 
+  const contagem = leads.length;
+  const rotuloDeContagem = contagem === 1 ? "lead" : "leads";
+
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Leads</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : `${leads.length} ${leads.length === 1 ? "lead" : "leads"}`}
-          </p>
-        </div>
-        <CreateLeadDialog onCreated={handleCreated} />
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Leads"
+        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
+        actions={<CreateLeadDialog onCreated={handleCreated} />}
+      />
 
       <FilterBar
         searchValue={searchQuery}
@@ -172,11 +167,19 @@ export function LeadsPage() {
         <EmptyState
           title="Nenhum lead cadastrado ainda"
           description="Leads aparecem aqui assim que forem criados ou recebidos por um canal integrado."
+          action={
+            <CreateLeadDialog onCreated={handleCreated} triggerLabel="Cadastrar primeiro lead" />
+          }
         />
       ) : filteredLeads.length === 0 ? (
         <EmptyState
           title="Nenhum resultado para a busca"
           description="Ajuste o termo buscado ou limpe a busca."
+          action={
+            <Button variant="secondary" onClick={() => setSearchQuery("")}>
+              Limpar busca
+            </Button>
+          }
         />
       ) : (
         <DataTable

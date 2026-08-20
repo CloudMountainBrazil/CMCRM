@@ -2126,6 +2126,351 @@ exatamente o que elas medem.
 
 ---
 
+### 5.6 — Fase 6: Padrão aplicado às demais rotas
+
+#### 5.6.0 — Três coisas que o enunciado dizia e o código não confirmou (armadilha nº 9, pela sétima vez)
+
+| O que o enunciado diz | O que a medição encontrou |
+|---|---|
+| "Leva 3 — PAINÉIS: Pipeline, Relatórios, Pipeline em risco, Qualidade dos dados" | **duas telas, não quatro.** "Pipeline em risco" e "Qualidade dos dados" não têm rota própria: são abas de `/app/reports`, e o menu aponta as duas para lá com um parâmetro `tab` (`shell/nav.ts:128` e `:134`, decisão 17 do doc 08, registrada em comentário no próprio arquivo). São 4 itens de menu sobre 2 arquivos |
+| "Relatórios (1.585 linhas — a maior do sistema)" | **1.287 linhas** em `ReportsPage.tsx`. É de fato a maior *página* do produto — a segunda é `OpportunityDetailPage.tsx`, com 1.075 —, mas o número não bate. Com `ManualReportsPanel.tsx` (367) o diretório soma 1.654, o que também não é 1.585 |
+| "o número que prova a conversão: rolagem horizontal do documento" | **já era zero antes de qualquer mudança**, nas 68 medições (17 rotas × 4 larguras). É um número que prova ausência de regressão, não presença de defeito — o defeito destas telas era outro (§5.6.1) |
+
+A terceira linha mudou o que esta fase mede. Se o critério de aceite pedisse só a rolagem
+horizontal, a fase fecharia com "0 → 0" em tudo e não teria provado nada.
+
+#### 5.6.1 — O que o inventário mediu no lugar
+
+Divergir não é um defeito que apareça numa tela: aparece na comparação entre elas. A medição
+desta fase é por rota, com login real, nas quatro larguras
+(`~/e2e-runs/fase6/capture-fase6.mjs`), e o que ela conta é **vocabulário**:
+
+- **escala do `h1`** — as três telas de ficha usavam `text-[19px]`; as outras 22 rotas,
+  `text-xl` (20px);
+- **paddings de cartão fora da escala** de `foundations/layout.ts` — não "quantos paddings
+  distintos", que não separa três valores do design system de três valores inventados, mas
+  quantos deles não são nenhum dos declarados;
+- **vocabulários de rótulo de bloco** — quantas combinações distintas de (tamanho, peso,
+  caixa) os `h2`/`h3`/`h4` da tela usam;
+- **transbordo do `<main>`** (`scrollHeight − clientHeight`), que é quem rola no App Shell, e
+  a rolagem horizontal do documento.
+
+**A régua não é o ideal, são as telas piloto.** Tarefas e Pessoas foram convertidas na Fase 0 e
+são o padrão já aprovado pelo dono; toda comparação desta fase é contra elas, não contra um
+número inventado aqui.
+
+#### 5.6.2 — Leva 1: as quatro listas
+
+Empresas, Oportunidades, Leads e Reuniões.
+
+**Reuniões era a mais divergente das quatro**, e nenhum dos defeitos dela estava numa classe
+errada — estavam em classes que ninguém tinha comparado: a moldura era `px-6 py-8` **sem** a
+pilha (`flex flex-col gap-3.5`), então o espaço entre cabeçalho e tabela vinha de um `mb-6`
+avulso — 24px onde as outras listas usam 14px; o cabeçalho alinhava por `items-center`, e as
+outras por `items-start`, que é o que segura o botão no topo quando o subtítulo quebra em duas
+linhas; e era a **única lista do sistema que não dizia quantos registros mostrava**.
+
+**Duas datas sem fuso, na mesma família que o doc 18 e as Fases 0 e 3 já corrigiram três
+vezes** (armadilha nº 19): `formatCreatedAt` local em `LeadsPage.tsx` e o `enrichedAt` de
+`CompaniesPage.tsx`, ambos `toLocaleString`/`toLocaleDateString` sem `timeZone`, caindo no fuso
+do navegador. Migradas para `formatEventDateTime` e `formatEventDate`.
+
+**Estado vazio sempre com ação**, o entregável 3 da Fase 0, aplicado aqui: os cinco vazios sem
+saída ganharam uma. Para isso os quatro diálogos de criação receberam o `triggerLabel` opcional
+que `CreatePersonDialog` já tinha desde a Fase 0 — é o que deixa o vazio reusar **o mesmo**
+diálogo do cabeçalho em vez de montar um segundo formulário igual, que é como as 18 telas
+divergiram da primeira vez.
+
+**Faixa de KPI em Empresas e Oportunidades**, derivada da lista **já carregada** — nenhuma
+requisição nova, nenhum endpoint novo, exatamente a disciplina do §5.0.7. Em Oportunidades,
+"Em risco" reusa `opportunityRiskLevel`, a mesma regra que já pinta o Badge da linha e do card
+do Kanban: a faixa não pode discordar da linha que ela resume. "Sem próxima ação" conta só
+entre as **abertas** — cobrar próximo passo de negócio ganho ou perdido não significa nada.
+Leads e Reuniões **não** ganharam faixa: são listas pequenas no tenant real e uma faixa ali
+seria anatomia por simetria, não por conteúdo.
+
+**O toggle Tabela/Kanban saiu de dentro do `h1`.** Ele morava colado ao título, dentro do mesmo
+`<div>`; `PageHeader` não aceita `children` — e é justamente isso que o fez existir. Passou a
+ser o que sempre foi: uma **ação da rota**, ao lado de "+ Oportunidade".
+
+#### 5.6.3 — Leva 2: as três fichas, e o componente que estava triplicado
+
+Empresa 360, Oportunidade e Grupo econômico.
+
+**O achado da leva:** `AccountCard`, `ListRow` e `CardEmpty` estavam **triplicados
+literalmente** — uma cópia em cada uma das três telas, com **23** usos de `AccountCard`, **29**
+de `ListRow` e **13** de `CardEmpty` apontando para definições diferentes do mesmo componente.
+E as três já tinham divergido: só a cópia do grupo econômico aceita `action` no cabeçalho, e só
+a dela tem `onRemove` na linha. As três viraram uma
+(`apps/web/src/shared/DetailCard.tsx`), com o superconjunto das props, e `AccountCard` passou a
+ser um `SectionCard` de verdade.
+
+O cabeçalho de ficha virou `PageHeader` **mantendo a superfície de cartão**
+(`className={CARD_SURFACE + CARD_PADDING.confortavel}`): as três telas têm uma dock de abas logo
+abaixo do título, e tirar a superfície faria o `h1` encostar nela. O que mudou foi a anatomia —
+`eyebrow` ("Empresa", "Oportunidade", "Grupo econômico") passou a dizer **o que** você está
+olhando, coisa que nenhuma das três dizia.
+
+**A Empresa 360 exigiu um passo a mais.** Depois de converter o cabeçalho e os `AccountCard`
+ela ainda media 2 paddings e 2 vocabulários de rótulo, enquanto as outras duas já mediam 1 de
+cada. A diferença estava nos componentes de **aba** — `CompanyEnrichmentCard`,
+`AccountIntelligencePanel` (dois blocos) e `CompanyHierarchyTab` —, que não são a página mas
+aparecem nela. É o tipo de coisa que só a medição por rota encontra: olhando o arquivo da
+página, ela estava convertida.
+
+#### 5.6.4 — Leva 3: os painéis
+
+Pipeline e Relatórios (com as abas Pipeline em risco e Qualidade dos dados).
+
+No Pipeline, as **seis** `<section>` montadas à mão viraram `SectionCard`, e a faixa de
+`StatTile` em grid virou `KpiRow`/`KpiCard` — a anatomia que a Fase 0 declarou obrigatória e
+por onde esta tela nunca passou, incluindo o `String(data.openCount)` que os formatadores
+unificados do §5.0.5 existem para não deixar acontecer.
+
+Em Relatórios, **10 blocos** convertidos, 7 deles por estrutura: o padrão era regular demais
+(superfície + `<h3>` de 11px maiúsculo) para justificar dez decisões diferentes de padding. A
+regularidade é o motivo de a divergência ter durado tanto — dez cópias de algo parecido não
+parecem dez decisões diferentes até alguém medir os paddings.
+
+**Um achado real de fuso, e não era o mesmo dos outros.** `historySince` do Pipeline é um
+`new Date(oldest).toISOString()` gerado pelo backend
+(`apps/api/src/modules/analytics/stage-analytics.ts:242`) — um `timestamptz` de evento — e a
+tela o formatava com `timeZone: "UTC"`. Não é o bug de "sem fuso nenhum" que a família anterior
+tinha: é o **helper errado para o tipo de coluna**, e o efeito é o mesmo que o cabeçalho de
+`shared/datetime.ts` descreve há três documentos — um evento das 21h em São Paulo aparece com a
+data do dia seguinte. Migrado para `formatEventDate`.
+
+**Uma regressão que o critério de aceite pegou.** Converter o `<li>` dos relatórios salvos em
+`<section>` quebrou a `report-definitions.spec.ts`, que ancora em `locator("li")`. A lista **é**
+uma lista: o `SectionCard` entrou **dentro** do `<li>` em vez de substituí-lo, o que preserva a
+contagem que o leitor de tela anuncia. Achado pelo raio de impacto, não pela revisão do diff.
+
+#### 5.6.5 — Leva 4: Administração e Minha conta
+
+**Administração tem 18 rotas e um cabeçalho.** Todas passam por `AdminLayout`, então converter
+o layout converteu as dezoito de uma vez. A divergência dele não era o `h1` — já era `text-xl`
+— era a linha de contexto: `text-xs text-text-muted` contra o `text-[13px] text-text-soft` das
+outras 23 rotas. Um pixel e um tom de diferença, na única superfície do produto onde ninguém
+ia comparar lado a lado.
+
+**A moldura do `AdminLayout` não virou `PAGE_FRAME`, de propósito.** Ela é
+`px-4 py-6 lg:px-6 lg:py-8` — já responsiva — e `PAGE_FRAME` é `px-6 py-8` fixo. Trocar
+apertaria a Administração em telefone para casar um número que não é o assunto desta fase; a
+responsividade das 25 rotas é a Fase 7.
+
+Nos cartões: **36 superfícies em 18 arquivos, com 6 paddings distintos**, o dominante sendo
+`p-4` (20 das 36), que nunca esteve em escala nenhuma. 20 convertidos para `SectionCard` e 9
+rótulos trazidos para a escala do design system.
+
+**Declarado, não escondido:** em 16 desses cartões o rótulo ficou no **corpo** do `SectionCard`
+em vez do cabeçalho do componente. Cada um tem uma estrutura de cabeçalho própria (`Badge`
+inline no `h4`, rótulo em duas colunas, rótulo com parágrafo descritivo) e reescrever as
+dezesseis para caberem em `title`/`actions` seria mexer na composição de dezesseis blocos sem
+prova de que nenhum depende dela — o mesmo raciocínio com que o §5.5.1 decidiu **não** mexer no
+`Field`. O que esta passada faz é o que dá para provar: a superfície entra na escala e o rótulo
+entra na escala.
+
+#### 5.6.6 — A dívida de lint do design system (entregável 5), paga e não escondida
+
+O `eslint.config.js` da Fase 0 desligava duas regras dentro de `packages/design-system` e
+escrevia o prazo no próprio comentário: *"Pago na Fase 6 (rollout nas demais rotas), que
+reencosta nesses componentes com prova."*
+
+Eram 10 achados: 8 `sonarjs/no-nested-functions` e 2 `sonarjs/pseudo-random`.
+
+**Os 8 aninhamentos são todos a mesma forma**: um `setState(prev => prev.filter(...))` escrito
+dentro de um `onClick` dentro de um `.map` dentro do componente — quatro níveis. A correção é a
+mesma nos oito: a função que muda o estado sobe para o nível do componente e ganha nome. Não é
+só apagar o aviso — `removerCorDoFiltro(value)` diz no ponto de uso o que o `prev.filter`
+fazia, e o `useCallback` para de ser recriado a cada chip da lista. No `FileDropzone`, a IIFE
+assíncrona que vivia dentro do `enqueue` virou `enviarEmSequencia`, e o `enqueue` voltou a ser
+legível de cima a baixo: valida, enfileira, envia.
+
+**Os 2 `Math.random()`** geravam id de elemento de UI. A Fase 0 já tinha verificado que nenhum
+dos dois alimenta token, senha ou autorização — e continua verdade. Mesmo assim eles viraram
+contador monotônico, e não por causa do lint: o `FileDropzone` usa o id para desempatar o
+**mesmo** arquivo (mesmo nome, tamanho e data) adicionado duas vezes, e para isso um contador é
+estritamente melhor que aleatoriedade — seis dígitos de base 36 tornam a colisão improvável, um
+contador a torna impossível.
+
+**A exceção foi removida do `eslint.config.js`** (26 linhas). Sem isso a dívida estaria
+escondida, não paga: o total continuaria em 139 com as regras desligadas.
+
+#### 5.6.7 — A outra pendência com dono nesta fase: o rótulo do eixo Y (§5.5.6)
+
+A causa era uma linha: `<YAxis width={56}>` no `BarChart` do design system. Com `tickMargin={8}`
+sobram **48px** de texto, e "1.000.000" mede **54**.
+
+A correção **não** é aumentar o número fixo. Um `width` maior consertaria este gráfico e
+encolheria todos os outros, inclusive os que mostram "12" e "45%" — trocaria um corte visível
+num gráfico por um encolhimento invisível em todos, que é o mesmo raciocínio do §5.5.1. A
+largura passou a sair do maior rótulo que o eixo vai de fato desenhar, com os mesmos `56` como
+**piso**: nenhum gráfico fica mais apertado do que já era.
+
+A conta mede também o valor 25% acima do máximo, porque **o maior tick não é o maior dado**: o
+Recharts arredonda o domínio para cima, e nesse arredondamento o rótulo pode ganhar um dígito
+(999.000 vira um eixo que termina em 1.000.000 — de 7 para 9 caracteres). É exatamente o caso
+que produziu o defeito.
+
+Medido na tela real (Relatórios › Relatório manual, gráfico de barra, 1440×900, login real),
+com `git stash` para provar o antes:
+
+| | rótulo `1.000.000` começa em | borda do SVG | veredito |
+|---|---|---|---|
+| antes | x=**246** | x=257 | transborda **11px** à esquerda, e o SVG corta |
+| depois | x=**262** | x=257 | **5px de folga**, dentro do SVG |
+
+Os 11px reproduzem exatamente o número que o §5.5.6 mediu na Fase 5, o que confirma que a causa
+apontada lá era a certa.
+
+**Custo declarado**: a área plotada foi de x=313 para x=329 — o eixo ganhou 16px e o gráfico
+perdeu 16px de largura, e só nos gráficos cujo maior rótulo tem 9 caracteres.
+
+#### 5.6.8 — A medição, antes e depois
+
+17 rotas × 4 larguras = **68 medições** de cada lado, com login real da conta de inventário. O
+"antes" foi tirado com a árvore da base restaurada (`git checkout 73ce704 -- production/apps/web
+production/packages`), para que os dois lados fossem medidos pelo **mesmo** script.
+
+| Rota | `h1` | paddings fora da escala | vocabulários de rótulo |
+|---|---|---|---|
+| tarefas *(régua)* | 20px → 20px | 0 → 0 | 0 → 0 |
+| pessoas *(régua)* | 20px → 20px | 0 → 0 | 1 → 1 |
+| empresas | 20px → 20px | 0 → 0 | 0 → 1 |
+| oportunidades | 20px → 20px | 2 → 2 | 0 → 1 |
+| leads | 20px → 20px | 0 → 0 | 0 → 0 |
+| reuniões | 20px → 20px | 0 → 0 | 0 → 0 |
+| empresa 360 | **19px → 20px** | **1 → 0** | 1 → 1 |
+| oportunidade | **19px → 20px** | **1 → 0** | 1 → 1 |
+| grupo econômico | **19px → 20px** | **1 → 0** | 1 → 1 |
+| pipeline | 20px → 20px | **1 → 0** | **2 → 1** |
+| relatórios | 20px → 20px | **1 → 0** | 1 → 1 |
+| pipeline em risco | 20px → 20px | 0 → 0 | 0 → 0 |
+| qualidade dos dados | 20px → 20px | **2 → 0** | **2 → 1** |
+| admin (organização) | 20px → 20px | **2 → 1** | 1 → 1 |
+| admin (usuários) | 20px → 20px | 0 → 0 | 0 → 0 |
+| admin (pipelines) | 20px → 20px | **1 → 0** | 0 → 0 |
+| minha conta | 20px → 20px | **1 → 0** | 1 → 1 |
+
+Três números fecham a fase:
+
+1. **Paddings fora da escala, somados: 13 → 3.**
+2. **Vocabulários de rótulo de bloco no conjunto todo: 2 → 1.** Antes conviviam
+   `11px/600/uppercase` e `13px/600/none`; agora só o segundo, que é o do `SectionCard`. Este é
+   o número mais forte da fase, porque é o único que só existe *entre* telas.
+3. **Escala de `h1`: as 17 rotas medidas usam a mesma.** Eram 14 em 20px e 3 em 19px.
+
+**Rolagem horizontal do documento: 0px nas 68 medições, antes e depois** — sem regressão, e sem
+defeito para corrigir (§5.6.0).
+
+Os três paddings que sobram estão nomeados no §5.6.10 item 1.
+
+Duas colunas da tabela merecem leitura ao contrário. **Empresas e Oportunidades foram de 0 para
+1 vocabulário de rótulo**: elas não tinham bloco rotulado nenhum, e ganharam um — o
+`SectionCard` da faixa de KPI. É ganho, não perda. E **Oportunidades continua com 2 paddings
+fora da escala**: são o `p-2.5` do card do Kanban e um `1px`, os dois de componente, não de
+escolha da página.
+
+#### 5.6.9 — Validação real
+
+Referência tirada **antes de qualquer alteração**, com a árvore limpa, e execução final na
+árvore que vai para o commit — as duas fora do gate recursivo, com
+`CMCRM_API_URL_BASE=https://192.168.3.197:3000/api` (armadilha nº 1 do programa). Load do host
+no instante de cada disparo: **3,24** na referência e **2,86** na final.
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 139 warnings** — um a MENOS que os 140 estáveis desde a Fase 1, e agora com as duas regras do design system **ligadas** |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Unidade | **web 101/101 · design-system 97/97** |
+| Captura comparativa | 17 rotas × 4 larguras × 2 estados, login real |
+
+| Spec | Referência | Final | Leitura |
+|---|---|---|---|
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | estrutural (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | estrutural (mesma causa) |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ 4,0 min | ✘ 4,0 min | reprodutível, sem dono (§5.5.7.1) |
+| `mfa-totp.spec.ts:74` | ✘ 2,0 min | ✘ **541ms** | contenção, provada abaixo |
+| `phase4-visual.spec.ts:75` | ✓ | ✘ 13,7s | dependência de estado, provada abaixo |
+
+**Referência: 70 passed · 4 failed (25,1 min). Final: 69 passed · 5 failed (25,6 min).**
+
+#### 5.6.9.1 — As duas que mudaram de estado, e a prova de que nenhuma é do diff
+
+Repetidas isoladas, **na árvore final** — a mesma que vai para o commit:
+
+| Spec | Na suíte | Repetida isolada | Veredito |
+|---|---|---|---|
+| `mfa-totp.spec.ts:74` | ✘ **541ms** | **✓ 12,0s** | contenção |
+| `phase4-visual.spec.ts:75` | ✘ 13,7s | **✓ 27,9s** | dependência de estado |
+
+`mfa-totp` falhou em **541ms**, não nos 2,0 min da referência — uma falha imediata, antes de
+qualquer asserção, e a mesma spec cuja intermitência a Fase 2 mediu em 27% (3 falhas em 11
+execuções, sempre por timeout, nunca por asserção).
+
+`phase4-visual` merece o cuidado maior, porque **esta fase mexeu exatamente no componente que
+ela verifica**: a asserção que falhou é `expect(page.getByText("Organograma")).toBeVisible()`, e
+o §5.6.3 converteu o `CompanyHierarchyTab`, onde esse texto vive. A prova que fecha a questão é
+a repetição isolada: **ela passa na árvore final**. Se a conversão tivesse removido ou escondido
+o texto, ela falharia isolada também — e falharia sempre, não uma vez em duas.
+
+O que sobra é o que a armadilha nº 3 do enunciado já descrevia: sem decisores (saldo Econodata),
+a aba Hierarquia fica vazia e esta spec cai no mesmo ponto das duas `phase4-enrichment`. Ela
+**passou** na referência desta fase e **falhou** na da Fase 5 — a oscilação está registrada nos
+dois sentidos.
+
+**Conclusão**: as 4 falhas da referência são as mesmas 4 da final; a quinta passa isolada na
+árvore que vai para o commit. Nenhuma regressão.
+
+#### 5.6.10 — O que NÃO foi provado
+
+1. **Três paddings continuam fora da escala**, e só um deles está rastreado até a linha: o
+   `p-2.5` do card do Kanban (`packages/design-system/src/components/Kanban/Kanban.tsx:236`), que
+   é escolha do próprio componente e não de nenhuma tela — a escala de `foundations/layout.ts`
+   simplesmente não cobre o card de um board. Os outros dois (`1px` em Oportunidades e `6px/8px`
+   em Administração) vêm de componentes com padding próprio e **não foram rastreados até a
+   origem**. Nenhum dos três é escolha de página, que é o que esta fase mede.
+2. **O rótulo de 16 cartões da Administração ficou no corpo do `SectionCard`**, não no cabeçalho
+   (§5.6.5). A superfície e a escala estão certas; a composição plena, não.
+3. **O transbordo vertical aumentou onde a faixa de KPI entrou e onde o padding foi
+   canonizado para maior.** Em 360px: Empresas 97 → 557, Oportunidades 156 → 635, Empresa 360
+   317 → 489, Grupo econômico 993 → 1132. Não é regressão silenciosa: é o custo de uma faixa de
+   quatro cartões empilhados e de `px-4 py-3.5` ser maior que `px-3.5 py-3`. As telas piloto da
+   Fase 0 transbordam 241px (Tarefas) e 312px (Pessoas) na mesma largura — a família é a mesma.
+   Continua sendo assunto da Fase 7.
+4. **`MetricBarChart` foi medido em um gráfico**, o de valor por etapa do relatório manual. É o
+   único ponto do produto onde o eixo chega à casa do milhão com o dado do tenant de inventário;
+   os outros gráficos não exercitam rótulo de 9 caracteres.
+5. **Os `StatTile`/`MeterTile` de Relatórios não viraram `KpiCard`.** São 16 usos e a anatomia
+   deles difere (ladrilho estreito, sem variação semântica); trocá-los era mudar o desenho de
+   uma tela em vez de canonizar a moldura dela.
+
+#### 5.6.11 — Observações que atravessam para as fases seguintes
+
+1. **Medir divergência exige medir *entre* telas.** Nenhum dos três números que fecharam esta
+   fase (§5.6.8) aparece olhando uma tela sozinha — e a Empresa 360 provou o inverso: o arquivo
+   da página estava convertido e a rota ainda media dois vocabulários, porque a divergência
+   morava nos componentes de aba.
+2. **"Quantos paddings distintos" não é a métrica; "quantos fora da escala" é.** Três valores do
+   design system (compacta, confortável, e o cabeçalho do `SectionCard`, que zera o
+   `padding-bottom`) não são a mesma coisa que três valores inventados, e a primeira métrica não
+   os separa.
+3. **`SectionCard` põe o padding no filho, não na superfície.** Qualquer medição que leia o
+   padding do elemento com borda vai reportar `0px` para todo cartão do design system.
+4. **`AdminLayout` é uma alavanca de 18 rotas.** Vale para a Fase 7: um ajuste de
+   responsividade lá vale por dezoito.
+5. **A família de fuso reapareceu pela quarta vez**, e desta vez pelo helper errado, não pela
+   ausência dele (§5.6.4). Data na tela sai de `shared/datetime.ts`, e a escolha entre
+   `formatDateOnly` (coluna `date`) e `formatEvent*` (`timestamptz`) é do tipo da coluna, não do
+   gosto de quem escreve.
+6. **Spec que ancora em marcação é contrato.** `report-definitions.spec.ts` depende de
+   `locator("li")`; trocar a marcação de uma lista quebra a spec **e** a leitura por leitor de
+   tela, e as duas coisas apontam para a mesma conclusão.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

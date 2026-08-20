@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { PageHeader } from "design-system";
 
 export type AdminSection =
   | "organizacao"
@@ -123,15 +124,7 @@ export function AdminLayout({ active, title, description, actions, children }: A
         </div>
       </aside>
       <div className="mx-auto flex min-w-0 flex-1 flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-sans text-xl font-semibold text-text">{title}</h1>
-            {description ? (
-              <p className="font-sans text-xs text-text-muted">{description}</p>
-            ) : null}
-          </div>
-          {actions}
-        </div>
+        <PageHeader title={title} subtitle={description} actions={actions} />
         {children}
       </div>
     </div>

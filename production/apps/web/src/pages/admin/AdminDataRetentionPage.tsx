@@ -1,6 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   downloadTenantExport,
@@ -180,7 +180,7 @@ export function AdminDataRetentionPage() {
             label: "Retenção",
             content: (
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-surface p-4">
+                <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-2">
                   <p className="max-w-2xl font-sans text-xs text-text-soft">
                     A varredura roda automaticamente uma vez por dia e apaga em definitivo tudo que
                     passou do prazo nas políticas <strong>ativas</strong>. Política desligada não
@@ -194,7 +194,7 @@ export function AdminDataRetentionPage() {
                   >
                     {sweeping ? "Executando…" : "Executar expurgo agora"}
                   </Button>
-                </div>
+                </SectionCard>
 
                 {sweepResult ? (
                   <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-soft">
@@ -379,7 +379,7 @@ export function AdminDataRetentionPage() {
             value: "exportacao",
             label: "Exportação",
             content: (
-              <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+              <SectionCard bodyClassName="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans text-xs text-text-soft">
                   Gera um arquivo JSON com todos os dados desta organização, um manifesto com a
                   contagem por tabela e um checksum SHA-256 que permite verificar a integridade
@@ -394,7 +394,7 @@ export function AdminDataRetentionPage() {
                 {exportInfo ? (
                   <p className="font-sans text-[12px] text-text-soft">{exportInfo}</p>
                 ) : null}
-              </div>
+              </SectionCard>
             ),
           },
         ]}

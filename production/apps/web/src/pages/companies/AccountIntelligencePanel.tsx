@@ -1,6 +1,14 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Badge, type BadgeVariant, Button, EmptyState, Input, SkeletonStack } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  EmptyState,
+  Input,
+  SectionCard,
+  SkeletonStack,
+} from "design-system";
 import {
   askAccountIntelligence,
   generateAccountIntelligence,
@@ -128,12 +136,10 @@ function Card({
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
+    <SectionCard headingLevel={3} bodyClassName="flex flex-col gap-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            {title}
-          </h3>
+          <h3 className="font-sans text-[13px] font-semibold text-text">{title}</h3>
           <span
             className={`whitespace-nowrap rounded-full px-2 py-0.5 font-sans text-[10px] font-medium ${
               origin === "banco" ? "bg-mist text-text-soft" : "bg-accent/10 text-accent"
@@ -145,7 +151,7 @@ function Card({
         {action}
       </header>
       {children}
-    </section>
+    </SectionCard>
   );
 }
 
@@ -836,7 +842,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
   return (
     <div className="flex flex-col gap-4">
       {/* ─────────────────────────── cabeçalho: estado do cache e o botão que custa ───────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-4 py-3">
+      <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <span className="font-sans text-[13px] font-semibold text-text">
             {cacheStatusLabel(Boolean(generated))}
@@ -853,7 +859,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
         <Button onClick={handleGenerate} disabled={running}>
           {generateButtonLabel(running, Boolean(generated))}
         </Button>
-      </div>
+      </SectionCard>
 
       {notice ? (
         <p className="rounded-ds border border-border bg-warning-bg px-4 py-2.5 font-sans text-[12px] text-text">
@@ -868,10 +874,12 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
         dizendo o que a geração acrescenta, é mais honesto e devolve a tela ao que ela tem.
       */}
       {!sections ? (
-        <section className="flex flex-col gap-2 rounded-ds border border-dashed border-border bg-surface px-4 py-4">
-          <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            O que a análise de IA acrescenta
-          </h3>
+        <SectionCard
+          title="O que a análise de IA acrescenta"
+          headingLevel={3}
+          className="border-dashed"
+          bodyClassName="flex flex-col gap-2"
+        >
           <p className="font-sans text-[13px] text-text-soft">
             Sumário executivo, Share of Wallet estruturado, poder de compra justificado, mapa de
             influência, próximas melhores ações executáveis, briefing pré-reunião e temas, objeções
@@ -881,7 +889,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             Gerar custa uma chamada ao provedor de IA. Os blocos abaixo são calculados no banco e
             continuam disponíveis sem custo nenhum.
           </p>
-        </section>
+        </SectionCard>
       ) : null}
 
       {/* ─────────────────────────── GRUPO 1 — base ──────────────────────────────────────── */}

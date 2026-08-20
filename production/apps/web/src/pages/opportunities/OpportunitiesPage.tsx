@@ -9,6 +9,11 @@ import {
   FilterBar,
   Input,
   KanbanBoard,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   ShineBorder,
   SkeletonStack,
@@ -44,8 +49,31 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
 
 type OpportunityView = "kanban" | "tabela";
+
+/**
+ * doc 19 Fase 6 (leva 1) — a faixa sai da lista **já carregada**, como em Pessoas (§5.0.7).
+ *
+ * `emRisco` reusa `opportunityRiskLevel`, exatamente a mesma regra que já pinta o Badge de
+ * risco na tabela e no card do Kanban: a faixa não pode discordar da linha que ela resume
+ * (mesma disciplina do "Atrasadas" de Tarefas, §5.0.7). `semProximaAcao` conta só entre as
+ * ABERTAS — cobrar próxima ação de negócio ganho ou perdido não significa nada.
+ */
+function resumirCarteiraDeNegocios(opportunities: OpportunityListItemDto[]) {
+  const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
+  return {
+    total: opportunities.length,
+    abertas: abertas.length,
+    valorAberto: abertas.reduce(
+      (soma, opportunity) => soma + opportunityValueNumber(opportunity),
+      0,
+    ),
+    emRisco: abertas.filter((opportunity) => opportunityRiskLevel(opportunity) !== "none").length,
+    semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
+  };
+}
 
 interface PendingValidation {
   opportunityId: string;
@@ -297,6 +325,10 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
+  const carteira = resumirCarteiraDeNegocios(opportunities);
+  const proporcaoDeAbertas = (parte: number) =>
+    carteira.abertas === 0 ? 0 : parte / carteira.abertas;
+
   const columns: ColumnDef<OpportunityRow>[] = [
     {
       id: "oportunidade",
@@ -387,36 +419,74 @@ export function OpportunitiesPage() {
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
 
+  const contagem = opportunities.length;
+  const rotuloDeContagem = contagem === 1 ? "negócio" : "negócios";
+
   return (
-    <div className="flex w-full flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl font-semibold text-text">Oportunidades</h1>
-          <div
-            className="inline-flex overflow-hidden rounded-ds border border-border"
-            role="group"
-            aria-label="Alternar entre tabela e Kanban"
-          >
-            <button
-              type="button"
-              aria-pressed={view === "tabela"}
-              onClick={() => setViewAndUrl("tabela")}
-              className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+    <div className={`w-full ${PAGE_FRAME}`}>
+      <PageHeader
+        title="Oportunidades"
+        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
+        actions={
+          <>
+            <div
+              className="inline-flex overflow-hidden rounded-ds border border-border"
+              role="group"
+              aria-label="Alternar entre tabela e Kanban"
             >
-              Tabela
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "kanban"}
-              onClick={() => setViewAndUrl("kanban")}
-              className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
-            >
-              Kanban
-            </button>
-          </div>
-        </div>
-        <CreateOpportunityDialog onCreated={addOpportunity} />
-      </div>
+              <button
+                type="button"
+                aria-pressed={view === "tabela"}
+                onClick={() => setViewAndUrl("tabela")}
+                className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+              >
+                Tabela
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "kanban"}
+                onClick={() => setViewAndUrl("kanban")}
+                className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+              >
+                Kanban
+              </button>
+            </div>
+            <CreateOpportunityDialog onCreated={addOpportunity} />
+          </>
+        }
+      />
+
+      {loading || opportunities.length === 0 ? null : (
+        <SectionCard
+          title="Carteira de negócios"
+          description="Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as oportunidades já carregadas."
+          density="compacta"
+        >
+          <KpiRow columns={4}>
+            <KpiCard
+              label="Negócios abertos"
+              value={formatCount(carteira.abertas)}
+              caption={`de ${formatCount(carteira.total)} no total`}
+            />
+            <KpiCard label="Valor aberto" value={formatCurrencyBRL(carteira.valorAberto)} />
+            <KpiCard
+              label="Em risco"
+              value={formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
+              caption={`${formatCount(carteira.emRisco)} de ${formatCount(carteira.abertas)} abertas`}
+              delta={
+                carteira.emRisco > 0
+                  ? { text: `${formatCount(carteira.emRisco)} para tratar`, trend: "negativo" }
+                  : undefined
+              }
+            />
+            <KpiCard
+              label="Sem próxima ação"
+              value={formatCount(carteira.semProximaAcao)}
+              caption="entre as abertas"
+            />
+          </KpiRow>
+        </SectionCard>
+      )}
 
       {moveError ? <InlineError message={moveError} variant="banner" /> : null}
 
@@ -522,6 +592,12 @@ export function OpportunitiesPage() {
             <EmptyState
               title="Nenhuma oportunidade cadastrada ainda"
               description="Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um lead."
+              action={
+                <CreateOpportunityDialog
+                  onCreated={addOpportunity}
+                  triggerLabel="Criar primeira oportunidade"
+                />
+              }
             />
           ) : filteredOpportunities.length === 0 ? (
             <EmptyState
