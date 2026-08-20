@@ -1467,6 +1467,30 @@ capturas cada (lista de Empresas e o diálogo em três estados: vazio, CNPJ com 
 baixada), por largura. **Zero rolagem horizontal nas 32 capturas.** Script:
 `~/e2e-runs/fase4/capture-fase4.mjs`.
 
+#### 5.4.9.2 — A CI reprovou o que a validação local aprovou, por um caminho novo
+
+`test-db` falhou no PR com `expected 64 to be 63`. Existem **dois** testes contando as
+migrations, e só um deles foi atualizado:
+
+| Arquivo | Como guardava o número |
+|---|---|
+| `apps/api/test/migrations/migrate-lifecycle.spec.ts` | constante `EXPECTED_MIGRATIONS` |
+| `packages/db/test/migrations-roundtrip.spec.ts` | **cravado dentro da asserção** (`toBe(63)`) |
+
+A causa de não ter sido pego localmente é o que interessa: **`pnpm --filter api test` e
+`pnpm --filter web test` não alcançam `packages/db`**. Rodei os dois filtros, e os dois
+passaram. O gate de teste é `pnpm test`, recursivo — mesma classe de armadilha que
+`pnpm lint` sem `format:check` já criou em quatro fases.
+
+Corrigido, e o número saiu para uma constante nomeada nos dois lados. Rodando `pnpm test`
+recursivo depois disso: `packages/integrations-security` 22/22, `infra/keycloak` 4/4,
+`packages/db` 3/3, `packages/design-system` 97/97, `apps/api` 270/270, `apps/web` 88/88.
+
+`infra/temporal` fica **42/43** neste host, com `imap-sync-real.spec.ts` em
+`ECONNREFUSED 127.0.0.1:13143`: o Greenmail (servidor IMAP efêmero) nunca subiu aqui —
+`docker ps -a` não tem o container. Não é regressão, e o job `test-temporal` da CI, que sobe
+o serviço, passa.
+
 #### 5.4.10 — O que NÃO foi provado
 
 - **Os quatro CNPJs do dono.** Não estão no repositório, no Artifact nem no banco (o
@@ -1510,6 +1534,12 @@ baixada), por largura. **Zero rolagem horizontal nas 32 capturas.** Script:
    controlador de sociedade anônima —, e não a leitura do quadro de sócios.
 6. **Não reintroduza o duplo submit de login.** `entrarComCredencial(page, email, senha)` está
    em `e2e/tests/helpers/login.ts` com a medição no comentário.
+7. **O gate de teste é `pnpm test`, recursivo.** `--filter api` e `--filter web` deixam de
+   fora `packages/db`, `packages/design-system`, `packages/integrations-security`,
+   `infra/keycloak` e `infra/temporal` — e foi assim que a CI reprovou um número de migration
+   que a validação local tinha aprovado (§5.4.9.2).
+8. **`infra/temporal` fica 42/43 neste host** por falta do Greenmail (IMAP efêmero de teste),
+   que nunca subiu aqui. É ambiente, não código: o job `test-temporal` da CI passa.
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
