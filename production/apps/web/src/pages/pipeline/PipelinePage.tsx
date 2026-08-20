@@ -9,9 +9,13 @@ import {
   Button,
   DataTable,
   EmptyState,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   SkeletonStack,
-  StatTile,
 } from "design-system";
 import {
   getPipelineManagement,
@@ -23,7 +27,8 @@ import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
-import { formatPercentFromRatio } from "../../shared/number.js";
+import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
+import { formatEventDate } from "../../shared/datetime.js";
 
 /**
  * **Pipeline** — visão gerencial (doc 14 §2 Fase 5 escopo 1, decisão D18).
@@ -233,11 +238,11 @@ export function PipelinePage() {
     }));
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Pipeline</h1>
-          <p className="mt-0.5 max-w-2xl font-sans text-[13px] text-text-soft">
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Pipeline"
+        subtitle={
+          <span className="block max-w-2xl">
             Visão gerencial: previsão, conversão entre etapas, gargalos e comparação. Para mover
             negócios, use{" "}
             <button
@@ -248,53 +253,61 @@ export function PipelinePage() {
               Oportunidades
             </button>
             .
-          </p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex flex-col gap-1">
-            <span className="font-sans text-[11px] font-medium text-text-muted">Pipeline</span>
-            <Select
-              value={pipelineFilter}
-              onValueChange={setPipelineFilter}
-              aria-label="Filtrar por pipeline"
-              options={[
-                { value: "todos", label: "Todos" },
-                ...data.pipelines.map((pipeline) => ({
-                  value: pipeline.id,
-                  label: pipeline.name,
-                })),
-              ]}
-            />
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-sans text-[11px] font-medium text-text-muted">
-              Tipo de negócio
-            </span>
-            <Select
-              value={dealTypeFilter}
-              onValueChange={setDealTypeFilter}
-              aria-label="Filtrar por tipo de negócio"
-              options={[
-                { value: "todos", label: "Todos" },
-                ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
-                  value: key,
-                  label: DEAL_TYPE_LABEL[key],
-                })),
-              ]}
-            />
-          </label>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-col gap-1">
+              <span className="font-sans text-[11px] font-medium text-text-muted">Pipeline</span>
+              <Select
+                value={pipelineFilter}
+                onValueChange={setPipelineFilter}
+                aria-label="Filtrar por pipeline"
+                options={[
+                  { value: "todos", label: "Todos" },
+                  ...data.pipelines.map((pipeline) => ({
+                    value: pipeline.id,
+                    label: pipeline.name,
+                  })),
+                ]}
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-sans text-[11px] font-medium text-text-muted">
+                Tipo de negócio
+              </span>
+              <Select
+                value={dealTypeFilter}
+                onValueChange={setDealTypeFilter}
+                aria-label="Filtrar por tipo de negócio"
+                options={[
+                  { value: "todos", label: "Todos" },
+                  ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
+                    value: key,
+                    label: DEAL_TYPE_LABEL[key],
+                  })),
+                ]}
+              />
+            </label>
+          </div>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Negócios abertos" value={String(data.openCount)} />
-        <StatTile label="Valor aberto" value={formatCurrencyBRL(data.openValue)} />
-        <StatTile
-          label="Previsão ponderada"
-          value={formatCurrencyBRL(data.weightedForecastValue)}
+      {/*
+        doc 19 Fase 6: a faixa era um grid de `StatTile` montado à mão, com a mesma anatomia
+        que a Fase 0 declarou obrigatória mas sem passar por ela — inclusive o `String(n)` que
+        os formatadores unificados (§5.0.5) existem para não deixar acontecer.
+      */}
+      <KpiRow columns={4}>
+        <KpiCard label="Negócios abertos" value={formatCount(data.openCount)} />
+        <KpiCard label="Valor aberto" value={formatCurrencyBRL(data.openValue)} />
+        <KpiCard label="Previsão ponderada" value={formatCurrencyBRL(data.weightedForecastValue)} />
+        <KpiCard
+          label="Sem probabilidade"
+          value={formatCount(data.opportunitiesWithoutProbability)}
+          caption="entram na previsão com peso zero"
         />
-        <StatTile label="Sem probabilidade" value={String(data.opportunitiesWithoutProbability)} />
-      </div>
+      </KpiRow>
 
       {data.truncated && data.truncationNote ? (
         <p className="rounded-ds border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
@@ -310,15 +323,14 @@ export function PipelinePage() {
         </p>
       ) : null}
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Previsão de fechamento por mês
-          </h2>
+      <SectionCard
+        title="Previsão de fechamento por mês"
+        actions={
           <span className="font-sans text-[11px] text-text-muted">
             Bruto × ponderado pela probabilidade real
           </span>
-        </div>
+        }
+      >
         {forecastChartData.length === 0 ? (
           <EmptyState
             title="Sem oportunidades abertas"
@@ -334,23 +346,18 @@ export function PipelinePage() {
             formatValue={(value) => formatCurrencyBRL(value)}
           />
         )}
-      </section>
+      </SectionCard>
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Etapas: tempo, espera e conversão
-          </h2>
-          {stageAnalytics.historySince ? (
+      <SectionCard
+        title="Etapas: tempo, espera e conversão"
+        actions={
+          stageAnalytics.historySince ? (
             <span className="font-sans text-[11px] text-text-muted">
-              Histórico desde{" "}
-              {new Date(stageAnalytics.historySince).toLocaleDateString("pt-BR", {
-                timeZone: "UTC",
-              })}
+              Histórico desde {formatEventDate(stageAnalytics.historySince)}
             </span>
-          ) : null}
-        </div>
-
+          ) : null
+        }
+      >
         {historyWarning ? (
           <p className="mb-3 rounded-ds border border-warning-border bg-warning-surface px-3 py-2 font-sans text-[12px] text-warning-text">
             {historyWarning}
@@ -400,13 +407,10 @@ export function PipelinePage() {
             ) : null}
           </div>
         )}
-      </section>
+      </SectionCard>
 
       <div className="grid grid-cols-1 gap-3.5 xl:grid-cols-2">
-        <section className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h2 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Comparação entre pipelines
-          </h2>
+        <SectionCard title="Comparação entre pipelines">
           {data.pipelineComparison.length === 0 ? (
             <EmptyState
               title="Nenhum pipeline"
@@ -447,12 +451,9 @@ export function PipelinePage() {
               ))}
             </ul>
           )}
-        </section>
+        </SectionCard>
 
-        <section className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h2 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Comparação por vendedor
-          </h2>
+        <SectionCard title="Comparação por vendedor">
           {data.sellerComparison.length === 0 ? (
             <EmptyState
               title="Sem vendedores"
@@ -486,13 +487,10 @@ export function PipelinePage() {
               ))}
             </ul>
           )}
-        </section>
+        </SectionCard>
       </div>
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-4">
-        <h2 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Negócios parados há 21 dias ou mais
-        </h2>
+      <SectionCard title="Negócios parados há 21 dias ou mais">
         {data.stalledOpportunities.length === 0 ? (
           <EmptyState
             title="Nenhum negócio parado"
@@ -535,24 +533,17 @@ export function PipelinePage() {
             ))}
           </ul>
         )}
-      </section>
+      </SectionCard>
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Análise de IA do pipeline
-            </h2>
-            <p className="mt-0.5 font-sans text-[12px] text-text-soft">
-              O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e higiene
-              do funil) e comenta. Ele sugere; nada é executado sozinho.
-            </p>
-          </div>
+      <SectionCard
+        title="Análise de IA do pipeline"
+        description="O agente Gestor Comercial lê os mesmos números desta tela (gargalo, previsão e higiene do funil) e comenta. Ele sugere; nada é executado sozinho."
+        actions={
           <Button onClick={() => void analyzeWithAi()} disabled={aiLoading}>
             {aiLoading ? "Analisando…" : "Analisar com IA"}
           </Button>
-        </div>
-
+        }
+      >
         {/* Fase 2.5 (doc 18 §2.5 item 3): banner original usava classes Tailwind inexistentes
             (border-danger-border/bg-danger-surface/text-danger-text — nenhum token real do
             design system, nunca renderizavam borda/fundo/texto vermelho de verdade) — achado
@@ -584,7 +575,7 @@ export function PipelinePage() {
             Nenhuma análise nesta sessão. A execução consome orçamento de IA da organização.
           </p>
         ) : null}
-      </section>
+      </SectionCard>
     </div>
   );
 }

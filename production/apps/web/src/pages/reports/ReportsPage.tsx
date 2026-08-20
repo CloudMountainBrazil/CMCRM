@@ -13,6 +13,9 @@ import {
   Input,
   LineChart,
   PipelineFunnelChart,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   SkeletonStack,
   StatTile,
@@ -393,19 +396,14 @@ export function ReportsPage() {
         empresas cadastradas.
       </p>
       {overview.funnel.length > 0 ? (
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Funil de conversão
-          </h3>
+        <SectionCard title="Funil de conversão">
           <PipelineFunnelChart stages={overview.funnel} />
-        </div>
+        </SectionCard>
       ) : null}
       {hasAnyDistribution ? (
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Distribuição do pipeline aberto
-            </h3>
+        <SectionCard
+          title="Distribuição do pipeline aberto"
+          actions={
             <Select
               aria-label="Dimensão da distribuição"
               value={distributionDimension}
@@ -413,7 +411,8 @@ export function ReportsPage() {
               options={DISTRIBUTION_DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))}
               className="w-48"
             />
-          </div>
+          }
+        >
           {distributionSlicesByDimension[distributionDimension].length > 0 ? (
             <DistributionPieChart slices={distributionSlicesByDimension[distributionDimension]} />
           ) : (
@@ -421,7 +420,7 @@ export function ReportsPage() {
               Sem oportunidades abertas com dado suficiente nesta dimensão.
             </p>
           )}
-        </div>
+        </SectionCard>
       ) : null}
     </div>
   );
@@ -676,10 +675,7 @@ export function ReportsPage() {
         dá mais do que o pipeline real.
       </p>
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-3">
-        <h3 className="mb-2 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Evolução no tempo
-        </h3>
+      <SectionCard title="Evolução no tempo">
         {trend && trend.available && trend.points.length > 1 ? (
           <LineChart
             data={trend.points.map((point) => ({
@@ -704,7 +700,7 @@ export function ReportsPage() {
               "A série começa a acumular na primeira varredura diária — ainda não há histórico para comparar."}
           </p>
         )}
-      </section>
+      </SectionCard>
 
       {quality.groups.length === 0 ? (
         <EmptyState
@@ -713,10 +709,7 @@ export function ReportsPage() {
         />
       ) : (
         quality.groups.map((group) => (
-          <div
-            key={group.kind}
-            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
-          >
+          <SectionCard key={group.kind} bodyClassName="flex flex-col gap-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -817,7 +810,7 @@ export function ReportsPage() {
                 Mostrando 25 de {group.count}.
               </p>
             ) : null}
-          </div>
+          </SectionCard>
         ))
       )}
     </div>
@@ -891,32 +884,23 @@ export function ReportsPage() {
             />
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Taxa de vitória por vendedor
-                </h3>
+              <SectionCard title="Taxa de vitória por vendedor">
                 <DataTable
                   columns={winRateColumns}
                   data={closing.winRateBySeller}
                   getRowId={(b) => b.key}
                   caption="Taxa de vitória por vendedor"
                 />
-              </div>
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Taxa de vitória por origem
-                </h3>
+              </SectionCard>
+              <SectionCard title="Taxa de vitória por origem">
                 <DataTable
                   columns={winRateColumns}
                   data={closing.winRateByOrigin}
                   getRowId={(b) => b.key}
                   caption="Taxa de vitória por origem"
                 />
-              </div>
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Motivo de perda agregado
-                </h3>
+              </SectionCard>
+              <SectionCard title="Motivo de perda agregado">
                 {closing.lossReasons.length === 0 ? (
                   <p className="font-sans text-xs text-text-muted">
                     Nenhuma oportunidade perdida neste período.
@@ -934,7 +918,7 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 )}
-              </div>
+              </SectionCard>
             </div>
           )}
         </>
@@ -1108,10 +1092,7 @@ export function ReportsPage() {
         />
       )}
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-3">
-        <h3 className="mb-1 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Minhas metas pessoais
-        </h3>
+      <SectionCard title="Minhas metas pessoais">
         <p className="mb-2 font-sans text-[12px] text-text-soft">
           Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
           Dia.
@@ -1128,7 +1109,7 @@ export function ReportsPage() {
             caption="Metas pessoais"
           />
         )}
-      </section>
+      </SectionCard>
     </div>
   );
 
@@ -1239,12 +1220,9 @@ export function ReportsPage() {
       />
     ) : (
       <div className="flex flex-col gap-4">
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Leads por origem
-          </h3>
+        <SectionCard title="Leads por origem">
           <DistributionPieChart slices={leadOriginDistribution} />
-        </div>
+        </SectionCard>
         <DataTable
           columns={leadOriginColumns}
           data={leadOrigin}
@@ -1255,14 +1233,11 @@ export function ReportsPage() {
     );
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Relatórios</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos
-          registros reais.
-        </p>
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Relatórios"
+        subtitle="Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais."
+      />
       <Tabs
         ariaLabel="Seções de Relatórios"
         value={activeTab}
