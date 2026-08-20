@@ -26,6 +26,10 @@ export interface CommunicationDto {
   lastMessagePreview: string | null;
   /** Fase 12 ampliada (11/08/2026): direção da mensagem mais recente da thread — usado só pela tela de e-mail (pastas Caixa de entrada/Enviados, filtro client-side). Null quando a thread ainda não tem nenhuma mensagem (caso raro/de borda). */
   lastMessageDirection: MessageDirection | null;
+  /** doc 19 Fase 3: quantas mensagens a conversa tem — o número que todo cliente de e-mail mostra ao lado do assunto. */
+  messageCount: number;
+  /** doc 19 Fase 3: alguma mensagem da conversa tem anexo (o clipe da lista). */
+  hasAttachments: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -43,6 +47,12 @@ export interface CommunicationMessageAttachmentDto {
   contentId: string | null;
 }
 
+/** doc 19 Fase 3: endereço como ele aparece no cabeçalho do e-mail. `name` é null quando o cabeçalho traz só o endereço. */
+export interface EmailAddressDto {
+  address: string;
+  name: string | null;
+}
+
 export interface CommunicationMessageDto {
   id: string;
   direction: MessageDirection;
@@ -54,6 +64,16 @@ export interface CommunicationMessageDto {
   deliveryStatus: string | null;
   authorUserId: string | null;
   authorName: string | null;
+  /** doc 19 Fase 3 (A05): remetente REAL desta mensagem. Null em mensagem anterior à migration 0067 — e nesse caso a tela DIZ que não sabe, em vez de mostrar o contato da thread como se fosse o remetente conferido. */
+  fromAddress: string | null;
+  fromName: string | null;
+  /** Destinatários desta mensagem. **`null` é "não sabemos"; `[]` é "sabemos, e não havia ninguém"** — a tela trata os dois de forma diferente, de propósito (D08). */
+  toAddresses: EmailAddressDto[] | null;
+  ccAddresses: EmailAddressDto[] | null;
+  /** Cópia oculta — só existe no que este sistema enviou; e-mail recebido nunca revela o Cco de quem o mandou. */
+  bccAddresses: EmailAddressDto[] | null;
+  /** Assunto DESTA mensagem, que pode divergir do assunto da thread (`Re:`, `Fwd:`). */
+  subject: string | null;
   sentAt: string;
   attachments: CommunicationMessageAttachmentDto[];
 }

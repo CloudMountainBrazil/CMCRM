@@ -117,7 +117,18 @@ async function seedOrgWithConnection(namePrefix: string): Promise<{ orgId: strin
   return { orgId, connectionId };
 }
 
-async function appendRealImapMessage(fromAddress: string, fromName: string, subject: string, bodyText: string): Promise<string> {
+/**
+ * doc 19 Fase 3: a mensagem passou a ser montada com DOIS destinatários e UM em cópia — é
+ * assim que se prova que a lista é lista (ordem preservada, nome separado do endereço) e não
+ * um campo de texto com vírgulas dentro.
+ */
+async function appendRealImapMessage(
+  fromAddress: string,
+  fromName: string,
+  subject: string,
+  bodyText: string,
+  extras: { to: string[]; cc: string[] } = { to: [], cc: [] },
+): Promise<string> {
   const client = new ImapFlow({
     host: GREENMAIL_HOST,
     port: GREENMAIL_IMAP_PORT,
@@ -129,7 +140,8 @@ async function appendRealImapMessage(fromAddress: string, fromName: string, subj
   const messageId = `<imap-sync-real-${Date.now()}-${randomUUID().slice(0, 8)}@e2e.cmcrm.local>`;
   const raw = [
     `From: "${fromName}" <${fromAddress}>`,
-    `To: ${GREENMAIL_USER}@localhost`,
+    `To: ${[`${GREENMAIL_USER}@localhost`, ...extras.to].join(", ")}`,
+    ...(extras.cc.length > 0 ? [`Cc: ${extras.cc.join(", ")}`] : []),
     `Subject: ${subject}`,
     `Message-ID: ${messageId}`,
     `Date: ${new Date().toUTCString()}`,
@@ -153,7 +165,12 @@ describe("syncCustomEmailConnection — sincronização IMAP real (doc 18 Fase 3
     const subject = `Assunto real do sync IMAP ${Date.now()}`;
     const bodyText = "Corpo real da mensagem de teste, sincronizada via protocolo IMAP de verdade.";
 
-    await appendRealImapMessage(fromAddress, fromName, subject, bodyText);
+    const outroDestinatario = '"Equipe Comercial" <equipe@imap-sync-teste.com>';
+    const emCopia = "diretoria@imap-sync-teste.com";
+    await appendRealImapMessage(fromAddress, fromName, subject, bodyText, {
+      to: [outroDestinatario],
+      cc: [emCopia],
+    });
 
     const connection = await withTenant(appDb, { organizationId: orgId }, (trx) =>
       trx.selectFrom("integration_custom_email_connections").selectAll().where("id", "=", connectionId).executeTakeFirstOrThrow(),
@@ -184,6 +201,21 @@ describe("syncCustomEmailConnection — sincronização IMAP real (doc 18 Fase 3
     // real e documentado do parser, nao um bug do codigo de sync; comparamos aparado.
     expect(message!.body.trim(), `corpo real recebido: ${JSON.stringify(message!.body)}`).toBe(bodyText);
     expect(message!.direction).toBe("inbound");
+
+    // doc 19 Fase 3 (A05/D08): a anatomia da mensagem, vinda do cabeçalho REAL do e-mail que
+    // acabou de trafegar por IMAP. Antes desta fase o dado chegava ao `simpleParser` e era
+    // descartado na hora de persistir — que é exatamente o achado A05.
+    expect(message!.from_address).toBe(fromAddress);
+    expect(message!.from_name).toBe(fromName);
+    expect(message!.to_addresses).toEqual([
+      { address: `${GREENMAIL_USER}@localhost`, name: null },
+      { address: "equipe@imap-sync-teste.com", name: "Equipe Comercial" },
+    ]);
+    expect(message!.cc_addresses).toEqual([{ address: emCopia, name: null }]);
+    // Cco fica NULL de propósito: um e-mail recebido nunca revela quem o remetente pôs em
+    // cópia oculta, e `[]` ali afirmaria que conferimos e não havia ninguém.
+    expect(message!.bcc_addresses).toBeNull();
+    expect(message!.subject).toBe(subject);
 
     // Reprocessar (retry real, mesma conexão): IMAP SEARCH SINCE tem granularidade de dia
     // (comentário do próprio código-fonte) — a mesma mensagem pode reaparecer na busca do

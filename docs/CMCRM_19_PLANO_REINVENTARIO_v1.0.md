@@ -1212,6 +1212,258 @@ largura) e `~/e2e-runs/fase2/login-expirada/` (a expiração por tempo provocada
 
 ---
 
+<!-- Fase 3 executada DEPOIS da Fase 4: a ordem do programa é 0 → 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8. A numeração aqui é a da fase, não a da execução. -->
+
+### 5.3 — Fase 3: E-mail com anatomia de cliente
+
+#### 5.3.0 — O enunciado descrevia uma tela que já era melhor do que ele dizia (armadilha nº 9, pela quinta vez)
+
+O prompt pede "leitura e lista com anatomia estilo Outlook: cabeçalho da mensagem,
+participantes, citação/histórico recolhido, anexos com o resultado real da verificação
+antivírus". Conferido contra o código antes de planejar, metade disso já existia — e a outra
+metade não existia de forma nenhuma, o que é uma divisão bem diferente da que o enunciado
+sugere:
+
+| O que o enunciado pede | O que existia de verdade |
+|---|---|
+| tela estilo Outlook | **já existia** desde a Fase 12 ampliada do doc 12: `EmailQueueView.tsx`, com trilha de pastas (Caixa de entrada/Enviados/Todos), lista de threads, leitor, composição com Para/Cc/Cco/assunto/rich text e busca real |
+| histórico recolhido | existia por **mensagem** (mensagens antigas da thread colapsadas), **não** por citação dentro do corpo — que é o "…" de que a fase fala |
+| anexos com verificação antivírus | o scan real (ClamAV) já rodava e o resultado já era gravado, mas a tela **só mostrava o resultado quando dava errado**: `limpo` tinha rótulo vazio |
+| cabeçalho da mensagem, participantes | **não existia em nenhuma forma** — é o achado A05, e é a fase inteira |
+
+Também vale registrar o que o enunciado não menciona e apareceu na medição: **a tela não era
+utilizável em 360px** (§5.3.6).
+
+#### 5.3.1 — A migration, e o que `null` significa nela
+
+`0067_message_email_headers` acrescenta seis colunas a `communication_messages`:
+`from_address`, `from_name`, `to_addresses`, `cc_addresses`, `bcc_addresses` e `subject`.
+Nada removido, nada reescrito (D08).
+
+A decisão de desenho que sustenta o resto da fase é a ausência de `default`:
+
+> **`null` é "não sabemos"; `[]` é "sabemos, e não havia ninguém".**
+
+Sem essa distinção não haveria como a tela dizer a verdade sobre as mensagens que já estavam
+no banco: um `defaultTo('[]')` faria toda mensagem antiga afirmar que foi conferida e não
+tinha destinatário. É também por isso que **não há backfill** — o que D08 já determinava em
+outras palavras.
+
+O `subject` por mensagem existe porque `communications.subject` é fixado na criação da thread
+e nunca sobrescrito (regra da Fase 12 ampliada, mantida): o assunto de cada mensagem pode
+divergir dele (`Re:`, `Fwd:`, assunto trocado no meio da conversa), e é o da mensagem que um
+cliente de e-mail mostra no cabeçalho.
+
+**A numeração pulou de novo, exatamente como o §5.4.11 previu.** `pnpm --filter db migrate:up`
+falha no banco de desenvolvimento com `corrupted migrations: previously executed migration
+0064_master_email is missing` — reproduzido nesta fase, antes de qualquer alteração. O número
+usado foi `0067` (confirmado em `kysely_migration` antes de escrever), o DDL foi aplicado à
+mão no banco de dev e o registro gravado; no banco de **teste** a migration roda pelo caminho
+normal (`pnpm --filter db migrate:test:up` → `[ok] 0067_message_email_headers`), e é lá que o
+`migrate-lifecycle` prova `up()` e `down()`. **Próximo número livre: `0068`.**
+
+Os **dois** contadores de migration foram atualizados (63→64 foi a lição da CI na Fase 4;
+aqui, 64→65): `EXPECTED_MIGRATIONS` em `apps/api/test/migrations/migrate-lifecycle.spec.ts` e
+`TOTAL_DE_MIGRATIONS` em `packages/db/test/migrations-roundtrip.spec.ts`.
+
+#### 5.3.2 — O dado sempre chegou; ele era descartado
+
+Este é o ponto que mudou o tamanho da fase. Nos **dois** caminhos, a informação já estava na
+mão do código no instante da escrita:
+
+1. **Entrada (IMAP).** `simpleParser` entrega `parsed.to` e `parsed.cc` em toda mensagem —
+   `imap-sync.ts` lia `from` para descobrir o contato da thread e ignorava o resto. Agora
+   normaliza os três (`AddressObject` ou lista deles, conforme quantas vezes o header aparece)
+   numa lista de `{address, name}` e persiste. `bcc_addresses` fica **null** de propósito: um
+   e-mail recebido nunca revela quem o remetente pôs em cópia oculta, e `[]` ali afirmaria que
+   conferimos.
+2. **Saída (SMTP).** `SendMessageDto` já recebia `to`/`cc`/`bcc` e o serviço já os passava para
+   o `sendMail` — e depois persistia a mensagem sem nenhum deles. Reaberta a thread, uma
+   resposta enviada a três pessoas era indistinguível de uma resposta ao contato. `from_name`
+   do que sai fica null porque o envio real usa `from: connection.username` sem nome exibido:
+   gravar um nome ali afirmaria um cabeçalho que o destinatário não recebeu.
+
+#### 5.3.3 — Assunto sempre preenchido, sem inventar assunto nenhum
+
+Seis das doze threads de e-mail não têm `subject` — e todas as seis **apareciam como se
+tivessem**: o fallback da tela era `subject ?? contactName ?? contactEmail`, na mesma
+tipografia e na mesma posição. "Atacante Spoof" e "Google" não eram assuntos; eram o contato
+ocupando o lugar do assunto.
+
+O entregável foi cumprido em três movimentos, nenhum deles inventando dado:
+
+1. **A tela diz "(sem assunto)"** quando não há assunto. Quem é o contato continua visível na
+   linha de baixo, na lista e no leitor.
+2. **Responder uma thread sem assunto agora dá assunto a ela.** O campo abre **vazio** (em vez
+   de `Re: (sem assunto)`), com o rótulo `Assunto desta conversa`, e o que a pessoa escrever é
+   gravado na thread. Só quando ela estava vazia: a regra da Fase 12 ampliada — assunto fixado
+   na criação, nunca sobrescrito — continua valendo, e este é justamente o caso em que não há
+   nada a preservar.
+3. **A distinção entre o assunto escrito e o calculado.** Sem `dto.subject`, o serviço calcula
+   um fallback (`Re: <assunto da thread>` ou `Re: <nome do contato>`) para o e-mail que
+   viaja — e esse texto **não** vira o assunto da thread. Gravá-lo fixaria para sempre um
+   assunto que ninguém quis escrever.
+
+Toda mensagem nova, de entrada ou de saída, grava o próprio assunto.
+
+#### 5.3.4 — Citação recolhida: o que sobrevive à sanitização decide a implementação
+
+O corte entre "o que a pessoa escreveu agora" e "o histórico colado embaixo" tinha um
+obstáculo concreto: `sanitizeEmailHtml` (allowlist estrita, servidor) **não permite o atributo
+`class`** — então `class="gmail_quote"`, o marcador que qualquer receita recomenda, nunca
+chega ao banco. O que chega é `<blockquote>` (tag permitida) e a linha de atribuição em texto.
+
+`email-quote.ts` olha os dois, e o HTML é cortado pelo parser do navegador (nunca por regex
+sobre a marcação): o primeiro filho do corpo que é — ou contém — um `blockquote`, ou cuja
+primeira linha casa uma abertura de citação ("Em … escreveu:", "On … wrote:",
+"-----Mensagem original-----", o bloco "De:" do Outlook). Texto puro segue a mesma regra, mais
+o `>` clássico.
+
+Duas decisões de borda, com teste cada uma: mensagem **sem** citação não ganha botão nenhum; e
+mensagem que é **só** citação não recolhe nada — esconder tudo deixaria o cartão vazio, que é
+pior do que mostrar demais.
+
+#### 5.3.5 — Dois achados que não eram da fase, e por que entraram
+
+1. **A 13ª chamada sem fuso horário.** `formatTimestamp`, em `communications-shared.tsx`, era
+   `toLocaleString("pt-BR", …)` **sem `timeZone`** — a mesma família que o doc 18 §2 corrigiu
+   nos `format.ts` de página e que a Fase 0 corrigiu em outros 12 pontos. Sobreviveu por ter
+   nascido depois, num arquivo novo. Não é estilo: as capturas provam a diferença — a mesma
+   mensagem que aparecia às **19:40** aparece às **16:40** depois da correção, porque estava
+   sendo exibida no fuso do navegador em vez do fuso do negócio.
+2. **Anexo limpo não dizia que era limpo.** `ATTACHMENT_SCAN_LABEL.limpo` era string vazia: o
+   ClamAV rodava de verdade, o veredito ficava gravado, e a tela mostrava só o tamanho do
+   arquivo. A única verificação visível era a que dava errado. Agora o anexo mostra
+   `tamanho · verificado`, e o entregável 3 ("anexos com o resultado real da verificação
+   antivírus") passa a ser literal.
+
+#### 5.3.6 — O achado que só a captura encontrou: não dava para ler e-mail em 360px
+
+A medição do "antes" acusou cartões de mensagem com **5.725px** em 360px e **1.845px** em
+768px. A causa não era o texto: a trilha de pastas (176px) mais a lista de threads (288px
+fixos) consumiam a largura inteira, e **o leitor ficava fora da tela**. Em 360px não havia
+como abrir e-mail nenhum — a tela desta fase, na largura mais estreita do critério, não
+entregava a leitura que a fase existe para melhorar.
+
+Corrigido no que qualquer cliente de e-mail faz em tela estreita: **uma coisa de cada vez**.
+Abaixo de `lg`, a lista ocupa a largura toda; abrir um e-mail traz o leitor para a frente, com
+"‹ Caixa" de volta. Acima de `lg`, nada muda. A trilha de pastas some abaixo de `md` (as
+pastas continuam em telas maiores). Dois ajustes vieram da crítica das capturas depois disso:
+o cabeçalho do leitor passou a **quebrar linha** (em 360px o assunto era espremido a zero
+entre o "‹ Caixa" e o par status+Assumir — dava para ver que havia um e-mail aberto, não
+qual), e o rodapé de ações também (o botão "Nota interna" era cortado pela borda).
+
+Resultado medido, mesmo dado, mesmo banco, só o código mudando:
+
+| Largura | Maior cartão — antes | Maior cartão — depois |
+|---|---|---|
+| 1440 | 208px | **166px** |
+| 1024 | 267px | **183px** |
+| 768 | 1.845px | **183px** |
+| 360 | 5.725px | **219px** |
+
+**Zero rolagem horizontal nas 28 capturas**, antes e depois.
+
+#### 5.3.7 — Validação real
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` (9 pacotes) | limpo |
+| `pnpm lint` | **0 erros** (140 warnings — o mesmo total desde a Fase 1) |
+| `pnpm run format:check` | limpo (reprovou na primeira passada — armadilha nº 6 confirmada pela **quinta** fase seguida) |
+| `pnpm --filter web verify:ds-css` | verde |
+| `pnpm test` (recursivo) | `apps/api` 270/270 · `apps/web` **101/101** (+13) · `packages/design-system` 97/97 · `packages/db` 3/3 · `packages/integrations-security` 22/22 · `infra/keycloak` 4/4 · **`infra/temporal` 43/43** |
+| `migrate-lifecycle.spec.ts` | `up()` e `down()` das **65** migrations, reais |
+| Suíte e2e — **referência, árvore limpa** | **68 passed · 4 failed** (23,7 min) |
+| Suíte e2e — **depois** | **69 passed · 4 failed** (21,3 min) |
+
+**As três provas da fase, por camada:**
+
+1. **Ingestão real** — `infra/temporal/test/imap-sync-real.spec.ts` monta um e-mail com **dois
+   destinatários e um em cópia**, faz `APPEND` num Greenmail real, roda
+   `syncCustomEmailConnection` de verdade (IMAP real, `mailparser` real, Postgres real) e
+   confere as colunas: `from_address`, `from_name`, `to_addresses` (dois, na ordem, com o nome
+   separado do endereço), `cc_addresses`, `bcc_addresses` **null** e `subject`.
+2. **Regras de citação** — `email-quote.test.ts`, 9 testes: Gmail em português, Outlook, `>`,
+   `blockquote`, e as duas bordas (sem citação; só citação).
+3. **Tela** — `email-anatomy.spec.ts` (e2e, tenant próprio) prova De/Para/Cc na mensagem com
+   cabeçalho, o aviso na mensagem sem cabeçalho, o "(sem assunto)" na lista, o contador de
+   mensagens da conversa e o "…" abrindo o histórico citado. Mais 4 casos novos no teste
+   unitário de `EmailQueueView`.
+
+#### 5.3.8 — Comparação com a referência: uma a mais no verde, e nenhuma regressão
+
+| Spec | Referência | Final | O que é |
+|---|---|---|---|
+| `email-anatomy.spec.ts` (**nova**) | — | **✓** | os três entregáveis, na tela |
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | estrutural (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | estrutural (mesma causa) |
+| `phase4-visual.spec.ts:75` | ✓ | ✘ | **mesma causa estrutural** — a spec enriquece pela Econodata e depois espera "Organograma" na aba Hierarquia (`:122`); sem decisores, a aba mostra estado vazio. Repetida isolada, falha de novo pelo mesmo ponto. É a terceira falha herdada das Fases 0-2, que na referência desta fase passou |
+| `cnpj-enrichment.spec.ts:20` | ✘ 31,1s | **✓** | contenção do host, provado (§5.3.8.1) |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ 4,0 min | **✓** | contenção do host, provado (§5.3.8.1) |
+| `approvals-real-effect.spec.ts:225` | ✓ | ✘ 1,7 min | tempo sob carga — repetida a mesma seleção, **4/4 verdes em 2,9 min**. É a mesma spec cujo teto a Fase 4 já subiu uma vez (§5.4.9.1 item 3) |
+
+**Nenhuma das quatro falhas finais toca o que esta fase mudou** — comunicações, e-mail,
+migration 0067 — e as duas que mudaram de lado em relação à referência foram medidas, não
+supostas.
+
+#### 5.3.8.1 — Duas falhas da referência eram a máquina
+
+| Spec | Referência | O que é |
+|---|---|---|
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | pré-existente (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | pré-existente (mesma causa) |
+| `cnpj-enrichment.spec.ts:20` | ✘ 31,1s | **contenção** — provado |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ 4,0 min | **contenção** — provado |
+| `phase4-visual.spec.ts:75` | ✓ | a terceira falha herdada das Fases 0-2 **passou** nesta referência |
+
+As duas últimas foram medidas pelo método que a Fase 4 registrou no §5.4.12: repetir a **mesma
+seleção**, com a árvore ainda limpa, e comparar a duração. `cnpj-enrichment` foi de 31,1s
+(falha) para **23,5s** (passa) e `phase1-profiles` de 4,0 min (estouro de tempo) para
+**23,6s** — as duas verdes, 2/2 em 47,7s. Duração caindo dessa ordem é contenção do host, não
+código; o registro fica aqui para que a próxima fase não as trate como herança estrutural.
+
+#### 5.3.9 — O que NÃO foi provado
+
+- **A ingestão real não foi exercitada pela tela do produto.** O único caminho de entrada de
+  e-mail é o polling IMAP, e ele passa por `resolvePublicHost` (guarda de SSRF, sem bypass por
+  design): um servidor IMAP de teste só existe em endereço privado. A ingestão tem prova real
+  própria (Greenmail, item 1 do §5.3.7); o que a e2e e as capturas usam é o **resultado**
+  daquele caminho, semeado na forma exata em que ele grava.
+- **O envio real por SMTP não foi exercitado.** Não há conexão de e-mail configurada no tenant
+  CloudMountain do ambiente de dev, e o serviço recusa o envio sem uma (com erro real e
+  visível, comportamento correto). A persistência do cabeçalho de saída está no código junto
+  com a do de entrada e tem cobertura de tipo, mas **não** foi rodada de ponta a ponta.
+- **As 12 threads existentes continuam sem cabeçalho** — é a decisão D08, não uma pendência: a
+  tela diz isso em cada mensagem, e o dado só aparece na próxima sincronização real da caixa.
+- **A migration `0067` foi aplicada à mão no banco de desenvolvimento**, porque `migrate:up`
+  não roda lá (§5.3.1). No banco de teste ela roda pelo caminho normal.
+- **A thread de demonstração ficou no CloudMountain.** Uma thread e três mensagens
+  (`f3a01000-…`), semeadas para a prova visual antes/depois. Entra na limpeza dos registros de
+  teste que a Fase 8 já tem no escopo (D05).
+
+#### 5.3.10 — Observações que atravessam para as fases seguintes
+
+1. **Próximo número de migration livre: `0068`.** O bloqueio do banco de dev continua
+   (`0064_master_email` de outro programa); o procedimento é o mesmo: numerar, aplicar o DDL à
+   mão no dev, rodar `migrate:test:up` no de teste, e atualizar **os dois** contadores.
+2. **`pnpm test` recursivo roda a suíte e2e junto.** O pacote `e2e` tem `test: playwright
+   test`, então o gate recursivo leva ~25 min a mais e roda a e2e **sem** o
+   `CMCRM_API_URL_BASE` da referência — nessa rodada, `ai-agents.spec.ts` falhou em 133ms, o
+   que é assinatura de destino errado, não de defeito. A execução de referência e a final
+   precisam ser feitas **à parte**, com a env explícita do §6.
+3. **A tela de e-mail agora tem modo estreito.** Abaixo de `lg`, lista e leitor se alternam.
+   Qualquer spec que espere ver os dois ao mesmo tempo precisa de viewport ≥ 1024px.
+4. **`null` vs `[]` é um padrão de dado, não um detalhe desta tabela.** Toda coluna nova que
+   possa existir "vazia" e "desconhecida" ao mesmo tempo deveria distinguir as duas — foi o que
+   permitiu a tela ser honesta sobre as threads antigas sem nenhum campo extra de controle.
+5. **Formatador de data novo não nasce sem fuso.** `formatEventDateTimeLong` entrou em
+   `shared/datetime.ts` (data completa com ano + hora, sem segundos) porque o cabeçalho de
+   e-mail precisava disso; toda data de tela deve sair de lá, e a 13ª chamada solta encontrada
+   nesta fase mostra que a família ainda reaparece em arquivo novo.
+
+---
+
 ### 5.4 — Fase 4: Empresa por CNPJ
 
 #### 5.4.0 — O enunciado descrevia um sistema que não existe mais (armadilha nº 10, pela quarta vez)

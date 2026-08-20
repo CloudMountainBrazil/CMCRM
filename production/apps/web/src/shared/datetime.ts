@@ -81,6 +81,26 @@ export function formatEventTimestamp(iso: string | null | undefined): string {
   });
 }
 
+/**
+ * Para `timestamptz` de evento, exibindo data completa (com ano) + hora e minuto, sem
+ * segundos.
+ *
+ * doc 19 Fase 3: é a data que um cabeçalho de e-mail mostra. `formatEventDateTime` omite o
+ * ano — numa conversa que atravessa a virada do ano, "12/08 10:31" não diz qual 12 de agosto
+ * —, e `formatEventTimestamp` traz os segundos, que existem para trilha de auditoria (onde
+ * separam dois eventos da mesma operação) e viram ruído no cabeçalho de uma mensagem.
+ */
+export function formatEventDateTimeLong(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return formatInSaoPaulo(iso, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** Para `timestamptz` de evento, exibindo só hora/minuto. */
 export function formatEventTime(iso: string): string {
   return formatInSaoPaulo(iso, { hour: "2-digit", minute: "2-digit" });

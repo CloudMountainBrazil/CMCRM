@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { ImapFlow } from "imapflow";
-import { simpleParser, type Attachment } from "mailparser";
+import { simpleParser, type AddressObject, type Attachment } from "mailparser";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database } from "db";
 import { decryptSecret, resolvePublicHost } from "integrations-security";
@@ -80,6 +80,25 @@ function normalizeSubjectForThreading(subject: string): string {
     stripped = current.replace(SUBJECT_PREFIX_RE, "");
   }
   return current.toLowerCase();
+}
+
+/**
+ * doc 19 Fase 3 (A05/D08) — o cabeçalho SEMPRE chegou aqui: `simpleParser` entrega `to`/`cc`
+ * em toda mensagem. O que faltava era persistir. Normaliza o que o `mailparser` devolve
+ * (um `AddressObject`, uma lista deles, ou nada — depende de quantas vezes o header aparece
+ * no e-mail) numa lista plana de `{ address, name }`, na ordem original.
+ *
+ * Devolve `[]` — nunca `null` — quando o header não existe: para uma mensagem que ESTE
+ * código ingeriu, "não havia destinatário no cabeçalho" é um fato conhecido, e é diferente
+ * de "esta mensagem é anterior à migration 0067", que é o que `null` significa na coluna.
+ */
+function addressListOf(field: AddressObject | AddressObject[] | undefined): Array<{ address: string; name: string | null }> {
+  if (!field) return [];
+  const objects = Array.isArray(field) ? field : [field];
+  return objects
+    .flatMap((object) => object.value)
+    .filter((entry): entry is typeof entry & { address: string } => Boolean(entry.address))
+    .map((entry) => ({ address: entry.address, name: entry.name?.trim() ? entry.name.trim() : null }));
 }
 
 /**
@@ -302,6 +321,9 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         const referencesList = Array.isArray(parsed.references) ? parsed.references : parsed.references ? [parsed.references] : [];
         const threadRootId: string | null = referencesList[0] ?? parsed.inReplyTo ?? null;
         const rawSubject: string | null = parsed.subject ?? null;
+        // doc 19 Fase 3: De/Para/Cc REAIS desta mensagem, persistidos por mensagem (D08).
+        const toAddresses = addressListOf(parsed.to);
+        const ccAddresses = addressListOf(parsed.cc);
         const normalizedSubject: string | null = rawSubject ? normalizeSubjectForThreading(rawSubject) : null;
         const bodyText = parsed.text ?? parsed.subject ?? "(sem conteúdo)";
         // HTML sanitizado no servidor ANTES de qualquer persistência (email-sanitize.ts) —
@@ -406,6 +428,14 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
               body_html: bodyHtml,
               external_message_id: messageId,
               delivery_status: null,
+              // doc 19 Fase 3 (A05): a anatomia da mensagem. `Cco` fica null de propósito —
+              // um e-mail recebido nunca revela quem o remetente pôs em cópia oculta, e
+              // gravar `[]` ali afirmaria que conferimos e não havia ninguém.
+              from_address: fromAddress,
+              from_name: fromName,
+              to_addresses: JSON.stringify(toAddresses),
+              cc_addresses: JSON.stringify(ccAddresses),
+              subject: rawSubject,
               sent_at: occurredAt,
             })
             .returning("id")
