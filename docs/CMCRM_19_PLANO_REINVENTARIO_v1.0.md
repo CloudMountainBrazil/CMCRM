@@ -796,7 +796,9 @@ antes e depois, com e sem falha injetada.
 
 **Branch**: `eng/fase-02-reinventario-login-primeira-impressao` (a partir de `2f4331e`, a ponta
 da branch de integração `eng/fase-03-worker-identidade-dados-auditoria-qualidade`, já com as
-Fases 0 e 1 dentro) · **PR #31**
+Fases 0 e 1 dentro) · **PR #31**, CI **11/11 verde na primeira tentativa**, **mergeado em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`** (`fb35213`, 19/08/2026) com
+autorização explícita do dono — a base de integração da cadeia, **não** `master`
 **Executada em**: 19/08/2026, no host `cmcrm-dev-01`
 
 #### 5.2.0 — A instabilidade que era o critério de fechamento
@@ -1199,6 +1201,14 @@ largura) e `~/e2e-runs/fase2/login-expirada/` (a expiração por tempo provocada
 6. **A pendência do 5.2.10 sobre falhas de autenticação por login** é o item mais valioso a
    herdar: é medível, tem causa conhecida e pode estar por trás de intermitências atribuídas a
    outras coisas.
+7. **Validação da base depois do merge**: typecheck limpo, lint 0 erros, `format:check` limpo,
+   **252 (api) + 88 (web)** testes verdes na branch de integração já com a Fase 2 dentro, e as
+   **8 provas de identidade e navegação** (`login`, `mfa-totp`,
+   `navigation-and-responsiveness`) re-executadas contra a base mergeada — todas verdes. Os 11
+   jobs da CI do PR fecharam `success` na primeira tentativa (`build`, `lint`, `typecheck`,
+   `test`, `test-db`, `test-temporal`, `test-web`, `sast`, `sca`, `secrets`, `iac-scan`), com
+   `container-scan` pulado por condição do workflow, igual nas Fases 0 e 1. **Gate confirmado,
+   não presumido.**
 
 ---
 
