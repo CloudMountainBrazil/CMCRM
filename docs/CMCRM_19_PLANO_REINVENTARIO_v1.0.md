@@ -1391,6 +1391,17 @@ Resultado medido, mesmo dado, mesmo banco, só o código mudando:
    mensagens da conversa e o "…" abrindo o histórico citado. Mais 4 casos novos no teste
    unitário de `EmailQueueView`.
 
+#### 5.3.7.1 — CI do PR
+
+PR **#33** aberto contra a branch de integração, com os **11 jobs em `success` na primeira
+tentativa** (`build`, `lint`, `typecheck`, `test`, `test-db`, `test-temporal`, `test-web`,
+`sast`, `sca`, `secrets`, `iac-scan`), `container-scan` pulado por condição do workflow —
+igual nas Fases 0, 1, 2 e 4. **`test-db` incluído**, que é o job que reprovou a Fase 4 pelo
+segundo contador de migrations: desta vez os dois subiram juntos.
+
+**O merge não foi feito**: depende de autorização explícita do dono, como nas fases
+anteriores (e nunca em `master`, que segue seis fases atrás).
+
 #### 5.3.8 — Comparação com a referência: uma a mais no verde, e nenhuma regressão
 
 | Spec | Referência | Final | O que é |
