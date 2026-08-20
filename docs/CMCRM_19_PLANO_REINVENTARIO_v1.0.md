@@ -2791,6 +2791,38 @@ termina com a máquina mais quente do que começou.
    vazio não são a mesma tela, e nenhum dos dois é o "certo": o que a suíte não alcança precisa
    estar escrito, não presumido.
 
+#### 5.7.11 — Merge e revalidação da base
+
+**PR #36**, base `eng/fase-03-worker-identidade-dados-auditoria-qualidade` (a branch de
+integração da cadeia — **não** `master`, que segue nove fases atrás e depende do PR #28, ainda
+aberto). CI **11/11 verde** (`container-scan` em *skipping*, como nas fases anteriores),
+confirmada por `gh pr checks` antes do merge, com autorização explícita do dono.
+
+Merge em `322411f` — 46 arquivos, 1.318 inserções, 187 remoções, e um arquivo novo
+(`production/e2e/tests/responsiveness-and-a11y.spec.ts`). A **CI da própria branch de
+integração fechou verde depois do merge**: 11 jobs *success* no commit de merge.
+
+Base revalidada com a árvore limpa:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 139 warnings** |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Testes de unidade | **web 101/101 · design-system 97/97** |
+| Raio de impacto e2e | **26/26** (13,3 min) |
+
+O raio de impacto substitui a suíte completa aqui pela decisão do dono registrada em 12/08 — a
+suíte inteira já rodou na execução final desta fase (71/5 contra a referência de 70/4). Entraram
+nele a spec nova (`responsiveness-and-a11y`), as duas de responsividade que já existiam
+(`navigation-and-responsiveness`, `phase1-overflow-check`), o catálogo de padrões
+(`patterns-catalog`, que renderiza pelo build real os componentes do design system alterados) e
+as specs das telas tocadas: `report-definitions`, `companies-people`, `opportunities-funnel`,
+`economic-groups`, `communications-queue`, `approvals`, `tasks-and-my-day` e
+`documents-and-meetings`. **Nenhuma falha** — inclusive nas duas que exercitam Econodata por
+tabela, que aqui não entram.
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
