@@ -54,6 +54,35 @@ function defaultFormatValue(value: number): string {
  * largura ocupando a tela — o gráfico deixava de comunicar proporção e virava um bloco de cor.
  * O teto só tem efeito quando há poucas categorias, que é exatamente quando o problema aparece.
  */
+/**
+ * Largura do eixo Y, em pixels, para caber o maior rótulo que ele vai desenhar.
+ *
+ * doc 19 Fase 6 (pendência do §5.5.6): era `width={56}` fixo. Com `tickMargin={8}` isso deixa
+ * 48px de texto, e "1.000.000" mede 54 — o rótulo transbordava 11px à esquerda e o SVG o
+ * cortava, mostrando "000.000". Aumentar o número fixo consertaria este gráfico e encolheria
+ * todos os outros, inclusive os que mostram "12" ou "45%".
+ *
+ * O maior TICK não é o maior dado: o Recharts arredonda o domínio para cima, e nesse
+ * arredondamento o rótulo pode ganhar um dígito (999.000 vira um eixo que termina em
+ * 1.000.000, de 7 para 9 caracteres). Por isso a conta mede também o valor 25% acima do
+ * máximo — é uma folga barata que evita justamente o caso que produziu o defeito.
+ *
+ * `6.6px` por caractere é a largura média de um dígito em `font-mono` a 12px, a fonte que o
+ * `ChartContainer` aplica aos rótulos de eixo. `56` continua sendo o piso: nenhum gráfico
+ * fica mais apertado do que já era.
+ */
+function larguraDoEixoY(
+  data: BarChartDatum[],
+  series: BarChartSeries[],
+  formatValue: (value: number) => string,
+): number {
+  const valores = data.flatMap((d) => series.map((s) => Number(d[s.key] ?? 0)));
+  const maior = valores.length > 0 ? Math.max(...valores) : 0;
+  if (!Number.isFinite(maior)) return 56;
+  const caracteres = Math.max(formatValue(maior).length, formatValue(maior * 1.25).length);
+  return Math.max(56, Math.ceil(caracteres * 6.6) + 12);
+}
+
 export function BarChart({
   data,
   series,
@@ -77,7 +106,7 @@ export function BarChart({
           axisLine={false}
           tickMargin={8}
           tickFormatter={(value: number) => formatValue(value)}
-          width={56}
+          width={larguraDoEixoY(data, series, formatValue)}
         />
         <ChartTooltip
           content={
