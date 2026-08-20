@@ -36,6 +36,12 @@ export class CreateCompanyDto {
   @IsString()
   legalName?: string;
 
+  /** Fase 4 do doc 19 — nome fantasia como APELIDO. Nunca substitui `name`. */
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  tradeName?: string;
+
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()

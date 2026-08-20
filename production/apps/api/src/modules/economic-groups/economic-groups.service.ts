@@ -9,6 +9,7 @@ import { DocumentsService } from "../documents/documents.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
+import type { CreateCompanyWithGroupDto } from "./dto/create-company-with-group.dto.js";
 import type { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js";
 import type { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
 import type { UpdateEconomicGroupDto } from "./dto/update-economic-group.dto.js";
@@ -42,6 +43,11 @@ const DETAIL_COLUMNS = [
  * vincular/desvincular uma empresa do grupo) sempre via `CompaniesService.update()`, nunca
  * UPDATE direto aqui.
  */
+/** Só os dígitos — o CNPJ chega da tela formatado (`46.294.688/0001-60`) tanto quanto cru. */
+function normalizeCnpjDigits(raw: string): string {
+  return raw.replace(/\D/g, "");
+}
+
 @Injectable()
 export class EconomicGroupsService {
   constructor(
@@ -235,6 +241,72 @@ export class EconomicGroupsService {
     return withTenant(this.db, tenantContext, (trx) =>
       this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow(),
     );
+  }
+
+  /**
+   * Fase 4 do doc 19 — **a empresa nasce junto com o grupo**, quando o dado público prova o
+   * vínculo (sócio pessoa jurídica nacional: a holding é a cabeça).
+   *
+   * Mora neste módulo, e não em `CompaniesService`, por uma razão de arquitetura e não de
+   * gosto: `EconomicGroupsModule` já importa `CompaniesModule` (é ele quem escreve
+   * `companies.economic_group_id`, via `CompaniesService`), e a dependência inversa criaria
+   * o ciclo que o doc 10 §2 item 3 evita em todo o projeto. Aqui a direção continua sendo
+   * uma só.
+   *
+   * A sequência é a que uma pessoa faria à mão, e cada passo **reaproveita** o que já existe
+   * em vez de duplicar: a holding só é cadastrada se ainda não for empresa deste tenant, e o
+   * grupo só é criado se ainda não houver um com essa cabeça.
+   */
+  async createCompanyWithHoldingGroup(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    dto: CreateCompanyWithGroupDto,
+  ) {
+    const company = await this.companies.create(tenantContext, viewerEmail, dto.company);
+
+    const holdingRoot = normalizeCnpjDigits(dto.holdingCnpj).slice(0, 8);
+    const existingHolding = await this.companies.findByCnpjRoot(tenantContext, holdingRoot);
+    const holding =
+      existingHolding ??
+      (await this.companies.create(tenantContext, viewerEmail, {
+        // Sem `name`: a razão social real vem do enriquecimento (entregável 4). O fallback
+        // só existe para o caso de a consulta da holding falhar no momento do cadastro.
+        name: dto.holdingName ?? "",
+        taxId: dto.holdingCnpj,
+        type: "prospect",
+      }));
+
+    const groupId =
+      (await this.findGroupControlledBy(tenantContext, holding.id)) ??
+      (
+        await this.create(tenantContext, {
+          name: dto.groupName,
+          controllingCompanyId: holding.id,
+        })
+      ).id;
+
+    await this.linkCompany(tenantContext, groupId, holding.id);
+    const linkedCompany = await this.linkCompany(tenantContext, groupId, company.id);
+
+    return {
+      company: linkedCompany,
+      group: await this.findById(tenantContext, viewerEmail, groupId),
+      holdingCompanyId: holding.id,
+      holdingAlreadyExisted: existingHolding !== undefined,
+    };
+  }
+
+  /** Grupo cuja CABEÇA já é esta empresa, se houver — evita criar um segundo grupo da mesma holding. */
+  private async findGroupControlledBy(tenantContext: TenantContext, companyId: string) {
+    const row = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("economic_groups")
+        .select(["id"])
+        .where("controlling_company_id", "=", companyId)
+        .orderBy("created_at", "asc")
+        .executeTakeFirst(),
+    );
+    return row?.id ?? null;
   }
 
   async update(tenantContext: TenantContext, id: string, dto: UpdateEconomicGroupDto) {

@@ -51,6 +51,14 @@ export function Dialog({
             className={cx(
               "pointer-events-auto flex w-full max-w-[380px] flex-col gap-3.5",
               "rounded-lg border border-border bg-surface p-5 shadow-ds-card outline-none",
+              /*
+               * Teto de altura e rolagem própria. Sem isto, um diálogo mais alto que a janela
+               * simplesmente vaza para fora dela: o conteúdo do fim — que num formulário é o
+               * botão de confirmar — fica inalcançável, sem nenhum sinal de que existe. O
+               * `2rem` desconta o `p-4` do wrapper que centraliza este card; `dvh` (e não
+               * `vh`) porque no celular a barra do navegador entra e sai da conta.
+               */
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto",
               className,
             )}
           >

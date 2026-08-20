@@ -6,6 +6,17 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import {
+  analyzeEconomicLink,
+  cnpjRoot,
+  companyNameFrom,
+  type EconomicLinkAnalysis,
+  type ExistingCompanySummary,
+} from "../cnpj-enrichment/economic-link.js";
+import type {
+  CnpjEnrichmentResult,
+  CnpjPartner,
+} from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import type { CreateCompanyDto } from "./dto/create-company.dto.js";
 import type { UpdateCompanyDto } from "./dto/update-company.dto.js";
 
@@ -61,6 +72,23 @@ const COMPANY_ENRICHMENT_COLUMNS = [
   "companies.enrichment_sources as enrichmentSources",
   "companies.enriched_at as enrichedAt",
 ] as const;
+
+/**
+ * Fase 4 do doc 19 — o que a tela recebe ao digitar um CNPJ, antes de criar coisa nenhuma:
+ * o enriquecimento real e o veredito de vínculo econômico, com a holding já resolvida pelo
+ * nome (a raiz de 8 dígitos do QSA não diz quem é a empresa).
+ */
+export interface CompanyCnpjAnalysis extends Omit<EconomicLinkAnalysis, "holding"> {
+  enrichment: CnpjEnrichmentResult;
+  holding:
+    | (EconomicLinkAnalysis["holding"] & {
+        legalName: string | null;
+        registrationStatus: string | null;
+        /** Preenchido quando a holding JÁ é uma empresa deste tenant — o grupo reaproveita, não duplica. */
+        existingCompanyId: string | null;
+      })
+    | null;
+}
 
 /**
  * Dona de `companies` (doc 10 §2 item 3) — nenhum outro módulo consulta esta tabela direto.
@@ -264,13 +292,23 @@ export class CompaniesService {
    */
   async create(tenantContext: TenantContext, viewerEmail: string, dto: CreateCompanyDto) {
     const enrichment = await this.cnpjEnrichment.tryEnrich(dto.taxId);
+    /**
+     * Fase 4 do doc 19, entregável 4 — **razão social é o nome; fantasia é o apelido**. O
+     * `dto.name` continua vencendo quando quem cadastra escreveu um nome: sobrescrever o que
+     * a pessoa acabou de digitar seria pior do que não preencher. O que muda é o fallback —
+     * antes não havia nenhum, e uma empresa criada só com CNPJ nascia com o nome vazio.
+     */
+    const doCartao = enrichment ? companyNameFrom(enrichment) : { name: null, tradeName: null };
     const created = await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.economicGroupId) await this.assertEconomicGroupInTenant(trx, dto.economicGroupId);
       const inserted = await trx
         .insertInto("companies")
         .values({
           organization_id: tenantContext.organizationId,
-          name: dto.name,
+          name: dto.name.trim().length > 0 ? dto.name : (doCartao.name ?? dto.name),
+          trade_name: dto.tradeName ?? doCartao.tradeName,
+          cnpj_root: cnpjRoot(dto.taxId ?? ""),
+          partners: JSON.stringify(enrichment?.partners ?? []),
           legal_name: dto.legalName ?? enrichment?.legalName ?? null,
           tax_id: dto.taxId ?? null,
           domain: dto.domain ?? null,
@@ -340,7 +378,17 @@ export class CompaniesService {
         .set({
           ...(dto.name !== undefined ? { name: dto.name } : {}),
           ...(dto.legalName !== undefined ? { legal_name: dto.legalName } : {}),
-          ...(dto.taxId !== undefined ? { tax_id: dto.taxId } : {}),
+          ...(dto.taxId !== undefined
+            ? {
+                tax_id: dto.taxId,
+                /**
+                 * A raiz é derivada do CNPJ: deixá-la para trás faria a empresa continuar
+                 * sendo reconhecida como filial de um grupo que ela não pertence mais.
+                 */
+                cnpj_root: cnpjRoot(dto.taxId ?? ""),
+              }
+            : {}),
+          ...(dto.tradeName !== undefined ? { trade_name: dto.tradeName } : {}),
           ...(dto.domain !== undefined ? { domain: dto.domain } : {}),
           ...(dto.sector !== undefined ? { sector: dto.sector } : {}),
           ...(dto.segment !== undefined ? { segment: dto.segment } : {}),
@@ -426,6 +474,93 @@ export class CompaniesService {
    * menos de 1s — Temporal (doc 10 §2 item 6) é para jobs longos de verdade (sync de
    * e-mail, transcrição), não para isto; revisitar se o volume real justificar no futuro.
    */
+  /**
+   * Fase 4 do doc 19 — análise real de um CNPJ digitado ou lido do cartão, ANTES de criar
+   * qualquer coisa. Só dado público (D04: nenhuma consulta paga da Econodata acontece aqui).
+   *
+   * A leitura das empresas já cadastradas fica neste serviço porque `companies` é dele
+   * (doc 10 §2 item 3) — as regras em si são puras e vivem em `economic-link.ts`, para que
+   * cada uma possa ser provada isoladamente.
+   */
+  async analyzeCnpj(tenantContext: TenantContext, rawCnpj: string): Promise<CompanyCnpjAnalysis> {
+    // `lookup` (e não `tryEnrich`) de propósito: aqui a pessoa está esperando uma resposta,
+    // então dígito inválido e CNPJ inexistente precisam VIRAR ERRO, não silêncio.
+    const enrichment = await this.cnpjEnrichment.lookup(rawCnpj);
+
+    /**
+     * ⚠ Varre as empresas do tenant inteiro, e isso é deliberado com prazo: a regra da raiz
+     * igual usaria índice (`companies_org_cnpj_root_idx`), mas a de sócio pessoa física em
+     * comum precisa comparar o documento mascarado contra o quadro de sócios de TODAS as
+     * outras — não há como filtrar isso no banco sem um índice sobre o conteúdo do `jsonb`.
+     * Medido hoje: 307 empresas com CNPJ na instalação, colunas restritas ao que as regras
+     * leem. Quando a base crescer, o caminho é um índice GIN sobre `partners` ou uma tabela
+     * de sócios normalizada — não é hora de pagar por isso com este volume.
+     */
+    const rows = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("companies")
+        .select([
+          "id",
+          "name",
+          "tax_id as taxId",
+          "cnpj_root as cnpjRoot",
+          "economic_group_id as economicGroupId",
+          "partners",
+        ])
+        .execute(),
+    );
+    const existingCompanies: ExistingCompanySummary[] = rows.map((row) => ({
+      id: row.id,
+      name: row.name,
+      taxId: row.taxId,
+      cnpjRoot: row.cnpjRoot,
+      economicGroupId: row.economicGroupId,
+      partnerDocuments: ((row.partners ?? []) as CnpjPartner[])
+        .filter((partner) => partner.kind === "pessoa-fisica")
+        .map((partner) => partner.document ?? "")
+        .filter((document) => document.length > 0),
+    }));
+
+    const analysis = analyzeEconomicLink({
+      cnpj: enrichment.cnpj,
+      partners: enrichment.partners,
+      existingCompanies,
+    });
+
+    if (!analysis.holding) return { ...analysis, enrichment, holding: null };
+
+    /**
+     * O QSA entrega a raiz, não o nome da holding — e "criar o grupo 46294688" não diz nada
+     * a ninguém. A consulta da matriz é a mesma BrasilAPI gratuita; se ela falhar, o vínculo
+     * continua válido e o grupo nasce sem o nome resolvido, em vez de o fluxo inteiro cair.
+     */
+    const holdingEnrichment = await this.cnpjEnrichment.tryEnrich(analysis.holding.cnpjMatriz);
+    const raizDaHolding = analysis.holding.partnerRoot;
+    const existingHolding = existingCompanies.find((company) => company.cnpjRoot === raizDaHolding);
+    return {
+      ...analysis,
+      enrichment,
+      holding: {
+        ...analysis.holding,
+        legalName: holdingEnrichment?.legalName ?? null,
+        registrationStatus: holdingEnrichment?.registrationStatus ?? null,
+        existingCompanyId: existingHolding?.id ?? null,
+      },
+    };
+  }
+
+  /** Empresa deste tenant com a raiz informada, se houver — usada para não duplicar a holding. */
+  async findByCnpjRoot(tenantContext: TenantContext, root: string) {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("companies")
+        .select(["id", "name", "economic_group_id as economicGroupId"])
+        .where("cnpj_root", "=", root)
+        .orderBy("created_at", "asc")
+        .executeTakeFirst(),
+    );
+  }
+
   async importCsv(tenantContext: TenantContext, csvContent: string): Promise<ImportResult> {
     const lines = csvContent.split(/\r?\n/).filter((line) => line.trim().length > 0);
     if (lines.length === 0) throw new BadRequestException("arquivo CSV vazio");

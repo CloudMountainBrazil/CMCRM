@@ -16,6 +16,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { CreateCompanyWithGroupDto } from "./dto/create-company-with-group.dto.js";
 import { CreateEconomicGroupDto } from "./dto/create-economic-group.dto.js";
 import { LinkCompanyDto } from "./dto/link-company.dto.js";
 import { LinkKeyPersonDto } from "./dto/link-key-person.dto.js";
@@ -81,6 +82,26 @@ export class EconomicGroupsController {
     @Body() dto: UpdateEconomicGroupDto,
   ) {
     return this.economicGroups.update(tenantContext, id, dto);
+  }
+
+  /**
+   * Fase 4 do doc 19 — cria a empresa E o grupo econômico numa chamada só, quando o dado
+   * público prova o vínculo pela holding. Mesmo guard de escrita do `create`: nascer com
+   * grupo é criar grupo.
+   */
+  @Post("from-cnpj")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Cria a empresa e o grupo econômico com a holding como cabeça, a partir do vínculo provado no quadro de sócios.",
+  })
+  createCompanyWithHoldingGroup(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Body() dto: CreateCompanyWithGroupDto,
+  ) {
+    return this.economicGroups.createCompanyWithHoldingGroup(tenantContext, viewerEmail, dto);
   }
 
   @Post(":id/companies")

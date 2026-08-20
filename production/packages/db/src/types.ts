@@ -10,6 +10,19 @@ export interface CnaeSecondaryEntry {
 }
 
 /**
+ * Fase 4 do doc 19 (migration 0064) — sócio do quadro societário, como a Receita publica.
+ * `document` é a **raiz de 8 dígitos** quando o sócio é pessoa jurídica (nacional OU do
+ * exterior: o formato é o mesmo, achado A04) e o CPF **mascarado** quando é pessoa física.
+ */
+export interface CnpjPartnerEntry {
+  name: string;
+  document: string | null;
+  qualification: string | null;
+  country: string | null;
+  kind: "pessoa-fisica" | "pessoa-juridica-nacional" | "pessoa-juridica-exterior";
+}
+
+/**
  * Fase 3 (doc 14 §2, migration 0041) — horário comercial de `organizations.business_hours`.
  * Chave = dia da semana ISO em string ("1" = segunda … "7" = domingo); **dia ausente = não é
  * dia útil**. Horas em `HH:MM` no fuso da própria organização (`organizations.timezone`).
@@ -237,6 +250,24 @@ export interface CompaniesTable {
   search_vector: ColumnType<unknown, never, never>;
   /** doc 12 Fase 1 (migration 0016) — grupo econômico ao qual a empresa pertence, opcional. Escrito só por `CompaniesService` (dono da tabela). */
   economic_group_id: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — **nome fantasia**, que é o APELIDO da empresa e nunca
+   * o nome: pelo fantasia, a matriz da Petrobras se chamaria "PETROBRAS - EDISE", o nome do
+   * edifício-sede. Quem nomeia é a razão social (`legal_name`).
+   */
+  trade_name: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — raiz de 8 dígitos, que identifica a EMPRESA (o CNPJ
+   * inteiro identifica o estabelecimento). É por ela que dois cadastros são reconhecidos como
+   * filiais da mesma empresa em vez de virarem um grupo econômico.
+   */
+  cnpj_root: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — quadro de sócios publicado pela Receita. O documento
+   * de pessoa física vem MASCARADO da fonte (`***981437**`): serve para comparar duas
+   * empresas entre si, nunca para identificar alguém.
+   */
+  partners: ColumnType<CnpjPartnerEntry[], string | undefined, string>;
   /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado na criação. Null até uma chamada real bem-sucedida (nunca dado inventado). */
   cnae_code: string | null;
   cnae_description: string | null;

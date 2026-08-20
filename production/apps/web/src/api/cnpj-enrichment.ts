@@ -18,6 +18,19 @@ export interface EnrichedAddressDto {
   zipCode: string | null;
 }
 
+/**
+ * Fase 4 do doc 19 — sócio do quadro societário. `document` é a **raiz de 8 dígitos** quando
+ * o sócio é pessoa jurídica (nacional ou do exterior — o formato é o mesmo, achado A04) e o
+ * CPF **mascarado** quando é pessoa física.
+ */
+export interface CnpjPartnerDto {
+  name: string;
+  document: string | null;
+  qualification: string | null;
+  country: string | null;
+  kind: "pessoa-fisica" | "pessoa-juridica-nacional" | "pessoa-juridica-exterior";
+}
+
 export interface CnpjEnrichmentDto {
   cnpj: string;
   legalName: string | null;
@@ -29,6 +42,9 @@ export interface CnpjEnrichmentDto {
   legalNature: string | null;
   companySize: string | null;
   address: EnrichedAddressDto | null;
+  /** Fase 4 do doc 19 — quadro de sócios real, base das regras de grupo econômico. */
+  partners: CnpjPartnerDto[];
+  branchType: "matriz" | "filial" | null;
   source: "brasilapi";
 }
 
