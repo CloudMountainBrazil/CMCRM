@@ -38,7 +38,6 @@ test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha â€
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

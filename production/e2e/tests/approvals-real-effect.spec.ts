@@ -35,7 +35,6 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 async function loginAsAdmin(page: import("@playwright/test").Page, adminEmail: string, adminPassword: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -69,7 +68,12 @@ async function pollRunUntilDone(request: import("@playwright/test").APIRequestCo
         run = await res.json();
         return run!.status;
       },
-      { message: "execução real do agente não terminou a tempo", timeout: 45_000 },
+      /**
+       * 90s, e não 45s: medido nesta fase (doc 19 §5.4.9), a mesma execução real de agente
+       * leva entre 39,2s e 52,0s conforme o provedor responde. O teto anterior ficava DENTRO
+       * da faixa normal — o teste passava ou falhava conforme o dia, não conforme o código.
+       */
+      { message: "execução real do agente não terminou a tempo", timeout: 90_000 },
     )
     .not.toBe("em_execucao");
   return run!;

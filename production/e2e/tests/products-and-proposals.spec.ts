@@ -37,7 +37,6 @@ test("produto real no catálogo + proposta real anexada a uma oportunidade, com 
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

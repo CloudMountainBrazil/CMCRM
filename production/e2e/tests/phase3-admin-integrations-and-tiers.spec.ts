@@ -75,7 +75,6 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 async function login(page: Page, email: string, password: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

@@ -35,7 +35,6 @@ const AI_RESPONSE_TIMEOUT_MS = 100_000; // loop real de tools + chamada real de 
 async function loginRealUser(page: Page, email: string, password: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -45,7 +44,6 @@ async function loginRealUser(page: Page, email: string, password: string) {
 async function loginWithForcedPasswordChange(page: Page, email: string, temporaryPassword: string, newPassword: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

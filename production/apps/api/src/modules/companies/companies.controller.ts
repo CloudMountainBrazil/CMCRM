@@ -27,6 +27,7 @@ import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.j
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CompaniesService } from "./companies.service.js";
+import { AnalyzeCnpjDto } from "./dto/analyze-cnpj.dto.js";
 import { CreateCompanyDto } from "./dto/create-company.dto.js";
 import { UpdateCompanyDto } from "./dto/update-company.dto.js";
 import { AskAccountQuestionDto } from "./dto/ask-account-question.dto.js";
@@ -225,6 +226,22 @@ export class CompaniesController {
       createdAt: run.createdAt,
       finishedAt: run.finishedAt,
     };
+  }
+
+  /**
+   * Fase 4 do doc 19 — o que a tela consulta ao digitar o CNPJ ou soltar o cartão: dado
+   * público real e o veredito de vínculo econômico. **Não cria nada** e **não consome
+   * Econodata** (D04) — é o passo que existe justamente para a pessoa ver antes de decidir.
+   */
+  @Post("cnpj-analysis")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Análise real de um CNPJ: enriquecimento público (BrasilAPI) + vínculo econômico provado pelo quadro de sócios.",
+  })
+  async analyzeCnpj(@TenantCtx() tenantContext: TenantContext, @Body() dto: AnalyzeCnpjDto) {
+    return this.companies.analyzeCnpj(tenantContext, dto.cnpj);
   }
 
   /**

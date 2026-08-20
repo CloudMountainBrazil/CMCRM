@@ -53,7 +53,6 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
   await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -85,7 +84,6 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.waitForURL(/\/login$/);
   await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
 

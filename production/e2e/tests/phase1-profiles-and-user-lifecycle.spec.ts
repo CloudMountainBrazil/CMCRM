@@ -34,11 +34,28 @@ const NOVO_PERFIL = "Operacional Restrito";
 async function loginReal(page: Page, email: string, password: string, newPassword?: string) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
-  await page.waitForLoadState("networkidle");
-  if (newPassword && !page.url().endsWith("/app")) {
+  /**
+   * Doc 19 Fase 4 — aqui havia `waitForLoadState("networkidle")`, e ele era a razão de esta
+   * spec estourar os 240s do teste **só dentro da suíte completa** (isolada, ela passa em
+   * 28s). O App Shell mantém uma conexão de eventos aberta: a rede nunca fica ociosa, então
+   * a espera não converge. Isolada, a página do Keycloak ainda não montou o shell e o
+   * `networkidle` acontecia por acaso.
+   *
+   * No lugar, a corrida entre os dois desfechos REAIS deste login: cair no app, ou cair na
+   * troca de senha obrigatória. Quem decide se deu certo continua sendo o `waitForURL` do
+   * fim.
+   */
+  await Promise.race([
+    page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 }).catch(() => undefined),
+    page
+      .locator('input[type="password"]')
+      .first()
+      .waitFor({ state: "visible", timeout: 60_000 })
+      .catch(() => undefined),
+  ]);
+  if (newPassword && !/\/app(\/|$)/.test(page.url())) {
     const passwordInputs = page.locator('input[type="password"]');
     await passwordInputs.nth(0).fill(newPassword);
     await passwordInputs.nth(1).fill(newPassword);

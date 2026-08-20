@@ -1,5 +1,6 @@
 import { Logger } from "@nestjs/common";
-import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
+import { classifyPartner } from "./economic-link.js";
+import type { CnpjEnrichmentResult, CnpjPartner } from "./cnpj-enrichment.types.js";
 
 /**
  * BrasilAPI `GET /api/cnpj/v1/{cnpj}` — fonte real escolhida para a Fase 15 (doc 12 §3,
@@ -8,11 +9,24 @@ import type { CnpjEnrichmentResult } from "./cnpj-enrichment.types.js";
  * natureza jurídica, porte, endereço). `fetch` puro — mesma decisão já usada por
  * `openai-whisper.ts`/`briefing.ts` (doc 10 §6 item 1 espírito: nenhuma SDK nova para uma
  * chamada HTTP simples).
+ *
+ * Fase 4 do doc 19: a mesma resposta já trazia o **quadro de sócios** (`qsa`) e o
+ * **identificador de matriz/filial**, e nenhum dos dois era lido. São eles que sustentam as
+ * regras de grupo econômico — ver `economic-link.ts`.
  */
 
 interface BrasilApiCnaeSecondary {
   codigo: number | string;
   descricao: string;
+}
+
+interface BrasilApiPartner {
+  nome_socio: string | null;
+  cnpj_cpf_do_socio: string | null;
+  qualificacao_socio: string | null;
+  pais: string | null;
+  codigo_pais: number | null;
+  identificador_de_socio: number | null;
 }
 
 interface BrasilApiResponse {
@@ -22,6 +36,7 @@ interface BrasilApiResponse {
   cnae_fiscal_descricao: string | null;
   cnaes_secundarios: BrasilApiCnaeSecondary[] | null;
   descricao_situacao_cadastral: string | null;
+  descricao_identificador_matriz_filial: string | null;
   natureza_juridica: string | null;
   porte: string | null;
   logradouro: string | null;
@@ -31,6 +46,7 @@ interface BrasilApiResponse {
   municipio: string | null;
   uf: string | null;
   cep: string | null;
+  qsa: BrasilApiPartner[] | null;
 }
 
 export class CnpjLookupNotFoundError extends Error {}
@@ -48,6 +64,39 @@ const BRASILAPI_TIMEOUT_MS = 10_000;
  * autenticação).
  */
 const USER_AGENT = "CMCRM/1.0 (+cnpj-enrichment; doc12 Fase 15)";
+
+/**
+ * A Receita publica `MATRIZ`/`FILIAL` em texto. Fica normalizado aqui, porque é da forma
+ * normalizada que a tela e as regras dependem — e porque um valor inesperado deve virar
+ * `null` (dado que não se conhece) em vez de um terceiro estado silencioso.
+ */
+function parseBranchType(raw: string | null): "matriz" | "filial" | null {
+  const normalizado = (raw ?? "").trim().toUpperCase();
+  if (normalizado === "MATRIZ") return "matriz";
+  if (normalizado === "FILIAL") return "filial";
+  return null;
+}
+
+function mapPartners(qsa: BrasilApiPartner[] | null): CnpjPartner[] {
+  return (qsa ?? []).map((socio) => {
+    const document = socio.cnpj_cpf_do_socio?.trim() ?? null;
+    const qualification = socio.qualificacao_socio?.trim() ?? null;
+    const country = socio.pais?.trim() ? socio.pais.trim() : null;
+    return {
+      name: socio.nome_socio?.trim() ?? "",
+      document,
+      qualification,
+      country,
+      kind: classifyPartner({
+        document,
+        qualification,
+        country,
+        countryCode: socio.codigo_pais ?? null,
+        partnerIdentifier: socio.identificador_de_socio ?? null,
+      }),
+    };
+  });
+}
 
 export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEnrichmentResult> {
   const controller = new AbortController();
@@ -109,6 +158,8 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
             zipCode: body.cep,
           }
         : null,
+    partners: mapPartners(body.qsa),
+    branchType: parseBranchType(body.descricao_identificador_matriz_filial),
     source: "brasilapi",
   };
 }

@@ -40,7 +40,6 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -204,7 +203,6 @@ async function loginWithForcedPasswordChange(
 ) {
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");
@@ -245,7 +243,6 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
 
   await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword2);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
