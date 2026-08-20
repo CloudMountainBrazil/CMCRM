@@ -1212,6 +1212,306 @@ largura) e `~/e2e-runs/fase2/login-expirada/` (a expiração por tempo provocada
 
 ---
 
+### 5.4 — Fase 4: Empresa por CNPJ
+
+#### 5.4.0 — O enunciado descrevia um sistema que não existe mais (armadilha nº 10, pela quarta vez)
+
+O prompt desta fase abre dizendo que "hoje o cadastro é digitação manual" e pede o
+`FileDropzone` "que já existe no design system, **nunca usado**". Conferido contra o código
+real antes de planejar qualquer coisa, nada disso era verdade:
+
+1. **O `FileDropzone` já era usado** — em `DocumentsPanel.tsx` e `ImportCompaniesDialog.tsx`,
+   desde a Fase 3 do doc 14.
+2. **O cadastro já não era digitação manual.** `CnpjEnrichmentField` existe desde a Fase 15
+   do doc 12, é usado nos DOIS cadastros reais (wizard de Setup e Empresa do CRM), valida o
+   dígito verificador localmente, consulta a BrasilAPI ao sair do campo, mostra prévia e
+   preenche a razão social. O entregável 2 inteiro já estava feito.
+3. **O envio do cartão CNPJ também já existia** — só que atrás de um `<input type="file">`
+   escondido sob um botão "Enviar documento", com os dois caminhos (PDF direto e imagem por
+   OCR no Temporal) ligados de ponta a ponta.
+4. **A situação cadastral já era sinalizada** — mas só na LISTA de empresas
+   (`CompaniesPage`, coluna "Situação cadastral", `Badge variant="danger"` via
+   `isIrregularRegistration`).
+
+O que **de fato** faltava, e é o que esta fase fez:
+
+- o cartão CNPJ ir para o `FileDropzone` (arrastar-soltar, nome do arquivo, progresso,
+  tentar de novo) em vez do input escondido;
+- o dígito inválido **falar** — a validação local existia, mas só decidia em silêncio se
+  valia consultar: quem digitasse errado não recebia nem consulta nem erro;
+- **todo o entregável 3**, que não existia em nenhuma forma: o quadro de sócios (`qsa`) vinha
+  na mesma resposta da BrasilAPI e era **descartado** pelo cliente;
+- o nome fantasia como apelido (não havia coluna para ele) e a situação sinalizada também na
+  prévia do cadastro — onde ela pintava de amarelo tudo que não fosse "ATIVA", enquanto a
+  lista pintava a mesma empresa de vermelho dois minutos depois.
+
+#### 5.4.1 — Os onze CNPJs, e uma divergência que não deu para fechar
+
+O critério pede "os onze CNPJs reais já validados (quatro do dono, Seara, a holding e seis
+filiais, duas delas baixadas)". **Os quatro do dono não existem em lugar nenhum acessível**:
+não estão no repositório, não estão no Artifact e não estão no banco — o tenant CloudMountain
+não tem uma única empresa com `tax_id` preenchido (verificado por consulta SQL). Eles foram
+validados no inventário, fora do sistema.
+
+O conjunto foi remontado com onze CNPJs reais, cada um consultado de verdade ao montar a
+fase, escolhidos por **provarem uma regra** e não por serem conhecidos:
+
+| CNPJ | Razão social | O que prova |
+|---|---|---|
+| `02.914.460/0001-50` | SEARA ALIMENTOS LTDA | sócio pessoa jurídica NACIONAL → grupo pela holding |
+| `46.294.688/0001-60` | SEARA HOLDING LTDA | sócio no EXTERIOR (JBS Luxembourg) → **não** cria grupo |
+| `02.914.460/0002-31` | SEARA (Itajaí) | mesma raiz + **BAIXADA** |
+| `02.914.460/0003-12` | SEARA (Itajaí) | mesma raiz |
+| `02.914.460/0004-01` | SEARA (Seara/SC) | mesma raiz |
+| `02.914.460/0005-84` | SEARA (Seara/SC) | mesma raiz + **BAIXADA** |
+| `02.914.460/0006-65` | SEARA (Seara/SC) | mesma raiz |
+| `02.914.460/0007-46` | SEARA (Jaraguá do Sul) | mesma raiz |
+| `33.000.167/0001-01` | PETROLEO BRASILEIRO S A PETROBRAS | fantasia "PETROBRAS - EDISE" é apelido, não nome |
+| `47.960.950/0001-21` | MAGAZINE LUIZA S/A | S.A. sem holding no quadro público (o motivo da Fase 9) |
+| `06.947.283/0001-60` | GOOGLE INTERNATIONAL LLC | pessoa jurídica estrangeira registrada aqui (município `EXTERIOR/EX`) |
+
+Mais os dois casos de erro, que precisam ser **distintos** para provarem coisas distintas:
+`33.000.167/0001-02` (dígito verificador inválido — 400, e a consulta externa nunca chega a
+acontecer) e `99.999.999/0001-91` (dígito **válido**, CNPJ inexistente — 404 real da Receita).
+
+**Achado ao montar o conjunto**: `46.294.688/0001-60` **é** a SEARA HOLDING. O plano
+(§3 A03) descrevia `46294688` como "a raiz para a qual a Seara aponta" — e é: o QSA da Seara
+Alimentos traz `SEARA HOLDING LTDA | 46294688 | Sócio`. A holding é a matriz dessa raiz.
+
+Segundo achado, sem consequência prática mas registrado porque contraria o senso comum: o
+estabelecimento de ordem `0001` da Seara Alimentos é publicado pela Receita como **FILIAL**,
+não como matriz.
+
+#### 5.4.2 — As quatro regras, e por que a ordem entre elas é a regra mais importante
+
+As regras vivem em `apps/api/src/modules/cnpj-enrichment/economic-link.ts`, como funções
+puras — sem banco, sem rede — justamente para poderem ser provadas uma a uma
+(`test/unit/economic-link-rules.spec.ts`, 18 testes).
+
+1. **Raiz igual → mesma empresa, nunca grupo.**
+2. **Sócio pessoa jurídica nacional → grupo com a holding como cabeça.**
+3. **Sócio no exterior → sem grupo.**
+4. **Sócio pessoa física em comum → sugestão, a confirmar por gente.**
+
+**A ordem não é estilística.** Uma filial da Seara tem a Seara Holding no quadro de sócios
+*exatamente como a matriz tem*. Se a regra 2 fosse avaliada antes da 1, o sistema criaria um
+grupo econômico para juntar dois estabelecimentos da mesma empresa — que é literalmente o que
+o entregável 3 proíbe na primeira linha. Há um teste dedicado a isso.
+
+Sobre o achado **A04**, que era o risco real: o sócio estrangeiro tem o **mesmo formato de 8
+dígitos** de uma raiz nacional (`38036569`, JBS Global Luxembourg). A classificação nunca
+olha o tamanho: decide por qualificação ("Sócio Pessoa Jurídica Domiciliado no Exterior") e
+por país (`pais`/`codigo_pais`), com o `identificador_de_socio` da Receita como terceiro
+critério e o formato do documento como último. Há teste para cada um dos discriminadores
+isoladamente — inclusive para o caso de o país vir sem a qualificação e vice-versa.
+
+Sobre o **A03**: o CNPJ da holding é **montado** (raiz + `0001` + os dois dígitos calculados)
+e validado antes de virar consulta. `matrizCnpjFromRoot("46294688")` → `46294688000160`, que
+é a SEARA HOLDING de verdade.
+
+A regra 4 **não ganhou botão**, deliberadamente: sociedade entre pessoas não prova controle, e
+transformá-la num clique a tornaria fato do CRM na prática. Ela aparece como texto, nomeando
+as empresas envolvidas. Vale notar o que o dado é: a Receita publica o CPF do sócio
+**mascarado** (`***912137**`), então ele serve para comparar duas empresas entre si e não
+identifica ninguém.
+
+#### 5.4.3 — Onde o nascimento com grupo mora, e por quê
+
+`POST /economic-groups/from-cnpj` cria a empresa, cadastra a holding (se ela ainda não for
+empresa do tenant), cria o grupo (se ainda não houver um com aquela cabeça) e vincula as duas
+— reaproveitando `CompaniesService.create`, `EconomicGroupsService.create` e `linkCompany`,
+todos já provados.
+
+Ficou no módulo de **grupos econômicos**, e não no de empresas, por arquitetura e não por
+gosto: `EconomicGroupsModule` já importa `CompaniesModule` (é ele quem escreve
+`companies.economic_group_id`), e pôr o fluxo do outro lado criaria a dependência circular que
+o doc 10 §2 item 3 evita no projeto inteiro. O projeto não usa `forwardRef` em lugar nenhum, e
+esta fase não foi inaugurar o primeiro.
+
+A leitura (`POST /companies/cnpj-analysis`) ficou em Empresas, que é a dona de `companies` —
+ela precisa comparar com o que já está cadastrado.
+
+#### 5.4.4 — A migration teve de pular dois números, e o motivo importa
+
+`0064` **não pôde ser usada**: `pnpm --filter db migrate:up` falha no banco de desenvolvimento
+com `corrupted migrations: previously executed migration 0064_master_email is missing` —
+**antes de qualquer alteração desta fase** (provado removendo o arquivo novo e rodando de
+novo). O banco de dev foi migrado por branches de outro programa (doc 14, Fases 9 e 10:
+`0064_master_email` e `0065_readai_calendar_match`) que **não estão** na cadeia do doc 19.
+
+A migration virou `0066`, o DDL foi aplicado no banco de dev e no de teste, e o registro
+gravado em `kysely_migration`. O ciclo `up()`/`down()` é provado de verdade pelo
+`migrate-lifecycle.spec.ts` (que também teve seu contador atualizado, 63 → 64).
+
+**Isto atravessa para a Fase 3**, que tem migração aditiva (D08): ela vai bater no mesmo
+bloqueio, e o número livre a partir daqui é `0067`.
+
+As três colunas são aditivas: `trade_name` (o apelido), `cnpj_root` (a raiz de 8 dígitos, com
+índice — a alternativa `left(tax_id, 8)` não usa índice e erraria com o CNPJ formatado, que é
+como o produto grava) e `partners` (o quadro de sócios). A raiz foi retroalimentada para as
+**307 empresas** que já tinham CNPJ, por derivação do próprio `tax_id` — sem isso, a regra
+"raiz igual" só valeria para cadastros novos, em silêncio.
+
+#### 5.4.5 — A pendência mais valiosa da Fase 2, medida e corrigida
+
+O §5.2.10 deixou registrado, com evidência, que cada login da suíte gerava uma tentativa de
+autenticação **falha**. Medido nos eventos do próprio Keycloak durante a execução de
+referência desta fase:
+
+| Evento | Contagem na janela da execução |
+|---|---|
+| `LOGIN` | **78** |
+| `LOGIN_ERROR` / `invalid_user_credentials` | **78** |
+
+Exatamente 1:1 — uma falha de autenticação para cada login bem-sucedido.
+
+Corrigido: **49 ocorrências em 36 arquivos** de spec passaram a preencher os dois campos e
+clicar uma vez. O helper `e2e/tests/helpers/login.ts` — que a Fase 2 apontou como o lugar
+certo — ganhou `entrarComCredencial(page, email, senha)`, com a medição registrada no próprio
+comentário, para que a spec seguinte não reintroduza o padrão.
+
+#### 5.4.6 — O achado que só a captura encontrou: o diálogo não tinha teto
+
+Com o `FileDropzone` e o painel de vínculo dentro dele, o diálogo "Nova empresa" passou a ser
+mais alto que a janela e o botão "Criar empresa" saiu da viewport — a spec parou com
+`element is outside of the viewport` depois de tentar rolar.
+
+A causa não era da tela: **`Dialog` não tinha limite de altura nenhum**. Qualquer diálogo que
+crescesse vazaria igual, e a medição do "antes" prova que já vazava: em 1024px o diálogo tinha
+**792px numa janela de 768px**, e em 360px o botão de confirmar já estava fora da viewport
+antes desta fase. Corrigido no componente (`max-h-[calc(100dvh-2rem)] overflow-y-auto`), o que
+vale para os diálogos das 25 rotas e não só para este.
+
+#### 5.4.7 — Duas correções que vieram da crítica das capturas
+
+1. **O CNPJ estava em quinto lugar** — depois de Nome, Tipo, Setor e Segmento, que são
+   exatamente os campos que ele preenche. Quem seguia o formulário na ordem digitava à mão
+   tudo o que a Receita entrega de graça; em 360px o painel de vínculo não aparecia na
+   primeira dobra. O CNPJ subiu para o topo.
+2. **A prévia pintava BAIXADA de amarelo** enquanto a lista pintava de vermelho. Agora as
+   duas usam `isIrregularRegistration`, a mesma régua.
+
+#### 5.4.8 — Credencial Econodata no CloudMountain (D06)
+
+Cadastrada em `integration_settings`, tenant CloudMountain, `enabled = true`. A chave **nunca
+foi manuseada em claro**: o que se copiou foi o `secret_ciphertext` já cifrado de um tenant
+onde ela existia (os efêmeros que a suíte cria), com a mesma chave de cifra da instalação —
+então o blob segue decifrável por `loadEconodataKey` sem ter passado por lugar nenhum onde
+pudesse vazar.
+
+**Nenhuma consulta paga foi feita** (D04). Habilitar a credencial não dispara consulta: a
+única chamada que o produto faz sozinho com ela presente é `fetchBalance`, que o próprio
+cliente mede como gratuita (`X-Tokens-Charged: 0`).
+
+#### 5.4.9 — Validação real
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` (9 pacotes) | limpo |
+| `pnpm lint` | **0 erros** (140 warnings, o mesmo total desde a Fase 1) |
+| `pnpm run format:check` | limpo (reprovou na primeira passada — armadilha nº 7 confirmada pela **quarta** fase seguida) |
+| `pnpm --filter e2e-production exec tsc --noEmit` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| `pnpm --filter api test` | **270/270** (+18 novos: as regras de vínculo) |
+| `pnpm --filter web test` | **88/88** |
+| `migrate-lifecycle.spec.ts` | `up()` e `down()` das **64** migrations, reais |
+| Suíte e2e — **referência, árvore limpa** | **65 passed · 6 failed** (25,0 min) |
+| Suíte e2e — **depois** | **69 passed · 3 failed** (24,1 min) |
+
+**Comparação — três falhas recuperadas, nenhuma regressão, e o melhor resultado da cadeia:**
+
+| Spec | Referência | Depois | O que é |
+|---|---|---|---|
+| `login.spec.ts` | ✘ 30,4s | **✓ 4,2s** | recuperado (§5.4.5). Estava preso na tela de TOTP; sem a falha de autenticação a mais, o login inteiro passou a caber no tempo |
+| `mfa-totp.spec.ts` | ✘ 2,0 min | **✓ 20,9s** | recuperado, mesma causa |
+| `phase1-profiles-and-user-lifecycle.spec.ts` | ✘ 4,0 min | **✓ 28,5s** | recuperado (§5.4.9.1) — `networkidle` trocado por condição determinística |
+| `approvals-real-effect.spec.ts` (itens de ação) | ✓ | ✓ | caiu uma vez numa execução intermediária, por teto de tempo dentro da faixa normal; teto ajustado |
+| `phase4-cnpj-company-birth.spec.ts` (**nova**) | — | **✓** | os onze CNPJs, os dois erros, e o cadastro real pela tela |
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | pré-existente (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | pré-existente (mesma causa) |
+| `phase4-visual.spec.ts:75` | ✘ | ✘ | pré-existente, efeito colateral — sem decisores enriquecidos, a aba Hierarquia mostra estado vazio |
+
+As três que sobraram são **exatamente** as três com que as Fases 0, 1 e 2 terminaram, e pela
+mesma causa: a conta Econodata tem 310 tokens e uma busca completa custa ~14.845 (D04). **Não
+dava para torná-las verdes sem consumo pago** — a mensagem que a suíte colhe é literal:
+"saldo de tokens insuficiente na conta Econodata para esta consulta — nada foi debitado e
+nenhum dado foi entregue". Elas voltam ao verde quando a Fase 9 destravar, não antes.
+
+#### 5.4.9.1 — Duas correções na suíte que não eram desta fase, e por que entraram
+
+A execução de **referência** teve **6** falhas, não as 3 herdadas. As três a mais —
+`login.spec.ts`, `mfa-totp.spec.ts` e `phase1-profiles-and-user-lifecycle.spec.ts` — travavam
+na tela de TOTP com "Test timeout exceeded". Entraram no escopo porque a pendência que a fase
+já ia corrigir (o duplo submit) era candidata declarada a explicá-las, e medir isso exigia
+consertar.
+
+1. **O duplo submit era mesmo parte da causa.** Com uma submissão só, `login.spec.ts` foi de
+   30,4s (falha) para **4,2s** e `mfa-totp` de 2,0 min (falha) para **20,9s** — não é margem
+   de sorte, é uma ordem de grandeza. O realm impõe 60s de espera a duas falhas do mesmo
+   usuário em menos de 1s (`minimumQuickLoginWaitSeconds`), e era isso que a suíte pagava.
+2. **`phase1-profiles` era outra coisa.** Ela passava **isolada em 28s** e estourava os 240s
+   dentro da suíte completa. A espera que não convergia era
+   `waitForLoadState("networkidle")`: o App Shell mantém uma conexão de eventos aberta, então
+   a rede nunca fica ociosa — isolada, a página do Keycloak ainda não montou o shell e o
+   `networkidle` acontecia por acaso. Trocado pela corrida entre os dois desfechos reais do
+   login (chegar no app, ou cair na troca de senha obrigatória).
+3. **O teto de `approvals-real-effect` estava dentro da faixa normal.** 45s para uma execução
+   que leva entre 39,2s e 52,0s conforme o provedor responde — medido em quatro execuções
+   nesta fase. Subiu para 90s, com a medição escrita no lugar.
+
+
+
+**Capturas** em 1440, 1024, 768 e 360, com login real de `inventario@cmcrm-dev.test` no
+tenant CloudMountain: `~/e2e-runs/fase4/cnpj-antes/` e `~/e2e-runs/fase4/cnpj-depois/` — 16
+capturas cada (lista de Empresas e o diálogo em três estados: vazio, CNPJ com holding, filial
+baixada), por largura. **Zero rolagem horizontal nas 32 capturas.** Script:
+`~/e2e-runs/fase4/capture-fase4.mjs`.
+
+#### 5.4.10 — O que NÃO foi provado
+
+- **Os quatro CNPJs do dono.** Não estão no repositório, no Artifact nem no banco (o
+  CloudMountain não tem uma empresa sequer com `tax_id`). O conjunto de onze foi remontado
+  com CNPJs reais que provam cada regra, e a divergência está no §5.4.1 em vez de silenciada.
+- **O caminho de OCR de imagem não foi exercitado nesta fase.** A spec usa o cartão CNPJ em
+  **PDF** (texto real extraído por `pdfjs`, determinístico e sem custo). O caminho de imagem
+  chama a OpenAI de verdade, por job no Temporal, e custa dinheiro a cada execução da suíte —
+  o código é o mesmo desde a Fase 2 do doc 14 e não foi tocado aqui; o que mudou foi só quem
+  entrega o arquivo (o `FileDropzone` no lugar do input escondido).
+- **A regra 4 (sócio pessoa física em comum) tem prova unitária, não e2e.** Provocá-la de
+  ponta a ponta exigiria duas empresas reais que compartilhem um sócio pessoa física e que
+  não compartilhem raiz nem holding — não encontrei um par assim entre os onze sem inventar
+  dado. O veredito, a comparação e o texto estão cobertos em `economic-link-rules.spec.ts`.
+- **A credencial Econodata foi cadastrada, mas nenhuma consulta paga foi feita** (D04). O que
+  se provou é que o blob cifrado está no tenant e é o mesmo que `loadEconodataKey` decifra;
+  que a chave funciona **contra o provedor** continua provado só nos tenants efêmeros de onde
+  ela veio.
+- **A migration `0066` foi aplicada à mão no banco de desenvolvimento**, porque `migrate:up`
+  não roda lá (§5.4.4). No banco de teste ela roda pelo caminho normal, e o
+  `migrate-lifecycle` prova `up()` e `down()`.
+
+#### 5.4.11 — Observações que atravessam para as fases seguintes
+
+1. **O buraco de numeração das migrations é a herança operacional mais concreta desta fase.**
+   `migrate:up` falha no banco de dev por migrations de outro programa (doc 14, Fases 9 e 10)
+   que não estão nesta cadeia. Próximo número livre: **0067**. A Fase 3 tem migração aditiva
+   e vai bater exatamente nisso.
+2. **"Test timeout exceeded" continua não sendo falha de asserção.** Pela segunda fase
+   seguida, o diagnóstico certo veio de medir a duração das execuções que PASSARAM. Aqui foram
+   39,2s / 49,2s / 52,0s contra um teto de 45s — o teto estava *dentro* da faixa normal.
+3. **`networkidle` não converge no App Shell.** A conexão de eventos fica aberta, então a rede
+   nunca fica ociosa: a espera só funciona por acaso, quando o shell ainda não montou. Doze
+   arquivos ainda usam `networkidle` e nenhum deles falhou — mas quando um falhar, é aqui que
+   se olha primeiro.
+4. **O `Dialog` agora tem teto de altura.** Diálogo alto rola dentro de si em vez de vazar da
+   janela. Isso muda onde o botão de confirmar aparece nas capturas de qualquer tela com
+   diálogo — não é regressão.
+5. **A anatomia do dado público do CNPJ está mapeada e testada**, e a Fase 9 (grupo econômico
+   de S.A.) herda isso pronto: o que falta lá é exatamente o que o QSA **não** publica —
+   controlador de sociedade anônima —, e não a leitura do quadro de sócios.
+6. **Não reintroduza o duplo submit de login.** `entrarComCredencial(page, email, senha)` está
+   em `e2e/tests/helpers/login.ts` com a medição no comentário.
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar
