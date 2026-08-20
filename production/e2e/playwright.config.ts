@@ -51,6 +51,27 @@ for (const key of ["KEYCLOAK_BASE_URL", "KEYCLOAK_REALM", "KEYCLOAK_ADMIN_USER",
   if (!process.env[key] && apiEnv.parsed?.[key]) process.env[key] = apiEnv.parsed[key];
 }
 
+/**
+ * Doc 19 Fase 2 — `login.spec.ts` se pulava sozinho, em toda execução, desde sempre.
+ *
+ * Ele começa com `test.skip(!email || !password, …)` sobre `DEV_USER_EMAIL`/`DEV_USER_PASSWORD`,
+ * e essas duas variáveis vivem em `infra/keycloak/.env` — arquivo que este config nunca leu.
+ * O resultado é o "1 skipped" que acompanha o relatório da suíte desde a Fase 0: um teste que
+ * sai com código 0 e passa por verde sem ter exercitado nada. Justamente o spec que prova o
+ * login real de ponta a ponta, e justamente o critério de fechamento desta fase.
+ *
+ * Mesmo cuidado de escopo dos dois blocos acima: só as duas chaves necessárias saem do
+ * arquivo (a senha do banco do Keycloak e as credenciais de admin que também moram lá NÃO
+ * entram no ambiente do runner por este caminho).
+ */
+const keycloakEnv = loadEnv({
+  path: new URL("../infra/keycloak/.env", import.meta.url).pathname,
+  processEnv: {},
+});
+for (const key of ["DEV_USER_EMAIL", "DEV_USER_PASSWORD"]) {
+  if (!process.env[key] && keycloakEnv.parsed?.[key]) process.env[key] = keycloakEnv.parsed[key];
+}
+
 export default defineConfig({
   testDir: "./tests",
   timeout: 30_000,

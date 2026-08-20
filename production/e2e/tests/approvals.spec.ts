@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -37,9 +38,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
@@ -203,9 +202,7 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
@@ -246,9 +243,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail2);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword2);

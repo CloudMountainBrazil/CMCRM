@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2) — os dois critérios de aceite mais críticos da
@@ -31,9 +32,7 @@ const novaSenha = "NovaSenha456!";
 const NOVO_PERFIL = "Operacional Restrito";
 
 async function loginReal(page: Page, email: string, password: string, newPassword?: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);

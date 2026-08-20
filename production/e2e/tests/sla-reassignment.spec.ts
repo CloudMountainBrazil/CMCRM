@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 3 (doc 10 §3): critério de validação mais crítico da fase — "regra determinística de
@@ -40,9 +41,7 @@ test("SLA/reatribuição real via Temporal: dispara com o browser fechado, nunca
 
   // 2. Login real (única forma de obter um access token real emitido pelo Keycloak — mesmo
   // padrão de `companies-people.spec.ts`).
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);

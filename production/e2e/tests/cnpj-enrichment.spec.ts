@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { esperarTelaDeLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
@@ -43,8 +44,7 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
   await page.waitForURL(/\/login$/);
 
   // 4. Login real.
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);

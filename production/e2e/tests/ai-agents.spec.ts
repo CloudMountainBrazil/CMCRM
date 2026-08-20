@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
@@ -39,9 +40,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
@@ -118,9 +117,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
