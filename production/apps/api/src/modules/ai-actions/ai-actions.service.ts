@@ -4,6 +4,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { DedupService } from "../dedup/dedup.service.js";
 import { PeopleService } from "../people/people.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 
@@ -61,6 +62,7 @@ export class AiActionsService {
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(TasksService) private readonly tasks: TasksService,
     @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(DedupService) private readonly dedup: DedupService,
   ) {}
 
   /**
@@ -186,6 +188,16 @@ export class AiActionsService {
           viewerEmail,
           "people",
           String(payload.personId ?? entry.entityId),
+        );
+        break;
+      case "entity_merges":
+        // Fase 3 do doc 20 — o desfazer do merge é do módulo dono (`DedupService`), que sabe
+        // recriar o perdedor com o mesmo id e reverter exatamente as FKs daquele merge. Nunca
+        // reimplementado aqui: seria a mesma duplicação de executor que a Fase 1 eliminou.
+        await this.dedup.undo(
+          tenantContext,
+          viewerEmail,
+          String(payload.mergeId ?? entry.entityId),
         );
         break;
       case "account_objections":

@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AccountObjectionsModule } from "../account-objections/account-objections.module.js";
 import { AiRunsModule } from "../ai-runs/ai-runs.module.js";
+import { DedupModule } from "../dedup/dedup.module.js";
 import { CommunicationsModule } from "../communications/communications.module.js";
 import { LeadsModule } from "../leads/leads.module.js";
 import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
@@ -27,6 +28,8 @@ import { AiActionExecutorService } from "./ai-action-executor.service.js";
     CommunicationsModule,
     PeopleModule,
     AccountObjectionsModule,
+    // Fase 3 do doc 20 — o merge de duplicata é do módulo dono, nunca reimplementado aqui.
+    DedupModule,
   ],
   providers: [AiActionExecutorService],
   exports: [AiActionExecutorService],
