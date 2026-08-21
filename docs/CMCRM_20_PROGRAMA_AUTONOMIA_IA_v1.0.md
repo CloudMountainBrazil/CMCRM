@@ -870,7 +870,7 @@ apenas parecido).
 
 ### 5.4 — Fase 4: Fila de trabalho decidida, e o ciclo rodado
 
-**Branch**: `eng/autonomia-04-fila-decidida` → PR #NN → merge `HASH` em
+**Branch**: `eng/autonomia-04-fila-decidida` → PR #43 (CI 11/11 verde) → merge `90ddc17` em
 `eng/fase-03-worker-identidade-dados-auditoria-qualidade`
 **Migration**: **nenhuma**. Contadores seguem em **66**.
 
