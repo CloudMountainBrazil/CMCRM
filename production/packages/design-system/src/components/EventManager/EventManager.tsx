@@ -472,8 +472,18 @@ export function EventManager({
         </div>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="relative flex-1">
+      {/*
+       * Feedback do dono (F04, doc 21): "organize melhor os filtros, deixa muito espaço vazio;
+       * coloque o botão cores, tags, categorias ao lado do campo de busca". Eram duas linhas
+       * empilhadas — a busca sozinha na primeira (ocupando ~200px de 1300 disponíveis) e os
+       * três filtros na segunda.
+       *
+       * Uma linha só, com a busca dimensionada pelo que ela precisa em vez de `flex-1`. O
+       * `flex-wrap` mantém o comportamento antigo onde ele ainda faz sentido: no telefone os
+       * filtros descem para a linha de baixo sozinhos.
+       */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative w-full sm:w-72">
           <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <Input
             placeholder="Buscar eventos…"
@@ -494,6 +504,7 @@ export function EventManager({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Ordem pedida por ele, literalmente: cores, tags, categorias. */}
           <FilterDropdown
             label="Cores"
             count={selectedColors.length}

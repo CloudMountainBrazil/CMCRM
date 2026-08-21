@@ -527,9 +527,27 @@ function SegmentLabel({
       >
         {isHorizontal ? (
           <>
-            <div className="flex h-[16%] items-end justify-center pb-1">{valueEl}</div>
+            {/*
+             * Feedback do dono (F01, doc 21): no Meu Dia o valor em R$ aparecia cortado na
+             * horizontal e o nome da etapa cortado pela metade. A faixa de rótulo era `16%`
+             * da altura do funil — e o funil desta tela usa `aspect-ratio: 10/1` (achatado
+             * duas vezes a pedido dele, ver `PipelineFunnelChart`). Numa coluna de 800px isso
+             * dá 80px de altura, e 16% = 12.8px para um texto de 14px/linha 20px: o texto é
+             * maior que a faixa que deveria contê-lo e sobra para fora, onde o container de
+             * rolagem horizontal da tela o clipa.
+             *
+             * O piso em `rem` preserva o visual dos funis altos (onde 16% já é maior que o
+             * texto) e só age exatamente no caso que produziu o defeito. São dois pisos
+             * diferentes porque as duas faixas medem coisas diferentes: o valor é `text-sm`
+             * (linha de 20px) mais `pb-1`, dá 1.5rem; a etiqueta é `text-xs` (linha de 16px)
+             * mais `pt-1`, dá 1.25rem. Medido: com 1.25rem nas duas, os valores em R$ ainda
+             * escapavam ~4px da caixa — o padding não cabia no piso.
+             */}
+            <div className="flex h-[max(16%,1.5rem)] items-end justify-center pb-1">{valueEl}</div>
             <div className="flex flex-1 items-center justify-center">{pctEl}</div>
-            <div className="flex h-[16%] items-start justify-center pt-1">{labelEl}</div>
+            <div className="flex h-[max(16%,1.25rem)] items-start justify-center pt-1">
+              {labelEl}
+            </div>
           </>
         ) : (
           <>
@@ -940,7 +958,13 @@ export function PipelineFunnelChart({
       layers={3}
       formatValue={formatValue}
       className={className}
-      style={{ aspectRatio }}
+      /*
+       * `minHeight` (F01, doc 21): com `aspect-ratio: 10/1`, a altura é refém da largura — numa
+       * coluna estreita o funil encolhe até as duas faixas de rótulo e o selo de percentual não
+       * caberem mais juntos. 5.5rem é a soma real do que precisa existir: 1.25rem de valor,
+       * 1.25rem de etiqueta e o selo de percentual no meio, com folga.
+       */
+      style={{ aspectRatio, minHeight: "5.5rem" }}
     />
   );
 }

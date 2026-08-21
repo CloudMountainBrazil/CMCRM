@@ -328,9 +328,16 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
 export function CompanyEnrichmentCard({
   company,
   onCompanyChanged,
+  onCadastrarCnpj,
 }: {
   company: CompanyDetailDto;
   onCompanyChanged?: () => void;
+  /**
+   * F03 (doc 21) — o que fazer quando a empresa não tem CNPJ. Sem isto o card mostrava um
+   * "Enriquecer agora" permanentemente desabilitado e uma frase pedindo que o CNPJ fosse
+   * cadastrado; quem lê procura o botão, não a frase.
+   */
+  onCadastrarCnpj?: () => void;
 }) {
   const [data, setData] = useState<CompanyEnrichmentDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -405,15 +412,21 @@ export function CompanyEnrichmentCard({
       headingLevel={3}
       bodyClassName="flex flex-col gap-2.5"
       actions={
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void handleRun()}
-          disabled={running || !company.taxId}
-        >
-          <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
-          {running ? "Enriquecendo…" : "Enriquecer agora"}
-        </Button>
+        !company.taxId && onCadastrarCnpj ? (
+          <Button type="button" variant="secondary" onClick={onCadastrarCnpj}>
+            Cadastrar CNPJ
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void handleRun()}
+            disabled={running || !company.taxId}
+          >
+            <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
+            {running ? "Enriquecendo…" : "Enriquecer agora"}
+          </Button>
+        )
       }
     >
       {/**

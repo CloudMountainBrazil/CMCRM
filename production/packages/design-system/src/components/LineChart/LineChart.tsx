@@ -57,7 +57,11 @@ export function LineChart({
   );
 
   return (
-    <ChartContainer config={config} className={cx("aspect-[2/1] w-full", className)}>
+    /* Mesmo teto de altura do `BarChart` e pelo mesmo motivo (F02, doc 21). */
+    <ChartContainer
+      config={config}
+      className={cx("aspect-[2/1] max-h-[22.5rem] min-h-[12.5rem] w-full", className)}
+    >
       <RechartsLineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
         <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} />
