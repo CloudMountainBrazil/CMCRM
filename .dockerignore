@@ -1,6 +1,14 @@
 .git
 docs
 design
+# Artefato de auditoria (SBOM, relatórios de segurança e de performance) — nunca é lido em
+# runtime nem durante o build, e entrar na imagem produzia achado FALSO no gate de container:
+# o Trivy lê `artifacts/sbom/baseline-*/**.cdx.json` como manifesto e reporta as versões
+# CONGELADAS naquele baseline (medido em 21/08: deepmerge-ts 7.1.5 e nanoid 3.3.17, dois HIGH
+# que bloquearam a CI de master), enquanto a imagem instala 8.0.1 e 6.0.1 — as corrigidas.
+# Triar os CVEs no .trivyignore.yaml esconderia o sintoma e deixaria a armadilha montada para
+# o próximo baseline; o que não tem função na imagem simplesmente não entra nela.
+artifacts
 
 # Fase 12 (doc 10 §3): design-system é a ÚNICA parte de prototype/ que a imagem de produção
 # precisa (doc 10 §2 item 2, workspace fora de production/) — todo o resto do protótipo
