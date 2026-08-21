@@ -785,7 +785,7 @@ rodando por fase, e as três falhas estruturais de `phase4` já são conhecidas 
 
 ### 5.3 — Fase 3: Cadastro que se preenche
 
-**Branch**: `eng/autonomia-03-cadastro-que-se-preenche` → PR #NN → merge `HASH` em
+**Branch**: `eng/autonomia-03-cadastro-que-se-preenche` → PR #42 (CI 11/11 verde) → merge `5ecbf3d` em
 `eng/fase-03-worker-identidade-dados-auditoria-qualidade`
 **Migration**: **nenhuma** — e essa foi a descoberta que definiu o tamanho da fase. Contadores
 seguem em **66**.
