@@ -83,7 +83,7 @@ qualquer uma exige decisão explícita dele, registrada aqui como emenda.
 | D01 | **Login** | Tema próprio do Keycloak + redirect automático em `/login` | Uma tela só, com a marca do produto. Preserva PKCE, MFA/TOTP, bloqueio por força bruta e troca de senha obrigatória — o dono **recusou** direct grant justamente por isso |
 | D02 | **Abrangência visual** | As 4 telas apontadas **+ padrão em todas as 25 rotas** | Corrigir só o apontado deixaria 21 rotas com o mesmo defeito e a próxima tela nasceria torta |
 | D03 | **E-mail** | Motor de atendimento mantido, leitura ganha anatomia estilo Outlook | A fila que liga e-mail a conta e oportunidade continua; o que muda é a anatomia da mensagem |
-| D04 | **Grupo econômico** | Só dado público agora; Econodata em fase própria | A conta Econodata tem 310 tokens e uma busca completa custa ~14.845. S.A. ficam sem grupo automático até haver saldo |
+| D04 | **Grupo econômico** | Só dado público agora; Econodata em fase própria — **emendada na Fase 8.5** | A conta Econodata tem 310 tokens e uma busca completa custa ~14.845 (15.395 medidos em 21/08). **Emenda (§5.9.1)**: a Econodata não publica controlador de S.A., então recarregar não resolveria; o dado existe, gratuito, nos dados abertos da CVM. Ela deixa de ter fase própria e vira fornecedor da camada de decisores |
 | D05 | **Ambiente** | Trabalhar no tenant CloudMountain, sem criar tenant novo | A limpeza dos registros de teste entra como item da Fase 8 |
 | D06 | **Credencial Econodata** | Cadastrar a mesma chave no CloudMountain | A credencial já existe no ambiente, válida, porém só em tenants de teste efêmeros |
 | D07 | **Design system** | Promovido de `prototype/` para a árvore de produção, com a **API pública intacta** | Sai da pasta do protótipo na Fase 0, com a suíte e2e completa como rede |
@@ -189,8 +189,8 @@ que é a fonte navegável do programa. Resumo normativo:
 | **6** | Padrão aplicado às demais rotas | Fases 0 e 1 | Rollout em levas: listas → detalhes → painéis → administração |
 | **7** | Responsividade e acessibilidade | Fase 6 | Varredura automatizada das 25 rotas em 360/768/1024/1440 + verificação a11y por rota |
 | **8** | Acabamento profissional ✓ | — | Voz do produto, limpeza dos registros de teste do CloudMountain, resiliência residual |
-| **8.5** | **Replanejamento** | Fase 8 | Fase de discussão, não de código: revisa o que as oito fases entregaram, o que ficou declarado como não provado, e **decide o que a Fase 9 vai ser** |
-| **9** | Grupo econômico de S.A. *(escopo em revisão na Fase 8.5)* | **Bloqueada por saldo** | Econodata: precisa de recarga entre 90 e 120 mil tokens (saldo medido: 310) |
+| **8.5** | Replanejamento ✓ | Fase 8 | Fase de discussão, não de código. **Executada** (§5.9): decidiu que a Econodata não é a fonte certa e reescreveu o escopo da Fase 9 |
+| **9** | **Motor de enriquecimento em cascata** *(escopo reescrito pela Fase 8.5)* | Fase 8.5 — **desbloqueada** | Cascata grátis → paga → agente web, com quatro gatilhos; perfil do tenant aprendido pelo Cartão CNPJ; SOW e Buying Power. A Econodata deixa de ser fonte principal e vira fornecedor de gap (§5.9.4) |
 
 **Ordem de execução**: 0 → 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8 → 8.5 → 9.
 A Fase 0 vem primeiro porque bloqueia 1, 3, 5 e 6. A Fase 3 entra depois das fases sem risco
@@ -3294,6 +3294,353 @@ mergeada), as duas de responsividade (`responsiveness-and-a11y`,
 build real os componentes do design system alterados) e as specs das telas tocadas:
 `companies-people`, `opportunities-funnel`, `economic-groups`, `tasks-and-my-day`, `approvals`,
 `communications-queue` e `report-definitions`. **Nenhuma falha.**
+
+### 5.9 — Fase 8.5: Replanejamento (a decisão sobre a fonte de enriquecimento)
+
+> **Nota de numeração**: a Fase 8.5 é registrada como **§5.9** porque `§5.8.5` já existe — é a
+> subseção "Resiliência residual" da Fase 8. A Fase 9, quando for executada, ocupa o **§5.10**.
+
+Esta fase não escreveu uma linha de código de produto. O entregável dela é uma decisão, e a
+decisão mudou o escopo da Fase 9 inteira.
+
+#### 5.9.0 — O que o enunciado dizia e a medição não confirmou (armadilha nº 20, pela décima vez)
+
+| O que o enunciado desta fase diz | O que a medição encontrou |
+|---|---|
+| "o banco tem 4.418 organizações" | **4.662**, medidas em 21/08. A Fase 8 mediu 4.418 no dia anterior: **+244 em um dia**. O número não só cresce a cada suíte, ele cresceu 5,5% entre o registro da Fase 8 e a leitura desta |
+| "uma é o CloudMountain; as outras 4.417 são tenants efêmeros de suíte" | **São dois tenants de trabalho, não um.** `admin@cmcrm-dev.test` — a conta com TOTP que a suíte e2e dirige — vive na organização **"CMCRM Dev"** (`7de52a4f`), fora do CloudMountain. Uma limpeza por marcador que preservasse só o CloudMountain derrubaria `login.spec.ts` e `mfa-totp.spec.ts` |
+| "a Fase 9 depende de uma recarga de 90 a 120 mil tokens" | Depende de uma recarga que **não resolveria o problema**. Medido ao vivo: nenhum dos cinco buckets do contrato v4 da Econodata entrega controlador de sociedade anônima (§5.9.1) |
+| "o saldo medido é 310" | **Confirmado, e é o mesmo número treze dias depois.** `GET /v4/account/balance` devolveu `{"saldoTokens":310}` em 21/08. Não houve recarga e nenhuma consulta paga passou desde o inventário |
+| "uma busca completa custa ~14.845" | **15.395 hoje**, medido por `X-Estimate-Only` contra a Petrobras — endpoint grátis, `X-Tokens-Charged: 0` |
+| "negócio↔oportunidade (12 contra ~90)" | **Não existe na interface.** "negócio" aparece em **um** arquivo de `apps/web/src`, e só como nome de função interna (`resumirCarteiraDeNegocios`). Nunca foi texto de tela. O par não é uma decisão de produto pendente |
+| "`prefers-reduced-motion` no `framer-motion`" (§5.7.9 item 4) | O pacote não se chama `framer-motion` neste repositório: é **`motion` v13**, e vive em `packages/design-system`, não em `apps/web`. A pendência é real; o endereço dela estava errado |
+
+Uma oitava divergência, esta de escopo: **o dono redefiniu a fase durante a execução.** O
+enunciado pedia três decisões (Fase 9, banco de desenvolvimento, voz do produto); o pedido dele,
+literal, foi *"essa fase é pra discutir exatamente se a Econodata é a melhor fonte para enriquecer
+os dados"*. O registro segue essa ordem de prioridade: a decisão de fonte ocupa o corpo desta
+seção; banco e voz ficam nos §5.9.5 e §5.9.6, decididos, mas sem o peso que o enunciado original
+lhes dava.
+
+#### 5.9.1 — A decisão central: a Econodata não tem o dado que a Fase 9 foi criada para buscar
+
+A Fase 9 existe por um motivo específico, herdado do §5.4.11 item 5: o quadro de sócios da
+Receita **não publica controlador de sociedade anônima**. A pergunta desta fase era se valia
+esperar a recarga da Econodata para preencher essa lacuna.
+
+**Primeiro, a lacuna foi confirmada com medição, não com citação.** Cinco sociedades anônimas
+reais consultadas pela BrasilAPI, duas de capital fechado e três de capital aberto:
+
+| Empresa | Natureza jurídica | Sócios no QSA | Sócios pessoa jurídica |
+|---|---|---|---|
+| Votorantim S.A. | Sociedade Anônima Fechada | 13 | **0** — 6 conselheiros, 6 diretores, 1 presidente |
+| Cargill Agrícola S.A. | Sociedade Anônima Fechada | 4 | **0** — 3 diretores, 1 presidente |
+| Vale S.A. | Sociedade Anônima Aberta | 6 | **0** |
+| Raia Drogasil S/A | Sociedade Anônima Aberta | 10 | **0** |
+| Magazine Luiza S/A | Sociedade Anônima Aberta | 5 | **0** |
+
+Cinco de cinco: **zero sócios pessoa jurídica, 100% administradores**. O QSA de uma S.A. lista
+quem administra, não quem é dono. É estrutural e não depende de fornecedor.
+
+**Segundo, e é o achado que decide a fase: a Econodata reembala essa mesma base.** O contrato v4
+tem cinco buckets, e nenhum deles promete acionista ou controlador:
+
+| Bucket | O que entrega | Custo medido (grátis, por `X-Estimate-Only`) |
+|---|---|---|
+| `cadastro` | razão social, CNAE, endereço, capital social, **`socios[]`** — os mesmos campos do QSA | **125** |
+| `estrategico` | headcount e faturamento por faixa, tecnologias | — |
+| `perfilNegocio` | porte, recebimentos de governo, comércio exterior, crescimento do setor, raiz do CNPJ | **12.210** |
+| `contatosBasicos` | telefones, e-mail da Receita, e-mails públicos | — |
+| `contatosAvancados` | **decisores**, colaboradores, sites, redes sociais | — |
+| os cinco juntos | — | **15.395** |
+
+O bucket mais caro do contrato (`perfilNegocio`, 12.210 tokens, e o único que nenhuma fase
+exercitou ao vivo) entrega perfil de negócio — porte, comércio exterior, crescimento setorial.
+Não entrega estrutura de controle acionário. E o `socios[]` que o `cadastro` traz tem os mesmos
+campos do QSA público, pela razão óbvia: é a mesma fonte.
+
+**Conclusão**: recarregar de 90 a 120 mil tokens compraria decisores, telefones e faixas de
+faturamento — coisas legítimas e úteis. Não compraria grupo econômico de S.A. A Fase 9, no
+escopo em que foi escrita, estava esperando dinheiro para comprar um dado que o fornecedor não
+vende.
+
+##### A fonte que tem o dado é pública e gratuita
+
+A composição acionária de companhia **aberta** é obrigação regulatória, e a CVM publica em dados
+abertos. Baixado e verificado nesta fase:
+`https://dados.cvm.gov.br/dados/CIA_ABERTA/DOC/FRE/DADOS/fre_cia_aberta_2026.zip` (8,1 MB), do
+qual interessa `fre_cia_aberta_posicao_acionaria_2026.csv` — **31.589 linhas** com, entre outras,
+as colunas `CPF_CNPJ_Acionista`, `Percentual_Acao_Ordinaria_Circulacao` e **`Acionista_Controlador`**.
+
+| Empresa | O que a CVM devolve |
+|---|---|
+| Petrobras | **União Federal**, `Acionista_Controlador = S`, **100%** das ordinárias, CNPJ `00.394.460/0409-50` |
+| Magazine Luiza | **Luiza Participações S.A.**, **60,6%** das ordinárias, CNPJ `00.835.086/0001-72` |
+| Raia Drogasil | 26 acionistas marcados como controlador, 5 deles PJ — **controle difuso**, e a regra precisa de piso de participação |
+| Vale | **nenhum** controlador declarado — capital pulverizado. É informação verdadeira, não lacuna |
+| Votorantim, Cargill | **fora da base** — capital fechado não presta essa informação a ninguém |
+
+Cobertura medida: **649 companhias** com posição acionária no exercício de 2026, das quais
+**509 têm controlador pessoa jurídica identificado por CNPJ completo**; o cadastro de companhias
+(`cad_cia_aberta.csv`, 1,5 MB) tem **757 ativas**, e serve de índice para decidir se um CNPJ do
+CRM é sequer companhia aberta.
+
+**E o CNPJ vem completo.** O achado A03 do §3 existe porque o QSA entrega raiz de 8 dígitos e
+obriga a montar a matriz com dígito verificador calculado. Na base da CVM esse problema não
+existe: o documento do acionista já vem inteiro, no formato que `economic-link.ts` compara.
+
+**A limitação, declarada e não escondida**: isso resolve capital **aberto**. Para S.A. de capital
+fechado — que é a maior parte de qualquer carteira B2B — **não há fonte pública de controle
+societário**, e nenhum fornecedor pago consultado resolve isso, porque todos partem da mesma base
+da Receita.
+
+#### 5.9.2 — O mapa de fontes, medido camada a camada
+
+A pergunta "a Econodata é a melhor fonte?" não tem resposta única porque enriquecimento não é uma
+coisa só. São seis camadas, e cada uma tem uma resposta diferente. Todas as gratuitas abaixo
+foram chamadas ao vivo deste host nesta fase.
+
+| Camada | Melhor fonte medida | Custo | Prova |
+|---|---|---|---|
+| **1. Identidade e cadastro** | **OpenCNPJ** (`api.opencnpj.org`) | grátis, **50 req/s por IP**, sem autenticação, uso comercial liberado | Vale S.A.: razão social, CNAE principal **e secundários com descrição**, natureza jurídica, endereço completo, **telefones**, e-mail, capital social, porte, situação cadastral |
+| **2. Quadro societário** | **minhaReceita** (`minhareceita.org`) | grátis | QSA com qualificação, data de entrada, faixa etária e documento mascarado |
+| **3. Controle de S.A. aberta** | **CVM**, dados abertos | grátis | `Acionista_Controlador` com CNPJ completo e percentual (§5.9.1) |
+| **4. Sócio em comum entre empresas** | base CNPJ completa da Receita, arquivos mensais | grátis; custa disco e uma rotina de carga | é o que destrava a **regra 4 da Fase 4**, que tem prova unitária e nunca teve prova e2e por não haver par real entre os onze CNPJs (§5.4.10) |
+| **5. Decisores, e-mail e faturamento** | Econodata / Speedio / Data Stone | **R$ 280 a R$ 2.000/mês** conforme fornecedor | é a única camada em que a fonte paga é insubstituível |
+| **6. Sinais de porte e risco** | **PNCP** (contratos públicos), Portal da Transparência (CEIS/CNEP) | grátis; o Portal exige chave gratuita (devolveu 401 sem ela) | PNCP respondeu sem autenticação |
+
+**O que o mercado cobra, e por quê isso importa.** Pelos comparativos públicos de 2026, a
+Econodata fica historicamente entre R$ 590 e R$ 890/mês; a Speedio, com base declarada de 60
+milhões de empresas, entre R$ 300 e R$ 2.000; a Data Stone começa perto de R$ 280. São da mesma
+ordem de grandeza — e as três reembalam a mesma base pública nas camadas 1 e 2. **O produto hoje
+paga para obter, sobretudo, dado que é gratuito, e não obtém o dado que motivou a Fase 9.**
+
+**Apollo.io foi avaliado a pedido do dono e não serve para este caso.** A base brasileira é
+pequena perto da americana e europeia, **não traz CNPJ nem CNAE**, a cobertura de telefone é
+fraca e as sequências não suportam WhatsApp — o canal dominante do B2B brasileiro. Apollo é a
+escolha certa para quem vende para fora do Brasil, que não é o caso do CMCRM.
+
+#### 5.9.3 — O desenho aprovado: enriquecimento em cascata
+
+O dono definiu o comportamento: quando um CNPJ entra no cadastro, um job de backend enriquece
+sozinho. A cascata abaixo foi aprovada nesta fase, e a ordem dela é o controle de custo:
+
+1. **Camada gratuita, sempre.** Identidade, CNAEs, endereço, telefones da Receita, porte,
+   situação cadastral e QSA. Cobre a maioria dos campos e custa zero.
+2. **É companhia aberta?** O índice da CVM responde; se sim, controlador e percentual entram.
+   Sem controlador declarado, o campo diz **"capital pulverizado"** — que é informação, não
+   lacuna, e é a diferença entre um cadastro honesto e um cadastro vazio.
+3. **Sobrou campo que importa?** Só então a consulta paga, e só nos campos que faltam. Paga-se
+   pelo *gap*, não pelo cadastro — é o que torna o custo por empresa previsível.
+4. **Ainda vazio?** O agente de pesquisa na web, como último recurso, marcando tudo o que
+   produzir como estimado.
+
+**Os quatro gatilhos**, todos escolhidos pelo dono: ao cadastrar o CNPJ; reprocessamento
+periódico (mensal basta — a base da Receita atualiza mensalmente); sob demanda pelo vendedor; e
+quando faltar dado para uma ação que vai precisar dele.
+
+##### O perfil do tenant é aprendido, não configurado
+
+Decisão do dono, e é a parte mais original do desenho: **o CMCRM não deve saber por configuração
+manual o que a empresa usuária vende.** Na instalação nova, o setup pede o **Cartão CNPJ da
+própria empresa que vai usar o sistema**; dali saem os CNAEs e o perfil dela. E o entendimento
+melhora com o uso: um job inicial no setup e uma **consolidação mensal** cruzam quatro sinais —
+CNAE do cartão, catálogo de produtos, histórico de oportunidades fechadas e a descrição dada no
+setup — para entender o que a empresa faz.
+
+Isso é o que dá sentido a **Share of Wallet** e **Buying Power**: os dois passam a ser calculados
+em relação à categoria em que aquele tenant compete, não a uma constante escrita no código. O
+mesmo mecanismo serve para qualquer empresa que instalar o produto depois.
+
+**Três coisas que esse desenho reaproveita**, verificadas no código nesta fase:
+
+1. O setup **já pede CNPJ** (`OrganizationStepPage.tsx`, campo "Identificação fiscal") — hoje
+   como texto digitado, sem cartão e sem enriquecer nada.
+2. O **OCR de Cartão CNPJ já existe inteiro**: `apps/api/src/modules/cnpj-enrichment/`, com job
+   no Temporal (`cnpj-ocr-temporal-client.service.ts`), construído na Fase 4 para a empresa-cliente.
+   Apontá-lo para o próprio tenant é reúso.
+3. O catálogo de produtos tem `category`, mas **texto livre** — para servir de base de cálculo,
+   precisa virar taxonomia.
+
+**Share of Wallet, decidido como combinação** (e a ordem importa): o relativo primeiro — comparar
+o cliente com pares da própria carteira, que não depende de fonte externa nenhuma; o número do
+vendedor quando ele existir; e a estimativa da IA **apenas para priorizar**, nunca para prometer
+receita. **Buying Power** sai de quatro sinais somados: faturamento e porte, sinais de atividade
+(contratos públicos, comércio exterior, expansão), cruzamento com o histórico de contas
+parecidas, e o poder de compra do **grupo econômico**, não só do CNPJ cadastrado.
+
+**Lacuna se trata campo a campo**, também por decisão do dono: campo cadastral **nunca** estima —
+fica vazio com a razão escrita ("S.A. fechada: controle societário não é público"); campo
+comercial pode estimar, desde que marcado como estimativa e com a base do cálculo visível.
+
+#### 5.9.4 — A Fase 9 reescrita
+
+**Escopo anterior**: "Grupo econômico de S.A. via Econodata", bloqueada por saldo desde o começo
+do programa (D04).
+
+**Escopo novo, aprovado nesta fase**: **motor de enriquecimento em cascata**, com a Econodata
+rebaixada de fonte principal a fornecedor de gap da camada 5. A fase deixa de depender de recarga
+e passa a ser executável imediatamente.
+
+Isso **emenda a D04**: o "só dado público agora, Econodata em fase própria" continua valendo na
+primeira metade e muda na segunda — a Econodata não ganha fase própria, ganha uma posição na
+cascata, e o dado público deixa de ser paliativo para virar a fonte primária por mérito medido.
+
+**Consequência para a suíte, e ela precisa estar escrita**: `phase4-enrichment-and-contacts.spec.ts:156`
+e `:336` falham desde a Fase 0 por saldo Econodata, e sempre tiveram "a Fase 9" como dono. Com
+este escopo, elas **deixam de ter dono por essa via**: ou a camada 5 ganha um fornecedor com
+saldo, ou as duas specs precisam ser reescritas para exercitar a cascata em vez do fornecedor.
+Decidir isso é o primeiro item da Fase 9, não uma pendência dela.
+
+#### 5.9.5 — Decisão sobre o banco de desenvolvimento
+
+**Medição desta fase**, e ela é pior do que a da Fase 8:
+
+| Medida | Fase 8 (20/08) | Esta fase (21/08) |
+|---|---|---|
+| organizações | 4.418 | **4.662** |
+| `audit_log` | 3.128.739 | **3.138.225** |
+| tamanho do banco | 3,8 GB | **3.869 MB** |
+
+**`audit_log` sozinha ocupa 3.742 MB dos 3.869 MB — 96,7% do banco.** Dessas linhas, **176 são
+do CloudMountain e 3.138.049 são de tenants que não existem mais**: 99,994%.
+
+**O achado que muda o procedimento**: das 66 chaves estrangeiras que apontam para `organizations`,
+**todas são `ON DELETE CASCADE` — e `audit_log` não está entre elas.** A coluna
+`audit_log.organization_id` é `NOT NULL` e **não tem FK**. Apagar as organizações efêmeras
+**não** apagaria, por cascata, os 96,7% do banco. Uma limpeza que só apagasse tenants recuperaria
+quase nada de espaço, e a Fase 8 não tinha como saber disso — o README dela declara `audit_log`
+fora de escopo por princípio, o que é correto para dado de trabalho e insuficiente para este
+problema.
+
+**A causa mecânica, medida**: **39 das 43 specs** criam organização pelo bootstrap real, e
+**nenhuma tem teardown** (`afterAll` com remoção: zero ocorrências). O `playwright.config.ts`
+**não tem `globalTeardown`** — o que significa que automatizar a limpeza custa **um arquivo e uma
+linha de configuração**, não uma alteração em 39 specs.
+
+**Decisão**: **limpar e automatizar**, com três condições que não são negociáveis:
+
+1. **Preservar dois tenants, não um.** CloudMountain (`1bfa9a1f`) e **"CMCRM Dev"** (`7de52a4f`),
+   onde vive `admin@cmcrm-dev.test`, a conta com TOTP que a suíte dirige. Uma limpeza que
+   preservasse só o CloudMountain quebraria `login.spec.ts` e `mfa-totp.spec.ts`.
+2. **Marcador objetivo, no rigor do §5.8.4.** O discriminante medido é o **carimbo epoch no nome**:
+   4.645 dos 4.661 tenants não-CloudMountain têm epoch de 13 dígitos, 15 têm epoch de 10, e
+   **exatamente um não tem carimbo nenhum** — o "CMCRM Dev", que é justamente o que deve ser
+   preservado. Nem CloudMountain nem CMCRM Dev casam com o marcador.
+3. **`audit_log` precisa de `DELETE` explícito**, pela ausência de FK, e recuperar os 3,7 GB em
+   disco exige `VACUUM FULL` na tabela. O host tem **26 GB livres** de 60, o que comporta a
+   operação — mas ela precisa de janela com a suíte parada.
+
+**Nada foi executado.** Limpeza destrutiva exige autorização explícita do dono sobre escopo
+provado, e o escopo aqui é maior que o da Fase 8 em cinco ordens de grandeza. O procedimento
+versionado em `production/infra/data-cleanup/` é o modelo; o que falta é o script novo, o ensaio
+com `ROLLBACK` e o aval.
+
+**E há uma razão nova para fazer**: a camada 4 do §5.9.2 — a base CNPJ completa da Receita, que
+destrava a regra 4 da Fase 4 — precisa de dezenas de GB de disco. Os 3,7 GB de trilha de
+auditoria de tenants mortos deixaram de ser um incômodo estético e viraram um pré-requisito.
+
+#### 5.9.6 — Decisão sobre a voz do produto
+
+**Adiada, e por escolha do dono, não por omissão.** O enunciado desta fase pedia decisão sobre as
+~67 ocorrências que tocam seletor de teste e sobre os quatro pares de vocabulário; o dono
+redirecionou a fase para a decisão de fonte de enriquecimento antes que essa parte fosse
+discutida. O que ficou medido, e que a próxima fase que pegar o assunto herda pronto:
+
+- **Os custos do §5.8.3 se sustentam.** Medição independente: `+ Empresa` 18 ocorrências em 15
+  arquivos de `e2e/tests`, `Criar empresa` 19 em 15, `Health score da conta` 6 em 3, `Abrir 360`
+  4 em 3, `Salvar` 11 em 9. A diferença para os números do §5.8.3 é de contagem — ocorrência não
+  é o mesmo que asserção.
+- **Um dos quatro pares não existe.** "negócio" aparece em **um** arquivo de `apps/web/src` e só
+  como identificador de função (§5.9.0). O par negócio↔oportunidade sai da lista: a interface já
+  fala "oportunidade" de forma consistente, em 112 ocorrências.
+- Os outros três pares continuam válidos e sem decisão: **conta** com dois significados,
+  **pessoa↔contato** (56 contra 36) e **atividade** com dois escopos.
+
+#### 5.9.7 — Pendências sem dono, e o que aconteceu com elas
+
+Esta era a última fase do programa em que elas podiam ganhar dono. Duas ganharam, uma mudou de
+endereço, uma continua órfã:
+
+| Pendência | Origem | Situação após esta fase |
+|---|---|---|
+| Regra 4 da Fase 4 (sócio pessoa física em comum) sem prova e2e | §5.4.10 | **Ganhou dono**: é a camada 4 do §5.9.2, dentro da Fase 9 |
+| Tenants efêmeros, 3,4 milhões de linhas | §5.8.9 item 7 | **Ganhou dono e diagnóstico novo** (§5.9.5): sem FK em `audit_log`, sem `globalTeardown`, dois tenants a preservar |
+| `prefers-reduced-motion` no `framer-motion` | §5.7.9 item 4 | **Endereço corrigido**: o pacote é `motion` v13 e vive em `packages/design-system`, não em `apps/web`. Continua sem prova |
+| Rótulo de 16 cartões da Administração no corpo do `SectionCard` | §5.6.10 item 2, §5.7.9 item 5 | **Continua sem dono**, pela terceira fase |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | §5.5.7.1 | **Continua sem dono**, pela quarta fase. Não foi reproduzida aqui: esta fase não rodou a suíte |
+| Dois paddings fora da escala não rastreados | §5.6.10 item 1 | **Continua sem dono** |
+
+#### 5.9.8 — Validação real
+
+Esta fase não altera `apps/` nem `packages/`. O diff é de documentação, e é isso mesmo. A base
+foi confirmada intacta:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm lint` | **0 erros, 147 warnings** — o mesmo total declarado no §5.8.8 |
+| `pnpm run format:check` | limpo |
+| Árvore | limpa no início e sem alteração em código de produto |
+| Rotas de `router.ts` | **44** confirmadas: 19 de Administração + 25 fora (armadilha nº 7 do enunciado, verificada) |
+
+**A suíte e2e não foi executada, deliberadamente.** O §6 pede execução de referência para medir
+regressão, e não há diff de código para regredir. Rodá-la custaria 30 minutos de máquina e
+acrescentaria algumas dezenas de tenants efêmeros ao problema descrito no §5.9.5 — o que seria
+piorar, de propósito, o número que esta fase acabou de medir.
+
+**Consultas externas feitas nesta fase, todas gratuitas e todas de leitura**: saldo da Econodata
+(`/v4/account/balance`, `X-Tokens-Charged: 0`), três estimativas de custo (`X-Estimate-Only: true`,
+cobrança zero confirmada por header), BrasilAPI para cinco CNPJs, OpenCNPJ, minhaReceita, dois
+arquivos de dados abertos da CVM e o PNCP. **Nenhum token pago foi consumido**: o saldo continua
+em 310.
+
+#### 5.9.9 — O que NÃO foi provado
+
+1. **O `socios[]` da Econodata não foi visto.** A afirmação de que ele reembala o QSA vem do
+   contrato de tipos escrito na Fase 4 contra o guia oficial, dos quatro buckets que aquela fase
+   exercitou ao vivo e do fato de a fonte ser a mesma. **`perfilNegocio` nunca foi exercitado ao
+   vivo por nenhuma fase.** O desempate custa **125 tokens** dos 310 parados — pedir só o bucket
+   `cadastro` de uma S.A. e conferir se `socios[]` traz algo além dos diretores. Não foi feito
+   porque é gasto de dinheiro do dono e o programa vinha decidindo não gastar.
+2. **A cobertura da CVM foi medida no exercício de 2026 apenas.** Empresa que não entregou o
+   formulário deste ano aparece nos anos anteriores, e a rotina real precisa cair para trás.
+3. **Nenhuma fonte nova foi integrada.** OpenCNPJ, minhaReceita, CVM e PNCP foram chamados de
+   `curl`, não pelo produto. Latência sob carga, estabilidade e política de uso em volume não
+   foram avaliadas — o "50 req/s" do OpenCNPJ é o que ele publica, não o que foi medido.
+4. **Speedio e Data Stone não foram testados.** Os preços vêm de comparativos públicos de 2026,
+   não de proposta comercial. A comparação honesta é rodar os mesmos dez CNPJs da carteira real
+   nos três fornecedores e contar decisores e e-mails válidos — é item da Fase 9.
+5. **A base CNPJ completa da Receita não foi baixada.** O endereço mudou para um compartilhamento
+   Nextcloud e o volume é de dezenas de GB; a viabilidade depende do espaço que o §5.9.5 libera.
+6. **A LGPD da camada 5 não foi endereçada.** O dono aprovou coletar contato corporativo e perfil
+   profissional; base legal, registro de origem por campo e o encaixe com a anonimização que já
+   existe (`PrivacyService.anonymizePerson`) precisam de desenho próprio na Fase 9.
+7. **Nenhuma decisão sobre a voz do produto** (§5.9.6).
+8. **A limpeza do banco não foi executada nem ensaiada** (§5.9.5).
+
+#### 5.9.10 — Observações que atravessam para a Fase 9
+
+1. **Fornecedor de dado não cria dado; ele reembala fonte.** Antes de pagar por um campo, pergunte
+   de qual base pública ele sai. Três fornecedores brasileiros vendem as camadas 1 e 2 desta
+   fase, e as três partem do mesmo arquivo mensal da Receita.
+2. **A pergunta certa não é "esta fonte é boa", é "boa para qual camada".** "Enriquecimento" são
+   seis coisas diferentes, e a resposta muda em cada uma — foi por tratá-las como uma só que a
+   Fase 9 ficou nove fases esperando um saldo que não resolveria o problema dela.
+3. **Endpoint de estimativa é a ferramenta mais barata que existe para decidir escopo.**
+   `X-Estimate-Only: true` deu o custo exato de três consultas por zero token, e é o que permitiu
+   descobrir que `cadastro` custa 125 e não 15 mil.
+4. **Ausência de FK não aparece em leitura de esquema por amostragem.** As 66 cascatas de
+   `organizations` davam a impressão de que apagar tenant limpava tudo; a tabela que concentra
+   96,7% do banco era exatamente a que estava fora. Conte o que a lista **não** tem.
+5. **Marcador objetivo tem que ser testado contra o que se quer preservar, não só contra o que se
+   quer apagar.** O único tenant sem carimbo epoch entre 4.661 era justamente o segundo tenant de
+   trabalho, que ninguém tinha registrado como tal.
+6. **"Sem controlador" é resposta, não falha.** A Vale não tem controlador porque o capital é
+   pulverizado. Um cadastro que mostra o campo vazio mente; um que diz "capital pulverizado"
+   informa. É a mesma lição do §5.8: 404 é a única resposta que significa "não existe".
+7. **Um enunciado de fase pode estar desatualizado quanto ao próprio escopo, não só quanto ao
+   código.** Esta fase foi redefinida pelo dono durante a execução, e o registro guarda as duas
+   versões — a pedida e a executada.
 
 ---
 
