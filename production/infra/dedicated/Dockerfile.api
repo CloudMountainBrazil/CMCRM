@@ -17,6 +17,14 @@ WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter db build
 RUN pnpm --filter infra-keycloak build
+# `integrations-security` (doc 18 §2 Fase 1) publica por `dist/` — como `packages/db` — e
+# nasceu DEPOIS deste Dockerfile, que nunca passou a buildá-lo. A imagem da API não compilava
+# desde então: `tsc` falhava em 13 arquivos com "Cannot find module 'integrations-security'".
+# Ficou invisível porque o gate que builda as imagens (`container-scan`) só roda em push para
+# master, e master ficou 72 commits atrás até 21/08 — a falha apareceu na primeira CI de master
+# depois que o acúmulo entrou. `**/dist` está no .dockerignore (correto: artefato de build não
+# viaja no contexto), então o dist tem de nascer aqui dentro, como o dos outros dois.
+RUN pnpm --filter integrations-security build
 RUN pnpm --filter api build
 
 WORKDIR /workspace/production/apps/api
