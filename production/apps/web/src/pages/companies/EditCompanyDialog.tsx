@@ -35,11 +35,25 @@ type EditCompanyFormValues = z.infer<typeof editCompanySchema>;
 export interface EditCompanyDialogProps {
   company: CompanyDetailDto;
   onUpdated: (company: CompanyDetailDto) => void;
+  /**
+   * F03 (doc 21) — abertura controlada de fora, para que o card de enriquecimento possa
+   * mandar quem não tem CNPJ direto ao campo que o cadastra. Omitido, o diálogo continua
+   * abrindo só pelo próprio botão "Editar", como sempre.
+   */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /** "Editar" real (Fase 2) — no protótipo (Gate D) este botão só abria um toast "fora do escopo deste protótipo". */
-export function EditCompanyDialog({ company, onUpdated }: EditCompanyDialogProps) {
-  const [open, setOpen] = useState(false);
+export function EditCompanyDialog({
+  company,
+  onUpdated,
+  open: openProp,
+  onOpenChange: onOpenChangeProp,
+}: EditCompanyDialogProps) {
+  const [openInterno, setOpenInterno] = useState(false);
+  const open = openProp ?? openInterno;
+  const setOpen = onOpenChangeProp ?? setOpenInterno;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const {

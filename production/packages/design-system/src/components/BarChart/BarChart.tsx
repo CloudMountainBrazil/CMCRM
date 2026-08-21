@@ -83,6 +83,10 @@ function larguraDoEixoY(
   return Math.max(56, Math.ceil(caracteres * 6.6) + 12);
 }
 
+/** F02 (doc 21) — quanto de largura cada categoria merece antes do gráfico virar faixa vazia. */
+const LARGURA_POR_CATEGORIA_REM = 15;
+const LARGURA_DO_EIXO_REM = 6;
+
 export function BarChart({
   data,
   series,
@@ -97,7 +101,29 @@ export function BarChart({
   );
 
   return (
-    <ChartContainer config={config} className={cx("aspect-[2/1] w-full", className)}>
+    /*
+     * `max-h` (F02, doc 21): a proporção 2/1 amarra a ALTURA à largura disponível, sem teto —
+     * medido na instância real, "Previsão de fechamento por mês" desenhava 982x491 a 1280px de
+     * viewport e 1622x811 a 1920px, mais alto que a janela inteira. Quanto maior o monitor,
+     * mais desproporcional ficava; com uma categoria só (o caso do tenant real, uma única
+     * oportunidade com data de fechamento) virava uma faixa de cor de 800px de altura.
+     *
+     * O teto não substitui a proporção: em telas estreitas o 2/1 continua mandando (390px de
+     * largura -> 195px de altura), e o piso evita o gráfico espremido a ponto de o eixo não
+     * caber. Mesma linha e mesmo motivo em `LineChart`.
+     */
+    <ChartContainer
+      config={config}
+      className={cx("aspect-[2/1] max-h-[22.5rem] min-h-[12.5rem] w-full", className)}
+      /*
+       * Largura pelo conteúdo (F02, doc 21, segunda metade do mesmo relato): com o teto de
+       * altura resolvido, duas barras finas ainda ficavam boiando numa faixa de 1600px, que é a
+       * mesma desproporção deitada. O gráfico não passa da largura que as categorias pedem —
+       * ~15rem cada, mais o eixo — e para de esticar quando há pouco dado. Com muitas
+       * categorias o limite fica acima da largura do card e some sozinho.
+       */
+      style={{ maxWidth: `${LARGURA_POR_CATEGORIA_REM * data.length + LARGURA_DO_EIXO_REM}rem` }}
+    >
       <RechartsBarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
         <XAxis dataKey="category" tickLine={false} axisLine={false} tickMargin={8} />

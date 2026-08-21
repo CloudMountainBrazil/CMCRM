@@ -24,7 +24,7 @@ import {
   type CompanyDetailDto,
   type CompanyListItemDto,
 } from "../../api/companies.js";
-import { isIrregularRegistration } from "../../api/enrichment.js";
+import { isIrregularRegistration, runEnrichment } from "../../api/enrichment.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
@@ -82,6 +82,17 @@ export function CompaniesPage() {
   const [assigning, setAssigning] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [orgUsers, setOrgUsers] = useState<UserDto[]>([]);
+  /**
+   * Feedback do dono (F03, doc 21): "onde está o botão de enriquecer a empresa para
+   * acionamento manual?". Ele existia só na ficha da empresa, e lá aparece desabilitado
+   * quando falta o CNPJ — que é o caso das cinco empresas da carteira dele. Da lista, onde
+   * ele procurou, não havia acionamento nenhum: só o filtro e a coluna "Enriquecida em".
+   *
+   * Guarda o id da empresa cujo enriquecimento está em curso (um por vez, porque a cota é
+   * compartilhada e disparar em rajada esgotaria a do dia) e o erro da última tentativa.
+   */
+  const [enriquecendoId, setEnriquecendoId] = useState<string | null>(null);
+  const [erroDeEnriquecimento, setErroDeEnriquecimento] = useState<string | null>(null);
 
   useEffect(() => {
     listUsers()
@@ -126,6 +137,21 @@ export function CompaniesPage() {
 
   function refetch() {
     setGeneration((g) => g + 1);
+  }
+
+  async function enriquecerAgora(company: CompanyListItemDto) {
+    setEnriquecendoId(company.id);
+    setErroDeEnriquecimento(null);
+    try {
+      await runEnrichment(company.id);
+      refetch();
+    } catch (err) {
+      setErroDeEnriquecimento(
+        err instanceof ApiError ? err.message : `Não foi possível enriquecer ${company.name}.`,
+      );
+    } finally {
+      setEnriquecendoId(null);
+    }
   }
 
   /*
@@ -307,6 +333,50 @@ export function CompaniesPage() {
         <span className="text-text-muted">{formatEventDate(row.original.enrichedAt)}</span>
       ),
     },
+    {
+      /**
+       * F03 (doc 21) — o acionamento manual, na tela onde ele foi procurado.
+       *
+       * Sem CNPJ o enriquecimento não tem como identificar a empresa nas fontes, então o
+       * botão não fica cinza e mudo: ele leva ao que destrava o resto. Um botão desabilitado
+       * sem saída foi exatamente o que fez este item virar feedback.
+       */
+      id: "acaoEnriquecer",
+      header: "Enriquecer",
+      enableSorting: false,
+      accessorFn: (row) => (row.taxId ? "1" : "0"),
+      cell: ({ row }) => {
+        const company = row.original;
+        if (!company.taxId) {
+          return (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={(event) => {
+                event.stopPropagation();
+                navigate({ to: `/app/companies/${company.id}` });
+              }}
+            >
+              Cadastrar CNPJ
+            </Button>
+          );
+        }
+        const emCurso = enriquecendoId === company.id;
+        return (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={enriquecendoId !== null}
+            onClick={(event) => {
+              event.stopPropagation();
+              void enriquecerAgora(company);
+            }}
+          >
+            {emCurso ? "Enriquecendo…" : "Enriquecer"}
+          </Button>
+        );
+      },
+    },
   ];
 
   const contagem = companies.length;
@@ -437,6 +507,11 @@ export function CompaniesPage() {
           </Button>
           {bulkError ? <InlineError message={bulkError} className="text-xs" /> : null}
         </SectionCard>
+      ) : null}
+
+      {/* F03 (doc 21): enriquecimento acionado da lista falha visível, não em silêncio. */}
+      {erroDeEnriquecimento ? (
+        <InlineError message={erroDeEnriquecimento} variant="banner" />
       ) : null}
 
       {loading ? (

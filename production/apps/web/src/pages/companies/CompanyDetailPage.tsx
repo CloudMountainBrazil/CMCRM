@@ -102,6 +102,8 @@ export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
   const navigate = useNavigate();
   const [company, setCompany] = useState<CompanyDetailDto | null>(null);
+  /** F03 (doc 21): "Cadastrar CNPJ", no card de enriquecimento, abre este mesmo diálogo. */
+  const [editandoEmpresa, setEditandoEmpresa] = useState(false);
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
@@ -225,7 +227,14 @@ export function CompanyDetailPage() {
             <span>{linhaDeContexto}</span>
           </span>
         }
-        actions={<EditCompanyDialog company={company} onUpdated={setCompany} />}
+        actions={
+          <EditCompanyDialog
+            company={company}
+            onUpdated={setCompany}
+            open={editandoEmpresa}
+            onOpenChange={setEditandoEmpresa}
+          />
+        }
       />
 
       <Tabs
@@ -290,7 +299,11 @@ export function CompanyDetailPage() {
                  * identidade e pessoas na primeira linha, enriquecimento na segunda.
                  */}
                 <div className="md:col-span-2">
-                  <CompanyEnrichmentCard company={company} onCompanyChanged={reload} />
+                  <CompanyEnrichmentCard
+                    company={company}
+                    onCompanyChanged={reload}
+                    onCadastrarCnpj={() => setEditandoEmpresa(true)}
+                  />
                 </div>
                 <AccountCard title="Próximos passos">
                   {company.nextAction ? (

@@ -503,7 +503,18 @@ function CommercialPanelSection({
         )}
       </KpiRow>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/*
+       * Feedback do dono (F01, doc 21): "o gráfico de pipeline deve usar toda a extensão da
+       * página e não ficar só na metade". Eram duas colunas iguais, então o funil recebia
+       * metade da linha (medido: 483px de 1064 úteis a 1280px de viewport, 803 de 1704 a
+       * 1920) enquanto a pizza ao lado, limitada a 300px por decisão anterior, deixava ~500px
+       * de vazio à direita.
+       *
+       * A segunda coluna passa a valer exatamente a largura que a pizza usa; o funil fica com
+       * todo o resto da linha. Não é "funil em linha própria" porque isso jogaria a pizza
+       * sozinha numa linha inteira — o mesmo buraco, só que embaixo.
+       */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Funil</h3>
           {funnelTotal > 0 ? (
@@ -542,7 +553,9 @@ function CommercialPanelSection({
           </h3>
           {hasRealOrigins ? (
             // Largura limitada: sem isto, a pizza esticava para a coluna inteira e ficava
-            // com o dobro da altura do funil ao lado, desalinhando a linha inteira.
+            // com o dobro da altura do funil ao lado, desalinhando a linha inteira. O teto
+            // continua aqui porque abaixo de `lg` a grade é de uma coluna só — sem ele, a
+            // pizza voltaria a esticar na largura inteira do telefone (F01, doc 21).
             <div className="max-w-[300px]">
               <DistributionPieChart
                 slices={commercial.originDistribution}
