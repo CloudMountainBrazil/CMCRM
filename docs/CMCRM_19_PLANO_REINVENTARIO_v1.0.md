@@ -3260,6 +3260,41 @@ de um diff sem uma linha de backend; a que saiu melhorou. **Nenhuma regressão.*
     servidor do **protótipo** na porta 5180, que não era alvo e não tinha nada a ver com a
     fase. Ele voltou sozinho e não houve dano — mas o PID exato era conhecido e teria bastado.
 
+
+#### 5.8.11 — Merge e revalidação da base
+
+**PR #37**, base `eng/fase-03-worker-identidade-dados-auditoria-qualidade` (a branch de
+integração da cadeia — **não** `master`, que segue dez fases atrás e depende do PR #28, ainda
+aberto). CI **11/11 verde** (`container-scan` em *skipping*, como nas fases anteriores),
+confirmada por `gh pr checks` antes do merge, com autorização explícita do dono.
+
+Merge em `920acb6` — 66 arquivos, com três novos: a spec de resiliência
+(`production/e2e/tests/resilience-degradation.spec.ts`) e o script de limpeza versionado
+(`production/infra/data-cleanup/`, com o `.sql` e o README que descreve o procedimento). A
+**CI da própria branch de integração fechou verde depois do merge**: 11 jobs *success* e 1
+*skipped* no commit `920acb6`.
+
+Base revalidada com a árvore limpa:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 147 warnings** |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Testes de unidade | **web 101/101 · design-system 97/97** |
+| Raio de impacto e2e | **25/25** (16,2 min) |
+
+O raio de impacto substitui a suíte completa aqui pela decisão do dono registrada em 12/08 — a
+suíte inteira já rodou na execução final desta fase (74/4 contra a referência de 72/4). Entraram
+nele a spec nova (`resilience-degradation`, que reconfirmou **0 mudas · 0 travadas · 0
+mentirosas** com 500 e **0 sem aviso · 0 sem vocabulário de acesso** com 403 já na base
+mergeada), as duas de responsividade (`responsiveness-and-a11y`,
+`navigation-and-responsiveness`), o catálogo de padrões (`patterns-catalog`, que renderiza pelo
+build real os componentes do design system alterados) e as specs das telas tocadas:
+`companies-people`, `opportunities-funnel`, `economic-groups`, `tasks-and-my-day`, `approvals`,
+`communications-queue` e `report-definitions`. **Nenhuma falha.**
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
