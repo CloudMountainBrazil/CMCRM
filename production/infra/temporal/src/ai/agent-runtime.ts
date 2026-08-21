@@ -261,6 +261,24 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
+  list_my_stalled_opportunities: {
+    type: "function",
+    function: {
+      name: "list_my_stalled_opportunities",
+      description:
+        "Oportunidades ABERTAS do próprio vendedor paradas há mais tempo, com há quantos dias cada uma não tem contato registrado (doc 20 Fase 4). Escopada ao viewer — não é visão da organização.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  list_my_pipeline_gaps: {
+    type: "function",
+    function: {
+      name: "list_my_pipeline_gaps",
+      description:
+        "Oportunidades ABERTAS do próprio vendedor com lacuna real de higiene: sem próxima ação definida, sem data prevista de fechamento, ou com a data já vencida (doc 20 Fase 4). Escopada ao viewer.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
   list_assignable_users: {
     type: "function",
     function: {
@@ -1885,6 +1903,77 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
   // ─────────────────────────────────────────────────────────────────────────────────────────
 
 /**
+ * Fase 4 do doc 20 — o sinal de TEMPO PARADO, escopado ao vendedor.
+ *
+ * A versão org-wide desse sinal já existe (`query_stage_bottlenecks`, do gestor comercial), e é
+ * justamente por ser org-wide que ela não serve aqui: `ORG_WIDE_TOOLS` faz o agente exigir
+ * `reports.view`, e o assistente comercial é o agente do vendedor comum. O recorte é o mesmo de
+ * `list_my_opportunities` — só o que é dele.
+ */
+async function executeReadToolListMyStalledOpportunities(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  if (!actorId) return { error: "esta execução não tem um vendedor real associado" };
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("opportunities")
+      .innerJoin("stages", "stages.id", "opportunities.stage_id")
+      .select([
+        "opportunities.id",
+        "opportunities.name",
+        "opportunities.value",
+        "opportunities.last_contact_at as lastContactAt",
+        "opportunities.next_action as nextAction",
+        "stages.name as stageName",
+      ])
+      .where("opportunities.owner_user_id", "=", actorId)
+      .where("opportunities.status", "=", "aberta")
+      .orderBy("opportunities.last_contact_at", "asc")
+      .limit(15)
+      .execute();
+    const agora = Date.now();
+    return {
+      opportunities: rows.map((o) => ({
+        id: o.id,
+        name: o.name,
+        value: o.value,
+        stageName: o.stageName,
+        nextAction: o.nextAction,
+        diasSemContato: o.lastContactAt
+          ? Math.floor((agora - new Date(o.lastContactAt).getTime()) / 86_400_000)
+          : null,
+      })),
+    };
+  });
+}
+
+/**
+ * Fase 4 do doc 20 — o sinal de HIGIENE, escopado ao vendedor. Mesmo raciocínio da ferramenta
+ * acima: `query_pipeline_hygiene` existe e é org-wide.
+ */
+async function executeReadToolListMyPipelineGaps(db: Kysely<Database>, input: RunAiAgentInput, actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  if (!actorId) return { error: "esta execução não tem um vendedor real associado" };
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("opportunities")
+      .select(["id", "name", "next_action as nextAction", "expected_close_date as expectedCloseDate"])
+      .where("owner_user_id", "=", actorId)
+      .where("status", "=", "aberta")
+      .limit(50)
+      .execute();
+    const hoje = new Date();
+    const gaps = rows
+      .map((o) => {
+        const motivos: string[] = [];
+        if (!o.nextAction || !String(o.nextAction).trim()) motivos.push("sem próxima ação definida");
+        if (!o.expectedCloseDate) motivos.push("sem data prevista de fechamento");
+        else if (new Date(o.expectedCloseDate) < hoje) motivos.push("data prevista de fechamento já venceu");
+        return { id: o.id, name: o.name, motivos };
+      })
+      .filter((o) => o.motivos.length > 0);
+    return { opportunities: gaps.slice(0, 15) };
+  });
+}
+
+/**
  * Fase 2 do doc 20 — quem pode receber um lead. Só usuários ATIVOS, com a carga atual de leads
  * abertos ao lado, para o modelo ter em que se apoiar ao escolher em vez de sortear.
  *
@@ -2090,6 +2179,8 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
   list_company_opportunities: executeReadToolListCompanyOpportunities,
   get_latest_inbound_message: executeReadToolGetLatestInboundMessage,
   list_assignable_users: executeReadToolListAssignableUsers,
+  list_my_stalled_opportunities: executeReadToolListMyStalledOpportunities,
+  list_my_pipeline_gaps: executeReadToolListMyPipelineGaps,
   query_win_rate_series: executeReadToolQueryWinRateSeries,
   query_pipeline_snapshot: executeReadToolQueryPipelineSnapshot,
   copilot_list_opportunities: executeReadToolCopilotListOpportunities,

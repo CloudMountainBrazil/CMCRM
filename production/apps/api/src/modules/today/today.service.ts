@@ -13,6 +13,31 @@ import {
   type PipelineFunnelStageDto,
 } from "../pipelines/pipeline-funnel.util.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
+import { TasksService } from "../tasks/tasks.service.js";
+import type { TodayAgendaItemDto } from "./dto/agenda.dto.js";
+
+/** Fase 4 do doc 20 — data como o banco a devolve: `Date` do driver, string do JSON, ou nada. */
+type DataDoBanco = string | Date | null;
+
+/** Fase 4 do doc 20 — as três formas que alimentam a pauta, cada uma do seu serviço dono. */
+interface AgendaRecomendacao {
+  title?: string;
+  approvalId?: string;
+}
+interface AgendaTarefa {
+  id: string;
+  title: string;
+  dueAt?: DataDoBanco;
+  status?: string;
+}
+interface AgendaOportunidade {
+  id: string;
+  name: string;
+  status?: string;
+  lastContactAt?: DataDoBanco;
+  nextAction?: string | null;
+  expectedCloseDate?: DataDoBanco;
+}
 
 export interface TodayTrendMetric {
   value: number;
@@ -100,6 +125,9 @@ export class TodayService {
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
+    // Fase 4 do doc 20 — a pauta precisa das tarefas do dia, com o recorte de perfil que
+    // `TasksService.listMyDay` já aplica.
+    @Inject(TasksService) private readonly tasks: TasksService,
   ) {}
 
   /** Mesmo padrão de `resolveViewer`/`resolveActor` já duplicado em todo módulo do sistema (`tenantContext.userId` é o `sub` do Keycloak, não `users.id`). */
@@ -255,6 +283,132 @@ export class TodayService {
    * teste é baixo (fila de exceção) — N+1 para nome do registro relacionado e confiança do
    * run aceito no mesmo espírito já registrado em `ApprovalsService.list()`.
    */
+
+  /**
+   * Fase 4 do doc 20 — **a pauta do dia**, e o fim do "painel que lista".
+   *
+   * Quatro fontes reais, cada uma com um motivo que carrega o número que o produziu:
+   * - **aprovação de IA pendente** — alguém precisa decidir, e a decisão destrava um efeito real;
+   * - **tarefa vencida** — o prazo passou, e há quantos dias;
+   * - **oportunidade parada** — há quantos dias sem contato registrado;
+   * - **lacuna de funil** — sem próxima ação, sem data de fechamento, ou com a data vencida.
+   *
+   * O peso não é arbitrário: sai do próprio motivo (dias de atraso, dias parado), o que faz a
+   * ordem ser explicável item a item. Uma pauta que ordena por um número que ninguém consegue
+   * reconstruir é uma lista com aparência de prioridade.
+   *
+   * Tudo escopado ao viewer pelos serviços donos — `TasksService` e `OpportunitiesService` já
+   * aplicam o recorte de perfil, e esta pauta nunca vê mais do que o vendedor veria na tela.
+   */
+  async getAgenda(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<TodayAgendaItemDto[]> {
+    const [recomendacoes, tarefas, oportunidades] = await Promise.all([
+      this.getRecommendations(tenantContext, viewerEmail).catch(() => []),
+      // `listMyDay` devolve `{overdue, dueToday, generatedAt}`, não um array — só `overdue`
+      // interessa à pauta: tarefa que vence HOJE ainda não está atrasada, e entrar na pauta
+      // por prazo que ainda não passou seria criar urgência onde não há.
+      this.tasks
+        .listMyDay(tenantContext, viewerEmail)
+        .then((r) => r.overdue)
+        .catch(() => []),
+      this.opportunities.list(tenantContext, viewerEmail).catch(() => []),
+    ]);
+
+    const agora = Date.now();
+    const itens: TodayAgendaItemDto[] = [
+      ...this.agendaFromApprovals(recomendacoes as AgendaRecomendacao[]),
+      ...this.agendaFromTasks(tarefas as AgendaTarefa[], agora),
+      ...this.agendaFromOpportunities(oportunidades as AgendaOportunidade[], agora),
+    ];
+    return itens.sort((a, b) => b.weight - a.weight).slice(0, 20);
+  }
+
+  /** Decisão pendente do humano — o item de maior peso, porque destrava um efeito real. */
+  private agendaFromApprovals(recomendacoes: AgendaRecomendacao[]): TodayAgendaItemDto[] {
+    return recomendacoes.map((r) => ({
+      kind: "aprovacao" as const,
+      title: r.title ?? "Sugestão de IA aguardando decisão",
+      reason: "a IA propôs uma ação e ninguém decidiu ainda — decidir destrava o efeito real",
+      weight: 1000,
+      route: "/app/approvals",
+      actionLabel: "Decidir",
+      entityId: r.approvalId ?? null,
+    }));
+  }
+
+  /** Tarefa vencida — o peso cresce com o atraso, então a ordem é explicável. */
+  private agendaFromTasks(tarefas: AgendaTarefa[], agora: number): TodayAgendaItemDto[] {
+    const itens: TodayAgendaItemDto[] = [];
+    for (const t of tarefas) {
+      if (!t.dueAt || t.status === "concluida") continue;
+      const atraso = Math.floor((agora - new Date(t.dueAt).getTime()) / 86_400_000);
+      if (atraso <= 0) continue;
+      itens.push({
+        kind: "tarefa_vencida",
+        title: t.title,
+        reason: `venceu há ${atraso} ${atraso === 1 ? "dia" : "dias"}`,
+        weight: 500 + atraso,
+        route: "/app/tasks",
+        actionLabel: "Concluir",
+        entityId: t.id,
+      });
+    }
+    return itens;
+  }
+
+  /**
+   * Oportunidade aberta: primeiro o tempo parado (sinal mais forte), e só quem não está parado
+   * entra por lacuna de higiene — um item por oportunidade, nunca dois pela mesma coisa.
+   */
+  private agendaFromOpportunities(
+    oportunidades: AgendaOportunidade[],
+    agora: number,
+  ): TodayAgendaItemDto[] {
+    const itens: TodayAgendaItemDto[] = [];
+    for (const o of oportunidades) {
+      if (o.status && o.status !== "aberta") continue;
+      const parada = o.lastContactAt
+        ? Math.floor((agora - new Date(o.lastContactAt).getTime()) / 86_400_000)
+        : null;
+      if (parada !== null && parada >= 7) {
+        itens.push({
+          kind: "oportunidade_parada",
+          title: o.name,
+          reason: `${parada} dias sem contato registrado`,
+          weight: 200 + parada,
+          route: `/app/opportunities/${o.id}`,
+          actionLabel: "Retomar",
+          entityId: o.id,
+        });
+        continue;
+      }
+      const lacunas = this.pipelineGaps(o, agora);
+      if (lacunas.length > 0) {
+        itens.push({
+          kind: "lacuna_funil",
+          title: o.name,
+          reason: lacunas.join("; "),
+          weight: 100 + lacunas.length,
+          route: `/app/opportunities/${o.id}`,
+          actionLabel: "Completar",
+          entityId: o.id,
+        });
+      }
+    }
+    return itens;
+  }
+
+  private pipelineGaps(o: AgendaOportunidade, agora: number): string[] {
+    const lacunas: string[] = [];
+    if (!o.nextAction || !String(o.nextAction).trim()) lacunas.push("sem próxima ação definida");
+    if (!o.expectedCloseDate) lacunas.push("sem data prevista de fechamento");
+    else if (new Date(o.expectedCloseDate).getTime() < agora)
+      lacunas.push("data prevista de fechamento já venceu");
+    return lacunas;
+  }
+
   async getRecommendations(
     tenantContext: TenantContext,
     viewerEmail: string,

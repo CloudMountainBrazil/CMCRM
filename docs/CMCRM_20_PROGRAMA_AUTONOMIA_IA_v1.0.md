@@ -868,6 +868,108 @@ apenas parecido).
 
 ---
 
+### 5.4 — Fase 4: Fila de trabalho decidida, e o ciclo rodado
+
+**Branch**: `eng/autonomia-04-fila-decidida` → PR #NN → merge `HASH` em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`
+**Migration**: **nenhuma**. Contadores seguem em **66**.
+
+#### O que a fase entregou
+
+1. **Os dois sinais que faltavam ao assistente comercial (achado A06), escopados ao vendedor.**
+   Ele tinha três ferramentas — minhas tarefas, meus leads, minhas oportunidades — e só sabia
+   **listar**. Ganhou `list_my_stalled_opportunities` (há quantos dias cada oportunidade aberta
+   está sem contato) e `list_my_pipeline_gaps` (sem próxima ação, sem data de fechamento, ou com
+   a data vencida).
+
+   **A armadilha que o desenho ingênuo cairia**, e que o e2e desta fase prende: as versões desses
+   sinais que já existiam (`query_stage_bottlenecks`, `query_pipeline_hygiene`) são
+   `ORG_WIDE_TOOLS`, e um agente que carrega qualquer uma delas passa a exigir `reports.view`
+   (achado M5 da revisão de segurança da Fase 5). O assistente comercial é o agente **do vendedor
+   comum** — dar-lhe uma ferramenta org-wide o tornaria inutilizável para quem ele existe para
+   servir. Os sinais novos aplicam o mesmo recorte de `list_my_opportunities`.
+
+2. **O prompt mudou de "resuma" para "priorize com motivo".** Antes: *"resuma as tarefas em
+   aberto e leads/oportunidades relevantes"*. Agora: no máximo 5 itens, do mais urgente ao menos,
+   e **cada item precisa dizer três coisas** — o que é, por que está naquela posição (citando o
+   número real lido) e qual é o próximo passo. Uma lista sem motivo é o que o vendedor já tem na
+   tela.
+
+3. **`GET /today/agenda` — a pauta.** Quatro fontes reais, cada uma com o motivo que carrega o
+   número que o produziu: aprovação de IA pendente, tarefa vencida (há quantos dias), oportunidade
+   parada (há quantos dias sem contato) e lacuna de funil. **O peso não é arbitrário**: sai do
+   próprio motivo, o que faz a ordem ser explicável item a item — uma pauta que ordena por um
+   número que ninguém consegue reconstruir é uma lista com aparência de prioridade.
+
+   Uma oportunidade saudável (contato recente, próxima ação definida, data futura) **não entra**,
+   e o e2e verifica isso: pauta não é lista de tudo.
+
+#### Achado A26 — três supervisores brigando pela porta 3000, e a causa era um padrão de texto
+
+Durante a fase, uma rota nova passou a responder **500** de forma intermitente. O log mostrou
+`EADDRINUSE: address already in use 0.0.0.0:3000` e, ao contar, **três** supervisores `tsx watch`
+rodando ao mesmo tempo.
+
+A causa está em `dev-stack.sh`: o `stop()` fazia `pkill -f "tsx watch src/main.ts"`, mas o
+processo aparece em `ps` como `node .../tsx/dist/cli.mjs watch src/main.ts` — **a string
+procurada nunca aparece nele**. Como `start()` chama `stop()` antes de subir, cada `start`
+deixava o supervisor anterior vivo e acrescentava mais um. O sintoma é traiçoeiro: a API responde
+(pelo processo mais antigo, sem o código novo), o `status` diz 200, e a rota nova retorna 500 ou
+404 sem motivo aparente — exatamente a mesma classe do achado A19, e a razão pela qual a
+armadilha 10 do prompt existia.
+
+Corrigido na raiz: o padrão passou a ser `watch src/main.ts`, que casa com o comando real.
+
+#### Achado A27 — `listMyDay` não devolve uma lista
+
+`TasksService.listMyDay` devolve `{overdue, dueToday, generatedAt}`, não um array — o nome sugere
+uma coisa e o retorno é outra. A pauta quebrou com `tarefas is not iterable` na primeira execução.
+
+A correção não foi só desembrulhar: só `overdue` entra na pauta. **Tarefa que vence hoje ainda não
+está atrasada**, e colocá-la na fila por um prazo que não passou seria fabricar urgência — que é
+o oposto do que uma pauta serve para fazer.
+
+#### O ciclo de promoção com dado humano real — o que NÃO foi possível provar
+
+Este era o quarto entregável da fase, e ele **não pôde ser executado**. O motivo é medido e já
+estava previsto desde o §5.0:
+
+- o achado **A10** mediu que, nos dois tenants de trabalho, existe **1** item de IA no total —
+  todo o volume do banco vinha de execução de suíte, com organização e usuário efêmeros por
+  rodada;
+- a **limpeza executada ao final da Fase 1** removeu 5.198 organizações efêmeras, e com elas
+  todo o histórico de `approval_items` que não fosse dos dois tenants preservados.
+
+Ou seja: **não existe decisão humana real acumulada para o ciclo medir**, e semear decisões
+tornaria o ciclo uma medição de si mesmo — exatamente o que o §4 diz que a Fase 4 vinha por
+último para evitar. O mecanismo está construído, provado ponta a ponta desde a Fase 0 e
+exercitado por todas as fases seguintes; o que falta é **uso humano real ao longo do tempo**, que
+nenhuma fase de engenharia produz.
+
+Isso não é uma pendência de código. É a condição que o programa inteiro criou as ferramentas para
+atender, e que só o dono usando o produto satisfaz.
+
+#### O que mais NÃO foi provado
+
+- **A pauta na tela.** O endpoint existe, está ordenado e testado; a seção correspondente no
+  Meu Dia não foi construída nesta fase. O que o vendedor vê hoje continua sendo a lista antiga —
+  a pauta está disponível na API e não na interface.
+- **O assistente comercial usando os sinais novos numa execução real.** Exige chamada paga de LLM
+  por rodada. O catálogo, as ferramentas e o prompt estão provados; o que falta é o elo do modelo.
+
+#### Alertas do GitHub (D08)
+
+Zero malware. Um alerta Alto (`deepmerge-ts` #19), já corrigido nesta cadeia por override, aberto
+porque o Dependabot analisa `master`. Sem Médios ou Baixos.
+
+#### Execução
+
+Typecheck limpo · lint **147 warnings / 0 erros** · format:check limpo · **277/277** testes da
+API · **e2e da fase 2/2** (a pauta ordenando com motivo e excluindo a oportunidade saudável; os
+sinais novos presentes e escopados ao viewer).
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

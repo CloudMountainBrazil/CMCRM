@@ -85,7 +85,16 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "resumir-carteira",
       "responder-consulta-em-linguagem-natural",
     ],
-    tools: ["list_my_open_tasks", "list_my_leads", "list_my_opportunities"],
+    // Fase 4 do doc 20 — os dois sinais que faltavam (achado A06). Escopados ao viewer de
+    // propósito: as versões org-wide (`query_stage_bottlenecks`, `query_pipeline_hygiene`)
+    // fariam este agente exigir `reports.view` (achado M5), e ele é o agente do vendedor comum.
+    tools: [
+      "list_my_open_tasks",
+      "list_my_leads",
+      "list_my_opportunities",
+      "list_my_stalled_opportunities",
+      "list_my_pipeline_gaps",
+    ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
     realExecutionSupport: "full",
