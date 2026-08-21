@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 11 (doc 10 §3): critério de validação central — uma ação real de negócio (editar uma
@@ -11,16 +13,13 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase11-analytics-audit-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase11 AnalyticsAudit E2E ${stamp}`;
 const companyName = `Empresa Analytics Audit E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

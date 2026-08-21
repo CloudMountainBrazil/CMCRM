@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Checkbox, Dialog, Field, Input } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -136,7 +137,7 @@ export function CreateProfileDialog({
             )
           }
         />
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button
           type="button"
           disabled={submitting || name.trim().length < 2}
@@ -220,7 +221,7 @@ export function EditProfileDialog({
             )
           }
         />
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="button" disabled={submitting} onClick={handleSubmit}>
           {submitting ? "Salvando…" : "Salvar permissões"}
         </Button>
@@ -246,7 +247,7 @@ export function DeleteProfileButton({
       await deletePermissionProfile(profile.id);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível excluir o perfil.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover o perfil.");
     } finally {
       setSubmitting(false);
     }
@@ -255,9 +256,9 @@ export function DeleteProfileButton({
   return (
     <div className="flex flex-col items-start gap-1">
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-        {submitting ? "Excluindo…" : "Excluir perfil"}
+        {submitting ? "Excluindo…" : "Remover perfil"}
       </Button>
-      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+      {error ? <InlineError message={error} className="text-[11px]" /> : null}
     </div>
   );
 }

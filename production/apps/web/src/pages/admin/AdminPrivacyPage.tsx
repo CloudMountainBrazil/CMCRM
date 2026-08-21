@@ -1,8 +1,11 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
+import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
 import { archiveMemoryEntry, listMemoryEntries, type MemoryEntryDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const SCOPE_LABEL: Record<string, string> = {
   corporativa: "Corporativa",
@@ -30,11 +33,7 @@ export function AdminPrivacyPage() {
     let cancelled = false;
     listMemoryEntries()
       .then((data) => !cancelled && setEntries(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar a memória."),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "a memória")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -56,10 +55,11 @@ export function AdminPrivacyPage() {
       title="Privacidade"
       description="O que os agentes de IA podem acessar, e a memória real que eles guardaram (doc 01 §8.7/§13.7)."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Regras estruturais reais (doc 01 §13.7)
-        </h4>
+      <SectionCard
+        title="Regras estruturais reais (doc 01 §13.7)"
+        headingLevel={3}
+        bodyClassName="flex flex-col gap-2"
+      >
         <ul className="list-disc pl-4 font-sans text-xs text-text-soft">
           <li>
             Todo agente só usa as ferramentas explicitamente permitidas no seu catálogo (ver
@@ -77,10 +77,17 @@ export function AdminPrivacyPage() {
             Toda execução gera um registro real de auditoria (ver "Auditoria de IA" e "Execuções").
           </li>
         </ul>
-      </div>
+      </SectionCard>
 
       {loading ? (
         <SkeletonStack />
+      ) : error ? (
+        /*
+         * Fase 8 do doc 19: o erro subiu para antes do estado vazio. Ele existia, mas morava
+         * DENTRO do ramo que só roda quando há entradas — então a tela que falhou ao ler
+         * afirmava "Nenhuma memória registrada ainda", que é justamente o que ninguém sabe.
+         */
+        <InlineError message={error} variant="banner" />
       ) : entries.length === 0 ? (
         <EmptyState
           title="Nenhuma memória registrada ainda"
@@ -88,7 +95,6 @@ export function AdminPrivacyPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
           {entries.map((entry) => (
             <div
               key={entry.id}
@@ -102,7 +108,7 @@ export function AdminPrivacyPage() {
               <p className="font-sans text-[11px] text-text-muted">
                 Fonte: {entry.source}
                 {entry.confidence
-                  ? ` · Confiança: ${(Number(entry.confidence) * 100).toFixed(0)}%`
+                  ? ` · Confiança: ${formatPercentFromRatio(Number(entry.confidence))}`
                   : ""}
               </p>
               {!entry.archivedAt ? (

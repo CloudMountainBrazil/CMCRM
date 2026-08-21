@@ -1,3 +1,5 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import {
@@ -7,6 +9,7 @@ import {
 } from "../../api/ai-actions.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const ENTITY_LABEL: Record<string, string> = {
   tasks: "Tarefa",
@@ -65,13 +68,7 @@ export function AdminAiActionsPage() {
     setLoading(true);
     listUndoableAiActions()
       .then((data) => !cancelled && setActions(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as ações de IA.",
-          ),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "as ações de IA")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -108,9 +105,9 @@ export function AdminAiActionsPage() {
       title="Ações da IA recentes"
       description="Todo efeito real de IA aprovado (tarefa criada, contato criado, objeção registrada, etapa movida, campo atualizado) — desfaça em um clique enquanto ninguém mais tiver mexido no registro."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
-      {actions.length === 0 ? (
+      {actions.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nada para desfazer"
           description="Toda ação real de IA já foi desfeita, ou nenhuma foi executada ainda."
@@ -140,10 +137,10 @@ export function AdminAiActionsPage() {
               </div>
               <span className="font-sans text-[11px] text-text-muted">
                 {entry.performedByUserName ? `Aprovado por ${entry.performedByUserName} · ` : ""}
-                {new Date(entry.createdAt).toLocaleString("pt-BR")}
+                {formatEventTimestamp(entry.createdAt)}
               </span>
               {rowError[entry.id] ? (
-                <p className="font-sans text-[11px] text-danger">{rowError[entry.id]}</p>
+                <InlineError message={rowError[entry.id]!} className="text-[11px]" />
               ) : null}
             </div>
           ))}

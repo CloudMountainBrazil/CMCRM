@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import {
   getOrgAiSettings,
   listAgents,
@@ -11,6 +13,8 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { AutonomyMeasurement } from "./AutonomyMeasurement.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
   { value: "automatico_informativo", label: "Automático (informativo)" },
@@ -29,35 +33,38 @@ const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
  * preferências pessoais", doc 01 §11.3). Só o Administrador da Organização edita.
  */
 export function AdminAiAutonomyPage() {
-  const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
-  const [agents, setAgents] = useState<AgentDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([getOrgAiSettings(), listAgents()])
-      .then(([orgSettings, agentList]) => {
-        if (!cancelled) {
-          setOrg(orgSettings);
-          setAgents(agentList);
-        }
-      })
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA.",
-          ),
-      )
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — busca `org`+`agents` em paralelo. `org` continua em `useState` própria
+   * (sincronizada do hook durante o render, mesmo padrão de `AccountIntelligencePanel`)
+   * porque `handleToggleAiEnabled` precisa gravar o resultado do PATCH direto, sem esperar
+   * um novo fetch. `agents` não precisa disso — todo handler que muda um agente já chama
+   * `refetch()`.
+   */
+  const settingsQuery = useAsyncData<{ org: OrgAiSettingsDto; agents: AgentDto[] }>(async () => {
+    try {
+      const [orgSettings, agentList] = await Promise.all([getOrgAiSettings(), listAgents()]);
+      return { org: orgSettings, agents: agentList };
+    } catch (err) {
+      throw new Error(mensagemDeCarregamento(err, "a autonomia de IA"), { cause: err });
+    }
+  }, []);
+  const agents = settingsQuery.data?.agents ?? [];
+  const loading = settingsQuery.loading;
+  const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
+  const [prevSettingsData, setPrevSettingsData] = useState(settingsQuery.data);
+  if (settingsQuery.data !== prevSettingsData) {
+    setPrevSettingsData(settingsQuery.data);
+    setOrg(settingsQuery.data?.org ?? null);
+  }
+  const [error, setError] = useState<string | null>(null);
+  const [prevSettingsQueryError, setPrevSettingsQueryError] = useState(settingsQuery.error);
+  if (settingsQuery.error !== prevSettingsQueryError) {
+    setPrevSettingsQueryError(settingsQuery.error);
+    setError(settingsQuery.error?.message ?? null);
+  }
 
   async function handleToggleAiEnabled() {
     if (!org) return;
@@ -73,7 +80,7 @@ export function AdminAiAutonomyPage() {
     setSavingKey(agent.key);
     try {
       await updateAgentSettings(agent.key, { enabled: !agent.enabled });
-      setGeneration((g) => g + 1);
+      settingsQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar o agente.");
     } finally {
@@ -85,12 +92,25 @@ export function AdminAiAutonomyPage() {
     setSavingKey(agent.key);
     try {
       await updateAgentSettings(agent.key, { autonomyLevel: level });
-      setGeneration((g) => g + 1);
+      settingsQuery.refetch();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Não foi possível atualizar a autonomia.");
     } finally {
       setSavingKey(null);
     }
+  }
+
+  /*
+   * Fase 8 do doc 19: o erro vem ANTES do esqueleto. `org` só fica null para sempre quando a
+   * leitura falhou, e era exatamente aí que o gate de baixo prendia a tela — deixando o
+   * `<InlineError>` desta mesma tela inalcançável.
+   */
+  if (error && !org) {
+    return (
+      <AdminLayout active="ia-autonomia" title="Autonomia">
+        <InlineError message={error} variant="banner" />
+      </AdminLayout>
+    );
   }
 
   if (loading || !org) {
@@ -107,7 +127,7 @@ export function AdminAiAutonomyPage() {
       title="Autonomia"
       description="Níveis de autonomia real por agente (doc 01 §11) — do desligamento total (N0) até pacotes de aprovação."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
             <h4 className="font-sans text-[13px] font-semibold text-text">
@@ -127,9 +147,19 @@ export function AdminAiAutonomyPage() {
             {org.aiEnabled ? "Habilitada" : "Desabilitada"}
           </Button>
         </div>
-      </div>
+      </SectionCard>
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
+
+      {/*
+        Fase 0 do doc 20 — a medição vem ANTES da configuração de propósito: a pergunta que esta
+        tela passa a responder é "o que já pode virar automático, e com que número", e o ajuste
+        manual por agente é a resposta de exceção, não a primeira coisa a se olhar. Os cartões de
+        agente abaixo ficam intocados — são contrato de duas specs e2e.
+      */}
+      <AutonomyMeasurement />
+
+      <h3 className="mt-2 font-sans text-[13px] font-semibold text-text">Nível base por agente</h3>
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (

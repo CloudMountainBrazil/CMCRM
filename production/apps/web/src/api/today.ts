@@ -4,7 +4,8 @@ export interface TodayTrendMetric {
   value: number;
   deltaPct?: number;
   deltaPts?: number;
-  trend: "positivo" | "negativo";
+  /** Direção semântica; `neutro` = sem base de comparação (ver `TodayTrendMetric` na API). */
+  trend: "positivo" | "negativo" | "neutro";
   sparkline: number[];
 }
 
@@ -56,6 +57,13 @@ export function getTodayRecommendations(): Promise<TodayRecommendationDto[]> {
 
 export type MyDayBlock =
   "pendencias" | "painel_comercial" | "briefing" | "foco" | "metas_pessoais" | "agenda" | "equipe";
+
+/**
+ * Chave de bloco para efeito de RESILIÊNCIA (Fase 1 do doc 19, entregável 5): os mesmos
+ * blocos visíveis, mais `preferencias`, que não é um bloco da tela — é a preferência de
+ * layout, cujo aviso vai para o topo. Espelha `TodayBlockKey` da API.
+ */
+export type TodayBlockKey = MyDayBlock | "preferencias";
 
 export interface TodayOverviewDto {
   role: {
@@ -174,6 +182,12 @@ export interface TodayOverviewDto {
     }>;
     interventions: Array<{ userId: string; name: string; reason: string }>;
   } | null;
+  /**
+   * Blocos que falharam nesta leitura, com a mensagem que a tela mostra DENTRO do bloco.
+   * Chave ausente = bloco carregou. A requisição continua sendo uma só (Fase 6 do doc 14); o
+   * que mudou é que a falha passou a ser do bloco, não da resposta inteira.
+   */
+  blockErrors: Partial<Record<TodayBlockKey, string>>;
   generatedAt: string;
 }
 

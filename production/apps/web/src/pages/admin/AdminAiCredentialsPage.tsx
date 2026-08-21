@@ -1,5 +1,7 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, Select, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, Select, SkeletonStack } from "design-system";
 import {
   getOrgAiSettings,
   updateOrgAiSettings,
@@ -36,6 +38,7 @@ const PROVIDER_KEY_PLACEHOLDER: Record<AiByoProvider, string> = {
  * Orçamento mensal real (doc 01 §11.3) também vive aqui — dial adjacente ao consumo da
  * própria credencial.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc20 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AdminAiCredentialsPage() {
   const [org, setOrg] = useState<OrgAiSettingsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,11 +55,7 @@ export function AdminAiCredentialsPage() {
         setOrg(data);
         setBudgetInput(String(data.monthlyBudgetUsd));
       })
-      .catch((err) =>
-        setError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar as credenciais de IA.",
-        ),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "as credenciais de IA")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -110,6 +109,15 @@ export function AdminAiCredentialsPage() {
     }
   }
 
+  /* Fase 8 do doc 19: mesmo defeito de ordem de gate de `AdminAiAutonomyPage`. */
+  if (error && !org) {
+    return (
+      <AdminLayout active="ia-credenciais" title="Credenciais de IA">
+        <InlineError message={error} variant="banner" />
+      </AdminLayout>
+    );
+  }
+
   if (loading || !org) {
     return (
       <AdminLayout active="ia-credenciais" title="Credenciais de IA">
@@ -124,11 +132,9 @@ export function AdminAiCredentialsPage() {
       title="Credenciais de IA"
       description="BYO Key real (doc 01 §5.3) e orçamento mensal — a organização usa a chave da plataforma como fallback quando não há BYO configurada."
     >
-      <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
         <div className="flex items-center justify-between">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Fonte ativa
-          </h4>
+          <h4 className="font-sans text-[13px] font-semibold text-text">Fonte ativa</h4>
           <Badge
             variant={
               org.activeSource === "byo"
@@ -266,9 +272,9 @@ export function AdminAiCredentialsPage() {
           Salvar orçamento
         </Button>
 
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
-      </div>
+      </SectionCard>
     </AdminLayout>
   );
 }

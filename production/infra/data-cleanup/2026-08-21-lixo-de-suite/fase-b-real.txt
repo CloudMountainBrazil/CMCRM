@@ -1,0 +1,61 @@
+Timing is on.
+BEGIN
+Time: 0.086 ms
+SELECT 5198
+Time: 11.648 ms
+CREATE INDEX
+Time: 2.034 ms
+ANALYZE
+Time: 14.625 ms
+--- ALVOS MATERIALIZADOS ---
+          alvo          | count 
+------------------------+-------
+ organizações que saem  |  5198
+ organizações que ficam |     2
+ usuários que saem      |  6419
+ companies que saem     |  2832
+(4 rows)
+
+Time: 10.198 ms
+--- TRAVA 1: nenhum dos dois preservados pode estar entre os alvos ---
+DO
+Time: 0.901 ms
+--- TRAVA 2: escopo — sobra exatamente 2, e o alvo não encolheu nem cresceu demais ---
+DO
+Time: 0.912 ms
+--- TRAVA 3: a trilha dos preservados continua intacta desde a Fase A ---
+DO
+Time: 51.386 ms
+--- REMOVENDO (as 67 tabelas com organization_id saem por ON DELETE CASCADE) ---
+DELETE 5198
+Time: 165351.990 ms (02:45.352)
+--- TRAVA 4 (pós-DELETE): o dado de trabalho sobreviveu inteiro? ---
+psql:/tmp/fase-b-commit.sql:116: NOTICE:  sobreviveram: 2 organizações, 2 usuários no CMCRM Dev, 255 linhas de trilha dos preservados
+DO
+Time: 140.056 ms
+--- O QUE FICOU ---
+psql:/tmp/fase-b-commit.sql:116: NOTICE:  auditoria gerada pela própria remoção (sai na Fase C): 241774 linhas
+           o            | count  
+------------------------+--------
+ communications         |      3
+ communication_messages |      7
+ documents              |      0
+ leads                  |      2
+ ai_action_undo_log     |      0
+ meetings               |      1
+ people                 |      5
+ approvals              |      1
+ tasks                  |      3
+ opportunities          |     10
+ approval_items         |      1
+ ai_runs                |     10
+ companies              |      8
+ users                  |      4
+ organizações           |      2
+ audit_log              | 242029
+(16 rows)
+
+Time: 137.897 ms
+"--- EXECUCAO REAL: COMMIT ---"
+COMMIT
+Time: 3.499 ms

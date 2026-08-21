@@ -1,5 +1,7 @@
-import { test, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Capturas da Fase 6 para a crítica visual do §6.2 passo 1 — três telas, três larguras.
@@ -10,6 +12,12 @@ import { mkdirSync } from "node:fs";
  *
  * ⚠ A altura é maior que a de um monitor real pelo motivo já registrado na Fase 5: o App Shell
  * rola por dentro (`<main>`), e `fullPage: true` só captura o scroll do documento.
+ *
+ * Além da captura, cada tela é validada de verdade (mesmo padrão de `phase1-visual.spec.ts` e
+ * `phase4-visual.spec.ts`): resposta 2xx do bootstrap, rota final batendo com a esperada (o
+ * `/app` redireciona para `/app/today` — sem essa checagem um redirect quebrado passava
+ * despercebido) e um elemento-chave da tela visível antes do screenshot (doc 18 §2 Fase 3
+ * item 6).
  */
 
 const stamp = Date.now();
@@ -40,11 +48,8 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -113,7 +118,7 @@ test.setTimeout(240_000);
 test("capturas da Fase 6 em 3 breakpoints", async ({ page, request }) => {
   mkdirSync(OUT, { recursive: true });
   const adminEmail = `admin@fase6-visual-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const bootstrap = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Visual", email: adminEmail, senha: adminPassword },
@@ -128,16 +133,18 @@ test("capturas da Fase 6 em 3 breakpoints", async ({ page, request }) => {
       teams: [{ nome: "Equipe Comercial" }],
     },
   });
-  if (!bootstrap.ok()) throw new Error(await bootstrap.text());
+  const bootstrapBody = await bootstrap.text();
+  expect(bootstrap.ok(), bootstrapBody).toBeTruthy();
 
   await login(page, adminEmail, adminPassword);
   const token = await tokenFromBrowser(page);
   const { companyId } = await seed(request, token);
 
-  const screens = [
-    { slug: "meu-dia", url: "/app" },
-    { slug: "analise-ia", url: "/app/intelligence/ai-analysis" },
-    { slug: "inteligencia-conta", url: `/app/companies/${companyId}?tab=inteligencia` },
+  // `/app` redireciona para `/app/today` (rota-índice) — a expectedPath reflete o destino real.
+  const screens: Array<{ slug: string; url: string; expectedPath: string; heading: string; isPageHeading?: boolean }> = [
+    { slug: "meu-dia", url: "/app", expectedPath: "/app/today", heading: "Meu Dia", isPageHeading: true },
+    { slug: "analise-ia", url: "/app/intelligence/ai-analysis", expectedPath: "/app/intelligence/ai-analysis", heading: "Análise de IA", isPageHeading: true },
+    { slug: "inteligencia-conta", url: `/app/companies/${companyId}?tab=inteligencia`, expectedPath: `/app/companies/${companyId}`, heading: "Health score da conta" },
   ];
 
   for (const breakpoint of BREAKPOINTS) {
@@ -145,10 +152,20 @@ test("capturas da Fase 6 em 3 breakpoints", async ({ page, request }) => {
     for (const screen of screens) {
       await page.goto(screen.url);
       await page.waitForLoadState("domcontentloaded");
+      expect(page.url(), `rota inesperada para ${screen.slug}`).toContain(screen.expectedPath);
       if (screen.slug === "inteligencia-conta") {
-        await page.getByRole("tab", { name: "Inteligência" }).click().catch(() => undefined);
+        await page.getByRole("tab", { name: "Inteligência" }).click();
       }
-      await page.waitForTimeout(900);
+      // Achado real ao rodar: `getByText("Meu Dia")` casava também com o link da
+      // sidebar ("Meu Dia" sempre presente na navegação) — strict mode violation.
+      // Telas com `<h1>` real usam `getByRole("heading", { exact: true })`; a aba de
+      // Inteligência da conta usa o título de card real (não é `<h1>`), mantém getByText.
+      if (screen.isPageHeading) {
+        await expect(page.getByRole("heading", { name: screen.heading, exact: true })).toBeVisible({ timeout: 10_000 });
+      } else {
+        await expect(page.getByText(screen.heading)).toBeVisible();
+      }
+      await page.waitForLoadState("networkidle");
       await page.screenshot({
         path: `${OUT}/${screen.slug}-${breakpoint.label}.png`,
         fullPage: true,

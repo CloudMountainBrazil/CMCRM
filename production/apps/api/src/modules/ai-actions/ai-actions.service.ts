@@ -4,6 +4,8 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { DedupService } from "../dedup/dedup.service.js";
+import { PeopleService } from "../people/people.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 
 /**
@@ -59,6 +61,8 @@ export class AiActionsService {
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(TasksService) private readonly tasks: TasksService,
+    @Inject(PeopleService) private readonly people: PeopleService,
+    @Inject(DedupService) private readonly dedup: DedupService,
   ) {}
 
   /**
@@ -162,19 +166,38 @@ export class AiActionsService {
         break;
       case "people":
         if (typeof payload.field === "string") {
-          // `draft_communication_reply.contactUpdate` — MERGE de campo (telefone/cargo), o
-          // valor anterior nunca foi capturado (limitação documentada em
-          // `ai-approval-decision.listener.ts`, ver comentário junto de `recordUndo` da
-          // sub-ação) — honesto recusar em vez de inventar um "valor anterior".
-          throw new ConflictException(
-            "esta atualização de contato (telefone/cargo mesclado pela IA) não guarda o valor anterior — desfazer automático não está disponível para este tipo de ação; edite o contato manualmente se necessário",
-          );
+          // `draft_communication_reply.contactUpdate` — MERGE de campo (telefone/cargo) sobre
+          // um contato que JÁ existia. Até a Fase 1 do doc 20 este ramo recusava, porque o
+          // valor anterior nunca era capturado; hoje ele é (ver
+          // `PeopleService.applyApprovedContactField`), e a reversão é o estado real de antes:
+          // o array de telefones inteiro (merge não é substituição) ou o cargo anterior, que
+          // pode ser `null`.
+          //
+          // Entradas gravadas ANTES daquela fase não têm o valor anterior no payload e
+          // continuam recusando — o mesmo 409 honesto de sempre, agora restrito a quem de fato
+          // não tem para onde voltar, em vez de a todo mundo.
+          await this.undoContactFieldMerge(tenantContext, {
+            personId: String(payload.personId ?? entry.entityId),
+            field: payload.field,
+            payload,
+          });
+          break;
         }
         await this.undoTaskOrPersonDelete(
           tenantContext,
           viewerEmail,
           "people",
           String(payload.personId ?? entry.entityId),
+        );
+        break;
+      case "entity_merges":
+        // Fase 3 do doc 20 — o desfazer do merge é do módulo dono (`DedupService`), que sabe
+        // recriar o perdedor com o mesmo id e reverter exatamente as FKs daquele merge. Nunca
+        // reimplementado aqui: seria a mesma duplicação de executor que a Fase 1 eliminou.
+        await this.dedup.undo(
+          tenantContext,
+          viewerEmail,
+          String(payload.mergeId ?? entry.entityId),
         );
         break;
       case "account_objections":
@@ -202,6 +225,17 @@ export class AiActionsService {
         }
         break;
       case "leads":
+        // Fase 2 do doc 20 — `fields` (plural) é a marca do payload de `triage_inbound_lead`,
+        // que toca status/nome/dono de uma vez. `update_lead_field` continua caindo no ramo de
+        // campo único abaixo: a distinção é pela CHAVE do payload, não pela tabela, mesma
+        // disciplina já usada para `opportunities` (etapa vs. risco).
+        if (Array.isArray(payload.fields)) {
+          await this.undoLeadTriage(tenantContext, viewerEmail, {
+            leadId: String(payload.leadId ?? entry.entityId),
+            previous: (payload.previous ?? {}) as Record<string, unknown>,
+          });
+          break;
+        }
         await this.undoLeadFieldChange(tenantContext, viewerEmail, {
           leadId: String(payload.leadId ?? entry.entityId),
           field: typeof payload.field === "string" ? payload.field : "",
@@ -363,15 +397,84 @@ export class AiActionsService {
   }
 
   /**
-   * `update_lead_field`: reverte para `previousValue` salvo no próprio `undo_payload`. Duas
-   * limitações honestas documentadas, nenhuma inventada:
-   * (1) sem checagem de "ninguém mexeu depois" — `undo_payload` não guarda o valor que a IA
-   * gravou, só o anterior; não há como distinguir "ainda é o valor da IA" de "um humano já
-   * digitou outra coisa" sem esse dado.
-   * (2) `previousValue === null` (lead não tinha `contact_name` antes) não pode ser revertido
-   * automaticamente — `UpdateLeadDto.contactName` é tipado `string | undefined` (nunca
-   * `null`), não existe semântica de "limpar campo" no contrato atual; recusa com 409 em vez
-   * de inventar uma forma de limpar que o DTO real não suporta.
+   * Fase 1 do doc 20, entregável 3(a) — reversão do merge de campo de contato.
+   *
+   * Três formas de `undo_payload` chegam aqui, e as três são tratadas pelo que REALMENTE
+   * aconteceu, nunca por suposição:
+   * - `previousPhones` presente: o telefone foi mesclado num contato existente — restaura o
+   *   array inteiro como estava (merge com dedup não tem "o telefone anterior");
+   * - `previousTitle` presente (inclusive `null`): o cargo foi substituído — restaura o
+   *   anterior, e `null` é uma limpeza legítima, não um caso a recusar;
+   * - nenhum dos dois: a entrada é anterior a esta fase e não guarda o estado de antes — recusa
+   *   com 409, o mesmo comportamento honesto que valia para todas elas até aqui.
+   */
+  private async undoContactFieldMerge(
+    tenantContext: TenantContext,
+    params: { personId: string; field: string; payload: Record<string, unknown> },
+  ): Promise<void> {
+    if (params.field !== "phone" && params.field !== "title") {
+      throw new ConflictException(
+        `campo de contato '${params.field}' sem suporte a desfazer automático`,
+      );
+    }
+    const hasPhones = Array.isArray(params.payload.previousPhones);
+    const hasTitle = "previousTitle" in params.payload;
+    if ((params.field === "phone" && !hasPhones) || (params.field === "title" && !hasTitle)) {
+      throw new ConflictException(
+        "esta atualização de contato foi registrada antes de o valor anterior passar a ser guardado — desfazer automático não está disponível para ela; edite o contato manualmente se necessário",
+      );
+    }
+    await this.people.restoreContactField(tenantContext, params.personId, {
+      field: params.field,
+      previousPhones: hasPhones ? (params.payload.previousPhones as string[]) : null,
+      previousTitle:
+        typeof params.payload.previousTitle === "string" ? params.payload.previousTitle : null,
+    });
+  }
+
+  /**
+   * Fase 2 do doc 20 — desfaz a triagem de lead inbound, restaurando os três campos ao estado
+   * exato de antes. `null` é um valor legítimo aqui (o lead não tinha nome nem dono antes da
+   * triagem, que é o caso comum de um inbound), e voltar a ele é a reversão correta — a mesma
+   * lição que `update_lead_field` custou uma fase inteira para aprender (achado A09).
+   */
+  private async undoLeadTriage(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    params: { leadId: string; previous: Record<string, unknown> },
+  ): Promise<void> {
+    const status = typeof params.previous.status === "string" ? params.previous.status : null;
+    if (!status) {
+      throw new ConflictException(
+        "esta triagem não guarda o status anterior do lead — desfazer automático não está disponível para ela",
+      );
+    }
+    await this.leads.update(tenantContext, viewerEmail, params.leadId, {
+      status: status as never,
+      contactName:
+        typeof params.previous.contactName === "string" ? params.previous.contactName : null,
+      // `null`, e não `undefined`: o estado anterior de um inbound novo é SEM DONO, e
+      // `undefined` significaria "não mexa", deixando o lead roteado depois de desfeito.
+      ownerUserId:
+        typeof params.previous.ownerUserId === "string" ? params.previous.ownerUserId : null,
+    });
+  }
+
+  /**
+   * `update_lead_field`: reverte para `previousValue` salvo no próprio `undo_payload`.
+   *
+   * **Fase 1 do doc 20, entregável 3(b)** — este ramo recusava 39 de 39 entradas reais do banco
+   * de desenvolvimento (achado A09 do §5.0): o caso de uso real do agente Qualidade do CRM é
+   * PREENCHER um `contact_name` que estava vazio, e `UpdateLeadDto` não tinha como expressar
+   * "volte ao vazio", então recusar era mais honesto do que inventar um valor. O que mudou não
+   * foi a régua: foi o contrato. `UpdateLeadDto.contactName` aceita `null` como limpeza
+   * explícita, e voltar ao vazio virou uma reversão de verdade — o `actionType` de maior taxa
+   * de aceite do inventário deixou de ser o que não se desfaz.
+   *
+   * Uma limitação honesta permanece, e continua declarada: não há checagem de "ninguém mexeu
+   * depois". O `undo_payload` guarda o valor ANTERIOR, não o que a IA gravou, então não há como
+   * distinguir "ainda é o valor da IA" de "um humano já digitou outra coisa" sem esse dado —
+   * e inventar a distinção seria pior do que declarar que ela não existe.
    */
   private async undoLeadFieldChange(
     tenantContext: TenantContext,
@@ -383,13 +486,20 @@ export class AiActionsService {
         `campo '${params.field || "desconhecido"}' sem suporte a desfazer automático`,
       );
     }
-    if (typeof params.previousValue !== "string" || params.previousValue.length === 0) {
+    if (params.previousValue !== null && typeof params.previousValue !== "string") {
       throw new ConflictException(
-        "o valor anterior deste campo era vazio — desfazer automático não suporta limpar o campo (UpdateLeadDto não tem semântica de limpar); edite manualmente se necessário",
+        "entrada de desfazer de lead com valor anterior em formato desconhecido — nada a reverter",
       );
     }
+    // String vazia e `null` são o MESMO estado real neste campo (o lead não tinha contato
+    // nomeado), e os dois voltam por `null` — a coluna é nullable, e gravar "" seria inventar
+    // um terceiro estado que o produto não usa.
+    const previousValue =
+      typeof params.previousValue === "string" && params.previousValue.length > 0
+        ? params.previousValue
+        : null;
     await this.leads.update(tenantContext, viewerEmail, params.leadId, {
-      contactName: params.previousValue,
+      contactName: previousValue,
     });
   }
 }

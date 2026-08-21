@@ -1,5 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 6 do plano de produção (doc 14 §2) — os **cinco critérios de aceite funcionais**, de
@@ -33,7 +35,7 @@ async function readTenant<T>(organizationId: string, fn: (trx: Db) => Promise<T>
 
 async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase6 ${label} ${stamp}`;
   const response = await request.post(`${API}/organizations/bootstrap`, {
     data: {
@@ -55,11 +57,8 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -90,11 +89,8 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

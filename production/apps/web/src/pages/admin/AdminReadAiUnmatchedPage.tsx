@@ -1,3 +1,5 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, EmptyState, Input, SkeletonStack } from "design-system";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
@@ -10,6 +12,7 @@ import {
 } from "../../api/readai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 /** Estado de resolução em andamento para UMA reunião (busca de empresa/oportunidade) — só uma por vez, mantido fora do array principal para não re-renderizar tudo a cada tecla. */
 interface ResolvingState {
@@ -43,9 +46,7 @@ export function AdminReadAiUnmatchedPage() {
       const data = await listUnmatchedReadAiMeetings();
       setMeetings(data);
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Não foi possível carregar a fila do Read.ai.",
-      );
+      setError(mensagemDeCarregamento(err, "a fila do Read.ai"));
     } finally {
       setLoading(false);
     }
@@ -80,7 +81,7 @@ export function AdminReadAiUnmatchedPage() {
         current
           ? {
               ...current,
-              error: err instanceof ApiError ? err.message : "Não foi possível buscar empresas.",
+              error: mensagemDeCarregamento(err, "as empresas"),
             }
           : current,
       );
@@ -149,9 +150,9 @@ export function AdminReadAiUnmatchedPage() {
       title="Read.ai — reuniões sem associação"
       description="Reuniões recebidas do Read.ai que o matching automático não conseguiu casar sozinho com empresa/oportunidade — associe manualmente ou descarte (ex. 1:1 interna)."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
-      {meetings.length === 0 ? (
+      {meetings.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma reunião pendente"
           description="Todo evento recente do Read.ai já foi casado automaticamente ou resolvido."
@@ -169,7 +170,7 @@ export function AdminReadAiUnmatchedPage() {
                     {meeting.summary?.slice(0, 140) || "Sem resumo — ver participantes/tópicos"}
                   </span>
                   <span className="font-sans text-[11px] text-text-muted">
-                    Recebida em {new Date(meeting.receivedAt).toLocaleString("pt-BR")}
+                    Recebida em {formatEventTimestamp(meeting.receivedAt)}
                     {meeting.participants.length > 0 ? ` · ${meeting.participants.join(", ")}` : ""}
                   </span>
                   {meeting.topics.length > 0 ? (
@@ -258,7 +259,7 @@ export function AdminReadAiUnmatchedPage() {
                     </select>
                   ) : null}
                   {resolving.error ? (
-                    <p className="font-sans text-[11px] text-danger">{resolving.error}</p>
+                    <InlineError message={resolving.error} className="text-[11px]" />
                   ) : null}
                   <div className="flex gap-2">
                     <Button

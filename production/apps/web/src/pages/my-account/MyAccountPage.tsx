@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Button, Input } from "design-system";
+import { useState } from "react";
+import { Button, Input, PAGE_FRAME, PageHeader, SectionCard } from "design-system";
 import {
   clearCalendarCallbackFlags,
   connectPersonalCalendar,
@@ -34,34 +34,44 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
  */
 export function MyAccountPage() {
   const { user, loading: sessionLoading } = useShellData();
-  const [calendarBanner, setCalendarBanner] = useState<{
-    tone: "success" | "danger";
-    text: string;
-  } | null>(null);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(() => {...}, [])` para inicializador
+   * lazy de `useState` — lê/limpa a flag de callback do OAuth uma única vez no mount, nunca
+   * mais depois (mesmo padrão já usado em `CommunicationsQueueView.tsx` para `?communicationId=`).
+   * `setCalendarBanner` não é usado em mais nenhum lugar do arquivo, então não precisa de setter.
+   */
+  const [calendarBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(() => {
+    const flags = readCalendarCallbackFlags();
+    if (!flags) return null;
+    clearCalendarCallbackFlags();
+    return {
+      tone: flags.status === "conectado" ? "success" : "danger",
+      text:
+        flags.status === "conectado"
+          ? "Google Calendar conectado."
+          : (flags.message ?? "Não foi possível conectar o Google Calendar."),
+    };
+  });
 
   const [phone, setPhone] = useState("");
   const [jobTitle, setJobTitle] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileFeedback, setProfileFeedback] = useState<string | null>(null);
 
-  useEffect(() => {
-    const flags = readCalendarCallbackFlags();
-    if (!flags) return;
-    setCalendarBanner({
-      tone: flags.status === "conectado" ? "success" : "danger",
-      text:
-        flags.status === "conectado"
-          ? "Google Calendar conectado."
-          : (flags.message ?? "Falha ao conectar o Google Calendar."),
-    });
-    clearCalendarCallbackFlags();
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    setPhone(user.phone ?? "");
-    setJobTitle(user.jobTitle ?? "");
-  }, [user]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para ajuste de estado DURANTE o
+   * render (mesmo padrão de `AccountIntelligencePanel.tsx`) — `user` chega assíncrono de
+   * `useShellData()`; quando a referência muda de verdade, os campos editáveis são
+   * inicializados a partir dele (sem sobrescrever o que o usuário já digitou depois).
+   */
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
+    if (user) {
+      setPhone(user.phone ?? "");
+      setJobTitle(user.jobTitle ?? "");
+    }
+  }
 
   async function handleSaveProfile() {
     setProfileSaving(true);
@@ -79,22 +89,15 @@ export function MyAccountPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Minha conta</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          Configurações pessoais do seu usuário.
-        </p>
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader title="Minha conta" subtitle="Configurações pessoais do seu usuário." />
 
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Perfil
-        </h4>
-        <p className="font-sans text-[12px] text-text-soft">
-          Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização
-          tiver um modelo configurado em Administração).
-        </p>
+      <SectionCard
+        title="Perfil"
+        headingLevel={2}
+        description="Telefone e cargo entram automaticamente na sua assinatura de e-mail (quando a organização tiver um modelo configurado em Administração)."
+        bodyClassName="flex flex-col gap-3"
+      >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
             <label className="font-sans text-[11px] font-medium text-text-muted">Nome</label>
@@ -140,7 +143,7 @@ export function MyAccountPage() {
             <span className="font-sans text-[12px] text-text-soft">{profileFeedback}</span>
           ) : null}
         </div>
-      </div>
+      </SectionCard>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <CustomEmailConnectionCard

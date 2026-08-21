@@ -105,6 +105,13 @@ export function Topbar({
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
+              /*
+               * doc 19 Fase 7: abaixo de `md` o rótulo "Criar" some (`hidden md:inline`) e
+               * sobra um ícone — o botão ficava SEM nome acessível nenhum. Medido pelo
+               * axe-core (`button-name`, critical) em 36 das 120 medições, todas em 360px:
+               * é a violação mais repetida do produto, e ela só existe em telefone.
+               */
+              aria-label="Criar"
               className="flex h-[34px] items-center gap-1.5 rounded-ds border border-transparent bg-accent px-2.5 font-sans text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover md:px-3.5"
             >
               <PlusIcon style={{ stroke: "var(--accent-contrast)" }} />

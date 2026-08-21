@@ -68,7 +68,8 @@ import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyn
 import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
-import { triggerCommunicationAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
+import { triggerCommunicationAgentRun, triggerInboundTriageAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
+import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
 /**
@@ -264,12 +265,31 @@ export async function finalizeDigestForUserActivity(
       if (lines.length === 0) return { sent: false, reason: "sem_conteudo" };
     }
 
+    const todayStr = new Date().toISOString().slice(0, 10);
     const prefs = await trx
       .selectFrom("today_digest_preferences")
-      .select(["digest_channel as digestChannel"])
+      .select([
+        "digest_channel as digestChannel",
+        sql<boolean>`(last_digest_sent_at is not null and last_digest_sent_at::date = ${todayStr}::date)`.as(
+          "alreadySentToday",
+        ),
+      ])
       .where("user_id", "=", input.userId)
       .executeTakeFirst();
     const channel = prefs?.digestChannel;
+
+    // Guarda de idempotencia real (mesmo padrao de runAiAgentActivity, acima): a activity tem
+    // retry real ate 2 tentativas (workflows.ts) e so grava `last_digest_sent_at` DEPOIS do
+    // envio -- um crash do worker entre o envio e o UPDATE (ja aconteceu neste ambiente, ver
+    // memoria feedback_aegis_vm_ia_ops_oom_freeze) faz o Temporal reexecutar esta activity do
+    // zero, reenviando a mesma mensagem ao cliente real. O sweep (daily-digest-sweep.ts) so
+    // filtra quem recebe hoje ANTES de disparar o workflow -- protege contra o sweep rodar 2x
+    // no dia, mas nao protege contra o retry desta MESMA activity dentro do mesmo ciclo.
+    // Mesma comparacao de data (`::date`) usada pelo sweep, para ficar consistente.
+    if (prefs?.alreadySentToday) {
+      return { sent: true, reason: "ja_enviado_hoje" };
+    }
+
     const user = await trx
       .selectFrom("users")
       .select(["email", "name", "phone"])
@@ -810,7 +830,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       .where("wa_message_id", "=", input.waMessageId)
       .executeTakeFirst();
     if (existingMessage) {
-      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null };
+      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null, triageLeadId: null as string | null };
     }
 
     const occurredAtIso = new Date(Number(input.occurredAt) * 1000).toISOString();
@@ -890,7 +910,41 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       await notifyOrgAdmins(trx, input.organizationId, notificationBody);
     }
 
-    return { communicationId, deduplicated: false, newThreadCompanyId };
+    // Fase 2 do doc 20 — thread NOVA que não resolveu empresa nenhuma é, por definição, um
+    // contato desconhecido: vira lead real aqui, na ingestão. Isso não é decisão de IA e não
+    // passa pelo contrato de ação automática de propósito — não há julgamento em "uma mensagem
+    // de um número que ninguém conhece é um lead". O que exige julgamento (qualificar, rotear,
+    // redigir) é o que o agente de triagem propõe, com desfazer.
+    // Dedup real: se já existe lead aberto para o mesmo telefone, a mensagem nova entra na
+    // conversa existente e nenhum lead novo nasce.
+    let triageLeadId: string | null = null;
+    if (!existingThread && !newThreadCompanyId) {
+      const leadExistente = await trx
+        .selectFrom("leads")
+        .select(["id"])
+        .where("channel_handle", "=", input.waId)
+        .where("status", "in", ["novo", "em-qualificacao"])
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      if (!leadExistente) {
+        const lead = await trx
+          .insertInto("leads")
+          .values({
+            organization_id: input.organizationId,
+            contact_name: input.contactName ?? null,
+            origin: "whatsapp",
+            status: "novo",
+            channel_handle: input.waId,
+            message: input.body,
+          })
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+        triageLeadId = lead.id;
+      }
+    }
+
+    return { communicationId, deduplicated: false, newThreadCompanyId, triageLeadId };
   });
 
   // Disparo real DEPOIS do commit, melhor esforço (ver `ai/ai-agent-trigger.ts`) — só quando
@@ -899,7 +953,13 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
   // configurada (regra não-negociável: WhatsApp fica desabilitado sem credencial real, sem
   // quebrar a ingestão em si, que já terminou normalmente acima).
   if (!result.deduplicated && result.newThreadCompanyId && isWhatsappConfiguredForAgentTrigger()) {
-    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId);
+    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId, result.communicationId);
+  }
+
+  // Fase 2 do doc 20 — triagem de lead inbound. Mesma disciplina do gatilho acima: depois do
+  // commit, melhor esforço, e só com credencial real do WhatsApp configurada.
+  if (!result.deduplicated && result.triageLeadId && isWhatsappConfiguredForAgentTrigger()) {
+    await triggerInboundTriageAgentRun(db, input.organizationId, result.triageLeadId, result.communicationId);
   }
 
   return { communicationId: result.communicationId, deduplicated: result.deduplicated };
@@ -1538,6 +1598,18 @@ export interface RunAiAgentActivityInput {
   conversationId?: string | null;
   /** Fase 20 (copiloto flutuante) — histórico real de turnos anteriores da mesma conversa, só usado pelo agente `copiloto`. */
   history?: Array<{ role: "user" | "assistant"; content: string }> | null;
+  /**
+   * Fase 1 do doc 20, entregável 4 — a conversa REAL que disparou o agente `comunicacao`.
+   *
+   * O gatilho sempre soube qual mensagem chegou; o que faltava era carregar essa informação
+   * até quem lê e quem executa. Sem ela, tanto a tool de leitura quanto o executor caíam em
+   * "a comunicação mais recente da empresa" (`last_message_at`), o que só coincidia com a
+   * conversa certa enquanto o produto tinha um canal só. Com e-mail e WhatsApp ativos na
+   * mesma empresa isso quebra de duas formas reais: o agente pode LER uma thread e o executor
+   * ESCREVER em outra, e o executor roda no momento da APROVAÇÃO — que pode ser horas depois,
+   * quando "a mais recente" já é outra.
+   */
+  communicationId?: string | null;
 }
 
 export interface RunAiAgentActivityResult {
@@ -2036,6 +2108,48 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
   const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
 
+  // ─────────────────────────────────────────────────────────────────────────────────────────
+  // Fase 1 do doc 20, entregável 1 — O GATILHO.
+  //
+  // Este é o ponto onde a proposta de um agente vira trabalho: até aqui, sempre uma aprovação
+  // para um humano decidir. A partir desta fase, quando o DONO já promoveu este `actionType`
+  // (D03, decidido na tela de Autonomia e gravado em `ai_agent_settings.auto_action_types`), a
+  // ação é executada direto e o humano continua no controle DEPOIS, pelo desfazer.
+  //
+  // A pergunta é feita à API, e não respondida aqui, por uma razão que não é de conveniência:
+  // os executores reais moram lá, e o produto tem UM executor por ação, nunca dois. Ver
+  // `ai/autonomy-api-client.ts` para as três saídas consideradas e por que esta é a única que
+  // preserva isso.
+  //
+  // Falha ao perguntar, ou resposta `aprovacao`, seguem exatamente pelo caminho de sempre —
+  // a aprovação é criada logo abaixo, e um humano decide. Não há caminho em que a incerteza
+  // vire execução.
+  if (actionType) {
+    const decision = await resolveAutomaticExecution({
+      organizationId,
+      actionType,
+      agentKey: input.agentKey,
+      actionArgs: actionArgs ?? {},
+      targetType: input.targetType,
+      targetId: input.targetId,
+      aiRunId: input.runId,
+      communicationId: input.communicationId ?? null,
+    });
+    if (decision?.mode === "automatico" && decision.result) {
+      // A API executou o efeito real e CONFIRMOU a entrada de desfazer de cada um deles. Quem
+      // finaliza a execução é este worker, e não a API, porque tokens/provedor/modelo/custo
+      // reais só existem aqui (`commonPatch`) — partir isso em dois `ai_runs` deixaria metade
+      // da verdade em cada um.
+      await finishAiRun(db, organizationId, input.runId, {
+        status: "executado",
+        output: { ...outcome.output, ...decision.result.output, executionMode: "automatico", undoLogIds: decision.result.effects.map((effect) => effect.undoLogId) },
+        ...commonPatch,
+      });
+      return { status: "executado" };
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────────────────────────
+
   try {
     const approvalId = await withTenant(db, { organizationId }, async (trx) => {
       const insertedApproval = await trx
@@ -2068,7 +2182,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           proposal_item_id: null,
           label: itemLabel || "Sugestão de agente de IA",
           status: "pendente",
-          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs }),
+          // `communicationId` entra no payload para o executor da APROVAÇÃO saber em qual
+          // conversa escrever (doc 20 Fase 1, entregável 4) — o caminho automático recebe o
+          // mesmo id direto na chamada interna. Aprovações criadas antes desta fase não têm o
+          // campo e o executor cai no comportamento antigo, de propósito.
+          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs, communicationId: input.communicationId ?? null }),
         })
         .execute();
 

@@ -28,7 +28,7 @@ export interface PipelineOverviewDto {
    * 4 distribuições reais do pipeline aberto para `DistributionPieChart` (design-system,
    * doc 12 §3 Fase 10) — mesmo `openOpportunities` do backend, sem endpoint novo. Buckets sem
    * dado real (ex. `origin` nunca preenchido) caem em "Não informado"/"Sem equipe"/"Sem
-   * responsável"/"Sem estágio", nunca somem silenciosamente.
+   * responsável"/"Sem etapa", nunca somem silenciosamente.
    */
   distributionByStage: DistributionSliceDto[];
   distributionByOrigin: DistributionSliceDto[];

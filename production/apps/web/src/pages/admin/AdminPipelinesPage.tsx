@@ -1,3 +1,5 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import {
   Badge,
@@ -6,6 +8,7 @@ import {
   EmptyState,
   Field,
   Input,
+  SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -88,9 +91,7 @@ export function AdminPipelinesPage() {
         setPipelines(data);
         setError(null);
       })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Não foi possível carregar os pipelines."),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "os pipelines")))
       .finally(() => setLoading(false));
   }
 
@@ -223,9 +224,9 @@ export function AdminPipelinesPage() {
         </Button>
       }
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
-      {pipelines.length === 0 ? (
+      {pipelines.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhum pipeline configurado"
           description="Crie o primeiro pipeline para começar a vender."
@@ -258,7 +259,6 @@ export function AdminPipelinesPage() {
       )}
 
       <Dialog
-        trigger={<span />}
         open={creatingPipeline}
         onOpenChange={setCreatingPipeline}
         title="Novo pipeline"
@@ -287,7 +287,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={renamingPipelineId !== null}
         onOpenChange={(open) => !open && setRenamingPipelineId(null)}
         title="Renomear pipeline"
@@ -314,7 +313,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={creatingStageForPipeline !== null}
         onOpenChange={(open) => !open && setCreatingStageForPipeline(null)}
         title="Nova etapa"
@@ -335,7 +333,6 @@ export function AdminPipelinesPage() {
       </Dialog>
 
       <Dialog
-        trigger={<span />}
         open={editingStage !== null}
         onOpenChange={(open) => !open && setEditingStage(null)}
         title="Editar etapa"
@@ -387,7 +384,7 @@ function PipelineCard({
   const stages = [...pipeline.stages].sort((a, b) => a.order - b.order);
 
   return (
-    <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="font-sans text-[13px] font-semibold text-text">{pipeline.name}</span>
@@ -510,7 +507,7 @@ function PipelineCard({
           </div>
         </div>
       ) : null}
-    </div>
+    </SectionCard>
   );
 }
 

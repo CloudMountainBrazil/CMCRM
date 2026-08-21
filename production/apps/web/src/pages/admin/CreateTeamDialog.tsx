@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -48,7 +49,7 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
     <Dialog
       trigger={
         <Button type="button" variant="secondary">
-          + Nova equipe
+          + Equipe
         </Button>
       }
       title="Nova equipe"
@@ -64,7 +65,7 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
         >
           <Input id="team-name" error={Boolean(errors.name)} {...register("name")} />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Criando…" : "Criar equipe"}
         </Button>

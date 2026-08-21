@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 1 do doc 14 — mesma verificação de estouro horizontal que
@@ -9,7 +11,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-overflow-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
 test("telas novas da Fase 1 não estouram horizontalmente em 1366px e 390px", async ({
@@ -34,11 +36,8 @@ test("telas novas da Fase 1 não estouram horizontalmente em 1366px e 390px", as
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });

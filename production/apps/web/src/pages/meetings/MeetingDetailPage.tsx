@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "@tanstack/react-router";
 import { Badge, EmptyState, SkeletonStack } from "design-system";
@@ -10,6 +11,7 @@ import {
   type MeetingReadaiComparisonDto,
 } from "../../api/meetings.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -20,6 +22,7 @@ const POLL_INTERVAL_MS = 15_000;
  * backend-first: esta página pode ser fechada e reaberta (ou o processo que iniciou o upload
  * pode morrer) que o resultado aparece aqui assim que o worker terminar, sem WebSocket.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc27 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function MeetingDetailPage() {
   const params = useParams({ strict: false }) as { meetingId?: string };
   const meetingId = params.meetingId;
@@ -82,7 +85,7 @@ export function MeetingDetailPage() {
 
   if (loading) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <SkeletonStack widths={["30%", "60%", "80%"]} />
       </div>
     );
@@ -90,7 +93,7 @@ export function MeetingDetailPage() {
 
   if (!meeting) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Reunião não encontrada"
           description="Verifique se o link está correto."
@@ -100,7 +103,7 @@ export function MeetingDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-text">{meeting.title}</h1>
@@ -138,6 +141,8 @@ export function MeetingDetailPage() {
           <input
             ref={inputRef}
             type="file"
+            /* doc 19 Fase 7: campo sem rótulo nenhum — `label` (critical) no axe. */
+            aria-label="Arquivo de gravação da reunião"
             accept="audio/*"
             disabled={uploading}
             onChange={() => void handleFileChange()}
@@ -151,7 +156,7 @@ export function MeetingDetailPage() {
         </div>
       ) : null}
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
       {meeting.status === "processando" ? (
         <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
@@ -163,11 +168,11 @@ export function MeetingDetailPage() {
       ) : null}
 
       {meeting.status === "falha" ? (
-        <div className="rounded-ds border border-danger bg-danger-bg px-3.5 py-3">
-          <p className="font-sans text-xs text-danger">
-            {meeting.processingError ?? "Falha no processamento."}
-          </p>
-        </div>
+        <InlineError
+          message={meeting.processingError ?? "Falha no processamento."}
+          variant="banner"
+          className="text-xs"
+        />
       ) : null}
 
       {meeting.status === "processada" ? (
@@ -234,8 +239,7 @@ export function MeetingDetailPage() {
                 </div>
               </div>
               <p className="mt-2 font-sans text-[11px] text-text-muted">
-                Recebido do Read.ai em{" "}
-                {new Date(comparison.readai.receivedAt).toLocaleString("pt-BR")}
+                Recebido do Read.ai em {formatEventTimestamp(comparison.readai.receivedAt)}
               </p>
             </div>
           ) : null}

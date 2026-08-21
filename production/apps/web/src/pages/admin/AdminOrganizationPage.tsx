@@ -1,6 +1,8 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
-import { Badge, Button, SkeletonStack } from "design-system";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   getAiGovernanceStatus,
@@ -20,6 +22,7 @@ import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
 import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const SIGNATURE_PLACEHOLDERS = [
   "{{nome}}",
@@ -51,7 +54,7 @@ function InfoRow({ name, value }: { name: string; value: string }) {
 
 function formatDateTimeBR(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**
@@ -66,6 +69,7 @@ function formatDateTimeBR(iso: string | null): string {
  * habilitados, ciclo de billing real, e um botão real para provar a chamada de IA governada
  * ponta a ponta.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc29 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AdminOrganizationPage() {
   const { organization: shellOrganization, user: shellUser } = useShellData();
   const [platform, setPlatform] = useState<PlatformInstallationStatusDto | null | undefined>(
@@ -82,6 +86,8 @@ export function AdminOrganizationPage() {
   const [signatureHtml, setSignatureHtml] = useState("");
   const [signatureSaving, setSignatureSaving] = useState(false);
   const [signatureFeedback, setSignatureFeedback] = useState<string | null>(null);
+  /** Fase 8 do doc 19: ver `shared/mensagens.ts` — a tela parava de carregar sem dizer por quê. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +98,16 @@ export function AdminOrganizationPage() {
         setGovernance(governanceStatus);
         setOrganization(org);
         setSignatureHtml(org.emailSignatureTemplate ?? "");
+      })
+      .catch((erro: unknown) => {
+        /*
+         * Fase 8 do doc 19: havia `.finally` (que tirava o esqueleto) e não havia `.catch` —
+         * então a tela saía do carregamento com `platform` em null e dizia "Nenhum heartbeat
+         * real chegou ainda do CMSaaS", afirmando ausência de dado quando o que houve foi
+         * ausência de resposta.
+         */
+        if (!cancelled)
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "os dados da organização"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -156,7 +172,14 @@ export function AdminOrganizationPage() {
       title="Dados e branding"
       description="Gerenciado pelo CMSaaS — dado real, somente leitura nesta tela."
     >
-      {!platform ? (
+      {erroDeCarregamento ? (
+        /*
+         * Fase 8 do doc 19: sem este ramo, uma leitura que falhou caía no texto de baixo e a
+         * tela afirmava que o CMSaaS nunca mandou heartbeat — que é exatamente o que ninguém
+         * sabe quando a resposta não veio.
+         */
+        <InlineError message={erroDeCarregamento} variant="banner" />
+      ) : !platform ? (
         <div className="rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-muted">
           Nenhum heartbeat real chegou ainda do CMSaaS (worker do Temporal ainda não rodou o ciclo,
           ou a instalação não está registrada) — sem dado fabricado aqui, esta seção fica vazia até
@@ -164,11 +187,9 @@ export function AdminOrganizationPage() {
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+          <SectionCard bodyClassName="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                Dados e branding
-              </h4>
+              <h4 className="font-sans text-[13px] font-semibold text-text">Dados e branding</h4>
               <Badge variant={platform.license_verified ? "success" : "danger"}>
                 {platform.license_verified
                   ? "Licença verificada (Ed25519)"
@@ -192,10 +213,10 @@ export function AdminOrganizationPage() {
                 className="h-12 w-auto self-start rounded-ds border border-border bg-white p-1"
               />
             ) : null}
-          </div>
+          </SectionCard>
 
-          <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-            <h4 className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <SectionCard bodyClassName="flex flex-col gap-2">
+            <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
               Assinatura e contrato
               <Badge variant="inactive">CMSaaS</Badge>
             </h4>
@@ -220,13 +241,13 @@ export function AdminOrganizationPage() {
                 value={platform.last_heartbeat_error ?? "—"}
               />
             ) : null}
-          </div>
+          </SectionCard>
         </>
       )}
 
       {governance ? (
-        <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-          <h4 className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <SectionCard bodyClassName="flex flex-col gap-3">
+          <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
             Governança de IA (CMSaaS)
             <Badge variant={governance.ia_kb_enabled ? "success" : "inactive"}>
               {governance.ia_kb_enabled ? "Add-on ia_kb habilitado" : "Add-on ia_kb não habilitado"}
@@ -273,19 +294,19 @@ export function AdminOrganizationPage() {
             >
               {testing ? "Chamando…" : "Testar chamada de IA governada"}
             </Button>
-            {testError ? <p className="font-sans text-[12px] text-danger">{testError}</p> : null}
+            {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
               <p className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text">
                 {testResult}
               </p>
             ) : null}
           </div>
-        </div>
+        </SectionCard>
       ) : null}
 
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex flex-col gap-3">
         <div>
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-[13px] font-semibold text-text">
             Assinatura de e-mail padrão
           </h4>
           <p className="mt-1 font-sans text-[12px] text-text-soft">
@@ -342,7 +363,7 @@ export function AdminOrganizationPage() {
             <span className="font-sans text-[12px] text-text-soft">{signatureFeedback}</span>
           ) : null}
         </div>
-      </div>
+      </SectionCard>
     </AdminLayout>
   );
 }

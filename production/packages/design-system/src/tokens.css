@@ -1,0 +1,264 @@
+/*
+ * Tokens de design do CMCRM — portados quase 1:1 de design/design-system-v1.html
+ * (Gate C, aprovado 28/07/2026). Ver CMCRM_08_PLANO_GATE_D_PROTOTIPO_v1.0.md,
+ * decisão estrutural 5.
+ *
+ * Três mecanismos de tema convivem de propósito:
+ *  - :root                          -> valores padrão (tema claro)
+ *  - @media (prefers-color-scheme)  -> segue a preferência do SO quando o app
+ *                                       não força um tema explícito
+ *  - :root[data-theme="dark|light"] -> força um tema explícito (maior
+ *                                       especificidade, sempre vence quando presente)
+ *
+ * --neutral-500 do tema claro ajustado de #6B7A88 para #63717E na Fase 2:
+ * contraste de texto (--text-muted) contra --neutral-50/branco media 4.14:1-
+ * 4.41:1, abaixo do mínimo WCAG 2 AA (4.5:1) — achado pelo axe-core ao
+ * validar DataTable/Kanban. --warning (#B57A12→#90610E) e --success
+ * (#1F8B4C→#1B7A42) do tema claro ajustados pelo mesmo motivo: como texto
+ * (Priority da Fase 1; cartões do Kanban da Fase 2) mediam só 3.2–4.3:1
+ * contra branco e contra os próprios fundos tintados de Badge
+ * (--warning-bg/--success-bg). Tema escuro já era conforme em todos os
+ * três casos (>=6:1), não alterado.
+ *
+ * Fase 7 do doc 19 (responsividade e acessibilidade), tema CLARO apenas, os dois
+ * valores medidos pelo axe-core nas 120 medições por rota x largura:
+ *
+ *  - --neutral-500 (#63717E -> #56626D), que é --text-muted: passava contra --surface
+ *    (5.01:1) e --page-bg (4.66:1), e reprovava contra os fundos tintados sobre os quais o
+ *    produto também escreve texto secundário — --neutral-100 (4.17:1), --mist (4.32:1) e
+ *    --mist-strong (3.63:1). O valor novo mede 6.24 / 5.86 / 5.51 / 5.38 / 4.52 nos mesmos
+ *    cinco fundos. É a SEGUNDA vez que este token escurece pelo mesmo motivo (a Fase 2 o
+ *    levou de #6B7A88 a #63717E contra branco); a diferença é que agora o fundo medido não é
+ *    só o branco.
+ *  - --inactive (#8592A0 -> #616E7D): reprovava contra TUDO, inclusive o próprio
+ *    --inactive-bg do Badge "Inativo" (2.80:1) e o branco (3.17:1). O valor novo mede 4.59
+ *    contra --inactive-bg, 5.20 contra --surface e 4.89 contra --page-bg.
+ *
+ * Tema escuro não alterado: --neutral-500 (#93A1AF) mede 6.24 contra --surface, 5.74 contra
+ * --neutral-100 e 4.74 contra --mist; só --mist-strong (3.72) ficaria abaixo, e nenhuma tela
+ * escreve texto secundário sobre ele (`bg-mist-strong` não aparece em nenhum .tsx do produto).
+ *
+ * --chart-1..6 (Fase 8 do plano de enriquecimento visual, docs/
+ * CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md §1.2): paleta categórica nova
+ * para gráficos com várias séries (funil, pizza), inexistente até aqui —
+ * telas que só precisam de 1-2 cores continuam usando --accent/--mist/
+ * --neutral-* diretamente, como já indicado no plano. 6 matizes derivados
+ * de --accent (h=215, o próprio --chart-1) espaçados por matiz (215/265/
+ * 190/320/80/350) para distinguibilidade, evitando as faixas de matiz já
+ * ocupadas por --danger (~4°) e --success (~145°) para não confundir status
+ * semântico com série de gráfico. Contraste medido (fórmula WCAG 2, luminância
+ * relativa) contra --surface E --page-bg de cada tema, mesmo padrão de rigor
+ * AA (>=4.5:1) já usado acima para --warning/--success/--neutral-500 — todas
+ * as 6 cores medem >=4.5:1 nos dois fundos, nos dois temas (ver registro
+ * completo com valores exatos na seção 6 do plano). Luminosidade sobe do
+ * tema claro para o escuro em todas as 6 (mesmo padrão já usado por --accent:
+ * claro é mais escuro/saturado sobre fundo branco, escuro é mais claro/vívido
+ * sobre fundo escuro — não é a mesma cor "escurecida", é recalculada por tema).
+ * --chart-grid (linha de grade) e --chart-line-primary (linha/eixo de
+ * referência, neutro, não é uma série) reaproveitam tokens neutros já
+ * existentes em vez de inventar cor nova.
+ */
+
+:root {
+  --accent: #1d5fc2;
+  --accent-hover: #164e9e;
+  --accent-contrast: #ffffff;
+  --ink: #16324f;
+  --ink-soft: #3e5872;
+  --mist: #e4f0f7;
+  --mist-strong: #bfe1ee;
+
+  --neutral-0: #ffffff;
+  --neutral-50: #f6f8fa;
+  --neutral-100: #eef1f5;
+  --neutral-200: #dce3ea;
+  --neutral-300: #c3cdd6;
+  --neutral-400: #93a1af;
+  --neutral-500: #56626d;
+  --neutral-700: #3c4a57;
+  --neutral-900: #1b2530;
+
+  --success: #1b7a42;
+  --success-bg: #e5f5ec;
+  --warning: #90610e;
+  --warning-bg: #fbf0dd;
+  --danger: #c23b31;
+  --danger-bg: #fbeae8;
+  --inactive: #616e7d;
+  --inactive-bg: #eef1f4;
+
+  --chart-1: #136be7;
+  --chart-2: #8d47f0;
+  --chart-3: #1e7c8f;
+  --chart-4: #ca2b95;
+  --chart-5: #5a7a1a;
+  --chart-6: #d3314c;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
+
+  --page-bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --radius: 6px;
+  --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #5b96ee;
+    --accent-hover: #7caaf2;
+    --accent-contrast: #0b1420;
+    --ink: #e7eef5;
+    --ink-soft: #a9bbcb;
+    --mist: #1e3550;
+    --mist-strong: #274568;
+
+    --neutral-0: #0f1620;
+    --neutral-50: #16202b;
+    --neutral-100: #1c2733;
+    --neutral-200: #283544;
+    --neutral-300: #3b4a59;
+    --neutral-400: #6b7a88;
+    --neutral-500: #93a1af;
+    --neutral-700: #c3cdd6;
+    --neutral-900: #eef1f5;
+
+    --success: #4ade94;
+    --success-bg: #12301f;
+    --warning: #f0b429;
+    --warning-bg: #372a0c;
+    --danger: #f1685c;
+    --danger-bg: #391613;
+    --inactive: #93a1af;
+    --inactive-bg: #1c2733;
+
+    --chart-1: #3985ef;
+    --chart-2: #9f70e1;
+    --chart-3: #0e94af;
+    --chart-4: #ef34b0;
+    --chart-5: #69970c;
+    --chart-6: #f04763;
+    --chart-grid: var(--neutral-200);
+    --chart-line-primary: var(--neutral-400);
+
+    --page-bg: #0b1017;
+    --surface: var(--neutral-50);
+    --border: var(--neutral-200);
+    --text: var(--ink);
+    --text-soft: var(--ink-soft);
+    --text-muted: var(--neutral-500);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
+    --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme="dark"] {
+  --accent: #5b96ee;
+  --accent-hover: #7caaf2;
+  --accent-contrast: #0b1420;
+  --ink: #e7eef5;
+  --ink-soft: #a9bbcb;
+  --mist: #1e3550;
+  --mist-strong: #274568;
+  --neutral-0: #0f1620;
+  --neutral-50: #16202b;
+  --neutral-100: #1c2733;
+  --neutral-200: #283544;
+  --neutral-300: #3b4a59;
+  --neutral-400: #6b7a88;
+  --neutral-500: #93a1af;
+  --neutral-700: #c3cdd6;
+  --neutral-900: #eef1f5;
+  --success: #4ade94;
+  --success-bg: #12301f;
+  --warning: #f0b429;
+  --warning-bg: #372a0c;
+  --danger: #f1685c;
+  --danger-bg: #391613;
+  --inactive: #93a1af;
+  --inactive-bg: #1c2733;
+  --chart-1: #3985ef;
+  --chart-2: #9f70e1;
+  --chart-3: #0e94af;
+  --chart-4: #ef34b0;
+  --chart-5: #69970c;
+  --chart-6: #f04763;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
+  --page-bg: #0b1017;
+  --surface: var(--neutral-50);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 8px rgba(0, 0, 0, 0.25);
+  --shadow-panel: -4px 0 24px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="light"] {
+  --accent: #1d5fc2;
+  --accent-hover: #164e9e;
+  --accent-contrast: #ffffff;
+  --ink: #16324f;
+  --ink-soft: #3e5872;
+  --mist: #e4f0f7;
+  --mist-strong: #bfe1ee;
+  --neutral-0: #ffffff;
+  --neutral-50: #f6f8fa;
+  --neutral-100: #eef1f5;
+  --neutral-200: #dce3ea;
+  --neutral-300: #c3cdd6;
+  --neutral-400: #93a1af;
+  --neutral-500: #56626d;
+  --neutral-700: #3c4a57;
+  --neutral-900: #1b2530;
+  --success: #1b7a42;
+  --success-bg: #e5f5ec;
+  --warning: #90610e;
+  --warning-bg: #fbf0dd;
+  --danger: #c23b31;
+  --danger-bg: #fbeae8;
+  --inactive: #616e7d;
+  --inactive-bg: #eef1f4;
+  --chart-1: #136be7;
+  --chart-2: #8d47f0;
+  --chart-3: #1e7c8f;
+  --chart-4: #ca2b95;
+  --chart-5: #5a7a1a;
+  --chart-6: #d3314c;
+  --chart-grid: var(--neutral-200);
+  --chart-line-primary: var(--neutral-400);
+  --page-bg: var(--neutral-50);
+  --surface: var(--neutral-0);
+  --border: var(--neutral-200);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --text-muted: var(--neutral-500);
+  --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
+  --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
+}
+
+/*
+ * Lockup da marca (ícone + "CLOUD MOUNTAIN", tela de Login) — Fase 12,
+ * correção crítica de logo. O texto do arquivo fonte é azul-marinho fixo,
+ * ilegível sobre o fundo escuro do cartão de login; em vez de recolorir a
+ * marca do zero, geramos uma 2ª versão do recorte com o texto clareado
+ * (`logo-lockup-dark.png`) e alternamos por `data-theme`, mesmo mecanismo
+ * já usado pelos tokens de cor acima.
+ */
+.brand-lockup-dark {
+  display: none;
+}
+:root[data-theme="dark"] .brand-lockup-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-lockup-dark {
+  display: block;
+}

@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   claimCommunication,
   listCommunicationMessages,
   sendCommunicationMessage,
+  type CommunicationDto,
   type CommunicationMessageDto,
 } from "../../api/communications.js";
 import { useCommunicationsQueue } from "./useCommunicationsQueue.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
   EmailBodyHtml,
   MessageAttachments,
@@ -39,6 +43,186 @@ import {
  * `STATUS_LABEL`/`STATUS_VARIANT`/`formatTimestamp` para `communications-shared.tsx`, para
  * reaproveitar sem duplicar em `EmailQueueView.tsx`).
  */
+/**
+ * Fase 2.5 (doc 18 §2.5 item 1): sidebar de threads, extraída de `CommunicationsQueueView`
+ * (cc45 → decomposto em subcomponentes). Nenhuma marcação JSX mudou.
+ */
+function ThreadList({
+  communications,
+  selectedId,
+  onSelect,
+}: {
+  communications: CommunicationDto[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="flex w-80 flex-shrink-0 flex-col overflow-y-auto border-r border-border">
+      {communications.map((communication) => (
+        <button
+          key={communication.id}
+          type="button"
+          onClick={() => onSelect(communication.id)}
+          className={`flex flex-col gap-1 border-b border-border px-4 py-3 text-left hover:bg-neutral-50 ${
+            selectedId === communication.id ? "bg-mist" : ""
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-sans text-[13px] font-semibold text-text">
+              {communication.contactName ?? communication.contactPhone}
+            </span>
+            <Badge variant={STATUS_VARIANT[communication.status]}>
+              {STATUS_LABEL[communication.status]}
+            </Badge>
+          </div>
+          <span className="truncate font-sans text-[12px] text-text-muted">
+            {communication.lastMessagePreview ?? "—"}
+          </span>
+          <span className="font-sans text-[11px] text-text-muted">
+            {formatTimestamp(communication.lastMessageAt)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Cabeçalho da thread selecionada (nome/status/assumir) — extraído de `CommunicationsQueueView`. */
+function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onClaim: () => void }) {
+  return (
+    <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
+      <div className="flex flex-col">
+        <span className="font-sans text-[13px] font-semibold text-text">
+          {selected.contactName ?? selected.contactPhone}
+        </span>
+        <span className="font-sans text-[11px] text-text-muted">{selected.contactPhone}</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
+        {!selected.assigneeUserId ? (
+          <Button variant="secondary" className="h-7 px-2.5 text-xs" onClick={onClaim}>
+            Assumir
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function messageBubbleClassName(message: CommunicationMessageDto): string {
+  if (message.kind === "note") return "self-center bg-warning-bg text-text-soft";
+  if (message.direction === "inbound") return "self-start bg-neutral-100 text-text";
+  return "self-end bg-accent text-accent-contrast";
+}
+
+/** Uma bolha de mensagem — extraída de `CommunicationsQueueView`. */
+function MessageBubble({ message }: { message: CommunicationMessageDto }) {
+  return (
+    <div
+      data-testid="message-bubble"
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${messageBubbleClassName(message)}`}
+    >
+      {message.bodyHtml ? (
+        <EmailBodyHtml
+          messageId={message.id}
+          html={message.bodyHtml}
+          attachments={message.attachments}
+        />
+      ) : (
+        <p className="whitespace-pre-wrap break-words">{message.body}</p>
+      )}
+      <MessageAttachments messageId={message.id} attachments={message.attachments} />
+      {/*
+        doc 19 Fase 7: `opacity-70` sobre a bolha misturava o texto com o fundo e derrubava o
+        contraste para 3,31:1 (medido pelo axe: #778692 sobre #FBF0DD) — abaixo dos 4,5:1
+        exigidos, e isso DEPOIS de o token de texto secundário ter sido escurecido nesta mesma
+        fase. Opacidade sobre cor de token desfaz a medição que o token carrega: quem escolhe a
+        ênfase é a cor, não a transparência.
+      */}
+      <span className="mt-1 block font-sans text-[10.5px]">
+        {formatTimestamp(message.sentAt)}
+        {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
+      </span>
+    </div>
+  );
+}
+
+/** Lista de mensagens (ou skeleton/vazio) — extraída de `CommunicationsQueueView`. */
+function MessageThread({
+  messages,
+  messagesLoading,
+}: {
+  messages: CommunicationMessageDto[];
+  messagesLoading: boolean;
+}) {
+  if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
+  if (messages.length === 0) {
+    return (
+      <span className="font-sans text-[12px] text-text-muted">
+        Nenhuma mensagem nesta conversa ainda.
+      </span>
+    );
+  }
+  return (
+    <>
+      {messages.map((message) => (
+        <MessageBubble key={message.id} message={message} />
+      ))}
+    </>
+  );
+}
+
+/** Composer de resposta/nota interna — extraído de `CommunicationsQueueView`. */
+function Composer({
+  composerMode,
+  draft,
+  sending,
+  onComposerModeChange,
+  onDraftChange,
+  onSend,
+}: {
+  composerMode: "reply" | "note";
+  draft: string;
+  sending: boolean;
+  onComposerModeChange: (mode: "reply" | "note") => void;
+  onDraftChange: (value: string) => void;
+  onSend: () => void;
+}) {
+  return (
+    <div className="flex flex-shrink-0 flex-col gap-2 border-t border-border p-3 pb-[76px]">
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => onComposerModeChange("reply")}
+          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
+        >
+          Responder
+        </button>
+        <button
+          type="button"
+          onClick={() => onComposerModeChange("note")}
+          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
+        >
+          Nota interna
+        </button>
+      </div>
+      <textarea
+        value={draft}
+        onChange={(event) => onDraftChange(event.target.value)}
+        placeholder={
+          composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"
+        }
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
+      />
+      <div className="flex justify-end">
+        <Button variant="primary" disabled={sending || !draft.trim()} onClick={onSend}>
+          {sending ? "Enviando…" : composerMode === "note" ? "Adicionar nota" : "Enviar"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export interface CommunicationsQueueViewProps {
   pageTitle: string;
   emptyTitle: string;
@@ -51,6 +235,46 @@ export interface CommunicationsQueueViewProps {
    * `CommunicationsPage`, canal misto WhatsApp+e-mail).
    */
   channelFilter?: string;
+}
+
+/**
+ * Fase 8 do doc 19: os três estados que NÃO são "a fila carregou" saem do JSX do componente.
+ *
+ * A cadeia `carregando ? … : erro ? … : vazia ? … : conteúdo` custava três ternários aninhados
+ * dentro de uma função que já passava do limite de complexidade cognitiva do lint do `web`
+ * (onde a regra é erro, não warning). Extraída, a chamada vira um `??` — e a ordem, que é a
+ * parte que importa, fica declarada num lugar só: **erro antes de vazio**, porque quem não
+ * conseguiu ler não sabe se há algo do outro lado (§5.1.5).
+ */
+function estadoDeCargaDaFila(estado: {
+  carregando: boolean;
+  erro: string | null;
+  vazia: boolean;
+  emptyTitle: string;
+  emptyDescription: string;
+}): ReactNode | null {
+  if (estado.carregando) {
+    return (
+      <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+  if (estado.erro) {
+    return (
+      <div className="p-6">
+        <InlineError message={estado.erro} variant="banner" />
+      </div>
+    );
+  }
+  if (estado.vazia) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6">
+        <EmptyState title={estado.emptyTitle} description={estado.emptyDescription} />
+      </div>
+    );
+  }
+  return null;
 }
 
 export function CommunicationsQueueView({
@@ -66,8 +290,6 @@ export function CommunicationsQueueView({
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get("communicationId"),
   );
-  const [messages, setMessages] = useState<CommunicationMessageDto[]>([]);
-  const [messagesLoading, setMessagesLoading] = useState(false);
   const [draft, setDraft] = useState("");
   const [composerMode, setComposerMode] = useState<"reply" | "note">("reply");
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -79,31 +301,29 @@ export function CommunicationsQueueView({
     : allCommunications;
   const selected = communications.find((c) => c.id === selectedId) ?? null;
 
-  useEffect(() => {
-    const first = communications[0];
-    if (!queue.loading && selectedId === null && first) {
-      setSelectedId(first.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `communications` é um array novo a cada render (filter); reagir a `queue.data`/`selectedId` evita loop
-  }, [queue.loading, queue.data, selectedId]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): não é um "buscar ao montar" (não é candidato a
+   * `useAsyncData`) — é seleção de UI derivada. Migrado de `useEffect` com
+   * `setSelectedId(first.id)` síncrono no corpo (achado real de `react-hooks/set-state-in-
+   * effect`) para ajuste de estado DURANTE o render, mesmo padrão já documentado em
+   * `useAsyncData.ts`/`useCommunicationsQueue.ts`: a condição (`selectedId === null`) deixa
+   * de valer assim que `setSelectedId` roda, então converge sem loop.
+   */
+  const firstCommunicationId = communications[0]?.id ?? null;
+  if (!queue.loading && selectedId === null && firstCommunicationId) {
+    setSelectedId(firstCommunicationId);
+  }
 
-  useEffect(() => {
-    if (!selectedId) {
-      setMessages([]);
-      return;
-    }
-    let cancelled = false;
-    setMessagesLoading(true);
-    listCommunicationMessages(selectedId).then((result) => {
-      if (!cancelled) {
-        setMessages(result);
-        setMessagesLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `cancelled`/`setMessagesLoading`
+   * manuais para `useAsyncData` — caso puro de "buscar quando `selectedId` muda".
+   */
+  const messagesQuery = useAsyncData<CommunicationMessageDto[]>(async () => {
+    if (!selectedId) return [];
+    return await listCommunicationMessages(selectedId);
   }, [selectedId]);
+  const messages = messagesQuery.data ?? [];
+  const messagesLoading = messagesQuery.loading;
 
   async function handleClaim() {
     if (!selected) return;
@@ -125,8 +345,7 @@ export function CommunicationsQueueView({
         kind: composerMode === "note" ? "note" : "text",
       });
       setDraft("");
-      const refreshed = await listCommunicationMessages(selected.id);
-      setMessages(refreshed);
+      messagesQuery.refetch();
       setFeedback(composerMode === "note" ? "Nota interna adicionada." : "Mensagem enviada.");
       queue.refetch();
     } catch (err) {
@@ -144,112 +363,32 @@ export function CommunicationsQueueView({
         <h1 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
       </div>
 
-      {queue.loading ? (
-        <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
-        </div>
-      ) : communications.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <EmptyState title={emptyTitle} description={emptyDescription} />
-        </div>
-      ) : (
+      {estadoDeCargaDaFila({
+        carregando: queue.loading,
+        erro: queue.erroDeCarregamento,
+        vazia: communications.length === 0,
+        emptyTitle,
+        emptyDescription,
+      }) ?? (
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-80 flex-shrink-0 flex-col overflow-y-auto border-r border-border">
-            {communications.map((communication) => (
-              <button
-                key={communication.id}
-                type="button"
-                onClick={() => setSelectedId(communication.id)}
-                className={`flex flex-col gap-1 border-b border-border px-4 py-3 text-left hover:bg-neutral-50 ${
-                  selectedId === communication.id ? "bg-mist" : ""
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-sans text-[13px] font-semibold text-text">
-                    {communication.contactName ?? communication.contactPhone}
-                  </span>
-                  <Badge variant={STATUS_VARIANT[communication.status]}>
-                    {STATUS_LABEL[communication.status]}
-                  </Badge>
-                </div>
-                <span className="truncate font-sans text-[12px] text-text-muted">
-                  {communication.lastMessagePreview ?? "—"}
-                </span>
-                <span className="font-sans text-[11px] text-text-muted">
-                  {formatTimestamp(communication.lastMessageAt)}
-                </span>
-              </button>
-            ))}
-          </div>
+          <ThreadList
+            communications={communications}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
 
           <div className="flex min-w-0 flex-1 flex-col">
             {selected ? (
               <>
-                <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
-                  <div className="flex flex-col">
-                    <span className="font-sans text-[13px] font-semibold text-text">
-                      {selected.contactName ?? selected.contactPhone}
-                    </span>
-                    <span className="font-sans text-[11px] text-text-muted">
-                      {selected.contactPhone}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={STATUS_VARIANT[selected.status]}>
-                      {STATUS_LABEL[selected.status]}
-                    </Badge>
-                    {!selected.assigneeUserId ? (
-                      <Button
-                        variant="secondary"
-                        className="h-7 px-2.5 text-xs"
-                        onClick={handleClaim}
-                      >
-                        Assumir
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
+                <ThreadHeader selected={selected} onClaim={handleClaim} />
 
-                <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4">
-                  {messagesLoading ? (
-                    <SkeletonStack widths={["40%", "60%", "30%"]} />
-                  ) : messages.length === 0 ? (
-                    <span className="font-sans text-[12px] text-text-muted">
-                      Nenhuma mensagem nesta conversa ainda.
-                    </span>
-                  ) : (
-                    messages.map((message) => (
-                      <div
-                        key={message.id}
-                        data-testid="message-bubble"
-                        className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${
-                          message.kind === "note"
-                            ? "self-center bg-warning-bg text-text-soft"
-                            : message.direction === "inbound"
-                              ? "self-start bg-neutral-100 text-text"
-                              : "self-end bg-accent text-accent-contrast"
-                        }`}
-                      >
-                        {message.bodyHtml ? (
-                          <EmailBodyHtml
-                            messageId={message.id}
-                            html={message.bodyHtml}
-                            attachments={message.attachments}
-                          />
-                        ) : (
-                          <p className="whitespace-pre-wrap break-words">{message.body}</p>
-                        )}
-                        <MessageAttachments
-                          messageId={message.id}
-                          attachments={message.attachments}
-                        />
-                        <span className="mt-1 block font-sans text-[10.5px] opacity-70">
-                          {formatTimestamp(message.sentAt)}
-                          {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
-                        </span>
-                      </div>
-                    ))
-                  )}
+                <div
+                  role="region"
+                  aria-label="Histórico da conversa"
+                  tabIndex={0}
+                  className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-4"
+                >
+                  <MessageThread messages={messages} messagesLoading={messagesLoading} />
                 </div>
 
                 {feedback ? (
@@ -267,47 +406,14 @@ export function CommunicationsQueueView({
                  * `AppShellLayout`. `pb-[76px]` reserva espaço real acima dessa zona — única
                  * tela do produto com um composer fixo colado ao rodapé da viewport inteira.
                  */}
-                <div className="flex flex-shrink-0 flex-col gap-2 border-t border-border p-3 pb-[76px]">
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setComposerMode("reply")}
-                      className={`font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
-                    >
-                      Responder
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setComposerMode("note")}
-                      className={`font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
-                    >
-                      Nota interna
-                    </button>
-                  </div>
-                  <textarea
-                    value={draft}
-                    onChange={(event) => setDraft(event.target.value)}
-                    placeholder={
-                      composerMode === "note"
-                        ? "Escreva uma nota interna…"
-                        : "Escreva uma resposta…"
-                    }
-                    className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
-                  />
-                  <div className="flex justify-end">
-                    <Button
-                      variant="primary"
-                      disabled={sending || !draft.trim()}
-                      onClick={handleSend}
-                    >
-                      {sending
-                        ? "Enviando…"
-                        : composerMode === "note"
-                          ? "Adicionar nota"
-                          : "Enviar"}
-                    </Button>
-                  </div>
-                </div>
+                <Composer
+                  composerMode={composerMode}
+                  draft={draft}
+                  sending={sending}
+                  onComposerModeChange={setComposerMode}
+                  onDraftChange={setDraft}
+                  onSend={handleSend}
+                />
               </>
             ) : (
               <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">

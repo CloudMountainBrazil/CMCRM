@@ -85,7 +85,16 @@ export const AGENT_CATALOG: AgentDefinition[] = [
       "resumir-carteira",
       "responder-consulta-em-linguagem-natural",
     ],
-    tools: ["list_my_open_tasks", "list_my_leads", "list_my_opportunities"],
+    // Fase 4 do doc 20 — os dois sinais que faltavam (achado A06). Escopados ao viewer de
+    // propósito: as versões org-wide (`query_stage_bottlenecks`, `query_pipeline_hygiene`)
+    // fariam este agente exigir `reports.view` (achado M5), e ele é o agente do vendedor comum.
+    tools: [
+      "list_my_open_tasks",
+      "list_my_leads",
+      "list_my_opportunities",
+      "list_my_stalled_opportunities",
+      "list_my_pipeline_gaps",
+    ],
     baselineAutonomy: "automatico_informativo",
     baselineActionLabel: "Resumo e briefing — automático e informativo (doc 01 §11.2)",
     realExecutionSupport: "full",
@@ -135,13 +144,16 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "atendimento-inicial-whatsapp",
     name: "Atendimento Inicial WhatsApp",
     description:
-      "Recepção, qualificação, criação de lead, coleta de dados, transferência, resposta baseada em conhecimento.",
+      "Triagem real de lead inbound: qualifica, roteia e deixa a resposta pronta para um clique — nunca envia (doc 20 Fase 2).",
     targetTypes: ["lead"],
-    skills: ["qualificar-lead-inicial", "responder-com-base-em-conhecimento"],
-    tools: ["get_lead"],
+    skills: ["qualificar-lead-inicial", "rotear-lead", "responder-com-base-em-conhecimento"],
+    tools: ["get_lead", "list_assignable_users"],
     baselineAutonomy: "n5_opcional",
     baselineActionLabel: "Atendimento inicial WhatsApp — N5 opcional (doc 01 §11.2)",
-    realExecutionSupport: "catalog_only",
+    // Fase 2 do doc 20 — deixou de ser `catalog_only`: o agente ganhou gatilho real
+    // (`ingestWhatsappMessage` quando a mensagem não resolve empresa nenhuma), uma ferramenta
+    // para escolher responsável e um actionType com executor e desfazer próprios.
+    realExecutionSupport: "full",
   },
   {
     key: "qualidade-crm",

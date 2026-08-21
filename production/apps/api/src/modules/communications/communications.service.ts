@@ -68,6 +68,17 @@ const DETAIL_COLUMNS = [
  * visibilidade por posse DIRETA (`assignee_user_id`/`created_by_user_id`), mesmo padrão
  * reforçado na Fase 4 (`resolveScopeCondition`, sem cruzar com `opportunities`).
  */
+/**
+ * Fase 1 do doc 20 — a forma mínima de uma comunicação que o executor de ação de IA precisa:
+ * qual conversa, em qual canal, e qual identificador real do contato daquele canal.
+ */
+export interface AiTargetCommunication {
+  id: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  channel: string;
+}
+
 @Injectable()
 export class CommunicationsService {
   constructor(
@@ -147,6 +158,20 @@ export class CommunicationsService {
           .orderBy("communication_messages.sent_at", "desc")
           .limit(1)
           .as("lastMessageDirection"),
+      )
+      // doc 19 Fase 3: anatomia de caixa de e-mail na LISTA — quantas mensagens a conversa
+      // tem e se alguma delas traz anexo. É o que qualquer cliente mostra antes de abrir
+      // (o número ao lado do assunto e o clipe), e o que dizia se valia a pena abrir.
+      // `::int` no cast porque `count(*)` é bigint e chegaria como string na tela.
+      .select(
+        sql<number>`(select count(*)::int from communication_messages m where m.communication_id = communications.id)`.as(
+          "messageCount",
+        ),
+      )
+      .select(
+        sql<boolean>`exists (select 1 from communication_message_attachments a join communication_messages m on m.id = a.communication_message_id where m.communication_id = communications.id)`.as(
+          "hasAttachments",
+        ),
       );
     if (id) builder = builder.where("communications.id", "=", id);
     return builder;
@@ -217,17 +242,57 @@ export class CommunicationsService {
    * `ApprovalsService.isRowInScope`); esta consulta só resolve qual é a thread mais recente
    * real da empresa, nunca decide permissão.
    */
+  /**
+   * Fase 1 do doc 20 — o canal e o telefone entram na resposta porque o executor de IA precisa
+   * dos dois. `contact_email` é `null` numa thread de WhatsApp (o contato é identificado por
+   * `contact_phone`), e sem saber o canal o executor não tem como conferir o remetente real
+   * contra o dado que o modelo propôs.
+   *
+   * ⚠ "a mais recente da empresa" é uma aproximação, e desde esta fase é FALLBACK, não o
+   * caminho principal — ver `findForAiExecution` e o comentário em
+   * `AiActionExecutorService.resolveTargetCommunication`.
+   */
   async findLatestByCompany(
     tenantContext: TenantContext,
     companyId: string,
-  ): Promise<{ id: string; contactEmail: string | null } | null> {
+  ): Promise<AiTargetCommunication | null> {
     return withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("communications")
-        .select(["id", "contact_email as contactEmail"])
+        .select(["id", "contact_email as contactEmail", "contact_phone as contactPhone", "channel"])
         .where("company_id", "=", companyId)
         .orderBy("last_message_at", "desc")
         .limit(1)
+        .executeTakeFirst(),
+    ).then((row) => row ?? null);
+  }
+
+  /**
+   * Fase 1 do doc 20, entregável 4 — a conversa REAL que originou a sugestão de IA, conferida
+   * contra a empresa da aprovação.
+   *
+   * O `communicationId` chega pelo payload da aprovação, montado pelo worker. Ele não é dado
+   * livre do modelo, mas passa por uma superfície que o modelo influencia, e a regra do produto
+   * para esse tipo de id já está estabelecida desde o achado ALTO da Fase 2 (`actionArgs.
+   * opportunityId`): o dado confiável e já escopado tem precedência, e o outro só é aceito
+   * depois de conferido. Aqui a conferência é a mais simples possível e a única que importa —
+   * a comunicação precisa pertencer à empresa que o humano viu no card.
+   *
+   * Sem recorte de perfil de propósito: quem chama é o executor de IA, no mesmo lugar em que
+   * `findLatestByCompany` (que também não aplica recorte) já era chamado; o recorte de quem
+   * PODE ver a conversa continua sendo aplicado por `findById`, na leitura pela tela.
+   */
+  async findForAiExecution(
+    tenantContext: TenantContext,
+    communicationId: string,
+    companyId: string,
+  ): Promise<AiTargetCommunication | null> {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("communications")
+        .select(["id", "contact_email as contactEmail", "contact_phone as contactPhone", "channel"])
+        .where("id", "=", communicationId)
+        .where("company_id", "=", companyId)
         .executeTakeFirst(),
     ).then((row) => row ?? null);
   }
@@ -297,6 +362,15 @@ export class CommunicationsService {
           "communication_messages.delivery_status as deliveryStatus",
           "communication_messages.author_user_id as authorUserId",
           "author.name as authorName",
+          // doc 19 Fase 3 (A05/D08): a anatomia da mensagem. Vai crua para a tela, inclusive
+          // o `null` — que ali significa "esta mensagem é anterior ao cabeçalho existir" e
+          // vira aviso explícito, nunca um traço que finge conferência.
+          "communication_messages.from_address as fromAddress",
+          "communication_messages.from_name as fromName",
+          "communication_messages.to_addresses as toAddresses",
+          "communication_messages.cc_addresses as ccAddresses",
+          "communication_messages.bcc_addresses as bccAddresses",
+          "communication_messages.subject as subject",
           "communication_messages.sent_at as sentAt",
         ])
         .where("communication_messages.communication_id", "=", communicationId)
@@ -567,6 +641,24 @@ export class CommunicationsService {
     // `dto.bodyHtml`) e reaproveitado tanto no envio (SMTP) quanto na persistência —
     // nunca sanitiza duas vezes o mesmo HTML.
     let sanitizedBodyHtml: string | null = null;
+    // doc 19 Fase 3 (A05): o envio SEMPRE soube para quem estava mandando — `to`/`cc`/`bcc`
+    // chegam no DTO e vão para o SMTP —, mas nada disso era persistido: reaberta a thread,
+    // uma resposta enviada para três pessoas era indistinguível de uma resposta ao contato.
+    // Ficam `null` fora do ramo de e-mail (WhatsApp e nota interna não têm cabeçalho, e `[]`
+    // ali afirmaria que a mensagem foi para ninguém).
+    let emailFromAddress: string | null = null;
+    let emailToAddresses: Array<{ address: string; name: string | null }> | null = null;
+    let emailCcAddresses: Array<{ address: string; name: string | null }> | null = null;
+    let emailBccAddresses: Array<{ address: string; name: string | null }> | null = null;
+    let emailSubject: string | null = null;
+    /**
+     * O assunto que a PESSOA escreveu, separado do `emailSubject` que de fato viajou no
+     * e-mail. A diferença importa: sem `dto.subject`, o serviço calcula um fallback
+     * (`Re: <assunto da thread>` ou `Re: <nome do contato>`) — e fixar ESSE texto como o
+     * assunto de uma thread que não tem nenhum gravaria para sempre um assunto que ninguém
+     * quis escrever.
+     */
+    let assuntoEscritoPorAlguem: string | null = null;
     if (dto.kind === "text" && communication.channel === "whatsapp") {
       // Achado real desta fase: `WhatsappNotConfiguredError`/erro da Graph API não são
       // `HttpException` — sem este catch, o filtro global do Nest os transformaria em 500
@@ -637,6 +729,8 @@ export class CommunicationsService {
         (communication.subject
           ? `Re: ${communication.subject}`
           : `Re: ${communication.contactName ?? communication.contactEmail}`);
+      emailSubject = effectiveSubject;
+      assuntoEscritoPorAlguem = dto.subject?.trim() ? dto.subject.trim() : null;
       let effectiveTo: string[];
       if (dto.to && dto.to.length > 0) {
         effectiveTo = dto.to;
@@ -650,6 +744,10 @@ export class CommunicationsService {
           "nenhum destinatário resolvido — informe `to` ou vincule um e-mail de contato à comunicação.",
         );
       }
+      emailFromAddress = connection.username;
+      emailToAddresses = effectiveTo.map((address) => ({ address, name: null }));
+      emailCcAddresses = (dto.cc ?? []).map((address) => ({ address, name: null }));
+      emailBccAddresses = (dto.bcc ?? []).map((address) => ({ address, name: null }));
       // Sanitizado no servidor mesmo sendo HTML gerado pelo nosso próprio editor (defesa em
       // profundidade, mesma política de allowlist do caminho inbound) — ver
       // `outbound-email-sanitize.ts`. Guardado em `sanitizedBodyHtml` (escopo da função) para
@@ -705,11 +803,30 @@ export class CommunicationsService {
           external_message_id: externalMessageId,
           delivery_status: deliveryStatus,
           author_user_id: viewer.userId,
+          from_address: emailFromAddress,
+          // Null de propósito: o envio real (`transport.sendMail`) usa `from:
+          // connection.username` sem nome exibido — gravar um nome aqui afirmaria um
+          // cabeçalho que o destinatário não recebeu. Quem escreveu continua sendo dado do
+          // CRM (`author_user_id`), e é assim que a tela o mostra.
+          from_name: null,
+          to_addresses: emailToAddresses ? JSON.stringify(emailToAddresses) : null,
+          cc_addresses: emailCcAddresses ? JSON.stringify(emailCcAddresses) : null,
+          bcc_addresses: emailBccAddresses ? JSON.stringify(emailBccAddresses) : null,
+          subject: emailSubject,
           sent_at: nowIso,
         })
         .execute();
 
       if (dto.kind === "text") {
+        // doc 19 Fase 3, entregável 2: thread de e-mail sem assunto (6 das 12 existentes)
+        // ganha o assunto REAL na primeira resposta que sai daqui — o dado existe, era só
+        // descartado. Só quando está vazio: a regra da Fase 12 ampliada (assunto fixado na
+        // criação da thread, nunca sobrescrito por resposta seguinte) continua valendo, e
+        // esta condição é justamente o caso em que não há nada para preservar.
+        const assuntoQueFaltava =
+          communication.channel === "email" && !communication.subject && assuntoEscritoPorAlguem
+            ? { subject: assuntoEscritoPorAlguem }
+            : {};
         await trx
           .updateTable("communications")
           .set({
@@ -717,6 +834,7 @@ export class CommunicationsService {
             last_message_preview: preview,
             status: "em_atendimento",
             assignee_user_id: communication.assigneeUserId ?? viewer.userId,
+            ...assuntoQueFaltava,
           })
           .where("id", "=", id)
           .execute();

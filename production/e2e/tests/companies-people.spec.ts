@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { esperarTelaDeLoginDoKeycloak, irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 2 (doc 10 §3): critérios de validação num único fluxo real de ponta a ponta — nada
@@ -11,7 +13,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase2-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase2 E2E ${stamp}`;
 const companyName = `Atlas Robotica E2E ${stamp}`;
 const invitedEmail = `viewer+${stamp}@fase2-e2e.test`;
@@ -19,11 +21,8 @@ const invitedName = "Visualizador E2E";
 const newPasswordAfterForce = "NovaSenha456!";
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -117,11 +116,8 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -141,10 +137,8 @@ test("perfil Visualizador recebe 403 real ao tentar escrever em Empresas — lei
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");

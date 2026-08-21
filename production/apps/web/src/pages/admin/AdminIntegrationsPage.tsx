@@ -1,3 +1,5 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -27,6 +29,7 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
 import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
   google: "Google Workspace",
@@ -70,23 +73,37 @@ function clearCallbackFlags() {
 interface IntegrationsData {
   connections: IntegrationConnectionDto[];
   loading: boolean;
+  /** Fase 8 do doc 19: leitura que falhou tem nome próprio — ver `shared/mensagens.ts`. */
+  erroDeCarregamento: string | null;
 }
 
 function useIntegrationsData(): IntegrationsData & { refetch: () => void } {
-  const [data, setData] = useState<IntegrationsData>({ connections: [], loading: true });
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
+  const [data, setData] = useState<Omit<IntegrationsData, "erroDeCarregamento">>({
+    connections: [],
+    loading: true,
+  });
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    listIntegrations().then((connections) => {
-      if (!cancelled) setData({ connections, loading: false });
-    });
+    listIntegrations().then(
+      (connections) => {
+        if (!cancelled) setData({ connections, loading: false });
+      },
+      (erro: unknown) => {
+        if (!cancelled) {
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as integrações"));
+          setData((atual) => ({ ...atual, loading: false }));
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [generation]);
 
-  return { ...data, refetch: () => setGeneration((g) => g + 1) };
+  return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
 function statusBadge(status: IntegrationConnectionDto["status"]): {
@@ -107,7 +124,7 @@ function statusBadge(status: IntegrationConnectionDto["status"]): {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**
@@ -143,7 +160,7 @@ export function AdminIntegrationsPage() {
         text:
           calendarFlags.status === "conectado"
             ? "Google Calendar conectado."
-            : (calendarFlags.message ?? "Falha ao conectar o Google Calendar."),
+            : (calendarFlags.message ?? "Não foi possível conectar o Google Calendar."),
       });
       clearCalendarCallbackFlags();
     }
@@ -157,12 +174,20 @@ export function AdminIntegrationsPage() {
       text:
         flags.status === "conectado"
           ? `${PROVIDER_LABEL[flags.provider]} conectado.`
-          : (flags.message ?? `Falha ao conectar ${PROVIDER_LABEL[flags.provider]}.`),
+          : (flags.message ?? `Não foi possível conectar ${PROVIDER_LABEL[flags.provider]}.`),
     });
     clearCallbackFlags();
     data.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (data.erroDeCarregamento) {
+    return (
+      <AdminLayout active="integracoes" title="Integrações">
+        <InlineError message={data.erroDeCarregamento} variant="banner" />
+      </AdminLayout>
+    );
+  }
 
   if (data.loading) {
     return (
@@ -238,6 +263,7 @@ export function AdminIntegrationsPage() {
             label: "E-mail",
             content: (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {/* eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc18 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio). */}
                 {data.connections.map((connection) => {
                   const badge = statusBadge(connection.status);
                   const error = connectError[connection.provider] || connection.errorMessage;
@@ -285,7 +311,7 @@ export function AdminIntegrationsPage() {
                       ) : null}
 
                       {error ? (
-                        <p className="break-words font-sans text-[11px] text-danger">{error}</p>
+                        <InlineError message={error} className="break-words text-[11px]" />
                       ) : null}
 
                       <div className="flex justify-end gap-2 pt-1">
@@ -429,11 +455,6 @@ function ConnectMicrosoftDialog({
 
   return (
     <Dialog
-      // Diálogo controlado externamente (aberto pelo botão "Conectar" do card, não por este
-      // gatilho) — `trigger` é obrigatório na API do `Dialog` (`RadixDialog.Trigger asChild`,
-      // que exige exatamente 1 elemento filho encaminhável por ref); um `span` oculto satisfaz
-      // o contrato sem nunca ser clicado de fato.
-      trigger={<span aria-hidden hidden />}
       title="Conectar Microsoft 365"
       description="O Tenant ID (Directory ID) identifica a organização no Entra ID — disponível no Azure Portal, em Microsoft Entra ID › Visão geral."
       open={open}

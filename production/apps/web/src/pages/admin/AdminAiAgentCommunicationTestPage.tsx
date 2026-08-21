@@ -1,5 +1,6 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useRef, useState } from "react";
-import { Badge, type BadgeVariant, Button } from "design-system";
+import { Badge, type BadgeVariant, Button, SectionCard } from "design-system";
 import { getAiRun, runAgent, type AgentTargetType, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
@@ -74,7 +75,7 @@ export function AdminAiAgentCommunicationTestPage() {
       title="Testar: Comunicação"
       description="Teste real do agente de Comunicação — lê comunicações reais do alvo e resume, sem enviar nada (sempre dry-run)."
     >
-      <div className="flex max-w-md flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+      <SectionCard bodyClassName="flex max-w-md flex-col gap-3">
         <div className="flex gap-2">
           <select
             id="comm-test-target-type"
@@ -102,8 +103,8 @@ export function AdminAiAgentCommunicationTestPage() {
         >
           {triggering ? "Testando…" : "Testar agente"}
         </Button>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
-      </div>
+        {error ? <InlineError message={error} /> : null}
+      </SectionCard>
 
       {run ? (
         <div
@@ -120,7 +121,7 @@ export function AdminAiAgentCommunicationTestPage() {
             <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
           ) : null}
           {run.errorMessage ? (
-            <p className="font-sans text-[11px] text-danger">{run.errorMessage}</p>
+            <InlineError message={run.errorMessage} className="text-[11px]" />
           ) : null}
         </div>
       ) : null}

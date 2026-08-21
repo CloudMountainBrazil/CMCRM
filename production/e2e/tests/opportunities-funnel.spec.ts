@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 3 (doc 10 §3), critério de validação central: "criar uma oportunidade real, movê-la
@@ -12,7 +14,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase3-funil-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase3 Funil E2E ${stamp}`;
 const companyName = `Empresa Funil E2E ${stamp}`;
 const opportunityName = `Oportunidade Funil E2E ${stamp}`;
@@ -34,11 +36,8 @@ test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha �
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -66,8 +65,13 @@ test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha �
   // Novo Lead -> Qualificação -> Diagnóstico -> Proposta Enviada: 3 movimentos sem exigência.
   for (let i = 0; i < 3; i += 1) {
     await card().focus();
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(300);
+    // Sinal real do PATCH assíncrono de mudança de etapa terminar (achado real: um
+    // `waitForTimeout(300)` fixo aqui arriscava disparar o próximo ArrowRight antes do
+    // PATCH anterior persistir, corrompendo a ordem das transições).
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes("/stage") && response.request().method() === "PATCH"),
+      page.keyboard.press("ArrowRight"),
+    ]);
   }
 
   // Proposta Enviada -> Negociação exige nextAction + expectedCloseDate reais (item 43 do
@@ -84,8 +88,10 @@ test("oportunidade real: criar, mover pelo funil completo e fechar como Ganha �
   // Negociação -> Ganha: fecha a oportunidade de verdade (persistido no Postgres via
   // PATCH /opportunities/:id/stage real, grava opportunity_stage_history).
   await card().focus();
-  await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(300);
+  await Promise.all([
+    page.waitForResponse((response) => response.url().includes("/stage") && response.request().method() === "PATCH"),
+    page.keyboard.press("ArrowRight"),
+  ]);
 
   // Critério "tudo persistido": recarrega a página (estado local do React é descartado) e
   // confirma que o fechamento sobreviveu, lendo de volta via GET /opportunities real.

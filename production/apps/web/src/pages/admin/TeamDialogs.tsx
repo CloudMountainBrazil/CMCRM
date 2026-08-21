@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -95,7 +96,7 @@ export function EditTeamDialog({
             options={managerOptions}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button
           type="button"
           disabled={submitting || name.trim().length === 0}
@@ -133,7 +134,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
           variant="secondary"
           disabled={busy}
           onClick={() =>
-            run(() => setTeamActive(team.id, !team.isActive), "Não foi possível alterar a equipe.")
+            run(() => setTeamActive(team.id, !team.isActive), "Não foi possível salvar a equipe.")
           }
         >
           {team.isActive ? "Desativar" : "Reativar"}
@@ -142,12 +143,12 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
           type="button"
           variant="secondary"
           disabled={busy}
-          onClick={() => run(() => deleteTeam(team.id), "Não foi possível excluir a equipe.")}
+          onClick={() => run(() => deleteTeam(team.id), "Não foi possível remover a equipe.")}
         >
-          Excluir
+          Remover
         </Button>
       </div>
-      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+      {error ? <InlineError message={error} className="text-[11px]" /> : null}
     </div>
   );
 }

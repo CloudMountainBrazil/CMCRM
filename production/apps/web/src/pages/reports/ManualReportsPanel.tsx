@@ -1,3 +1,5 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Button,
@@ -8,6 +10,7 @@ import {
   MetricBarChart,
   MetricLineChart,
   PipelineFunnelChart,
+  SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -109,11 +112,7 @@ export function ManualReportsPanel() {
   useEffect(() => {
     listReportDefinitions()
       .then(setDefinitions)
-      .catch((err) =>
-        setListError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios salvos.",
-        ),
-      )
+      .catch((err) => setListError(mensagemDeCarregamento(err, "os relatórios salvos")))
       .finally(() => setListLoading(false));
   }, []);
 
@@ -216,7 +215,7 @@ export function ManualReportsPanel() {
 
   function renderSavedReportsBody(): ReactNode {
     if (listLoading) return <SkeletonStack widths={["40%", "60%"]} />;
-    if (listError) return <p className="font-sans text-xs text-danger">{listError}</p>;
+    if (listError) return <InlineError message={listError} className="text-xs" />;
     if (definitions.length === 0) {
       return (
         <EmptyState
@@ -225,33 +224,42 @@ export function ManualReportsPanel() {
         />
       );
     }
+    /*
+     * doc 19 Fase 6: a superfície do item vira SectionCard, mas o <ul>/<li> FICA. Relatórios
+     * salvos são uma lista de verdade — trocar a marcação por <section> tira a contagem que o
+     * leitor de tela anuncia, e a report-definitions.spec.ts ancora em locator(li)
+     * justamente porque é assim que a tela sempre se descreveu.
+     */
     return (
       <ul className="flex flex-col gap-2">
         {definitions.map((def) => (
-          <li
-            key={def.id}
-            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
-                <p className="font-sans text-[11px] text-text-muted">
-                  {REPORT_METRIC_LABELS[def.metric]}
-                  {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
-                  {REPORT_CHART_TYPE_LABELS[def.chartType]}
-                  {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
-                </p>
+          <li key={def.id}>
+            <SectionCard bodyClassName="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="font-sans text-[13px] font-medium text-text">{def.name}</p>
+                  <p className="font-sans text-[11px] text-text-muted">
+                    {REPORT_METRIC_LABELS[def.metric]}
+                    {def.dimension ? ` · ${REPORT_DIMENSION_LABELS[def.dimension]}` : ""} ·{" "}
+                    {REPORT_CHART_TYPE_LABELS[def.chartType]}
+                    {def.createdByName ? ` · criado por ${def.createdByName}` : ""}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button type="button" variant="secondary" onClick={() => void handleOpen(def.id)}>
+                    Abrir
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => void handleDelete(def.id)}
+                  >
+                    Remover
+                  </Button>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <Button type="button" variant="secondary" onClick={() => void handleOpen(def.id)}>
-                  Abrir
-                </Button>
-                <Button type="button" variant="secondary" onClick={() => void handleDelete(def.id)}>
-                  Remover
-                </Button>
-              </div>
-            </div>
-            {renderOpenedReportBody(def.id)}
+              {renderOpenedReportBody(def.id)}
+            </SectionCard>
           </li>
         ))}
       </ul>
@@ -260,8 +268,7 @@ export function ManualReportsPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
-        <h3 className="font-sans text-sm font-semibold text-text">Montar relatório</h3>
+      <SectionCard title="Montar relatório" headingLevel={3} bodyClassName="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Métrica" htmlFor="report-metric">
             <Select
@@ -306,7 +313,7 @@ export function ManualReportsPanel() {
               id="report-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Win rate por vendedor"
+              placeholder="Ex.: Taxa de vitória por vendedor"
             />
           </Field>
         </div>
@@ -340,7 +347,7 @@ export function ManualReportsPanel() {
             />
           </Field>
         </div>
-        {formError ? <p className="font-sans text-[12px] text-danger">{formError}</p> : null}
+        {formError ? <InlineError message={formError} /> : null}
         <div className="flex gap-2">
           <Button
             type="button"
@@ -355,7 +362,7 @@ export function ManualReportsPanel() {
           </Button>
         </div>
         {previewData ? <div className="mt-2">{renderReportData(previewData)}</div> : null}
-      </div>
+      </SectionCard>
 
       <div className="flex flex-col gap-3">
         <h3 className="font-sans text-sm font-semibold text-text">Relatórios salvos</h3>

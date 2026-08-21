@@ -1,4 +1,6 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
   Activity,
@@ -12,7 +14,17 @@ import {
   Target,
   Users,
 } from "lucide-react";
-import { Badge, type BadgeVariant, EmptyState, SkeletonStack, Tabs } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  CARD_PADDING,
+  CARD_SURFACE,
+  EmptyState,
+  PAGE_FRAME,
+  PageHeader,
+  SkeletonStack,
+  Tabs,
+} from "design-system";
 import { ACTION_LABEL, summarizeChanges } from "../admin/AdminAuditTrailPage.js";
 import { type AuditLogEntryDto, listAuditLog } from "../../api/audit.js";
 import { getCompany, type CompanyDetailDto } from "../../api/companies.js";
@@ -34,6 +46,8 @@ import { CompanyHierarchyTab } from "./CompanyHierarchyTab.js";
 import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 
 const COMMUNICATION_STATUS_LABEL: Record<CommunicationStatus, string> = {
   aguardando_humano: "Aguardando humano",
@@ -46,30 +60,6 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
   em_atendimento: "success",
   resolvida: "inactive",
 };
-
-function AccountCard({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        {title}
-      </h4>
-      {children}
-    </div>
-  );
-}
-
-function ListRow({ name, meta }: { name: string; meta?: string }) {
-  return (
-    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
-      <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
-    </div>
-  );
-}
-
-function CardEmpty({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
-}
 
 /** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (doc 10 §2 item 9: nenhuma fase promete o que não construiu). */
 function ModuleNotBuiltYet({
@@ -112,6 +102,8 @@ export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
   const navigate = useNavigate();
   const [company, setCompany] = useState<CompanyDetailDto | null>(null);
+  /** F03 (doc 21): "Cadastrar CNPJ", no card de enriquecimento, abre este mesmo diálogo. */
+  const [editandoEmpresa, setEditandoEmpresa] = useState(false);
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [communications, setCommunications] = useState<CommunicationDto[]>([]);
@@ -119,6 +111,8 @@ export function CompanyDetailPage() {
   const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  /** Fase 8 do doc 19: falhar ao ler não é o mesmo que não existir. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   /**
    * Fase 4 do doc 14: o enriquecimento altera colunas da própria empresa (razão social, CNAE,
    * situação cadastral, headcount) e cria contatos novos. Sem um gatilho de recarga, a ficha
@@ -130,9 +124,16 @@ export function CompanyDetailPage() {
 
   const companyId = params.companyId;
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` (mesmo padrão
+   * de `OpportunityDetailPage.tsx`) — popula 6 estados a partir de DUAS chamadas paralelas
+   * (empresa/pessoas/oportunidades/comunicações + audit log à parte, com fallback próprio de
+   * 403). `useAsyncData` devolve um único `data`; não há ganho real em encaixar isso à força.
+   */
   useEffect(() => {
     if (!companyId) return;
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: carga de 6 estados via 2 fetches paralelos, não um caso simples de `useAsyncData`.
     setLoading(true);
     setNotFound(false);
     Promise.all([
@@ -149,11 +150,16 @@ export function CompanyDetailPage() {
         setCommunications(communicationData);
         setLoading(false);
       })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
+      .catch((erro: unknown) => {
+        if (cancelled) return;
+        /*
+         * Fase 8 do doc 19: 404 significa "esta empresa não existe"; 500, 403 e queda de rede
+         * significam "não deu para saber". Traduzir os três como "não encontrada" fazia a tela
+         * afirmar algo sobre o dado que ela não conseguiu ler.
+         */
+        if (erro instanceof ApiError && erro.status === 404) setNotFound(true);
+        else setErroDeCarregamento(mensagemDeCarregamento(erro, "esta empresa"));
+        setLoading(false);
       });
     // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
     // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
@@ -172,15 +178,27 @@ export function CompanyDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+
+  if (erroDeCarregamento) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError message={erroDeCarregamento} variant="banner" />
       </div>
     );
   }
 
   if (notFound || !company) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Empresa não encontrada"
           description="Esta empresa não existe ou você não tem acesso a ela."
@@ -190,25 +208,34 @@ export function CompanyDetailPage() {
   }
 
   const statusBadge = companyStatusBadge(company);
+  const linhaDeContexto = [
+    company.ownerName ? `Responsável ${company.ownerName}` : null,
+    segmentLabel(company),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[19px] font-semibold text-text">{company.name}</h1>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
+        eyebrow="Empresa"
+        title={company.name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
-          </div>
-          <div className="flex gap-2">
-            <EditCompanyDialog company={company} onUpdated={setCompany} />
-          </div>
-        </div>
-        <span className="font-sans text-xs text-text-soft">
-          {[company.ownerName ? `Responsável ${company.ownerName}` : null, segmentLabel(company)]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
+            <span>{linhaDeContexto}</span>
+          </span>
+        }
+        actions={
+          <EditCompanyDialog
+            company={company}
+            onUpdated={setCompany}
+            open={editandoEmpresa}
+            onOpenChange={setEditandoEmpresa}
+          />
+        }
+      />
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}
@@ -233,7 +260,7 @@ export function CompanyDetailPage() {
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
                       <button
                         type="button"
-                        className="text-[11px] text-accent hover:underline"
+                        className="-my-1 inline-block py-1 text-[11px] text-accent hover:underline"
                         onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
                       >
                         {company.economicGroupName}
@@ -272,7 +299,11 @@ export function CompanyDetailPage() {
                  * identidade e pessoas na primeira linha, enriquecimento na segunda.
                  */}
                 <div className="md:col-span-2">
-                  <CompanyEnrichmentCard company={company} onCompanyChanged={reload} />
+                  <CompanyEnrichmentCard
+                    company={company}
+                    onCompanyChanged={reload}
+                    onCadastrarCnpj={() => setEditandoEmpresa(true)}
+                  />
                 </div>
                 <AccountCard title="Próximos passos">
                   {company.nextAction ? (
@@ -460,7 +491,7 @@ export function CompanyDetailPage() {
                       title={title}
                     >
                       <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
-                        <span>{new Date(entry.createdAt).toLocaleString("pt-BR")}</span>
+                        <span>{formatEventTimestamp(entry.createdAt)}</span>
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>
                         <span>·</span>

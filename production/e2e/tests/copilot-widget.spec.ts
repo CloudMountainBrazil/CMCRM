@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 20 (doc 12 §3) — copiloto flutuante: os 4 critérios reais de validação da fase, num
@@ -25,17 +27,14 @@ const stamp = Date.now();
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
 const adminEmail = `admin@fase20-copilot-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase20 Copilot E2E ${stamp}`;
 
 const AI_RESPONSE_TIMEOUT_MS = 100_000; // loop real de tools + chamada real de IA — doc 12 §3 Fase 20, pode levar até ~60-90s
 
 async function loginRealUser(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -43,11 +42,8 @@ async function loginRealUser(page: Page, email: string, password: string) {
 
 /** Mesmo helper genérico de `setup-and-permissions.spec.ts`: resolve a troca de senha temporária forçada pelo Keycloak (`input[type="password"]`, não depende de ids do tema). */
 async function loginWithForcedPasswordChange(page: Page, email: string, temporaryPassword: string, newPassword: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");
@@ -165,7 +161,6 @@ test.describe("Copiloto flutuante (Fase 20) — validação real de ponta a pont
       data: { name: "Vendedor De Fora E2E", email: vendedorForaEmail, permissionProfileSlug: "executivo-comercial", teamId: outroTeamId },
     });
     expect(vendedorForaInviteResponse.ok()).toBeTruthy();
-    const vendedorForaId = (await vendedorForaInviteResponse.json()).id as string;
     const vendedorForaName = "Vendedor De Fora E2E";
 
     // ── 4. Empresa real + oportunidade real (dono = vendedor bom) + proposta real com
@@ -233,9 +228,12 @@ test.describe("Copiloto flutuante (Fase 20) — validação real de ponta a pont
     // Critério 1: cita a data real — aceita formato numérico (dd/mm ou ISO) OU nome do mês
     // por extenso em português com dia sem zero à esquerda (achado real ao rodar: o modelo
     // respondeu "1º de setembro de 2026" para "01"/"09", não "01"/"09" literais).
-    const [validUntilYear, validUntilMonth, validUntilDay] = validUntilIsoDate.split("-");
+    // `toISOString().slice(0, 10)` sempre produz exatamente 3 partes YYYY-MM-DD (garantia da
+    // spec de `Date`) — as asserções de não-nulo são seguras aqui, o `noUncheckedIndexedAccess`
+    // do tsconfig só não consegue provar isso estaticamente para um `.split(...)` genérico.
+    const [validUntilYear, validUntilMonth, validUntilDay] = validUntilIsoDate.split("-") as [string, string, string];
     const MONTH_NAMES_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-    const validUntilMonthName = MONTH_NAMES_PT[Number(validUntilMonth) - 1];
+    const validUntilMonthName = MONTH_NAMES_PT[Number(validUntilMonth) - 1]!; // mes 1-12 sempre indexa dentro do array de 12 nomes
     const validUntilDayNumber = String(Number(validUntilDay));
     const proposalAnswerTextLower = proposalAnswerText.toLowerCase();
     const mentionsRealDate =

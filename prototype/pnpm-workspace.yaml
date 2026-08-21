@@ -2,6 +2,11 @@ packages:
   - "apps/*"
   - "packages/*"
   - "e2e"
+  # doc 19 Fase 0 (D07): o design system foi PROMOVIDO para production/packages/design-system.
+  # A seta de dependência entre as duas árvores foi invertida de propósito: quem é histórico
+  # (o protótipo) passa a depender de quem é produção, nunca o contrário. `prototype/apps/web`
+  # continua resolvendo `design-system: workspace:*` sem nenhuma alteração no seu package.json.
+  - "../production/packages/design-system"
 overrides:
   # Achado real ao investigar 2 vulnerabilidades HIGH sinalizadas pelo Dependabot no
   # branch default (08/08/2026), mesmo padrão já aplicado em production/pnpm-workspace.yaml

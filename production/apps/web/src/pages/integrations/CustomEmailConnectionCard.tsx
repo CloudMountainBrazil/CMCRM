@@ -1,13 +1,17 @@
-import { forwardRef, useEffect, useState } from "react";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, type UseFormRegisterReturn } from "react-hook-form";
 import { z } from "zod";
-import { Badge, Button, Dialog, Field, Input, SkeletonStack } from "design-system";
+import { Badge, Button, Dialog, Field, Input, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type {
   CustomEmailConnectionDto,
   CustomEmailConnectionSummaryDto,
 } from "../../api/integrations.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const schema = z.object({
   imapHost: z.string().min(1, "Informe o host IMAP."),
@@ -41,7 +45,7 @@ function statusBadge(status: CustomEmailConnectionSummaryDto["status"]): {
 
 function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR");
+  return formatEventTimestamp(iso);
 }
 
 /**
@@ -64,20 +68,19 @@ export function CustomEmailConnectionCard({
   saveConnection: (dto: CustomEmailConnectionDto) => Promise<CustomEmailConnectionSummaryDto>;
   disconnectConnection: () => Promise<CustomEmailConnectionSummaryDto>;
 }) {
-  const [connection, setConnection] = useState<CustomEmailConnectionSummaryDto | null>(null);
-  const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [banner, setBanner] = useState<{ tone: "success" | "danger"; text: string } | null>(null);
 
-  function refetch() {
-    setLoading(true);
-    getConnection()
-      .then(setConnection)
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função a cada chamada manual
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(refetch, [])` (função nomeada
+   * reaproveitada, mas SEM `await` em nenhum call site) para `useAsyncData` — `refetch()` do
+   * hook substitui a função local de mesmo nome.
+   */
+  const connectionQuery = useAsyncData<CustomEmailConnectionSummaryDto>(getConnection, []);
+  const connection = connectionQuery.data;
+  const loading = connectionQuery.loading;
+  const refetch = connectionQuery.refetch;
 
   async function handleDisconnect() {
     setDisconnecting(true);
@@ -95,18 +98,33 @@ export function CustomEmailConnectionCard({
     }
   }
 
+  /*
+   * Fase 8 do doc 19: erro antes do esqueleto. `connection` só fica null para sempre quando a
+   * leitura falhou — e era esse o caso em que o gate de baixo prendia o cartão girando.
+   */
+  if (connectionQuery.error) {
+    return (
+      <SectionCard>
+        <InlineError
+          message={mensagemDeCarregamento(connectionQuery.error, "a conexão de e-mail")}
+          variant="banner"
+        />
+      </SectionCard>
+    );
+  }
+
   if (loading || !connection) {
     return (
-      <div className="rounded-ds border border-border bg-surface p-4">
+      <SectionCard>
         <SkeletonStack widths={["40%", "60%"]} />
-      </div>
+      </SectionCard>
     );
   }
 
   const badge = statusBadge(connection.status);
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
@@ -133,7 +151,7 @@ export function CustomEmailConnectionCard({
         </p>
       ) : null}
       {connection.errorMessage ? (
-        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -163,7 +181,7 @@ export function CustomEmailConnectionCard({
           refetch();
         }}
       />
-    </div>
+    </SectionCard>
   );
 }
 
@@ -227,7 +245,6 @@ function CustomEmailConnectionDialog({
 
   return (
     <Dialog
-      trigger={<span aria-hidden hidden />}
       title="Conectar e-mail (IMAP/SMTP)"
       description="A conexão é testada de verdade (handshake real) antes de salvar — se a credencial não autenticar, nada é persistido."
       open={open}
@@ -235,9 +252,7 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            IMAP (recebimento)
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">IMAP (recebimento)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -270,9 +285,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            SMTP (envio)
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">SMTP (envio)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -305,9 +318,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Credenciais
-          </span>
+          <span className="font-sans text-[13px] font-semibold text-text">Credenciais</span>
           <Field
             label="Usuário"
             htmlFor="ce-username"
@@ -337,7 +348,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         {submitError ? (
-          <p className="break-words font-sans text-[11px] text-danger">{submitError}</p>
+          <InlineError message={submitError} className="break-words text-[11px]" />
         ) : null}
 
         <Button type="submit" disabled={submitting}>

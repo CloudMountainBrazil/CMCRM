@@ -1,6 +1,7 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, type NavigateFn } from "@tanstack/react-router";
-import { InlineError } from "../../shared/InlineError.js";
 import {
   Badge,
   type BadgeVariant,
@@ -8,10 +9,14 @@ import {
   Checkbox,
   DistributionPieChart,
   EmptyState,
+  KpiCard,
+  KpiRow,
   MeterTile,
+  PAGE_FRAME,
+  PageHeader,
   PipelineFunnelChart,
+  SectionCard,
   SkeletonStack,
-  StatTile,
 } from "design-system";
 import {
   generateDailyBriefing,
@@ -22,30 +27,63 @@ import {
   type DigestChannel,
   type DigestPreferencesDto,
   type MyDayBlock,
+  type TodayBlockKey,
   type TodayOverviewDto,
 } from "../../api/today.js";
 import { decideApprovalItem } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
+import { CreateSalesTargetDialog } from "../../shared/CreateSalesTargetDialog.js";
+import { formatEventDateShort, formatEventTime } from "../../shared/datetime.js";
+import {
+  formatCount,
+  formatPercentFromPoints,
+  formatPercentFromRatio,
+  formatScoreInline,
+} from "../../shared/number.js";
 import { formatCurrencyBRL, formatDeltaPct, formatDeltaPts } from "./format.js";
 
 /**
- * **Meu Dia — o centro de operação** (doc 14 §2 Fase 6, escopo 2; D17).
+ * **Meu Dia — o centro de operação** (doc 14 §2 Fase 6, escopo 2; D17), reconstruído sobre a
+ * fundação de interface na **Fase 1 do doc 19** (Reinventário).
  *
  * A tela era um mostruário de indicadores: 7 requisições independentes, aprovações só da
- * categoria `ia`, e o mesmo conteúdo para vendedor e gestor. Agora ela responde à pergunta que
- * o usuário faz ao abrir o CRM de manhã — *o que exige a minha decisão hoje?* — em quatro
- * blocos, com **uma** requisição (`GET /today/overview`).
+ * categoria `ia`, e o mesmo conteúdo para vendedor e gestor. O doc 14 resolveu isso — ela
+ * responde à pergunta que o usuário faz ao abrir o CRM de manhã (*o que exige a minha decisão
+ * hoje?*) com **uma** requisição (`GET /today/overview`).
  *
- * **Layout fixo, blocos opcionais** (decisão do dono do produto, D17): a posição de cada bloco
- * é a mesma para todo mundo; o que muda é quais estão ligados, salvo por usuário. "Central de
- * pendências" não é desligável — é a razão de a tela existir.
+ * **Layout fixo, blocos opcionais** (D17): a posição de cada bloco é a mesma para todo mundo;
+ * o que muda é quais estão ligados, salvo por usuário. "Central de pendências" não é
+ * desligável — é a razão de a tela existir.
  *
- * Fase 2 (doc 18 §2 item 2): componente decomposto (cc83 → orquestrador + 8 subcomponentes
- * abaixo, um por bloco do painel + a personalização). Cada bloco já tinha seu próprio
- * comentário `BLOCO N` delimitando a seção no JSX original — a decomposição segue exatamente
- * esses limites, sem mudar nenhuma prop consumida (mesmo dado, mesma renderização, mesmos
- * callbacks). Comportamento provado igual por `TodayPage.test.tsx` (baseline escrito e verde
- * ANTES da decomposição, sem alterar nenhuma asserção depois).
+ * O que a Fase 1 do doc 19 mudou, e por quê:
+ *
+ * 1. **Anatomia única na faixa de KPI.** Os quatro indicadores do painel comercial eram três
+ *    `StatTile` + um `MeterTile`, e o quarto ("Cobertura de stakeholders") invertia rótulo e
+ *    valor em relação aos outros três. Agora são quatro `KpiCard` na mesma `KpiRow`: rótulo →
+ *    valor (+ escala) → variação → legenda, sempre. `MeterTile` continua existindo, mas em
+ *    "Minhas metas", onde a barra de progresso É a informação — não na faixa, onde ela era
+ *    apenas uma quarta anatomia.
+ * 2. **Escala explícita em todo score.** `formatScore`/`formatScoreInline` respondem ao "48 de
+ *    quanto" do inventário: o health score de conta aparecia como um `48` solto.
+ * 3. **Todo estado vazio tem AÇÃO.** "Você ainda não criou nenhuma meta pessoal" era uma frase
+ *    solta num canto; agora é um `EmptyState` com o botão que cria a meta ali mesmo,
+ *    reaproveitando o diálogo real de `/app/reports` (extraído para `shared/`, uma
+ *    implementação só). A exceção é deliberada e está anotada em `PendingList`.
+ * 4. **Cada bloco carrega e falha sozinho** (entregável 5; achado A06 do §3 do doc 19). O
+ *    agregador continua sendo UMA requisição, como a Fase 6 do doc 14 decidiu — o que mudou é
+ *    que a falha deixou de ser da resposta e passou a ser do bloco: `blockErrors` traz uma
+ *    mensagem por bloco, e o bloco que falhou mostra o próprio erro enquanto os outros seguem
+ *    com dado real. Antes, o 500 do cálculo de saúde de conta apagava aprovações, pipeline,
+ *    agenda e equipe de uma vez.
+ * 5. **Formatadores únicos.** Percentual pela função com a UNIDADE no nome
+ *    (`formatPercentFromPoints` para 0–100, `formatPercentFromRatio` para 0–1 — trocar as duas
+ *    dá 100× de erro), e data/hora pelos helpers ancorados em América/São Paulo, no lugar das
+ *    chamadas locais a `toLocaleDateString`/`toLocaleTimeString` que caíam no fuso do
+ *    navegador.
+ *
+ * Fase 2 (doc 18 §2 item 2): componente decomposto (orquestrador + um subcomponente por bloco).
+ * A decomposição segue os limites dos comentários `BLOCO N` do JSX original e é provada por
+ * `TodayPage.test.tsx`.
  */
 
 const BLOCK_LABELS: Record<MyDayBlock, string> = {
@@ -89,6 +127,34 @@ const TARGET_LABEL: Record<string, string> = {
 };
 
 /**
+ * Largura mínima para o valor no `Badge`, para a coluna não dançar entre linhas.
+ *
+ * `formatCurrencyBRL` abrevia acima de mil e não abrevia abaixo (decisão consciente registrada
+ * no §5.0.5 do doc 19): `"R$ 0,00"` e `"R$ 540mil"` aparecem na mesma lista, com larguras bem
+ * diferentes. Fixar o piso e usar `tabular-nums` mantém a borda direita dos badges alinhada.
+ */
+const VALUE_BADGE = "min-w-[92px] justify-center tabular-nums";
+
+/**
+ * Um estado vazio **afirma** ausência ("nenhum snapshot registrado", "nenhuma oportunidade
+ * aberta"). Quando a leitura do bloco falhou, essa afirmação é falsa: ninguém sabe o que
+ * existe do outro lado. Nesse caso o banner de erro do bloco fala sozinho.
+ *
+ * Achado da própria prova de resiliência da Fase 1: com a falha injetada em
+ * `readAccountsAtRisk`, o bloco mostrava o erro E, ao lado, "Nenhum snapshot de saúde
+ * registrado" — duas mensagens contraditórias no mesmo espaço.
+ */
+function canAssertEmpty(
+  blockErrors: TodayOverviewDto["blockErrors"],
+  block: TodayBlockKey,
+): boolean {
+  return !blockErrors[block];
+}
+
+/** Estado vazio dentro de uma coluna estreita — mesma anatomia, moldura menor. */
+const EMPTY_INLINE = "px-3.5 py-4";
+
+/**
  * Progresso de meta respeitando a UNIDADE da métrica: "0 de 1.500.000" sem moeda, ao lado de
  * um rótulo que diz "Receita ganha", é o tipo de número que o leitor tem de adivinhar.
  */
@@ -97,73 +163,93 @@ function formatTargetProgress(actual: number, target: number, unit: string): str
     return `${formatCurrencyBRL(actual)} de ${formatCurrencyBRL(target)}`;
   }
   const suffix = unit && unit !== "count" ? ` ${unit}` : "";
-  return `${actual.toLocaleString("pt-BR")} de ${target.toLocaleString("pt-BR")}${suffix}`;
+  return `${formatCount(actual)} de ${formatCount(target)}${suffix}`;
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return "—";
-  return new Date(value).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+/**
+ * Como o delta de saúde de conta é LIDO — cor e sinal saem daqui, não de um ternário no JSX.
+ *
+ * A direção é semântica, o mesmo princípio de `delta.trend` no `KpiCard`: queda de saúde é
+ * ruim (vermelho), recuperação é boa (verde), e sem série comparável não há cor nenhuma a
+ * afirmar. Antes, o JSX pintava a variação de vermelho SEMPRE — inclusive quando o bloco caía
+ * no fallback de "piores scores atuais", onde o delta pode ser positivo.
+ */
+function accountDeltaVariant(delta: number | null): BadgeVariant {
+  if (delta === null) return "inactive";
+  return delta < 0 ? "danger" : "success";
 }
 
-function formatTime(value: string): string {
-  return new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+/** O sufixo da variação, já com o sinal explícito. Sem variação, string vazia. */
+function accountDeltaSuffix(delta: number | null): string {
+  if (delta === null || delta === 0) return "";
+  return ` (${delta > 0 ? "+" : "−"}${Math.abs(delta)})`;
 }
 
-function Section({
-  title,
-  subtitle,
-  action,
-  children,
+/** Dia/mês de um `timestamptz`, ancorado no fuso do produto — nunca no do navegador. */
+function formatDayMonth(value: string | null): string {
+  return value ? formatEventDateShort(value) : "—";
+}
+
+/**
+ * O erro DESTE bloco. Renderiza no topo do corpo do bloco, acima do que carregou.
+ *
+ * Fase 1 do doc 19, entregável 5: um bloco pode falhar em parte (a agenda tem três fontes) e
+ * ainda ter o que mostrar — por isso o erro acompanha o conteúdo em vez de substituí-lo.
+ */
+function BlockError({
+  blockErrors,
+  block,
 }: {
-  title: string;
-  subtitle?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
+  blockErrors: TodayOverviewDto["blockErrors"];
+  block: TodayBlockKey;
 }) {
-  return (
-    <section className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-4">
-      <header className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col gap-0.5">
-          <h2 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            {title}
-          </h2>
-          {subtitle ? <p className="font-sans text-[11px] text-text-muted">{subtitle}</p> : null}
-        </div>
-        {action}
-      </header>
-      {children}
-    </section>
-  );
+  const message = blockErrors[block];
+  if (!message) return null;
+  return <InlineError message={message} variant="banner" className="mb-2.5" />;
 }
 
 /** BLOCO 1 — central de pendências. Sempre visível (não é desligável). */
 function PendingSection({
   pending,
   pendingCount,
+  blockErrors,
   navigate,
   onDecide,
 }: {
   pending: TodayOverviewDto["pending"];
   pendingCount: number;
+  blockErrors: TodayOverviewDto["blockErrors"];
   navigate: NavigateFn;
   onDecide: (approvalId: string, itemId: string, decision: "aprovado" | "rejeitado") => void;
 }) {
   return (
-    <Section
+    <SectionCard
       title="Central de pendências"
-      subtitle={
+      description={
         pendingCount === 0
           ? "Nada exige sua decisão agora."
           : `${pendingCount} ${pendingCount === 1 ? "item espera" : "itens esperam"} por você`
       }
+      bodyClassName="flex flex-col gap-3.5"
     >
+      <BlockError blockErrors={blockErrors} block="pendencias" />
+
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">
             Aprovações ({pending.approvals.length})
           </h3>
-          {pending.approvals.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">Nenhuma aprovação pendente.</p>
+          {pending.approvals.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhuma aprovação pendente"
+              description="Nada esperando a sua alçada agora."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/approvals" })}>
+                  Abrir fila de aprovações
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {pending.approvals.slice(0, 6).map((approval) => (
@@ -185,7 +271,7 @@ function PendingSection({
                       ? ` · alçada nível ${approval.requiredTierLevel}`
                       : ""}
                     {approval.deadlineAt
-                      ? ` · prazo ${formatDate(approval.deadlineAt)}${approval.overdue ? " (vencido)" : ""}`
+                      ? ` · prazo ${formatDayMonth(approval.deadlineAt)}${approval.overdue ? " (vencido)" : ""}`
                       : ""}
                     {approval.requestedByUserName
                       ? ` · pedido por ${approval.requestedByUserName}`
@@ -217,7 +303,7 @@ function PendingSection({
                   <button
                     type="button"
                     onClick={() => navigate({ to: "/app/approvals" })}
-                    className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     Abrir fila completa
                   </button>
@@ -227,12 +313,24 @@ function PendingSection({
           )}
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">
             Recomendações de IA ({pending.aiRecommendations.length})
           </h3>
-          {pending.aiRecommendations.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">Nenhuma recomendação pendente.</p>
+          {pending.aiRecommendations.length === 0 && canAssertEmpty(blockErrors, "pendencias") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhuma recomendação pendente"
+              description="Os agentes não propuseram nada que precise da sua decisão agora."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => navigate({ to: "/app/intelligence/ai-analysis" })}
+                >
+                  Abrir Inteligência
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {pending.aiRecommendations.slice(0, 4).map((item) => (
@@ -268,7 +366,7 @@ function PendingSection({
           items={pending.overdueTasks.map((task) => ({
             id: task.id,
             label: task.title,
-            detail: `venceu em ${formatDate(task.dueAt)}`,
+            detail: `venceu em ${formatDayMonth(task.dueAt)}`,
           }))}
           onOpen={() => navigate({ to: "/app/tasks" })}
         />
@@ -286,7 +384,7 @@ function PendingSection({
           items={pending.waitingCommunications.map((communication) => ({
             id: communication.id,
             label: communication.contactName ?? communication.channel,
-            detail: `última mensagem ${formatDate(communication.lastMessageAt)}`,
+            detail: `última mensagem ${formatDayMonth(communication.lastMessageAt)}`,
           }))}
           onOpen={() => navigate({ to: "/app/communications" })}
         />
@@ -300,7 +398,7 @@ function PendingSection({
           onOpen={() => navigate({ to: "/app/leads" })}
         />
       </div>
-    </Section>
+    </SectionCard>
   );
 }
 
@@ -309,15 +407,27 @@ function CommercialPanelSection({
   commercial,
   funnelTotal,
   hasRealOrigins,
+  blockErrors,
+  navigate,
 }: {
   commercial: TodayOverviewDto["commercial"];
   funnelTotal: number;
   hasRealOrigins: boolean;
+  blockErrors: TodayOverviewDto["blockErrors"];
+  navigate: NavigateFn;
 }) {
+  const coverage = commercial.stakeholderCoverage;
   return (
-    <Section title="Painel comercial">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <StatTile
+    <SectionCard title="Painel comercial" bodyClassName="flex flex-col gap-3.5">
+      <BlockError blockErrors={blockErrors} block="painel_comercial" />
+
+      {/*
+        Os quatro indicadores passam pela MESMA anatomia (`KpiCard`), que é o entregável 1 da
+        Fase 1 do doc 19. `delta.trend` vem do backend já como direção SEMÂNTICA — em "tempo
+        médio de resposta", uma queda chega como `positivo`, porque menor é melhor ali.
+      */}
+      <KpiRow columns={4}>
+        <KpiCard
           label="Pipeline sob sua responsabilidade"
           value={formatCurrencyBRL(commercial.pipelineOwned.value)}
           delta={
@@ -328,11 +438,19 @@ function CommercialPanelSection({
                 }
               : undefined
           }
+          caption={
+            commercial.pipelineOwned.deltaPct !== undefined
+              ? "vs. 7 dias atrás"
+              : "Oportunidades abertas na sua carteira"
+          }
           sparklinePoints={commercial.pipelineOwned.sparkline}
         />
-        <StatTile
+        <KpiCard
           label="Tempo médio de resposta"
-          value={`${commercial.avgResponseTimeHours.value.toFixed(1)} h`}
+          value={`${commercial.avgResponseTimeHours.value.toLocaleString("pt-BR", {
+            minimumFractionDigits: 1,
+            maximumFractionDigits: 1,
+          })} h`}
           delta={
             commercial.avgResponseTimeHours.deltaPct !== undefined
               ? {
@@ -341,11 +459,12 @@ function CommercialPanelSection({
                 }
               : undefined
           }
+          caption="Média dos últimos 7 dias"
           sparklinePoints={commercial.avgResponseTimeHours.sparkline}
         />
-        <StatTile
+        <KpiCard
           label="Aprovação das recomendações de IA"
-          value={`${Math.round(commercial.aiRecommendationApprovalRate.value)}%`}
+          value={formatPercentFromPoints(commercial.aiRecommendationApprovalRate.value)}
           delta={
             commercial.aiRecommendationApprovalRate.deltaPts !== undefined
               ? {
@@ -354,13 +473,14 @@ function CommercialPanelSection({
                 }
               : undefined
           }
+          caption="Itens de IA decididos nos últimos 7 dias"
           sparklinePoints={commercial.aiRecommendationApprovalRate.sparkline}
         />
         {commercial.monthTarget ? (
-          <MeterTile
+          <KpiCard
             label={`Meta: ${commercial.monthTarget.label}`}
-            valueLabel={`${Math.round(commercial.monthTarget.attainmentRatio * 100)}%`}
-            pct={Math.max(0, Math.min(1, commercial.monthTarget.attainmentRatio)) * 100}
+            value={formatPercentFromRatio(commercial.monthTarget.attainmentRatio)}
+            scale="do alvo"
             caption={formatTargetProgress(
               commercial.monthTarget.actualValue,
               commercial.monthTarget.targetValue,
@@ -368,22 +488,33 @@ function CommercialPanelSection({
             )}
           />
         ) : (
-          <MeterTile
+          /*
+            Era o quarto ladrilho que INVERTIA rótulo e valor: um `MeterTile` cujo `valueLabel`
+            era "12/40", com o rótulo pesando mais que o número que ele nomeia. Agora o valor é
+            o número coberto e "de 40" é a escala, na tipografia de escala — a mesma resposta
+            que `formatScore` dá para o "48 de quanto".
+          */
+          <KpiCard
             label="Cobertura de stakeholders"
-            valueLabel={`${commercial.stakeholderCoverage.coveredCount}/${commercial.stakeholderCoverage.totalCount}`}
-            pct={
-              commercial.stakeholderCoverage.totalCount === 0
-                ? 0
-                : (commercial.stakeholderCoverage.coveredCount /
-                    commercial.stakeholderCoverage.totalCount) *
-                  100
-            }
+            value={formatCount(coverage.coveredCount)}
+            scale={`de ${formatCount(coverage.totalCount)}`}
             caption="Oportunidades abertas com decisor mapeado"
           />
         )}
-      </div>
+      </KpiRow>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/*
+       * Feedback do dono (F01, doc 21): "o gráfico de pipeline deve usar toda a extensão da
+       * página e não ficar só na metade". Eram duas colunas iguais, então o funil recebia
+       * metade da linha (medido: 483px de 1064 úteis a 1280px de viewport, 803 de 1704 a
+       * 1920) enquanto a pizza ao lado, limitada a 300px por decisão anterior, deixava ~500px
+       * de vazio à direita.
+       *
+       * A segunda coluna passa a valer exatamente a largura que a pizza usa; o funil fica com
+       * todo o resto da linha. Não é "funil em linha própria" porque isso jogaria a pizza
+       * sozinha numa linha inteira — o mesmo buraco, só que embaixo.
+       */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Funil</h3>
           {funnelTotal > 0 ? (
@@ -402,11 +533,19 @@ function CommercialPanelSection({
                 />
               </div>
             </div>
-          ) : (
-            <p className="font-sans text-[12px] text-text-muted">
-              Nenhuma oportunidade aberta na sua carteira — sem funil para mostrar.
-            </p>
-          )}
+          ) : null}
+          {funnelTotal === 0 && canAssertEmpty(blockErrors, "painel_comercial") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Sem funil para mostrar"
+              description="Nenhuma oportunidade aberta na sua carteira — o funil desenha o que existe, não um exemplo."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                  Criar oportunidade
+                </Button>
+              }
+            />
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">
@@ -414,51 +553,73 @@ function CommercialPanelSection({
           </h3>
           {hasRealOrigins ? (
             // Largura limitada: sem isto, a pizza esticava para a coluna inteira e ficava
-            // com o dobro da altura do funil ao lado, desalinhando a linha inteira.
+            // com o dobro da altura do funil ao lado, desalinhando a linha inteira. O teto
+            // continua aqui porque abaixo de `lg` a grade é de uma coluna só — sem ele, a
+            // pizza voltaria a esticar na largura inteira do telefone (F01, doc 21).
             <div className="max-w-[300px]">
               <DistributionPieChart
                 slices={commercial.originDistribution}
-                formatValue={(value) => String(value)}
+                formatValue={(value) => formatCount(value)}
               />
             </div>
-          ) : (
-            <p className="font-sans text-[12px] text-text-muted">
-              Nenhuma oportunidade aberta tem origem registrada — uma pizza de uma fatia só não diz
-              nada.
-            </p>
-          )}
+          ) : null}
+          {!hasRealOrigins && canAssertEmpty(blockErrors, "painel_comercial") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Sem origem registrada"
+              description="Nenhuma oportunidade aberta tem origem preenchida — uma pizza de uma fatia só não diz nada."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                  Preencher origem
+                </Button>
+              }
+            />
+          ) : null}
         </div>
       </div>
-    </Section>
+    </SectionCard>
   );
+}
+
+/** A linha de contexto do briefing: quando foi gerado, ou por que ainda não foi. */
+function briefingDescription(briefing: TodayOverviewDto["briefing"]): string {
+  if (!briefing.generatedAt)
+    return "Uma chamada de IA por dia, sob pedido — nada é gerado sozinho.";
+  return `Gerado hoje às ${formatEventTime(briefing.generatedAt)} · uma chamada de IA por dia`;
+}
+
+/** A mensagem de falha da GERAÇÃO — distinta da falha de CARREGAMENTO do bloco (`blockErrors`). */
+function briefingFailureMessage(briefing: TodayOverviewDto["briefing"]): string {
+  if (!briefing.errorMessage) return "A geração do briefing falhou.";
+  return `A geração do briefing falhou: ${briefing.errorMessage}`;
 }
 
 /** BLOCO 3 — briefing do dia. */
 function BriefingSection({
   briefing,
   briefingBusy,
+  blockErrors,
   onGenerate,
 }: {
   briefing: TodayOverviewDto["briefing"];
   briefingBusy: boolean;
+  blockErrors: TodayOverviewDto["blockErrors"];
   onGenerate: () => void;
 }) {
+  const generating = briefingBusy || briefing.status === "em_execucao";
   return (
-    <Section
+    <SectionCard
       title="Briefing do dia"
-      subtitle={
-        briefing.generatedAt
-          ? `Gerado hoje às ${formatTime(briefing.generatedAt)} · uma chamada de IA por dia`
-          : "Uma chamada de IA por dia, sob pedido — nada é gerado sozinho."
-      }
-      action={
-        briefing.status === "concluido" ? null : (
-          <Button onClick={onGenerate} disabled={briefingBusy || briefing.status === "em_execucao"}>
-            {briefingBusy || briefing.status === "em_execucao" ? "Gerando…" : "Gerar briefing"}
+      description={briefingDescription(briefing)}
+      actions={
+        briefing.status === "concluido" || briefing.lines.length === 0 ? null : (
+          <Button onClick={onGenerate} disabled={generating}>
+            {generating ? "Gerando…" : "Gerar briefing"}
           </Button>
         )
       }
     >
+      <BlockError blockErrors={blockErrors} block="briefing" />
       {briefing.lines.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {briefing.lines.map((line) => (
@@ -468,50 +629,83 @@ function BriefingSection({
           ))}
         </ul>
       ) : briefing.status === "falha" ? (
-        <p className="font-sans text-[12px] text-danger">
-          A geração do briefing falhou
-          {briefing.errorMessage ? `: ${briefing.errorMessage}` : "."}
-        </p>
+        <InlineError message={briefingFailureMessage(briefing)} />
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">
-          {briefing.status === "em_execucao"
-            ? "Gerando o briefing de hoje…"
-            : "Nenhum briefing gerado hoje."}
-        </p>
+        <EmptyState
+          className={EMPTY_INLINE}
+          title={generating ? "Gerando o briefing de hoje…" : "Nenhum briefing gerado hoje"}
+          description="O briefing lê as suas pendências, a sua agenda e o seu pipeline e devolve o que muda o seu dia."
+          action={
+            <Button onClick={onGenerate} disabled={generating}>
+              {generating ? "Gerando…" : "Gerar briefing"}
+            </Button>
+          }
+        />
       )}
-    </Section>
+    </SectionCard>
   );
 }
 
 /** BLOCO 4 — foco e contas em risco. */
-function FocusSection({ focus }: { focus: TodayOverviewDto["focus"] }) {
+function FocusSection({
+  focus,
+  blockErrors,
+  navigate,
+}: {
+  focus: TodayOverviewDto["focus"];
+  blockErrors: TodayOverviewDto["blockErrors"];
+  navigate: NavigateFn;
+}) {
   return (
-    <Section title="Foco e contas em risco">
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-2">
+    <SectionCard title="Foco e contas em risco" bodyClassName="flex flex-col gap-2">
+      <BlockError blockErrors={blockErrors} block="foco" />
+      {focus.riskSeriesIncomplete && focus.accountsAtRisk.length > 0 ? (
+        <p className="font-sans text-[11px] text-warning">
+          A série de saúde por conta ainda não tem dois dias — não há como afirmar queda. Mostrando
+          as contas com pior saúde atual.
+        </p>
+      ) : null}
+      {/*
+        As duas colunas alinham LINHA A LINHA: cada item tem a mesma altura mínima, o título
+        ocupa uma linha (`truncate`) e o motivo no máximo duas (`line-clamp-2`). Com listas de
+        alturas livres, o segundo item da esquerda começava no meio do segundo da direita, e a
+        faixa inteira parecia desalinhada mesmo com os dois lados corretos.
+      */}
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">
             As 3 oportunidades do dia
           </h3>
-          {focus.opportunities.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">
-              Nenhuma oportunidade aberta na sua carteira.
-            </p>
+          {focus.opportunities.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhuma oportunidade aberta"
+              description="Sem carteira aberta não há o que priorizar hoje."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/opportunities" })}>
+                  Criar oportunidade
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {focus.opportunities.map((opportunity) => (
                 <li
                   key={opportunity.id}
-                  className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  className="flex min-h-[68px] flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-[13px] font-medium text-text">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
                       {opportunity.name}
                     </span>
-                    <Badge variant={SEVERITY_BADGE[opportunity.severity] ?? "inactive"}>
+                    <Badge
+                      className={VALUE_BADGE}
+                      variant={SEVERITY_BADGE[opportunity.severity] ?? "inactive"}
+                    >
                       {formatCurrencyBRL(opportunity.value)}
                     </Badge>
                   </div>
-                  <p className="font-sans text-[11px] text-text-muted">
+                  <p className="line-clamp-2 font-sans text-[11px] text-text-muted">
                     {opportunity.why.join(" · ") || "Sem fator de risco registrado."}
                   </p>
                 </li>
@@ -520,77 +714,106 @@ function FocusSection({ focus }: { focus: TodayOverviewDto["focus"] }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Contas em risco</h3>
-          {focus.riskSeriesIncomplete ? (
-            <p className="font-sans text-[11px] text-warning">
-              A série de saúde por conta ainda não tem dois dias — não há como afirmar queda.
-              Mostrando as contas com pior saúde atual.
-            </p>
-          ) : null}
-          {focus.accountsAtRisk.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">
-              Nenhum snapshot de saúde de conta registrado ainda.
-            </p>
+          {focus.accountsAtRisk.length === 0 && canAssertEmpty(blockErrors, "foco") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhum snapshot de saúde registrado"
+              description="A varredura diária de saúde de conta ainda não rodou nesta organização."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/companies" })}>
+                  Ver empresas
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-2">
               {focus.accountsAtRisk.map((account) => (
                 <li
                   key={account.companyId}
-                  className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
+                  className="flex min-h-[68px] flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-sans text-[13px] font-medium text-text">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate font-sans text-[13px] font-medium text-text">
                       {account.name}
                     </span>
-                    <span className="font-sans text-[12px] text-text">
-                      {account.score}
-                      {account.delta !== null ? (
-                        <span className="text-danger"> ({account.delta})</span>
-                      ) : null}
-                    </span>
+                    {/*
+                      O score aparecia como um `48` solto — o achado literal do inventário.
+                      `formatScoreInline` diz "48 de 100", e a variação carrega o SINAL junto
+                      com a cor: queda de saúde é ruim (vermelho), recuperação é boa (verde).
+                    */}
+                    <Badge className={VALUE_BADGE} variant={accountDeltaVariant(account.delta)}>
+                      {formatScoreInline(account.score)}
+                      {accountDeltaSuffix(account.delta)}
+                    </Badge>
                   </div>
-                  {account.topFactor ? (
-                    <p className="font-sans text-[11px] text-text-muted">{account.topFactor}</p>
-                  ) : null}
+                  <p className="line-clamp-2 font-sans text-[11px] text-text-muted">
+                    {account.topFactor ?? "Sem fator dominante registrado."}
+                  </p>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
-    </Section>
+    </SectionCard>
   );
 }
 
 /** Bloco "metas pessoais" — visível só para o próprio usuário, inclusive administrador. */
 function PersonalTargetsSection({
   personalTargets,
+  blockErrors,
+  onCreated,
 }: {
   personalTargets: TodayOverviewDto["personalTargets"];
+  blockErrors: TodayOverviewDto["blockErrors"];
+  onCreated: () => void;
 }) {
   return (
-    <Section
+    <SectionCard
       title="Minhas metas"
-      subtitle="Metas pessoais — visíveis só para você, inclusive para o administrador."
+      description="Metas pessoais — visíveis só para você, inclusive para o administrador."
+      actions={
+        personalTargets.length > 0 ? (
+          <CreateSalesTargetDialog personalOnly triggerLabel="+ Meta" onCreated={onCreated} />
+        ) : null
+      }
     >
-      {personalTargets.length === 0 ? (
-        <p className="font-sans text-[12px] text-text-muted">
-          Você ainda não criou nenhuma meta pessoal.
-        </p>
+      <BlockError blockErrors={blockErrors} block="metas_pessoais" />
+      {personalTargets.length === 0 && canAssertEmpty(blockErrors, "metas_pessoais") ? (
+        /*
+          Era "Você ainda não criou nenhuma meta pessoal." — uma frase solta que informa e não
+          resolve. O botão abre o MESMO diálogo de `/app/reports`, extraído para `shared/` na
+          Fase 1 do doc 19: uma implementação só, duas superfícies.
+        */
+        <EmptyState
+          title="Você ainda não tem meta pessoal"
+          description="Meta pessoal é sua: fica fora do forecast oficial e só você vê, inclusive o administrador."
+          action={
+            <CreateSalesTargetDialog personalOnly triggerLabel="Criar meta" onCreated={onCreated} />
+          }
+        />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {personalTargets.map((target) => (
             <div key={target.id} className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-[12px] font-medium text-text">{target.label}</span>
+                <span className="min-w-0 truncate font-sans text-[12px] font-medium text-text">
+                  {target.label}
+                </span>
                 <Badge variant={TARGET_BADGE[target.status] ?? "inactive"}>
                   {TARGET_LABEL[target.status] ?? target.status}
                 </Badge>
               </div>
+              {/*
+                `MeterTile` continua aqui, e SÓ aqui: numa meta, a barra é a informação (quanto
+                do alvo já foi cumprido). Na faixa de KPI ela era só uma quarta anatomia.
+              */}
               <MeterTile
                 label={target.metricLabel}
-                valueLabel={`${Math.round(target.attainmentRatio * 100)}%`}
+                valueLabel={formatPercentFromRatio(target.attainmentRatio)}
                 pct={Math.max(0, Math.min(1, target.attainmentRatio)) * 100}
                 caption={formatTargetProgress(target.actualValue, target.targetValue, target.unit)}
               />
@@ -598,90 +821,169 @@ function PersonalTargetsSection({
           ))}
         </div>
       )}
-    </Section>
+    </SectionCard>
   );
 }
 
 /** Bloco "agenda e tarefas". */
-function AgendaSection({ agenda }: { agenda: TodayOverviewDto["agenda"] }) {
+function AgendaSection({
+  agenda,
+  blockErrors,
+  navigate,
+}: {
+  agenda: TodayOverviewDto["agenda"];
+  blockErrors: TodayOverviewDto["blockErrors"];
+  navigate: NavigateFn;
+}) {
   return (
-    <Section title="Agenda e tarefas">
+    <SectionCard title="Agenda e tarefas" bodyClassName="flex flex-col gap-2">
+      <BlockError blockErrors={blockErrors} block="agenda" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Reuniões de hoje</h3>
-          {agenda.meetings.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">Nenhuma reunião hoje.</p>
+          {agenda.meetings.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhuma reunião hoje"
+              description="Nada marcado para hoje na agenda do CRM."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/meetings" })}>
+                  Agendar reunião
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.meetings.map((meeting) => (
                 <li key={meeting.id} className="font-sans text-[12px] text-text">
-                  {formatTime(meeting.scheduledAt)} · {meeting.title}
+                  {formatEventTime(meeting.scheduledAt)} · {meeting.title}
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Agenda sincronizada</h3>
-          {agenda.calendarEvents.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">Nenhum evento hoje.</p>
+          {agenda.calendarEvents.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhum evento hoje"
+              description="O calendário conectado não trouxe nenhum evento para hoje."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/calendar" })}>
+                  Abrir calendário
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.calendarEvents.map((event) => (
                 <li key={event.id} className="font-sans text-[12px] text-text">
-                  {formatTime(event.startsAt)} · {event.title}
+                  {formatEventTime(event.startsAt)} · {event.title}
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Tarefas</h3>
-          {agenda.tasks.length === 0 ? (
-            <p className="font-sans text-[12px] text-text-muted">
-              Nenhuma tarefa em aberto para hoje.
-            </p>
+          {agenda.tasks.length === 0 && canAssertEmpty(blockErrors, "agenda") ? (
+            /*
+              ⚠ O título é literalmente o texto que `tasks-and-my-day.spec.ts:115` espera
+              depois de concluir a tarefa em outra tela e ver o Meu Dia se atualizar sozinho
+              pelo polling. O texto é a prova daquela spec — muda a moldura, não a frase.
+            */
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhuma tarefa em aberto para hoje."
+              description="Tarefa vencida ou de hoje aparece aqui assim que existir."
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/tasks" })}>
+                  Criar tarefa
+                </Button>
+              }
+            />
           ) : (
             <ul className="flex flex-col gap-1">
               {agenda.tasks.slice(0, 8).map((task) => (
                 <li key={task.id} className="font-sans text-[12px] text-text">
-                  {task.title} <span className="text-text-muted">· {formatDate(task.dueAt)}</span>
+                  {task.title}{" "}
+                  <span className="text-text-muted">· {formatDayMonth(task.dueAt)}</span>
                 </li>
               ))}
             </ul>
           )}
         </div>
       </div>
-    </Section>
+    </SectionCard>
   );
 }
 
 /** Bloco do gestor — ranking e pontos de intervenção. Só renderiza quando `team` não é nulo. */
-function TeamSection({ team }: { team: NonNullable<TodayOverviewDto["team"]> }) {
+function TeamSection({
+  team,
+  blockErrors,
+  navigate,
+}: {
+  team: NonNullable<TodayOverviewDto["team"]>;
+  blockErrors: TodayOverviewDto["blockErrors"];
+  navigate: NavigateFn;
+}) {
   return (
-    <Section title="Equipe" subtitle="Visível para quem gerencia equipe — ranking e onde intervir.">
+    <SectionCard
+      title="Equipe"
+      description="Visível para quem gerencia equipe — ranking e onde intervir."
+      bodyClassName="flex flex-col gap-2"
+    >
+      <BlockError blockErrors={blockErrors} block="equipe" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Ranking</h3>
-          <ul className="flex flex-col gap-1.5">
-            {team.ranking.map((member, index) => (
-              <li key={member.userId} className="flex items-center justify-between gap-2">
-                <span className="font-sans text-[12px] text-text">
-                  {index + 1}. {member.name}
-                </span>
-                <span className="font-sans text-[11px] text-text-muted">
-                  ganho 12m {formatCurrencyBRL(member.wonValue12m)} · aberto{" "}
-                  {formatCurrencyBRL(member.openValue)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          {team.ranking.length === 0 && canAssertEmpty(blockErrors, "equipe") ? (
+            <EmptyState
+              className={EMPTY_INLINE}
+              title="Nenhum vendedor na sua equipe"
+              description="Sem membros ativos não há ranking para montar."
+              /*
+                ⚠ Aponta para Pessoas, NÃO para Administração > Equipes. O bloco de equipe é
+                liberado por `reports.view` + gerenciar equipe (ver `canSeeTeamData` no
+                agregador), que NÃO implica perfil de administrador: um gestor comercial sem
+                `org_admin` clicaria no botão e tomaria 403 na cara. A ação de um estado vazio
+                tem de levar a algum lugar onde quem a vê pode entrar.
+              */
+              action={
+                <Button variant="secondary" onClick={() => navigate({ to: "/app/people" })}>
+                  Ver pessoas
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {team.ranking.map((member, index) => (
+                <li key={member.userId} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate font-sans text-[12px] text-text">
+                    {index + 1}. {member.name}
+                  </span>
+                  <span className="flex-shrink-0 font-sans text-[11px] text-text-muted tabular-nums">
+                    ganho 12m {formatCurrencyBRL(member.wonValue12m)} · aberto{" "}
+                    {formatCurrencyBRL(member.openValue)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-2">
           <h3 className="font-sans text-[11px] font-medium text-text-muted">Onde intervir</h3>
           {team.interventions.length === 0 ? (
+            /*
+              Vazio SAUDÁVEL: ninguém com oportunidade parada é o resultado desejado, não uma
+              lacuna de cadastro. Ver a nota de `PendingList` sobre por que este caso não ganha
+              um botão de criação.
+            */
             <p className="font-sans text-[12px] text-text-muted">
-              Nenhum ponto de intervenção detectado.
+              Nenhum ponto de intervenção detectado — ninguém da equipe está com oportunidade parada
+              ou sem próxima ação.
             </p>
           ) : (
             <ul className="flex flex-col gap-1.5">
@@ -695,7 +997,7 @@ function TeamSection({ team }: { team: NonNullable<TodayOverviewDto["team"]> }) 
           )}
         </div>
       </div>
-    </Section>
+    </SectionCard>
   );
 }
 
@@ -720,11 +1022,11 @@ function PersonalizationPanel({
   onDigestChannelChange: (channel: DigestChannel) => void;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-4 py-4">
-      <p className="font-sans text-[12px] text-text-soft">
-        O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu usuário. A
-        central de pendências não pode ser desligada.
-      </p>
+    <SectionCard
+      title="Personalização"
+      description="O layout é fixo; escolha quais blocos aparecem. A preferência é salva para o seu usuário. A central de pendências não pode ser desligada."
+      bodyClassName="flex flex-col gap-2"
+    >
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {OPTIONAL_BLOCKS.filter((block) => block !== "equipe" || isManager).map((block) => (
           <label
@@ -791,7 +1093,7 @@ function PersonalizationPanel({
         ) : null}
         {digestError ? <InlineError message={digestError} className="ml-6 text-[11px]" /> : null}
       </div>
-    </section>
+    </SectionCard>
   );
 }
 
@@ -810,6 +1112,12 @@ export function TodayPage() {
     return getTodayOverview();
   }, []);
 
+  const reload = useCallback(() => {
+    load()
+      .then(setData)
+      .catch(() => undefined);
+  }, [load]);
+
   useEffect(() => {
     let cancelled = false;
     load()
@@ -818,7 +1126,7 @@ export function TodayPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar o Meu Dia.");
+          setError(mensagemDeCarregamento(err, "o Meu Dia"));
         }
       })
       .finally(() => {
@@ -850,13 +1158,7 @@ export function TodayPage() {
     if (!customizing || digestPrefs) return;
     getDigestPreferences()
       .then(setDigestPrefs)
-      .catch((err) =>
-        setDigestError(
-          err instanceof ApiError
-            ? err.message
-            : "Não foi possível carregar a preferência de digest.",
-        ),
-      );
+      .catch((err) => setDigestError(mensagemDeCarregamento(err, "a preferência de digest")));
   }, [customizing, digestPrefs]);
 
   async function handleDigestToggle(enabled: boolean) {
@@ -941,10 +1243,22 @@ export function TodayPage() {
 
   if (loading) return <SkeletonStack />;
   if (!data) {
-    return <EmptyState title="Meu Dia indisponível" description={error ?? "Tente novamente."} />;
+    /*
+     * Fase 8 do doc 19: era um `EmptyState` solto, sem moldura e sem cabeçalho — a rota
+     * inteira sumia e o que restava não parecia mais o produto. A tela continua sem conteúdo
+     * (não há o que mostrar sem o agregador), mas continua sendo a tela do Meu Dia, com o
+     * cabeçalho, a moldura e um caminho de volta.
+     */
+    return (
+      <div className={PAGE_FRAME}>
+        <PageHeader title="Meu Dia" subtitle="Painel do dia" />
+        <InlineError message={error ?? "Não foi possível carregar o Meu Dia."} variant="banner" />
+      </div>
+    );
   }
 
-  const { pending, commercial, focus, personalTargets, agenda, team, role, briefing } = data;
+  const { pending, commercial, focus, personalTargets, agenda, team, role, briefing, blockErrors } =
+    data;
   const funnelTotal = commercial.pipelineOwned.funnel.reduce((sum, stage) => sum + stage.value, 0);
   const hasRealOrigins = commercial.originDistribution.some(
     (slice) => slice.key !== "sem_origem" && slice.value > 0,
@@ -957,23 +1271,31 @@ export function TodayPage() {
     pending.ambiguousLeads.length;
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="text-xl font-semibold text-text">Meu Dia</h1>
-          <p className="font-sans text-[13px] text-text-soft">
-            {new Date(data.generatedAt).toLocaleDateString("pt-BR", {
-              weekday: "long",
-              day: "2-digit",
-              month: "long",
-            })}
-            {role.isManager ? " · visão de gestor" : " · visão de vendedor"}
-          </p>
-        </div>
-        <Button variant="secondary" onClick={() => setCustomizing((current) => !current)}>
-          {customizing ? "Fechar personalização" : "Personalizar blocos"}
-        </Button>
-      </header>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Meu Dia"
+        subtitle={`${new Date(data.generatedAt).toLocaleDateString("pt-BR", {
+          weekday: "long",
+          day: "2-digit",
+          month: "long",
+          timeZone: "America/Sao_Paulo",
+        })}${role.isManager ? " · visão de gestor" : " · visão de vendedor"}`}
+        actions={
+          <Button variant="secondary" onClick={() => setCustomizing((current) => !current)}>
+            {customizing ? "Fechar personalização" : "Personalizar blocos"}
+          </Button>
+        }
+      />
+
+      {/*
+        A preferência de layout não é um bloco visível: quando ela falha, o Meu Dia cai no
+        layout padrão e diz isso aqui em cima, em vez de fingir que o usuário nunca desligou
+        nada.
+      */}
+      {blockErrors.preferencias ? (
+        <InlineError message={blockErrors.preferencias} variant="banner" />
+      ) : null}
+      {error ? <InlineError message={error} variant="banner" /> : null}
 
       {customizing ? (
         <PersonalizationPanel
@@ -988,11 +1310,10 @@ export function TodayPage() {
         />
       ) : null}
 
-      {error ? <InlineError message={error} variant="banner" /> : null}
-
       <PendingSection
         pending={pending}
         pendingCount={pendingCount}
+        blockErrors={blockErrors}
         navigate={navigate}
         onDecide={(approvalId, itemId, decision) => void decide(approvalId, itemId, decision)}
       />
@@ -1002,6 +1323,8 @@ export function TodayPage() {
           commercial={commercial}
           funnelTotal={funnelTotal}
           hasRealOrigins={hasRealOrigins}
+          blockErrors={blockErrors}
+          navigate={navigate}
         />
       ) : null}
 
@@ -1009,23 +1332,44 @@ export function TodayPage() {
         <BriefingSection
           briefing={briefing}
           briefingBusy={briefingBusy}
+          blockErrors={blockErrors}
           onGenerate={handleBriefing}
         />
       ) : null}
 
-      {isVisible("foco") ? <FocusSection focus={focus} /> : null}
-
-      {isVisible("metas_pessoais") ? (
-        <PersonalTargetsSection personalTargets={personalTargets} />
+      {isVisible("foco") ? (
+        <FocusSection focus={focus} blockErrors={blockErrors} navigate={navigate} />
       ) : null}
 
-      {isVisible("agenda") ? <AgendaSection agenda={agenda} /> : null}
+      {isVisible("metas_pessoais") ? (
+        <PersonalTargetsSection
+          personalTargets={personalTargets}
+          blockErrors={blockErrors}
+          onCreated={reload}
+        />
+      ) : null}
 
-      {team && isVisible("equipe") ? <TeamSection team={team} /> : null}
+      {isVisible("agenda") ? (
+        <AgendaSection agenda={agenda} blockErrors={blockErrors} navigate={navigate} />
+      ) : null}
+
+      {team && isVisible("equipe") ? (
+        <TeamSection team={team} blockErrors={blockErrors} navigate={navigate} />
+      ) : null}
     </div>
   );
 }
 
+/**
+ * Uma das quatro colunas curtas da central de pendências.
+ *
+ * ⚠ **Este é o vazio que NÃO ganha botão de criação**, e é uma decisão, não um esquecimento.
+ * "Nenhuma tarefa vencida" é o resultado DESEJADO: oferecer "criar tarefa vencida" seria
+ * absurdo, e um `EmptyState` de moldura cheia em cada uma das quatro colunas transformaria a
+ * ausência de pendência — a melhor notícia da tela — no elemento mais pesado dela. A regra da
+ * Fase 1 do doc 19 é: vazio que o usuário pode PREENCHER ganha ação; vazio que significa "está
+ * tudo em dia" fica curto e discreto. O mesmo vale para "Onde intervir", em Equipe.
+ */
 function PendingList({
   title,
   items,
@@ -1039,7 +1383,9 @@ function PendingList({
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-page-bg px-3 py-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-sans text-[11px] font-medium text-text-muted">{title}</h3>
-        <span className="font-sans text-[11px] font-semibold text-text">{items.length}</span>
+        <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
+          {items.length}
+        </span>
       </div>
       {items.length === 0 ? (
         <p className="font-sans text-[11px] text-text-muted">Nada pendente.</p>
@@ -1047,16 +1393,18 @@ function PendingList({
         <>
           <ul className="flex flex-col gap-1">
             {items.slice(0, 4).map((item) => (
-              <li key={item.id} className="flex flex-col">
-                <span className="font-sans text-[12px] text-text">{item.label}</span>
-                <span className="font-sans text-[10px] text-text-muted">{item.detail}</span>
+              <li key={item.id} className="flex min-w-0 flex-col">
+                <span className="truncate font-sans text-[12px] text-text">{item.label}</span>
+                <span className="truncate font-sans text-[10px] text-text-muted">
+                  {item.detail}
+                </span>
               </li>
             ))}
           </ul>
           <button
             type="button"
             onClick={onOpen}
-            className="self-start font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             Ver todos
           </button>

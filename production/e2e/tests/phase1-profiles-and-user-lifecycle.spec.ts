@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2) — os dois critérios de aceite mais críticos da
@@ -20,7 +22,7 @@ import { test, expect, type Page } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-doc14-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 Doc14 ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
@@ -30,15 +32,30 @@ const novaSenha = "NovaSenha456!";
 const NOVO_PERFIL = "Operacional Restrito";
 
 async function loginReal(page: Page, email: string, password: string, newPassword?: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
-  await page.waitForLoadState("networkidle");
-  if (newPassword && !page.url().endsWith("/app")) {
+  /**
+   * Doc 19 Fase 4 — aqui havia `waitForLoadState("networkidle")`, e ele era a razão de esta
+   * spec estourar os 240s do teste **só dentro da suíte completa** (isolada, ela passa em
+   * 28s). O App Shell mantém uma conexão de eventos aberta: a rede nunca fica ociosa, então
+   * a espera não converge. Isolada, a página do Keycloak ainda não montou o shell e o
+   * `networkidle` acontecia por acaso.
+   *
+   * No lugar, a corrida entre os dois desfechos REAIS deste login: cair no app, ou cair na
+   * troca de senha obrigatória. Quem decide se deu certo continua sendo o `waitForURL` do
+   * fim.
+   */
+  await Promise.race([
+    page.waitForURL(/\/app(\/|$)/, { timeout: 60_000 }).catch(() => undefined),
+    page
+      .locator('input[type="password"]')
+      .first()
+      .waitFor({ state: "visible", timeout: 60_000 })
+      .catch(() => undefined),
+  ]);
+  if (newPassword && !/\/app(\/|$)/.test(page.url())) {
     const passwordInputs = page.locator('input[type="password"]');
     await passwordInputs.nth(0).fill(newPassword);
     await passwordInputs.nth(1).fill(newPassword);

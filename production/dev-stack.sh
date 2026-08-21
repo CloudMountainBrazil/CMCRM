@@ -21,7 +21,13 @@ LOGS="/tmp/cmcrm-logs"
 mkdir -p "$LOGS"
 
 stop() {
-  pkill -f "tsx watch src/main.ts" 2>/dev/null
+  # ⚠ O padrão precisa casar com o comando REAL do processo, não com o que se digita. O supervisor
+  # aparece em `ps` como `node .../tsx/dist/cli.mjs watch src/main.ts` — a string "tsx watch
+  # src/main.ts" NUNCA aparece nele. Com o padrão antigo, todo `start` (que chama `stop` antes)
+  # deixava o supervisor anterior vivo, e eles se acumulavam: três de uma vez, em 21/08/2026,
+  # brigando pela porta 3000 (EADDRINUSE no log, API respondendo pelo processo mais antigo, e uma
+  # rota nova retornando 500 ou 404 sem motivo aparente). Achado A26 do doc 20.
+  pkill -f "watch src/main.ts" 2>/dev/null
   pkill -f "production/apps/web/node_modules/.*vite" 2>/dev/null
   pkill -f "src/worker.ts" 2>/dev/null
   pkill -f "pnpm dev:api" 2>/dev/null

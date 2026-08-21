@@ -1,6 +1,17 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, Button, EmptyState, Select, SkeletonStack } from "design-system";
+import {
+  Badge,
+  Button,
+  CARD_PADDING,
+  CARD_SURFACE,
+  EmptyState,
+  PAGE_FRAME,
+  PageHeader,
+  Select,
+  SkeletonStack,
+} from "design-system";
 import { listCompanies, type CompanyListItemDto } from "../../api/companies.js";
 import { ApiError } from "../../api/client.js";
 import {
@@ -14,50 +25,7 @@ import {
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { EditEconomicGroupDialog } from "./EditEconomicGroupDialog.js";
 import { formatCurrencyBRL, formatDateBR, POTENTIAL_LABEL, POTENTIAL_VARIANT } from "./format.js";
-
-function AccountCard({
-  title,
-  children,
-  action,
-}: {
-  title: string;
-  children: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          {title}
-        </h4>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function ListRow({ name, meta, onRemove }: { name: string; meta?: string; onRemove?: () => void }) {
-  return (
-    <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
-      <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
-      {onRemove ? (
-        <button
-          type="button"
-          className="text-[11px] text-danger hover:underline"
-          onClick={onRemove}
-        >
-          Remover
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function CardEmpty({ children }: { children: ReactNode }) {
-  return <p className="font-sans text-xs text-text-muted">{children}</p>;
-}
+import { AccountCard, CardEmpty, ListRow } from "../../shared/DetailCard.js";
 
 /**
  * Grupo econômico 360 (doc 12 Fase 1) — 6 relações do doc 01 §7.4: empresas (FK real,
@@ -105,14 +73,24 @@ export function EconomicGroupDetailPage() {
     }
   }
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `loadAll` é
+   * chamada e AGUARDADA (`await loadAll()`) em 4 handlers fora deste efeito, antes de liberar
+   * o estado de "salvando"/fechar diálogos. `useAsyncData.refetch()` não é aguardável.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `loadAll` é reaproveitada (aguardada) em 4 handlers fora deste efeito.
     void loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [groupId]);
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -120,7 +98,7 @@ export function EconomicGroupDetailPage() {
 
   if (notFound || !group) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Grupo não encontrado"
           description="Este grupo não existe ou você não tem acesso a ele."
@@ -197,32 +175,34 @@ export function EconomicGroupDetailPage() {
     }
   }
 
+  const linhaDeContexto = [
+    group.sector || null,
+    group.classification,
+    group.responsibleName ? `Responsável ${group.responsibleName}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-[19px] font-semibold text-text">{group.name}</h1>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        className={`${CARD_SURFACE} ${CARD_PADDING.confortavel}`}
+        eyebrow="Grupo econômico"
+        title={group.name}
+        subtitle={
+          <span className="flex flex-wrap items-center gap-2">
             {group.potential ? (
               <Badge variant={POTENTIAL_VARIANT[group.potential] ?? "inactive"}>
                 Potencial {POTENTIAL_LABEL[group.potential] ?? group.potential}
               </Badge>
             ) : null}
-          </div>
-          <EditEconomicGroupDialog group={group} onUpdated={setGroup} />
-        </div>
-        <span className="font-sans text-xs text-text-soft">
-          {[
-            group.sector || null,
-            group.classification,
-            group.responsibleName ? `Responsável ${group.responsibleName}` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
+            <span>{linhaDeContexto}</span>
+          </span>
+        }
+        actions={<EditEconomicGroupDialog group={group} onUpdated={setGroup} />}
+      />
 
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <AccountCard title="Dados do grupo">
@@ -310,7 +290,7 @@ export function EconomicGroupDetailPage() {
             <div key={company.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
               <button
                 type="button"
-                className="flex-1 text-left font-semibold text-text hover:text-accent"
+                className="-my-1 flex min-h-6 flex-1 items-center py-1 text-left font-semibold text-text hover:text-accent"
                 onClick={() => navigate({ to: `/app/companies/${company.id}` })}
               >
                 {company.name}
@@ -323,7 +303,7 @@ export function EconomicGroupDetailPage() {
               </span>
               <button
                 type="button"
-                className="text-[11px] text-danger hover:underline"
+                className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
                 onClick={() => void handleUnlinkCompany(company.id)}
               >
                 Remover

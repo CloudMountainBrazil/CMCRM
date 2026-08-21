@@ -43,6 +43,21 @@ export class TodayController {
    * hooks independentes que o Meu Dia disparava — os endpoints antigos continuam existindo
    * (outras telas e a suíte e2e os usam), mas a tela passa a fazer uma requisição só.
    */
+  /**
+   * Fase 4 do doc 20 — a pauta do dia: ordem, motivo e ação pronta. Mesmo guard do resto do
+   * Meu Dia; o recorte por viewer é aplicado pelos serviços donos.
+   */
+  @Get("agenda")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pauta do dia — itens ordenados por urgência real, cada um com o motivo (com o número que o produziu) e a ação pronta (doc 20 Fase 4)",
+  })
+  getAgenda(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.today.getAgenda(tenantContext, viewerEmail);
+  }
+
   @Get("overview")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

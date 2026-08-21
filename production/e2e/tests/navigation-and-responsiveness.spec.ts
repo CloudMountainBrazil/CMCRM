@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { esperarTelaDeLoginDoKeycloak, irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
@@ -19,7 +21,7 @@ import { test, expect, type Page } from "@playwright/test";
  * `/app/admin/audit-trail` entre elas).
  */
 const stamp = Date.now();
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase14 Nav E2E ${stamp}`;
 
 const SETUP_ROUTES = ["/setup/welcome", "/setup/organization"];
@@ -57,12 +59,32 @@ const ADMIN_ROUTES = [
 
 test.describe("Fase 14 — navegação, guards e responsividade contra API/sessão reais", () => {
   test("raiz sem sessão redireciona para /login, e /app/* também exige sessão real", async ({ page }) => {
+    /**
+     * Doc 19 Fase 2: `/login` deixou de ser uma parada e virou uma passagem — quem chega lá
+     * sem sessão segue sozinho para o Keycloak. Segurar a ida ao provedor é o que permite
+     * observar a URL intermediária e continuar provando o que este teste sempre provou: que o
+     * guard do router não entrega o app a quem não tem sessão.
+     *
+     * Segurar o documento de DESCOBERTA, e não a navegação de autorização: derrubar a
+     * navegação de topo faz o `page.goto` que a originou falhar com `net::ERR_ABORTED` (e, na
+     * captura de tela, deixa o documento em `chrome-error://`). `signinRedirect()` busca o
+     * `.well-known/openid-configuration` para montar a URL de autorização e só então navega —
+     * com essa requisição negada, a navegação nunca começa e a página fica onde está.
+     */
+    await page.route("**/.well-known/openid-configuration", (route) => route.abort());
+
     await page.goto("/");
     await expect(page).toHaveURL(/\/login$/);
-    await expect(page.getByRole("button", { name: "Entrar" })).toBeVisible();
 
     await page.goto("/app/today");
     await expect(page).toHaveURL(/\/login$/);
+
+    // E, solto o caminho, o fim da linha é a tela real de credencial — a metade que o botão
+    // "Entrar" escondia atrás de um clique.
+    await page.unroute("**/.well-known/openid-configuration");
+    await page.goto("/app/today", { waitUntil: "commit" });
+    await esperarTelaDeLoginDoKeycloak(page);
+    await expect(page.locator("#username")).toBeVisible();
   });
 
   test("rotas de Setup carregam sem crash (sem sessão — bootstrap ainda não rodou)", async ({ page }) => {
@@ -103,11 +125,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(email);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -197,11 +216,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(adminEmail2);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app$/);
@@ -221,10 +237,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await esperarTelaDeLoginDoKeycloak(page);
     await page.locator("#username").fill(invitedEmail);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(temporaryPassword!);
     await page.locator("#kc-login").click();
     await page.waitForLoadState("networkidle");

@@ -214,6 +214,7 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
       ],
       interventions: [{ userId: "u3", name: "Carla Vendas", reason: "3 fechamentos atrasados" }],
     },
+    blockErrors: {},
     generatedAt: "2026-08-15T09:00:00.000Z",
     ...overrides,
   };
@@ -293,10 +294,61 @@ describe("TodayPage", () => {
     await waitFor(() => expect(screen.queryByText("R$ 1,25M")).not.toBeInTheDocument());
   });
 
-  it("mostra fallback de erro (não quebra a página) quando a busca falha", async () => {
+  /**
+   * Fase 1 do doc 19, entregável 5 (achado A06 do §3). O 500 do cálculo de saúde de conta
+   * apagava aprovações, pipeline, agenda e equipe de uma vez. Agora o bloco que falhou diz o
+   * que faltou e **os outros continuam** — provado aqui do lado da tela, e do lado do
+   * agregador em `apps/api/test/unit/today-overview-resilience.spec.ts`.
+   */
+  it("um bloco com erro mostra o próprio aviso e não derruba os outros", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        focus: { opportunities: [], accountsAtRisk: [], riskSeriesIncomplete: false },
+        blockErrors: { foco: "Não foi possível carregar as contas em risco." },
+      }),
+    );
+    render(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+
+    // O bloco que falhou diz isso, com semântica de alerta.
+    expect(screen.getByText("Não foi possível carregar as contas em risco.")).toBeInTheDocument();
+
+    // E todo o resto continua com dado real — inclusive os blocos que o 500 antigo apagava.
+    expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
+    expect(screen.getByText("R$ 1,25M")).toBeInTheDocument();
+    expect(screen.getByText("Agenda e tarefas")).toBeInTheDocument();
+    expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
+  });
+
+  /** A preferência de layout não é bloco: o aviso dela vai para o topo da tela. */
+  it("falha de preferência avisa no topo e a tela continua no layout padrão", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        blockErrors: { preferencias: "Não foi possível carregar suas preferências de layout." },
+      }),
+    );
+    render(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    expect(
+      screen.getByText("Não foi possível carregar suas preferências de layout."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Painel comercial")).toBeInTheDocument();
+  });
+
+  it("quando a busca falha, a tela continua sendo o Meu Dia e diz o que houve", async () => {
+    /*
+     * Fase 8 do doc 19: antes, a falha devolvia um `EmptyState` solto — sem moldura e sem
+     * cabeçalho —, e a rota inteira sumia. O teste conferia o título daquele estado vazio, o
+     * que fazia dele um teste da mensagem, não do comportamento. Agora ele prova as duas
+     * coisas que importam: a tela continua identificável (o cabeçalho está lá) e a falha é
+     * anunciada com `role="alert"`, em vez de a página se apagar.
+     */
     getTodayOverviewMock.mockReset().mockRejectedValue(new Error("boom"));
     render(<TodayPage />);
 
-    await waitFor(() => expect(screen.getByText("Meu Dia indisponível")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: "Meu Dia" })).toBeInTheDocument();
   });
 });

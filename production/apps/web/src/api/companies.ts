@@ -1,4 +1,5 @@
 import { apiGet, apiPatch, apiPost, apiUpload, apiUploadWithProgress } from "./client.js";
+import type { CnpjEnrichmentDto } from "./cnpj-enrichment.js";
 
 export interface CompanyListItemDto {
   id: string;
@@ -79,6 +80,8 @@ export interface CompanyListFilters {
 export interface CreateCompanyPayload {
   name: string;
   legalName?: string;
+  /** Fase 4 do doc 19 — nome fantasia como APELIDO. Nunca substitui `name`. */
+  tradeName?: string;
   taxId?: string;
   domain?: string;
   sector?: string;
@@ -125,6 +128,70 @@ export function getCompany(id: string): Promise<CompanyDetailDto> {
 
 export function createCompany(payload: CreateCompanyPayload): Promise<CompanyDetailDto> {
   return apiPost("/companies", payload);
+}
+
+/** Veredito de vínculo econômico, provado só com dado público (D04 — nenhum consumo pago). */
+export type CnpjLinkVerdict =
+  | "mesma-empresa"
+  | "grupo-por-holding"
+  | "sem-grupo-socio-exterior"
+  | "sugestao-por-pessoa-fisica"
+  | "sem-vinculo";
+
+export interface CnpjAnalysisCompanyDto {
+  id: string;
+  name: string;
+  taxId: string | null;
+  cnpjRoot: string | null;
+  economicGroupId: string | null;
+}
+
+export interface CnpjAnalysisDto {
+  enrichment: CnpjEnrichmentDto;
+  verdict: CnpjLinkVerdict;
+  explanation: string;
+  sameRootCompanies: CnpjAnalysisCompanyDto[];
+  holding: {
+    partnerName: string;
+    partnerRoot: string;
+    /** CNPJ da matriz da holding, MONTADO a partir da raiz de 8 dígitos (achado A03). */
+    cnpjMatriz: string;
+    legalName: string | null;
+    registrationStatus: string | null;
+    existingCompanyId: string | null;
+  } | null;
+  personSuggestions: {
+    partnerName: string;
+    partnerDocument: string;
+    companies: CnpjAnalysisCompanyDto[];
+  }[];
+  foreignPartners: { name: string; country: string | null }[];
+}
+
+/** Consulta o CNPJ e o vínculo econômico SEM criar nada — é o passo que a pessoa vê antes de decidir. */
+export function analyzeCnpj(cnpj: string): Promise<CnpjAnalysisDto> {
+  return apiPost("/companies/cnpj-analysis", { cnpj });
+}
+
+export interface CreateCompanyWithGroupPayload {
+  company: CreateCompanyPayload;
+  holdingCnpj: string;
+  holdingName?: string;
+  groupName: string;
+}
+
+export interface CreateCompanyWithGroupResult {
+  company: CompanyDetailDto;
+  group: { id: string; name: string };
+  holdingCompanyId: string;
+  holdingAlreadyExisted: boolean;
+}
+
+/** Cria a empresa E o grupo econômico com a holding como cabeça, numa chamada só. */
+export function createCompanyWithHoldingGroup(
+  payload: CreateCompanyWithGroupPayload,
+): Promise<CreateCompanyWithGroupResult> {
+  return apiPost("/economic-groups/from-cnpj", payload);
 }
 
 export function updateCompany(

@@ -55,6 +55,52 @@ export function formatEventDateTime(iso: string): string {
   });
 }
 
+/**
+ * Para `timestamptz` de evento, exibindo data completa com hora, minuto e segundo.
+ *
+ * doc 19 Fase 0: substitui as **12 chamadas diretas** a `new Date(x).toLocaleString("pt-BR")`
+ * que sobreviveram à consolidação da Fase 2 do doc 18 — todas espalhadas por trilha de
+ * auditoria, execuções de IA e cartões de integração, e todas caindo no fuso do NAVEGADOR.
+ * É o mesmo bug que o cabeçalho deste arquivo descreve, reintroduzido fora dos `format.ts` de
+ * página onde ele foi corrigido: um evento perto da meia-noite trocava de dia conforme a
+ * máquina de quem estava olhando.
+ *
+ * Mantém os SEGUNDOS de propósito. A saída fica idêntica à de `toLocaleString("pt-BR")`
+ * exceto pelo fuso — e em trilha de auditoria o segundo é o que separa dois eventos da mesma
+ * operação.
+ */
+export function formatEventTimestamp(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return formatInSaoPaulo(iso, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
+/**
+ * Para `timestamptz` de evento, exibindo data completa (com ano) + hora e minuto, sem
+ * segundos.
+ *
+ * doc 19 Fase 3: é a data que um cabeçalho de e-mail mostra. `formatEventDateTime` omite o
+ * ano — numa conversa que atravessa a virada do ano, "12/08 10:31" não diz qual 12 de agosto
+ * —, e `formatEventTimestamp` traz os segundos, que existem para trilha de auditoria (onde
+ * separam dois eventos da mesma operação) e viram ruído no cabeçalho de uma mensagem.
+ */
+export function formatEventDateTimeLong(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return formatInSaoPaulo(iso, {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 /** Para `timestamptz` de evento, exibindo só hora/minuto. */
 export function formatEventTime(iso: string): string {
   return formatInSaoPaulo(iso, { hour: "2-digit", minute: "2-digit" });

@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -7,6 +9,10 @@ import {
   DataTable,
   EmptyState,
   FilterBar,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
   Select,
   SkeletonStack,
 } from "design-system";
@@ -31,10 +37,35 @@ import {
   STATUS_VARIANT,
 } from "./format.js";
 
+import { formatCount } from "../../shared/number.js";
+
 const ALL_FILTER = "todos";
 
 function taskCountLabel(count: number): string {
   return `${count} ${count === 1 ? "tarefa" : "tarefas"}`;
+}
+
+/**
+ * Fase 0 do doc 19 — tela piloto dos padrões de composição.
+ *
+ * A faixa de KPI mede a carteira de tarefas a partir da lista **já carregada**: nenhuma
+ * requisição nova, nenhum endpoint novo. É o que torna esta tela um piloto honesto do
+ * `KpiCard` — se a anatomia única só funcionasse com dado desenhado sob medida, ela não
+ * serviria para as 25 rotas.
+ *
+ * "Atrasadas" reusa `isTaskOverdue`, a mesma regra que já pinta o prazo de vermelho na tabela
+ * — a faixa não pode discordar da linha que ela resume.
+ */
+function summarize(tasks: TaskDto[]) {
+  const open = tasks.filter((task) =>
+    ["aberta", "em-andamento", "aguardando"].includes(task.status),
+  );
+  return {
+    total: tasks.length,
+    open: open.length,
+    overdue: open.filter((task) => isTaskOverdue(task)).length,
+    done: tasks.filter((task) => task.status === "concluida").length,
+  };
 }
 
 /**
@@ -49,6 +80,8 @@ export function TasksPage() {
 
   const [tasks, setTasks] = useState<TaskDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: leitura que falhou não vira lista vazia — ver `shared/mensagens.ts`. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(ALL_FILTER);
   const [priorityFilter, setPriorityFilter] = useState(ALL_FILTER);
@@ -65,19 +98,27 @@ export function TasksPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listTasks().then((data) => {
-      if (!cancelled) {
+    listTasks().then(
+      (data) => {
+        if (cancelled) return;
         setTasks(data);
+        setErroDeCarregamento(null);
         setLoading(false);
-      }
-    });
+      },
+      (erro: unknown) => {
+        if (cancelled) return;
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "as tarefas"));
+        setLoading(false);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [generation]);
 
   useEffect(() => {
-    listUsers().then(setUsers);
+    /* Falha aqui só esvazia o seletor de responsável; a lista de tarefas não depende dela. */
+    listUsers().then(setUsers, () => setUsers([]));
   }, []);
 
   /**
@@ -144,6 +185,8 @@ export function TasksPage() {
   const filtersActive =
     searchQuery.trim().length > 0 || statusFilter !== ALL_FILTER || priorityFilter !== ALL_FILTER;
 
+  const summary = summarize(tasks);
+
   function clearFilters() {
     setSearchQuery("");
     setStatusFilter(ALL_FILTER);
@@ -173,7 +216,7 @@ export function TasksPage() {
         return related.to ? (
           <button
             type="button"
-            className="text-left font-sans text-xs text-accent hover:underline"
+            className="-my-1 inline-block py-1 text-left font-sans text-xs text-accent hover:underline"
             onClick={() => navigate({ to: related.to! })}
           >
             {related.label}
@@ -234,24 +277,40 @@ export function TasksPage() {
   ];
 
   let tasksBody: ReactNode;
-  if (loading) {
+  if (erroDeCarregamento) {
+    tasksBody = <InlineError message={erroDeCarregamento} variant="banner" />;
+  } else if (loading) {
     tasksBody = (
       <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
   } else if (filteredTasks.length === 0 && !filtersActive) {
+    /**
+     * Fase 0 do doc 19: estado vazio **sempre com ação**. A frase solta informava o usuário e
+     * o deixava parado; a ação é o que o tira do lugar. Reaproveita o MESMO
+     * `CreateTaskDialog` do cabeçalho — só o elemento que abre muda, via `trigger`.
+     */
     tasksBody = (
       <EmptyState
         title="Nenhuma tarefa cadastrada ainda"
         description="Crie a primeira tarefa vinculada a uma empresa, oportunidade ou pessoa."
+        action={
+          <CreateTaskDialog
+            onCreated={() => {
+              refetch();
+              setFeedback("Tarefa criada.");
+            }}
+            trigger={<Button type="button">Criar primeira tarefa</Button>}
+          />
+        }
       />
     );
   } else if (filteredTasks.length === 0) {
     tasksBody = (
       <EmptyState
         title="Nenhum resultado para os filtros aplicados"
-        description="Ajuste os filtros ou limpe-os para ver todas as tarefas."
+        description="Ajuste os filtros ou limpe-os para ver todos os registros."
         action={
           <Button variant="secondary" onClick={clearFilters}>
             Limpar filtros
@@ -275,23 +334,49 @@ export function TasksPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold text-text">Tarefas</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-            {loading ? "Carregando…" : taskCountLabel(tasks.length)}
-          </p>
-        </div>
-        <CreateTaskDialog
-          onCreated={() => {
-            refetch();
-            setFeedback("Tarefa criada.");
-          }}
-        />
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Tarefas"
+        subtitle={loading ? "Carregando…" : taskCountLabel(tasks.length)}
+        actions={
+          <CreateTaskDialog
+            onCreated={() => {
+              refetch();
+              setFeedback("Tarefa criada.");
+            }}
+          />
+        }
+      />
 
       {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+
+      {loading ? null : (
+        <KpiRow columns={4}>
+          <KpiCard label="Total" value={formatCount(summary.total)} caption="na sua carteira" />
+          <KpiCard
+            label="Em aberto"
+            value={formatCount(summary.open)}
+            scale={`de ${formatCount(summary.total)}`}
+            caption="aberta, em andamento ou aguardando"
+          />
+          <KpiCard
+            label="Atrasadas"
+            value={formatCount(summary.overdue)}
+            scale={`de ${formatCount(summary.open)}`}
+            delta={
+              summary.overdue > 0
+                ? { text: "prazo vencido", trend: "negativo" }
+                : { text: "nenhuma vencida", trend: "positivo" }
+            }
+            caption="entre as que estão em aberto"
+          />
+          <KpiCard
+            label="Concluídas"
+            value={formatCount(summary.done)}
+            caption="no período carregado"
+          />
+        </KpiRow>
+      )}
 
       <FilterBar
         searchValue={searchQuery}

@@ -2,6 +2,8 @@ import "dotenv/config";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 4 e 5) — os dois critérios de aceite de LGPD:
@@ -21,7 +23,7 @@ import { createDb, createPool, withTenant } from "db";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase1-lgpd-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 LGPD ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
@@ -59,11 +61,8 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
   expect(bootstrapResponse.ok()).toBeTruthy();
   const { organizationId } = (await bootstrapResponse.json()) as { organizationId: string };
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
@@ -273,11 +272,8 @@ test("esquecimento anonimiza o titular e remove o dado pessoal também da trilha
     expect(trilhaAntes.length).toBeGreaterThan(0);
     expect(JSON.stringify(trilhaAntes)).toContain(nomeTitular);
 
-    await page.goto("/login");
-    await page.getByRole("button", { name: "Entrar" }).click();
-    await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+    await irParaLoginDoKeycloak(page);
     await page.locator("#username").fill(forgetAdmin);
-    await page.locator("#kc-login").click();
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
     await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });

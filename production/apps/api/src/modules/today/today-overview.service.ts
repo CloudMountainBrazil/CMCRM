@@ -1,9 +1,9 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { assessAccountHealth } from "../account-intelligence/account-health.js";
-import { AnalyticsService } from "../analytics/analytics.service.js";
+import { AnalyticsService, toDateOnly } from "../analytics/analytics.service.js";
 import { assessOpportunityRisk } from "../analytics/risk-assessment.js";
 import { ApprovalsService } from "../approvals/approvals.service.js";
 import { CalendarEventsService } from "../calendar-events/calendar-events.service.js";
@@ -20,6 +20,54 @@ import {
 } from "./today.service.js";
 
 const DAY_MS = 86_400_000;
+
+/**
+ * **Os blocos do Meu Dia, para efeito de resiliência** — Fase 1 do doc 19, entregável 5
+ * (achado A06 do §3).
+ *
+ * O 500 corrigido no primeiro commit da Fase 0 (`toDateOnly` recebendo `Date` no cálculo de
+ * saúde de conta) apagava aprovações, pipeline, agenda e equipe **de uma vez**: uma única
+ * consulta ruim derrubava a resposta inteira, e a tela mais usada do CRM virava um estado
+ * vazio.
+ *
+ * A decisão da Fase 6 do doc 14 — **uma requisição só** (`GET /today/overview`) — continua de
+ * pé; o que muda é que a falha deixa de ser da RESPOSTA e passa a ser do BLOCO. Cada fonte
+ * roda dentro de um `guard` que captura, registra no log do servidor e devolve um vazio
+ * tipado; o bloco que dependia dela recebe a própria mensagem em `blockErrors`, e os outros
+ * chegam completos.
+ *
+ * `preferencias` não é um bloco visível: é a preferência de layout. Quando ela falha, o Meu
+ * Dia cai no layout padrão e a tela diz isso no topo, em vez de fingir que o usuário nunca
+ * desligou nada.
+ */
+export type TodayBlockKey =
+  | "preferencias"
+  | "pendencias"
+  | "painel_comercial"
+  | "briefing"
+  | "foco"
+  | "metas_pessoais"
+  | "agenda"
+  | "equipe";
+
+/** Resultado de `readAccountsAtRisk` — nomeado para o vazio do `guard` ter tipo. */
+interface AccountsAtRiskResult {
+  rows: TodayOverviewDto["focus"]["accountsAtRisk"];
+  incomplete: boolean;
+}
+
+/**
+ * Painel comercial vazio: o que a tela mostra quando `TodayService.getMetrics` falha. Zerado
+ * de propósito e **sem sparkline** — meia série é pior que série nenhuma, porque o desenho
+ * afirma uma tendência que ninguém apurou.
+ */
+const EMPTY_METRICS: TodayMetricsDto = {
+  pipelineOwned: { value: 0, trend: "neutro", sparkline: [], currency: "BRL", funnel: [] },
+  avgResponseTimeHours: { value: 0, trend: "neutro", sparkline: [] },
+  aiRecommendationApprovalRate: { value: 0, trend: "neutro", sparkline: [] },
+  stakeholderCoverage: { coveredCount: 0, totalCount: 0 },
+  generatedAt: new Date(0).toISOString(),
+};
 
 export interface TodayOverviewDto {
   role: {
@@ -138,6 +186,11 @@ export interface TodayOverviewDto {
     }>;
     interventions: Array<{ userId: string; name: string; reason: string }>;
   } | null;
+  /**
+   * Blocos que falharam nesta leitura, com a mensagem que a tela mostra DENTRO do bloco.
+   * Ausente da chave = bloco carregou. Ver `TodayBlockKey`.
+   */
+  blockErrors: Partial<Record<TodayBlockKey, string>>;
   generatedAt: string;
 }
 
@@ -175,6 +228,8 @@ const CATEGORY_LABEL: Record<string, string> = {
  */
 @Injectable()
 export class TodayOverviewService {
+  private readonly logger = new Logger(TodayOverviewService.name);
+
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(TodayService) private readonly today: TodayService,
@@ -255,6 +310,41 @@ export class TodayOverviewService {
     const canSeeTeamData =
       viewer.role === "org_admin" || viewer.capabilities.includes("reports.view");
 
+    /**
+     * **Resiliência por bloco** (Fase 1 do doc 19, entregável 5).
+     *
+     * Cada fonte roda aqui dentro. Rejeição vira: log real no servidor (com a causa inteira,
+     * que é o que o operador precisa) + vazio tipado para quem consome + uma linha em
+     * `blockErrors` para o bloco afetado (com o NOME do que faltou, nunca a mensagem interna
+     * do erro — a tela não é lugar de vazar stack ou SQL).
+     *
+     * Uma fonte pode alimentar mais de um bloco: `listMyDay` é ao mesmo tempo as tarefas
+     * vencidas da central de pendências e a lista de tarefas da agenda. Por isso `blocks` é
+     * uma lista, e não uma chave só.
+     */
+    const failures = new Map<TodayBlockKey, Set<string>>();
+    const guard = async <T>(
+      blocks: TodayBlockKey[],
+      part: string,
+      run: () => Promise<T>,
+      fallback: T,
+    ): Promise<T> => {
+      try {
+        return await run();
+      } catch (error) {
+        this.logger.error(
+          `Meu Dia: falha ao carregar "${part}" (blocos: ${blocks.join(", ")})`,
+          error instanceof Error ? error.stack : String(error),
+        );
+        for (const block of blocks) {
+          const parts = failures.get(block) ?? new Set<string>();
+          parts.add(part);
+          failures.set(block, parts);
+        }
+        return fallback;
+      }
+    };
+
     const [
       preferences,
       briefing,
@@ -268,31 +358,94 @@ export class TodayOverviewService {
       leads,
       forecast,
     ] = await Promise.all([
-      viewer.id
-        ? this.preferences.get(tenantContext, viewer.id)
-        : Promise.resolve({ hiddenBlocks: [] }),
-      viewer.id
-        ? this.briefing.get(tenantContext, viewer.id)
-        : Promise.resolve({
-            lines: [],
-            status: "sem_briefing" as const,
-            generatedAt: null,
-            runId: null,
-            errorMessage: null,
+      guard(
+        ["preferencias"],
+        "suas preferências de layout",
+        () =>
+          viewer.id
+            ? this.preferences.get(tenantContext, viewer.id)
+            : Promise.resolve({ hiddenBlocks: [] }),
+        { hiddenBlocks: [] } as MyDayPreferences,
+      ),
+      guard(
+        ["briefing"],
+        "o briefing do dia",
+        () =>
+          viewer.id
+            ? this.briefing.get(tenantContext, viewer.id)
+            : Promise.resolve({
+                lines: [],
+                status: "sem_briefing" as const,
+                generatedAt: null,
+                runId: null,
+                errorMessage: null,
+              }),
+        {
+          lines: [],
+          status: "sem_briefing" as const,
+          generatedAt: null,
+          runId: null,
+          errorMessage: null,
+        } as DailyBriefingDto,
+      ),
+      guard(
+        ["painel_comercial"],
+        "os indicadores comerciais",
+        () => this.today.getMetrics(tenantContext, viewerEmail),
+        EMPTY_METRICS,
+      ),
+      guard(
+        ["pendencias"],
+        "as recomendações de IA",
+        () => this.today.getRecommendations(tenantContext, viewerEmail),
+        [] as TodayRecommendationDto[],
+      ),
+      guard(
+        ["pendencias"],
+        "as aprovações",
+        () => this.approvals.list(tenantContext, viewerEmail),
+        [] as Awaited<ReturnType<ApprovalsService["list"]>>,
+      ),
+      guard(
+        ["pendencias", "agenda"],
+        "as tarefas do seu dia",
+        () => this.tasks.listMyDay(tenantContext, viewerEmail),
+        { overdue: [], dueToday: [], generatedAt: new Date(0).toISOString() } as Awaited<
+          ReturnType<TasksService["listMyDay"]>
+        >,
+      ),
+      guard(
+        ["agenda"],
+        "as reuniões de hoje",
+        () => this.meetings.listToday(tenantContext, viewerEmail),
+        [] as Awaited<ReturnType<MeetingsService["listToday"]>>,
+      ),
+      guard(
+        ["agenda"],
+        "a agenda sincronizada",
+        () =>
+          this.calendar.list(tenantContext, viewerEmail, {
+            from: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
+            to: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString(),
           }),
-      this.today.getMetrics(tenantContext, viewerEmail),
-      this.today.getRecommendations(tenantContext, viewerEmail),
-      this.approvals.list(tenantContext, viewerEmail),
-      this.tasks.listMyDay(tenantContext, viewerEmail),
-      this.meetings.listToday(tenantContext, viewerEmail),
-      this.calendar.list(tenantContext, viewerEmail, {
-        from: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
-        to: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString(),
-      }),
-      this.communications.list(tenantContext, viewerEmail, { status: "aguardando_humano" }),
-      this.leads.list(tenantContext, viewerEmail),
-      // `AnalyticsService.forecast` recusa quem não tem `reports.view`; aqui isso não pode
-      // derrubar a tela inteira — o Meu Dia continua, sem os indicadores de meta.
+        [] as Awaited<ReturnType<CalendarEventsService["list"]>>,
+      ),
+      guard(
+        ["pendencias"],
+        "as conversas aguardando resposta",
+        () => this.communications.list(tenantContext, viewerEmail, { status: "aguardando_humano" }),
+        [] as Awaited<ReturnType<CommunicationsService["list"]>>,
+      ),
+      guard(
+        ["pendencias"],
+        "os leads em revisão",
+        () => this.leads.list(tenantContext, viewerEmail),
+        [] as Awaited<ReturnType<LeadsService["list"]>>,
+      ),
+      // `AnalyticsService.forecast` recusa quem não tem `reports.view` — e isso NÃO é falha:
+      // é o recorte de permissão funcionando. Continua sendo `.catch(() => [])` silencioso,
+      // sem marcar bloco nenhum como quebrado, senão todo vendedor veria um erro que não é
+      // erro. Só o que escapa desse caminho previsto entra em `blockErrors`.
       this.analytics.forecast(tenantContext, viewerEmail).catch(() => []),
     ]);
 
@@ -340,24 +493,30 @@ export class TodayOverviewService {
       }));
 
     // ── Foco: as 3 oportunidades do dia, com o porquê vindo do motor da Fase 5 ─────────────
-    const openOpportunities = await withTenant(this.db, tenantContext, async (trx) => {
-      let builder = trx
-        .selectFrom("opportunities")
-        .select([
-          "id",
-          "name",
-          "value",
-          "risks",
-          "next_action as nextAction",
-          "expected_close_date as expectedCloseDate",
-          "last_contact_at as lastContactAt",
-          "owner_user_id as ownerUserId",
-          "updated_at as updatedAt",
-        ])
-        .where("status", "=", "aberta");
-      if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
-      return builder.limit(500).execute();
-    });
+    const openOpportunities = await guard(
+      ["foco", "pendencias"],
+      "as oportunidades abertas",
+      () =>
+        withTenant(this.db, tenantContext, async (trx) => {
+          let builder = trx
+            .selectFrom("opportunities")
+            .select([
+              "id",
+              "name",
+              "value",
+              "risks",
+              "next_action as nextAction",
+              "expected_close_date as expectedCloseDate",
+              "last_contact_at as lastContactAt",
+              "owner_user_id as ownerUserId",
+              "updated_at as updatedAt",
+            ])
+            .where("status", "=", "aberta");
+          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          return builder.limit(500).execute();
+        }),
+      [],
+    );
 
     const scored = openOpportunities
       .map((opportunity) => {
@@ -389,7 +548,7 @@ export class TodayOverviewService {
         id: o.id,
         name: o.name,
         value: Number(o.value ?? 0),
-        expectedCloseDate: o.expectedCloseDate ? String(o.expectedCloseDate).slice(0, 10) : null,
+        expectedCloseDate: o.expectedCloseDate ? toDateOnly(o.expectedCloseDate) : null,
         daysOverdue: Math.floor(
           (now.getTime() - new Date(o.expectedCloseDate as unknown as string).getTime()) / DAY_MS,
         ),
@@ -397,17 +556,28 @@ export class TodayOverviewService {
       .sort((a, b) => b.daysOverdue - a.daysOverdue)
       .slice(0, 10);
 
-    const accountsAtRisk = await this.readAccountsAtRisk(tenantContext);
+    const accountsAtRisk = await guard(
+      ["foco"],
+      "as contas em risco",
+      () => this.readAccountsAtRisk(tenantContext),
+      { rows: [], incomplete: true },
+    );
 
     // ── Distribuição por origem (pizza) ────────────────────────────────────────────────────
-    const originRows = await withTenant(this.db, tenantContext, async (trx) => {
-      let builder = trx
-        .selectFrom("opportunities")
-        .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
-        .where("status", "=", "aberta");
-      if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
-      return builder.groupBy("origin").execute();
-    });
+    const originRows = await guard(
+      ["painel_comercial"],
+      "a distribuição por origem",
+      () =>
+        withTenant(this.db, tenantContext, async (trx) => {
+          let builder = trx
+            .selectFrom("opportunities")
+            .select((eb) => ["origin", eb.fn.countAll<string>().as("total")])
+            .where("status", "=", "aberta");
+          if (!isManager && viewer.id) builder = builder.where("owner_user_id", "=", viewer.id);
+          return builder.groupBy("origin").execute();
+        }),
+      [],
+    );
 
     const personalTargets = forecast
       .filter((target) => target.source === "pessoal")
@@ -425,6 +595,16 @@ export class TodayOverviewService {
     const orgTarget = forecast.find(
       (target) => target.source !== "pessoal" && target.targetType === "organizacao",
     );
+
+    const team =
+      isManager && canSeeTeamData
+        ? await guard(
+            ["equipe"],
+            "o bloco de equipe",
+            () => this.buildTeamBlock(tenantContext, viewer.id),
+            { ranking: [], interventions: [] },
+          )
+        : null;
 
     return {
       role: {
@@ -508,8 +688,13 @@ export class TodayOverviewService {
           priority: task.priority,
         })),
       },
-      team:
-        isManager && canSeeTeamData ? await this.buildTeamBlock(tenantContext, viewer.id) : null,
+      team,
+      blockErrors: Object.fromEntries(
+        Array.from(failures, ([block, parts]) => [
+          block,
+          `Não foi possível carregar ${Array.from(parts).join(", ")}. O resto da tela continua atualizado.`,
+        ]),
+      ) as Partial<Record<TodayBlockKey, string>>,
       generatedAt: now.toISOString(),
     };
   }
@@ -522,7 +707,7 @@ export class TodayOverviewService {
    * MESMA regra, sempre. Enquanto houver menos de dois dias de varredura, `incomplete` é
    * `true` e a tela diz que a série ainda não tem passado, em vez de inventar tendência.
    */
-  private async readAccountsAtRisk(tenantContext: TenantContext) {
+  private async readAccountsAtRisk(tenantContext: TenantContext): Promise<AccountsAtRiskResult> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const days = await trx
         .selectFrom("account_health_snapshots")
@@ -533,8 +718,8 @@ export class TodayOverviewService {
         .execute();
       if (days.length === 0) return { rows: [], incomplete: true };
 
-      const latestDay = String(days[0]!.capturedOn).slice(0, 10);
-      const previousDay = days[1] ? String(days[1]!.capturedOn).slice(0, 10) : null;
+      const latestDay = toDateOnly(days[0]!.capturedOn);
+      const previousDay = days[1] ? toDateOnly(days[1]!.capturedOn) : null;
 
       const rows = await trx
         .selectFrom("account_health_snapshots")
@@ -555,7 +740,7 @@ export class TodayOverviewService {
       const byCompany = new Map<string, { name: string; latest?: unknown; previous?: unknown }>();
       for (const row of rows) {
         const entry = byCompany.get(row.companyId) ?? { name: row.name };
-        const day = String(row.capturedOn).slice(0, 10);
+        const day = toDateOnly(row.capturedOn);
         if (day === latestDay) entry.latest = row.metrics;
         else entry.previous = row.metrics;
         byCompany.set(row.companyId, entry);
@@ -596,7 +781,10 @@ export class TodayOverviewService {
   }
 
   /** Bloco exclusivo do gestor: ranking da equipe e onde intervir. */
-  private async buildTeamBlock(tenantContext: TenantContext, viewerUserId: string | null) {
+  private async buildTeamBlock(
+    tenantContext: TenantContext,
+    viewerUserId: string | null,
+  ): Promise<NonNullable<TodayOverviewDto["team"]>> {
     return withTenant(this.db, tenantContext, async (trx) => {
       const members = await trx
         .selectFrom("users")

@@ -1,5 +1,7 @@
-import { test, type APIRequestContext, type Page } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Capturas da Fase 5 para a crítica visual do §6.2 passo 1 — em três larguras reais.
@@ -7,6 +9,11 @@ import { mkdirSync } from "node:fs";
  * As telas são montadas com dado REAL criado aqui (oportunidades em etapas diferentes, metas de
  * métricas diferentes, problemas de qualidade), porque uma tela vazia não permite julgar
  * densidade, alinhamento de números à direita, nem o que acontece quando um rótulo é longo.
+ *
+ * Além da captura, cada tela é validada de verdade (mesmo padrão de `phase1-visual.spec.ts` e
+ * `phase4-visual.spec.ts`): resposta 2xx do bootstrap, rota final batendo com a esperada e um
+ * elemento-chave da tela visível antes do screenshot — sem isso, o teste sempre "passava"
+ * mesmo com a tela quebrada (doc 18 §2 Fase 3 item 6).
  */
 
 const stamp = Date.now();
@@ -44,11 +51,8 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -145,7 +149,7 @@ test.setTimeout(240_000);
 test("capturas da Fase 5 em 3 breakpoints", async ({ page, request }) => {
   mkdirSync(OUT, { recursive: true });
   const adminEmail = `admin@fase5-visual-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const bootstrap = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
       admin: { nomeCompleto: "Admin Visual", email: adminEmail, senha: adminPassword },
@@ -160,18 +164,21 @@ test("capturas da Fase 5 em 3 breakpoints", async ({ page, request }) => {
       teams: [{ nome: "Equipe Comercial" }],
     },
   });
-  if (!bootstrap.ok()) throw new Error(await bootstrap.text());
+  const bootstrapBody = await bootstrap.text();
+  expect(bootstrap.ok(), bootstrapBody).toBeTruthy();
 
   await login(page, adminEmail, adminPassword);
   const token = await tokenFromBrowser(page);
   await seed(request, token);
 
-  const screens = [
-    { slug: "pipeline", url: "/app/pipeline" },
-    { slug: "risco", url: "/app/reports?tab=pipeline-risco" },
-    { slug: "qualidade", url: "/app/reports?tab=qualidade-dados" },
-    { slug: "metas", url: "/app/reports?tab=metas-forecast" },
-    { slug: "admin-pipelines", url: "/app/admin/pipelines" },
+  // Elemento-chave e rota final esperada de cada tela — sem isso o teste tirava screenshot de
+  // qualquer coisa (erro 404, redirect errado, painel quebrado) e passava do mesmo jeito.
+  const screens: Array<{ slug: string; url: string; expectedPath: string; heading?: string; text?: string }> = [
+    { slug: "pipeline", url: "/app/pipeline", expectedPath: "/app/pipeline", heading: "Pipeline" },
+    { slug: "risco", url: "/app/reports?tab=pipeline-risco", expectedPath: "/app/reports", text: "Negócios em risco" },
+    { slug: "qualidade", url: "/app/reports?tab=qualidade-dados", expectedPath: "/app/reports", text: "Problemas encontrados" },
+    { slug: "metas", url: "/app/reports?tab=metas-forecast", expectedPath: "/app/reports", text: "Metas em quatro grupos" },
+    { slug: "admin-pipelines", url: "/app/admin/pipelines", expectedPath: "/app/admin/pipelines", heading: "Pipelines e etapas" },
   ];
 
   for (const breakpoint of BREAKPOINTS) {
@@ -179,7 +186,16 @@ test("capturas da Fase 5 em 3 breakpoints", async ({ page, request }) => {
     for (const screen of screens) {
       await page.goto(screen.url);
       await page.waitForLoadState("domcontentloaded");
-      await page.waitForTimeout(700);
+      expect(page.url(), `rota inesperada para ${screen.slug}`).toContain(screen.expectedPath);
+      if (screen.heading) {
+        // `exact: true`: achado real ao rodar — o nome "Pipeline" sem exact casava
+        // também com os h2 "Comparação entre pipelines" e "Análise de IA do pipeline"
+        // (accessible name é substring case-insensitive por padrão), violando strict mode.
+        await expect(page.getByRole("heading", { name: screen.heading, exact: true })).toBeVisible();
+      } else {
+        await expect(page.getByText(screen.text!)).toBeVisible();
+      }
+      await page.waitForLoadState("networkidle");
       await page.screenshot({
         path: `${OUT}/${screen.slug}-${breakpoint.label}.png`,
         fullPage: true,

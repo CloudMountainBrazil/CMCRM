@@ -1,5 +1,14 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
+import {
+  Badge,
+  type BadgeVariant,
+  Button,
+  EmptyState,
+  SectionCard,
+  SkeletonStack,
+} from "design-system";
 import {
   getAiRun,
   listAiRuns,
@@ -10,6 +19,8 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -38,6 +49,16 @@ function queryParam(name: string): string {
  * real em `GET /ai-runs/:id` até sair de `'em_execucao'` (mesmo padrão de `documents-and-
  * meetings`, Fase 6) — a chamada de IA acontece de verdade no worker do Temporal.
  */
+/**
+ * Fase 8 do doc 19: função pura, fora do componente, pelo mesmo motivo que a Fase 7 extraiu
+ * duas — juntar a condição de vazio com a de erro dentro do JSX empurrou a complexidade
+ * cognitiva do componente de 15 para 16, e o lint do `web` trata isso como erro, não warning.
+ * A regra em si é a do §5.1.5: quem falhou ao ler não afirma que não há nada.
+ */
+function deveAfirmarQueNaoHaExecucoes(runs: AiRunDto[], erro: string | null): boolean {
+  return runs.length === 0 && podeAfirmarVazio(erro);
+}
+
 export function AdminAiRunsPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,13 +77,7 @@ export function AdminAiRunsPage() {
     let cancelled = false;
     listAiRuns()
       .then((data) => !cancelled && setRuns(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as execuções.",
-          ),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "as execuções")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -131,10 +146,7 @@ export function AdminAiRunsPage() {
       title="Execuções (trace)"
       description="Trace real de cada execução de agente — dry-run testa sem criar aprovação/efeito; mode real segue o fluxo de produção."
     >
-      <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Nova execução
-        </h4>
+      <SectionCard title="Nova execução" headingLevel={3} bodyClassName="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
           <select
             id="run-agent-key"
@@ -187,8 +199,8 @@ export function AdminAiRunsPage() {
             {triggering ? "Executando…" : "Executar"}
           </Button>
         </div>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
-      </div>
+        {error ? <InlineError message={error} /> : null}
+      </SectionCard>
 
       {selected ? (
         <div
@@ -213,11 +225,11 @@ export function AdminAiRunsPage() {
           ) : null}
           {selected.confidence ? (
             <p className="font-sans text-[11px] text-text-muted">
-              Confiança: {(Number(selected.confidence) * 100).toFixed(0)}%
+              Confiança: {formatPercentFromRatio(Number(selected.confidence))}
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <p className="font-sans text-[11px] text-danger">Erro: {selected.errorMessage}</p>
+            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
           ) : null}
           <p className="font-sans text-[11px] text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
@@ -227,7 +239,7 @@ export function AdminAiRunsPage() {
         </div>
       ) : null}
 
-      {runs.length === 0 ? (
+      {deveAfirmarQueNaoHaExecucoes(runs, error) ? (
         <EmptyState
           title="Nenhuma execução ainda"
           description="Dispare a primeira execução real acima."
@@ -246,7 +258,7 @@ export function AdminAiRunsPage() {
               </span>
               <span className="flex items-center gap-2">
                 <span className="font-sans text-[11px] text-text-muted">
-                  {new Date(run.createdAt).toLocaleString("pt-BR")}
+                  {formatEventTimestamp(run.createdAt)}
                 </span>
                 <Badge variant={statusBadge(run.status).variant}>
                   {statusBadge(run.status).label}

@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -177,7 +178,7 @@ export function EditProductDialog({ product, onSaved, onDeleted }: EditProductDi
             options={STATUS_OPTIONS}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <div className="flex items-center justify-between gap-2">
           <Button
             type="button"

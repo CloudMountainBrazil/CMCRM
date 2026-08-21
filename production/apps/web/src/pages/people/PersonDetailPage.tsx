@@ -1,52 +1,68 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { ApiError } from "../../api/client.js";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Button, EmptyState, SkeletonStack } from "design-system";
 import { getPerson, type PersonDetailDto } from "../../api/people.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 /** Detalhe real de pessoa (Fase 2, doc 10 §3, módulo `people`) — dado via `GET /people/:id`, inclui empresas vinculadas reais (`company_people`). */
 export function PersonDetailPage() {
   const params = useParams({ strict: false }) as { personId?: string };
   const navigate = useNavigate();
-  const [person, setPerson] = useState<PersonDetailDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-
   const personId = params.personId;
 
-  useEffect(() => {
-    if (!personId) return;
-    let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    getPerson(personId)
-      .then((data) => {
-        if (!cancelled) {
-          setPerson(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `person` não
+   * tem mutação local em outro ponto do arquivo, então é puramente derivado (sem precisar do
+   * padrão de sincronização usado em `LeadDetailPage.tsx`). `notFound` deriva de
+   * `!loading && person === null` (mesmo critério do original).
+   */
+  const personQuery = useAsyncData<PersonDetailDto | null>(async () => {
+    if (!personId) return null;
+    try {
+      return await getPerson(personId);
+    } catch (erro) {
+      /*
+       * Fase 8 do doc 19: `catch { return null }` engolia TODO erro e o traduzia como "não
+       * encontrado". Com o backend em 500, a tela dizia que o registro não existe — uma
+       * afirmação sobre o dado que quem não conseguiu ler não tem como fazer. 404 é a única
+       * resposta que significa "não existe"; o resto significa "não deu para saber".
+       */
+      if (erro instanceof ApiError && erro.status === 404) return null;
+      throw erro;
+    }
   }, [personId]);
+  const loading = personQuery.loading;
+  const person = personQuery.data;
+  const notFound = !loading && person === null;
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+
+  if (personQuery.error) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError
+          message={mensagemDeCarregamento(personQuery.error, "esta pessoa")}
+          variant="banner"
+        />
       </div>
     );
   }
 
   if (notFound || !person) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Pessoa não encontrada"
           description="Este contato não existe ou você não tem acesso a ele."
@@ -61,7 +77,7 @@ export function PersonDetailPage() {
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
         <h1 className="text-[19px] font-semibold text-text">{person.name}</h1>
         <span className="font-sans text-xs text-text-soft">

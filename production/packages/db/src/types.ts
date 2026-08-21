@@ -10,6 +10,19 @@ export interface CnaeSecondaryEntry {
 }
 
 /**
+ * Fase 4 do doc 19 (migration 0064) — sócio do quadro societário, como a Receita publica.
+ * `document` é a **raiz de 8 dígitos** quando o sócio é pessoa jurídica (nacional OU do
+ * exterior: o formato é o mesmo, achado A04) e o CPF **mascarado** quando é pessoa física.
+ */
+export interface CnpjPartnerEntry {
+  name: string;
+  document: string | null;
+  qualification: string | null;
+  country: string | null;
+  kind: "pessoa-fisica" | "pessoa-juridica-nacional" | "pessoa-juridica-exterior";
+}
+
+/**
  * Fase 3 (doc 14 §2, migration 0041) — horário comercial de `organizations.business_hours`.
  * Chave = dia da semana ISO em string ("1" = segunda … "7" = domingo); **dia ausente = não é
  * dia útil**. Horas em `HH:MM` no fuso da própria organização (`organizations.timezone`).
@@ -237,6 +250,24 @@ export interface CompaniesTable {
   search_vector: ColumnType<unknown, never, never>;
   /** doc 12 Fase 1 (migration 0016) — grupo econômico ao qual a empresa pertence, opcional. Escrito só por `CompaniesService` (dono da tabela). */
   economic_group_id: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — **nome fantasia**, que é o APELIDO da empresa e nunca
+   * o nome: pelo fantasia, a matriz da Petrobras se chamaria "PETROBRAS - EDISE", o nome do
+   * edifício-sede. Quem nomeia é a razão social (`legal_name`).
+   */
+  trade_name: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — raiz de 8 dígitos, que identifica a EMPRESA (o CNPJ
+   * inteiro identifica o estabelecimento). É por ela que dois cadastros são reconhecidos como
+   * filiais da mesma empresa em vez de virarem um grupo econômico.
+   */
+  cnpj_root: string | null;
+  /**
+   * Fase 4 do doc 19 (migration 0064) — quadro de sócios publicado pela Receita. O documento
+   * de pessoa física vem MASCARADO da fonte (`***981437**`): serve para comparar duas
+   * empresas entre si, nunca para identificar alguém.
+   */
+  partners: ColumnType<CnpjPartnerEntry[], string | undefined, string>;
   /** doc 12 Fase 15 (migration 0022) — enriquecimento real por CNPJ (BrasilAPI), populado na criação. Null até uma chamada real bem-sucedida (nunca dado inventado). */
   cnae_code: string | null;
   cnae_description: string | null;
@@ -856,6 +887,12 @@ export interface CommunicationsTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/** Endereço de e-mail como ele aparece no cabeçalho RFC 5322 — doc 19 Fase 3. `name` é null quando o cabeçalho traz só o endereço. */
+export interface EmailAddressEntry {
+  address: string;
+  name: string | null;
+}
+
 /** Dono: módulo `communications`. `wa_message_id` é a chave real de idempotência contra reentrega do webhook da Meta (ADR 0007 §4.4); `external_message_id` cumpre o mesmo papel para 'email' (Fase 7, `Message-Id`/`internetMessageId`). */
 export interface CommunicationMessagesTable {
   id: Generated<string>;
@@ -871,6 +908,18 @@ export interface CommunicationMessagesTable {
   wa_message_id: string | null;
   /** Chave de idempotência real para mensagens de e-mail (Fase 7) — nunca reaproveitar `wa_message_id` para isso. */
   external_message_id: string | null;
+  /** Remetente REAL desta mensagem (doc 19 Fase 3, migration 0067) — não confundir com `communications.contact_email`, que é o contato da thread inteira. Null em mensagem anterior à migration (D08: nada de backfill, a tela diz que não sabe). */
+  from_address: string | null;
+  /** Nome exibido do remetente, quando o cabeçalho traz um. */
+  from_name: string | null;
+  /** Destinatários desta mensagem, na ordem do cabeçalho. **`null` é "não sabemos"; `[]` é "sabemos, e não havia ninguém"** — a distinção é o que permite a tela dizer a verdade sobre mensagem antiga (doc 19 Fase 3). */
+  to_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Cópia desta mensagem. Mesma regra de `null` vs `[]` de `to_addresses`. */
+  cc_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Cópia oculta — só existe no que ESTE sistema enviou (um e-mail recebido nunca revela o Cco de quem o mandou). Mesma regra de `null` vs `[]`. */
+  bcc_addresses: ColumnType<EmailAddressEntry[] | null, string | null | undefined, string | null>;
+  /** Assunto desta mensagem — pode divergir do da thread (`Re:`, `Fwd:`, assunto trocado no meio da conversa), que é fixado na criação e nunca sobrescrito. */
+  subject: string | null;
   /** 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | null. */
   delivery_status: string | null;
   author_user_id: string | null;
@@ -1217,9 +1266,35 @@ export interface AiAgentSettingsTable {
   agent_key: string;
   enabled: ColumnType<boolean, boolean | undefined, boolean>;
   autonomy_level: string | null;
+  /**
+   * Fase 0 do doc 20 (migration 0068) — os `actionType` que o dono promoveu para execução
+   * automática NESTA organização. Recorta por tipo de ação o que `autonomy_level` permitiria
+   * em bloco: o mesmo agente propõe ações com reversibilidade diferente entre si, e só o que
+   * passou pelo limiar entra aqui. Default `[]` — a promoção nunca é automática (D03).
+   */
+  auto_action_types: ColumnType<unknown, string | undefined, string>;
   updated_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `ai-autonomy` (doc 20 Fase 0, migration 0068) — a trilha das decisões do dono
+ * sobre promoção de autonomia. `evidence` congela a medição do momento da decisão: sem ela, a
+ * pergunta "por que este tipo de ação virou automático?" só teria como resposta a taxa de hoje,
+ * que já não é a que sustentou o aval.
+ */
+export interface AiAutonomyPromotionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  action_type: string;
+  /** 'proposta' | 'aprovada' | 'recusada'. */
+  state: string;
+  note: string | null;
+  evidence: ColumnType<unknown, string, string>;
+  decided_by_user_id: string | null;
+  decided_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
 }
 
 /** Dono: módulo `ai-runs` (doc 10 §3 Fase 10) — trace real de cada execução de agente (doc 01 §10.6). */
@@ -1761,4 +1836,5 @@ export interface Database {
   ai_action_undo_log: AiActionUndoLogTable;
   readai_meetings: ReadaiMeetingsTable;
   entity_merges: EntityMergesTable;
+  ai_autonomy_promotions: AiAutonomyPromotionsTable;
 }

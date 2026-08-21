@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { SkeletonStack, type BadgeVariant } from "design-system";
 import { ApiError } from "../../api/client.js";
+import { formatFileSize } from "../../shared/number.js";
+import { formatEventDateTime } from "../../shared/datetime.js";
 import {
   downloadCommunicationAttachment,
   type CommunicationMessageAttachmentDto,
@@ -19,16 +21,21 @@ export function formatBytes(sizeBytesStr: string): string {
   const bytes = Number(sizeBytesStr);
   if (!Number.isFinite(bytes)) return "";
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatFileSize(bytes);
 }
 
+/**
+ * doc 19 Fase 3: `limpo` deixou de ser o rótulo VAZIO. O anexo passava pelo ClamAV real, o
+ * resultado ficava gravado — e a tela mostrava só o tamanho do arquivo, então a única
+ * verificação que aparecia era a que dava errado. Quem baixa um anexo de origem externa
+ * precisa ver que ele foi conferido, não deduzir isso da ausência de aviso.
+ */
 export const ATTACHMENT_SCAN_LABEL: Record<
   CommunicationMessageAttachmentDto["scanStatus"],
   string
 > = {
   pendente: "verificando…",
-  limpo: "",
+  limpo: "verificado",
   infectado: "bloqueado (infectado)",
   erro: "bloqueado (falha no scan)",
 };
@@ -45,14 +52,13 @@ export const STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = {
   resolvida: "inactive",
 };
 
-export function formatTimestamp(value: string): string {
-  return new Date(value).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+/**
+ * doc 19 Fase 3, achado: esta era a 13ª chamada a `toLocaleString("pt-BR")` SEM `timeZone` —
+ * a mesma família que a Fase 0 corrigiu em 12 pontos e que o doc 18 §2 já tinha corrigido nos
+ * `format.ts` de página. Sobreviveu aqui porque nasceu depois, num arquivo novo. O efeito é
+ * real: mensagem perto da meia-noite troca de dia conforme a máquina de quem está olhando.
+ */
+export const formatTimestamp = formatEventDateTime;
 
 export async function handleDownloadAttachment(
   messageId: string,
@@ -155,7 +161,7 @@ export function MessageAttachments({
           >
             <span className="truncate">📎 {attachment.fileName}</span>
             <span className="flex-shrink-0 opacity-70">
-              {ATTACHMENT_SCAN_LABEL[attachment.scanStatus] || formatBytes(attachment.sizeBytes)}
+              {formatBytes(attachment.sizeBytes)} · {ATTACHMENT_SCAN_LABEL[attachment.scanStatus]}
             </span>
           </button>
         );

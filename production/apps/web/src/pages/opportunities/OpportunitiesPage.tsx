@@ -9,6 +9,11 @@ import {
   FilterBar,
   Input,
   KanbanBoard,
+  KpiCard,
+  KpiRow,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   ShineBorder,
   SkeletonStack,
@@ -17,6 +22,7 @@ import {
 } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   listOpportunities,
   moveOpportunityStage,
@@ -44,8 +50,31 @@ import {
   opportunityValueNumber,
   outcomeBadge,
 } from "./format.js";
+import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
 
 type OpportunityView = "kanban" | "tabela";
+
+/**
+ * doc 19 Fase 6 (leva 1) — a faixa sai da lista **já carregada**, como em Pessoas (§5.0.7).
+ *
+ * `emRisco` reusa `opportunityRiskLevel`, exatamente a mesma regra que já pinta o Badge de
+ * risco na tabela e no card do Kanban: a faixa não pode discordar da linha que ela resume
+ * (mesma disciplina do "Atrasadas" de Tarefas, §5.0.7). `semProximaAcao` conta só entre as
+ * ABERTAS — cobrar próxima ação de negócio ganho ou perdido não significa nada.
+ */
+function resumirCarteiraDeNegocios(opportunities: OpportunityListItemDto[]) {
+  const abertas = opportunities.filter((opportunity) => opportunity.stageType === "aberta");
+  return {
+    total: opportunities.length,
+    abertas: abertas.length,
+    valorAberto: abertas.reduce(
+      (soma, opportunity) => soma + opportunityValueNumber(opportunity),
+      0,
+    ),
+    emRisco: abertas.filter((opportunity) => opportunityRiskLevel(opportunity) !== "none").length,
+    semProximaAcao: abertas.filter((opportunity) => !opportunity.nextAction?.trim()).length,
+  };
+}
 
 interface PendingValidation {
   opportunityId: string;
@@ -103,6 +132,7 @@ function shineColorForTone(tone: PipelineStageTone): string | string[] {
   return SHINE_COLORFUL;
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc34 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function OpportunitiesPage() {
   const navigate = useNavigate();
 
@@ -110,6 +140,8 @@ export function OpportunitiesPage() {
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: uma leitura que falhou não pode virar funil vazio */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
@@ -118,22 +150,46 @@ export function OpportunitiesPage() {
   const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
-    listPipelines().then((data) => {
-      setPipelines(data);
-      setPipelinesLoaded(true);
-    });
+    listPipelines().then(
+      (data) => {
+        setPipelines(data);
+        setPipelinesLoaded(true);
+      },
+      (erro: unknown) => {
+        /*
+         * O gate de render exige `pipelinesLoaded`; sem marcar o fim da tentativa aqui, uma
+         * falha em `/pipelines` deixava a tela em esqueleto mesmo com as oportunidades já
+         * carregadas — duas fontes, um gate só.
+         */
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "os pipelines"));
+        setPipelinesLoaded(true);
+      },
+    );
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — mesmo motivo
+   * de `CompaniesPage.tsx`/`EconomicGroupsPage.tsx`/`CompanySearchField.tsx`: busca real
+   * debounced em 250ms.
+   */
   useEffect(() => {
     let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listOpportunities(searchQuery).then((data) => {
-        if (!cancelled) {
+      listOpportunities(searchQuery).then(
+        (data) => {
+          if (cancelled) return;
           setOpportunities(data);
+          setErroDeCarregamento(null);
           setLoading(false);
-        }
-      });
+        },
+        (erro: unknown) => {
+          if (cancelled) return;
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as oportunidades"));
+          setLoading(false);
+        },
+      );
     }, 250);
     return () => {
       cancelled = true;
@@ -290,6 +346,10 @@ export function OpportunitiesPage() {
 
   const rows: OpportunityRow[] = filteredOpportunities.map((opportunity) => ({ opportunity }));
 
+  const carteira = resumirCarteiraDeNegocios(opportunities);
+  const proporcaoDeAbertas = (parte: number) =>
+    carteira.abertas === 0 ? 0 : parte / carteira.abertas;
+
   const columns: ColumnDef<OpportunityRow>[] = [
     {
       id: "oportunidade",
@@ -380,36 +440,74 @@ export function OpportunitiesPage() {
 
   const targetStage = pendingValidation ? stageById(pendingValidation.targetStageId) : undefined;
 
+  const contagem = opportunities.length;
+  const rotuloDeContagem = contagem === 1 ? "negócio" : "negócios";
+
   return (
-    <div className="flex w-full flex-col gap-3.5 px-6 py-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl font-semibold text-text">Oportunidades</h1>
-          <div
-            className="inline-flex overflow-hidden rounded-ds border border-border"
-            role="group"
-            aria-label="Alternar entre tabela e Kanban"
-          >
-            <button
-              type="button"
-              aria-pressed={view === "tabela"}
-              onClick={() => setViewAndUrl("tabela")}
-              className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+    <div className={`w-full ${PAGE_FRAME}`}>
+      <PageHeader
+        title="Oportunidades"
+        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
+        actions={
+          <>
+            <div
+              className="inline-flex overflow-hidden rounded-ds border border-border"
+              role="group"
+              aria-label="Alternar entre tabela e Kanban"
             >
-              Tabela
-            </button>
-            <button
-              type="button"
-              aria-pressed={view === "kanban"}
-              onClick={() => setViewAndUrl("kanban")}
-              className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
-            >
-              Kanban
-            </button>
-          </div>
-        </div>
-        <CreateOpportunityDialog onCreated={addOpportunity} />
-      </div>
+              <button
+                type="button"
+                aria-pressed={view === "tabela"}
+                onClick={() => setViewAndUrl("tabela")}
+                className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+              >
+                Tabela
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === "kanban"}
+                onClick={() => setViewAndUrl("kanban")}
+                className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+              >
+                Kanban
+              </button>
+            </div>
+            <CreateOpportunityDialog onCreated={addOpportunity} />
+          </>
+        }
+      />
+
+      {loading || opportunities.length === 0 ? null : (
+        <SectionCard
+          title="Carteira de negócios"
+          description="Onde o dinheiro está e o que ainda não tem próximo passo — calculado sobre as oportunidades já carregadas."
+          density="compacta"
+        >
+          <KpiRow columns={4}>
+            <KpiCard
+              label="Negócios abertos"
+              value={formatCount(carteira.abertas)}
+              caption={`de ${formatCount(carteira.total)} no total`}
+            />
+            <KpiCard label="Valor aberto" value={formatCurrencyBRL(carteira.valorAberto)} />
+            <KpiCard
+              label="Em risco"
+              value={formatPercentFromRatio(proporcaoDeAbertas(carteira.emRisco))}
+              caption={`${formatCount(carteira.emRisco)} de ${formatCount(carteira.abertas)} abertas`}
+              delta={
+                carteira.emRisco > 0
+                  ? { text: `${formatCount(carteira.emRisco)} para tratar`, trend: "negativo" }
+                  : undefined
+              }
+            />
+            <KpiCard
+              label="Sem próxima ação"
+              value={formatCount(carteira.semProximaAcao)}
+              caption="entre as abertas"
+            />
+          </KpiRow>
+        </SectionCard>
+      )}
 
       {moveError ? <InlineError message={moveError} variant="banner" /> : null}
 
@@ -417,6 +515,8 @@ export function OpportunitiesPage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : erroDeCarregamento ? (
+        <InlineError message={erroDeCarregamento} variant="banner" />
       ) : pendingValidation && targetStage ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">
@@ -515,6 +615,12 @@ export function OpportunitiesPage() {
             <EmptyState
               title="Nenhuma oportunidade cadastrada ainda"
               description="Oportunidades aparecem aqui assim que forem criadas ou convertidas a partir de um lead."
+              action={
+                <CreateOpportunityDialog
+                  onCreated={addOpportunity}
+                  triggerLabel="Criar primeira oportunidade"
+                />
+              }
             />
           ) : filteredOpportunities.length === 0 ? (
             <EmptyState
@@ -540,7 +646,13 @@ export function OpportunitiesPage() {
                       trigger={
                         <button
                           type="button"
-                          className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent"
+                          /*
+                           * doc 19 Fase 7: o disco mede 14x14 e o alvo tem de medir 24x24
+                           * (WCAG 2.5.8). `before:-inset-[5px]` estende a área sensível sem
+                           * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
+                           * ancorar neste botão, e não no cabeçalho da coluna.
+                           */
+                          className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
                         >
                           i
                         </button>

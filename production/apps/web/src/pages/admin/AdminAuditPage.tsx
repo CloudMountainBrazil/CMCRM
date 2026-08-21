@@ -1,8 +1,11 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "design-system";
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
-import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const STATUS_BADGE: Record<string, { label: string; variant: BadgeVariant }> = {
   em_execucao: { label: "Em execução", variant: "warning" },
@@ -30,9 +33,7 @@ export function AdminAuditPage() {
   useEffect(() => {
     listAiRuns()
       .then(setRuns)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Não foi possível carregar a auditoria."),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "a auditoria")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -50,8 +51,8 @@ export function AdminAuditPage() {
       title="Auditoria de IA"
       description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8)."
     >
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
-      {runs.length === 0 ? (
+      {error ? <InlineError message={error} /> : null}
+      {runs.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma execução registrada ainda"
           description="A trilha de auditoria aparece aqui conforme agentes reais rodam."
@@ -74,7 +75,7 @@ export function AdminAuditPage() {
               {runs.map((run) => (
                 <tr key={run.id} className="border-b border-border last:border-0">
                   <td className="px-3 py-2 text-text-muted">
-                    {new Date(run.createdAt).toLocaleString("pt-BR")}
+                    {formatEventTimestamp(run.createdAt)}
                   </td>
                   <td className="px-3 py-2 text-text">{run.agentKey}</td>
                   <td className="px-3 py-2 text-text-soft">
@@ -87,7 +88,9 @@ export function AdminAuditPage() {
                     {run.evidence ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
-                    {run.confidence ? `${(Number(run.confidence) * 100).toFixed(0)}%` : "—"}
+                    {formatPercentFromRatio(
+                      run.confidence === null ? null : Number(run.confidence),
+                    )}
                   </td>
                   <td className="px-3 py-2 text-text-soft">
                     US$ {run.costUsd ? Number(run.costUsd).toFixed(6) : "0"}

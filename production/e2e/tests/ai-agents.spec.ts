@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
@@ -18,7 +20,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   test.setTimeout(90_000);
   const stamp = Date.now();
   const adminEmail = `admin@fase10-ai-agents-e2e-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase10 AiAgents E2E ${stamp}`;
   const channelHandle = `+55 11 9${String(stamp).slice(-8)}`;
 
@@ -38,11 +40,8 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -97,7 +96,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   test.setTimeout(60_000);
   const stamp = Date.now();
   const adminEmail = `admin@fase10-ai-off-e2e-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `Fase10 AiOff E2E ${stamp}`;
   const channelHandle = `+55 11 8${String(stamp).slice(-8)}`;
 
@@ -117,11 +116,8 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

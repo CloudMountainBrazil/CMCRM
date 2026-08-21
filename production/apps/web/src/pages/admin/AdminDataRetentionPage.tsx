@@ -1,5 +1,7 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
-import { Badge, Button, EmptyState, Input, SkeletonStack, Tabs } from "design-system";
+import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
   downloadTenantExport,
@@ -15,6 +17,7 @@ import {
 } from "../../api/privacy.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { RegisterDataSubjectRequestDialog } from "./DataSubjectRequestDialog.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const REQUEST_KIND_LABEL: Record<string, string> = {
   acesso: "Acesso aos dados",
@@ -33,7 +36,7 @@ const REQUEST_STATUS_BADGE: Record<
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
-  return new Date(value).toLocaleString("pt-BR");
+  return formatEventTimestamp(value);
 }
 
 /**
@@ -71,8 +74,7 @@ export function AdminDataRetentionPage() {
         setRequests(requestRows);
       })
       .catch((err) => {
-        if (!cancelled)
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar.");
+        if (!cancelled) setError(mensagemDeCarregamento(err, "as políticas de retenção"));
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);
@@ -167,11 +169,7 @@ export function AdminDataRetentionPage() {
           : "pedidos de titular pendentes"
       }`}
     >
-      {error ? (
-        <p className="mb-3 rounded-ds border border-danger bg-danger-bg px-3 py-2 font-sans text-[12px] text-danger">
-          {error}
-        </p>
-      ) : null}
+      {error ? <InlineError message={error} variant="banner" className="mb-3 text-[12px]" /> : null}
 
       <Tabs
         ariaLabel="Abas de dados e retenção"
@@ -182,7 +180,7 @@ export function AdminDataRetentionPage() {
             label: "Retenção",
             content: (
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-surface p-4">
+                <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-2">
                   <p className="max-w-2xl font-sans text-xs text-text-soft">
                     A varredura roda automaticamente uma vez por dia e apaga em definitivo tudo que
                     passou do prazo nas políticas <strong>ativas</strong>. Política desligada não
@@ -196,7 +194,7 @@ export function AdminDataRetentionPage() {
                   >
                     {sweeping ? "Executando…" : "Executar expurgo agora"}
                   </Button>
-                </div>
+                </SectionCard>
 
                 {sweepResult ? (
                   <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-soft">
@@ -212,7 +210,7 @@ export function AdminDataRetentionPage() {
                       {sweepResult.storageObjectsDeleted} arquivo(s) removido(s) do storage
                     </span>
                     {sweepResult.errors.length > 0 ? (
-                      <span className="text-danger">{sweepResult.errors.join(" | ")}</span>
+                      <InlineError message={sweepResult.errors.join(" | ")} className="text-xs" />
                     ) : null}
                   </div>
                 ) : null}
@@ -381,7 +379,7 @@ export function AdminDataRetentionPage() {
             value: "exportacao",
             label: "Exportação",
             content: (
-              <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
+              <SectionCard bodyClassName="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans text-xs text-text-soft">
                   Gera um arquivo JSON com todos os dados desta organização, um manifesto com a
                   contagem por tabela e um checksum SHA-256 que permite verificar a integridade
@@ -396,7 +394,7 @@ export function AdminDataRetentionPage() {
                 {exportInfo ? (
                   <p className="font-sans text-[12px] text-text-soft">{exportInfo}</p>
                 ) : null}
-              </div>
+              </SectionCard>
             ),
           },
         ]}

@@ -44,6 +44,8 @@ vi.mock("../../shell/useSession.js", () => ({
     whatsappConfigured: false,
     presalesConfigured: false,
     loading: false,
+    indisponivel: false,
+    motivoDaIndisponibilidade: null,
   }),
 }));
 
@@ -70,6 +72,8 @@ function buildThread(overrides: Partial<CommunicationDto> = {}): CommunicationDt
     lastMessageAt: "2026-08-15T12:00:00.000Z",
     lastMessagePreview: "Segue a proposta em anexo.",
     lastMessageDirection: "inbound",
+    messageCount: 1,
+    hasAttachments: false,
     createdAt: "2026-08-14T12:00:00.000Z",
     updatedAt: "2026-08-15T12:00:00.000Z",
     ...overrides,
@@ -87,6 +91,12 @@ function buildMessage(overrides: Partial<CommunicationMessageDto> = {}): Communi
     deliveryStatus: null,
     authorUserId: null,
     authorName: null,
+    fromAddress: null,
+    fromName: null,
+    toAddresses: null,
+    ccAddresses: null,
+    bccAddresses: null,
+    subject: null,
     sentAt: "2026-08-15T12:00:00.000Z",
     attachments: [],
     ...overrides,
@@ -178,6 +188,68 @@ describe("EmailQueueView", () => {
 
     await user.click(screen.getByRole("button", { name: "Assumir" }));
     await waitFor(() => expect(claimCommunicationMock).toHaveBeenCalledWith("comm-1"));
+  });
+
+  /**
+   * doc 19 Fase 3 (A05/D08) — a anatomia que a tela não tinha, e a honestidade sobre o que
+   * ela não sabe.
+   */
+  it("mensagem com cabeçalho mostra De, Para e Cc reais", async () => {
+    listCommunicationMessagesMock.mockResolvedValue([
+      buildMessage({
+        fromAddress: "joana@comprador.test",
+        fromName: "Joana Mendes",
+        toAddresses: [
+          { address: "comercial@empresaazul.test", name: "Comercial" },
+          { address: "compras@comprador.test", name: null },
+        ],
+        ccAddresses: [{ address: "diretoria@comprador.test", name: null }],
+      }),
+    ]);
+    render(<EmailQueueView />);
+
+    await waitFor(() => expect(screen.getByTestId("email-message-header")).toBeInTheDocument());
+    expect(screen.getByTestId("email-message-from")).toHaveTextContent(
+      "Joana Mendes <joana@comprador.test>",
+    );
+    const destinatarios = screen.getByTestId("email-message-recipients");
+    expect(destinatarios).toHaveTextContent("compras@comprador.test");
+    expect(destinatarios).toHaveTextContent("diretoria@comprador.test");
+    expect(screen.queryByTestId("email-header-unavailable")).not.toBeInTheDocument();
+  });
+
+  it("mensagem sem cabeçalho diz que não sabe, em vez de mostrar o contato como remetente conferido", async () => {
+    render(<EmailQueueView />);
+
+    await waitFor(() => expect(screen.getByTestId("email-header-unavailable")).toBeInTheDocument());
+    expect(screen.queryByTestId("email-message-recipients")).not.toBeInTheDocument();
+  });
+
+  it("histórico citado começa recolhido e abre no '…'", async () => {
+    const user = userEvent.setup();
+    listCommunicationMessagesMock.mockResolvedValue([
+      buildMessage({
+        body: "Fechado, pode seguir.\n\nEm ter., 18 de ago. de 2026 às 09:12, Ana escreveu:\n> Podemos fechar?",
+      }),
+    ]);
+    render(<EmailQueueView />);
+
+    await waitFor(() => expect(screen.getByTestId("email-quote-toggle")).toBeInTheDocument());
+    expect(screen.getByTestId("email-message-card")).toHaveTextContent("Fechado, pode seguir.");
+    expect(screen.queryByTestId("email-quoted-body")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("email-quote-toggle"));
+    expect(screen.getByTestId("email-quoted-body")).toHaveTextContent("Podemos fechar?");
+  });
+
+  it("thread sem assunto aparece como '(sem assunto)', nunca com o e-mail do contato no lugar", async () => {
+    listCommunicationsMock.mockResolvedValue([buildThread({ subject: null })]);
+    render(<EmailQueueView />);
+
+    await waitFor(() => expect(screen.getByTestId("email-thread-list")).toBeInTheDocument());
+    expect(
+      within(screen.getByTestId("email-thread-list")).getByText("(sem assunto)"),
+    ).toBeInTheDocument();
   });
 
   it("troca de pasta e filtro de status filtram a lista de threads", async () => {

@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { esperarTelaDeLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
@@ -20,7 +22,7 @@ const stamp = Date.now();
 // instalar usando e-mail do MESMO domínio (ex. 2 tenants ambos com admin em @gmail.com) —
 // limitação conhecida, registrada no doc 10 §6, não corrigida nesta fase.
 const adminEmail = `admin@fase1-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase1 E2E ${stamp}`;
 const teamName = "Equipe E2E";
 const invitedEmail = `member+${stamp}@fase1-e2e.test`;
@@ -49,10 +51,8 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.waitForURL(/\/login$/, { timeout: 20_000 });
 
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -82,10 +82,8 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await esperarTelaDeLoginDoKeycloak(page);
   await page.locator("#username").fill(invitedEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();
 

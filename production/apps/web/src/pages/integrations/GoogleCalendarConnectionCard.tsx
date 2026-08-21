@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
-import { Badge, Button, SkeletonStack } from "design-system";
+import type { ReactNode } from "react";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CalendarConnectionSummaryDto } from "../../api/calendar-connections.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 function statusBadge(status: CalendarConnectionSummaryDto["status"]): {
   label: string;
@@ -26,6 +30,36 @@ function statusBadge(status: CalendarConnectionSummaryDto["status"]): {
  * diferente do `CustomEmailConnectionCard` (IMAP/SMTP), que precisa de um diálogo com
  * host/porta/credencial porque não existe handshake de consentimento ali.
  */
+/**
+ * Fase 8 do doc 19: os dois estados que antecedem o cartão saem do corpo do componente.
+ *
+ * A ordem é o conteúdo desta função: **erro antes de esqueleto**. `connection` só fica null
+ * para sempre quando a leitura falhou, então o gate de carregamento sozinho prendia o cartão
+ * girando exatamente no caso em que havia algo a dizer. Extrair também paga o custo de lint —
+ * juntar os dois `if` no componente empurrava a complexidade cognitiva de 15 para 16, e no
+ * pacote `web` essa regra é erro.
+ */
+function esqueletoOuFalhaDoCartao(carregando: boolean, erro: Error | null): ReactNode | null {
+  if (erro) {
+    return (
+      <SectionCard>
+        <InlineError
+          message={mensagemDeCarregamento(erro, "a conexão de calendário")}
+          variant="banner"
+        />
+      </SectionCard>
+    );
+  }
+  if (carregando) {
+    return (
+      <SectionCard>
+        <SkeletonStack widths={["40%", "60%"]} />
+      </SectionCard>
+    );
+  }
+  return null;
+}
+
 export function GoogleCalendarConnectionCard({
   title,
   description,
@@ -42,20 +76,18 @@ export function GoogleCalendarConnectionCard({
   /** Vem do redirect de callback OAuth (mensagem de sucesso/erro), controlado por quem usa o card. */
   banner?: { tone: "success" | "danger"; text: string } | null;
 }) {
-  const [connection, setConnection] = useState<CalendarConnectionSummaryDto | null>(null);
-  const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  function refetch() {
-    setLoading(true);
-    getConnection()
-      .then(setConnection)
-      .finally(() => setLoading(false));
-  }
-
-  useEffect(refetch, []); // eslint-disable-line react-hooks/exhaustive-deps -- só na montagem, refetch reaproveita a mesma função
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect(refetch, [])` para `useAsyncData` —
+   * mesmo caso de `CustomEmailConnectionCard.tsx`.
+   */
+  const connectionQuery = useAsyncData<CalendarConnectionSummaryDto>(getConnection, []);
+  const connection = connectionQuery.data;
+  const loading = connectionQuery.loading;
+  const refetch = connectionQuery.refetch;
 
   async function handleConnect() {
     setConnecting(true);
@@ -87,18 +119,22 @@ export function GoogleCalendarConnectionCard({
     }
   }
 
-  if (loading || !connection) {
-    return (
-      <div className="rounded-ds border border-border bg-surface p-4">
-        <SkeletonStack widths={["40%", "60%"]} />
-      </div>
-    );
-  }
+  /*
+   * Fase 8 do doc 19: erro antes do esqueleto. `connection` só fica null para sempre quando a
+   * leitura falhou — e era esse o caso em que o gate de baixo prendia o cartão girando.
+   */
+  const estadoInicial = esqueletoOuFalhaDoCartao(loading || !connection, connectionQuery.error);
+  /*
+   * `|| !connection` é redundante em execução (a função já devolveu um nó nesse caso) e
+   * necessário para o TypeScript: o narrowing de `connection` se perde quando a condição
+   * mora dentro de outra função.
+   */
+  if (estadoInicial || !connection) return estadoInicial;
 
   const badge = statusBadge(connection.status);
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface p-4">
+    <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
@@ -118,9 +154,9 @@ export function GoogleCalendarConnectionCard({
           {banner.text}
         </p>
       ) : null}
-      {error ? <p className="break-words font-sans text-[11px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="break-words text-[11px]" /> : null}
       {connection.errorMessage ? (
-        <p className="break-words font-sans text-[11px] text-danger">{connection.errorMessage}</p>
+        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -138,6 +174,6 @@ export function GoogleCalendarConnectionCard({
           </Button>
         )}
       </div>
-    </div>
+    </SectionCard>
   );
 }

@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -12,7 +14,7 @@ import { test, expect } from "@playwright/test";
  */
 const stamp = Date.now();
 const adminEmail = `admin@fase9-aprovacoes-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase9 Aprovacoes E2E ${stamp}`;
 const companyName = `Empresa Aprovacoes E2E ${stamp}`;
 const opportunityName = `Oportunidade Aprovacoes E2E ${stamp}`;
@@ -36,11 +38,8 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);
@@ -202,11 +201,8 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
   await page.waitForLoadState("networkidle");
@@ -227,7 +223,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   const stamp = Date.now();
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
   const adminEmail2 = `admin@fase8-hierarquia-${stamp}.test`;
-  const adminPassword2 = "SenhaForte123!";
+  const adminPassword2 = E2E_TEST_PASSWORD;
 
   const bootstrapResponse = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
@@ -245,11 +241,8 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail2);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword2);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

@@ -2,6 +2,8 @@ import "dotenv/config";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 12 (doc 10 §3), critérios de validação: "heartbeat real aceito pelo CMSaaS (200, não
@@ -22,7 +24,7 @@ const temporalDir = fileURLToPath(new URL("../../infra/temporal", import.meta.ur
 
 const stamp = Date.now();
 const adminEmail = `admin@fase12-billing-e2e-${stamp}.test`;
-const adminPassword = "SenhaForte123!";
+const adminPassword = E2E_TEST_PASSWORD;
 const orgDisplayName = `Fase12 Billing E2E ${stamp}`;
 
 test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato, e a chamada de IA governada real funciona ponta a ponta", async ({ page, request }) => {
@@ -44,11 +46,8 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(adminEmail);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

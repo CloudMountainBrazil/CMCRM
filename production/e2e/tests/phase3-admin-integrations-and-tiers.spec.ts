@@ -1,5 +1,7 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
+import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
+import { irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 3 do plano de produção (doc 14 §2) — critérios de aceite exercitados de ponta a ponta,
@@ -20,7 +22,7 @@ const apiBase = process.env.CMCRM_API_URL_BASE ?? "https://192.168.3.197:3000/ap
 
 async function bootstrapOrg(request: APIRequestContext, label: string) {
   const adminEmail = `admin@${label}-${stamp}.test`;
-  const adminPassword = "SenhaForte123!";
+  const adminPassword = E2E_TEST_PASSWORD;
   const orgDisplayName = `${label} ${stamp}`;
   const response = await request.post(`${apiBase}/organizations/bootstrap`, {
     data: {
@@ -71,11 +73,8 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
+  await irParaLoginDoKeycloak(page);
   await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
   await page.waitForURL(/\/app$/);

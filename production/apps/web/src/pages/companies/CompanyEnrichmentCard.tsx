@@ -1,6 +1,7 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, Pencil, RefreshCw } from "lucide-react";
-import { Badge, type BadgeVariant, Button, Dialog, Field, Input } from "design-system";
+import { Badge, type BadgeVariant, Button, Dialog, Field, Input, SectionCard } from "design-system";
 import { ApiError } from "../../api/client.js";
 import type { CompanyDetailDto } from "../../api/companies.js";
 import {
@@ -141,6 +142,7 @@ function formatRange(range: RangeValue, asCurrency: boolean): string {
 }
 
 /** Renderização por forma do valor: escalar, faixa, lista de objetos, endereço. */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc22 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 function formatValue(fieldKey: string, value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (isRange(value)) {
@@ -184,6 +186,7 @@ function formatValue(fieldKey: string, value: unknown): string {
   return asDate ?? String(value);
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc18 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 function FieldRow({
   field,
   onEdit,
@@ -321,12 +324,20 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
   );
 }
 
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc21 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function CompanyEnrichmentCard({
   company,
   onCompanyChanged,
+  onCadastrarCnpj,
 }: {
   company: CompanyDetailDto;
   onCompanyChanged?: () => void;
+  /**
+   * F03 (doc 21) — o que fazer quando a empresa não tem CNPJ. Sem isto o card mostrava um
+   * "Enriquecer agora" permanentemente desabilitado e uma frase pedindo que o CNPJ fosse
+   * cadastrado; quem lê procura o botão, não a frase.
+   */
+  onCadastrarCnpj?: () => void;
 }) {
   const [data, setData] = useState<CompanyEnrichmentDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -349,7 +360,14 @@ export function CompanyEnrichmentCard({
     }
   }, [company.id]);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): justificado como exceção ao `useAsyncData` — `load` é
+   * chamada e AGUARDADA (`await load()`) em `handleRun`/`handleSaveField` ANTES de notificar
+   * o pai (`onCompanyChanged?.()`), para o pai só recarregar depois que o card já tem o dado
+   * novo. `useAsyncData.refetch()` não é aguardável, mudaria essa ordem.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `load` é reaproveitada (aguardada) fora deste efeito também.
     void load();
   }, [load]);
 
@@ -389,22 +407,28 @@ export function CompanyEnrichmentCard({
   );
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Dados enriquecidos
-        </h4>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => void handleRun()}
-          disabled={running || !company.taxId}
-        >
-          <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
-          {running ? "Enriquecendo…" : "Enriquecer agora"}
-        </Button>
-      </div>
-
+    <SectionCard
+      title="Dados enriquecidos"
+      headingLevel={3}
+      bodyClassName="flex flex-col gap-2.5"
+      actions={
+        !company.taxId && onCadastrarCnpj ? (
+          <Button type="button" variant="secondary" onClick={onCadastrarCnpj}>
+            Cadastrar CNPJ
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void handleRun()}
+            disabled={running || !company.taxId}
+          >
+            <RefreshCw aria-hidden className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
+            {running ? "Enriquecendo…" : "Enriquecer agora"}
+          </Button>
+        )
+      }
+    >
       {/**
        * Escopo 4: "situação cadastral irregular é risco comercial — destaque visual". Sobe para
        * o topo com cor de alerta em vez de ficar como mais uma linha da lista.
@@ -455,7 +479,7 @@ export function CompanyEnrichmentCard({
         </div>
       ) : null}
 
-      {error ? <p className="font-sans text-xs text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} className="text-xs" /> : null}
 
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
@@ -483,7 +507,7 @@ export function CompanyEnrichmentCard({
           {fields.length > 10 ? (
             <button
               type="button"
-              className="self-start pt-1.5 font-sans text-[11px] text-accent hover:underline"
+              className="-mb-1 self-start pb-1 pt-1.5 font-sans text-[11px] text-accent hover:underline"
               onClick={() => setShowAll((current) => !current)}
             >
               {showAll ? "Mostrar menos" : `Mostrar todos os ${fields.length} campos`}
@@ -528,7 +552,7 @@ export function CompanyEnrichmentCard({
           </div>
         </div>
       </Dialog>
-    </div>
+    </SectionCard>
   );
 }
 

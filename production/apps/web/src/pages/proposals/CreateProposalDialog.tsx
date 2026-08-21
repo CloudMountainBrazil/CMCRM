@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, Dialog, Field, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -235,7 +236,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
           salvar)
         </p>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Criando…" : "Criar proposta"}
         </Button>

@@ -1,10 +1,17 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { Button, Dialog, Field, Input, Select } from "design-system";
+import { Badge, Button, Dialog, Field, Input, Select } from "design-system";
 import { ApiError } from "../../api/client.js";
-import { createCompany, type CompanyDetailDto } from "../../api/companies.js";
+import {
+  analyzeCnpj,
+  createCompany,
+  createCompanyWithHoldingGroup,
+  type CnpjAnalysisDto,
+  type CompanyDetailDto,
+} from "../../api/companies.js";
 import { CnpjEnrichmentField } from "../../shared/CnpjEnrichmentField.js";
 
 const TYPE_OPTIONS = [
@@ -21,6 +28,7 @@ const TYPE_OPTIONS = [
 const createCompanySchema = z.object({
   name: z.string().min(1, "Informe o nome."),
   legalName: z.string().optional(),
+  tradeName: z.string().optional(),
   sector: z.string().optional(),
   segment: z.string().optional(),
   type: z.string().optional(),
@@ -32,23 +40,129 @@ const createCompanySchema = z.object({
 type CreateCompanyFormValues = z.infer<typeof createCompanySchema>;
 
 export interface CreateCompanyDialogProps {
+  /** Rótulo do gatilho. O estado vazio da lista reusa este mesmo diálogo com outro rótulo. */
+  triggerLabel?: string;
   onCreated: (company: CompanyDetailDto) => void;
+}
+
+/**
+ * Fase 4 do doc 19 — **o painel de vínculo econômico**, que é o que a fase entrega de novo
+ * nesta tela. Ele mostra o que o dado público prova, com o nome das empresas envolvidas, e
+ * só o caso da holding oferece uma ação. Cada linha corresponde a uma regra do entregável 3.
+ */
+function PainelDeVinculo({
+  analysis,
+  criarGrupo,
+  onToggleCriarGrupo,
+}: {
+  analysis: CnpjAnalysisDto;
+  criarGrupo: boolean;
+  onToggleCriarGrupo: (value: boolean) => void;
+}) {
+  const rotulo: Record<
+    CnpjAnalysisDto["verdict"],
+    { texto: string; variante: "success" | "warning" | "inactive" }
+  > = {
+    "mesma-empresa": { texto: "Mesma empresa", variante: "inactive" },
+    "grupo-por-holding": { texto: "Grupo econômico", variante: "success" },
+    "sem-grupo-socio-exterior": { texto: "Sem grupo", variante: "warning" },
+    "sugestao-por-pessoa-fisica": { texto: "Sugestão", variante: "warning" },
+    "sem-vinculo": { texto: "Sem vínculo", variante: "inactive" },
+  };
+  const { texto, variante } = rotulo[analysis.verdict];
+
+  return (
+    <div
+      data-testid="painel-vinculo-economico"
+      data-verdict={analysis.verdict}
+      className="flex flex-col gap-2 rounded-md border border-border-subtle bg-surface-muted p-3"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-sans text-[12px] font-semibold text-text">Vínculo econômico</p>
+        <Badge variant={variante}>{texto}</Badge>
+      </div>
+      <p className="font-sans text-[12px] text-text-muted">{analysis.explanation}</p>
+
+      {analysis.verdict === "grupo-por-holding" && analysis.holding ? (
+        <label className="flex items-start gap-2 font-sans text-[12px] text-text">
+          <input
+            type="checkbox"
+            checked={criarGrupo}
+            onChange={(event) => onToggleCriarGrupo(event.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            Criar o grupo com{" "}
+            <strong>{analysis.holding.legalName ?? analysis.holding.partnerName}</strong> como
+            cabeça
+            {analysis.holding.existingCompanyId
+              ? " (a holding já está cadastrada e será reaproveitada)"
+              : " (a holding também será cadastrada como empresa)"}
+            .
+          </span>
+        </label>
+      ) : null}
+
+      {/*
+        A sugestão por pessoa física NÃO ganha botão de propósito: sociedade entre pessoas não
+        prova controle, e o entregável 3 é explícito em deixá-la "a confirmar por gente".
+        Transformá-la num clique aqui a tornaria fato do CRM na prática.
+      */}
+      {analysis.personSuggestions.length > 0 ? (
+        <ul className="flex flex-col gap-1 pl-4">
+          {analysis.personSuggestions.map((suggestion) => (
+            <li key={suggestion.partnerDocument} className="font-sans text-[12px] text-text-muted">
+              {suggestion.partnerName} também é sócio de{" "}
+              {suggestion.companies.map((company) => company.name).join(", ")}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {analysis.sameRootCompanies.length > 0 ? (
+        <ul className="flex flex-col gap-1 pl-4">
+          {analysis.sameRootCompanies.map((company) => (
+            <li key={company.id} className="font-sans text-[12px] text-text-muted">
+              {company.name} — {company.taxId ?? "sem CNPJ"}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 /**
  * "+ Empresa" real (Fase 2, doc 10 §3) — no protótipo (Gate D) este botão só abria um toast
  * "fora do escopo"; aqui cria de verdade via `POST /companies`, mesmo padrão de dialog real
  * já usado por `InviteUserDialog` (Fase 1).
+ *
+ * ### O que a Fase 4 do doc 19 acrescentou
+ *
+ * A empresa passa a **nascer completa** a partir do CNPJ: a razão social vira o nome (quando
+ * o campo ainda está vazio), o nome fantasia vira apelido, o CNAE vira setor — e o quadro de
+ * sócios é analisado para dizer, ali mesmo, se aquele CNPJ pertence a um grupo econômico.
+ *
+ * O preenchimento **nunca sobrescreve o que a pessoa digitou**. É por isso que `onEnriched`
+ * checa cada campo antes de escrever: quem digitou "Petrobras da região Sul" no nome não
+ * quer ver isso virar "PETROLEO BRASILEIRO S A PETROBRAS" por ter preenchido o CNPJ depois.
  */
-export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
+export function CreateCompanyDialog({
+  onCreated,
+  triggerLabel = "+ Empresa",
+}: CreateCompanyDialogProps) {
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<CnpjAnalysisDto | null>(null);
+  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [criarGrupo, setCriarGrupo] = useState(true);
   const {
     register,
     handleSubmit,
     reset,
     setValue,
+    getValues,
     watch,
     formState: { errors },
   } = useForm<CreateCompanyFormValues>({
@@ -56,6 +170,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     defaultValues: {
       name: "",
       legalName: "",
+      tradeName: "",
       sector: "",
       segment: "",
       type: "prospect",
@@ -70,23 +185,49 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     if (!next) {
       reset();
       setError(null);
+      setAnalysis(null);
+      setAnalysisError(null);
+      setCriarGrupo(true);
     }
+  }
+
+  /** Só preenche campo vazio — o que a pessoa digitou vence sempre o que a Receita devolve. */
+  function preencherSeVazio(campo: keyof CreateCompanyFormValues, valor: string | null) {
+    if (!valor) return;
+    const atual = getValues(campo);
+    if (typeof atual === "string" && atual.trim().length > 0) return;
+    setValue(campo, valor);
   }
 
   async function onSubmit(values: CreateCompanyFormValues) {
     setSubmitting(true);
     setError(null);
     try {
-      const company = await createCompany({
+      const payload = {
         name: values.name,
         legalName: values.legalName || undefined,
+        tradeName: values.tradeName || undefined,
         sector: values.sector || undefined,
         segment: values.segment || undefined,
         type: values.type || undefined,
         taxId: values.taxId || undefined,
         domain: values.domain || undefined,
         relationshipStatus: values.relationshipStatus || undefined,
-      });
+      };
+
+      const holding = analysis?.verdict === "grupo-por-holding" ? analysis.holding : null;
+      const company =
+        holding && criarGrupo
+          ? (
+              await createCompanyWithHoldingGroup({
+                company: payload,
+                holdingCnpj: holding.cnpjMatriz,
+                holdingName: holding.legalName ?? undefined,
+                groupName: `Grupo ${holding.legalName ?? holding.partnerName}`,
+              })
+            ).company
+          : await createCompany(payload);
+
       onCreated(company);
       handleOpenChange(false);
     } catch (err) {
@@ -100,7 +241,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
     <Dialog
       trigger={
         <Button type="button" variant="primary">
-          + Empresa
+          {triggerLabel}
         </Button>
       }
       title="Nova empresa"
@@ -109,6 +250,53 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
       onOpenChange={handleOpenChange}
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
+        {/*
+          O CNPJ vem PRIMEIRO porque é ele que preenche o resto: nome, razão social, apelido e
+          setor saem da consulta. Enquanto ele estava no quinto campo, quem seguia o formulário
+          na ordem digitava à mão tudo o que a Receita entregaria de graça.
+        */}
+        <CnpjEnrichmentField
+          id="company-taxid"
+          label="CNPJ (opcional)"
+          value={watch("taxId") ?? ""}
+          onChange={(value) => setValue("taxId", value)}
+          onEnriched={(enrichment) => {
+            /**
+             * Entregável 4: a **razão social** é o nome, e o fantasia é o apelido. O nome só
+             * é preenchido quando o campo está vazio (ver `preencherSeVazio`).
+             */
+            if (enrichment.legalName) setValue("legalName", enrichment.legalName);
+            preencherSeVazio("name", enrichment.legalName);
+            preencherSeVazio("tradeName", enrichment.tradeName);
+            preencherSeVazio("sector", enrichment.cnaeDescription);
+
+            setAnalysis(null);
+            setAnalysisError(null);
+            void analyzeCnpj(enrichment.cnpj)
+              .then(setAnalysis)
+              .catch((err: unknown) => {
+                /**
+                 * A análise é um extra: se ela falhar, o cadastro continua possível com o
+                 * enriquecimento que já chegou. O erro aparece, em vez de sumir.
+                 */
+                setAnalysisError(
+                  err instanceof ApiError
+                    ? err.message
+                    : "não foi possível analisar o vínculo econômico agora",
+                );
+              });
+          }}
+        />
+        {analysisError ? (
+          <p className="font-sans text-[12px] text-danger">{analysisError}</p>
+        ) : null}
+        {analysis ? (
+          <PainelDeVinculo
+            analysis={analysis}
+            criarGrupo={criarGrupo}
+            onToggleCriarGrupo={setCriarGrupo}
+          />
+        ) : null}
         <Field
           label="Nome"
           htmlFor="company-name"
@@ -131,17 +319,11 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
         <Field label="Segmento (opcional)" htmlFor="company-segment">
           <Input id="company-segment" {...register("segment")} />
         </Field>
-        <CnpjEnrichmentField
-          id="company-taxid"
-          label="CNPJ (opcional)"
-          value={watch("taxId") ?? ""}
-          onChange={(value) => setValue("taxId", value)}
-          onEnriched={(enrichment) => {
-            if (enrichment.legalName) setValue("legalName", enrichment.legalName);
-          }}
-        />
         <Field label="Razão social (opcional)" htmlFor="company-legalname">
           <Input id="company-legalname" {...register("legalName")} />
+        </Field>
+        <Field label="Apelido / nome fantasia (opcional)" htmlFor="company-tradename">
+          <Input id="company-tradename" {...register("tradeName")} />
         </Field>
         <Field label="Domínio (opcional)" htmlFor="company-domain">
           <Input id="company-domain" placeholder="empresa.com.br" {...register("domain")} />
@@ -153,7 +335,7 @@ export function CreateCompanyDialog({ onCreated }: CreateCompanyDialogProps) {
             {...register("relationshipStatus")}
           />
         </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+        {error ? <InlineError message={error} /> : null}
         <Button type="submit" disabled={submitting}>
           {submitting ? "Criando…" : "Criar empresa"}
         </Button>

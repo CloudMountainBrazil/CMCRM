@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
 import {
   decideApprovalItem,
@@ -8,6 +10,7 @@ import {
   type ApprovalStatus,
 } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
   APPROVAL_TABS,
   approvalsForTab,
@@ -39,39 +42,31 @@ const STATUS_BADGE: Record<ApprovalStatus, { label: string; variant: BadgeVarian
  * e o card é recarregado do backend, nunca otimista.
  */
 export function ApprovalsPage() {
-  const [approvals, setApprovals] = useState<ApprovalDto[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<ApprovalTab>("todas");
   const [decidingItemId, setDecidingItemId] = useState<string | null>(null);
-  const [generation, setGeneration] = useState(0);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    listApprovals().then(
-      (data) => {
-        if (!cancelled) {
-          setApprovals(data);
-          setLoading(false);
-        }
-      },
-      (err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as aprovações.",
-          );
-          setLoading(false);
-        }
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [generation]);
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` com `generation` manual para
+   * `useAsyncData` — caso puro de "buscar ao montar".
+   */
+  const approvalsQuery = useAsyncData<ApprovalDto[]>(async () => {
+    try {
+      return await listApprovals();
+    } catch (err) {
+      throw new Error(mensagemDeCarregamento(err, "as aprovações"), { cause: err });
+    }
+  }, []);
+  const approvals = approvalsQuery.data ?? [];
+  const loading = approvalsQuery.loading;
+  const [error, setError] = useState<string | null>(null);
+  const [prevApprovalsQueryError, setPrevApprovalsQueryError] = useState(approvalsQuery.error);
+  if (approvalsQuery.error !== prevApprovalsQueryError) {
+    setPrevApprovalsQueryError(approvalsQuery.error);
+    setError(approvalsQuery.error?.message ?? null);
+  }
 
   function refetch() {
-    setGeneration((g) => g + 1);
+    approvalsQuery.refetch();
   }
 
   async function decide(approval: ApprovalDto, itemId: string, decision: ApprovalItemDecision) {
@@ -94,14 +89,14 @@ export function ApprovalsPage() {
 
   if (loading) {
     return (
-      <div className="px-6 py-8">
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
         <SkeletonStack />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
+    <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-text">Aprovações</h1>
         <span className="font-sans text-xs text-text-muted">{pendingCount} pendentes</span>
@@ -113,7 +108,12 @@ export function ApprovalsPage() {
             key={tabOption.id}
             type="button"
             role="tab"
-            aria-pressed={tab === tabOption.id}
+            /*
+             * doc 19 Fase 7: `aria-pressed` é de botão de alternância, não de aba — o axe
+             * reprovava os cinco (`aria-allowed-attr`, critical). Numa `role="tablist"` quem
+             * diz qual está aberta é `aria-selected`, e é ele que o leitor de tela anuncia.
+             */
+            aria-selected={tab === tabOption.id}
             className={`rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-colors ${
               tab === tabOption.id
                 ? "border-accent bg-accent text-accent-contrast"
@@ -126,9 +126,9 @@ export function ApprovalsPage() {
         ))}
       </div>
 
-      {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
+      {error ? <InlineError message={error} /> : null}
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma aprovação nesta fila"
           description={
@@ -164,6 +164,7 @@ export function ApprovalsPage() {
             ) : null}
 
             <div className="flex flex-col gap-2">
+              {/* eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc16 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio). */}
               {approval.items.map((item) => (
                 <div
                   key={item.id}

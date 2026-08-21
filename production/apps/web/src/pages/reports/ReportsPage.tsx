@@ -1,21 +1,22 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { z } from "zod";
 import {
   Badge,
   type BadgeVariant,
   Button,
   DataTable,
-  Dialog,
   DistributionPieChart,
   EmptyState,
   Field,
   Input,
   LineChart,
   PipelineFunnelChart,
+  PAGE_FRAME,
+  PageHeader,
+  SectionCard,
   Select,
   SkeletonStack,
   StatTile,
@@ -26,7 +27,6 @@ import {
   getDataQuality,
   getForecast,
   getHealthTrend,
-  getMetricCatalog,
   runBulkAction,
   getLeadOriginPerformance,
   getPipelineOverview,
@@ -37,7 +37,6 @@ import {
   type ForecastDto,
   type LeadOriginPerformanceDto,
   type HealthTrendDto,
-  type MetricDefinitionDto,
   type PipelineOverviewDto,
   type PipelineRiskDto,
   type PipelineRiskItemDto,
@@ -48,14 +47,15 @@ import {
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
 import { ManualReportsPanel } from "./ManualReportsPanel.js";
-import { createSalesTarget, deleteSalesTarget } from "../../api/sales-targets.js";
 import {
-  dateInputValueToIso,
-  formatCloseDate,
-  formatCurrencyBRL,
-} from "../opportunities/format.js";
+  CreateSalesTargetDialog,
+  formatMetricValue,
+} from "../../shared/CreateSalesTargetDialog.js";
+import { deleteSalesTarget } from "../../api/sales-targets.js";
+import { formatCloseDate, formatCurrencyBRL } from "../opportunities/format.js";
 import { createTask } from "../../api/tasks.js";
 import { listTeams, listUsers, type TeamDto, type UserDto } from "../../api/users-teams.js";
+import { formatPercentFromRatio } from "../../shared/number.js";
 
 const ALL_TEAMS_FILTER = "todas";
 
@@ -73,7 +73,7 @@ const TAB_VALUES = [
 
 function formatPercent(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return "—";
-  return `${(value * 100).toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`;
+  return formatPercentFromRatio(value);
 }
 
 function formatDays(value: number | null): string {
@@ -114,18 +114,12 @@ const SEVERITY_LABEL: Record<RiskSeverity, string> = {
  * usa o componente exatamente como pensado ("pode ser usado em vários relatórios").
  */
 const DISTRIBUTION_DIMENSIONS = [
-  { value: "estagio", label: "Por estágio" },
+  { value: "estagio", label: "Por etapa" },
   { value: "origem", label: "Por origem do lead" },
   { value: "equipe", label: "Por equipe" },
   { value: "vendedor", label: "Por vendedor" },
 ] as const;
 type DistributionDimension = (typeof DISTRIBUTION_DIMENSIONS)[number]["value"];
-
-const TARGET_TYPE_OPTIONS = [
-  { value: "organizacao", label: "Organização inteira" },
-  { value: "equipe", label: "Equipe" },
-  { value: "vendedor", label: "Vendedor" },
-] as const;
 
 const TARGET_TYPE_LABEL: Record<ForecastDto["targetType"], string> = {
   organizacao: "organização",
@@ -147,293 +141,6 @@ const TARGET_STATUS_VARIANT: Record<ForecastDto["status"], BadgeVariant> = {
   sem_dado: "inactive",
 };
 
-const METRIC_GROUP_LABEL: Record<NonNullable<ForecastDto["metricGroup"]>, string> = {
-  resultado: "Resultado",
-  atividade: "Atividade (leading)",
-  pipeline: "Pipeline",
-  qualidade: "Qualidade",
-};
-
-/**
- * Formata o valor **na unidade da métrica** (doc 14 Fase 5 escopo 4). Formatar tudo como
- * moeda era possível quando toda meta era em reais; agora "18 reuniões" viraria "R$ 18,00".
- */
-function formatMetricValue(value: number, unit: string): string {
-  switch (unit) {
-    case "BRL":
-      return formatCurrencyBRL(value);
-    case "percent":
-      return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
-    case "days":
-      return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} d`;
-    case "hours":
-      return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} h`;
-    default:
-      return value.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-  }
-}
-
-const createTargetSchema = z.object({
-  scope: z.enum(["organizacao", "equipe", "vendedor"]),
-  targetId: z.string(),
-  metricKey: z.string().min(1, "Escolha a métrica."),
-  periodStart: z.string().min(1, "Informe a data inicial."),
-  periodEnd: z.string().min(1, "Informe a data final."),
-  targetValue: z.string().min(1, "Informe o valor da meta."),
-  parentTargetId: z.string(),
-  personal: z.boolean(),
-});
-type CreateTargetFormValues = z.infer<typeof createTargetSchema>;
-
-/**
- * "+ Meta" (Fase 18 do doc 12, **generalizado na Fase 5 do doc 14**).
- *
- * Três coisas mudaram e cada uma tem uma razão de produto:
- * - **Métrica escolhível** entre os 4 grupos do catálogo, com a unidade e a direção vindas do
- *   backend (o formulário não deixa o usuário decidir que "ciclo de venda" é maior-melhor).
- * - **Alvo pode ser a organização inteira** — é o topo da cascata; sem ele não há de onde
- *   descer para equipe e vendedor.
- * - **Meta pessoal**: qualquer usuário cria para si. O backend força o alvo para o próprio
- *   usuário, então o formulário nem oferece escolher a pessoa.
- *
- * O botão continua visível para todos: quem não tem a capacidade `sales_targets.write` recebe
- * 403 real do backend ao salvar uma meta da organização (mesmo princípio de `OrgAdminGuard`) —
- * e continua podendo salvar a própria meta pessoal.
- */
-function CreateSalesTargetDialog({
-  users,
-  teams,
-  existingTargets,
-  onCreated,
-}: {
-  users: UserDto[];
-  teams: TeamDto[];
-  existingTargets: ForecastDto[];
-  onCreated: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [metrics, setMetrics] = useState<MetricDefinitionDto[]>([]);
-  const {
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    watch,
-    formState: { errors },
-  } = useForm<CreateTargetFormValues>({
-    resolver: zodResolver(createTargetSchema),
-    defaultValues: {
-      scope: "vendedor",
-      targetId: "",
-      metricKey: "receita_ganha",
-      periodStart: "",
-      periodEnd: "",
-      targetValue: "",
-      parentTargetId: "",
-      personal: false,
-    },
-  });
-
-  useEffect(() => {
-    if (!open || metrics.length > 0) return;
-    getMetricCatalog()
-      .then(setMetrics)
-      .catch(() => setError("Não foi possível carregar o catálogo de métricas."));
-  }, [open, metrics.length]);
-
-  const scope = watch("scope");
-  const personal = watch("personal");
-  const metricKey = watch("metricKey");
-  const selectedMetric = metrics.find((metric) => metric.key === metricKey) ?? null;
-
-  const targetValueLabel = selectedMetric
-    ? `Valor da meta (${UNIT_LABEL[selectedMetric.unit]})`
-    : "Valor da meta";
-
-  const targetOptions =
-    scope === "vendedor"
-      ? users.map((u) => ({ value: u.id, label: u.name }))
-      : teams.map((t) => ({ value: t.id, label: t.name }));
-
-  /** Só metas de liderança da MESMA métrica, e nunca de vendedor, podem ser pai (o backend
-   * aplica a mesma regra — aqui é só para não oferecer o que será recusado). */
-  const parentOptions = existingTargets
-    .filter(
-      (target) =>
-        target.source === "lider" &&
-        target.metricKey === metricKey &&
-        target.targetType !== "vendedor",
-    )
-    .map((target) => ({
-      value: target.id,
-      label: `${target.targetName} · ${formatMetricValue(target.targetValue, target.unit)}`,
-    }));
-
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (!next) {
-      reset();
-      setError(null);
-    }
-  }
-
-  async function onSubmit(values: CreateTargetFormValues) {
-    setSubmitting(true);
-    setError(null);
-    try {
-      await createSalesTarget({
-        userId: !values.personal && values.scope === "vendedor" ? values.targetId : undefined,
-        teamId: !values.personal && values.scope === "equipe" ? values.targetId : undefined,
-        metricKey: values.metricKey,
-        periodStart: dateInputValueToIso(values.periodStart)!,
-        periodEnd: dateInputValueToIso(values.periodEnd)!,
-        targetValue: Number(values.targetValue),
-        parentTargetId: values.parentTargetId || undefined,
-        source: values.personal ? "pessoal" : "lider",
-      });
-      onCreated();
-      handleOpenChange(false);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível cadastrar a meta.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <Dialog
-      trigger={
-        <Button type="button" variant="primary">
-          + Meta
-        </Button>
-      }
-      title="Nova meta"
-      description="Meta de qualquer métrica do catálogo, para a organização, uma equipe, um vendedor — ou para você."
-      open={open}
-      onOpenChange={handleOpenChange}
-    >
-      <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
-        <label className="flex items-center gap-2 font-sans text-[13px] text-text">
-          <input
-            type="checkbox"
-            checked={personal}
-            onChange={(event) => setValue("personal", event.target.checked)}
-          />
-          Meta pessoal (só você vê, fora do forecast oficial)
-        </label>
-
-        {!personal ? (
-          <>
-            <Field label="Alvo" htmlFor="target-type">
-              <Select
-                id="target-type"
-                value={scope}
-                onValueChange={(value) => {
-                  setValue("scope", value as CreateTargetFormValues["scope"]);
-                  setValue("targetId", "");
-                }}
-                options={TARGET_TYPE_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              />
-            </Field>
-            {scope !== "organizacao" ? (
-              <Field
-                label={scope === "vendedor" ? "Vendedor" : "Equipe"}
-                htmlFor="target-id"
-                error={Boolean(errors.targetId)}
-                help={errors.targetId?.message}
-              >
-                <Select
-                  id="target-id"
-                  value={watch("targetId")}
-                  onValueChange={(value) => setValue("targetId", value)}
-                  options={targetOptions}
-                />
-              </Field>
-            ) : null}
-          </>
-        ) : null}
-
-        <Field
-          label="Métrica"
-          htmlFor="target-metric"
-          error={Boolean(errors.metricKey)}
-          help={selectedMetric?.sourceNote ?? errors.metricKey?.message}
-        >
-          <Select
-            id="target-metric"
-            value={metricKey}
-            onValueChange={(value) => setValue("metricKey", value)}
-            options={metrics.map((metric) => ({
-              value: metric.key,
-              label: `${METRIC_GROUP_LABEL[metric.group]} · ${metric.label}${metric.direction === "menor_melhor" ? " (menor é melhor)" : ""}`,
-            }))}
-          />
-        </Field>
-
-        {!personal && parentOptions.length > 0 ? (
-          <Field
-            label="Meta superior (cascata)"
-            htmlFor="target-parent"
-            help="Opcional. Pendura esta meta abaixo de outra da mesma métrica para acompanhar quanto já foi distribuído."
-          >
-            <Select
-              id="target-parent"
-              value={watch("parentTargetId")}
-              onValueChange={(value) => setValue("parentTargetId", value)}
-              options={[{ value: "", label: "Sem meta superior" }, ...parentOptions]}
-            />
-          </Field>
-        ) : null}
-
-        <Field
-          label="Início do período"
-          htmlFor="target-period-start"
-          error={Boolean(errors.periodStart)}
-          help={errors.periodStart?.message}
-        >
-          <Input id="target-period-start" type="date" {...register("periodStart")} />
-        </Field>
-        <Field
-          label="Fim do período"
-          htmlFor="target-period-end"
-          error={Boolean(errors.periodEnd)}
-          help={errors.periodEnd?.message}
-        >
-          <Input id="target-period-end" type="date" {...register("periodEnd")} />
-        </Field>
-        <Field
-          label={targetValueLabel}
-          htmlFor="target-amount"
-          error={Boolean(errors.targetValue)}
-          help={errors.targetValue?.message}
-        >
-          <Input
-            id="target-amount"
-            type="number"
-            min="0"
-            step="0.01"
-            {...register("targetValue")}
-          />
-        </Field>
-        {error ? <p className="font-sans text-[12px] text-danger">{error}</p> : null}
-        <Button type="submit" disabled={submitting}>
-          {submitting ? "Cadastrando…" : "Cadastrar meta"}
-        </Button>
-      </form>
-    </Dialog>
-  );
-}
-
-const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {
-  BRL: "R$",
-  count: "quantidade",
-  percent: "%",
-  days: "dias",
-  hours: "horas",
-};
-
 /**
  * `/app/reports` (doc 10 §3 Fase 11) — porta a estrutura de 3 abas de
  * `prototype/apps/web/src/pages/reports/ReportsPage.tsx`, agora consumindo os 3 endpoints
@@ -441,6 +148,7 @@ const UNIT_LABEL: Record<MetricDefinitionDto["unit"], string> = {
  * vendedor" cria uma tarefa real (`api/tasks.ts`, mesma função da Fase 4), não mais um objeto
  * `Task` fictício em `useState` como no protótipo.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc40 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function ReportsPage() {
   const navigate = useNavigate();
   /**
@@ -466,6 +174,8 @@ export function ReportsPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Fase 8 do doc 19: blocos que não vieram, por nome — a tela mostra os que vieram. */
+  const [blocosIndisponiveis, setBlocosIndisponiveis] = useState<string[]>([]);
   const [overview, setOverview] = useState<PipelineOverviewDto | null>(null);
   const [risky, setRisky] = useState<PipelineRiskDto | null>(null);
   const [severityFilter, setSeverityFilter] = useState("todas");
@@ -507,62 +217,97 @@ export function ReportsPage() {
   function reloadForecast() {
     return getForecast()
       .then(setForecast)
-      .catch((err) =>
-        setTargetActionError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar metas de vendas.",
-        ),
-      );
+      .catch((err) => setTargetActionError(mensagemDeCarregamento(err, "metas de vendas")));
   }
 
   useEffect(() => {
-    Promise.all([
-      getPipelineOverview(),
-      getPipelineRisk(),
-      getDataQuality(),
-      listTeams(),
-      listUsers(),
-      getClosingMetrics(),
-      getForecast(),
-      getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
-      getLeadOriginPerformance(),
-      getHealthTrend(30),
-    ])
-      .then(
-        ([
-          overviewDto,
-          riskyList,
-          qualityDto,
-          teamsList,
-          usersList,
-          closingDto,
-          forecastList,
-          sellerActivityList,
-          leadOriginList,
-          trendDto,
-        ]) => {
-          setOverview(overviewDto);
-          setRisky(riskyList);
-          setQuality(qualityDto);
-          setTeams(teamsList);
-          setUsers(usersList);
-          setClosing(closingDto);
-          setForecast(forecastList);
-          setSellerActivity(sellerActivityList);
-          setLeadOrigin(leadOriginList);
-          setTrend(trendDto);
-        },
-      )
-      .catch((err) =>
-        setError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios.",
-        ),
-      )
-      .finally(() => setLoading(false));
+    /*
+     * **Fase 8 do doc 19 — resiliência por bloco, do lado do cliente.**
+     *
+     * Isto era um `Promise.all` de dez chamadas: UMA falhar rejeitava o conjunto, o `.catch`
+     * setava `error`, e o gate de render lá embaixo devolvia só a mensagem — apagando os dez
+     * blocos da tela por causa de um. É o mesmo defeito que o achado A06 descreveu para o Meu
+     * Dia, e a Fase 1 resolveu no servidor com `guard()`: aqui a fonte são dez endpoints
+     * independentes, então o `guard` é o `allSettled`.
+     *
+     * Dois dos dez são estruturais — `overview` e `quality` alimentam o cabeçalho e as abas, e
+     * sem eles não há tela. Esses continuam podendo derrubar o render. Os outros oito degradam
+     * sozinhos: o bloco que falhou some, os demais aparecem, e o topo diz o que faltou.
+     */
+    void (async () => {
+      const [
+        overviewR,
+        riskyR,
+        qualityR,
+        teamsR,
+        usersR,
+        closingR,
+        forecastR,
+        sellerActivityR,
+        leadOriginR,
+        trendR,
+      ] = await Promise.allSettled([
+        getPipelineOverview(),
+        getPipelineRisk(),
+        getDataQuality(),
+        listTeams(),
+        listUsers(),
+        getClosingMetrics(),
+        getForecast(),
+        getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
+        getLeadOriginPerformance(),
+        getHealthTrend(30),
+      ]);
+
+      const faltando: string[] = [];
+      const aplicar = <T,>(
+        resultado: PromiseSettledResult<T>,
+        nomeDoBloco: string,
+        guardar: (valor: T) => void,
+      ) => {
+        if (resultado.status === "fulfilled") guardar(resultado.value);
+        else faltando.push(nomeDoBloco);
+      };
+
+      aplicar(overviewR, "a visão geral", setOverview);
+      aplicar(riskyR, "os negócios em risco", setRisky);
+      aplicar(qualityR, "a qualidade dos dados", setQuality);
+      aplicar(teamsR, "as equipes", setTeams);
+      aplicar(usersR, "os vendedores", setUsers);
+      aplicar(closingR, "as métricas de fechamento", setClosing);
+      aplicar(forecastR, "o forecast", setForecast);
+      aplicar(sellerActivityR, "a atividade por vendedor", setSellerActivity);
+      aplicar(leadOriginR, "a performance por origem", setLeadOrigin);
+      aplicar(trendR, "a tendência de saúde", setTrend);
+
+      if (overviewR.status === "rejected") {
+        setError(mensagemDeCarregamento(overviewR.reason, "os relatórios"));
+      } else if (qualityR.status === "rejected") {
+        setError(mensagemDeCarregamento(qualityR.reason, "os relatórios"));
+      } else if (faltando.length > 0) {
+        /*
+         * Aviso, não erro de tela: o resto do relatório está aí e é legítimo. O que a frase
+         * precisa dizer é QUAL parte não veio, para ninguém ler um gráfico incompleto achando
+         * que ele está completo.
+         */
+        setBlocosIndisponiveis(faltando);
+      }
+      setLoading(false);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- carga inicial única, mesmo padrão do efeito de `overview`/`risky`/`quality` acima.
   }, []);
 
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): este e os 2 efeitos seguintes (`sellerActivity`/`risky`)
+   * são justificados como exceção ao `useAsyncData` — cada um reage a um filtro PRÓPRIO, mas
+   * só depois que a carga inicial (efeito acima) já preencheu o mesmo dado com os filtros
+   * padrão; migrar dispararia um fetch duplicado no mount (o hook sempre roda ao montar,
+   * não tem como herdar o "pulei porque a carga inicial já cobriu isso" do `if (loading)
+   * return`).
+   */
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: reage a filtro próprio depois da carga inicial já ter preenchido o mesmo dado, migrar duplicaria o fetch no mount.
     setClosingLoading(true);
     getClosingMetrics(closingPeriodStart || undefined, closingPeriodEnd || undefined)
       .then(setClosing)
@@ -579,6 +324,7 @@ export function ReportsPage() {
 
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado no efeito de `closing` acima: mesma classe de exceção.
     setSellerActivityLoading(true);
     getSellerActivity(sellerPeriodStart, sellerPeriodEnd)
       .then(setSellerActivity)
@@ -598,6 +344,7 @@ export function ReportsPage() {
   // o dado de equipe do dono (o DTO de risco não carrega `teamId`, só `ownerUserId`/`ownerName`).
   useEffect(() => {
     if (loading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado no efeito de `closing` acima: mesma classe de exceção.
     setRiskyLoading(true);
     getPipelineRisk(
       teamFilter === ALL_TEAMS_FILTER ? undefined : teamFilter,
@@ -615,7 +362,11 @@ export function ReportsPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -623,13 +374,19 @@ export function ReportsPage() {
 
   if (error || !overview || !quality) {
     return (
-      <div className="px-6 py-8">
-        <p className="font-sans text-xs text-danger">
-          {error ?? "Não foi possível carregar os relatórios."}
-        </p>
+      <div className="px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError
+          message={error ?? "Não foi possível carregar os relatórios."}
+          className="text-xs"
+        />
       </div>
     );
   }
+
+  const avisoDeBlocosIndisponiveis =
+    blocosIndisponiveis.length > 0
+      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório é dado real.`
+      : null;
 
   const riskyFiltered = risky?.items ?? [];
 
@@ -677,19 +434,14 @@ export function ReportsPage() {
         empresas cadastradas.
       </p>
       {overview.funnel.length > 0 ? (
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Funil de conversão
-          </h3>
+        <SectionCard title="Funil de conversão">
           <PipelineFunnelChart stages={overview.funnel} />
-        </div>
+        </SectionCard>
       ) : null}
       {hasAnyDistribution ? (
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-              Distribuição do pipeline aberto
-            </h3>
+        <SectionCard
+          title="Distribuição do pipeline aberto"
+          actions={
             <Select
               aria-label="Dimensão da distribuição"
               value={distributionDimension}
@@ -697,7 +449,8 @@ export function ReportsPage() {
               options={DISTRIBUTION_DIMENSIONS.map((d) => ({ value: d.value, label: d.label }))}
               className="w-48"
             />
-          </div>
+          }
+        >
           {distributionSlicesByDimension[distributionDimension].length > 0 ? (
             <DistributionPieChart slices={distributionSlicesByDimension[distributionDimension]} />
           ) : (
@@ -705,7 +458,7 @@ export function ReportsPage() {
               Sem oportunidades abertas com dado suficiente nesta dimensão.
             </p>
           )}
-        </div>
+        </SectionCard>
       ) : null}
     </div>
   );
@@ -814,7 +567,7 @@ export function ReportsPage() {
    */
   const riskTab = (
     <div className="flex flex-col gap-3">
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
 
       {risky ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -933,7 +686,7 @@ export function ReportsPage() {
    */
   const qualityTab = (
     <div className="flex flex-col gap-3">
-      {actionError ? <p className="font-sans text-[12px] text-danger">{actionError}</p> : null}
+      {actionError ? <InlineError message={actionError} /> : null}
       {bulkResult ? (
         <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-[12px] text-text">
           {bulkResult}
@@ -960,10 +713,7 @@ export function ReportsPage() {
         dá mais do que o pipeline real.
       </p>
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-3">
-        <h3 className="mb-2 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Evolução no tempo
-        </h3>
+      <SectionCard title="Evolução no tempo">
         {trend && trend.available && trend.points.length > 1 ? (
           <LineChart
             data={trend.points.map((point) => ({
@@ -988,7 +738,7 @@ export function ReportsPage() {
               "A série começa a acumular na primeira varredura diária — ainda não há histórico para comparar."}
           </p>
         )}
-      </section>
+      </SectionCard>
 
       {quality.groups.length === 0 ? (
         <EmptyState
@@ -997,10 +747,7 @@ export function ReportsPage() {
         />
       ) : (
         quality.groups.map((group) => (
-          <div
-            key={group.kind}
-            className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3"
-          >
+          <SectionCard key={group.kind} bodyClassName="flex flex-col gap-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1052,12 +799,19 @@ export function ReportsPage() {
               </div>
             ) : null}
 
-            <ul className="flex flex-col gap-1">
+            {/*
+              doc 19 Fase 7: `gap-1` (4px) entre linhas selecionáveis deixava o alvo de cada
+              caixa de seleção com 20px de espaço livre em volta — abaixo dos 24px do WCAG
+              2.5.8. Esta é a maior concentração de alvo pequeno do produto: 46 controles
+              abaixo de 24px numa aba só.
+            */}
+            <ul className="flex flex-col gap-2">
               {group.items.slice(0, 25).map((item) => (
                 <li key={`${group.kind}-${item.entityId}`} className="flex items-center gap-2">
                   {group.bulkAction ? (
                     <input
                       type="checkbox"
+                      className="h-6 w-6 flex-shrink-0 cursor-pointer"
                       aria-label={`Selecionar ${item.entityLabel}`}
                       checked={selectedIssueIds.includes(item.entityId)}
                       onChange={(event) =>
@@ -1067,7 +821,7 @@ export function ReportsPage() {
                   ) : null}
                   <button
                     type="button"
-                    className="truncate text-left font-sans text-xs text-accent hover:underline"
+                    className="-my-1 inline-flex min-h-6 items-center truncate py-1 text-left font-sans text-xs text-accent hover:underline"
                     onClick={() => {
                       if (group.entity === "opportunity") {
                         void navigate({
@@ -1101,7 +855,7 @@ export function ReportsPage() {
                 Mostrando 25 de {group.count}.
               </p>
             ) : null}
-          </div>
+          </SectionCard>
         ))
       )}
     </div>
@@ -1175,32 +929,23 @@ export function ReportsPage() {
             />
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Taxa de vitória por vendedor
-                </h3>
+              <SectionCard title="Taxa de vitória por vendedor">
                 <DataTable
                   columns={winRateColumns}
                   data={closing.winRateBySeller}
                   getRowId={(b) => b.key}
                   caption="Taxa de vitória por vendedor"
                 />
-              </div>
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Taxa de vitória por origem
-                </h3>
+              </SectionCard>
+              <SectionCard title="Taxa de vitória por origem">
                 <DataTable
                   columns={winRateColumns}
                   data={closing.winRateByOrigin}
                   getRowId={(b) => b.key}
                   caption="Taxa de vitória por origem"
                 />
-              </div>
-              <div className="rounded-ds border border-border bg-surface px-4 py-4">
-                <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-                  Motivo de perda agregado
-                </h3>
+              </SectionCard>
+              <SectionCard title="Motivo de perda agregado">
                 {closing.lossReasons.length === 0 ? (
                   <p className="font-sans text-xs text-text-muted">
                     Nenhuma oportunidade perdida neste período.
@@ -1218,7 +963,7 @@ export function ReportsPage() {
                     ))}
                   </ul>
                 )}
-              </div>
+              </SectionCard>
             </div>
           )}
         </>
@@ -1376,9 +1121,7 @@ export function ReportsPage() {
           onCreated={() => void reloadForecast()}
         />
       </div>
-      {targetActionError ? (
-        <p className="font-sans text-[12px] text-danger">{targetActionError}</p>
-      ) : null}
+      {targetActionError ? <InlineError message={targetActionError} /> : null}
 
       {leaderTargets.length === 0 ? (
         <EmptyState
@@ -1394,10 +1137,7 @@ export function ReportsPage() {
         />
       )}
 
-      <section className="rounded-ds border border-border bg-surface px-4 py-3">
-        <h3 className="mb-1 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-          Minhas metas pessoais
-        </h3>
+      <SectionCard title="Minhas metas pessoais">
         <p className="mb-2 font-sans text-[12px] text-text-soft">
           Visíveis só para você e fora do forecast oficial. Aparecem também como indicadores no Meu
           Dia.
@@ -1414,7 +1154,7 @@ export function ReportsPage() {
             caption="Metas pessoais"
           />
         )}
-      </section>
+      </SectionCard>
     </div>
   );
 
@@ -1525,12 +1265,9 @@ export function ReportsPage() {
       />
     ) : (
       <div className="flex flex-col gap-4">
-        <div className="rounded-ds border border-border bg-surface px-4 py-4">
-          <h3 className="mb-3 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-            Leads por origem
-          </h3>
+        <SectionCard title="Leads por origem">
           <DistributionPieChart slices={leadOriginDistribution} />
-        </div>
+        </SectionCard>
         <DataTable
           columns={leadOriginColumns}
           data={leadOrigin}
@@ -1541,14 +1278,14 @@ export function ReportsPage() {
     );
 
   return (
-    <div className="flex flex-col gap-3.5 px-6 py-8">
-      <div>
-        <h1 className="text-xl font-semibold text-text">Relatórios</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
-          Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos
-          registros reais.
-        </p>
-      </div>
+    <div className={PAGE_FRAME}>
+      <PageHeader
+        title="Relatórios"
+        subtitle="Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais."
+      />
+      {avisoDeBlocosIndisponiveis ? (
+        <InlineError message={avisoDeBlocosIndisponiveis} variant="banner" />
+      ) : null}
       <Tabs
         ariaLabel="Seções de Relatórios"
         value={activeTab}

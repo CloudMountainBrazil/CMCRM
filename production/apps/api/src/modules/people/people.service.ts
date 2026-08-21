@@ -687,27 +687,53 @@ export class PeopleService {
    * vinculado é atualizado só no campo aprovado (nunca sobrescreve o outro campo/telefones
    * adicionais que já existiam); sem contato correspondente, cria um novo, mínimo, com o
    * campo aprovado preenchido.
+   *
+   * --- Fase 1 do doc 20, entregável 3(a) -----------------------------------------------------
+   * Este método passou a DEVOLVER o que fez, e não só a linha resultante. O motivo é o
+   * desfazer: até aqui `ai_action_undo_log` guardava `{personId, field}` e `AiActionsService`
+   * recusava reverter (409), porque de fato não havia como — e a recusa honesta ficou
+   * registrada no catálogo de elegibilidade como `nao_reverte`. O que faltava era o dado, e ele
+   * só existe AQUI, no instante anterior à escrita:
+   * - `created`: a pessoa não existia e foi criada agora — reverter é apagá-la, não restaurar
+   *   campo nenhum;
+   * - `previousTitle`: o cargo anterior, que pode legitimamente ser `null`;
+   * - `previousPhones`: o array INTEIRO como estava, porque `phone` é merge com dedup e não
+   *   substituição — "o telefone anterior" não descreve o estado de quem tinha três.
+   *
+   * `email` e `phone` são alternativos e refletem o canal real da conversa: uma thread de
+   * WhatsApp não tem `contact_email` (é sempre `null` em `communications`), e exigir e-mail
+   * aqui era o que mantinha o merge de contato inacessível naquele canal. Quem confere que o
+   * identificador bate com o remetente real continua sendo o chamador, antes de chegar aqui.
    */
   async applyApprovedContactField(
     tenantContext: TenantContext,
     companyId: string,
-    contact: { email: string; name: string | null; field: "phone" | "title"; value: string },
+    contact: {
+      email: string | null;
+      phone?: string | null;
+      name: string | null;
+      field: "phone" | "title";
+      value: string;
+    },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const email = contact.email.toLowerCase();
+      const email = contact.email ? contact.email.toLowerCase() : null;
+      const phoneDigits = contact.phone ? onlyDigits(contact.phone) : null;
       const linked = await trx
         .selectFrom("company_people")
         .innerJoin("people", "people.id", "company_people.person_id")
-        .select(["people.id", "people.emails", "people.phones"])
+        .select(["people.id", "people.emails", "people.phones", "people.title"])
         .where("company_people.company_id", "=", companyId)
         .execute();
-      const match = linked.find((row) =>
-        row.emails.some((existing) => existing.toLowerCase() === email),
-      );
+      const match = linked.find((row) => {
+        if (email) return row.emails.some((existing) => existing.toLowerCase() === email);
+        if (phoneDigits) return row.phones.some((existing) => onlyDigits(existing) === phoneDigits);
+        return false;
+      });
 
       if (match) {
         if (contact.field === "phone") {
-          // Achado MÉDIO da revisão de segurança desta fase: substituir o array inteiro
+          // Achado MÉDIO da revisão de segurança da Fase 14: substituir o array inteiro
           // descartava telefones reais já cadastrados (ex. de outra fonte/enriquecimento
           // anterior) — merge com dedup real, nunca perde dado já existente.
           const mergedPhones = Array.from(new Set([...match.phones, contact.value]));
@@ -723,17 +749,27 @@ export class PeopleService {
             .where("id", "=", match.id)
             .execute();
         }
-        return this.selectListRow(trx, match.id).executeTakeFirstOrThrow();
+        return {
+          person: await this.selectListRow(trx, match.id).executeTakeFirstOrThrow(),
+          created: false,
+          previousPhones: contact.field === "phone" ? [...match.phones] : null,
+          previousTitle: contact.field === "title" ? (match.title ?? null) : null,
+        };
       }
 
+      // O telefone do contato novo é o aprovado quando o campo é `phone`; senão, o do próprio
+      // identificador da conversa, quando ela é de WhatsApp.
+      const initialPhones: string[] = [];
+      if (contact.field === "phone") initialPhones.push(contact.value);
+      else if (contact.phone) initialPhones.push(contact.phone);
       const inserted = await trx
         .insertInto("people")
         .values({
           organization_id: tenantContext.organizationId,
-          name: contact.name ?? contact.email,
+          name: contact.name ?? contact.email ?? contact.phone ?? "Contato sem nome",
           title: contact.field === "title" ? contact.value : null,
-          emails: [contact.email],
-          phones: contact.field === "phone" ? [contact.value] : [],
+          emails: contact.email ? [contact.email] : [],
+          phones: initialPhones,
           status: "ativo",
         })
         .returning(["id"])
@@ -750,7 +786,57 @@ export class PeopleService {
         })
         .execute();
 
-      return this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow();
+      return {
+        person: await this.selectListRow(trx, inserted.id).executeTakeFirstOrThrow(),
+        created: true,
+        previousPhones: null,
+        previousTitle: null,
+      };
+    });
+  }
+
+  /**
+   * Fase 1 do doc 20, entregável 3(a) — a volta atrás de `applyApprovedContactField` sobre um
+   * contato que JÁ existia. Restaura exatamente o estado capturado antes da escrita: o array de
+   * telefones inteiro (merge não é substituição) ou o cargo anterior, que pode ser `null` —
+   * limpar o cargo é o estado correto quando o contato não tinha nenhum, e não um caso a
+   * recusar.
+   *
+   * Usada pelo desfazer (`AiActionsService`) e pela reversão de emergência do contrato de ação
+   * automática. Não faz a checagem de "ninguém mexeu depois": o `undo_payload` guarda o estado
+   * anterior, não o que a IA gravou, então não há como distinguir com honestidade — a mesma
+   * limitação já declarada para `update_lead_field`, e declarada aqui pelo mesmo motivo.
+   */
+  async restoreContactField(
+    tenantContext: TenantContext,
+    personId: string,
+    previous: {
+      field: "phone" | "title";
+      previousPhones?: string[] | null;
+      previousTitle?: string | null;
+    },
+  ): Promise<void> {
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const row = await trx
+        .selectFrom("people")
+        .select(["id"])
+        .where("id", "=", personId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!row) return;
+      if (previous.field === "phone") {
+        await trx
+          .updateTable("people")
+          .set({ phones: previous.previousPhones ?? [] })
+          .where("id", "=", personId)
+          .execute();
+        return;
+      }
+      await trx
+        .updateTable("people")
+        .set({ title: previous.previousTitle ?? null })
+        .where("id", "=", personId)
+        .execute();
     });
   }
 
@@ -793,4 +879,9 @@ export class PeopleService {
       return { linked: true };
     });
   }
+}
+
+/** Só dígitos — o mesmo telefone chega com `+`, espaços e parênteses conforme a origem. */
+function onlyDigits(value: string): string {
+  return value.replace(/\D/g, "");
 }

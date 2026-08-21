@@ -1,7 +1,9 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, FileDropzone } from "design-system";
 import { useShellData } from "../../shell/useSession.js";
 import type { BadgeVariant } from "design-system";
+import { formatFileSize } from "../../shared/number.js";
 import {
   listDocuments,
   uploadDocumentWithProgress,
@@ -31,8 +33,7 @@ function formatBytes(sizeBytes: string): string {
   const bytes = Number(sizeBytes);
   if (!Number.isFinite(bytes)) return "—";
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatFileSize(bytes);
 }
 
 export interface DocumentsPanelProps {
@@ -161,9 +162,10 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                 </span>
               ) : null}
               {document.status === "infectado" || document.status === "falha" ? (
-                <span className="font-sans text-[11px] text-danger">
-                  {document.errorMessage ?? "Falha no processamento."}
-                </span>
+                <InlineError
+                  message={document.errorMessage ?? "Falha no processamento."}
+                  className="text-[11px]"
+                />
               ) : null}
             </div>
           ))}

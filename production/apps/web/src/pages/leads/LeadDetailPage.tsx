@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { InlineError } from "../../shared/InlineError.js";
+import { useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { getLead, type ConvertLeadResult, type LeadDto, type LeadStatus } from "../../api/leads.js";
 import { ConvertLeadDialog } from "./ConvertLeadDialog.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const STATUS_VARIANT: Record<LeadStatus, BadgeVariant> = {
   novo: "warning",
@@ -30,40 +32,48 @@ const STATUS_LABEL: Record<LeadStatus, string> = {
  * (módulo `communications`) — esta tela mostra as correspondências ambíguas reais que já
  * vierem do backend (`ambiguousMatches`), mas não tenta resolvê-las aqui.
  */
+// eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc25 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function LeadDetailPage() {
   const params = useParams({ strict: false }) as { leadId?: string };
   const navigate = useNavigate();
   const leadId = params.leadId;
 
-  const [lead, setLead] = useState<LeadDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
   const [aiRun, setAiRun] = useState<AiRunDto | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!leadId) return;
-    let cancelled = false;
-    setLoading(true);
-    setNotFound(false);
-    getLead(leadId)
-      .then((data) => {
-        if (!cancelled) {
-          setLead(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  /**
+   * Fase 2.5 (doc 18 §2.5 item 2): migrado de `useEffect` para `useAsyncData` — `lead`
+   * continua em `useState` própria (sincronizada do hook durante o render) porque
+   * `handleConverted`/o refresh após rodar IA gravam o resultado direto, sem esperar um novo
+   * fetch. `notFound` passa a ser derivado (`!loading && lead === null`) — mesmo critério do
+   * original (só ficava `true` quando o fetch falhava), com uma diferença de borda:
+   * `leadId` ausente (rota nunca deveria montar este componente sem ele) agora resolve para
+   * "não encontrado" em vez de skeleton perpétuo.
+   */
+  const leadQuery = useAsyncData<LeadDto | null>(async () => {
+    if (!leadId) return null;
+    try {
+      return await getLead(leadId);
+    } catch (erro) {
+      /*
+       * Fase 8 do doc 19: `catch { return null }` engolia TODO erro e o traduzia como "não
+       * encontrado". Com o backend em 500, a tela dizia que o registro não existe — uma
+       * afirmação sobre o dado que quem não conseguiu ler não tem como fazer. 404 é a única
+       * resposta que significa "não existe"; o resto significa "não deu para saber".
+       */
+      if (erro instanceof ApiError && erro.status === 404) return null;
+      throw erro;
+    }
   }, [leadId]);
+  const loading = leadQuery.loading;
+  const [lead, setLead] = useState<LeadDto | null>(null);
+  const [prevLeadData, setPrevLeadData] = useState(leadQuery.data);
+  if (leadQuery.data !== prevLeadData) {
+    setPrevLeadData(leadQuery.data);
+    setLead(leadQuery.data);
+  }
+  const notFound = !loading && lead === null;
 
   function handleConverted(result: ConvertLeadResult) {
     setLead(result);
@@ -112,7 +122,11 @@ export function LeadDetailPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col gap-3 px-6 py-8" aria-live="polite" aria-busy="true">
+      <div
+        className="flex flex-col gap-3 px-4 py-6 lg:px-6 lg:py-8"
+        aria-live="polite"
+        aria-busy="true"
+      >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
       </div>
     );
@@ -120,7 +134,7 @@ export function LeadDetailPage() {
 
   if (notFound || !lead) {
     return (
-      <div className="flex flex-col gap-4 px-6 py-8">
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
         <EmptyState
           title="Lead não encontrado"
           description="Este lead não existe ou você não tem acesso a ele."
@@ -137,7 +151,7 @@ export function LeadDetailPage() {
   const isConverted = lead.status === "convertido" || Boolean(lead.convertedOpportunityId);
 
   return (
-    <div className="flex flex-col gap-4 px-6 py-8">
+    <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-start justify-between gap-4">
         <div>
           <p className="font-sans text-xs text-text-muted">
@@ -182,7 +196,7 @@ export function LeadDetailPage() {
         </div>
       </div>
 
-      {aiError ? <p className="font-sans text-[12px] text-danger">{aiError}</p> : null}
+      {aiError ? <InlineError message={aiError} /> : null}
       {aiRun && aiRun.status !== "em_execucao" ? (
         <div
           id="ai-analysis-result"

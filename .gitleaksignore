@@ -14,3 +14,11 @@ b0dbcbf5795912f141bcfc5c9cde29110e096276:artifacts/reports/fase-01/antes/build.t
 693c6da2f20c63b1411e0e411f508076115ac41c:production/infra/temporal/.env.example:generic-api-key:29
 3acefced3ecf435e5b751ca66ec40e159ef7dc16:production/infra/keycloak/docker-compose.yml:generic-api-key:33
 3d88e9be294d41c62a613ff5e6f7835944f72355:prototype/packages/spike-03-keycloak/docker-compose.yml:generic-api-key:29
+
+# Doc 18 Fase 3 (auditoria de qualidade) — falso positivo real confirmado: chave de teste
+# FAKE (32 bytes aleatorios, gerada so para satisfazer o formato que
+# INTEGRATIONS_TOKEN_ENCRYPTION_KEY exige em test/imap-sync-real.spec.ts) commitada
+# hardcoded num commit intermediario do PR #28, depois substituida por geracao em
+# runtime (openssl rand) no mesmo arquivo -- o valor antigo so existe no HISTORICO desse
+# commit, nunca foi um segredo real, nunca usado fora de um processo de teste efemero.
+316225efe80866ac1d2e4e15d20b335b1db59c8e:.github/workflows/ci.yml:generic-api-key:308
