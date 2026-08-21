@@ -681,7 +681,7 @@ da sessão.
 
 ### 5.2 — Fase 2: Triagem de lead inbound
 
-**Branch**: `eng/autonomia-02-triagem-inbound` → PR #NN → merge `HASH` em
+**Branch**: `eng/autonomia-02-triagem-inbound` → PR #41 (CI 11/11 verde) → merge `71849c0` em
 `eng/fase-03-worker-identidade-dados-auditoria-qualidade`
 **Migration**: **nenhuma**. Contadores seguem em **66**; próximo número livre **0069**.
 
