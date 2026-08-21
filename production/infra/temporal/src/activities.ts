@@ -68,7 +68,7 @@ import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyn
 import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
-import { triggerCommunicationAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
+import { triggerCommunicationAgentRun, triggerInboundTriageAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
@@ -830,7 +830,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       .where("wa_message_id", "=", input.waMessageId)
       .executeTakeFirst();
     if (existingMessage) {
-      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null };
+      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null, triageLeadId: null as string | null };
     }
 
     const occurredAtIso = new Date(Number(input.occurredAt) * 1000).toISOString();
@@ -910,7 +910,41 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
       await notifyOrgAdmins(trx, input.organizationId, notificationBody);
     }
 
-    return { communicationId, deduplicated: false, newThreadCompanyId };
+    // Fase 2 do doc 20 — thread NOVA que não resolveu empresa nenhuma é, por definição, um
+    // contato desconhecido: vira lead real aqui, na ingestão. Isso não é decisão de IA e não
+    // passa pelo contrato de ação automática de propósito — não há julgamento em "uma mensagem
+    // de um número que ninguém conhece é um lead". O que exige julgamento (qualificar, rotear,
+    // redigir) é o que o agente de triagem propõe, com desfazer.
+    // Dedup real: se já existe lead aberto para o mesmo telefone, a mensagem nova entra na
+    // conversa existente e nenhum lead novo nasce.
+    let triageLeadId: string | null = null;
+    if (!existingThread && !newThreadCompanyId) {
+      const leadExistente = await trx
+        .selectFrom("leads")
+        .select(["id"])
+        .where("channel_handle", "=", input.waId)
+        .where("status", "in", ["novo", "em-qualificacao"])
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      if (!leadExistente) {
+        const lead = await trx
+          .insertInto("leads")
+          .values({
+            organization_id: input.organizationId,
+            contact_name: input.contactName ?? null,
+            origin: "whatsapp",
+            status: "novo",
+            channel_handle: input.waId,
+            message: input.body,
+          })
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+        triageLeadId = lead.id;
+      }
+    }
+
+    return { communicationId, deduplicated: false, newThreadCompanyId, triageLeadId };
   });
 
   // Disparo real DEPOIS do commit, melhor esforço (ver `ai/ai-agent-trigger.ts`) — só quando
@@ -920,6 +954,12 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
   // quebrar a ingestão em si, que já terminou normalmente acima).
   if (!result.deduplicated && result.newThreadCompanyId && isWhatsappConfiguredForAgentTrigger()) {
     await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId, result.communicationId);
+  }
+
+  // Fase 2 do doc 20 — triagem de lead inbound. Mesma disciplina do gatilho acima: depois do
+  // commit, melhor esforço, e só com credencial real do WhatsApp configurada.
+  if (!result.deduplicated && result.triageLeadId && isWhatsappConfiguredForAgentTrigger()) {
+    await triggerInboundTriageAgentRun(db, input.organizationId, result.triageLeadId, result.communicationId);
   }
 
   return { communicationId: result.communicationId, deduplicated: result.deduplicated };

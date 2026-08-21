@@ -261,6 +261,15 @@ const READ_TOOL_SCHEMAS: Record<string, ToolSchema> = {
       parameters: { type: "object", properties: {}, additionalProperties: false },
     },
   },
+  list_assignable_users: {
+    type: "function",
+    function: {
+      name: "list_assignable_users",
+      description:
+        "Usuários ATIVOS reais da organização que podem receber um lead, com nome, e-mail e quantos leads abertos cada um já tem (doc 20 Fase 2). Use o `id` exato daqui ao propor roteamento — um id inventado é recusado pelo executor.",
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
   get_latest_inbound_message: {
     type: "function",
     function: {
@@ -543,13 +552,13 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
         actionType: {
           type: "string",
-          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm"],
+          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm", "triage_inbound_lead"],
           description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fases 17/13, doc 14 Fase 7). O formato de actionArgs depende do tipo escolhido.",
         },
         actionArgs: {
           type: "object",
           description:
-            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada (mantido por compatibilidade retroativa; prompts novos usam sync_meeting_to_crm). mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?, newContact?, task?, objection?} — body é o rascunho real de resposta (único campo obrigatório); contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real; newContact/task/objection são extrações reais opcionais do mesmo e-mail, nunca inventadas. sync_meeting_to_crm: {items?, newContacts?, objections?, stageChangeSuggestion?} — TODOS os campos são opcionais, mas pelo menos um precisa estar presente; items é a mesma forma de create_meeting_action_items; stageChangeSuggestion={toStageId, toStageName, reason} e toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
+            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada (mantido por compatibilidade retroativa; prompts novos usam sync_meeting_to_crm). mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?, newContact?, task?, objection?} — body é o rascunho real de resposta (único campo obrigatório); contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real; newContact/task/objection são extrações reais opcionais do mesmo e-mail, nunca inventadas. sync_meeting_to_crm: {items?, newContacts?, objections?, stageChangeSuggestion?} — TODOS os campos são opcionais, mas pelo menos um precisa estar presente; items é a mesma forma de create_meeting_action_items; stageChangeSuggestion={toStageId, toStageName, reason} e toStageId TEM que vir de list_opportunity_stage_options, nunca inventado. triage_inbound_lead: {qualification?, routing?, reply?} — todos opcionais, pelo menos um presente; qualification={status,contactName?} com status em novo|em-qualificacao|qualificado|descartado e contactName só quando a pessoa se identificar na própria mensagem; routing={ownerUserId} com um id vindo de list_assignable_users, nunca inventado; reply={body} é o rascunho da primeira resposta, que fica como NOTA INTERNA e nunca é enviado ao cliente.",
           properties: {
             title: { type: "string" },
             description: { type: "string" },
@@ -1875,6 +1884,44 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
   // motivo de duplicação já documentado no topo de `agent-catalog.ts`).
   // ─────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Fase 2 do doc 20 — quem pode receber um lead. Só usuários ATIVOS, com a carga atual de leads
+ * abertos ao lado, para o modelo ter em que se apoiar ao escolher em vez de sortear.
+ *
+ * O `id` que sai daqui é o único aceito pelo executor: `AiActionExecutorService` reconfere que o
+ * usuário existe, está ativo e é da mesma organização antes de rotear qualquer coisa — um id
+ * alucinado não vira atribuição, vira uma linha em `failures`.
+ */
+async function executeReadToolListAssignableUsers(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, _args: Record<string, unknown>): Promise<unknown> {
+  return withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    const rows = await trx
+      .selectFrom("users")
+      .select(["id", "name", "email", "role"])
+      .where("status", "=", "ativo")
+      .orderBy("name", "asc")
+      .limit(50)
+      .execute();
+    const carga = await trx
+      .selectFrom("leads")
+      .select(["owner_user_id as ownerUserId"])
+      .select((eb) => eb.fn.countAll<string>().as("abertos"))
+      .where("status", "in", ["novo", "em-qualificacao"])
+      .where("owner_user_id", "is not", null)
+      .groupBy("owner_user_id")
+      .execute();
+    const porDono = new Map(carga.map((r) => [r.ownerUserId, Number(r.abertos)]));
+    return {
+      users: rows.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        leadsAbertos: porDono.get(u.id) ?? 0,
+      })),
+    };
+  });
+}
+
 async function executeReadToolQueryWinRateSeries(db: Kysely<Database>, input: RunAiAgentInput, _actorId: string | null, args: Record<string, unknown>): Promise<unknown> {
   const organizationId = input.organizationId;
   const periodStart = typeof args.periodStart === "string" ? args.periodStart : null;
@@ -2042,6 +2089,7 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
   query_top_accounts: executeReadToolQueryTopAccounts,
   list_company_opportunities: executeReadToolListCompanyOpportunities,
   get_latest_inbound_message: executeReadToolGetLatestInboundMessage,
+  list_assignable_users: executeReadToolListAssignableUsers,
   query_win_rate_series: executeReadToolQueryWinRateSeries,
   query_pipeline_snapshot: executeReadToolQueryPipelineSnapshot,
   copilot_list_opportunities: executeReadToolCopilotListOpportunities,

@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { Connection, WorkflowClient, WorkflowExecutionAlreadyStartedError } from "@temporalio/client";
+import {
+  Connection,
+  WorkflowClient,
+  WorkflowExecutionAlreadyStartedError,
+} from "@temporalio/client";
 import { withTenant, type Database } from "db";
 import type { Kysely } from "kysely";
 
@@ -42,8 +46,11 @@ let clientPromise: Promise<WorkflowClient> | undefined;
 
 async function getClient(): Promise<WorkflowClient> {
   if (!clientPromise) {
-    clientPromise = Connection.connect({ address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233" }).then(
-      (connection) => new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" }),
+    clientPromise = Connection.connect({
+      address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",
+    }).then(
+      (connection) =>
+        new WorkflowClient({ connection, namespace: process.env.TEMPORAL_NAMESPACE ?? "default" }),
     );
   }
   return clientPromise;
@@ -58,7 +65,13 @@ async function getClient(): Promise<WorkflowClient> {
  * (activities.ts) faria um UPDATE que não bate em nenhuma linha (perda silenciosa do
  * resultado real da execução).
  */
-export async function triggerCommunicationAgentRun(db: Kysely<Database>, organizationId: string, targetType: "company", targetId: string, communicationId: string | null = null): Promise<void> {
+export async function triggerCommunicationAgentRun(
+  db: Kysely<Database>,
+  organizationId: string,
+  targetType: "company",
+  targetId: string,
+  communicationId: string | null = null,
+): Promise<void> {
   const runId = randomUUID();
   try {
     await withTenant(db, { organizationId }, (trx) =>
@@ -94,13 +107,87 @@ export async function triggerCommunicationAgentRun(db: Kysely<Database>, organiz
 
     const client = await getClient();
     try {
-      await client.start("aiAgentRunWorkflow", { taskQueue: TASK_QUEUE, workflowId: `ai-agent-run-${runId}`, args: [input] });
+      await client.start("aiAgentRunWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `ai-agent-run-${runId}`,
+        args: [input],
+      });
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) return;
       throw err;
     }
   } catch (err) {
-    console.error(`[ai-agent-trigger] falha ao disparar agente 'comunicacao' para ${targetType}=${targetId} (melhor esforço, mensagem já foi ingerida normalmente):`, err instanceof Error ? err.message : err);
+    console.error(
+      `[ai-agent-trigger] falha ao disparar agente 'comunicacao' para ${targetType}=${targetId} (melhor esforço, mensagem já foi ingerida normalmente):`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
+/**
+ * Fase 2 do doc 20 — o gatilho da triagem de lead inbound, e o segundo "gatilho que faltava" do
+ * programa. Medido: uma mensagem de WhatsApp vinda de um número DESCONHECIDO criava uma
+ * `communications` órfã — sem empresa (não há heurística de domínio para telefone), sem lead, e
+ * sem disparar agente nenhum, porque `triggerCommunicationAgentRun` só roda quando a thread
+ * resolve uma empresa. A mensagem não virava nada.
+ *
+ * Agora ela vira um lead real (ingestão, não decisão de IA: uma mensagem de um número
+ * desconhecido É um lead novo, não há julgamento a fazer) e o agente de triagem é chamado sobre
+ * ele para qualificar, rotear e deixar a resposta pronta.
+ */
+export async function triggerInboundTriageAgentRun(
+  db: Kysely<Database>,
+  organizationId: string,
+  leadId: string,
+  communicationId: string,
+): Promise<void> {
+  const runId = randomUUID();
+  try {
+    await withTenant(db, { organizationId }, (trx) =>
+      trx
+        .insertInto("ai_runs")
+        .values({
+          id: runId,
+          organization_id: organizationId,
+          agent_key: "atendimento-inicial-whatsapp",
+          trigger_type: "mensagem-inbound",
+          mode: "real",
+          target_type: "lead",
+          target_id: leadId,
+          input_snapshot: JSON.stringify({ targetType: "lead", targetId: leadId, communicationId }),
+          status: "em_execucao",
+        })
+        .execute(),
+    );
+
+    const input: AiAgentRunWorkflowInput = {
+      runId,
+      organizationId,
+      agentKey: "atendimento-inicial-whatsapp",
+      targetType: "lead",
+      targetId: leadId,
+      mode: "real",
+      requestedByUserEmail: SYSTEM_TRIGGER_EMAIL,
+      // A conversa que originou o lead — é nela que o rascunho vira nota interna.
+      communicationId,
+    };
+
+    const client = await getClient();
+    try {
+      await client.start("aiAgentRunWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `ai-agent-run-${runId}`,
+        args: [input],
+      });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionAlreadyStartedError) return;
+      throw err;
+    }
+  } catch (err) {
+    console.error(
+      `[ai-agent-trigger] falha ao disparar triagem inbound para lead=${leadId} (melhor esforço, a mensagem e o lead já foram persistidos):`,
+      err instanceof Error ? err.message : err,
+    );
   }
 }
 
@@ -118,7 +205,11 @@ export async function triggerCommunicationAgentRun(db: Kysely<Database>, organiz
  * em execução, mesmo motivo pelo qual `triggerCommunicationAgentRun` é chamado de dentro de
  * `ingestWhatsappMessage` (uma Activity), não do workflow que a invoca.
  */
-export async function triggerMeetingAgentRun(db: Kysely<Database>, organizationId: string, opportunityId: string): Promise<void> {
+export async function triggerMeetingAgentRun(
+  db: Kysely<Database>,
+  organizationId: string,
+  opportunityId: string,
+): Promise<void> {
   const runId = randomUUID();
   try {
     await withTenant(db, { organizationId }, (trx) =>
@@ -150,12 +241,19 @@ export async function triggerMeetingAgentRun(db: Kysely<Database>, organizationI
 
     const client = await getClient();
     try {
-      await client.start("aiAgentRunWorkflow", { taskQueue: TASK_QUEUE, workflowId: `ai-agent-run-${runId}`, args: [input] });
+      await client.start("aiAgentRunWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `ai-agent-run-${runId}`,
+        args: [input],
+      });
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) return;
       throw err;
     }
   } catch (err) {
-    console.error(`[ai-agent-trigger] falha ao disparar agente 'reunioes' para opportunity=${opportunityId} (melhor esforço, reunião já foi processada normalmente):`, err instanceof Error ? err.message : err);
+    console.error(
+      `[ai-agent-trigger] falha ao disparar agente 'reunioes' para opportunity=${opportunityId} (melhor esforço, reunião já foi processada normalmente):`,
+      err instanceof Error ? err.message : err,
+    );
   }
 }

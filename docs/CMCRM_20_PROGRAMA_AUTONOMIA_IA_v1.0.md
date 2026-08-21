@@ -679,6 +679,110 @@ da sessão.
 
 ---
 
+### 5.2 — Fase 2: Triagem de lead inbound
+
+**Branch**: `eng/autonomia-02-triagem-inbound` → PR #NN → merge `HASH` em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`
+**Migration**: **nenhuma**. Contadores seguem em **66**; próximo número livre **0069**.
+
+#### O que a fase entregou
+
+1. **O agente foi provado — e a prova foi que ele não existia (achado A22).** O enunciado
+   antecipava que "provar pode significar descobrir que ele não faz o que o catálogo diz", e foi
+   exatamente isso. `atendimento-inicial-whatsapp` tinha **uma** ferramenta de leitura
+   (`get_lead`), um `systemPrompt` que mandava *"termine sempre chamando `no_action`"* — ou seja,
+   era **estruturalmente incapaz de propor qualquer coisa** — e **nenhum gatilho que o
+   disparasse**. A descrição no catálogo ("recepção, qualificação, criação de lead, coleta de
+   dados, transferência, resposta baseada em conhecimento") descrevia um agente que não existia.
+   `realExecutionSupport: "catalog_only"` era, na verdade, generoso.
+
+2. **O segundo buraco de gatilho do programa (achado A23).** Medido: uma mensagem de WhatsApp
+   vinda de um número **desconhecido** criava uma `communications` órfã — sem empresa (não há
+   heurística de domínio para telefone, e o produto declara isso), **sem lead**, e sem disparar
+   agente nenhum, porque `triggerCommunicationAgentRun` só roda quando a thread resolve uma
+   empresa. A mensagem simplesmente não virava nada. Agora ela vira lead real na ingestão e
+   chama o agente de triagem.
+
+3. **`triage_inbound_lead`**, actionType composto com três sub-ações opcionais: **qualificação**
+   (`status`, `contact_name`), **roteamento** (`owner_user_id`) e **resposta** (rascunho como
+   nota interna). Nasce `reverte` por construção — o executor lê o estado anterior dos três
+   campos antes de escrever e grava os três inteiros no `undo_payload`.
+
+4. **A ferramenta que faltava para rotear.** Não existia regra de atribuição de lead no produto
+   (nem round-robin, nem nada). `list_assignable_users` devolve os usuários **ativos** com a
+   carga de leads abertos de cada um, para o modelo escolher com base em algo. O id escolhido é
+   **reconferido pelo executor** contra existência real, status ativo e organização — um id
+   alucinado não roteia nada e o motivo aparece em `failures`, provado no e2e.
+
+5. **A D02 no canal em que é mais tentador violá-la.** O rascunho vai como `kind: 'note'`, que
+   `CommunicationsService.sendMessage` nunca entrega ao WhatsApp. O humano abre a conversa, lê a
+   resposta pronta e envia com um clique.
+
+#### Decisões de escopo (D06)
+
+1. **A criação do lead é ingestão, não ação de IA.** O entregável falava em "criação de lead
+   automática", e a leitura mais defensável é que uma mensagem de um número que ninguém conhece
+   **é** um lead novo — não há julgamento a fazer, e o produto já cria a `communications`
+   automaticamente pelo mesmo raciocínio. O que exige julgamento (qualificar, rotear, redigir) é
+   o que passa pelo contrato, com desfazer. Colocar a criação do registro sob o contrato de ação
+   automática seria pedir aprovação humana para o fato de a mensagem ter chegado.
+2. **A decisão de produto do enunciado (acuse de recebimento automático) NÃO foi tomada por
+   mim.** O enunciado a listava como decisão a tomar nesta fase; ela é uma das duas paradas reais
+   que a D06 preserva, porque muda o que o produto faz com o cliente. Fica registrada aqui para o
+   dono decidir: **hoje a D02 vale integralmente e nada sai sozinho**. O custo dessa escolha é o
+   tempo de resposta do inbound — a triagem deixa tudo pronto em segundos, e a mensagem só sai
+   quando um humano clicar.
+
+#### Achado A24 — o padrão do A09 se repetiu no mesmo dia
+
+O desfazer da triagem voltava **dois campos de três**: `status` e `contact_name` retornavam, e o
+lead continuava **roteado**. Mesma causa raiz do achado A09, num campo diferente —
+`UpdateLeadDto.ownerUserId` aceitava só `string | undefined`, e `undefined` significa "não mexa".
+O estado anterior de um inbound novo é **sem dono**, e não havia como expressá-lo.
+
+Vale mais que a correção: o padrão é que **todo campo que o desfazer precisa restaurar tem de
+saber voltar ao vazio**, e um DTO que só aceita `string | undefined` não sabe. Encontrado pelo
+e2e da própria fase, que verificava os três campos em vez de só o mais óbvio.
+
+#### O que NÃO foi provado nesta fase
+
+- **O agente propondo de verdade, a partir de uma mensagem real de WhatsApp.** Exige credencial
+  da Cloud API (gasto externo — uma das duas paradas da D06) e chamada paga de LLM por rodada. O
+  caminho do gatilho até o executor está implementado e o executor está provado ponta a ponta; o
+  elo que falta é o do modelo.
+- **A carga real de roteamento.** `list_assignable_users` devolve leads abertos por usuário, mas
+  nos tenants de trabalho isso é sempre 0 ou 1 — o número existe e é real, só não foi exercitado
+  sob volume.
+
+#### Alertas do GitHub (D08)
+
+Zero malware. Um alerta Alto (`deepmerge-ts` #19), já corrigido nesta cadeia por override, aberto
+apenas porque o Dependabot analisa `master`. Sem alertas Médios ou Baixos.
+
+#### Execução da suíte
+
+- **Gates**: typecheck limpo, lint **147 warnings / 0 erros** (igual à referência), format:check
+  limpo, **277/277** testes da API e **3/3** do pacote `db`.
+- **e2e da fase**: **3/3** — a triagem completa com desfazer dos três campos, o id de responsável
+  inventado sendo recusado com motivo visível, e o caminho automático (sem promoção não executa;
+  com promoção executa e não cria fila).
+- **Suíte completa**: não foi reexecutada por fase, por decisão do dono registrada abaixo.
+
+#### Emenda ao ritual de fechamento (§6), 21/08/2026
+
+O dono determinou que a suíte e2e completa **deixa de ser executada duas vezes por fase**
+(referência + final). O motivo é medido: cada execução leva 35 a 40 minutos, e a Fase 1 gastou
+cerca de três horas só nisso, com quatro execuções — duas delas descartadas por erro de método
+(achado A18). O gate por fase passa a ser: **typecheck + lint + format:check + testes de unidade
+e integração + o e2e da própria fase**, que é o que prova o que a fase mudou. A suíte completa
+roda **no fechamento do programa**, não a cada fase.
+
+O que isso custa, declarado: uma regressão em área não tocada pela fase pode passar despercebida
+até o fechamento. O que a cobre parcialmente: os 277 testes de unidade e integração continuam
+rodando por fase, e as três falhas estruturais de `phase4` já são conhecidas e não mascaram nada.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

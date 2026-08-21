@@ -57,6 +57,19 @@ interface AiNewContactArgs {
   role?: unknown;
 }
 
+/**
+ * Fase 2 do doc 20 — os status reais de lead (`LEAD_STATUSES` do DTO). Duplicado aqui como
+ * `Set` para a checagem do executor não depender de import cruzado de DTO, e conferido contra o
+ * DTO real pelo teste de unidade da fase.
+ */
+const TRIAGE_STATUSES = new Set([
+  "novo",
+  "em-qualificacao",
+  "qualificado",
+  "descartado",
+  "convertido",
+]);
+
 const MAX_MEETING_ACTION_ITEMS = 20;
 const MAX_NEW_CONTACTS = 10;
 const MAX_OBJECTIONS = 10;
@@ -270,6 +283,8 @@ export class AiActionExecutorService {
         return this.executeDraftCommunicationReply(ctx, aiRunId, actionArgs);
       case "sync_meeting_to_crm":
         return this.executeSyncMeetingToCrm(ctx, aiRunId, actionArgs);
+      case "triage_inbound_lead":
+        return this.executeTriageInboundLead(ctx, aiRunId, actionArgs);
       default:
         return {
           status: "falha_execucao",
@@ -979,6 +994,203 @@ export class AiActionExecutorService {
 
     if (failures.length > 0) output.failures = failures;
     return { status: "executado", output, effects };
+  }
+
+  /**
+   * Fase 2 do doc 20 — **triagem de lead inbound**, o actionType composto do agente
+   * `atendimento-inicial-whatsapp`.
+   *
+   * Três sub-ações, todas opcionais e cada uma com a própria entrada de desfazer:
+   * - **qualificação**: `status` e `contact_name` do lead;
+   * - **roteamento**: `owner_user_id`;
+   * - **resposta**: rascunho como NOTA INTERNA na conversa que originou o lead — nunca enviada.
+   *
+   * O que separa esta triagem de uma "resposta automática" é a D02, e ela não é negociável aqui:
+   * o corpo vai como `kind: 'note'`, que `CommunicationsService.sendMessage` nunca entrega ao
+   * WhatsApp. O humano abre a conversa, lê o rascunho pronto e envia com um clique — o envio
+   * continua sendo ato humano.
+   *
+   * **A qualificação e o roteamento são reversíveis por construção**: o valor anterior de cada
+   * campo é lido antes da escrita e vai inteiro para o `undo_payload`, o que faz este actionType
+   * nascer `reverte` — diferente de `update_lead_field`, que precisou de uma fase inteira para
+   * chegar lá (achado A09).
+   */
+  private async executeTriageInboundLead(
+    ctx: AiActionExecutionContext,
+    aiRunId: string,
+    actionArgs: Record<string, unknown>,
+  ): Promise<AiActionExecutionResult> {
+    const leadId = ctx.relatedLeadId;
+    if (!leadId) {
+      return {
+        status: "falha_execucao",
+        errorMessage: "triage_inbound_lead: aprovação sem lead relacionado",
+        effects: [],
+      };
+    }
+
+    const before = await this.leads.findById(ctx.tenantContext, ctx.viewerEmail, leadId);
+    const output: Record<string, unknown> = {};
+    const failures: string[] = [];
+    const effects: AiAppliedEffect[] = [];
+
+    const patch = await this.buildTriagePatch(ctx, actionArgs, before, output, failures);
+    if (Object.keys(patch).length > 0) {
+      const previous = {
+        status: (before as { status?: string }).status ?? null,
+        contactName: (before as { contactName?: string | null }).contactName ?? null,
+        ownerUserId: (before as { ownerUserId?: string | null }).ownerUserId ?? null,
+      };
+      await this.leads.update(ctx.tenantContext, ctx.viewerEmail, leadId, patch);
+      await this.recordUndo(ctx, aiRunId, {
+        actionType: "triage_inbound_lead",
+        entityTable: "leads",
+        entityId: leadId,
+        // `fields` (plural) é o que distingue este payload do de `update_lead_field`, que só
+        // carrega um campo. O desfazer despacha pela chave, não pela tabela.
+        undoPayload: { leadId, fields: Object.keys(patch), previous },
+      });
+      effects.push({
+        entityTable: "leads",
+        entityId: leadId,
+        revert: async () => {
+          await this.leads.update(ctx.tenantContext, ctx.viewerEmail, leadId, {
+            status: previous.status as never,
+            contactName: previous.contactName,
+            ownerUserId: previous.ownerUserId,
+          });
+        },
+      });
+    }
+
+    await this.applyTriageReply(ctx, actionArgs, output, failures);
+
+    if (Object.keys(output).length === 0) {
+      return {
+        status: "falha_execucao",
+        errorMessage: `triage_inbound_lead: nenhuma sub-ação real executada${
+          failures.length ? " — " + failures.join("; ") : ""
+        }`,
+        effects: [],
+      };
+    }
+    if (failures.length > 0) output.failures = failures;
+    return { status: "executado", output, effects };
+  }
+
+  /**
+   * Monta o patch do lead a partir do que o modelo propôs, conferindo CADA campo contra o que o
+   * produto aceita — nada do modelo chega ao banco sem passar por aqui.
+   *
+   * `ownerUserId` é o caso mais sensível: um id de usuário vindo do modelo é dado não confiável,
+   * e a checagem não é de formato, é de existência real — precisa ser um usuário ATIVO da mesma
+   * organização. Um id alucinado, de outro tenant ou de conta desligada não roteia nada, e o
+   * motivo aparece em `failures` em vez de virar um 500 ou uma gravação silenciosa.
+   */
+  private async buildTriagePatch(
+    ctx: AiActionExecutionContext,
+    actionArgs: Record<string, unknown>,
+    before: unknown,
+    output: Record<string, unknown>,
+    failures: string[],
+  ): Promise<Record<string, unknown>> {
+    const patch: Record<string, unknown> = {};
+    this.applyQualificationToPatch(actionArgs, before, patch, output, failures);
+    await this.applyRoutingToPatch(ctx, actionArgs, patch, output, failures);
+    return patch;
+  }
+
+  /** `status` e `contact_name`, conferidos contra o que o produto aceita. */
+  private applyQualificationToPatch(
+    actionArgs: Record<string, unknown>,
+    before: unknown,
+    patch: Record<string, unknown>,
+    output: Record<string, unknown>,
+    failures: string[],
+  ): void {
+    const qualification = actionArgs.qualification as
+      { status?: unknown; contactName?: unknown } | undefined;
+    if (!qualification) return;
+
+    const status = typeof qualification.status === "string" ? qualification.status : "";
+    if (status && !TRIAGE_STATUSES.has(status)) {
+      failures.push(`qualification.status:  não é um status real de lead`);
+    } else if (status) {
+      patch.status = status;
+      output.qualifiedStatus = status;
+    }
+
+    const contactName =
+      typeof qualification.contactName === "string" ? qualification.contactName.trim() : "";
+    // Só preenche o nome quando ele ainda não existe: sobrescrever um nome que um humano
+    // digitou não é triagem, é perda de dado.
+    if (contactName && !(before as { contactName?: string | null }).contactName) {
+      patch.contactName = contactName;
+      output.qualifiedContactName = contactName;
+    }
+  }
+
+  /** `owner_user_id`, conferido contra a existência real do usuário — nunca contra o formato. */
+  private async applyRoutingToPatch(
+    ctx: AiActionExecutionContext,
+    actionArgs: Record<string, unknown>,
+    patch: Record<string, unknown>,
+    output: Record<string, unknown>,
+    failures: string[],
+  ): Promise<void> {
+    const routing = actionArgs.routing as { ownerUserId?: unknown } | undefined;
+    const ownerUserId = typeof routing?.ownerUserId === "string" ? routing.ownerUserId : "";
+    if (!ownerUserId) return;
+    if (!(await this.isAssignableUser(ctx, ownerUserId))) {
+      failures.push(`routing.ownerUserId:  não é um usuário ativo desta organização`);
+      return;
+    }
+    patch.ownerUserId = ownerUserId;
+    output.routedToUserId = ownerUserId;
+  }
+
+  private async isAssignableUser(ctx: AiActionExecutionContext, userId: string): Promise<boolean> {
+    const row = await withTenant(this.db, ctx.tenantContext, (trx) =>
+      trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("id", "=", userId)
+        .where("status", "=", "ativo")
+        .executeTakeFirst(),
+    );
+    return Boolean(row);
+  }
+
+  /**
+   * O rascunho de resposta — e o ponto onde a D02 é aplicada, não apenas mencionada.
+   * `kind: 'note'` nunca chama a Cloud API do WhatsApp (ver `CommunicationsService.sendMessage`,
+   * que só entrega quando `kind === 'text'`). O rascunho fica visível na conversa, pronto para
+   * um clique humano.
+   */
+  private async applyTriageReply(
+    ctx: AiActionExecutionContext,
+    actionArgs: Record<string, unknown>,
+    output: Record<string, unknown>,
+    failures: string[],
+  ): Promise<void> {
+    const reply = actionArgs.reply as { body?: unknown } | undefined;
+    const body = typeof reply?.body === "string" ? reply.body.trim() : "";
+    if (!body) return;
+    if (!ctx.communicationId) {
+      failures.push("reply: a execução não sabe em qual conversa escrever");
+      return;
+    }
+    try {
+      await this.communications.sendMessage(
+        ctx.tenantContext,
+        ctx.viewerEmail,
+        ctx.communicationId,
+        { body, kind: "note" },
+      );
+      output.draftedNoteOnCommunicationId = ctx.communicationId;
+    } catch (err) {
+      failures.push(`reply: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   /**
