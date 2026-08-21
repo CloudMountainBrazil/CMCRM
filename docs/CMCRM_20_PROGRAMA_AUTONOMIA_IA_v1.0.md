@@ -45,7 +45,10 @@ ninguém.*
 4. **Nada sai para o cliente sem revisão humana** (D02). Erro numa tarefa se desfaz; mensagem
    enviada, não.
 5. **Toda ação automática grava origem, agente, execução e reversão.** Autonomia sem rastro é
-   perda de controle, não ganho de produtividade.
+   perda de controle, não ganho de produtividade. Isso vale para a IA dentro do produto **e para
+   quem executa as fases**: operação destrutiva no ambiente de desenvolvimento não pede
+   autorização (D06), e por isso mesmo precisa de backup, ensaio com `ROLLBACK` e trava de
+   escopo — o rastro substitui a espera, não some com ela.
 6. **Nenhuma pendência atravessa fase em silêncio.** Toda fase termina atualizando o Artifact
    (chip "✓ Concluída" + contador) e **gerando o prompt da fase seguinte**, já reconciliado com o
    que foi aprendido. Fase sem esses dois passos conta como aberta.
@@ -64,7 +67,7 @@ ninguém.*
 
 ---
 
-## §2 — As 7 decisões travadas
+## §2 — As 8 decisões travadas
 
 Decisões do dono em 21/08/2026. Não são reabertas por fase nenhuma; mudar qualquer uma exige
 decisão explícita dele, registrada aqui como emenda.
@@ -76,14 +79,15 @@ decisão explícita dele, registrada aqui como emenda.
 | D03 | **Promoção de autonomia** | Medida pelo sistema, **proposta** ao dono, aplicada só com o aval dele | "Este tipo de ação foi aceito 47 de 48 vezes — promover para automático?" O dado sustenta, a decisão é humana |
 | D04 | **Escopo** | As **quatro frentes**: cadastro, registro do que aconteceu, triagem inbound e fila de trabalho | Escolhidas pelo dono, todas |
 | D05 | **Elegibilidade** | Só é promovível o `actionType` cujo **desfazer reverte de fato** | Critério objetivo, verificável em código, e não uma avaliação de risco subjetiva por ação |
-| D06 | **Cadeia de entrega** | Cada fase vai de commit a **merge sem pedir autorização**; parada só para **decisão de produto** | Pedido do dono. Gate de qualidade continua sendo execução real; o que sai é a espera por aval procedimental |
+| D06 | **Cadeia de entrega** | Cada fase vai de commit a **merge sem pedir autorização**, e **operação destrutiva no ambiente de desenvolvimento também não para** | Pedido do dono, emendado em 21/08/2026 para incluir a operação destrutiva. O gate continua sendo execução real; o que sai é a espera por aval procedimental. Restam **duas** paradas: gasto externo e mudança em produção |
 | D07 | **Enriquecimento** | A frente de cadastro **depende** da Fase 9 do doc 19 e não a reimplementa | O motor de enriquecimento em cascata já está desenhado lá. Este programa promove o resultado dele de "propor" para "fazer" |
+| D08 | **Alertas do GitHub** | Toda fase resolve o que o Dependabot reportar: **malware imediatamente**, **vulnerabilidade Alta/Crítica dentro da fase**, Média/Baixa registrada e agrupada | Pedido do dono em 21/08/2026. Malware é incidente e não espera fase nenhuma. O recorte por severidade existe para a fase não virar, ela mesma, uma fase de dependências — que foi o motivo de a checagem por fase ter sido suspensa no doc 19 |
 
 ---
 
 ## §3 — Achados que viram requisito
 
-Sete medições feitas no ambiente real em 21/08/2026. Sem elas, o plano seria escrito contra o
+Oito medições feitas no ambiente real em 21/08/2026. Sem elas, o plano seria escrito contra o
 sistema imaginado.
 
 ### A01 — Metade dos agentes só informa *(estrutural)*
@@ -163,6 +167,19 @@ comercial; health score na inteligência de conta).
 **Vira requisito**: automatizar registro de ligação exigiria integração de telefonia e **está
 fora deste programa**, declarado aqui para não reaparecer como expectativa.
 
+### A08 — A fila de alertas do GitHub está curta, e é a hora de não deixá-la crescer *(positivo)*
+
+Medido em 21/08/2026 via `gh api /repos/ASFKM/CMCRM/dependabot/alerts`: **um** alerta aberto,
+severidade **alta** — `deepmerge-ts` (npm), esgotamento de pilha ao mesclar objetos recursivos.
+**Zero alertas de malware.**
+
+O doc 19 registrou que a checagem por fase havia sido **suspensa** depois de uma leva de 15
+alertas corrigidos de uma vez. Ela volta aqui com recorte por severidade (D08), justamente para
+não repetir o motivo da suspensão: uma fase que para para atualizar dependência de severidade
+baixa deixa de ser a fase que ela é.
+
+**Vira requisito**: item 6 do ritual de fechamento (§6), em toda fase.
+
 ---
 
 ## §4 — As 5 fases
@@ -205,15 +222,37 @@ o que foi provado e o que ficou pendente. Fase sem subseção aqui conta como ab
    larguras — 1440, 1024, 768 e 360 — para toda tela tocada.
 5. **A cadeia vai até o fim, sem pedir autorização** (D06): commit → push → PR → **merge** na
    branch de integração. O gate continua sendo a execução real; o que não existe mais é a espera
-   por aval procedimental. **Pare apenas para decisão de produto** — quando duas leituras do
-   escopo levariam a produtos diferentes, ou quando a decisão for do dono por natureza (gasto
-   externo, mudança em produção, operação destrutiva).
-6. **Registrar a execução no §5 deste documento**, incluindo o que **não** foi provado.
-7. **Atualizar o Artifact do §7**: chip "✓ Concluída" na fase, contador do topo, e a seção
+   por aval procedimental.
+
+   **Operação destrutiva no ambiente de desenvolvimento não para** (emenda de 21/08/2026) — mas
+   o **método** continua obrigatório, porque ele é o que torna a operação reversível, e não uma
+   forma de pedir permissão: inventário do que sai → **backup em arquivo** antes de qualquer
+   `DELETE` → **ensaio com `ROLLBACK`** cujos números precisam bater com os da execução real →
+   `COMMIT` → verificação de que o dado de trabalho sobreviveu. E **travas no próprio script**,
+   que abortam a transação se o escopo crescer além do previsto. Modelo versionado em
+   `production/infra/data-cleanup/` (doc 19 §5.8.4).
+
+   **Restam duas paradas, e só elas**: **gasto externo** (consulta paga, recarga, assinatura) e
+   **mudança em produção**. Fora isso, decida e siga — inclusive quando duas leituras do escopo
+   levariam a produtos diferentes: escolha a mais defensável, **registre a escolha e o motivo**
+   no §5, e siga.
+6. **Alertas do GitHub** (D08): `gh api /repos/ASFKM/CMCRM/dependabot/alerts --paginate` no
+   início e no fim da fase.
+   - **Malware: resolve na hora**, em commit próprio, antes de qualquer outra coisa — inclusive
+     antes da execução de referência. Pacote malicioso não espera fase, e não é assunto de
+     escopo.
+   - **Vulnerabilidade Alta ou Crítica: resolve dentro da fase**, em commit isolado do resto do
+     diff, para que a correção seja revisável sozinha e possa ser reaplicada em outra branch.
+   - **Média ou Baixa: registra no §5** com pacote, severidade e o motivo de não ter entrado.
+     Elas são agrupadas e resolvidas de uma vez, não uma por fase.
+   - Se a correção exigir bump que **quebra** algo, isso é achado da fase e vai para o registro
+     com o número do que quebrou — nunca um `ignore` silencioso.
+7. **Registrar a execução no §5 deste documento**, incluindo o que **não** foi provado.
+8. **Atualizar o Artifact do §7**: chip "✓ Concluída" na fase, contador do topo, e a seção
    "Prompt de abertura" passa a conter o prompt da fase **seguinte**, já reconciliado com o que
    foi aprendido e com as pendências herdadas.
 
-Os passos 6 e 7 não são opcionais: **fase sem eles conta como aberta**.
+Os passos 7 e 8 não são opcionais: **fase sem eles conta como aberta**.
 
 ---
 
