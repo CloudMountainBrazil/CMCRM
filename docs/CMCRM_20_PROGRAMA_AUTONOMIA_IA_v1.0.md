@@ -210,7 +210,7 @@ o que foi provado e o que ficou pendente. Fase sem subseção aqui conta como ab
 
 ### 5.0 — Fase 0: Fundação de autonomia
 
-**Branch**: `eng/autonomia-00-fundacao` → PR __PR__ → merge em
+**Branch**: `eng/autonomia-00-fundacao` → PR #39 (CI 11/11 verde) → merge `50e1acf` em
 `eng/fase-03-worker-identidade-dados-auditoria-qualidade`
 **Migration**: `0068_ai_autonomy_promotions` (aplicada à mão no dev pelo procedimento do §5.3.10
 do doc 19, por `migrate:test:up` no de teste; os **dois** contadores atualizados, 65 → 66)
