@@ -1,0 +1,36 @@
+Timing is on.
+BEGIN
+Time: 0.083 ms
+--- INVENTÁRIO ---
+                     o                      |  count  
+--------------------------------------------+---------
+ org_id nulo                                |       0
+ dos 2 preservados                          |     255
+ audit_log total                            | 3161347
+ de org que ainda existe e nao e preservada | 3161092
+(4 rows)
+
+Time: 70099.115 ms (01:10.099)
+--- TRAVA 1: a trilha dos preservados está onde se espera ---
+DO
+Time: 11.600 ms
+--- TRAVA 2: nenhuma linha órfã (org_id nulo) seria varrida junto ---
+DO
+Time: 0.129 ms
+--- REMOVENDO a trilha das organizações efêmeras ---
+DELETE 3161092
+Time: 19172.348 ms (00:19.172)
+--- TRAVA 3 (pós-DELETE): sobrou exatamente a trilha dos preservados ---
+DO
+Time: 65620.693 ms (01:05.621)
+--- O QUE FICOU ---
+psql:/tmp/fase-a-ensaio.sql:77: NOTICE:  trilha preservada: CloudMountain=176 CMCRM Dev=79
+ audit_log_restante 
+--------------------
+                255
+(1 row)
+
+Time: 33427.816 ms (00:33.428)
+"--- ENSAIO: ROLLBACK ---"
+ROLLBACK
+Time: 0.120 ms

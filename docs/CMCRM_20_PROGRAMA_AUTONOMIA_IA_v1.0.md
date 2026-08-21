@@ -567,12 +567,78 @@ que parece regressão de código e é estado de processo. A checagem barata que 
   acrescentaria — que o agente propõe — já é exercitado por `ai-agents.spec.ts` na suíte.
 - **A promoção com dado humano real**, pelo mesmo motivo da Fase 0 e do achado A10: nos dois
   tenants de trabalho existe 1 item de IA no total. Continua sendo o que a Fase 4 vai medir.
-- **A limpeza dos 3,7 GB de lixo de suíte** continua NÃO EXECUTADA. Herdada de novo, com o
-  inventário da Fase 0 ainda válido.
+- ~~A limpeza dos 3,7 GB de lixo de suíte~~ — **executada em 21/08/2026**, ao final desta fase.
+  Ver a subseção própria abaixo.
 - **O merge de contato por telefone em thread real de WhatsApp.** O caminho está implementado e o
   e2e prova que a nota vai para a conversa certa no canal certo; o `contactUpdate` por telefone
   foi provado por unidade e pelo caminho de e-mail, não com uma thread de WhatsApp real vinda da
   Cloud API — que exige credencial real (gasto externo, uma das duas paradas da D06).
+
+#### A limpeza do lixo de suíte (pendência herdada, executada)
+
+Herdada como NÃO EXECUTADA pela terceira fase seguida, e feita aqui pelo método da D06:
+inventário → backup em arquivo → ensaio com `ROLLBACK` → `COMMIT` → verificação, com travas no
+próprio script. Scripts, logs de ensaio e logs de execução versionados em
+`production/infra/data-cleanup/2026-08-21-lixo-de-suite/`.
+
+| | antes | depois |
+|---|---|---|
+| banco `cmcrm_prod` | **3890 MB** | **15 MB** |
+| volume `cmcrm_prod_db_data` | ~4 GB | **318 MB** |
+| organizações | **5200** | **2** |
+| `audit_log` | **3.161.347** linhas / 3752 MB | **255** linhas / 32 páginas |
+
+**A `audit_log` era 96,4% do banco** (3752 de 3890 MB) e é a única das 68 tabelas com
+`organization_id` que **não tem FK** para `organizations` — as outras 67 têm `ON DELETE CASCADE`.
+É o que a armadilha 14 antecipava, medido.
+
+**Critério duplo, e nenhuma organização saiu por "parecer" de teste**: sai quem tem 10+ dígitos
+seguidos no nome (o carimbo epoch que a suíte gera por rodada) **e** não é um dos dois ids
+preservados. Medido: das 5200 organizações, **exatamente 2** não casavam com o carimbo — e eram
+justamente CloudMountain e CMCRM Dev. A segunda condição bastaria hoje; a primeira é o que protege
+um tenant real futuro que ninguém se lembrou de listar.
+
+**A20 — o ensaio provou que a transação única não terminava, e a causa é estrutural.** A primeira
+tentativa foi uma transação só, e o `ROLLBACK` mediu: passou de **17 minutos** apenas no
+`DELETE FROM organizations`, e foi cancelada. `audit_log.actor_user_id` referencia `users` e **não
+tem índice**, com 3,2 M linhas — apagar 6.419 usuários em cascata faz uma varredura sequencial por
+usuário. Apagar as linhas antes, na mesma transação, **não resolve**: elas continuam fisicamente
+na tabela até um `VACUUM`, e `VACUUM` não roda dentro de transação. Daí três fases, com
+`VACUUM (FULL, ANALYZE)` entre a primeira e a segunda — a cascata caiu de 17+ minutos sem terminar
+para **2m45s**.
+
+**A21 — uma trava abortou o `COMMIT`, e estava certa em abortar.** A trava pós-`DELETE` da Fase B
+exigia `audit_log = 255` e encontrou **242.029**: apagar 5.198 organizações **gera** auditoria —
+os triggers `audit_log_capture`, presentes em dezenas de tabelas, registram cada remoção em
+cascata (241.774 linhas). A trava estava certa; a asserção é que estava errada, porque exigir o
+total de volta em 255 é exigir que o banco não registre o que acabou de fazer. Ela passou a
+verificar o que de fato precisa sobreviver — a trilha **dos preservados** — e as linhas geradas
+viraram a Fase C. É o argumento inteiro a favor de escrever travas: custou uma rodada e evitou um
+`COMMIT` sobre um estado que ninguém tinha previsto.
+
+**O que sobreviveu, verificado**: CloudMountain (2 usuários, 5 empresas, 8 oportunidades, 176
+linhas de trilha) e CMCRM Dev (2 usuários, 3 empresas, 2 oportunidades, 79 linhas), com
+`admin@cmcrm-dev.test` **ativo** — a conta com TOTP que a suíte dirige, e sem a qual
+`mfa-totp.spec.ts` não teria como logar. Os números dos três ensaios bateram com os das três
+execuções.
+
+**Verificação funcional**: suíte e2e completa depois da limpeza — **86 passed · 5 failed**
+(40,6 min, mesmo total de 91 testes da execução final da fase). As 5 são as 3 estruturais de
+`phase4` mais o par instável que o §5.0 já registra (`mfa-totp:74` e `phase1-profiles:99`), os
+dois com a mesma assinatura de timeout sob carga (load 1-min de **3,71** ao começar e **7,73**
+ao terminar, contra 2,61 da referência) e `mfa-totp:74` **provado passando isolado em 23,6s
+depois da limpeza**. Nenhuma
+falha nova. Os **13 testes das Fases 0 e 1 passaram**, junto dos que exercitam o banco a fundo
+(agentes de IA reais, aprovações com efeito real, desfazer) — se a limpeza tivesse danificado
+esquema ou dado de trabalho, seriam os primeiros a cair.
+
+**O que NÃO foi tocado, e é achado, não trabalho adiado em silêncio**: o Postgres do Temporal
+(`cmcrm_prod_temporal_pg`, **9,3 GB**) e os traces do Tempo (`cmcrm_observability_tempo`,
+**3,7 GB**). Depois desta limpeza, eles são **os maiores consumidores de disco do host** — bem
+maiores do que o banco da aplicação chegou a ser. Retenção de Temporal e de OTel é configuração,
+não `DELETE`, e tem método próprio. O `df` do host não mostrou ganho líquido justamente por isso:
+os 3,5 GB liberados aqui foram compensados pelo crescimento desses dois durante as horas de suíte
+da sessão.
 
 #### Alertas do GitHub (D08)
 

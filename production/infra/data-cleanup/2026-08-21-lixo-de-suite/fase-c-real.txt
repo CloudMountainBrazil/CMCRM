@@ -1,0 +1,35 @@
+Timing is on.
+BEGIN
+Time: 0.201 ms
+--- INVENTÁRIO ---
+             o              | count  
+----------------------------+--------
+ dos 2 preservados          |    255
+ audit_log total            | 242029
+ de organização inexistente | 241774
+(3 rows)
+
+Time: 38.047 ms
+--- TRAVA 1: só existem duas organizações, e são as preservadas ---
+DO
+Time: 1.278 ms
+--- TRAVA 2: tudo que sai é de organização que NÃO existe mais ---
+DO
+Time: 21.053 ms
+--- REMOVENDO a auditoria das organizações que já não existem ---
+DELETE 241774
+Time: 224.060 ms
+--- TRAVA 3 (pós-DELETE): sobrou exatamente a trilha dos preservados ---
+DO
+Time: 130.117 ms
+--- O QUE FICOU ---
+psql:/tmp/fase-c-commit.sql:69: NOTICE:  trilha final: CloudMountain=176 CMCRM Dev=79 total=255
+ audit_log_final 
+-----------------
+             255
+(1 row)
+
+Time: 68.888 ms
+"--- EXECUCAO REAL: COMMIT ---"
+COMMIT
+Time: 0.986 ms
