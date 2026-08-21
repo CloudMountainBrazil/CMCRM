@@ -3596,12 +3596,24 @@ em 310.
 
 #### 5.9.9 — O que NÃO foi provado
 
-1. **O `socios[]` da Econodata não foi visto.** A afirmação de que ele reembala o QSA vem do
-   contrato de tipos escrito na Fase 4 contra o guia oficial, dos quatro buckets que aquela fase
-   exercitou ao vivo e do fato de a fonte ser a mesma. **`perfilNegocio` nunca foi exercitado ao
-   vivo por nenhuma fase.** O desempate custa **125 tokens** dos 310 parados — pedir só o bucket
-   `cadastro` de uma S.A. e conferir se `socios[]` traz algo além dos diretores. Não foi feito
-   porque é gasto de dinheiro do dono e o programa vinha decidindo não gastar.
+1. ~~**O `socios[]` da Econodata não foi visto.**~~ **RESOLVIDO na mesma sessão, com autorização
+   explícita do dono para o gasto.** A consulta real foi feita: bucket `cadastro` da Petrobras,
+   `X-Tokens-Charged: 125` exatos, saldo de **310 para 185**. O resultado confirma o §5.9.1 e vai
+   além dele:
+
+   | O que veio | Leitura |
+   |---|---|
+   | 5 sócios, **todos** "Diretor"/"Presidente" | é o QSA da Receita, reembalado |
+   | `cnpjSocio` **nulo nos cinco** | nenhum caminho para holding ou grupo econômico |
+   | CPF mascarado (`***.912.137-**`) | mesma máscara da fonte pública |
+   | **5 itens, contra os 8 que a BrasilAPI gratuita devolve** | o cap padrão de `limite` é 5, e o corte acontece antes da cobrança |
+
+   **Neste campo, a fonte gratuita é estritamente melhor que a paga**: entrega mais sócios, do
+   mesmo dado, por zero. As 20 chaves do bucket (`razaoSocial`, `cnaePrimario`, `capitalSocial`,
+   `situacaoCadastral`, `enquadramentoPorte`…) são as mesmas que o OpenCNPJ devolve de graça, com
+   três extras proprietários: `melhorNomeInferido`, `setores` e `nivelAtividade`.
+
+   **`perfilNegocio` continua sem prova ao vivo** — custa 12.210 tokens e o saldo agora é 185.
 2. **A cobertura da CVM foi medida no exercício de 2026 apenas.** Empresa que não entregou o
    formulário deste ano aparece nos anos anteriores, e a rotina real precisa cair para trás.
 3. **Nenhuma fonte nova foi integrada.** OpenCNPJ, minhaReceita, CVM e PNCP foram chamados de
