@@ -1,8 +1,10 @@
 import { ApiProperty, OmitType, PartialType } from "@nestjs/swagger";
-import { IsIn, IsOptional, IsString, ValidateIf } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, ValidateIf } from "class-validator";
 import { CreateLeadDto, LEAD_STATUSES } from "./create-lead.dto.js";
 
-export class UpdateLeadDto extends PartialType(OmitType(CreateLeadDto, ["contactName"] as const)) {
+export class UpdateLeadDto extends PartialType(
+  OmitType(CreateLeadDto, ["contactName", "ownerUserId"] as const),
+) {
   @ApiProperty({ required: false, enum: LEAD_STATUSES })
   @IsOptional()
   @IsIn(LEAD_STATUSES)
@@ -26,4 +28,21 @@ export class UpdateLeadDto extends PartialType(OmitType(CreateLeadDto, ["contact
   @ValidateIf((_object, value) => value !== null)
   @IsString()
   contactName?: string | null;
+
+  /**
+   * Fase 2 do doc 20 — o mesmo padrão do achado A09, encontrado de novo e no mesmo dia. O
+   * desfazer da triagem precisa devolver o lead ao estado de antes, e o estado de antes de um
+   * inbound novo é SEM DONO. Com `ownerUserId` aceitando só `string | undefined`, `undefined`
+   * significava "não mexa" e o lead continuava roteado depois de desfeito — o desfazer voltava
+   * dois campos de três, e o e2e da fase pegou isso.
+   *
+   * `null` é a remoção explícita do responsável; `undefined` continua sendo "não mexa neste
+   * campo". `LeadsService.update` já distinguia os dois por `!== undefined`, e `assertUserInOrg`
+   * só roda para valor truthy — limpar não tenta validar um dono que não existe.
+   */
+  @ApiProperty({ required: false, nullable: true, type: String })
+  @IsOptional()
+  @ValidateIf((_object, value) => value !== null)
+  @IsUUID()
+  ownerUserId?: string | null;
 }
