@@ -19,6 +19,10 @@ COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter db build
+# Mesmo motivo do Dockerfile.api, com um sintoma pior: o worker roda por `tsx` (não compila
+# no build), então a imagem subia e só quebraria ao IMPORTAR `integrations-security` —
+# `main` aponta para um `dist/index.js` que não existia dentro da imagem.
+RUN pnpm --filter integrations-security build
 
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production
