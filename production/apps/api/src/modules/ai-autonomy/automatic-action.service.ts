@@ -5,12 +5,15 @@ import {
   Injectable,
   Logger,
 } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
-import { OpportunitiesService } from "../opportunities/opportunities.service.js";
-import { TasksService } from "../tasks/tasks.service.js";
+import {
+  AiActionExecutorService,
+  type AiActionExecutionContext,
+  type AiAppliedEffect,
+} from "../ai-action-execution/ai-action-executor.service.js";
 import { AiAutonomyService } from "./ai-autonomy.service.js";
 import { getActionTypeAudit, isEligibleForPromotion } from "./autonomy-catalog.js";
 import type { ExecuteAutomaticActionDto } from "./dto/execute-automatic-action.dto.js";
@@ -24,7 +27,7 @@ import type { ExecuteAutomaticActionDto } from "./dto/execute-automatic-action.d
  * vez de aspiracional. Quatro exigências, todas checadas em runtime, nenhuma opcional:
  *
  * 1. **Origem, agente e execução gravados** — `ai_runs` (agente + trace) e o `ai_run_id` real
- *    viajam com a ação até a entrada de desfazer. Sem `aiRunId`, a chamada é recusada.
+ *    viajam com a ação até a entrada de desfazer.
  * 2. **Entrada de desfazer, confirmada e não presumida** — depois do efeito real, o serviço
  *    RELÊ `ai_action_undo_log` e confirma que a entrada existe. Se não existir, ele desfaz a
  *    própria ação e falha alto.
@@ -42,38 +45,69 @@ import type { ExecuteAutomaticActionDto } from "./dto/execute-automatic-action.d
  * automática sem desfazer é, por definição deste contrato, uma ação que não deveria ter
  * acontecido.
  *
- * **O que esta fase NÃO faz, e é de propósito**: nada dispara este serviço sozinho. A Fase 0 é
- * a única do programa que não automatiza nada (§4 do doc 20) — ela constrói o instrumento. O
- * gatilho real vem do worker Temporal, onde a proposta é montada (`infra/temporal/src/
- * activities.ts`, ramo `outcome.status === "proposto"`), e entra na Fase 1: hoje não existe
- * canal worker→API neste produto (o worker escreve direto no banco), e abrir esse canal é
- * trabalho com escopo próprio, não um detalhe de implementação a ser resolvido de passagem.
+ * --- Fase 1 do doc 20 -----------------------------------------------------------------------
+ * Três coisas mudaram, e cada uma tinha ficado registrada na Fase 0 como trabalho desta:
+ *
+ * 1. **O efeito real deixou de ser reimplementado aqui.** A Fase 0 tinha executores próprios de
+ *    `create_task` e `mark_opportunity_at_risk`, e parou nesses dois porque os outros exigiriam
+ *    duplicar o listener. Agora os dois caminhos chamam `AiActionExecutorService`, e os quatro
+ *    `actionType` elegíveis executam pelo MESMO código — incluindo o lote
+ *    (`create_meeting_action_items`) e o composto (`sync_meeting_to_crm`).
+ * 2. **A confirmação do desfazer passou a ser por EFEITO, não uma só.** Com lote e composto, uma
+ *    execução produz N efeitos reais, cada um com sua entrada. Confirmar uma e presumir as
+ *    outras reproduziria exatamente o estado que a exigência 2 existe para impedir — só que em
+ *    parte do pacote, que é pior de perceber. Cada efeito é conferido, e só os que ficaram sem
+ *    rede são revertidos: `sync_meeting_to_crm` tolera falha parcial por design, e "desfazer o
+ *    pacote inteiro porque uma sub-ação ficou sem entrada" seria destruir trabalho válido.
+ * 3. **O gatilho real existe.** O worker chama este serviço pelo endpoint interno, trazendo o
+ *    `ai_run` que ele já criou — e nesse caso quem finaliza a execução é o worker, porque é ele
+ *    que conhece tokens, provedor, modelo e custo reais. A API não os inventa.
  */
 
 /**
- * Os `actionType` que o caminho automático sabe executar HOJE. É menor que a lista de
- * elegíveis de propósito: `sync_meeting_to_crm` é composto (quatro sub-ações, cada uma com
- * executor próprio dentro de `ai-approval-decision.listener.ts`) e
- * `create_meeting_action_items` é um lote — os dois entram na Fase 1, junto do gatilho do
- * worker, e não aqui, onde virariam duplicação dos executores do listener sem nenhum chamador
- * real para exercitá-la.
+ * Os `actionType` que o caminho automático sabe executar. Desde a Fase 1 do doc 20 a lista é
+ * exatamente a dos elegíveis do catálogo — não há mais um subconjunto menor por limitação de
+ * implementação. Continua sendo uma lista explícita, e não `ELIGIBLE_ACTION_TYPES` lido direto,
+ * porque "o desfazer reverte" e "o caminho automático sabe executar" são afirmações diferentes:
+ * a primeira é sobre o produto, a segunda é sobre este arquivo, e o dia em que um `actionType`
+ * novo aparecer no catálogo esta lista precisa ser uma decisão, nunca uma consequência
+ * silenciosa.
  */
-const SUPPORTED_ACTION_TYPES = new Set(["create_task", "mark_opportunity_at_risk"]);
-
-/** O efeito real já aplicado, com o caminho de reversão de emergência do contrato. */
-interface AppliedEffect {
-  entityTable: string;
-  entityId: string;
-  revert: () => Promise<void>;
-}
+const SUPPORTED_ACTION_TYPES = new Set([
+  "create_task",
+  "mark_opportunity_at_risk",
+  "create_meeting_action_items",
+  "sync_meeting_to_crm",
+  "update_lead_field",
+]);
 
 export interface AutomaticActionResult {
   actionType: string;
   agentKey: string;
   aiRunId: string;
+  /** O primeiro efeito real — mantido para o formato de resposta que a Fase 0 estabeleceu. */
   entityTable: string;
   entityId: string;
   undoLogId: string;
+  /** Fase 1: todos os efeitos reais, com a entrada de desfazer confirmada de cada um. */
+  effects: Array<{ entityTable: string; entityId: string; undoLogId: string }>;
+  output: Record<string, unknown>;
+}
+
+/** Entrada do gatilho do worker — o que ele sabe e a API não tem como descobrir sozinha. */
+export interface AutomaticExecutionRequest {
+  actionType: string;
+  agentKey: string;
+  actionArgs: Record<string, unknown>;
+  targetType?: string | null;
+  targetId?: string | null;
+  /**
+   * A execução de IA que o worker já criou, com o agente e o trace reais. Quando presente, este
+   * serviço USA aquele `ai_run` em vez de abrir um segundo, e NÃO o finaliza: quem grava
+   * tokens/provedor/custo é o worker.
+   */
+  aiRunId?: string | null;
+  communicationId?: string | null;
 }
 
 @Injectable()
@@ -84,15 +118,14 @@ export class AiAutomaticActionService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(AiAutonomyService) private readonly autonomy: AiAutonomyService,
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
-    @Inject(TasksService) private readonly tasks: TasksService,
-    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(AiActionExecutorService) private readonly executor: AiActionExecutorService,
   ) {}
 
   /**
    * Exigência 3 e 4 do contrato, avaliadas antes de qualquer efeito real. Separado da execução
-   * porque o worker vai precisar da MESMA resposta antes de decidir se cria a aprovação ou se
-   * executa direto (Fase 1) — e a resposta precisa ser a mesma nos dois pontos, sob pena de o
-   * produto ter duas noções diferentes de "isto é automático".
+   * porque o worker precisa da MESMA resposta antes de decidir se cria a aprovação ou se
+   * executa direto — e a resposta precisa ser a mesma nos dois pontos, sob pena de o produto
+   * ter duas noções diferentes de "isto é automático".
    */
   async resolveExecutionMode(
     tenantContext: TenantContext,
@@ -105,12 +138,49 @@ export class AiAutomaticActionService {
     return automatic.has(actionType) ? "automatico" : "aprovacao";
   }
 
+  /** Caminho do endpoint humano (admin da organização), preservado da Fase 0. */
   async execute(
     tenantContext: TenantContext,
     viewerEmail: string,
     dto: ExecuteAutomaticActionDto,
   ): Promise<AutomaticActionResult> {
-    const entry = getActionTypeAudit(dto.actionType);
+    return this.run(tenantContext, viewerEmail, {
+      actionType: dto.actionType,
+      agentKey: dto.agentKey,
+      actionArgs: dto.actionArgs,
+      targetType: dto.targetType ?? null,
+      targetId: dto.targetId ?? null,
+    });
+  }
+
+  /**
+   * Fase 1 do doc 20, entregável 1 — o caminho do worker. Resolve sozinho o ator real, porque
+   * não há sessão humana nenhuma por trás: ver `resolveAutomaticActorEmail`.
+   */
+  async executeForWorker(
+    organizationId: string,
+    request: AutomaticExecutionRequest,
+  ): Promise<AutomaticActionResult> {
+    const tenantContext: TenantContext = { organizationId };
+    const viewerEmail = await this.resolveAutomaticActorEmail(tenantContext, request);
+    return this.run(tenantContext, viewerEmail, request);
+  }
+
+  /**
+   * As exigências 3 e 4 do contrato, mais as duas checagens de coerência que impedem uma ação
+   * de ser executada por um agente que não a propõe. Extraído de `run` porque o método
+   * orquestrador passou do limite de complexidade cognitiva do linter ao ganhar os caminhos de
+   * lote e composto — decompor, nunca silenciar.
+   *
+   * Nenhuma destas checagens é redundante com a tela: `resolveExecutionMode` é reavaliado aqui,
+   * no instante da execução, porque entre a leitura da tela e a chamada real o dono pode ter
+   * revogado a promoção.
+   */
+  private async assertExecutable(
+    tenantContext: TenantContext,
+    request: AutomaticExecutionRequest,
+  ): Promise<void> {
+    const entry = getActionTypeAudit(request.actionType);
     if (!entry) throw new BadRequestException("tipo de ação desconhecido");
     if (entry.blockedByD02) {
       throw new ForbiddenException(
@@ -122,67 +192,174 @@ export class AiAutomaticActionService {
         `o desfazer deste tipo de ação não reverte de fato (D05): ${entry.undoReason}`,
       );
     }
-    if (!SUPPORTED_ACTION_TYPES.has(dto.actionType)) {
+    if (!SUPPORTED_ACTION_TYPES.has(request.actionType)) {
       throw new BadRequestException(
-        "este tipo de ação ainda não tem executor automático — só create_task e mark_opportunity_at_risk (Fase 0 do doc 20)",
+        "este tipo de ação ainda não tem executor automático (doc 20, Fase 1)",
       );
     }
-    if (!(entry.agentKeys as string[]).includes(dto.agentKey)) {
+    if (!(entry.agentKeys as string[]).includes(request.agentKey)) {
       throw new BadRequestException(
-        `o agente "${dto.agentKey}" não propõe ações do tipo "${dto.actionType}"`,
+        `o agente "${request.agentKey}" não propõe ações do tipo "${request.actionType}"`,
       );
     }
-    if ((await this.resolveExecutionMode(tenantContext, dto.actionType)) !== "automatico") {
+    if ((await this.resolveExecutionMode(tenantContext, request.actionType)) !== "automatico") {
       throw new ForbiddenException(
         "este tipo de ação não foi promovido para automático nesta organização — a promoção é decidida pelo dono (D03)",
       );
     }
+  }
+
+  private async run(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    request: AutomaticExecutionRequest,
+  ): Promise<AutomaticActionResult> {
+    await this.assertExecutable(tenantContext, request);
 
     // Exigência 1: a execução real da IA existe e é ela que carrega origem, agente e trace.
-    // `mode: 'real'` porque isto tem efeito real no CRM; um dry_run nunca chega aqui.
-    const run = await this.aiRuns.create(tenantContext, {
-      agentKey: dto.agentKey,
+    // Quando o worker já a criou, é ELA que vale — abrir uma segunda execução para a mesma
+    // proposta partiria em duas o que aconteceu uma vez, e a metade da API não teria nem custo
+    // nem tokens nem provedor, que só o worker conhece.
+    const ownsRun = !request.aiRunId;
+    const aiRunId = request.aiRunId ?? (await this.createOwnRun(tenantContext, request)).id;
+
+    const ctx: AiActionExecutionContext = {
+      tenantContext,
+      viewerEmail,
+      // `approvalId: null` não é omissão: é o registro de que NÃO houve aprovação — que é
+      // precisamente o que distingue este caminho do outro.
+      approvalId: null,
+      relatedLeadId: request.targetType === "lead" ? (request.targetId ?? null) : null,
+      relatedOpportunityId:
+        request.targetType === "opportunity" ? (request.targetId ?? null) : null,
+      relatedCompanyId: request.targetType === "company" ? (request.targetId ?? null) : null,
+      // Ninguém clicou: é essa ausência de ator humano que torna a entrada de desfazer
+      // obrigatória mais abaixo, e não opcional.
+      performedByUserId: null,
+      communicationId: request.communicationId ?? null,
+    };
+
+    let result;
+    try {
+      result = await this.executor.execute(ctx, aiRunId, request.actionType, request.actionArgs);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      if (ownsRun) {
+        await this.aiRuns.complete(tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: message,
+        });
+      }
+      throw err;
+    }
+
+    if (result.status !== "executado") {
+      if (ownsRun) {
+        await this.aiRuns.complete(tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage: result.errorMessage ?? "",
+        });
+      }
+      throw new BadRequestException(
+        result.errorMessage ?? "a ação automática não produziu nenhum efeito real",
+      );
+    }
+
+    const confirmed = await this.confirmUndoCoverage(tenantContext, aiRunId, result.effects);
+    const [primary] = confirmed;
+
+    if (!primary) {
+      // Nada sobreviveu com rede de segurança: o que aconteceu já foi revertido acima, e a
+      // execução falha alto — nunca deixar em pé um efeito automático irreversível.
+      if (ownsRun) {
+        await this.aiRuns.complete(tenantContext, aiRunId, {
+          status: "falha_execucao",
+          errorMessage:
+            "ação automática revertida: a entrada de desfazer não foi gravada, e o contrato de ação automática não permite efeito sem reversão disponível",
+        });
+      }
+      throw new BadRequestException(
+        "a ação automática foi revertida porque a entrada de desfazer não pôde ser gravada — nenhuma ação sem aprovação fica em pé sem poder ser desfeita",
+      );
+    }
+
+    const output: Record<string, unknown> = {
+      ...(result.output ?? {}),
+      actionType: request.actionType,
+      executionMode: "automatico",
+      undoLogIds: confirmed.map((effect) => effect.undoLogId),
+    };
+    if (ownsRun) {
+      await this.aiRuns.complete(tenantContext, aiRunId, { status: "executado", output });
+    }
+
+    return {
+      actionType: request.actionType,
+      agentKey: request.agentKey,
+      aiRunId,
+      entityTable: primary.entityTable,
+      entityId: primary.entityId,
+      undoLogId: primary.undoLogId,
+      effects: confirmed,
+      output,
+    };
+  }
+
+  private async createOwnRun(
+    tenantContext: TenantContext,
+    request: AutomaticExecutionRequest,
+  ): Promise<{ id: string }> {
+    return this.aiRuns.create(tenantContext, {
+      agentKey: request.agentKey,
       // `trigger_type` é o campo que diz de ONDE veio a execução — 'automatico' é o mesmo
       // valor que `AccountIntelligenceService` já usa para execução sem humano no gatilho, e é
       // o que separa esta linha das 'manual'/'teste-admin' de `AiAgentsService.run`.
       triggerType: "automatico",
+      // `mode: 'real'` porque isto tem efeito real no CRM; um dry_run nunca chega aqui.
       mode: "real",
-      targetType: dto.targetType ?? null,
-      targetId: dto.targetId ?? null,
-      // Ninguém clicou: é essa ausência de ator humano que torna a entrada de desfazer
-      // obrigatória mais abaixo, e não opcional.
+      targetType: request.targetType ?? null,
+      targetId: request.targetId ?? null,
       createdByUserId: null,
     });
+  }
 
-    let effect: { entityTable: string; entityId: string; revert: () => Promise<void> };
-    try {
-      effect = await this.applyEffect(tenantContext, viewerEmail, run.id, dto);
-    } catch (err) {
-      await this.aiRuns.complete(tenantContext, run.id, {
-        status: "falha_execucao",
-        errorMessage: err instanceof Error ? err.message : String(err),
-      });
-      throw err;
-    }
-
-    // Exigência 2: a entrada de desfazer é CONFIRMADA relendo a tabela, nunca presumida a
-    // partir de "o método de gravação foi chamado" — ele engole a própria exceção.
-    const undoEntry = await withTenant(this.db, tenantContext, (trx) =>
-      trx
-        .selectFrom("ai_action_undo_log")
-        .select(["id"])
-        .where("ai_run_id", "=", run.id)
-        .where("entity_table", "=", effect.entityTable)
-        .where("entity_id", "=", effect.entityId)
-        .where("undone_at", "is", null)
-        .executeTakeFirst(),
-    );
-
-    if (!undoEntry) {
-      // A ação aconteceu sem rede de segurança. O contrato manda desfazer o que acabou de ser
-      // feito e falhar alto — nunca deixar em pé um efeito automático irreversível.
+  /**
+   * Exigência 2 do contrato, aplicada a CADA efeito real: a entrada de desfazer é CONFIRMADA
+   * relendo a tabela, nunca presumida a partir de "o método de gravação foi chamado" — ele
+   * engole a própria exceção (achado A11 do §5.0).
+   *
+   * O que fica sem entrada é revertido, e só ele. Um `sync_meeting_to_crm` que criou três
+   * tarefas e uma objeção, e perdeu a entrada de UMA delas, não vira motivo para apagar as
+   * outras três: elas têm desfazer, estão cobertas pelo contrato, e destruí-las seria trocar um
+   * problema real por um dano maior.
+   */
+  private async confirmUndoCoverage(
+    tenantContext: TenantContext,
+    aiRunId: string,
+    effects: AiAppliedEffect[],
+  ): Promise<Array<{ entityTable: string; entityId: string; undoLogId: string }>> {
+    const confirmed: Array<{ entityTable: string; entityId: string; undoLogId: string }> = [];
+    for (const effect of effects) {
+      const entry = await withTenant(this.db, tenantContext, (trx) =>
+        trx
+          .selectFrom("ai_action_undo_log")
+          .select(["id"])
+          .where("ai_run_id", "=", aiRunId)
+          .where("entity_table", "=", effect.entityTable)
+          .where("entity_id", "=", effect.entityId)
+          .where("undone_at", "is", null)
+          .executeTakeFirst(),
+      );
+      if (entry) {
+        confirmed.push({
+          entityTable: effect.entityTable,
+          entityId: effect.entityId,
+          undoLogId: entry.id,
+        });
+        continue;
+      }
       this.logger.error(
-        `ação automática sem entrada de desfazer (actionType=${dto.actionType}, aiRunId=${run.id}, ${effect.entityTable}/${effect.entityId}) — revertendo`,
+        `ação automática sem entrada de desfazer (aiRunId=${aiRunId}, ${effect.entityTable}/${effect.entityId}) — revertendo`,
       );
       try {
         await effect.revert();
@@ -191,147 +368,85 @@ export class AiAutomaticActionService {
           `falha ao reverter ação automática sem desfazer (${effect.entityTable}/${effect.entityId}): ${revertErr instanceof Error ? revertErr.message : String(revertErr)}`,
         );
       }
-      await this.aiRuns.complete(tenantContext, run.id, {
-        status: "falha_execucao",
-        errorMessage:
-          "ação automática revertida: a entrada de desfazer não foi gravada, e o contrato de ação automática não permite efeito sem reversão disponível",
-      });
-      throw new BadRequestException(
-        "a ação automática foi revertida porque a entrada de desfazer não pôde ser gravada — nenhuma ação sem aprovação fica em pé sem poder ser desfeita",
-      );
     }
-
-    await this.aiRuns.complete(tenantContext, run.id, {
-      status: "executado",
-      output: {
-        actionType: dto.actionType,
-        executionMode: "automatico",
-        entityTable: effect.entityTable,
-        entityId: effect.entityId,
-        undoLogId: undoEntry.id,
-      },
-    });
-
-    return {
-      actionType: dto.actionType,
-      agentKey: dto.agentKey,
-      aiRunId: run.id,
-      entityTable: effect.entityTable,
-      entityId: effect.entityId,
-      undoLogId: undoEntry.id,
-    };
+    return confirmed;
   }
 
   /**
-   * O efeito real, sempre pelo serviço dono do módulo — nunca INSERT/UPDATE direto na tabela de
-   * outro módulo, mesma regra que `ai-approval-decision.listener.ts` segue. Um método por
-   * `actionType`, e este só despacha: mesma disciplina que o doc 18 §2 aplicou ao listener
-   * quando os ramos inline passaram do limite de complexidade do linter.
+   * Fase 1 do doc 20 — quem é o ator de uma ação que ninguém pediu.
    *
-   * `revert` é o caminho de emergência da exigência 2 do contrato, e faz o MESMO que
-   * `AiActionsService` faria para aquela entrada.
+   * Os serviços do produto recebem `viewerEmail` e resolvem dele o recorte de perfil e o
+   * `created_by_user_id` da linha criada. No caminho automático não existe sessão humana, e o
+   * worker dispara com um e-mail sintético não resolvível (`SYSTEM_TRIGGER_EMAIL`) — que serve
+   * para o runtime do agente, onde `actorId: null` é tratado, mas não serve aqui, onde a
+   * criação de uma tarefa precisa de um `users.id` real.
+   *
+   * A escolha é o **dono real do registro alvo**, com o administrador ativo mais antigo da
+   * organização como último recurso. Duas razões concretas, e uma consequência desejada:
+   * - a tarefa nasce no lugar certo — aparece no Meu Dia de quem de fato trabalha aquele lead
+   *   ou aquela oportunidade, que é o ponto inteiro de a IA tirar digitação de alguém;
+   * - o recorte de perfil aplicado passa a ser o DAQUELA pessoa: a ação automática nunca
+   *   consegue mais do que o responsável pelo registro conseguiria fazer à mão.
+   *
+   * O que isso NÃO é: uma afirmação de que a pessoa fez a ação. `origin: 'ia'`, `approval_id`
+   * nulo e `performed_by_user_id` nulo na entrada de desfazer são o registro de que foi a IA e
+   * de que ninguém aprovou — três campos que dizem a verdade sobre a autoria, ao lado de um
+   * `created_by_user_id` que diz de quem é o trabalho.
    */
-  private applyEffect(
+  private async resolveAutomaticActorEmail(
     tenantContext: TenantContext,
-    viewerEmail: string,
-    aiRunId: string,
-    dto: ExecuteAutomaticActionDto,
-  ): Promise<AppliedEffect> {
-    if (dto.actionType === "create_task") {
-      return this.applyCreateTask(tenantContext, viewerEmail, aiRunId, dto);
-    }
-    return this.applyMarkOpportunityAtRisk(tenantContext, viewerEmail, aiRunId, dto);
-  }
-
-  private async applyCreateTask(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    aiRunId: string,
-    dto: ExecuteAutomaticActionDto,
-  ): Promise<AppliedEffect> {
-    const args = dto.actionArgs ?? {};
-    const title = typeof args.title === "string" ? args.title.trim() : "";
-    if (!title) throw new BadRequestException("create_task automático exige actionArgs.title");
-    const created = await this.tasks.create(
-      tenantContext,
-      viewerEmail,
-      {
-        title,
-        description: typeof args.description === "string" ? args.description : undefined,
-        origin: "ia",
-        companyId: typeof args.companyId === "string" ? args.companyId : undefined,
-        opportunityId: typeof args.opportunityId === "string" ? args.opportunityId : undefined,
-      },
-      // `approvalId: null` não é omissão: é o registro de que NÃO houve aprovação — que é
-      // precisamente o que distingue este caminho do outro.
-      { aiRunId, approvalId: null, actionType: "create_task" },
-    );
-    return {
-      entityTable: "tasks",
-      entityId: created.id,
-      revert: async () => {
-        await withTenant(this.db, tenantContext, (trx) =>
-          trx.deleteFrom("tasks").where("id", "=", created.id).execute(),
-        );
-      },
-    };
-  }
-
-  /** Lê os riscos atuais da oportunidade sem depender do shape completo do detalhe. */
-  private async currentRisks(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    opportunityId: string,
-  ): Promise<string[]> {
-    const opportunity = await this.opportunities.findById(
-      tenantContext,
-      viewerEmail,
-      opportunityId,
-    );
-    const risks = (opportunity as { risks: unknown }).risks;
-    return Array.isArray(risks) ? (risks as string[]) : [];
-  }
-
-  private async applyMarkOpportunityAtRisk(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    aiRunId: string,
-    dto: ExecuteAutomaticActionDto,
-  ): Promise<AppliedEffect> {
-    const args = dto.actionArgs ?? {};
-    const opportunityId = typeof args.opportunityId === "string" ? args.opportunityId : "";
-    const risk = typeof args.risk === "string" ? args.risk.trim() : "";
-    if (!opportunityId || !risk) {
+    request: AutomaticExecutionRequest,
+  ): Promise<string> {
+    const email = await withTenant(this.db, tenantContext, async (trx) => {
+      const ownerId = await this.findTargetOwnerId(trx, request);
+      if (ownerId) {
+        const owner = await trx
+          .selectFrom("users")
+          .select(["email"])
+          .where("id", "=", ownerId)
+          .where("status", "=", "ativo")
+          .executeTakeFirst();
+        if (owner) return owner.email;
+      }
+      const admin = await trx
+        .selectFrom("users")
+        .select(["email"])
+        .where("role", "=", "org_admin")
+        .where("status", "=", "ativo")
+        .orderBy("created_at", "asc")
+        .limit(1)
+        .executeTakeFirst();
+      return admin?.email ?? null;
+    });
+    if (!email) {
       throw new BadRequestException(
-        "mark_opportunity_at_risk automático exige actionArgs.opportunityId e actionArgs.risk",
+        "nenhum usuário ativo para responder pela ação automática nesta organização",
       );
     }
-    const before = await this.currentRisks(tenantContext, viewerEmail, opportunityId);
-    if (before.includes(risk)) {
-      throw new BadRequestException("este risco já consta na oportunidade — nada a fazer");
+    return email;
+  }
+
+  private async findTargetOwnerId(
+    trx: Transaction<Database>,
+    request: AutomaticExecutionRequest,
+  ): Promise<string | null> {
+    if (!request.targetId) return null;
+    if (request.targetType === "lead") {
+      const lead = await trx
+        .selectFrom("leads")
+        .select(["owner_user_id as ownerUserId"])
+        .where("id", "=", request.targetId)
+        .executeTakeFirst();
+      return lead?.ownerUserId ?? null;
     }
-    // Acrescenta ao array real, nunca sobrescreve — mesma regra do executor sob aprovação.
-    await this.opportunities.update(tenantContext, viewerEmail, opportunityId, {
-      risks: [...before, risk],
-    });
-    await this.aiRuns.recordUndoLog(tenantContext, {
-      aiRunId,
-      approvalId: null,
-      actionType: "mark_opportunity_at_risk",
-      entityTable: "opportunities",
-      entityId: opportunityId,
-      undoPayload: { opportunityId, addedRisk: risk },
-      performedByUserId: null,
-    });
-    return {
-      entityTable: "opportunities",
-      entityId: opportunityId,
-      revert: async () => {
-        const current = await this.currentRisks(tenantContext, viewerEmail, opportunityId);
-        await this.opportunities.update(tenantContext, viewerEmail, opportunityId, {
-          risks: current.filter((item) => item !== risk),
-        });
-      },
-    };
+    if (request.targetType === "opportunity") {
+      const opportunity = await trx
+        .selectFrom("opportunities")
+        .select(["owner_user_id as ownerUserId"])
+        .where("id", "=", request.targetId)
+        .executeTakeFirst();
+      return opportunity?.ownerUserId ?? null;
+    }
+    return null;
   }
 }

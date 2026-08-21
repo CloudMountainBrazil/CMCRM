@@ -394,6 +394,225 @@ como lição além desta fase: prova visual sem alguém olhando a captura teria 
 
 ---
 
+### 5.1 — Fase 1: Registro automático do que aconteceu
+
+**Branch**: `eng/autonomia-01-registro-automatico` → PR #NN → merge `HASH` em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`
+**Migration**: **nenhuma**. A fase não precisou de tabela nem coluna nova — `auto_action_types`
+(0068) já carrega o estado efetivo da promoção, e tudo o que passou a viajar do gatilho até o
+executor cabe no `payload` do `approval_item` e no corpo da chamada interna. Os dois contadores
+seguem em **66**; o próximo número livre continua sendo **0069**.
+
+#### O que a fase entregou
+
+1. **O gatilho (entregável 1), e a justificativa da escolha.** O ponto onde a proposta de um
+   agente vira aprovação (`runAiAgentActivity`, ramo `outcome.status === "proposto"`) passou a
+   consultar `AiAutomaticActionService.resolveExecutionMode` antes de enfileirar, e a executar
+   quando o dono já promoveu aquele `actionType`. Três caminhos foram considerados:
+
+   | Caminho | Por que foi (ou não) escolhido |
+   |---|---|
+   | Worker executa por conta própria | **Descartado.** É a duplicação de executor que a regra de módulo proíbe e que esta fase existe para eliminar. Uma correção de segurança aplicada na API deixaria de valer para as ações automáticas — justamente as que ninguém revisa |
+   | Extrair executores para um pacote comum | **Descartado por tamanho e risco.** Dependem do DI do Nest, de `withTenant`, do recorte de perfil e de seis serviços de módulo. Seria reescrever a camada de negócio para viabilizar um gatilho |
+   | **Canal HTTP worker→API** | **Escolhido.** É o único que mantém UM executor, e o produto já tem o precedente para autenticá-lo |
+
+   O precedente é literal: os webhooks de integração (`IntegrationsWebhookController`) entram
+   sem JWT, verificados por segredo compartilhado comparado em tempo constante
+   (`verifySharedSecret`, a mesma função reusada, não reimplementada). O worker não tem menos
+   direito que eles — ele já escreve direto no banco de qualquer organização. Sem
+   `CMCRM_WORKER_API_SECRET` configurado, **toda** chamada interna é rejeitada com 401 e o
+   produto se comporta exatamente como antes da fase: é o default seguro, e é o estado de toda
+   instalação que não ligou autonomia automática.
+
+   A resposta é `{mode: "aprovacao"}` ou `{mode: "automatico", result}`, e **não** um 403 — usar
+   exceção como controle de fluxo produziria um log de erro por proposta não promovida, que é o
+   caso comum e correto. Qualquer falha (API fora, TLS, timeout, resposta inesperada) devolve
+   `null` e o worker segue criando a aprovação. **Não existe caminho em que a incerteza vire
+   execução.**
+
+2. **Um executor, não dois (entregáveis 1 e 2).** Os executores saíram de
+   `ai-approval-decision.listener.ts` para `AiActionExecutorService`
+   (`apps/api/src/modules/ai-action-execution/`), parametrizado por um contexto em que
+   `approvalId` e `performedByUserId` aceitam `null` — que é, literalmente, o registro de que
+   ninguém aprovou. O listener virou um adaptador de ~110 linhas. Com isso, `create_meeting_action_items`
+   (lote) e `sync_meeting_to_crm` (composto, quatro sub-ações) ganharam caminho automático **sem
+   uma linha duplicada**, que era exatamente o motivo pelo qual a Fase 0 parou nos dois
+   primeiros.
+
+   A refatoração é comportamental-preservada e isso é verificável: os 35 testes de proteção de
+   `ai-approval-decision.listener.spec.ts` continuam verdes **sem um assert alterado** — só a
+   fábrica mudou (o listener recebe o executor em vez dos seis serviços de efeito).
+
+3. **A confirmação do desfazer passou a ser por EFEITO.** Com lote e composto, uma execução
+   produz N efeitos reais, cada um com sua entrada. Confirmar uma e presumir as outras
+   reproduziria o estado que a exigência 2 do contrato existe para impedir — só que em parte do
+   pacote, que é pior de perceber. Cada efeito é conferido, e **só os que ficaram sem rede são
+   revertidos**: `sync_meeting_to_crm` tolera falha parcial por design, e desfazer o pacote
+   inteiro porque uma sub-ação perdeu a entrada seria destruir trabalho válido.
+
+4. **Os dois `previousValue` (entregável 3), e o que cada um exigiu.**
+   - **`update_lead_field` (achado A09).** O `actionType` de maior taxa aparente do inventário
+     (67/67) cujo desfazer recusava **39 de 39** entradas reais. A correção não foi inventar um
+     valor anterior: foi dar ao contrato uma forma de voltar ao vazio. `UpdateLeadDto.contactName`
+     aceita `null` como limpeza explícita (via `OmitType`, sem afrouxar `CreateLeadDto`), e
+     `undoLeadFieldChange` usa. Veredito: `reverte_com_lacuna` → **`reverte`**.
+   - **`draft_communication_reply.contactUpdate`.** `applyApprovedContactField` faz três coisas
+     diferentes conforme o estado real do CRM, e cada uma tem uma reversão diferente: contato
+     **criado** (reverter é apagá-lo), `title` **substituído** (guardar o anterior, que pode ser
+     `null`), e `phone` **mesclado com dedup** — onde "o telefone anterior" não descreve o estado
+     de quem tinha três, e o que reverte de fato é o array inteiro. O método passou a devolver o
+     que fez, e o `undo_payload` carrega a forma correspondente. Veredito: `nao_reverte` →
+     **`reverte`**, e continua **fora da promoção pela D02**.
+
+   Nenhum `actionType` do produto está hoje em `reverte_com_lacuna`.
+
+5. **WhatsApp pelo mesmo caminho (entregável 4)** — e o enunciado estava desatualizado; ver o
+   achado A14 abaixo.
+
+6. **O que NÃO entrou (entregável 5).** `draft_communication_reply` continua permanentemente
+   fora da execução automática, e agora esse é o caso mais interessante do catálogo: ele
+   **reverte de fato** desde esta fase e mesmo assim é recusado. Reversível e promovível são
+   eixos diferentes, e é o único caso do produto que mostra isso — está provado no e2e.
+
+#### Achados medidos nesta fase
+
+**A14 — o WhatsApp já tinha gatilho; o que faltava era saber em qual conversa ele estava.** O
+enunciado da fase dizia "e-mail e reunião já têm; WhatsApp não". Medido: `ingestWhatsappMessage`
+chama `triggerCommunicationAgentRun` desde a Fase 13 do doc 12, condicionado a credencial real
+da Cloud API. O defeito real é outro, e é pior: **nem a tool de leitura nem o executor sabiam em
+qual conversa estavam**. Os dois liam "a comunicação mais recente da empresa" por
+`last_message_at`. Com um canal só isso coincide por acidente; com e-mail e WhatsApp ativos na
+mesma empresa quebra de duas formas — o agente pode LER uma thread e o executor ESCREVER em
+outra, e o executor roda no momento da APROVAÇÃO, que pode ser horas depois, quando "a mais
+recente" já é outra. A correção foi fazer o `communicationId` real viajar do gatilho até o
+executor, nos dois canais e nos dois caminhos, conferido contra a empresa da aprovação (mesma
+disciplina de precedência de `actionArgs.opportunityId`). `contact_email` é `null` em thread de
+WhatsApp, então a verificação de remetente real passou a ser por canal — igualmente estrita, só
+contra o campo certo.
+
+**A15 — a trilha dizia que alguém autorizou uma ação que ninguém autorizou.** `TasksService.create`
+gravava `ai_action_undo_log.performed_by_user_id` com o ator resolvido do `viewerEmail`, sempre.
+No caminho de aprovação isso está certo — é quem clicou em aprovar. No caminho automático, o
+`viewerEmail` é o responsável pelo registro alvo, escolhido pelo contrato, e gravá-lo naquele
+campo afirma que ele **autorizou** o efeito. Era uma mentira plausível o bastante para ninguém
+notar, e num campo cujo significado é exatamente "o consentimento explícito que autorizou o
+efeito". `CreateTaskAiContext` ganhou `performedByUserId`, com a distinção entre chave ausente
+(comportamento anterior) e `null` (ninguém autorizou). Encontrado pelo e2e desta fase.
+
+**A16 — 201 não é 200, e o sintoma seria silencioso.** O Nest responde **201** a POST por
+default; o cliente do worker só aceitava 200. O canal funcionava — TLS, segredo, contrato,
+efeito real, desfazer confirmado — e o worker **descartava a resposta e criava a aprovação assim
+mesmo**, duplicando o trabalho que a fase existe para eliminar, sem erro visível. O e2e não pega
+isso: `request.post().ok()` do Playwright aceita qualquer 2xx. Só apareceu ao exercitar o módulo
+REAL do worker contra a API real. Corrigido dos dois lados: `@HttpCode(200)` no endpoint (é uma
+decisão que responde, nem sempre um recurso criado) e o cliente aceitando qualquer 2xx.
+
+**A17 — a tela afirmava que uma ação reversível não podia ser revertida.** Achado da prova
+visual, não do código: as asserções do e2e passavam. A coluna **"Desfazer"** derivava o rótulo de
+UM campo (`eligible`), e isso funcionava por coincidência — o único `actionType` inelegível era
+também o único irreversível. Ao fechar a lacuna do merge de contato, a coincidência morreu:
+`draft_communication_reply` passou a reverter de fato e continua inelegível pela D02, e a tela
+passou a estampar "Não elegível" na coluna do desfazer. Um operador leria que aquela ação não
+pode ser desfeita. Ela pode. A coluna passou a mostrar o veredito real e a D02 virou marcador
+próprio — os dois eixos, cada um dizendo a sua verdade.
+
+**A18 — matar `npx` não mata o Playwright, e reusar o log embaralha duas execuções.** A primeira
+tentativa de referência foi descartada por isto: `kill` no processo `npx playwright test` derruba
+o wrapper e deixa o processo real rodando. Ele continuou escrevendo no mesmo arquivo, com o
+descritor em offset alto, sobre a execução seguinte — o log ficou com **dois resumos** e bytes
+nulos no meio (o `grep` passou a reportar "binary file matches"). Não havia como atribuir
+qualquer número com honestidade. A referência foi refeita do zero, com o campo confirmadamente
+vazio e arquivo próprio. Modelo de parada segura em `fase1-run/stop-suite.sh`: PID exato, laço
+até esvaziar, e trava que nunca toca em `src/main.ts`, no web de produção nem no protótipo da
+5180.
+
+**A19 — uma corrida entre `git pull` e `tsx watch` deixou a API 2h40 servindo código velho.**
+Medido: a API subiu às 05:23:58 e os arquivos do módulo `ai-autonomy` ganharam mtime 05:23:59 —
+um segundo depois, quando o `pull` da Fase 0 escreveu a árvore. O watcher recarregou no instante
+anterior aos arquivos existirem e não disparou de novo. Resultado: `dev-stack.sh status` dizia
+API 200, tudo "no ar", e os cinco testes da Fase 0 falhavam com **404** nas rotas dela — sintoma
+que parece regressão de código e é estado de processo. A checagem barata que separa os dois:
+`curl` numa rota que só existe no código esperado.
+
+#### Decisões de escopo tomadas nesta fase (D06)
+
+1. **O ator de uma ação que ninguém pediu é o dono do registro alvo**, com o administrador ativo
+   mais antigo como último recurso. Os serviços do produto recebem `viewerEmail` e dele resolvem
+   o recorte de perfil e o `created_by_user_id`; no caminho automático não há sessão humana, e o
+   e-mail sintético do worker (`SYSTEM_TRIGGER_EMAIL`) não resolve para um `users.id` real. Duas
+   razões concretas: a tarefa nasce no **Meu Dia de quem de fato trabalha aquele registro** (que
+   é o ponto inteiro de tirar digitação de alguém), e o recorte de perfil aplicado passa a ser o
+   daquela pessoa — a ação automática nunca consegue mais do que o responsável conseguiria à mão.
+   O que isso **não** é: uma afirmação de autoria. `origin: 'ia'`, `approval_id` nulo e
+   `performed_by_user_id` nulo dizem a verdade sobre quem fez e quem autorizou.
+2. **`update_lead_field` entrou no caminho automático.** Ele virou elegível nesta fase e o
+   executor compartilhado já sabia executá-lo; deixá-lo de fora criaria a pior incoerência
+   possível para o dono — ele liga a promoção na tela e nada acontece, sem erro nenhum. Um teste
+   novo prende `SUPPORTED_ACTION_TYPES` a `ELIGIBLE_ACTION_TYPES` **nos dois sentidos**.
+3. **O teste da recusa por D05 perdeu o caso real, e isso foi declarado em vez de contornado.**
+   Com as duas lacunas fechadas, nenhum `actionType` do produto é reprovado por D05. O e2e da
+   Fase 0 usava `update_lead_field` como esse caso; manter a linha verde exigiria um mock de
+   catálogo, que testaria o mock. A regra continua coberta onde pode ser: `autonomy-catalog.spec.ts`
+   a exercita com um veredito sintético, e o teste de elegibilidade exige que **nenhum** veredito
+   diferente de `reverte` apareça como elegível.
+
+#### O que NÃO foi provado nesta fase
+
+- **O gatilho a partir de uma proposta real de um agente real.** O canal foi provado nas duas
+  pontas — o e2e cobre o endpoint (guard, contrato, efeito, desfazer confirmado) e um script
+  exercita o **módulo real do worker** contra a API real, com o TLS e o segredo de verdade
+  (`fase1-run/prova-canal-worker.mts`; foi ele que encontrou o A16). O que falta é o elo do meio:
+  um agente propondo de verdade e o `runAiAgentActivity` executando em vez de enfileirar. Isso
+  exige chamada paga de LLM por rodada e um `actionType` promovido no tenant, e o que
+  acrescentaria — que o agente propõe — já é exercitado por `ai-agents.spec.ts` na suíte.
+- **A promoção com dado humano real**, pelo mesmo motivo da Fase 0 e do achado A10: nos dois
+  tenants de trabalho existe 1 item de IA no total. Continua sendo o que a Fase 4 vai medir.
+- **A limpeza dos 3,7 GB de lixo de suíte** continua NÃO EXECUTADA. Herdada de novo, com o
+  inventário da Fase 0 ainda válido.
+- **O merge de contato por telefone em thread real de WhatsApp.** O caminho está implementado e o
+  e2e prova que a nota vai para a conversa certa no canal certo; o `contactUpdate` por telefone
+  foi provado por unidade e pelo caminho de e-mail, não com uma thread de WhatsApp real vinda da
+  Cloud API — que exige credencial real (gasto externo, uma das duas paradas da D06).
+
+#### Alertas do GitHub (D08)
+
+- **Zero alertas de malware** no início e no fim da fase.
+- **Um alerta aberto, Alta**: `deepmerge-ts` (#19). **Já corrigido nesta cadeia** — o
+  `pnpm-lock.yaml` da branch resolve `8.0.1` por override `>=8.0.0`, confirmado antes de agir
+  (o §5.0 já registrava isso e a checagem foi refeita, não presumida). Permanece aberto porque o
+  Dependabot analisa `master`. Nada a corrigir; nenhum bump, nenhum `ignore`.
+- Nenhum alerta Médio ou Baixo aberto.
+
+#### Execução da suíte
+
+- **Referência**: **80 passed · 3 failed** (34,3 min), medida contra a branch base com o estado
+  do processo confirmado por `curl` (rota da Fase 0 em 401, rota da Fase 1 em 404) — não por
+  suposição. As três são as estruturais de `phase4` (`:156`, `:336`, `phase4-visual:75`).
+  `phase1-profiles:99` **passou**, o que confirma de novo o par instável do §5.0.
+- **Final**: **88 passed · 3 failed** (35,3 min). Os 8 testes a mais são os desta fase, e os 8
+  passam. As três falhas são **as mesmas três**, com identidade exata — nem o número nem a
+  composição mudaram, diferente das duas execuções anteriores registradas no §5.0, em que
+  `phase1-profiles:99` e `mfa-totp:74` trocaram de lugar. **Sem regressão.**
+- **Carga do host**: load 1-min de **2,61** antes da referência e **3,56** antes da final. A final
+  rodou sob carga MAIOR, o que torna a comparação **conservadora**.
+
+#### Testes desta fase
+
+- `e2e/tests/autonomy-registro-automatico.spec.ts` — oito casos reais: o canal (sem segredo,
+  segredo errado, sem promoção — e nenhum dos três produz efeito); o lote (3 itens → 3 tarefas,
+  3 entradas de desfazer próprias, zero aprovações criadas); o composto (3 sub-ações em 3 tabelas,
+  e desfazer UMA não toca nas outras); `update_lead_field` voltando ao vazio; o merge de telefone
+  restaurando o array anterior exato; o WhatsApp gravando na conversa que o originou e não na
+  mais recente; a D02 recusando mesmo com desfazer que reverte; e as capturas nas quatro larguras
+  com a asserção de transbordo sobre o `<main>`.
+- `apps/api/test/unit/autonomy-catalog.spec.ts` — ganhou a terceira ponta (elegível ↔ executor
+  automático, nos dois sentidos) e passou a exercitar a regra do `reverte_com_lacuna` com um caso
+  sintético, porque o produto deixou de ter um caso real.
+- Raio de impacto: **277/277** testes da API (41 arquivos), **3/3** do pacote `db`
+  (`migrations-roundtrip`), contadores de migration inalterados em 66.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
-import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiExcludeEndpoint, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -10,6 +10,8 @@ import { AiAutonomyService } from "./ai-autonomy.service.js";
 import { AiAutomaticActionService } from "./automatic-action.service.js";
 import { DecidePromotionDto } from "./dto/decide-promotion.dto.js";
 import { ExecuteAutomaticActionDto } from "./dto/execute-automatic-action.dto.js";
+import { WorkerAutomaticExecutionDto } from "./dto/worker-automatic-execution.dto.js";
+import { WorkerSecretGuard } from "./worker-secret.guard.js";
 
 /**
  * Fase 0 do doc 20 — a superfície do instrumento de autonomia, servida sob `/ai/autonomy` e
@@ -79,10 +81,9 @@ export class AiAutonomyController {
   }
 
   /**
-   * O contrato de ação automática, exercitável de verdade (entregável 4). Guardado por
-   * `OrgAdminGuard` porque hoje o único chamador é humano: o gatilho real vem do worker, e
-   * abrir o canal worker→API é trabalho da Fase 1 — declarar isso aqui é preferível a criar
-   * agora uma autenticação de serviço que ninguém usaria nesta fase.
+   * O contrato de ação automática, exercitável de verdade (entregável 4 da Fase 0). Guardado
+   * por `OrgAdminGuard`: este é o caminho HUMANO, em que um administrador exercita o contrato a
+   * partir da tela. O gatilho real do produto é a rota interna abaixo, aberta na Fase 1.
    */
   @Post("automatic-executions")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
@@ -97,5 +98,57 @@ export class AiAutonomyController {
     @Body() dto: ExecuteAutomaticActionDto,
   ) {
     return this.automatic.execute(tenantContext, viewerEmail, dto);
+  }
+  /**
+   * Fase 1 do doc 20, entregável 1 — **o gatilho**. Chamada pelo worker do Temporal no ponto em
+   * que a proposta de um agente viraria uma aprovação.
+   *
+   * Responde `aprovacao` ou `automatico`, e é essa forma — e não um 403 — que faz o worker ter
+   * UM caminho só: perguntar, e agir conforme a resposta. Usar exceção como controle de fluxo
+   * aqui produziria um log de erro por proposta não promovida, que é o caso comum e correto.
+   *
+   * Nada é executado sem passar pelas quatro exigências do contrato: `AiAutomaticActionService`
+   * reavalia D02, D05 e a promoção do dono ANTES de qualquer efeito, e confirma a entrada de
+   * desfazer de cada efeito DEPOIS. Este endpoint não é um atalho para elas — é só quem as
+   * torna alcançáveis de fora do processo da API.
+   *
+   * `@ApiExcludeEndpoint()`: não é endpoint de produto, mesmo padrão dos webhooks de
+   * integração.
+   */
+  @Post("internal/automatic-executions")
+  // 200, e não o 201 padrão do Nest para POST: esta rota RESPONDE uma decisão
+  // (`aprovacao`/`automatico`), e nem sempre cria alguma coisa.
+  @HttpCode(200)
+  @UseGuards(WorkerSecretGuard)
+  @ApiExcludeEndpoint()
+  async executeForWorker(@Body() dto: WorkerAutomaticExecutionDto) {
+    const tenantContext = { organizationId: dto.organizationId };
+    const mode = await this.automatic.resolveExecutionMode(tenantContext, dto.actionType);
+    if (mode !== "automatico") {
+      return {
+        mode: "aprovacao" as const,
+        reason:
+          "este tipo de ação não está promovido para automático nesta organização, ou não é elegível (D02/D05)",
+      };
+    }
+    const result = await this.automatic.executeForWorker(dto.organizationId, {
+      actionType: dto.actionType,
+      agentKey: dto.agentKey,
+      actionArgs: dto.actionArgs,
+      targetType: dto.targetType ?? null,
+      targetId: dto.targetId ?? null,
+      aiRunId: dto.aiRunId,
+      communicationId: dto.communicationId ?? null,
+    });
+    return {
+      mode: "automatico" as const,
+      result: {
+        entityTable: result.entityTable,
+        entityId: result.entityId,
+        undoLogId: result.undoLogId,
+        effects: result.effects,
+        output: result.output,
+      },
+    };
   }
 }

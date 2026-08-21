@@ -53,6 +53,9 @@ export interface PromotionProposalDto {
   agentKeys: string[];
   acceptance: AcceptanceRowDto;
   eligible: boolean;
+  /** Fase 1 do doc 20 — o veredito do desfazer, separado da elegibilidade para promoção. */
+  undoVerdict: UndoVerdict;
+  blockedByD02: boolean;
   automatic: boolean;
   meetsThreshold: boolean;
   blockers: string[];

@@ -10,6 +10,7 @@ import {
   isEligibleForPromotion,
   rejectionUpperBound,
   type ActionTypeAudit,
+  type UndoVerdict,
 } from "./autonomy-catalog.js";
 import type { DecidePromotionDto } from "./dto/decide-promotion.dto.js";
 
@@ -66,6 +67,15 @@ export interface PromotionProposal {
   agentKeys: string[];
   acceptance: AcceptanceRow;
   eligible: boolean;
+  /**
+   * Fase 1 do doc 20 — o veredito do DESFAZER, separado de `eligible`. Os dois coincidiam
+   * enquanto o único inelegível era também o único irreversível; desde que o merge de contato
+   * passou a reverter de fato, dizer "não elegível" na coluna do desfazer afirmaria que a ação
+   * não pode ser revertida, o que é falso. Reversível e promovível são eixos diferentes.
+   */
+  undoVerdict: UndoVerdict;
+  /** Fora da promoção pela decisão do dono, qualquer que seja a taxa de aceite (D02). */
+  blockedByD02: boolean;
   /** Já promovido para automático nesta organização (`ai_agent_settings.auto_action_types`). */
   automatic: boolean;
   /** true quando taxa, volume e número de decisores passam do limiar. */
@@ -367,6 +377,8 @@ export class AiAutonomyService {
         agentKeys: entry.agentKeys,
         acceptance: row,
         eligible: entry.eligible,
+        undoVerdict: entry.undoVerdict,
+        blockedByD02: entry.blockedByD02,
         automatic: automatic.has(entry.actionType),
         meetsThreshold: blockers.length === 0,
         blockers,

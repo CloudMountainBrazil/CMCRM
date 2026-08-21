@@ -36,7 +36,10 @@ export type ActionType =
  *   ramo executa a reversão. Pode recusar por segurança (alguém mexeu depois), o que é o
  *   comportamento correto e não uma falha de cobertura.
  * - `reverte_com_lacuna`: o ramo existe, mas depende de um dado que o executor NÃO grava hoje
- *   — na prática recusa. É trabalho concreto, e candidato da Fase 1.
+ *   — na prática recusa. Era o veredito de `update_lead_field` e de `draft_communication_reply`
+ *   até a Fase 1 do doc 20, que capturou os dois `previousValue` que faltavam; nenhum
+ *   `actionType` está neste estado hoje, e o valor continua existindo porque é ele que impede
+ *   um "reverte" declarado por otimismo de virar promoção.
  * - `nao_reverte`: cai no `default` do `switch` ou tem recusa incondicional.
  */
 export type UndoVerdict = "reverte" | "reverte_com_lacuna" | "nao_reverte";
@@ -109,10 +112,10 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     label: "Campo do lead atualizado",
     agentKeys: ["qualidade-crm"],
     entityTables: ["leads"],
-    undoVerdict: "reverte_com_lacuna",
+    undoVerdict: "reverte",
     undoBranch: "AiActionsService.undoLeadFieldChange",
     undoReason:
-      "o ramo existe e sabe voltar contact_name para o valor anterior — mas o caso de uso real deste actionType é PREENCHER um contact_name que estava vazio, e o desfazer recusa (409) quando previousValue é null, porque UpdateLeadDto não tem semântica de limpar campo. Medido no banco de desenvolvimento em 21/08/2026: 39 de 39 entradas gravadas têm previousValue null — ou seja, hoje o desfazer recusa 100% delas",
+      'volta contact_name para o valor anterior, inclusive quando esse valor era vazio — o caso de uso real deste actionType é PREENCHER um contact_name em branco, e até a Fase 1 do doc 20 o desfazer recusava (409) as 39 de 39 entradas reais medidas em 21/08/2026, porque UpdateLeadDto não tinha semântica de limpar campo. Passou a ter (contactName aceita null como limpeza explícita), e o ramo usa: o actionType de maior taxa de aceite do inventário deixou de ser o que não se desfaz. Limitação que permanece, e é declarada: sem checagem de "ninguém mexeu depois", porque o undo_payload guarda o valor anterior e não o que a IA gravou',
     blockedByD02: false,
   },
   {
@@ -120,10 +123,11 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     label: "Resposta/ação de comunicação",
     agentKeys: ["comunicacao"],
     entityTables: ["people", "tasks", "account_objections"],
-    undoVerdict: "nao_reverte",
-    undoBranch: "AiActionsService.undo — ramo 'people' com payload.field: recusa incondicional",
+    undoVerdict: "reverte",
+    undoBranch:
+      "AiActionsService.undoContactFieldMerge / undoTaskOrPersonDelete / undoObjectionDelete (uma entrada por sub-ação)",
     undoReason:
-      "o merge de campo de contato (telefone/cargo) não guarda o valor anterior, e o desfazer se recusa a agir em vez de inventar um estado. Além disso está permanentemente fora da promoção pela D02 — a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite",
+      "cada sub-ação reverte isoladamente: a nota interna do rascunho nunca sai para o cliente (kind 'note'), contato novo e objeção são apagados, tarefa idem, e o merge de campo de contato — que até a Fase 1 do doc 20 recusava por não guardar o valor anterior — passou a restaurar o estado real de antes (o array INTEIRO de telefones, porque merge não é substituição; ou o cargo anterior, que pode ser null). Continua permanentemente FORA da promoção pela D02: a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite — reversível e promovível são eixos diferentes, e este é o caso que mostra por quê. Entradas gravadas antes daquela fase não têm o valor anterior e seguem recusando",
     blockedByD02: true,
   },
 ];

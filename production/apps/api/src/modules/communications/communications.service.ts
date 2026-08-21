@@ -68,6 +68,17 @@ const DETAIL_COLUMNS = [
  * visibilidade por posse DIRETA (`assignee_user_id`/`created_by_user_id`), mesmo padrão
  * reforçado na Fase 4 (`resolveScopeCondition`, sem cruzar com `opportunities`).
  */
+/**
+ * Fase 1 do doc 20 — a forma mínima de uma comunicação que o executor de ação de IA precisa:
+ * qual conversa, em qual canal, e qual identificador real do contato daquele canal.
+ */
+export interface AiTargetCommunication {
+  id: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  channel: string;
+}
+
 @Injectable()
 export class CommunicationsService {
   constructor(
@@ -231,17 +242,57 @@ export class CommunicationsService {
    * `ApprovalsService.isRowInScope`); esta consulta só resolve qual é a thread mais recente
    * real da empresa, nunca decide permissão.
    */
+  /**
+   * Fase 1 do doc 20 — o canal e o telefone entram na resposta porque o executor de IA precisa
+   * dos dois. `contact_email` é `null` numa thread de WhatsApp (o contato é identificado por
+   * `contact_phone`), e sem saber o canal o executor não tem como conferir o remetente real
+   * contra o dado que o modelo propôs.
+   *
+   * ⚠ "a mais recente da empresa" é uma aproximação, e desde esta fase é FALLBACK, não o
+   * caminho principal — ver `findForAiExecution` e o comentário em
+   * `AiActionExecutorService.resolveTargetCommunication`.
+   */
   async findLatestByCompany(
     tenantContext: TenantContext,
     companyId: string,
-  ): Promise<{ id: string; contactEmail: string | null } | null> {
+  ): Promise<AiTargetCommunication | null> {
     return withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("communications")
-        .select(["id", "contact_email as contactEmail"])
+        .select(["id", "contact_email as contactEmail", "contact_phone as contactPhone", "channel"])
         .where("company_id", "=", companyId)
         .orderBy("last_message_at", "desc")
         .limit(1)
+        .executeTakeFirst(),
+    ).then((row) => row ?? null);
+  }
+
+  /**
+   * Fase 1 do doc 20, entregável 4 — a conversa REAL que originou a sugestão de IA, conferida
+   * contra a empresa da aprovação.
+   *
+   * O `communicationId` chega pelo payload da aprovação, montado pelo worker. Ele não é dado
+   * livre do modelo, mas passa por uma superfície que o modelo influencia, e a regra do produto
+   * para esse tipo de id já está estabelecida desde o achado ALTO da Fase 2 (`actionArgs.
+   * opportunityId`): o dado confiável e já escopado tem precedência, e o outro só é aceito
+   * depois de conferido. Aqui a conferência é a mais simples possível e a única que importa —
+   * a comunicação precisa pertencer à empresa que o humano viu no card.
+   *
+   * Sem recorte de perfil de propósito: quem chama é o executor de IA, no mesmo lugar em que
+   * `findLatestByCompany` (que também não aplica recorte) já era chamado; o recorte de quem
+   * PODE ver a conversa continua sendo aplicado por `findById`, na leitura pela tela.
+   */
+  async findForAiExecution(
+    tenantContext: TenantContext,
+    communicationId: string,
+    companyId: string,
+  ): Promise<AiTargetCommunication | null> {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("communications")
+        .select(["id", "contact_email as contactEmail", "contact_phone as contactPhone", "channel"])
+        .where("id", "=", communicationId)
+        .where("company_id", "=", companyId)
         .executeTakeFirst(),
     ).then((row) => row ?? null);
   }

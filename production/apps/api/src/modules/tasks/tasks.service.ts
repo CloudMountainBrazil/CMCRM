@@ -29,6 +29,19 @@ export interface CreateTaskAiContext {
   approvalId: string | null;
   /** Sobrescreve o `action_type` gravado em `ai_action_undo_log` (default: derivado de `dto.origin`) — ex. `sync_meeting_to_crm`, que também cria tarefas com `origin: 'reuniao'` mas não é `create_meeting_action_items`. */
   actionType?: string;
+  /**
+   * Fase 1 do doc 20 — quem AUTORIZOU o efeito, gravado em
+   * `ai_action_undo_log.performed_by_user_id`. Presente e `null` significa "ninguém autorizou",
+   * que é o caso do caminho automático: a ação aconteceu sem aprovação humana, e a trilha
+   * precisa dizer isso.
+   *
+   * A chave AUSENTE (não `null`) mantém o comportamento anterior — o ator resolvido do
+   * `viewerEmail`, que no caminho de aprovação é exatamente quem clicou em aprovar. A distinção
+   * entre ausente e nulo é deliberada: sem ela, o caminho automático gravaria o responsável
+   * pelo registro como se ele tivesse aprovado, e essa é uma mentira plausível o bastante para
+   * ninguém notar.
+   */
+  performedByUserId?: string | null;
 }
 
 export interface BulkTaskActionResult {
@@ -286,7 +299,10 @@ export class TasksService {
         entityTable: "tasks",
         entityId: created.id,
         undoPayload: { taskId: created.id },
-        performedByUserId: actorScope.userId,
+        performedByUserId:
+          aiContext && "performedByUserId" in aiContext
+            ? (aiContext.performedByUserId ?? null)
+            : actorScope.userId,
       });
     }
 

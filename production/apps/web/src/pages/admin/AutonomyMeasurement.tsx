@@ -37,6 +37,17 @@ const VERDICT_LABEL: Record<UndoVerdict, string> = {
   nao_reverte: "Não reverte",
 };
 
+/**
+ * Fase 1 do doc 20 — a coluna "Desfazer" responde UMA pergunta: a ação pode ser revertida?
+ * Rótulo curto porque a coluna é estreita; o texto completo do veredito continua na seção de
+ * elegibilidade abaixo, junto do motivo lido do código.
+ */
+const SHORT_VERDICT_LABEL: Record<UndoVerdict, string> = {
+  reverte: "Reverte",
+  reverte_com_lacuna: "Com lacuna",
+  nao_reverte: "Não reverte",
+};
+
 const VERDICT_VARIANT: Record<UndoVerdict, "success" | "warning" | "danger"> = {
   reverte: "success",
   reverte_com_lacuna: "warning",
@@ -189,9 +200,12 @@ export function AutonomyMeasurement() {
                       ) : null}
                     </td>
                     <td className="py-2">
-                      <Badge variant={item.eligible ? "success" : "danger"}>
-                        {item.eligible ? "Reverte" : "Não elegível"}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
+                          {SHORT_VERDICT_LABEL[item.undoVerdict]}
+                        </Badge>
+                        {item.blockedByD02 ? <Badge variant="danger">D02</Badge> : null}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -236,9 +250,12 @@ export function AutonomyMeasurement() {
                 </dl>
                 {note ? <p className="mt-1 font-sans text-[11px] text-text-muted">{note}</p> : null}
                 <div className="mt-1.5">
-                  <Badge variant={item.eligible ? "success" : "danger"}>
-                    {item.eligible ? "Reverte" : "Não elegível"}
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
+                      {SHORT_VERDICT_LABEL[item.undoVerdict]}
+                    </Badge>
+                    {item.blockedByD02 ? <Badge variant="danger">D02</Badge> : null}
+                  </div>
                 </div>
               </li>
             );

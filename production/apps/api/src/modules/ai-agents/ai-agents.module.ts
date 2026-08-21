@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { AccountObjectionsModule } from "../account-objections/account-objections.module.js";
+import { AiActionExecutionModule } from "../ai-action-execution/ai-action-execution.module.js";
 import { AiKnowledgeModule } from "../ai-knowledge/ai-knowledge.module.js";
 import { AiMemoryModule } from "../ai-memory/ai-memory.module.js";
 import { AiRunsModule } from "../ai-runs/ai-runs.module.js";
@@ -41,6 +42,9 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
     CommunicationsModule,
     PeopleModule,
     AccountObjectionsModule,
+    // Fase 1 do doc 20 — o efeito real de cada actionType mora aqui, e é o MESMO que o
+    // caminho automático usa.
+    AiActionExecutionModule,
   ],
   controllers: [AiAgentsController],
   providers: [

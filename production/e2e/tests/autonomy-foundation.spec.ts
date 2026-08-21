@@ -223,7 +223,7 @@ test("a métrica certa: a taxa ignora pendentes, e a pendência acumulada aparec
   expect(untouched?.humanDecisions).toBe(0);
 });
 
-test("elegibilidade lida do código: a lacuna do valor anterior e o bloqueio permanente da D02", async ({
+test("elegibilidade lida do código: os seis vereditos, e o bloqueio permanente da D02", async ({
   page,
   request,
 }) => {
@@ -242,24 +242,34 @@ test("elegibilidade lida do código: a lacuna do valor anterior e o bloqueio per
   }>;
   const byType = new Map(rows.map((row) => [row.actionType, row]));
 
-  // Reverte de fato — os quatro que a Fase 1 pode considerar.
+  // Reverte de fato — e `update_lead_field` entrou nesta lista na Fase 1 do doc 20, que
+  // fechou a lacuna registrada aqui pela Fase 0 (achado A09): o desfazer recusava 39 de 39
+  // entradas reais porque o caso de uso é preencher um campo VAZIO e o contrato não sabia
+  // voltar ao vazio. Passou a saber.
   for (const actionType of [
     "create_task",
     "create_meeting_action_items",
     "mark_opportunity_at_risk",
     "sync_meeting_to_crm",
+    "update_lead_field",
   ]) {
     expect(byType.get(actionType)?.undoVerdict, actionType).toBe("reverte");
     expect(byType.get(actionType)?.eligible, actionType).toBe(true);
   }
 
-  // O ramo existe, mas depende de um `previousValue` que o caso de uso real não produz.
-  expect(byType.get("update_lead_field")?.undoVerdict).toBe("reverte_com_lacuna");
-  expect(byType.get("update_lead_field")?.eligible).toBe(false);
-
-  // D02: fora da promoção para sempre, taxa de aceite irrelevante.
+  // O caso que mostra que reversível e promovível são eixos DIFERENTES: o merge de campo de
+  // contato também passou a reverter de fato na Fase 1 (o valor anterior é capturado), e
+  // mesmo assim este actionType continua fora da promoção — para sempre, pela D02, qualquer
+  // que seja a taxa de aceite. Perder essa distinção seria perder a decisão do dono.
+  expect(byType.get("draft_communication_reply")?.undoVerdict).toBe("reverte");
   expect(byType.get("draft_communication_reply")?.blockedByD02).toBe(true);
   expect(byType.get("draft_communication_reply")?.eligible).toBe(false);
+
+  // E a régua da D05 continua de pé mesmo sem nenhum caso real que a exercite hoje: nenhum
+  // veredito com lacuna pode aparecer como elegível.
+  for (const row of rows) {
+    if (row.undoVerdict !== "reverte") expect(row.eligible, row.actionType).toBe(false);
+  }
 });
 
 test("promoção só com o aval do dono: recusa abaixo do limiar, por D02 e por D05 — e aplica em ai_agent_settings quando passa", async ({
@@ -299,13 +309,21 @@ test("promoção só com o aval do dono: recusa abaixo do limiar, por D02 e por 
   expect(blockedByD02.status()).toBe(403);
   expect(await blockedByD02.text()).toContain("D02");
 
-  // 3) D05: o desfazer não reverte de fato.
-  const blockedByD05 = await request.post(`${API}/ai/autonomy/promotions/update_lead_field`, {
+  // 3) D05: até a Fase 1 do doc 20, `update_lead_field` era o caso real de recusa por
+  // "o desfazer não reverte de fato". Aquela fase fechou as DUAS lacunas do inventário, e hoje
+  // nenhum actionType do produto é reprovado por D05 — não há caso real para exercitar aqui, e
+  // inventar um mock de catálogo só para manter uma linha verde seria testar o mock.
+  // A regra em si continua coberta, em dois lugares que não dependem do produto ter uma lacuna:
+  // `autonomy-catalog.spec.ts` a exercita com um veredito sintético `reverte_com_lacuna`, e o
+  // teste de elegibilidade acima exige que nenhum veredito diferente de `reverte` apareça como
+  // elegível. O que se prova aqui é o que sobrou de real: este actionType passou a ser
+  // recusado pelo LIMIAR, não mais pela reversibilidade.
+  const semDecisoes = await request.post(`${API}/ai/autonomy/promotions/update_lead_field`, {
     headers,
     data: { state: "aprovada" },
   });
-  expect(blockedByD05.status()).toBe(403);
-  expect(await blockedByD05.text()).toContain("D05");
+  expect(semDecisoes.status()).toBe(403);
+  expect(await semDecisoes.text()).toContain("decisões humanas necessárias");
 
   // 4) Acima do limiar: 30 decisões no total, 2 pessoas distintas, sem nenhuma rejeição.
   const secondDecider = await inviteSecondDecider(request, headers, organizationId, stamp);

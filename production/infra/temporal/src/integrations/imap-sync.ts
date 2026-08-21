@@ -340,7 +340,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
 
         const result = await withTenant(db, { organizationId: connection.organization_id }, async (trx) => {
           const existingMessage = await trx.selectFrom("communication_messages").select("id").where("external_message_id", "=", messageId).executeTakeFirst();
-          if (existingMessage) return { ingested: false as const, newThreadCompanyId: null };
+          if (existingMessage) return { ingested: false as const, newThreadCompanyId: null, communicationId: null };
 
           const preview = bodyText.length > 140 ? `${bodyText.slice(0, 140)}…` : bodyText;
 
@@ -481,7 +481,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
             }
           }
 
-          return { ingested: true as const, newThreadCompanyId };
+          return { ingested: true as const, newThreadCompanyId, communicationId };
         });
         if (result.ingested) {
           messagesIngested += 1;
@@ -492,7 +492,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
           // real de uma thread nova E (b) o domínio resolveu para uma empresa real (não é
           // webmail público) — decisões 1/2 da Fase 13.
           if (result.newThreadCompanyId) {
-            await triggerCommunicationAgentRun(db, connection.organization_id, "company", result.newThreadCompanyId);
+            await triggerCommunicationAgentRun(db, connection.organization_id, "company", result.newThreadCompanyId, result.communicationId ?? null);
           }
         }
         } catch (perMessageErr) {
