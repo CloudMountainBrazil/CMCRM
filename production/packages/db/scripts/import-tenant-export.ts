@@ -112,6 +112,9 @@ const TABLE_ORDER = [
   // `tenant-export.ts`: `entity_merges.loser_snapshot` é a única cópia que sobra do registro
   // apagado pelo merge, por isso entra na exportação (ver rationale completo lá).
   "entity_merges",
+  // Fase 0 do doc 20 (migration 0068) — trilha das decisões de promoção de autonomia, cópia
+  // deliberada de `tenant-export.ts`, mesma ordem (o checksum é serializado por ela).
+  "ai_autonomy_promotions",
 ] as const;
 
 /**
