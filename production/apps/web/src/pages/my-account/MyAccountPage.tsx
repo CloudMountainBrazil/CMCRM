@@ -49,7 +49,7 @@ export function MyAccountPage() {
       text:
         flags.status === "conectado"
           ? "Google Calendar conectado."
-          : (flags.message ?? "Falha ao conectar o Google Calendar."),
+          : (flags.message ?? "Não foi possível conectar o Google Calendar."),
     };
   });
 

@@ -55,8 +55,15 @@ export function LeadDetailPage() {
     if (!leadId) return null;
     try {
       return await getLead(leadId);
-    } catch {
-      return null;
+    } catch (erro) {
+      /*
+       * Fase 8 do doc 19: `catch { return null }` engolia TODO erro e o traduzia como "não
+       * encontrado". Com o backend em 500, a tela dizia que o registro não existe — uma
+       * afirmação sobre o dado que quem não conseguiu ler não tem como fazer. 404 é a única
+       * resposta que significa "não existe"; o resto significa "não deu para saber".
+       */
+      if (erro instanceof ApiError && erro.status === 404) return null;
+      throw erro;
     }
   }, [leadId]);
   const loading = leadQuery.loading;

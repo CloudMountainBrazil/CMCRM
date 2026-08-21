@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -197,11 +198,7 @@ export function AiAnalysisPage() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: `refreshSidebar` é reaproveitada (aguardada) fora deste efeito também.
     refreshSidebar()
-      .catch((err) =>
-        setError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar a Análise de IA.",
-        ),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "a Análise de IA")))
       .finally(() => setLoading(false));
     return () => {
       if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -387,7 +384,7 @@ export function AiAnalysisPage() {
                       id="save-name"
                       value={saveName}
                       onChange={(event) => setSaveName(event.target.value)}
-                      placeholder="Ex.: Win rate trimestral"
+                      placeholder="Ex.: Taxa de vitória trimestral"
                     />
                   </Field>
                   <Button

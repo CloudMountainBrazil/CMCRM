@@ -44,6 +44,8 @@ vi.mock("../../shell/useSession.js", () => ({
     whatsappConfigured: false,
     presalesConfigured: false,
     loading: false,
+    indisponivel: false,
+    motivoDaIndisponibilidade: null,
   }),
 }));
 

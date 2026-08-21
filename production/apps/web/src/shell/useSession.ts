@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { useEffect, useState } from "react";
 import { apiGet } from "../api/client.js";
 import { listApprovals } from "../api/approvals.js";
@@ -50,6 +51,19 @@ export interface ShellData {
    */
   presalesConfigured: boolean;
   loading: boolean;
+  /**
+   * Fase 8 do doc 19: o carregamento do shell **falhou**. É diferente de `loading` (ainda não
+   * voltou) e de tudo estar vazio (voltou sem dado): aqui ninguém sabe o que existe, e quem
+   * consome precisa poder dizer isso em vez de mostrar um esqueleto eterno ou um contador
+   * zerado que parece dado real.
+   */
+  indisponivel: boolean;
+  /**
+   * A frase que explica a indisponibilidade. Não basta saber QUE falhou: um 403 aqui significa
+   * que a pessoa não tem acesso, e dizer "não foi possível carregar" nesse caso é chamar de
+   * falha o que é o recorte de permissão funcionando.
+   */
+  motivoDaIndisponibilidade: string | null;
 }
 
 interface SessionResponse {
@@ -85,13 +99,16 @@ const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, mes
  * "Administração" a partir de `user.role === "org_admin"` diretamente.
  */
 export function useShellData(): ShellData {
-  const [data, setData] = useState<Omit<ShellData, "loading">>({
+  const [data, setData] = useState<
+    Omit<ShellData, "loading" | "indisponivel" | "motivoDaIndisponibilidade">
+  >({
     organization: null,
     user: null,
     navCounts: EMPTY_COUNTS,
     whatsappConfigured: false,
     presalesConfigured: false,
   });
+  const [motivoDaIndisponibilidade, setMotivo] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,40 +126,54 @@ export function useShellData(): ShellData {
        * não resolve o tenant), e duplicar essa regra na tela é como ela sai de sincronia.
        */
       getIntegrationCatalog(),
-    ]).then(([session, organization, communications, approvals, leads, catalog]) => {
-      if (cancelled) return;
-      setData({
-        organization: {
-          id: organization.id,
-          name: organization.name,
-          slug: organization.slug,
-          emailSignatureTemplate: organization.emailSignatureTemplate,
-          uploadMaxBytes: organization.uploadMaxBytes,
-        },
-        user: session.user
-          ? {
-              id: session.user.id,
-              name: session.user.name,
-              email: session.user.email,
-              role: session.user.role,
-              phone: session.user.phone,
-              jobTitle: session.user.jobTitle,
-            }
-          : null,
-        navCounts: {
-          communications: communications.length,
-          approvals: approvals.filter((item) => item.status === "pendente").length,
-          leads: leads.length,
-          messages: communications.filter((item) => item.channel === "whatsapp").length,
-        },
-        whatsappConfigured: catalog.unlocked.messages,
-        presalesConfigured: catalog.unlocked.productsProposals,
+    ])
+      .then(([session, organization, communications, approvals, leads, catalog]) => {
+        if (cancelled) return;
+        setData({
+          organization: {
+            id: organization.id,
+            name: organization.name,
+            slug: organization.slug,
+            emailSignatureTemplate: organization.emailSignatureTemplate,
+            uploadMaxBytes: organization.uploadMaxBytes,
+          },
+          user: session.user
+            ? {
+                id: session.user.id,
+                name: session.user.name,
+                email: session.user.email,
+                role: session.user.role,
+                phone: session.user.phone,
+                jobTitle: session.user.jobTitle,
+              }
+            : null,
+          navCounts: {
+            communications: communications.length,
+            approvals: approvals.filter((item) => item.status === "pendente").length,
+            leads: leads.length,
+            messages: communications.filter((item) => item.channel === "whatsapp").length,
+          },
+          whatsappConfigured: catalog.unlocked.messages,
+          presalesConfigured: catalog.unlocked.productsProposals,
+        });
+      })
+      .catch((erro: unknown) => {
+        /*
+         * `setState` dentro de `.catch()` não é `setState` síncrono no corpo do efeito — a regra
+         * `react-hooks/set-state-in-effect` não o flagra, e é o mesmo motivo pelo qual
+         * `useAsyncData` escreve o resultado dentro do `.then()` (ver o cabeçalho daquele arquivo).
+         */
+        if (!cancelled) setMotivo(mensagemDeCarregamento(erro, "os dados da organização"));
       });
-    });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  return { ...data, loading: data.organization === null };
+  return {
+    ...data,
+    loading: data.organization === null && motivoDaIndisponibilidade === null,
+    indisponivel: motivoDaIndisponibilidade !== null,
+    motivoDaIndisponibilidade,
+  };
 }

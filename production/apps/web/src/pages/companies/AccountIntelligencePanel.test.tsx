@@ -181,14 +181,23 @@ describe("AccountIntelligencePanel", () => {
     expect(screen.getByRole("button", { name: "Gerar análise" })).toBeInTheDocument();
   });
 
-  it("erro ao carregar mostra estado vazio com a mensagem do erro", async () => {
+  it("erro ao carregar diz que falhou sem repetir a mensagem interna do servidor", async () => {
+    /*
+     * Fase 8 do doc 19: este teste exigia que a frase do backend ("Falha real do servidor.")
+     * aparecesse na tela — ou seja, ele PROTEGIA o vazamento. Num carregamento que falha, o
+     * que o servidor diz não ajuda quem está olhando e às vezes carrega vocabulário interno;
+     * a regra do §5.1.5 ("a tela nunca vê a mensagem interna"), até aqui válida só para o Meu
+     * Dia, passa a valer para o produto. O que o teste prova agora é o par: a tela avisa, e
+     * avisa com as palavras do produto.
+     */
     getAccountIntelligencePanelMock
       .mockReset()
       .mockRejectedValue(new ApiError(500, "Falha real do servidor."));
     render(<AccountIntelligencePanel company={company} />);
 
-    await waitFor(() => expect(screen.getByText("Falha real do servidor.")).toBeInTheDocument());
-    expect(screen.getByText("Inteligência indisponível")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Inteligência indisponível")).toBeInTheDocument());
+    expect(screen.getByText(/Não foi possível carregar/)).toBeInTheDocument();
+    expect(screen.queryByText("Falha real do servidor.")).not.toBeInTheDocument();
   });
 
   it("gerar análise dispara a chamada, faz polling e exibe as seções geradas", async () => {

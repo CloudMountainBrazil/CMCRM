@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import {
@@ -48,6 +49,16 @@ function queryParam(name: string): string {
  * real em `GET /ai-runs/:id` até sair de `'em_execucao'` (mesmo padrão de `documents-and-
  * meetings`, Fase 6) — a chamada de IA acontece de verdade no worker do Temporal.
  */
+/**
+ * Fase 8 do doc 19: função pura, fora do componente, pelo mesmo motivo que a Fase 7 extraiu
+ * duas — juntar a condição de vazio com a de erro dentro do JSX empurrou a complexidade
+ * cognitiva do componente de 15 para 16, e o lint do `web` trata isso como erro, não warning.
+ * A regra em si é a do §5.1.5: quem falhou ao ler não afirma que não há nada.
+ */
+function deveAfirmarQueNaoHaExecucoes(runs: AiRunDto[], erro: string | null): boolean {
+  return runs.length === 0 && podeAfirmarVazio(erro);
+}
+
 export function AdminAiRunsPage() {
   const [runs, setRuns] = useState<AiRunDto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -66,13 +77,7 @@ export function AdminAiRunsPage() {
     let cancelled = false;
     listAiRuns()
       .then((data) => !cancelled && setRuns(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as execuções.",
-          ),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "as execuções")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -234,7 +239,7 @@ export function AdminAiRunsPage() {
         </div>
       ) : null}
 
-      {runs.length === 0 ? (
+      {deveAfirmarQueNaoHaExecucoes(runs, error) ? (
         <EmptyState
           title="Nenhuma execução ainda"
           description="Dispare a primeira execução real acima."

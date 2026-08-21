@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
@@ -46,10 +47,7 @@ export function AdminAiAutonomyPage() {
       const [orgSettings, agentList] = await Promise.all([getOrgAiSettings(), listAgents()]);
       return { org: orgSettings, agents: agentList };
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar a autonomia de IA.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "a autonomia de IA"), { cause: err });
     }
   }, []);
   const agents = settingsQuery.data?.agents ?? [];
@@ -99,6 +97,19 @@ export function AdminAiAutonomyPage() {
     } finally {
       setSavingKey(null);
     }
+  }
+
+  /*
+   * Fase 8 do doc 19: o erro vem ANTES do esqueleto. `org` só fica null para sempre quando a
+   * leitura falhou, e era exatamente aí que o gate de baixo prendia a tela — deixando o
+   * `<InlineError>` desta mesma tela inalcançável.
+   */
+  if (error && !org) {
+    return (
+      <AdminLayout active="ia-autonomia" title="Autonomia">
+        <InlineError message={error} variant="banner" />
+      </AdminLayout>
+    );
   }
 
   if (loading || !org) {

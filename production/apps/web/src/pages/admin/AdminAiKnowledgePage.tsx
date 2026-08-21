@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
@@ -33,10 +34,7 @@ export function AdminAiKnowledgePage() {
     try {
       return await listKnowledgeEntries();
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar o conhecimento.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "o conhecimento"), { cause: err });
     }
   }, []);
   const entries = entriesQuery.data ?? [];
@@ -118,11 +116,11 @@ export function AdminAiKnowledgePage() {
           disabled={saving}
           onClick={() => void handleCreate()}
         >
-          {saving ? "Salvando…" : "Adicionar"}
+          {saving ? "Salvando…" : "Adicionar entrada"}
         </Button>
       </SectionCard>
 
-      {entries.length === 0 ? (
+      {entries.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma entrada de conhecimento ainda"
           description="Adicione a primeira entrada acima."

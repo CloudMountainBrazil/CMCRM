@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "design-system";
@@ -73,8 +74,7 @@ export function AdminDataRetentionPage() {
         setRequests(requestRows);
       })
       .catch((err) => {
-        if (!cancelled)
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar.");
+        if (!cancelled) setError(mensagemDeCarregamento(err, "as políticas de retenção"));
       })
       .finally(() => {
         if (!cancelled) setLoaded(true);

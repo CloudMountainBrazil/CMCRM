@@ -1,8 +1,8 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, Button, SkeletonStack } from "design-system";
 import { listAgents, type AgentDto } from "../../api/ai.js";
-import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 
 const SUPPORT_BADGE: Record<
@@ -29,9 +29,7 @@ export function AdminAiSkillsPage() {
   useEffect(() => {
     listAgents()
       .then(setAgents)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Não foi possível carregar os agentes."),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "os agentes")))
       .finally(() => setLoading(false));
   }, []);
 

@@ -134,7 +134,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
           variant="secondary"
           disabled={busy}
           onClick={() =>
-            run(() => setTeamActive(team.id, !team.isActive), "Não foi possível alterar a equipe.")
+            run(() => setTeamActive(team.id, !team.isActive), "Não foi possível salvar a equipe.")
           }
         >
           {team.isActive ? "Desativar" : "Reativar"}
@@ -143,9 +143,9 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
           type="button"
           variant="secondary"
           disabled={busy}
-          onClick={() => run(() => deleteTeam(team.id), "Não foi possível excluir a equipe.")}
+          onClick={() => run(() => deleteTeam(team.id), "Não foi possível remover a equipe.")}
         >
-          Excluir
+          Remover
         </Button>
       </div>
       {error ? <InlineError message={error} className="text-[11px]" /> : null}

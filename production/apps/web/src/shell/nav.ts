@@ -63,7 +63,7 @@ export const NAV_TOP: NavItem[] = [
   { label: "Meu Dia", path: "/app/today", icon: TodayIcon },
   { label: "Calendário", path: "/app/calendar", icon: CalendarIcon },
   {
-    label: "E-Mail",
+    label: "E-mail",
     path: "/app/communications",
     icon: CommunicationsIcon,
     countKey: "communications",

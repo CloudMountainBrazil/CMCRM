@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, SectionCard, Select, SkeletonStack } from "design-system";
@@ -54,11 +55,7 @@ export function AdminAiCredentialsPage() {
         setOrg(data);
         setBudgetInput(String(data.monthlyBudgetUsd));
       })
-      .catch((err) =>
-        setError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar as credenciais de IA.",
-        ),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "as credenciais de IA")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -110,6 +107,15 @@ export function AdminAiCredentialsPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  /* Fase 8 do doc 19: mesmo defeito de ordem de gate de `AdminAiAutonomyPage`. */
+  if (error && !org) {
+    return (
+      <AdminLayout active="ia-credenciais" title="Credenciais de IA">
+        <InlineError message={error} variant="banner" />
+      </AdminLayout>
+    );
   }
 
   if (loading || !org) {

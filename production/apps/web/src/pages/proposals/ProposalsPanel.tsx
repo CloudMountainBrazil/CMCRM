@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, type BadgeVariant, Button, DistributionPieChart } from "design-system";
@@ -88,10 +89,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
     try {
       return await listProposalsByOpportunity(opportunityId);
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar as propostas.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "as propostas"), { cause: err });
     }
   }, [opportunityId]);
   const proposals = proposalsQuery.data ?? [];
@@ -120,11 +118,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
       const detail = await getProposal(proposal.id);
       setDetailById((current) => ({ ...current, [proposal.id]: detail }));
     } catch (err) {
-      setDetailError(
-        err instanceof ApiError
-          ? err.message
-          : "Não foi possível carregar a composição da proposta.",
-      );
+      setDetailError(mensagemDeCarregamento(err, "a composição da proposta"));
     } finally {
       setDetailLoadingId(null);
     }

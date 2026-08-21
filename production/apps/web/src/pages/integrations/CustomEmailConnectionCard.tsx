@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { forwardRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -95,6 +96,21 @@ export function CustomEmailConnectionCard({
     } finally {
       setDisconnecting(false);
     }
+  }
+
+  /*
+   * Fase 8 do doc 19: erro antes do esqueleto. `connection` só fica null para sempre quando a
+   * leitura falhou — e era esse o caso em que o gate de baixo prendia o cartão girando.
+   */
+  if (connectionQuery.error) {
+    return (
+      <SectionCard>
+        <InlineError
+          message={mensagemDeCarregamento(connectionQuery.error, "a conexão de e-mail")}
+          variant="banner"
+        />
+      </SectionCard>
+    );
   }
 
   if (loading || !connection) {

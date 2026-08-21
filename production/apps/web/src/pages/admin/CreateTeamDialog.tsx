@@ -49,7 +49,7 @@ export function CreateTeamDialog({ onCreated }: { onCreated: () => void }) {
     <Dialog
       trigger={
         <Button type="button" variant="secondary">
-          + Nova equipe
+          + Equipe
         </Button>
       }
       title="Nova equipe"

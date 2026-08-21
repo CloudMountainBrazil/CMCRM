@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -235,6 +237,46 @@ export interface CommunicationsQueueViewProps {
   channelFilter?: string;
 }
 
+/**
+ * Fase 8 do doc 19: os três estados que NÃO são "a fila carregou" saem do JSX do componente.
+ *
+ * A cadeia `carregando ? … : erro ? … : vazia ? … : conteúdo` custava três ternários aninhados
+ * dentro de uma função que já passava do limite de complexidade cognitiva do lint do `web`
+ * (onde a regra é erro, não warning). Extraída, a chamada vira um `??` — e a ordem, que é a
+ * parte que importa, fica declarada num lugar só: **erro antes de vazio**, porque quem não
+ * conseguiu ler não sabe se há algo do outro lado (§5.1.5).
+ */
+function estadoDeCargaDaFila(estado: {
+  carregando: boolean;
+  erro: string | null;
+  vazia: boolean;
+  emptyTitle: string;
+  emptyDescription: string;
+}): ReactNode | null {
+  if (estado.carregando) {
+    return (
+      <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
+        <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+  if (estado.erro) {
+    return (
+      <div className="p-6">
+        <InlineError message={estado.erro} variant="banner" />
+      </div>
+    );
+  }
+  if (estado.vazia) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-6">
+        <EmptyState title={estado.emptyTitle} description={estado.emptyDescription} />
+      </div>
+    );
+  }
+  return null;
+}
+
 export function CommunicationsQueueView({
   pageTitle,
   emptyTitle,
@@ -321,15 +363,13 @@ export function CommunicationsQueueView({
         <h1 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
       </div>
 
-      {queue.loading ? (
-        <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
-        </div>
-      ) : communications.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center p-6">
-          <EmptyState title={emptyTitle} description={emptyDescription} />
-        </div>
-      ) : (
+      {estadoDeCargaDaFila({
+        carregando: queue.loading,
+        erro: queue.erroDeCarregamento,
+        vazia: communications.length === 0,
+        emptyTitle,
+        emptyDescription,
+      }) ?? (
         <div className="flex min-h-0 flex-1">
           <ThreadList
             communications={communications}

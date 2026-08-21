@@ -72,15 +72,15 @@ export const REPORT_METRIC_COMPAT: Record<ReportMetric, MetricCompat> = {
 
 export const REPORT_METRIC_LABELS: Record<ReportMetric, string> = {
   pipeline_value: "Valor de pipeline aberto",
-  win_rate: "Win rate",
+  win_rate: "Taxa de vitória",
   sales_cycle_days: "Ciclo de vendas médio (dias)",
   seller_activity: "Atividade por vendedor",
   lead_origin_performance: "Performance por origem de lead",
-  win_rate_trend: "Win rate ao longo do tempo",
+  win_rate_trend: "Taxa de vitória ao longo do tempo",
 };
 
 export const REPORT_DIMENSION_LABELS: Record<ReportDimension, string> = {
-  estagio: "Por estágio",
+  estagio: "Por etapa",
   origem: "Por origem",
   equipe: "Por equipe",
   vendedor: "Por vendedor",

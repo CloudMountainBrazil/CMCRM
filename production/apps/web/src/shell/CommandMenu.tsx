@@ -1,8 +1,8 @@
+import { mensagemDeCarregamento } from "../shared/mensagens.js";
 import { InlineError } from "../shared/InlineError.js";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
-import { ApiError } from "../api/client.js";
 import { searchGlobal, type SearchResultDto, type SearchResultType } from "../api/search.js";
 import { CreateTaskDialog } from "../pages/tasks/CreateTaskDialog.js";
 import { ALL_NAV_ITEMS, type NavItem } from "./nav";
@@ -97,7 +97,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
           if (cancelled) return;
           // Estado vazio honesto: nunca finge resultado quando a busca falha.
           setSearchResults([]);
-          setSearchError(err instanceof ApiError ? err.message : "Não foi possível buscar agora.");
+          setSearchError(mensagemDeCarregamento(err, "os resultados"));
         })
         .finally(() => {
           if (!cancelled) setSearching(false);
@@ -225,7 +225,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                   ) : null}
                   {!searching && !searchError && searchResults.length === 0 ? (
                     <p className="px-2.5 py-2 font-sans text-[12.5px] text-text-soft">
-                      Nenhum resultado real encontrado.
+                      Nenhum resultado para a busca.
                     </p>
                   ) : null}
                   {searchResults.map((result) => {

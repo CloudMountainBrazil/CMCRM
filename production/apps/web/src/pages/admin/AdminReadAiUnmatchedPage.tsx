@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, EmptyState, Input, SkeletonStack } from "design-system";
@@ -45,9 +46,7 @@ export function AdminReadAiUnmatchedPage() {
       const data = await listUnmatchedReadAiMeetings();
       setMeetings(data);
     } catch (err) {
-      setError(
-        err instanceof ApiError ? err.message : "Não foi possível carregar a fila do Read.ai.",
-      );
+      setError(mensagemDeCarregamento(err, "a fila do Read.ai"));
     } finally {
       setLoading(false);
     }
@@ -82,7 +81,7 @@ export function AdminReadAiUnmatchedPage() {
         current
           ? {
               ...current,
-              error: err instanceof ApiError ? err.message : "Não foi possível buscar empresas.",
+              error: mensagemDeCarregamento(err, "as empresas"),
             }
           : current,
       );
@@ -153,7 +152,7 @@ export function AdminReadAiUnmatchedPage() {
     >
       {error ? <InlineError message={error} /> : null}
 
-      {meetings.length === 0 ? (
+      {meetings.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma reunião pendente"
           description="Todo evento recente do Read.ai já foi casado automaticamente ou resolvido."

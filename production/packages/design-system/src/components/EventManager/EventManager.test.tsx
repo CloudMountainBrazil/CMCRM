@@ -82,7 +82,7 @@ describe("EventManager", () => {
     const dialog = await screen.findByText("Detalhes do evento");
     expect(dialog).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Excluir" }));
+    await user.click(screen.getByRole("button", { name: "Remover" }));
     expect(onEventDelete).toHaveBeenCalledWith("ev-1");
     expect(screen.queryByText("Reunião de kickoff")).toBeNull();
   });

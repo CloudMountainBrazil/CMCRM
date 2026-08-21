@@ -196,7 +196,7 @@ export function CreateSalesTargetDialog({
       onCreated();
       handleOpenChange(false);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível cadastrar a meta.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível criar a meta.");
     } finally {
       setSubmitting(false);
     }

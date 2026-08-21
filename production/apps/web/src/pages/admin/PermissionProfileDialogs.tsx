@@ -247,7 +247,7 @@ export function DeleteProfileButton({
       await deletePermissionProfile(profile.id);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível excluir o perfil.");
+      setError(err instanceof ApiError ? err.message : "Não foi possível remover o perfil.");
     } finally {
       setSubmitting(false);
     }
@@ -256,7 +256,7 @@ export function DeleteProfileButton({
   return (
     <div className="flex flex-col items-start gap-1">
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
-        {submitting ? "Excluindo…" : "Excluir perfil"}
+        {submitting ? "Excluindo…" : "Remover perfil"}
       </Button>
       {error ? <InlineError message={error} className="text-[11px]" /> : null}
     </div>

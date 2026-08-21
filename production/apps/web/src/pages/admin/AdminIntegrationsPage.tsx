@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -72,23 +73,37 @@ function clearCallbackFlags() {
 interface IntegrationsData {
   connections: IntegrationConnectionDto[];
   loading: boolean;
+  /** Fase 8 do doc 19: leitura que falhou tem nome próprio — ver `shared/mensagens.ts`. */
+  erroDeCarregamento: string | null;
 }
 
 function useIntegrationsData(): IntegrationsData & { refetch: () => void } {
-  const [data, setData] = useState<IntegrationsData>({ connections: [], loading: true });
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
+  const [data, setData] = useState<Omit<IntegrationsData, "erroDeCarregamento">>({
+    connections: [],
+    loading: true,
+  });
   const [generation, setGeneration] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    listIntegrations().then((connections) => {
-      if (!cancelled) setData({ connections, loading: false });
-    });
+    listIntegrations().then(
+      (connections) => {
+        if (!cancelled) setData({ connections, loading: false });
+      },
+      (erro: unknown) => {
+        if (!cancelled) {
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as integrações"));
+          setData((atual) => ({ ...atual, loading: false }));
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [generation]);
 
-  return { ...data, refetch: () => setGeneration((g) => g + 1) };
+  return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
 function statusBadge(status: IntegrationConnectionDto["status"]): {
@@ -145,7 +160,7 @@ export function AdminIntegrationsPage() {
         text:
           calendarFlags.status === "conectado"
             ? "Google Calendar conectado."
-            : (calendarFlags.message ?? "Falha ao conectar o Google Calendar."),
+            : (calendarFlags.message ?? "Não foi possível conectar o Google Calendar."),
       });
       clearCalendarCallbackFlags();
     }
@@ -159,12 +174,20 @@ export function AdminIntegrationsPage() {
       text:
         flags.status === "conectado"
           ? `${PROVIDER_LABEL[flags.provider]} conectado.`
-          : (flags.message ?? `Falha ao conectar ${PROVIDER_LABEL[flags.provider]}.`),
+          : (flags.message ?? `Não foi possível conectar ${PROVIDER_LABEL[flags.provider]}.`),
     });
     clearCallbackFlags();
     data.refetch();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (data.erroDeCarregamento) {
+    return (
+      <AdminLayout active="integracoes" title="Integrações">
+        <InlineError message={data.erroDeCarregamento} variant="banner" />
+      </AdminLayout>
+    );
+  }
 
   if (data.loading) {
     return (

@@ -310,7 +310,7 @@ function TeamsSubStep({
           className="self-start"
           onClick={() => append({ nome: "" })}
         >
-          + Adicionar equipe
+          + Equipe
         </Button>
         {submitError ? <InlineError message={submitError} /> : null}
       </form>

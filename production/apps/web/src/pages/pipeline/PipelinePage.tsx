@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -103,10 +104,7 @@ export function PipelinePage() {
         dealType: dealTypeFilter === "todos" ? undefined : dealTypeFilter,
       });
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar o pipeline.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "o pipeline"), { cause: err });
     }
   }, [pipelineFilter, dealTypeFilter]);
   const data = pipelineQuery.data;
@@ -201,9 +199,14 @@ export function PipelinePage() {
   }
 
   if (error) {
+    /*
+     * Fase 8 do doc 19: o erro deixa de apagar a rota. A moldura e o cabeçalho continuam —
+     * quem chegou aqui continua sabendo onde está e consegue navegar para outro lugar.
+     */
     return (
-      <div className="px-4 py-6 lg:px-6 lg:py-8">
-        <EmptyState title="Erro ao carregar o pipeline" description={error} />
+      <div className={PAGE_FRAME}>
+        <PageHeader title="Pipeline" subtitle="Visão gerencial do funil" />
+        <InlineError message={error} variant="banner" />
       </div>
     );
   }

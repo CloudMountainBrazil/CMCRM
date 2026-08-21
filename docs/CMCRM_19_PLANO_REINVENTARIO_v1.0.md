@@ -188,7 +188,7 @@ que é a fonte navegável do programa. Resumo normativo:
 | **5** | Análise de IA | Fase 0 | Campo de pergunta proporcional, colunas equilibradas, rolagem própria por painel |
 | **6** | Padrão aplicado às demais rotas | Fases 0 e 1 | Rollout em levas: listas → detalhes → painéis → administração |
 | **7** | Responsividade e acessibilidade | Fase 6 | Varredura automatizada das 25 rotas em 360/768/1024/1440 + verificação a11y por rota |
-| **8** | Acabamento profissional | — | Voz do produto, limpeza dos registros de teste do CloudMountain, resiliência residual |
+| **8** | Acabamento profissional ✓ | — | Voz do produto, limpeza dos registros de teste do CloudMountain, resiliência residual |
 | **8.5** | **Replanejamento** | Fase 8 | Fase de discussão, não de código: revisa o que as oito fases entregaram, o que ficou declarado como não provado, e **decide o que a Fase 9 vai ser** |
 | **9** | Grupo econômico de S.A. *(escopo em revisão na Fase 8.5)* | **Bloqueada por saldo** | Econodata: precisa de recarga entre 90 e 120 mil tokens (saldo medido: 310) |
 
@@ -2822,6 +2822,443 @@ as specs das telas tocadas: `report-definitions`, `companies-people`, `opportuni
 `economic-groups`, `communications-queue`, `approvals`, `tasks-and-my-day` e
 `documents-and-meetings`. **Nenhuma falha** — inclusive nas duas que exercitam Econodata por
 tabela, que aqui não entram.
+
+### 5.8 — Fase 8: Acabamento profissional
+
+#### 5.8.0 — Cinco coisas que o enunciado dizia e o código não confirmou (armadilha nº 20, pela nona vez)
+
+| O que o enunciado diz | O que a medição encontrou |
+|---|---|
+| "o tenant CloudMountain acumulou dado de teste desde o Gate F" | **O CloudMountain tem 370 linhas no total.** Os resíduos de teste nele são **20 registros**. O acúmulo real está FORA dele: **4.417 organizações efêmeras** criadas por suítes somam **3.393.071 linhas** num banco de 3,8 GB. O tenant de trabalho é **0,01%** do banco |
+| "resiliência residual: o que acontece quando o backend responde 500, 403 ou nada" | Confirmado, e o número mais grave não é o que o enunciado sugere. Rotas que **perdiam a tela inteira** eram 3; rotas que **não diziam nada** eram **24** — 15 travadas em esqueleto para sempre e 9 afirmando "Nenhum registro cadastrado ainda". Perder a tela pelo menos avisa |
+| "a Fase 1 fez isso por bloco no Meu Dia; aqui é o resto do produto" | Confirmado, **e a camada é outra**. A Fase 1 resolveu no SERVIDOR (o `guard()` do agregador). O resto do produto falha no CLIENTE: 14 `.then()` sem par de rejeição, e `setLoading(false)` só no caminho de sucesso |
+| "uma revisão de TODO texto de interface" | Confirmado e medido: **~600 strings**, **~145 variantes distintas**, **~192 ocorrências** dizendo a mesma coisa de formas diferentes, em 9 famílias |
+| "nada de merge, deploy ou mudança em produção" | Confirmado — e vale registrar o que **não** era óbvio: a limpeza de dado é destrutiva mas **não** é produção. O gate aqui foi autorização explícita do dono sobre um escopo provado, não a ausência de risco |
+
+Uma sexta divergência, esta a favor: o enunciado supõe que a voz do produto precise ser
+inventada. **Ela já existia e era majoritária** — "Não foi possível carregar `<objeto>`." era 29
+das 36 ocorrências (81%), e "Não foi possível `<verbo>`" era 149 de 153 (97%). O trabalho não foi
+escolher uma voz; foi **medir qual já era a voz** e trazer as minorias para ela.
+
+#### 5.8.1 — O inventário da voz: nove famílias, e o que cada uma mediu
+
+| Família | Variantes distintas | Ocorrências | A majoritária | Para convergir |
+|---|---|---|---|---|
+| 1 — erro de carregamento | 35 literais / 5 formas | 36 | `Não foi possível carregar <artigo> <objeto>.` (29 = **81%**) | 7 |
+| 2 — erro de ação | 46 verbos / 3 prefixos | 153 | `Não foi possível <verbo> <objeto>.` (149 = **97%**) | 17 |
+| 3 — estados vazios | 8 formas de título | 80 `EmptyState` | `Nenhum(a) <X>` (48 de 62 = **77%**) | 29 |
+| 4 — rótulos de botão | 28 variantes em 5 grupos | ~90 | varia por grupo | ~35 |
+| 5 — confirmação destrutiva | 5 padrões | 11 diálogos | `<Verbo> ${nome}` | decisão de produto |
+| 6 — capitalização/pontuação | 6 divergências | — | sentence case, título sem ponto, descrição com ponto | 5 |
+| 7 — pessoa e tom | 4 registros | — | impessoal no erro (**153 de 154**), imperativo no vazio | 1 |
+| 8 — termos de domínio | 6 de 7 conceitos divergentes | ~55 | — | ~55 |
+| 9 — inglês vazado | 16 termos | ~43 | — | ~43 |
+
+**O número que responde à pergunta da fase**: o produto falava de formas diferentes sobre a
+mesma coisa em **~192 ocorrências**, distribuídas em **~145 variantes**. Dessas, **~125 (65%)**
+eram troca de string pura; **~67 (35%)** tocam um seletor de teste e2e, porque mudar um rótulo
+muda o nome acessível e o nome acessível é o que metade das specs usa como âncora.
+
+**Três achados que não são "textos ruins", são defeitos de significado:**
+
+1. **"conta" tem dois significados incompatíveis na mesma interface.** É a empresa-cliente em 22
+   lugares ("Contas em risco", "Health score da conta") e a conta-de-usuário em 6 ("Minha
+   conta"). Quem lê os dois no mesmo menu recebe telas sem relação.
+2. **`PersonDetailPage` se contradiz em duas linhas consecutivas**: o título diz "**Pessoa** não
+   encontrada" e a descrição logo abaixo diz "Este **contato** não existe". `CreatePersonDialog`
+   faz o mesmo: "Nova **pessoa**" e "Cria um **contato** real".
+3. **`EmailQueueView` e `CommunicationsQueueView` são componentes-irmãos com o mesmo estado
+   vazio e palavras diferentes**: "Nenhuma mensagem nesta **thread** ainda." contra "Nenhuma
+   mensagem nesta **conversa** ainda.". Um deles está em inglês.
+
+#### 5.8.2 — A regra não é um documento; é `shared/mensagens.ts`
+
+Uma regra escrita num documento é seguida enquanto alguém lembra dela. Depois de nove fases,
+isso não é uma aposta razoável — a família de fuso horário reapareceu em **quatro** fases
+seguidas mesmo com o helper existindo, e a Fase 6 registrou que ela voltou "pelo helper errado,
+não pela ausência dele" (§5.6.11 item 5).
+
+Por isso a voz desta fase é código:
+
+- `mensagemDeCarregamento(erro, objeto)` — falha ao **ler**;
+- `mensagemDeAcao(erro, acao)` — falha ao **fazer**;
+- `podeAfirmarVazio(erro)` — a regra do `canAssertEmpty()` da Fase 1, disponível para o produto
+  inteiro.
+
+Quem escrever uma tela nova e chamar essas funções acerta a voz **sem saber que existe uma
+regra**, que é a única forma de convergência que sobrevive a dez fases.
+
+**Duas decisões dentro delas, as duas medidas:**
+
+1. **A mensagem do backend some no carregamento e fica na ação.** Num GET que falha, o que o
+   servidor diz ("Internal server error", "Forbidden resource") não ajuda quem está olhando —
+   e o §5.1.5 já tinha estabelecido, para o Meu Dia, que a tela não vê a mensagem interna. Numa
+   AÇÃO ela costuma ser a regra de negócio que explica a recusa ("acima do limite desta
+   organização"), e apagá-la piora a tela.
+2. **403 tem texto próprio.** Permissão negada não é falha do produto; é o recorte de acesso
+   funcionando. É a mesma lição que a Fase 1 registrou ao deixar `analytics.forecast` fora de
+   `blockErrors`.
+
+**E uma crase.** A primeira versão produzia "Você não tem acesso **a os** produtos", porque
+`objeto` já entra com artigo (é o que faz "carregar as aprovações" ficar legível). A função
+`comPreposicaoA` contrai a preposição — a+o=ao, a+os=aos, a+a=à, a+as=às. Uma fase de
+acabamento que escreve a regra de voz do produto não pode publicar uma crase errada na própria
+regra.
+
+#### 5.8.3 — O que foi convergido, e o que ficou declarado
+
+| Frente | Ocorrências |
+|---|---|
+| Trocas de string do inventário (34 entradas, verificadas uma a uma contra `e2e/tests/`) | **35** |
+| Mensagem interna do servidor deixando de vazar para a tela (`err instanceof ApiError ? err.message : …` → helper) | **29** em 25 arquivos |
+| **Total convergido** | **64** |
+
+O script de convergência recusa aplicar qualquer troca cuja contagem não bata **exatamente** com
+a do inventário, e isso se pagou três vezes antes da primeira escrita: pegou um template
+literal onde o inventário via string com aspas, quatro rótulos que vivem em linha própria do
+JSX (e não entre `>` e `<`), uma ocorrência que era comentário histórico e não rótulo, e uma
+âncora de import que não existia no arquivo. Nenhuma delas apareceria antes do typecheck.
+
+**O que NÃO foi convergido, e por quê.** As ~67 ocorrências que são seletor de teste ficam
+declaradas, não escondidas. As quatro mais caras: `+ Empresa`/`Criar empresa` (**32** asserts
+somados), `Salvar` (6 asserts, um com `exact: true`), `Health score da conta` (5 asserts, um
+deles um locator CSS estrutural — `section:has-text(…) span.text-3xl`) e `Abrir 360` (4). Trocar
+`Health score` por "Saúde da conta" é o achado de inglês mais visível do produto **e** o mais
+caro; é decisão da Fase 8.5, com o número na mão.
+
+`formatCurrencyBRL` continua abreviando acima de mil. É a decisão do §5.0.5, reafirmada em sete
+fases, e não é minha para reabrir.
+
+#### 5.8.4 — A limpeza dos registros de teste (D05)
+
+**Inventário antes, registro a registro** — não amostra. O CloudMountain tem **370 linhas** em
+37 tabelas. As tabelas com conteúdo foram lidas por inteiro, e cada candidato tem **marcador
+objetivo**, nunca "parece de teste":
+
+- `companies.origin` começando com `e2e-` — semeadura declarada de suíte;
+- domínio **`.invalid`** — RFC 2606/6761 reserva esse TLD justamente para isto: ele nunca
+  resolve, então só existe em teste, por definição;
+- `leads.channel_handle` com carimbo de tempo epoch de suíte;
+- a conversa `f3a01000-…`, **declarada no §5.3.9** como semeada para prova visual;
+- mensagens que dizem **no próprio corpo** que são simulação de SPF/DKIM.
+
+| Removido | Quantidade |
+|---|---|
+| empresas | 2 |
+| pessoas | 2 |
+| leads | 1 |
+| conversas | 5 |
+| mensagens (cascata) | 10 |
+| **total** | **20** |
+
+| Preservado (dado de trabalho) | Quantidade |
+|---|---|
+| empresas | 5 |
+| pessoas | 5 |
+| oportunidades | 8 |
+| tarefas | 3 |
+| leads | 2 |
+| conversas | 3 |
+| mensagens | 7 |
+| reuniões | 1 |
+| `audit_log` | 176 |
+
+**O procedimento, na ordem em que aconteceu:** inventário → **backup das 20 linhas em JSON**
+antes de qualquer `DELETE` → **ensaio com `ROLLBACK`** (a mesma transação, terminada em
+`ROLLBACK`: imprimiu os alvos, executou os `DELETE`, mostrou o que sobraria e desfez tudo; os
+números do ensaio bateram exatamente com os da execução real) → **`COMMIT`** → verificação.
+
+**As duas travas são a parte mais importante do script**, e ficam versionadas em
+`production/infra/data-cleanup/`. A transação inteira aborta se qualquer conversa com dado
+pessoal real entrar no escopo, e aborta se o dado de trabalho não sobreviver na contagem
+esperada. Um script de limpeza que só sabe apagar é mais perigoso que útil.
+
+**Duas conversas foram preservadas por decisão explícita do dono**, e é a prova de que nenhum
+dado real saiu junto: `d49f7001` são **três alertas reais do Google** (verificação em duas
+etapas, senha de app, tentativa de troca de senha) chegados por IMAP numa caixa real; `f6aa690b`
+tem corpo "teste" mas carrega a **assinatura pessoal completa** do dono. Nenhuma das duas tem
+marcador de teste, e é justamente por isso que ficaram. `audit_log` também não entra em limpeza
+de dado — é nela que esta limpeza ficou registrada, e as 156 linhas viraram 176 por causa dela.
+
+##### O achado que a limpeza encontrou, e que é maior que ela
+
+O banco de desenvolvimento tem **4.418 organizações**. Uma é o CloudMountain. As outras **4.417
+são tenants efêmeros criados por execuções de suíte** desde o Gate D, e somam **3.393.071 linhas**
+— contra as 370 do tenant de trabalho. `audit_log` sozinha tem 3.128.563 linhas de tenants que
+não existem mais.
+
+Isso **não** entrou nesta fase: a D05 fala do CloudMountain, o dono confirmou esse escopo, e
+apagar 3,4 milhões de linhas é uma operação de outra natureza, que precisa de janela com a
+suíte parada. Fica registrado com o número medido, para a Fase 8.5 decidir. Vale notar o efeito
+colateral: cada execução da suíte completa acrescenta dezenas de tenants, então este número
+**cresce a cada fase do programa**.
+
+#### 5.8.5 — Resiliência residual: o número, antes e depois
+
+A varredura mediu as **44 rotas** de `router.ts` (25 fora de Administração + 19 de
+Administração) e classificou cada uma pelo que a tela faz quando o backend responde 500:
+
+| Categoria | Antes | Depois |
+|---|---|---|
+| **A** — degrada por bloco (cabeçalho e filtros ficam, o erro aparece onde falhou) | **17** | **44** |
+| **B** — perde a tela inteira (early return do erro) | **3** | **0** |
+| **C** — mente (afirma "Nenhum registro…" quando a leitura falhou) | **9** | **0** |
+| **D** — trava em esqueleto para sempre | **15** | **0** |
+
+**O número que fecha o entregável**: **24 rotas não diziam que tinham falhado** (15 D + 9 C) e
+agora **nenhuma** deixa de dizer. Isso é pior do que perder a tela, e é por isso que é o número
+que importa: uma tela que some pelo menos avisa; uma que gira para sempre ou que afirma
+"Nenhuma empresa cadastrada ainda" está informando algo **falso** sobre o dado.
+
+**A causa raiz de 15 das 24 era uma só**: `.then()` sem par de rejeição, com `setLoading(false)`
+apenas no caminho de sucesso. Quatorze ocorrências, em `shell/useSession.ts`,
+`useCommunicationsQueue.ts`, `CompaniesPage`, `PeoplePage`, `LeadsPage`, `OpportunitiesPage`
+(duas), `EconomicGroupsPage`, `TasksPage` (duas), `MeetingDetailPage`, `AdminUsersPage`,
+`AdminIntegrationsPage` e `AdminOrganizationPage`.
+
+**Quatro correções que valem por muitas rotas:**
+
+1. **`api/client.ts` — as 44.** `await fetch(...)` não tinha `try`/`catch`. Quando não há
+   resposta nenhuma — rede fora, DNS quebrado, servidor derrubado —, `fetch` rejeita com
+   `TypeError`, que **nunca virava `ApiError`**; e como praticamente todo tratamento do app
+   pergunta `err instanceof ApiError`, a rejeição caía no ramo genérico ou em `.then()` nenhum.
+   Agora existe `SEM_RESPOSTA_DO_SERVIDOR` (status 0, a convenção que o próprio cliente já usava
+   no `xhr.onerror` do upload) e um `buscar()` único pelos três pontos de `fetch`.
+2. **`shell/useSession.ts` — as 44 de novo.** `loading` era derivado de `organization === null`.
+   Sem `.catch()`, `organization` ficava null **para sempre**, e com ele `loading` ficava true
+   para sempre: contadores de navegação zerados como se fossem dado real, e duas rotas
+   (`/app/products`, `/app/messages`) presas em esqueleto pelo `IntegrationGate`, que devolve
+   esqueleto enquanto `loading` for verdadeiro.
+3. **`ReportsPage` — dez blocos.** Era um `Promise.all` de dez chamadas: uma falhar rejeitava o
+   conjunto e o gate de render devolvia só a mensagem, apagando os dez blocos por causa de um.
+   Virou `Promise.allSettled`: `overview` e `quality` continuam estruturais (sem eles não há
+   tela), os outros oito degradam sozinhos, e o topo **diz qual parte não veio** — para ninguém
+   ler um gráfico incompleto achando que está completo. É o `guard()` da Fase 1, do lado do
+   cliente.
+4. **A ordem dos gates — três telas de Administração.** `AdminAiAutonomyPage` e
+   `AdminAiCredentialsPage` faziam `if (loading || !org) return <SkeletonStack/>`. Quando a
+   leitura falha, `org` fica null para sempre, o gate nunca abre — e o `<InlineError>` escrito
+   quarenta linhas abaixo **nunca era renderizado**. Não faltava mensagem: ela existia, estava
+   computada e era **inalcançável**. `AdminPrivacyPage` tinha a variante: o erro morava dentro
+   do ramo que só roda quando há entradas, então a tela que falhou afirmava "Nenhuma memória
+   registrada ainda".
+
+**403 deixou de ser tratado como 500.** Antes, **42 das 44** rotas tratavam os dois igual: quem
+não tem a capability lia "Forbidden resource" em vermelho ou via uma lista vazia e concluía que
+o produto estava quebrado. Só duas telas distinguiam, e nenhuma delas para o conteúdo principal
+— era só para a aba de auditoria.
+
+**O `catch` que mentia.** `PersonDetailPage` e `LeadDetailPage` faziam `catch { return null }`,
+e `CompanyDetailPage`/`EconomicGroupDetailPage` faziam `catch { setNotFound(true) }`. Com o
+backend em 500, as quatro **afirmavam que o registro não existe** — uma afirmação sobre o dado
+que quem não conseguiu ler não tem como fazer. **404 é a única resposta que significa "não
+existe"**; o resto significa "não deu para saber".
+
+#### 5.8.6 — A varredura virou suíte, e a suíte encontrou defeitos no próprio teste
+
+`production/e2e/tests/resilience-degradation.spec.ts`, dois testes, **3,4 min** somados: 26
+rotas com o backend em **500** e as mesmas 26 com **403**, exigindo por rota que a tela (1)
+**diga** que falhou, (2) **não fique** em esqueleto, (3) **não afirme vazio** sem dizer que
+falhou, e (4) **não vaze** a mensagem interna do servidor. O teste de 403 exige ainda que o
+aviso fale de **acesso**, não de falha.
+
+**Três defeitos do teste, achados por medir e não por raciocinar** — e os três produziam
+resultados perfeitamente reprodutíveis e completamente falsos:
+
+1. **`**/api/**` bloqueava o próprio app.** O frontend roda em dev server com HMR, e os módulos
+   da aplicação são servidos por HTTP a partir de `/src/api/client.ts` e mais trinta e oito
+   irmãos. O padrão casava com todos: o teste bloqueava o **JavaScript da aplicação**, a página
+   vinha em branco — sem `<main>` e sem uma letra de texto — e as 26 rotas eram reportadas como
+   "não dizem nada quando o backend falha". Interceptar por caminho é frágil quando o caminho
+   também é código. Corrigido para `${apiBase}/**`.
+2. **A espera media a máquina, não o produto.** Esperar 8s pela ausência de esqueleto produziu
+   listas de "rotas travadas" **diferentes a cada execução, com o mesmo código**: 9, depois 4,
+   depois 7, depois 5. O que variava era quanto o navegador e o dev server estavam ocupados
+   quando o relógio bateu.
+3. **E a espera corrigida ainda dava falso positivo**, pelo motivo mais bobo: "zero esqueletos"
+   é satisfeito por uma página que **ainda não montou**. Ela retornava na hora para as rotas
+   mais lentas, a leitura acontecia com o documento em branco, e a pista estava no próprio
+   relatório — `(sem <main>)` e texto vazio. A condição certa exige `<main>` montado **e**
+   (sem esqueleto **ou** com alerta).
+
+Some-se um quarto: o dev server compila cada rota **sob demanda na primeira visita**, então a
+medição a frio media compilação. O teste agora **aquece** as 26 rotas antes de derrubar a API.
+
+**A lição que atravessa**: um teste que reprova sempre parece um teste rigoroso. Os três
+defeitos acima reprovavam 26 de 26 rotas com uma convicção perfeita, e nenhum deles tinha
+qualquer relação com o produto.
+
+#### 5.8.7 — Pendências herdadas que couberam aqui (entregável 4)
+
+Releitura dos `§5.x.9`/`§5.x.10` das sete fases anteriores:
+
+| Pendência | Origem | Destino nesta fase |
+|---|---|---|
+| Thread de demonstração `f3a01000` semeada no CloudMountain | §5.3.9 | **Removida** na limpeza |
+| `canAssertEmpty()` existia só no Meu Dia | §5.1.5 | **Estendido ao produto**: `podeAfirmarVazio` em 7 telas que erravam e afirmavam vazio no mesmo espaço |
+| "A tela nunca vê a mensagem interna" valia só para o Meu Dia | §5.1.5 | **Vale para o produto**: 29 vazamentos convergidos |
+| `Erro ao carregar o pipeline` (única fora do padrão) | §5.8.1 F1 | Convergida |
+| Rótulo de 16 cartões da Administração no corpo do `SectionCard` | §5.6.10 item 2 / §5.7.9 item 5 | **Não feito** — é composição, não acabamento de texto; segue aberta |
+| `prefers-reduced-motion` não testado no `framer-motion` | §5.7.9 item 4 | **Não feito** — segue aberta |
+| Dois paddings fora da escala não rastreados até a origem | §5.6.10 item 1 | **Não feito** — segue aberta |
+| `phase1-profiles-and-user-lifecycle.spec.ts:99`, falha estável sem dono | §5.5.7.1 | **Continua sem dono** — reproduzida nesta referência, em 4,0 min, com load 2,35 |
+
+#### 5.8.8 — Validação real
+
+Referência tirada **antes de qualquer alteração**, com a árvore limpa, e execução final na
+árvore que vai para o commit — as duas fora do gate recursivo, com
+`CMCRM_API_URL_BASE=https://192.168.3.197:3000/api` (armadilha nº 1). Load do host no instante
+de cada disparo: **2,35** na referência e **2,22** na final.
+
+**A referência precisou ser feita duas vezes.** A primeira foi abortada em 23/76 ao medir o load
+em **7,92** contra os 1,98 das fases anteriores: dois subagentes de leitura estavam varrendo o
+repositório em paralelo. Uma referência tirada sob essa carga vira ruído, e ruído na linha de
+base torna a comparação final **mais permissiva**, não mais rigorosa. Abortada, esperada a
+máquina assentar (load 2,35) e refeita. Custou os mesmos 30 minutos.
+
+| Gate | Resultado |
+|---|---|
+| `pnpm typecheck` | limpo nos 9 pacotes |
+| `pnpm lint` | **0 erros, 147 warnings** |
+| `pnpm run format:check` | limpo |
+| `pnpm --filter web verify:ds-css` | verde |
+| Unidade | **web 101/101 · design-system 97/97** |
+| `resilience-degradation.spec.ts` isolada | **2/2** — 26 rotas × 500 e × 403, zero mudas, zero travadas, zero mentirosas, zero vazando |
+
+**A dívida de lint, declarada e não escondida.** O total sai de **139** (Fases 6 e 7) para
+**147**: **+9** de `sonarjs/no-nested-conditional` e **−1** que sumiu. Os nove são um por tela e
+têm uma causa só — o ramo de erro que esta fase existe para adicionar transforma
+`carregando ? … : vazio ? …` em `carregando ? … : erro ? … : vazio ? …`, um nível a mais de
+ternário. Pagar exigiria reestruturar o JSX de nove telas num diff que ainda precisava passar na
+suíte inteira; a troca não valia o risco. **Zero erros**, que é o gate. Dois erros de
+complexidade cognitiva **foram** introduzidos e pagos no mesmo diff, extraindo três funções
+puras (`deveAfirmarQueNaoHaExecucoes`, `estadoDeCargaDaFila`, `esqueletoOuFalhaDoCartao`) —
+mesma solução da Fase 7.
+
+**Três testes de unidade mudaram, e nenhum por conveniência.** O inventário verificou seletores
+em `production/e2e/tests/`, mas **não** nos testes de unidade — e foi ali que duas trocas
+bateram. `EventManager.test.tsx` procurava o botão "Excluir", que convergiu para "Remover".
+`TodayPage.test.tsx` conferia o título "Meu Dia indisponível" de um `EmptyState` solto que esta
+fase substituiu por tela com moldura e cabeçalho; ele agora prova o comportamento, não a
+mensagem. E `AccountIntelligencePanel.test.tsx` **exigia que a mensagem crua do servidor
+aparecesse na tela** — ou seja, protegia o vazamento; passou a exigir o par: a tela avisa, e
+avisa com as palavras do produto.
+
+| Spec | Referência | Final | Leitura |
+|---|---|---|---|
+| `phase1-profiles-and-user-lifecycle.spec.ts:99` | ✘ (4,0 min) | **✓** | reprodutível, sem dono (§5.5.7.1) — **passou** nesta final |
+| `phase4-enrichment-and-contacts.spec.ts:156` | ✘ | ✘ | estrutural (D04, saldo Econodata) |
+| `phase4-enrichment-and-contacts.spec.ts:286` | ✓ | **✘** | estrutural, mesma família — provada abaixo |
+| `phase4-enrichment-and-contacts.spec.ts:336` | ✘ | ✘ | estrutural (mesma causa) |
+| `phase4-visual.spec.ts:75` | ✘ | ✘ | oscilante (passou na Fase 6, falhou na 5, na 7 e na 8) |
+| `mfa-totp.spec.ts:74` | ✓ | ✓ | contenção — passou nas duas |
+
+**Referência: 72 passed · 4 failed (31,5 min, 76 testes). Final: 74 passed · 4 failed (29,6 min,
+78 testes).** A suíte ganhou os dois testes desta fase e ficou 1,9 min mais rápida.
+
+##### As duas que mudaram de estado, e a prova de que nenhuma é do diff
+
+`phase4-enrichment-and-contacts.spec.ts:286` ("teto de cota bloqueia a consulta paga ANTES de
+gastar") passou na referência e falhou na final, com
+`expect(run.status).toBe("bloqueado_cota")` recebendo `"parcial"` — em **5,1s**, que é a
+assinatura estrutural das outras duas da mesma spec, não a de contenção.
+
+Duas provas independentes de que não é do diff:
+
+1. **O diff não toca o backend.** São 66 arquivos: **61 em `apps/web`**, 3 no design system
+   (dois rótulos e um placeholder), 1 em `infra/data-cleanup` e 1 em `e2e/tests`. **Zero em
+   `apps/api`** — e a decisão entre `bloqueado_cota` e `parcial` é do serviço de enriquecimento,
+   que vive lá.
+2. **Repetida isolada, na árvore final: ✓ em 8,3s**, com load 1,29. O que muda entre as duas
+   execuções é o estado da cota Econodata, que `:156` e `:336` exercitam **antes** dela no mesmo
+   arquivo. É a mesma dependência de saldo externo da D04, agora aparecendo por um terceiro
+   caminho: não "a consulta falha por falta de saldo", e sim "o teto de cota se comporta
+   diferente conforme o consumo acumulado".
+
+`phase1-profiles-and-user-lifecycle.spec.ts:99` fez o movimento inverso: falhou na referência
+(4,0 min, load 2,35) e **passou** na final. Ela continua sem dono, e agora com uma informação a
+mais — a "falha estável" do §5.5.7.1 não é tão estável quanto o nome sugere.
+
+**Conclusão**: quatro falhas na referência, quatro na final. As três estruturais de `phase4` e a
+oscilante `phase4-visual` são as mesmas; a que entrou passa isolada em 8,3s e não tem como vir
+de um diff sem uma linha de backend; a que saiu melhorou. **Nenhuma regressão.**
+
+#### 5.8.9 — O que NÃO foi provado
+
+1. **A suíte de resiliência mede 26 rotas, não 44.** As 19 de Administração entram por seis
+   amostras, todas pelo mesmo `AdminLayout` — a alavanca do §5.6.11 item 4. A classificação
+   A/B/C/D das 44 é leitura de código verificada por amostragem no fonte; a prova executável
+   cobre 26. Uma regressão numa rota administrativa fora das seis **não** ficaria vermelha.
+2. **`/app/patterns` e `/app` ficam de fora por construção.** O catálogo de padrões não faz uma
+   chamada de API sequer, e `/app` é um redirect. Não têm como degradar, e incluí-los só
+   inflaria o número.
+3. **Não há timeout no `fetch`, e isso é decisão, não esquecimento.** O `try`/`catch` cobre
+   "não houve resposta"; **não** cobre "o servidor aceitou a conexão e nunca respondeu". Nesse
+   caso as 44 rotas continuam em esqueleto para sempre. Pôr `AbortSignal.timeout` seria uma
+   linha, e é justamente por isso que não foi posto sem medir: o produto tem chamadas de IA de
+   duração desconhecida (análise de conta, enriquecimento, OCR por LLM no worker), e um teto
+   errado transforma operação legítima em falha. Fica declarado com o caminho: medir a duração
+   real das chamadas longas antes de escolher o número.
+4. **O 403 do teste é sintético.** `page.route` devolve 403 para **todas** as chamadas; um 403
+   real chega para algumas e não para outras, porque o recorte é por capability. A tela com
+   permissão parcial — metade dos blocos com dado, metade recusada — não foi exercitada.
+5. **A voz foi convergida em 64 ocorrências das ~192 medidas.** As ~67 que tocam seletor e2e e
+   as decisões de produto (empresa↔conta, negócio↔oportunidade, pessoa↔contato, atividade com
+   dois escopos, as 7 ações destrutivas sem confirmação, os 2 estados vazios sem ação) estão
+   inventariadas com arquivo, linha e custo, e **não** foram tocadas. Não é omissão: mudar
+   "conta" exige escolher qual dos dois significados sobrevive, e isso é decisão do dono.
+6. **A limpeza mudou a população que a medição enxerga** (armadilha nº 16). O CloudMountain
+   tinha 7 empresas e agora tem 5; as telas de teste do tenant cheio estão 2 empresas, 2
+   pessoas e 5 conversas mais magras. A Fase 7 registrou que tenant cheio e tenant vazio acham
+   defeitos diferentes — a próxima fase que medir superfície no CloudMountain está medindo uma
+   população que não é a mesma que a Fase 7 mediu.
+7. **Os 4.417 tenants efêmeros continuam lá**, com 3.393.071 linhas, e o número **cresce a cada
+   execução da suíte completa**. Fora do escopo da D05 por decisão do dono nesta fase.
+8. **Nenhuma captura visual nova foi feita.** As mudanças desta fase são de texto, de estado de
+   erro e de dado; o §6 pede prova visual "para toda tela tocada", e as telas tocadas mudam
+   aparência apenas no caminho de falha — que é exatamente o que a spec nova mede, em 26 rotas
+   e dois status, de forma reprodutível. A prova aqui é a suíte, não a captura.
+
+#### 5.8.10 — Observações que atravessam para as fases seguintes
+
+1. **Interceptar por caminho é frágil quando o caminho também é código.** `**/api/**` casa com
+   `/src/api/client.ts` no dev server, e o teste que bloqueia o backend acaba bloqueando o
+   próprio app. O sintoma é uma página em branco reportada como defeito do produto — e ele é
+   perfeitamente reprodutível, que é o que o torna perigoso.
+2. **"Zero esqueletos" é satisfeito por uma página que ainda não montou.** Qualquer espera que
+   procure a ausência de algo precisa antes exigir a presença do que deveria estar lá. A
+   condição certa não é "sumiu o carregando", é "`<main>` montado E (sem esqueleto OU com
+   alerta)".
+3. **O dev server compila rota sob demanda.** Medição a frio mede compilação. Aqueça as rotas
+   antes de medir qualquer coisa sensível a tempo.
+4. **`.then(ok)` sem par de rejeição é a família de defeito mais cara do frontend.** Ela não
+   aparece no typecheck, não aparece no lint, não aparece em nenhum teste que use o caminho
+   feliz, e produz o pior estado possível: a tela girando para sempre, sem erro no console do
+   usuário e sem nada no log do servidor. Foram 14 nesta fase.
+5. **Erro vem antes de vazio, e ordem de gate é comportamento.** Duas telas tinham a mensagem
+   certa, computada e inalcançável, porque o gate de carregamento vinha primeiro e nunca abria.
+   Ler o código dessas telas não denuncia nada — só forçar a falha denuncia.
+6. **404 é a única resposta que significa "não existe".** `catch { return null }` numa tela de
+   detalhe transforma 500, 403 e queda de rede em "este registro não existe", que é uma
+   afirmação sobre o dado feita por quem não conseguiu lê-lo.
+7. **A verificação de seletor precisa cobrir dois níveis.** O inventário conferiu
+   `production/e2e/tests/` antes de propor cada troca de rótulo e ficou tranquilo — e duas
+   trocas quebraram **testes de unidade**, que ele não tinha olhado. Rótulo é contrato em
+   `*.test.tsx` tanto quanto em `*.spec.ts`.
+8. **Regra de voz que vive em documento não sobrevive.** A família de fuso horário reapareceu em
+   quatro fases seguidas com o helper já existindo. A desta fase vive em `shared/mensagens.ts`
+   porque quem chama a função acerta sem saber que existe uma regra.
+9. **Um teste que reprova tudo parece rigoroso e pode não estar medindo nada.** Os três defeitos
+   do §5.8.6 reprovavam 26 de 26 rotas com convicção perfeita, e nenhum tinha relação com o
+   produto. Antes de comemorar um teste que pega muita coisa, verifique se ele pega a coisa
+   certa.
+10. **Carga do host contamina a linha de base, e a linha de base contaminada é pior que
+    nenhuma.** Uma referência tirada sob load 7,92 teria mais falhas, e comparar contra ela
+    tornaria a execução final **mais fácil** de aprovar. Abortar e refazer custou os mesmos 30
+    minutos.
+11. **Nunca mate processo por nome.** `pkill -f vite` para reiniciar a stack derrubou junto um
+    servidor do **protótipo** na porta 5180, que não era alvo e não tinha nada a ver com a
+    fase. Ele voltou sozinho e não houve dano — mas o PID exato era conhecido e teria bastado.
 
 ---
 

@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
@@ -39,7 +41,7 @@ export function productReferencePriceNumber(product: Pick<ProductDto, "reference
  * nunca foi portado — adicionado aqui em memória sobre a página já buscada (mesmo padrão já
  * usado para Segmento/Responsável em `CompaniesPage.tsx`, Fase 4 deste plano; não é o filtro
  * de BUSCA por texto que o doc 10 §3 proíbe fazer em memória — `/products` não tem busca por
- * texto no backend hoje, por isso a caixa "Buscar produto ou código..." do protótipo não foi
+ * texto no backend hoje, por isso a caixa "Buscar produto ou código…" do protótipo não foi
  * replicada, registrado como gap real na seção 6).
  */
 export function ProductsPage() {
@@ -166,6 +168,11 @@ export function ProductsPage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : productsQuery.error ? (
+        <InlineError
+          message={mensagemDeCarregamento(productsQuery.error, "os produtos")}
+          variant="banner"
+        />
       ) : products.length === 0 ? (
         <EmptyState
           title="Nenhum produto cadastrado ainda"

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listCommunications, type CommunicationDto } from "../../api/communications.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 
 const POLL_INTERVAL_MS = 15_000;
 
@@ -15,6 +16,7 @@ const POLL_INTERVAL_MS = 15_000;
 export function useCommunicationsQueue(params?: { search?: string }) {
   const search = params?.search ?? "";
   const [data, setData] = useState<CommunicationDto[] | null>(null);
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
   const [prevSearch, setPrevSearch] = useState(search);
 
@@ -33,9 +35,17 @@ export function useCommunicationsQueue(params?: { search?: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    listCommunications(search ? { search } : undefined).then((result) => {
-      if (!cancelled) setData(result);
-    });
+    listCommunications(search ? { search } : undefined).then(
+      (result) => {
+        if (cancelled) return;
+        setErroDeCarregamento(null);
+        setData(result);
+      },
+      (erro: unknown) => {
+        if (cancelled) return;
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "a fila de comunicações"));
+      },
+    );
     return () => {
       cancelled = true;
     };
@@ -46,5 +56,15 @@ export function useCommunicationsQueue(params?: { search?: string }) {
     return () => clearInterval(interval);
   }, []);
 
-  return { data, loading: data === null, refetch: () => setGeneration((g) => g + 1) };
+  return {
+    data,
+    /*
+     * Fase 8 do doc 19: `data === null` significava "ainda não voltou" E "falhou", e a fila
+     * ficava em esqueleto para sempre no segundo caso. A falha agora tem nome próprio, e o
+     * poll de 15s continua tentando — se uma tentativa posterior voltar, o erro se limpa.
+     */
+    loading: data === null && erroDeCarregamento === null,
+    erroDeCarregamento,
+    refetch: () => setGeneration((g) => g + 1),
+  };
 }
