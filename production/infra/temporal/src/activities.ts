@@ -69,6 +69,7 @@ import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type 
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerCommunicationAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
+import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
 /**
@@ -918,7 +919,7 @@ export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): 
   // configurada (regra não-negociável: WhatsApp fica desabilitado sem credencial real, sem
   // quebrar a ingestão em si, que já terminou normalmente acima).
   if (!result.deduplicated && result.newThreadCompanyId && isWhatsappConfiguredForAgentTrigger()) {
-    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId);
+    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId, result.communicationId);
   }
 
   return { communicationId: result.communicationId, deduplicated: result.deduplicated };
@@ -1557,6 +1558,18 @@ export interface RunAiAgentActivityInput {
   conversationId?: string | null;
   /** Fase 20 (copiloto flutuante) — histórico real de turnos anteriores da mesma conversa, só usado pelo agente `copiloto`. */
   history?: Array<{ role: "user" | "assistant"; content: string }> | null;
+  /**
+   * Fase 1 do doc 20, entregável 4 — a conversa REAL que disparou o agente `comunicacao`.
+   *
+   * O gatilho sempre soube qual mensagem chegou; o que faltava era carregar essa informação
+   * até quem lê e quem executa. Sem ela, tanto a tool de leitura quanto o executor caíam em
+   * "a comunicação mais recente da empresa" (`last_message_at`), o que só coincidia com a
+   * conversa certa enquanto o produto tinha um canal só. Com e-mail e WhatsApp ativos na
+   * mesma empresa isso quebra de duas formas reais: o agente pode LER uma thread e o executor
+   * ESCREVER em outra, e o executor roda no momento da APROVAÇÃO — que pode ser horas depois,
+   * quando "a mais recente" já é outra.
+   */
+  communicationId?: string | null;
 }
 
 export interface RunAiAgentActivityResult {
@@ -2055,6 +2068,48 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   // Fase 17, `approvals.service.ts`) e um `PATCH` de decisão devolvia 404 real.
   const relatedOpportunityId = input.targetType === "opportunity" ? input.targetId : typeof actionArgs?.opportunityId === "string" ? actionArgs.opportunityId : null;
 
+  // ─────────────────────────────────────────────────────────────────────────────────────────
+  // Fase 1 do doc 20, entregável 1 — O GATILHO.
+  //
+  // Este é o ponto onde a proposta de um agente vira trabalho: até aqui, sempre uma aprovação
+  // para um humano decidir. A partir desta fase, quando o DONO já promoveu este `actionType`
+  // (D03, decidido na tela de Autonomia e gravado em `ai_agent_settings.auto_action_types`), a
+  // ação é executada direto e o humano continua no controle DEPOIS, pelo desfazer.
+  //
+  // A pergunta é feita à API, e não respondida aqui, por uma razão que não é de conveniência:
+  // os executores reais moram lá, e o produto tem UM executor por ação, nunca dois. Ver
+  // `ai/autonomy-api-client.ts` para as três saídas consideradas e por que esta é a única que
+  // preserva isso.
+  //
+  // Falha ao perguntar, ou resposta `aprovacao`, seguem exatamente pelo caminho de sempre —
+  // a aprovação é criada logo abaixo, e um humano decide. Não há caminho em que a incerteza
+  // vire execução.
+  if (actionType) {
+    const decision = await resolveAutomaticExecution({
+      organizationId,
+      actionType,
+      agentKey: input.agentKey,
+      actionArgs: actionArgs ?? {},
+      targetType: input.targetType,
+      targetId: input.targetId,
+      aiRunId: input.runId,
+      communicationId: input.communicationId ?? null,
+    });
+    if (decision?.mode === "automatico" && decision.result) {
+      // A API executou o efeito real e CONFIRMOU a entrada de desfazer de cada um deles. Quem
+      // finaliza a execução é este worker, e não a API, porque tokens/provedor/modelo/custo
+      // reais só existem aqui (`commonPatch`) — partir isso em dois `ai_runs` deixaria metade
+      // da verdade em cada um.
+      await finishAiRun(db, organizationId, input.runId, {
+        status: "executado",
+        output: { ...outcome.output, ...decision.result.output, executionMode: "automatico", undoLogIds: decision.result.effects.map((effect) => effect.undoLogId) },
+        ...commonPatch,
+      });
+      return { status: "executado" };
+    }
+  }
+  // ─────────────────────────────────────────────────────────────────────────────────────────
+
   try {
     const approvalId = await withTenant(db, { organizationId }, async (trx) => {
       const insertedApproval = await trx
@@ -2087,7 +2142,11 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           proposal_item_id: null,
           label: itemLabel || "Sugestão de agente de IA",
           status: "pendente",
-          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs }),
+          // `communicationId` entra no payload para o executor da APROVAÇÃO saber em qual
+          // conversa escrever (doc 20 Fase 1, entregável 4) — o caminho automático recebe o
+          // mesmo id direto na chamada interna. Aprovações criadas antes desta fase não têm o
+          // campo e o executor cai no comportamento antigo, de propósito.
+          payload: JSON.stringify({ agentKey: input.agentKey, aiRunId: input.runId, actionType, actionArgs, communicationId: input.communicationId ?? null }),
         })
         .execute();
 

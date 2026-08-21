@@ -452,7 +452,7 @@ describe("AiActionsService.undo — reversor real de ai_action_undo_log (doc 14 
     await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
   });
 
-  it("update_lead_field: reverte contact_name para o valor anterior real; recusa quando o anterior era vazio", async () => {
+  it("update_lead_field: reverte contact_name para o valor anterior real, inclusive quando esse valor era vazio", async () => {
     const org = await createSyntheticOrg("fase07-undo-lead");
     const admin = await createSyntheticUser(org, "admin@fase07-undo-lead.test", "org_admin");
 
@@ -493,9 +493,19 @@ describe("AiActionsService.undo — reversor real de ai_action_undo_log (doc 14 
       .executeTakeFirstOrThrow();
     expect(leadAfter.contactName).toBe("Nome original");
 
-    await expect(
-      aiActions.undo(tenantOf(org, admin), admin.email, logEmptyId, admin.id),
-    ).rejects.toMatchObject({ status: 409 });
+    // Fase 1 do doc 20, entregável 3(b) — achado A09 do §5.0. Este caso RECUSAVA com 409 até
+    // aquela fase, e a recusa era honesta: `UpdateLeadDto` não tinha semântica de limpar campo,
+    // então não havia para onde voltar. O contrato passou a ter (`contactName: null`), e é o
+    // caso de uso MAIS COMUM deste actionType — o agente preenche um contact_name vazio, e
+    // 39 de 39 entradas reais medidas no banco de desenvolvimento tinham `previousValue` nulo.
+    // Voltar ao vazio é a reversão correta, e não uma invenção de valor.
+    await aiActions.undo(tenantOf(org, admin), admin.email, logEmptyId, admin.id);
+    const leadEmptyAfter = await getMigratorDb()
+      .selectFrom("leads")
+      .select(["contact_name as contactName"])
+      .where("id", "=", leadEmptyId.id)
+      .executeTakeFirstOrThrow();
+    expect(leadEmptyAfter.contactName).toBeNull();
 
     await getMigratorDb().deleteFrom("organizations").where("id", "=", org.id).execute();
   });

@@ -107,6 +107,8 @@ export interface RunAiAgentInput {
   requestedByUserEmail: string;
   /** Fase 19 (doc 12 §3, Parte B — "Inteligência - Análise de IA") — prompt livre em linguagem natural; só preenchido para o agente `analise-ia` (`targetType`/`targetId` nulos, sem alvo de entidade). Fase 20 (copiloto): também é o texto do novo turno do usuário. */
   prompt: string | null;
+  /** Fase 1 do doc 20, entregável 4 — a conversa real que disparou o agente `comunicacao` (ver `RunAiAgentActivityInput`). */
+  communicationId?: string | null;
   /** Fase 20 (copiloto flutuante) — conversa dona deste turno (`copilot_conversations.id`), só preenchida para o agente `copiloto`; usada pela Activity para persistir a mensagem real do assistente ao final. */
   conversationId?: string | null;
   /**
@@ -1835,7 +1837,13 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
     }
     if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
 
-    const communication = await trx.selectFrom("communications").select(["id", "contact_email as contactEmail", "contact_name as contactName"]).where("company_id", "=", companyId).orderBy("last_message_at", "desc").limit(1).executeTakeFirst();
+    // Fase 1 do doc 20, entregável 4 — a conversa REAL que disparou esta execução, quando o
+    // gatilho a conhece. "A mais recente da empresa" continua como fallback (execução manual
+    // pela tela, e todo `ai_run` criado antes desta fase), mas deixou de ser a única opção: era
+    // ela que fazia o agente ler a thread de e-mail ao ser disparado por uma mensagem de
+    // WhatsApp, numa empresa com as duas ativas.
+    const communicationBase = trx.selectFrom("communications").select(["id", "contact_email as contactEmail", "contact_name as contactName", "contact_phone as contactPhone", "channel"]).where("company_id", "=", companyId);
+    const communication = await (input.communicationId ? communicationBase.where("id", "=", input.communicationId) : communicationBase.orderBy("last_message_at", "desc")).limit(1).executeTakeFirst();
     if (!communication) return { note: "empresa alvo ainda não tem nenhuma comunicação real" };
 
     const message = await trx
@@ -1849,7 +1857,10 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
     if (!message) return { note: "comunicação real sem nenhuma mensagem inbound ainda" };
 
     const body = (message.body ?? "").slice(0, MAX_BODY_CHARS);
-    return { fromEmail: communication.contactEmail, fromName: communication.contactName, sentAt: message.sentAt, body };
+    // `channel` e `fromPhone` entram na resposta porque o modelo precisa saber em qual canal
+    // está para propor um `contactUpdate` conferível: numa thread de WhatsApp não há e-mail do
+    // remetente, e propor um seria propor um dado que o executor vai (corretamente) recusar.
+    return { fromEmail: communication.contactEmail, fromPhone: communication.contactPhone, fromName: communication.contactName, channel: communication.channel, sentAt: message.sentAt, body };
   });
 }
 

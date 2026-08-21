@@ -12,6 +12,8 @@ interface AiAgentRunWorkflowInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
+  /** Fase 1 do doc 20, entregável 4 — a conversa real que disparou o agente `comunicacao`. */
+  communicationId?: string | null;
 }
 
 /**
@@ -56,7 +58,7 @@ async function getClient(): Promise<WorkflowClient> {
  * (activities.ts) faria um UPDATE que não bate em nenhuma linha (perda silenciosa do
  * resultado real da execução).
  */
-export async function triggerCommunicationAgentRun(db: Kysely<Database>, organizationId: string, targetType: "company", targetId: string): Promise<void> {
+export async function triggerCommunicationAgentRun(db: Kysely<Database>, organizationId: string, targetType: "company", targetId: string, communicationId: string | null = null): Promise<void> {
   const runId = randomUUID();
   try {
     await withTenant(db, { organizationId }, (trx) =>
@@ -70,7 +72,7 @@ export async function triggerCommunicationAgentRun(db: Kysely<Database>, organiz
           mode: "real",
           target_type: targetType,
           target_id: targetId,
-          input_snapshot: JSON.stringify({ targetType, targetId }),
+          input_snapshot: JSON.stringify({ targetType, targetId, communicationId }),
           status: "em_execucao",
         })
         .execute(),
@@ -84,6 +86,10 @@ export async function triggerCommunicationAgentRun(db: Kysely<Database>, organiz
       targetId,
       mode: "real",
       requestedByUserEmail: SYSTEM_TRIGGER_EMAIL,
+      // Fase 1 do doc 20, entregável 4 — sem isto, o agente lê e escreve em "a conversa mais
+      // recente da empresa", que numa empresa com e-mail e WhatsApp ativos não é
+      // necessariamente a que acabou de receber a mensagem.
+      communicationId,
     };
 
     const client = await getClient();

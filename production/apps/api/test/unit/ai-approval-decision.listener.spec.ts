@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AiApprovalDecisionListener } from "../../src/modules/ai-agents/ai-approval-decision.listener.js";
+import { AiActionExecutorService } from "../../src/modules/ai-action-execution/ai-action-executor.service.js";
 
 /**
  * Testes de PROTEÇÃO (não de refatoração) — R12/CMCRM-P1-014: este arquivo tem 68/15 de
@@ -14,6 +15,13 @@ import { AiApprovalDecisionListener } from "../../src/modules/ai-agents/ai-appro
  * extrações novas de `draft_communication_reply` (newContact/task/objection), e a gravação de
  * `ai_action_undo_log` (`aiRuns.recordUndoLog`) — verificada como "foi chamada", nunca o
  * conteúdo exato do SQL (isso é responsabilidade do teste de integração do serviço).
+ *
+ * Fase 1 do doc 20: o efeito real saiu do listener para `AiActionExecutorService`, porque a
+ * mesma ação passou a ter dois caminhos (aprovação e automático) e o produto tem UM executor
+ * por ação. Este arquivo é a prova de que a extração foi comportamental-preservada — nenhum
+ * assert foi alterado. O que mudou é a fábrica abaixo (o listener recebe o executor em vez dos
+ * seis serviços de efeito) e o retorno de `applyApprovedContactField`, que passou a carregar o
+ * estado anterior real para o desfazer poder voltar atrás.
  */
 function makeEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -53,13 +61,23 @@ function makeServices() {
       moveStage: vi.fn().mockResolvedValue({ id: "opp-1" }),
     },
     communications: {
-      findLatestByCompany: vi
-        .fn()
-        .mockResolvedValue({ id: "comm-1", contactEmail: "contato@empresa.com" }),
+      findLatestByCompany: vi.fn().mockResolvedValue({
+        id: "comm-1",
+        contactEmail: "contato@empresa.com",
+        contactPhone: null,
+        channel: "email",
+      }),
+      findForAiExecution: vi.fn().mockResolvedValue(null),
       sendMessage: vi.fn().mockResolvedValue(undefined),
     },
     people: {
-      applyApprovedContactField: vi.fn().mockResolvedValue({ id: "person-1" }),
+      applyApprovedContactField: vi.fn().mockResolvedValue({
+        person: { id: "person-1" },
+        created: false,
+        previousPhones: ["+55 11 90000-0000"],
+        previousTitle: null,
+      }),
+      restoreContactField: vi.fn().mockResolvedValue(undefined),
       create: vi.fn().mockResolvedValue({ id: "person-2" }),
     },
     accountObjections: {
@@ -69,7 +87,10 @@ function makeServices() {
 }
 
 function makeListener(services: ReturnType<typeof makeServices>) {
-  return new AiApprovalDecisionListener(
+  // `db` só é usado pelos caminhos de reversão de emergência do contrato de ação automática,
+  // que este arquivo não exercita — o caminho de APROVAÇÃO nunca os chama.
+  const executor = new AiActionExecutorService(
+    undefined as never,
     services.aiRuns as never,
     services.tasks as never,
     services.leads as never,
@@ -77,6 +98,11 @@ function makeListener(services: ReturnType<typeof makeServices>) {
     services.communications as never,
     services.people as never,
     services.accountObjections as never,
+  );
+  return new AiApprovalDecisionListener(
+    services.aiRuns as never,
+    services.leads as never,
+    executor,
   );
 }
 
@@ -420,7 +446,16 @@ describe("AiApprovalDecisionListener", () => {
         expect.anything(),
         expect.objectContaining({
           entityTable: "people",
-          undoPayload: { personId: "person-1", field: "phone" },
+          // Fase 1 do doc 20, entregável 3(a): o undo_payload passou a carregar o estado
+          // ANTERIOR real. Para `phone` é o array INTEIRO, porque o merge não é substituição —
+          // guardar \"o telefone anterior\" não descreveria o estado de quem tinha três. Sem
+          // isto, `AiActionsService` recusava reverter, e o veredito no catálogo era
+          // `nao_reverte`.
+          undoPayload: {
+            personId: "person-1",
+            field: "phone",
+            previousPhones: ["+55 11 90000-0000"],
+          },
         }),
       );
     });

@@ -19,6 +19,8 @@ export interface AiAgentRunWorkflowInput {
   targetId: string | null;
   mode: "real" | "dry_run";
   requestedByUserEmail: string;
+  /** Fase 1 do doc 20, entregável 4 — mantido em sincronia com `RunAiAgentActivityInput` (infra/temporal). */
+  communicationId?: string | null;
   /** Fase 19 (doc 12 §3, Parte B) — prompt livre, só usado pelo agente `analise-ia`. Fase 20 (copiloto): também o texto do novo turno de uma conversa. */
   prompt: string | null;
   /** Fase 20 (copiloto flutuante) — conversa dona deste turno, só usada pelo agente `copiloto`. */

@@ -7,12 +7,18 @@ import {
   PROMOTION_THRESHOLD,
   isEligibleForPromotion,
   rejectionUpperBound,
+  type ActionTypeAudit,
 } from "../../src/modules/ai-autonomy/autonomy-catalog.js";
 
 /**
  * Fase 0 do doc 20 — o catálogo de elegibilidade é uma AFIRMAÇÃO sobre outro arquivo ("o
  * desfazer reverte de fato"), e afirmação sobre código alheio apodrece em silêncio. Estes
- * testes prendem as duas pontas: o que o dispatcher executa e o que o desfazer sabe reverter.
+ * testes prendem as pontas: o que o dispatcher executa e o que o desfazer sabe reverter.
+ *
+ * Fase 1 do doc 20 acrescenta a terceira ponta, que só passou a existir quando a ação ganhou
+ * um segundo caminho: o que o executor AUTOMÁTICO aceita. Um `actionType` elegível que o
+ * caminho automático não sabe executar produz a pior incoerência possível para o dono — ele
+ * liga a promoção na tela, e nada acontece, sem erro nenhum.
  */
 
 function readSource(relativePath: string): string {
@@ -20,10 +26,17 @@ function readSource(relativePath: string): string {
 }
 
 describe("catálogo de elegibilidade x código real", () => {
-  it("cobre exatamente os actionType que o dispatcher do listener executa", () => {
-    const listener = readSource("../../src/modules/ai-agents/ai-approval-decision.listener.ts");
+  it("cobre exatamente os actionType que o dispatcher executa", () => {
+    // Fase 1 do doc 20: o dispatcher saiu do listener para o executor compartilhado, porque a
+    // mesma ação passou a ter dois caminhos (aprovação e automático) e o produto tem UM
+    // executor por ação.
+    const executor = readSource(
+      "../../src/modules/ai-action-execution/ai-action-executor.service.ts",
+    );
+    const switchIndex = executor.indexOf("switch (actionType)");
+    expect(switchIndex, "o dispatcher precisa existir no executor").toBeGreaterThan(-1);
     // Só o `switch (actionType)` do dispatcher: os `case` de string logo depois dele.
-    const dispatcher = listener.slice(listener.indexOf("switch (actionType)"));
+    const dispatcher = executor.slice(switchIndex);
     const executed = new Set(
       [...dispatcher.matchAll(/case "([a-z_]+)":/g)].map((match) => match[1]),
     );
@@ -56,10 +69,45 @@ describe("catálogo de elegibilidade x código real", () => {
     expect(ELIGIBLE_ACTION_TYPES).not.toContain("draft_communication_reply");
   });
 
-  it("'reverte_com_lacuna' não é elegível — é a distinção que a fase existe para não perder", () => {
-    const withGap = ACTION_TYPE_AUDIT.filter((entry) => entry.undoVerdict === "reverte_com_lacuna");
-    expect(withGap.length).toBeGreaterThan(0);
-    for (const entry of withGap) expect(isEligibleForPromotion(entry)).toBe(false);
+  it("'reverte_com_lacuna' não é elegível — é a distinção que o programa existe para não perder", () => {
+    // A Fase 1 fechou as duas lacunas que existiam (`update_lead_field` e o merge de contato de
+    // `draft_communication_reply`), então hoje este conjunto está VAZIO — e é por isso que a
+    // asserção não pode ser "existe pelo menos um". A regra é testada com um caso sintético,
+    // que a prende mesmo quando nenhum `actionType` real a exercita: é a regra que precisa
+    // sobreviver, não a existência de uma lacuna.
+    const sintetico: ActionTypeAudit = {
+      actionType: "create_task",
+      label: "sintético",
+      agentKeys: [],
+      entityTables: ["tasks"],
+      undoVerdict: "reverte_com_lacuna",
+      undoBranch: "n/a",
+      undoReason: "caso sintético do teste",
+      blockedByD02: false,
+    };
+    expect(isEligibleForPromotion(sintetico)).toBe(false);
+
+    for (const entry of ACTION_TYPE_AUDIT) {
+      if (entry.undoVerdict === "reverte_com_lacuna") {
+        expect(isEligibleForPromotion(entry)).toBe(false);
+      }
+    }
+  });
+
+  it("todo actionType elegível tem executor automático — e o contrário também (doc 20 Fase 1)", () => {
+    const contrato = readSource("../../src/modules/ai-autonomy/automatic-action.service.ts");
+    const bloco = contrato.slice(
+      contrato.indexOf("const SUPPORTED_ACTION_TYPES"),
+      contrato.indexOf("export interface AutomaticActionResult"),
+    );
+    const suportados = new Set([...bloco.matchAll(/"([a-z_]+)"/g)].map((match) => match[1]));
+
+    // Elegível sem executor: o dono promove na tela e nada acontece.
+    expect([...ELIGIBLE_ACTION_TYPES].filter((item) => !suportados.has(item))).toEqual([]);
+    // Executor sem elegibilidade: uma ação executaria sem que o desfazer a cubra (D05).
+    expect(
+      [...suportados].filter((item) => !ELIGIBLE_ACTION_TYPES.includes(item as never)),
+    ).toEqual([]);
   });
 });
 
