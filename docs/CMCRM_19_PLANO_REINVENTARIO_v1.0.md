@@ -3642,6 +3642,45 @@ em 310.
    código.** Esta fase foi redefinida pelo dono durante a execução, e o registro guarda as duas
    versões — a pedida e a executada.
 
+
+#### 5.9.11 — Merge e revalidação da base
+
+**PR #38**, base `eng/fase-03-worker-identidade-dados-auditoria-qualidade` (a branch de
+integração da cadeia — **não** `master`, que segue onze fases atrás). Merge em **`394656c`**,
+com autorização do dono, um único arquivo alterado: 350 linhas inseridas e 3 substituídas em
+`docs/CMCRM_19_PLANO_REINVENTARIO_v1.0.md`.
+
+**O gate de CI não se aplica a este PR, e a razão foi verificada em vez de presumida.** O bloco
+`on:` de `.github/workflows/ci.yml` filtra por `paths` — `production/**`,
+`prototype/packages/design-system/**`, o próprio workflow e os arquivos de configuração dos
+scanners. Um diff que toca apenas `docs/` **não dispara workflow nenhum, por desenho**;
+`gh pr checks` devolveu *"no checks reported"* e o PR ficou `MERGEABLE`/`CLEAN`. Registrar isso
+importa porque "sem checks" e "checks vermelhos" se parecem no relatório e significam coisas
+opostas — e a regra do programa é que o gate seja confirmado, nunca suposto.
+
+Base revalidada, com a árvore limpa e sem nenhuma alteração em código de produto:
+
+| Gate | Resultado |
+|---|---|
+| `pnpm lint` | **0 erros, 147 warnings** — o mesmo total do §5.8.8 |
+| `pnpm run format:check` | limpo |
+| Rotas de `router.ts` | **44** (19 de Administração + 25 fora) |
+| Diff | 1 arquivo, só documentação — **zero** em `apps/` e `packages/` |
+
+**Não houve raio de impacto e2e**, pelo motivo do §5.9.8: não existe diff de código para
+regredir, e cada execução da suíte acrescenta dezenas de tenants efêmeros ao problema que esta
+fase acabou de medir e decidir resolver.
+
+**O Artifact do §7 foi republicado no mesmo endereço**: a Fase 8.5 recebeu o chip "✓ Concluída",
+o contador do topo foi para **10 de 10**, o cartão da decisão D04 carrega a emenda, o bloco da
+Fase 9 foi reescrito com a cascata e as seis camadas de fonte, e a seção "Prompt de abertura"
+passou a conter o prompt da Fase 9 já reconciliado — com as vinte armadilhas herdadas, os custos
+medidos da Econodata e os endereços exatos das fontes públicas.
+
+**O programa do doc 19 fecha aqui as dez fases planejadas.** A Fase 9, que era a única bloqueada,
+está desbloqueada e com escopo executável — e o que a destravou não foi dinheiro, foi medir a
+fonte antes de comprá-la.
+
 ---
 
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
