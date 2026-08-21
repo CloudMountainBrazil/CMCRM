@@ -396,7 +396,7 @@ como lição além desta fase: prova visual sem alguém olhando a captura teria 
 
 ### 5.1 — Fase 1: Registro automático do que aconteceu
 
-**Branch**: `eng/autonomia-01-registro-automatico` → PR #NN → merge `HASH` em
+**Branch**: `eng/autonomia-01-registro-automatico` → PR #40 (CI 11/11 verde) → merge `858ac1e` em
 `eng/fase-03-worker-identidade-dados-auditoria-qualidade`
 **Migration**: **nenhuma**. A fase não precisou de tabela nem coluna nova — `auto_action_types`
 (0068) já carrega o estado efetivo da promoção, e tudo o que passou a viajar do gatilho até o
