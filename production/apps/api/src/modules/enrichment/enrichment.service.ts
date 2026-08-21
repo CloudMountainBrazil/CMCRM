@@ -639,7 +639,7 @@ export class EnrichmentService {
     companyId: string,
     runId: string,
     fields: EnrichedField[],
-  ): Promise<{ written: number; skippedManual: number }> {
+  ): Promise<{ written: number; skippedManual: number; suggested: number }> {
     const existing = await trx
       .selectFrom("company_enrichment_fields")
       .select(["field_key as fieldKey", "is_manual as isManual"])
@@ -665,6 +665,8 @@ export class EnrichmentService {
 
     let written = 0;
     let skippedManual = 0;
+    /** Fase 3 do doc 20 — campos estimados, gravados como sugestão em vez de valor efetivo. */
+    let suggested = 0;
     const projectable: EnrichedField[] = [];
     const now = new Date().toISOString();
 
@@ -682,6 +684,50 @@ export class EnrichmentService {
           .where("field_key", "=", field.fieldKey)
           .execute();
         skippedManual += 1;
+        continue;
+      }
+
+      // Fase 3 do doc 20 — **campo estimado nunca entra sozinho**.
+      //
+      // `confidence: 'baixa'` é a própria fonte dizendo que estimou: a Econodata devolve
+      // `origem: "Presumido"` para o que ela deduziu em vez de observar (ver
+      // `confidenceFromOrigin` em `enrichment-fields.ts`). Até esta fase esse campo era gravado
+      // em `value` e projetado na coluna de `companies` exatamente como um dado vindo da Receita
+      // Federal — a regra que o dono fixou ("campo verificável contra fonte entra sozinho; campo
+      // estimado nunca") não estava implementada em lugar nenhum.
+      //
+      // O caminho da sugestão não é novo: é o MESMO que o produto já usa para não sobrescrever
+      // um campo editado à mão (`skippedManual`, logo acima). O estimado fica visível na ficha,
+      // com origem e data ao lado, e vira valor efetivo só quando um humano aceitar.
+      if (field.confidence === "baixa") {
+        await trx
+          .insertInto("company_enrichment_fields")
+          .values({
+            organization_id: organizationId,
+            company_id: companyId,
+            field_key: field.fieldKey,
+            value: null,
+            source: null,
+            source_detail: null,
+            confidence: null,
+            enrichment_run_id: runId,
+            is_manual: false,
+            suggested_value: JSON.stringify(field.value ?? null),
+            suggested_source: field.source,
+            suggested_at: now,
+          })
+          .onConflict((oc) =>
+            oc.columns(["organization_id", "company_id", "field_key"]).doUpdateSet({
+              // `value` NÃO é tocado: se já havia um valor verificado ali, ele continua sendo o
+              // efetivo, e a estimativa fica ao lado como sugestão — nunca por cima.
+              suggested_value: JSON.stringify(field.value ?? null),
+              suggested_source: field.source,
+              suggested_at: now,
+              enrichment_run_id: runId,
+            }),
+          )
+          .execute();
+        suggested += 1;
         continue;
       }
 
@@ -711,11 +757,14 @@ export class EnrichmentService {
         )
         .execute();
       written += 1;
+      // `projectable` é o que vira coluna escalar em `companies` — a fonte que a LISTA usa para
+      // filtrar e ordenar. Um campo estimado nunca chega aqui, e é isso que impede a estimativa
+      // de virar, na prática, o valor do CRM.
       projectable.push(field);
     }
 
     await this.projectToCompanyColumns(trx, companyId, projectable);
-    return { written, skippedManual };
+    return { written, skippedManual, suggested };
   }
 
   /**

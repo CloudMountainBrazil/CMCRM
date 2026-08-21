@@ -783,6 +783,91 @@ rodando por fase, e as três falhas estruturais de `phase4` já são conhecidas 
 
 ---
 
+### 5.3 — Fase 3: Cadastro que se preenche
+
+**Branch**: `eng/autonomia-03-cadastro-que-se-preenche` → PR #NN → merge `HASH` em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`
+**Migration**: **nenhuma** — e essa foi a descoberta que definiu o tamanho da fase. Contadores
+seguem em **66**.
+
+#### A dependência (D07) estava satisfeita, e mais do que se supunha
+
+O motor de enriquecimento em cascata da Fase 9 do doc 19 existe e está completo: vocabulário
+único de campos (`enrichment-fields.ts`), proveniência **por campo**
+(`company_enrichment_fields.source`, `source_detail`, `confidence`, `observed_at`), precedência
+declarada entre fontes (`BRASILAPI_PRECEDENCE`) e projeção nas colunas escalares de `companies`
+para a lista poder filtrar com índice.
+
+Mais que isso: o enriquecimento **já gravava direto**, sem passar por fila de aprovação. O
+"sobe de propor para fazer" do enunciado já estava feito. O que a fase encontrou foi outra
+coisa, e pior.
+
+#### Achado A25 — a regra do dono não estava implementada em lugar nenhum
+
+`confidence` era **gravado e nunca lido**. Um campo que a própria Econodata declara como
+`origem: "Presumido"` — a fonte dizendo que **estimou** em vez de observar — recebia
+`confidence: 'baixa'` e entrava em `value`, era projetado na coluna de `companies` e virava, na
+prática, **o valor do CRM**, exatamente como um dado vindo da Receita Federal.
+
+A regra que o dono já tinha fixado, e que o Artifact do programa listava como entregável desta
+fase — *"campo estimado nunca entra sozinho"* — não existia no código. Não era uma regra frouxa:
+era uma regra ausente.
+
+**A correção não precisou de migration**, e é o tipo de coisa que só aparece lendo o schema antes
+de escrever: `company_enrichment_fields` já tem `suggested_value`/`suggested_source`/
+`suggested_at`, o par que o produto usa desde a Fase 9 do doc 19 para **não sobrescrever um campo
+que um humano editou à mão**. Campo estimado passa pelo mesmo caminho: fica como sugestão
+visível, com origem e data ao lado, e nunca é projetado nas colunas de `companies`. Vira valor
+efetivo só quando um humano aceitar.
+
+O contador `suggested` entrou no resultado do enriquecimento, ao lado de `written` e
+`skippedManual` — a fase não escondeu o que passou a não gravar.
+
+#### Duplicata resolvida sem fila, quando o critério é objetivo
+
+O produto já separava os dois casos em `DedupService.companyDedupCandidates`, e a distinção é
+exatamente a que a fase precisava:
+
+- **`cnpj_igual`**: os dois CNPJs, normalizados, são **idênticos**. Isso é um fato, não uma
+  semelhança — duas empresas com o mesmo CNPJ são a mesma empresa;
+- **`nome_similar`**: trigrama acima de 0,6. Heurística, e heurística não resolve sozinha.
+
+Só o primeiro executa automaticamente (`merge_duplicate_company`), e o executor **reconfere o
+CNPJ no banco** antes de mesclar — não confia no par que o modelo mandou, mesma disciplina do
+`ownerUserId` da Fase 2. Um par com CNPJs diferentes é recusado com o motivo no texto, provado no
+e2e.
+
+**Por que isto é elegível pela D05, e a verificação importou**: a suposição inicial era que merge
+de empresa não teria desfazer real, o que o deixaria fora por definição. Medido: tem.
+`entity_merges` guarda `loser_snapshot` (o registro inteiro) e `reassigned_refs` (a lista exata de
+FKs movidas), e `DedupService.undo` **recria o perdedor com o mesmo id** e reverte só aquelas
+FKs. É um desfazer que reconstrói, não um que apaga — e o e2e prova o ciclo completo.
+
+#### O que NÃO foi provado nesta fase
+
+- **O enriquecimento real chamando a Econodata.** É consulta paga (gasto externo, uma das duas
+  paradas da D06), e é a mesma razão pela qual `phase4-enrichment-and-contacts.spec.ts:156` falha
+  de forma estrutural nesta instalação. A regra do campo estimado está implementada e coberta por
+  typecheck e pelos 277 testes, mas o caminho completo com uma resposta real da fonte não foi
+  exercitado.
+- **Dedup de PESSOAS.** `personDedupCandidates` existe e usa e-mail idêntico como critério
+  objetivo, que é tão sólido quanto o CNPJ. Ficou de fora por escopo: o entregável falava de
+  duplicata de cadastro de empresa, e estender agora seria decidir sozinho que o mesmo critério
+  vale para pessoa — o que é provável, mas não medido.
+
+#### Alertas do GitHub (D08)
+
+Zero malware. Um alerta Alto (`deepmerge-ts` #19), já corrigido nesta cadeia por override, aberto
+porque o Dependabot analisa `master`. Sem Médios ou Baixos.
+
+#### Execução
+
+Typecheck limpo · lint **147 warnings / 0 erros** · format:check limpo · **277/277** testes da
+API · **e2e da fase 2/2** (o merge automático com desfazer que reconstrói, e a recusa do par
+apenas parecido).
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar

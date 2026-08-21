@@ -27,7 +27,8 @@ export type ActionType =
   | "mark_opportunity_at_risk"
   | "sync_meeting_to_crm"
   | "draft_communication_reply"
-  | "triage_inbound_lead";
+  | "triage_inbound_lead"
+  | "merge_duplicate_company";
 
 /**
  * O veredito de reversibilidade (D05: "só é promovível o `actionType` cujo desfazer reverte de
@@ -128,6 +129,17 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch: "AiActionsService.undoLeadTriage (ramo 'leads' com payload.fields)",
     undoReason:
       "o executor lê o estado anterior dos três campos (status, contact_name, owner_user_id) ANTES de escrever e grava os três inteiros no undo_payload, então a reversão volta ao estado exato de antes — inclusive quando esse estado era vazio, que é o caso comum de um inbound novo. Nasce reversível por construção, diferente de update_lead_field, que precisou de uma fase inteira para chegar lá (achado A09). O rascunho de resposta é nota interna e nunca sai para o cliente",
+    blockedByD02: false,
+  },
+  {
+    actionType: "merge_duplicate_company",
+    label: "Duplicata de empresa resolvida",
+    agentKeys: ["qualidade-crm"],
+    entityTables: ["entity_merges"],
+    undoVerdict: "reverte",
+    undoBranch: "AiActionsService.undo — ramo 'entity_merges' via DedupService.undo",
+    undoReason:
+      "o merge guarda o snapshot completo do perdedor (loser_snapshot) e a lista exata de FKs reatribuídas (reassigned_refs), e o desfazer RECRIA o perdedor com o mesmo id e reverte só aquelas FKs — é um desfazer que reconstrói, não um que apaga. Só o critério OBJETIVO executa: os dois CNPJs normalizados precisam ser idênticos, conferido no banco pelo executor e não no que o modelo disse; semelhança de nome nunca resolve sozinha",
     blockedByD02: false,
   },
   {

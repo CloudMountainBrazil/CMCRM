@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AccountObjectionsService } from "../account-objections/account-objections.service.js";
+import { DedupService } from "../dedup/dedup.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { CommunicationsService } from "../communications/communications.service.js";
 import { PERSON_DECISION_ROLES } from "../people/dto/create-person.dto.js";
@@ -135,6 +136,7 @@ export class AiActionExecutorService {
     @Inject(CommunicationsService) private readonly communications: CommunicationsService,
     @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(AccountObjectionsService) private readonly accountObjections: AccountObjectionsService,
+    @Inject(DedupService) private readonly dedup: DedupService,
   ) {}
 
   /** Fase 7 do doc 14 — grava a entrada de undo com `performedByUserId` já resolvido do contexto. */
@@ -285,6 +287,8 @@ export class AiActionExecutorService {
         return this.executeSyncMeetingToCrm(ctx, aiRunId, actionArgs);
       case "triage_inbound_lead":
         return this.executeTriageInboundLead(ctx, aiRunId, actionArgs);
+      case "merge_duplicate_company":
+        return this.executeMergeDuplicateCompany(ctx, aiRunId, actionArgs);
       default:
         return {
           status: "falha_execucao",
@@ -1191,6 +1195,99 @@ export class AiActionExecutorService {
     } catch (err) {
       failures.push(`reply: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  /**
+   * Fase 3 do doc 20 — **duplicata resolvida sem fila, quando o critério é objetivo**.
+   *
+   * O produto já separava os dois casos em `DedupService.companyDedupCandidates`:
+   * - `cnpj_igual`: os dois CNPJs, normalizados, são **idênticos**. Isso é um fato, não uma
+   *   semelhança — duas empresas com o mesmo CNPJ são a mesma empresa, e não há julgamento a
+   *   fazer;
+   * - `nome_similar`: trigrama acima de 0,6. É heurística, e heurística não resolve sozinha.
+   *
+   * Só o primeiro executa automaticamente, e o executor **reconfere o CNPJ no banco** antes de
+   * mesclar — não confia no par que o modelo mandou. Dois ids de empresa com CNPJs diferentes
+   * (ou sem CNPJ) são recusados com o motivo visível, mesma disciplina do `ownerUserId` da
+   * Fase 2.
+   *
+   * **Por que isto é elegível pela D05**: o merge tem desfazer real e verificável —
+   * `entity_merges` guarda `loser_snapshot` e `reassigned_refs`, e `DedupService.undo` recria o
+   * perdedor com o MESMO id e reverte exatamente as FKs daquele merge. Não é um "desfazer" que
+   * apaga: é um que reconstrói.
+   */
+  private async executeMergeDuplicateCompany(
+    ctx: AiActionExecutionContext,
+    aiRunId: string,
+    actionArgs: Record<string, unknown>,
+  ): Promise<AiActionExecutionResult> {
+    const winnerId = typeof actionArgs.winnerId === "string" ? actionArgs.winnerId : "";
+    const loserId = typeof actionArgs.loserId === "string" ? actionArgs.loserId : "";
+    if (!winnerId || !loserId) {
+      return {
+        status: "falha_execucao",
+        errorMessage: "merge_duplicate_company: winnerId/loserId real ausente",
+        effects: [],
+      };
+    }
+
+    const objetivo = await this.sameNormalizedTaxId(ctx, winnerId, loserId);
+    if (!objetivo) {
+      return {
+        status: "falha_execucao",
+        errorMessage:
+          "merge_duplicate_company: as duas empresas não têm o MESMO CNPJ normalizado — só o critério objetivo resolve sem fila, semelhança de nome nunca",
+        effects: [],
+      };
+    }
+
+    const { mergeId } = await this.dedup.merge(
+      ctx.tenantContext,
+      ctx.viewerEmail,
+      "companies",
+      winnerId,
+      loserId,
+    );
+    await this.recordUndo(ctx, aiRunId, {
+      actionType: "merge_duplicate_company",
+      entityTable: "entity_merges",
+      entityId: mergeId,
+      undoPayload: { mergeId, winnerId, loserId },
+    });
+    return {
+      status: "executado",
+      output: { mergeId, winnerId, loserId },
+      effects: [
+        {
+          entityTable: "entity_merges",
+          entityId: mergeId,
+          revert: async () => {
+            await this.dedup.undo(ctx.tenantContext, ctx.viewerEmail, mergeId);
+          },
+        },
+      ],
+    };
+  }
+
+  /**
+   * O critério objetivo, conferido no banco: os dois CNPJs existem, não são vazios depois de
+   * tirar a pontuação, e são iguais. Qualquer outra coisa não é duplicata comprovada.
+   */
+  private async sameNormalizedTaxId(
+    ctx: AiActionExecutionContext,
+    aId: string,
+    bId: string,
+  ): Promise<boolean> {
+    const rows = await withTenant(this.db, ctx.tenantContext, (trx) =>
+      trx
+        .selectFrom("companies")
+        .select(["id", "tax_id as taxId"])
+        .where("id", "in", [aId, bId])
+        .execute(),
+    );
+    if (rows.length !== 2) return false;
+    const [a, b] = rows.map((r) => (r.taxId ?? "").replace(/\D/g, ""));
+    return Boolean(a) && a === b;
   }
 
   /**
