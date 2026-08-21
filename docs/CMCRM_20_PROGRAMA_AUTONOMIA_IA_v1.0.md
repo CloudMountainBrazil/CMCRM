@@ -1,6 +1,6 @@
 # CMCRM — Doc 20: Programa de Autonomia da IA v1.0
 
-**Status**: inventário concluído em 21/08/2026 (medição do catálogo de agentes, do mecanismo de
+**Status**: Fase 0 concluída em 21/08/2026 (1 de 5) · inventário concluído em 21/08/2026 (medição do catálogo de agentes, do mecanismo de
 desfazer e da tabela de aprovações no ambiente real), plano aprovado, execução não iniciada
 **Origem**: pedido do dono em 21/08/2026 — *"existe algum fluxo ou tarefa dentro do CMCRM que
 possamos fazer a IA automatizar? a ideia é que o humano seja um tomador de decisões, e não um
@@ -207,6 +207,190 @@ mediria a si mesmo (A04).
 
 Uma subseção por fase, preenchida **pela conversa que executou a fase**, com o que foi feito,
 o que foi provado e o que ficou pendente. Fase sem subseção aqui conta como aberta.
+
+### 5.0 — Fase 0: Fundação de autonomia
+
+**Branch**: `eng/autonomia-00-fundacao` → PR __PR__ → merge em
+`eng/fase-03-worker-identidade-dados-auditoria-qualidade`
+**Migration**: `0068_ai_autonomy_promotions` (aplicada à mão no dev pelo procedimento do §5.3.10
+do doc 19, por `migrate:test:up` no de teste; os **dois** contadores atualizados, 65 → 66)
+
+#### O que a fase entregou
+
+1. **A medição, com a métrica certa** (`GET /ai/autonomy/acceptance`, tela `/app/admin/ai/autonomy`).
+   Taxa por `actionType` como `aprovados / (aprovados + rejeitados)`, ignorando pendentes. Os
+   pendentes aparecem em coluna própria, **sem janela de tempo**, com a idade do mais antigo —
+   cortá-los pela janela esconderia justamente os que mais importam. As decisões contam por
+   `decided_at` nos últimos 90 dias; a taxa é `null`, e não 0% ou 100%, quando nenhum humano
+   decidiu.
+2. **A auditoria de elegibilidade** (`GET /ai/autonomy/eligibility`). Veredito por `actionType`
+   lido do código que executa o desfazer, com o ramo citado e o motivo em uma frase. Três
+   vereditos, e o do meio é o que a fase existe para não perder: `reverte`,
+   `reverte_com_lacuna`, `nao_reverte`.
+3. **O mecanismo de promoção (D03)** (`GET /ai/autonomy/proposals`,
+   `POST /ai/autonomy/promotions/:actionType`). O sistema propõe com o número na tela; o dono
+   aprova ou recusa; o sistema aplica. Nunca promove sozinho, e recusa a promoção de quem não
+   passou pelo limiar, de quem a D02 bloqueia e de quem a D05 reprova — as três checadas de
+   novo no momento da decisão, não só na leitura.
+4. **O contrato de ação automática** (`POST /ai/autonomy/automatic-executions`).
+5. **O limiar**: 95% de aceite sobre no mínimo **30** decisões humanas, de pelo menos **2**
+   pessoas distintas, em janela de 90 dias.
+
+#### O limiar, e por que N = 30
+
+O que interessa não é a taxa observada, é quanta incerteza ela ainda carrega. Com `n` decisões e
+nenhuma rejeição, o limite superior do IC 95% para a taxa **real** de rejeição é ≈ `3/n` (regra
+dos três). Isso dá a régua inteira:
+
+| n | Limite superior da rejeição real | Leitura |
+|---|---|---|
+| 3 | 100% | três aceites seguidos não são evidência de nada |
+| **30** | **10%** | a incerteza cai a uma ordem de grandeza utilizável |
+| 60 | 5% | sustentaria os 95% com folga total |
+
+**60 foi descartado com motivo declarado**: no volume real de uma organização deste produto,
+exigir 60 decisões humanas do mesmo `actionType` empurraria a primeira promoção para meses
+adiante, e a Fase 0 não produziria decisão nenhuma. O risco residual entre 5% e 10% é absorvido
+por duas travas que já existem: a promoção é proposta e depende do aval do dono (D03), e só é
+promovível o que o desfazer reverte de fato (D05). O número informa a decisão humana; não a
+substitui. A tela mostra esse limite ao lado da taxa, para que "100% de aceite" nunca apareça
+sozinho.
+
+#### Achados medidos nesta fase
+
+**A09 — `update_lead_field` é o mais aceito e é, na prática, irreversível.** É o `actionType` com
+a maior taxa aparente do inventário (67/67). Medido no banco de desenvolvimento em 21/08/2026:
+**39 de 39** entradas de `ai_action_undo_log` para ele têm `previousValue` nulo, e o desfazer
+recusa todas com 409. A causa não é defeito: o caso de uso real do agente Qualidade do CRM é
+**preencher um `contact_name` que estava vazio**, e `UpdateLeadDto` não tem semântica de limpar
+campo. Ele é `reverte_com_lacuna` e **não é elegível** — o oposto do que a taxa sozinha
+recomendaria promover primeiro. Capturar o valor anterior de forma utilizável é trabalho concreto
+e é candidato da Fase 1.
+
+**A10 — "2 pessoas distintas" não separa suíte de gente; o recorte por tenant separa.** O critério
+do enunciado é necessário e **não é suficiente**. Medido em 21/08/2026: `create_task` tem 96
+decisores distintos no banco inteiro, e `orgs ≈ itens` em todas as linhas — cada rodada da suíte
+cria a própria organização e o próprio usuário efêmeros. Das **4673** organizações do banco de
+dev, **4671** carregam carimbo epoch no nome. O que separa de verdade é o recorte por tenant, que
+a RLS já aplica em toda leitura: nos dois tenants de trabalho existe **1** item de IA no total (um
+`draft_communication_reply` pendente no CloudMountain; zero no CMCRM Dev). **Consequência
+esperada e correta**: o painel, aberto hoje num tenant de trabalho, não propõe promoção nenhuma.
+É o resultado certo, e é a prova de que promover pelo número global seria a aposta que a fase veio
+impedir.
+
+**A11 — `recordUndoLog` engole a própria exceção, e sob autonomia isso é o pior estado possível.**
+`AiRunsService.recordUndoLog` captura qualquer erro e apenas registra no log. No caminho de
+aprovação isso é defensável: um humano acabou de ver e autorizar a ação. No caminho automático a
+mesma falha silenciosa produz uma ação que aconteceu, que ninguém aprovou, que ninguém viu, e que
+não pode ser revertida. Por isso o contrato de ação automática **relê** `ai_action_undo_log` depois
+do efeito real e, se a entrada não estiver lá, **reverte a própria ação** e falha alto. Provado no
+e2e.
+
+**A12 — o container de conteúdo do `AdminLayout` não restringe largura.** Achado da prova visual,
+não do código. `mx-auto flex min-w-0 flex-1 flex-col` está dentro de um flex column, e num flex
+column o `min-w-0` não impede o item de estourar pelo próprio `min-content` — o item cresce e quem
+rola é o `<main>` do AppShell. Consequência: **nenhum `overflow-x-auto` abaixo dele ganha largura
+de referência para rolar**, e conteúdo largo empurra a tela inteira para fora da viewport. A
+primeira versão desta tela reproduziu isso em 360 e 768, cortando à direita inclusive o cartão N0,
+que não é desta fase. Corrigir a raiz é mexer no layout de vinte telas de Administração e não é
+trabalho desta fase; **não depender de rolagem horizontal** é — a tabela virou lista de pares
+rótulo/valor abaixo de `md`. Fica registrado para quem for mexer no `AdminLayout`.
+
+**A13 — a primeira versão do teste visual media o documento, e o documento não é quem rola.**
+`document.documentElement.scrollWidth - clientWidth` passava com folga enquanto a captura mostrava
+a tela cortada. A asserção certa é sobre o `<main>` do AppShell, e é ela que está no teste. Vale
+como lição além desta fase: prova visual sem alguém olhando a captura teria aprovado a tela quebrada.
+
+#### Divergências entre o enunciado da fase e o código real
+
+- **O desfazer de `leads` é mais restrito do que o enunciado sugere.** Não é "campo com
+  `previousValue`": é **`contact_name` e só ele** (qualquer outro campo cai em 409), e ainda exige
+  `previousValue` string não-vazia. Ver A09.
+- **O enunciado propõe "ex.: 95% sobre no mínimo N decisões, de pelo menos 2 pessoas distintas"**
+  como se as duas condições bastassem para separar evidência humana de ruído de suíte. Não bastam.
+  Ver A10.
+- **O alerta do Dependabot já estava corrigido nesta cadeia.** Ver abaixo.
+
+#### Decisões de escopo tomadas nesta fase (D06: escolher a leitura mais defensável e registrar)
+
+1. **A promoção é aplicada por `actionType`, não por agente.** A D03 diz "o sistema aplica em
+   `ai_agent_settings`", e a letra foi cumprida — mas em coluna nova (`auto_action_types`), não em
+   `autonomy_level`. Motivo: `autonomy_level` é por agente, e a granularidade real da autonomia não
+   é o agente. O agente Qualidade do CRM propõe `create_task` (que reverte de fato) **e**
+   `update_lead_field` (que não reverte, A09); promover o agente promoveria os dois. `autonomy_level`
+   continua sendo o nível base e não é tocado pela promoção.
+2. **O executor automático cobre `create_task` e `mark_opportunity_at_risk`, não os seis.**
+   `sync_meeting_to_crm` é composto (quatro sub-ações com executor próprio) e
+   `create_meeting_action_items` é um lote. Implementá-los aqui seria duplicar os executores do
+   listener **sem nenhum chamador real para exercitá-los** — eles entram na Fase 1, junto do
+   gatilho.
+3. **O gatilho do worker não foi aberto, e isso é o esperado.** A Fase 0 é a única do programa que
+   não automatiza nada por si (§4). Medido: **não existe canal worker→API** neste produto — o
+   worker escreve direto no banco, e a API não tem scheduler (`@nestjs/schedule` não está instalado;
+   os jobs vivem em Temporal Schedules). Abrir esse canal tem escopo próprio e é trabalho da Fase 1.
+   O contrato existe, é chamável e está provado ponta a ponta pelo endpoint real.
+
+#### O que NÃO foi provado nesta fase
+
+- **O desfazer nunca foi exercido em dado histórico real**: das 253 entradas de
+  `ai_action_undo_log` do banco de dev, **zero** têm `undone_at` preenchido. O e2e desta fase
+  executa um `undo` real de ponta a ponta (cria pelo caminho automático, desfaz pela tela, confirma
+  que a linha sumiu do banco), mas isso prova o mecanismo, não o histórico.
+- **`create_meeting_action_items` não tem nenhuma entrada de desfazer neste banco.** Não é lacuna
+  de código: as 27 aprovações dele são de 10–12/08 e o `ai_action_undo_log` só existe desde 14/08
+  (Fase 7 do doc 14). O veredito `reverte` vem da leitura do código, e o teste de unidade prende
+  essa afirmação ao arquivo real.
+- **A promoção com dado humano de verdade.** Todo o ciclo foi provado com decisões semeadas no
+  banco (mesma tabela, mesmas colunas, usuários reais do tenant). Por A10, dado humano real só
+  aparece com uso real — e é exatamente por isso que a Fase 4 vem por último no programa.
+- **A limpeza dos 3,7 GB de lixo de suíte não foi executada.** O inventário está feito e está
+  acima (4671 de 4673 organizações com carimbo epoch). Não entrou por escopo: a fase já carrega
+  migration, backend, tela e suíte, e a limpeza tem método próprio e obrigatório (backup, ensaio
+  com `ROLLBACK` batendo com a execução real, travas de escopo no script) que não cabe no resto
+  desta janela. Continua liberada pela D06 emendada para quem a executar.
+
+#### Alertas do GitHub (D08)
+
+- **Zero alertas de malware** no início e no fim da fase.
+- **Um alerta aberto, Alta**: `deepmerge-ts` (npm), esgotamento de pilha ao mesclar objetos
+  recursivos, corrigido em 8.0.0. **Já está corrigido nesta cadeia** — o `pnpm-lock.yaml` da branch
+  de integração resolve `deepmerge-ts@8.0.1`, por um override `>=8.0.0` no `package.json` raiz. O
+  alerta permanece aberto porque o Dependabot analisa o **branch padrão**, e `master` segue onze
+  fases atrás com `7.1.5`. Nada a corrigir no código: o alerta se fecha sozinho quando a cadeia de
+  integração chegar em `master`. Nenhum bump foi necessário e nenhum `ignore` foi usado.
+- Nenhum alerta Médio ou Baixo aberto.
+
+#### Execução da suíte
+
+- **Referência** (antes de tocar em qualquer coisa): **74 passed · 4 failed** (33,2 min, 78 testes). As quatro são as estruturais já
+  conhecidas do doc 19: `phase1-profiles-and-user-lifecycle.spec.ts:99` (falha estável sem dono),
+  `phase4-enrichment-and-contacts.spec.ts:156` e `:336`, e `phase4-visual.spec.ts:75`.
+- **Final**: **79 passed · 4 failed** (31,5 min, 83 testes). Os 5 testes a mais são os desta fase, e os
+  5 passam. O número de falhas é o mesmo, mas a COMPOSIÇÃO mudou:
+  `phase1-profiles-and-user-lifecycle.spec.ts:99` **passou** na final e
+  `mfa-totp.spec.ts:74` **falhou** — o movimento inverso que o doc 19 já registrou nas duas
+  execuções anteriores para esse mesmo par. Rodada isolada logo depois, `mfa-totp.spec.ts:74`
+  **passa em 22,0s**; dentro da suíte ela levou 2,0 min antes de falhar. É instabilidade sob
+  carga, e nada neste diff toca MFA, Keycloak ou identidade. As três de `phase4` são as mesmas
+  nas duas execuções. **Sem regressão.**
+- **Carga do host**: load 1-min de **2,33** antes da referência e **3,72** antes da final. A final rodou sob
+  carga MAIOR, o que torna a comparação conservadora: uma referência tirada sob carga alta é que
+  tornaria a comparação permissiva, e aqui foi o contrário.
+
+#### Testes desta fase
+
+- `apps/api/test/unit/autonomy-catalog.spec.ts` — prende o catálogo de elegibilidade ao código
+  real: lê o `switch` do dispatcher de `ai-approval-decision.listener.ts` e os ramos de
+  `ai-actions.service.ts` e exige correspondência **nos dois sentidos**. `actionType` novo no
+  dispatcher sem entrada na auditoria faz a tela mostrar o produto como mais coberto do que é.
+- `e2e/tests/autonomy-foundation.spec.ts` — cinco casos reais: a métrica que ignora pendentes; a
+  elegibilidade lida do código; a promoção recusada por limiar, por D02 e por D05 e aceita quando
+  passa (com `ai_agent_settings` conferido no banco); o contrato de ação automática de ponta a
+  ponta (sem `approval_item` novo, com `ai_run` de `trigger_type` automático, com entrada de
+  desfazer de `approval_id` nulo, e o desfazer executado pela tela apagando a tarefa de verdade);
+  e as capturas nas quatro larguras com a asserção de transbordo sobre o `<main>`.
+- Raio de impacto: **276/276** testes de unidade e integração da API, `migrations-roundtrip` e
+  `migrate-lifecycle` verdes com os contadores em 66.
 
 ---
 

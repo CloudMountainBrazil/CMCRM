@@ -1266,9 +1266,35 @@ export interface AiAgentSettingsTable {
   agent_key: string;
   enabled: ColumnType<boolean, boolean | undefined, boolean>;
   autonomy_level: string | null;
+  /**
+   * Fase 0 do doc 20 (migration 0068) — os `actionType` que o dono promoveu para execução
+   * automática NESTA organização. Recorta por tipo de ação o que `autonomy_level` permitiria
+   * em bloco: o mesmo agente propõe ações com reversibilidade diferente entre si, e só o que
+   * passou pelo limiar entra aqui. Default `[]` — a promoção nunca é automática (D03).
+   */
+  auto_action_types: ColumnType<unknown, string | undefined, string>;
   updated_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `ai-autonomy` (doc 20 Fase 0, migration 0068) — a trilha das decisões do dono
+ * sobre promoção de autonomia. `evidence` congela a medição do momento da decisão: sem ela, a
+ * pergunta "por que este tipo de ação virou automático?" só teria como resposta a taxa de hoje,
+ * que já não é a que sustentou o aval.
+ */
+export interface AiAutonomyPromotionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  action_type: string;
+  /** 'proposta' | 'aprovada' | 'recusada'. */
+  state: string;
+  note: string | null;
+  evidence: ColumnType<unknown, string, string>;
+  decided_by_user_id: string | null;
+  decided_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
 }
 
 /** Dono: módulo `ai-runs` (doc 10 §3 Fase 10) — trace real de cada execução de agente (doc 01 §10.6). */
@@ -1810,4 +1836,5 @@ export interface Database {
   ai_action_undo_log: AiActionUndoLogTable;
   readai_meetings: ReadaiMeetingsTable;
   entity_merges: EntityMergesTable;
+  ai_autonomy_promotions: AiAutonomyPromotionsTable;
 }

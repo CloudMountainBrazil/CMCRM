@@ -170,6 +170,19 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "entity_merges",
+  /**
+   * Fase 0 do doc 20 (migration 0068) — a trilha das decisões de promoção de autonomia. Entra
+   * na exportação pelo mesmo critério de `ai_agent_settings` (que já está nesta lista): é
+   * CONFIGURAÇÃO de governança do tenant, decidida por uma pessoa da organização, e um tenant
+   * restaurado sem ela perderia o registro de por que a IA age sozinha em determinado tipo de
+   * ação — junto da evidência numérica que sustentou cada aval. Vem por último, respeitando a
+   * ordem de criação das migrations.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "ai_autonomy_promotions",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

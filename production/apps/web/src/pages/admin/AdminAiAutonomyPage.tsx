@@ -13,6 +13,7 @@ import {
 } from "../../api/ai.js";
 import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
+import { AutonomyMeasurement } from "./AutonomyMeasurement.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 
 const AUTONOMY_OPTIONS: { value: AutonomyLevel; label: string }[] = [
@@ -149,6 +150,16 @@ export function AdminAiAutonomyPage() {
       </SectionCard>
 
       {error ? <InlineError message={error} /> : null}
+
+      {/*
+        Fase 0 do doc 20 — a medição vem ANTES da configuração de propósito: a pergunta que esta
+        tela passa a responder é "o que já pode virar automático, e com que número", e o ajuste
+        manual por agente é a resposta de exceção, não a primeira coisa a se olhar. Os cartões de
+        agente abaixo ficam intocados — são contrato de duas specs e2e.
+      */}
+      <AutonomyMeasurement />
+
+      <h3 className="mt-2 font-sans text-[13px] font-semibold text-text">Nível base por agente</h3>
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (

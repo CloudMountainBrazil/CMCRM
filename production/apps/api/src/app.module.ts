@@ -9,6 +9,7 @@ import { ObservabilityLoggerModule } from "./observability/logger.module.js";
 import { ActivitiesModule } from "./modules/activities/activities.module.js";
 import { AiAgentsModule } from "./modules/ai-agents/ai-agents.module.js";
 import { AiActionsModule } from "./modules/ai-actions/ai-actions.module.js";
+import { AiAutonomyModule } from "./modules/ai-autonomy/ai-autonomy.module.js";
 import { AccountObjectionsModule } from "./modules/account-objections/account-objections.module.js";
 import { CalendarEventsModule } from "./modules/calendar-events/calendar-events.module.js";
 import { AiKnowledgeModule } from "./modules/ai-knowledge/ai-knowledge.module.js";
@@ -91,6 +92,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     AiMemoryModule,
     AiAgentsModule,
     AiActionsModule,
+    AiAutonomyModule,
     AccountObjectionsModule,
     AuditModule,
     SalesTargetsModule,
