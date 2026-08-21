@@ -970,6 +970,89 @@ sinais novos presentes e escopados ao viewer).
 
 ---
 
+### 5.5 — Balanço do programa
+
+**Encerrado em 21/08/2026**, com as cinco fases executadas e mergeadas na branch de integração.
+
+| Fase | PR | Merge | O que entregou |
+|---|---|---|---|
+| 0 — Fundação de autonomia | #39 | `50e1acf` | medição com a métrica certa, auditoria de elegibilidade, mecanismo de promoção (D03) e o contrato de ação automática |
+| 1 — Registro automático | #40 | `858ac1e` | o canal worker→API, executor único para os dois caminhos, os dois `previousValue` que faltavam, WhatsApp amarrado à conversa certa |
+| 2 — Triagem de lead inbound | #41 | `71849c0` | `triage_inbound_lead`, `list_assignable_users`, e o agente que não existia passando a existir |
+| 3 — Cadastro que se preenche | #42 | `5ecbf3d` | a regra do campo estimado (que não estava implementada) e o merge de duplicata por critério objetivo |
+| 4 — Fila decidida | #43 | `90ddc17` | os dois sinais que faltavam ao assistente, escopados ao vendedor, e a pauta com motivo |
+
+**Nenhuma das cinco fases precisou de migration.** Os contadores seguem em **66** desde a Fase 0,
+e o próximo número livre continua sendo **0069** — o programa inteiro coube no schema que já
+existia, o que é uma medida de quanto do produto já estava construído e quanto faltava era
+**decisão**, não estrutura.
+
+#### O que o produto ganhou
+
+Seis `actionType` no início, **oito** no fim (`triage_inbound_lead`, `merge_duplicate_company`).
+E, mais importante que a contagem: **nenhum `actionType` está em `reverte_com_lacuna`**. No início
+do programa, o mais aceito do inventário (`update_lead_field`, 67/67) era justamente o que o
+desfazer recusava 39 de 39 vezes.
+
+| | antes do programa | depois |
+|---|---|---|
+| `actionType` elegíveis | 4 de 6 | **7 de 8** |
+| com desfazer que reverte de fato | 4 | **8** (o oitavo é bloqueado pela D02, não pela reversibilidade) |
+| caminho automático | nenhum gatilho real | canal worker→API, com 7 `actionType` executáveis |
+| agentes que só informavam | 5 de 10 | 4 de 10 (o de triagem passou a agir) |
+
+#### As três decisões que definiram o programa
+
+1. **Um executor por ação, nunca dois** (Fase 1). Foi ela que decidiu abrir o canal HTTP em vez
+   de reimplementar efeitos no worker. Sem ela, cada correção de segurança precisaria ser feita
+   duas vezes — e a segunda seria esquecida justamente no caminho que ninguém revisa.
+2. **Reversível e promovível são eixos diferentes** (Fases 1 e 3). `draft_communication_reply`
+   passou a reverter de fato e continua permanentemente fora do automático pela D02. É o caso que
+   prova que a régua de segurança não é a régua de qualidade técnica.
+3. **O critério objetivo é o que autoriza automatizar** (Fases 2 e 3). CNPJ idêntico resolve
+   sozinho; nome parecido nunca. Usuário conferido no banco roteia; id vindo do modelo não. A
+   linha não é "a IA acertou muitas vezes", é "existe um fato verificável".
+
+#### O que o programa NÃO entregou, e por quê
+
+- **O ciclo de promoção rodado com decisão humana real.** Era o quarto entregável da Fase 4 e não
+  foi possível: nos dois tenants de trabalho existe 1 item de IA (achado A10), e o resto do
+  volume era lixo de suíte, removido na limpeza. Semear decisões faria o ciclo medir a si mesmo.
+  **O mecanismo está pronto e provado; o que falta é uso.**
+- **A pauta na tela.** `GET /today/agenda` existe, está ordenado e testado; a seção no Meu Dia não
+  foi construída.
+- **Qualquer caminho que fale com o cliente.** A D02 valeu integralmente nas cinco fases, e a
+  única decisão de produto que poderia relaxá-la (acuse de recebimento automático, §5.2) ficou
+  registrada para o dono, não tomada por mim.
+- **Os elos que dependem de gasto externo**: agente propondo de verdade (LLM por rodada),
+  enriquecimento chamando a Econodata, WhatsApp real pela Cloud API.
+
+#### Suíte de fechamento
+
+**96 passed · 2 failed** (31,7 min), com load 1-min de **0,97** ao começar. As duas são as
+estruturais de enriquecimento por CNPJ (`phase4-enrichment:156` e `:336`), que dependem de
+consulta paga à Econodata — a mesma razão registrada no §5.3. `phase4-visual:75`,
+`phase1-profiles:99` e `mfa-totp:74` **passaram**.
+
+Contra a referência medida no início da Fase 1 (**80 passed / 3 failed**), o programa entregou
+**16 testes a mais** e **uma falha a menos**.
+
+#### Doze achados medidos, e o que eles têm em comum
+
+A09, A10, A11 (Fase 0) · A14 a A19 (Fase 1) · A20, A21 (limpeza) · A22 a A24 (Fase 2) · A25
+(Fase 3) · A26, A27 (Fase 4).
+
+O padrão que atravessa quase todos: **o produto afirmava algo que não fazia**. Um agente descrito
+como capaz de qualificar e rotear, com um prompt que o proibia de propor. Um campo `confidence`
+gravado e nunca lido. Uma trilha de auditoria dizendo que alguém autorizou o que ninguém
+autorizou. Uma coluna "Desfazer" afirmando que uma ação reversível não podia ser revertida. Um
+`pkill` procurando uma string que nunca aparece no processo.
+
+Nenhum desses apareceu por leitura de código: todos apareceram ao **medir o comportamento real** —
+rodar, olhar a captura, contar linhas no banco, ler o `ps`. É a razão pela qual o §3 existe.
+
+---
+
 ## §6 — Ritual de fechamento (obrigatório em TODA fase)
 
 1. **Execução de referência antes de tocar em qualquer coisa.** Rodar
