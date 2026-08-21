@@ -14,12 +14,37 @@ function withTraceHeaders(headers: Headers): void {
   headers.set("traceparent", generateTraceparent());
 }
 
+/**
+ * `fetch` **rejeita** quando não houve resposta nenhuma — rede fora, DNS quebrado, servidor
+ * derrubado, TLS recusado. Isso não é um `Response` com status ruim: é um `TypeError` que,
+ * até a Fase 8, subia cru por cima de `request()` e nunca virava `ApiError`. Como praticamente
+ * todo tratamento do app pergunta `err instanceof ApiError`, a rejeição caía no ramo genérico
+ * ou em `.then()` nenhum — e a tela ficava em esqueleto para sempre.
+ *
+ * Status 0 é a convenção que o próprio cliente já usava no upload com progresso
+ * (`xhr.onerror`, ver `apiUploadWithProgress`); esta fase a estende para o resto.
+ */
+export const SEM_RESPOSTA_DO_SERVIDOR = 0;
+
 export class ApiError extends Error {
   readonly status: number;
 
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
+  }
+}
+
+/**
+ * Único ponto de `fetch` do cliente a partir da Fase 8. Os três chamadores (`request`,
+ * `apiUpload`, `apiDownload`) passavam por aqui de qualquer forma; o que muda é que a
+ * ausência de resposta agora tem tipo, status e uma frase que uma pessoa entende.
+ */
+async function buscar(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new ApiError(SEM_RESPOSTA_DO_SERVIDOR, "não foi possível falar com o servidor");
   }
 }
 
@@ -48,7 +73,7 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
     const user = await getActiveUser();
     if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   }
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...rest, headers });
+  const response = await buscar(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
     const message = Array.isArray(body.message)
@@ -108,7 +133,7 @@ export async function apiUpload<T>(path: string, file: File): Promise<T> {
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
   const form = new FormData();
   form.set("file", file);
-  const response = await fetch(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
+  const response = await buscar(`${API_BASE_URL}${path}`, { method: "POST", headers, body: form });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
     const message = Array.isArray(body.message)
@@ -129,7 +154,7 @@ export async function apiDownload(path: string): Promise<{ blob: Blob; fileName:
   const headers = new Headers();
   withTraceHeaders(headers);
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
-  const response = await fetch(`${API_BASE_URL}${path}`, { headers });
+  const response = await buscar(`${API_BASE_URL}${path}`, { headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
     const message = Array.isArray(body.message)

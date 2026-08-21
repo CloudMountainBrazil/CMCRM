@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import {
@@ -90,9 +91,7 @@ export function AdminPipelinesPage() {
         setPipelines(data);
         setError(null);
       })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Não foi possível carregar os pipelines."),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "os pipelines")))
       .finally(() => setLoading(false));
   }
 
@@ -227,7 +226,7 @@ export function AdminPipelinesPage() {
     >
       {error ? <InlineError message={error} /> : null}
 
-      {pipelines.length === 0 ? (
+      {pipelines.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhum pipeline configurado"
           description="Crie o primeiro pipeline para começar a vender."

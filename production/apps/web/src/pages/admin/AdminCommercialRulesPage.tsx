@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Button, Checkbox, SectionCard, SkeletonStack } from "design-system";
@@ -50,12 +51,7 @@ export function AdminCommercialRulesPage() {
         setEscalationEnabled(org.discountEscalationEnabled);
       })
       .catch((err) => {
-        if (!cancelled)
-          setError(
-            err instanceof ApiError
-              ? err.message
-              : "Não foi possível carregar as regras comerciais.",
-          );
+        if (!cancelled) setError(mensagemDeCarregamento(err, "as regras comerciais"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

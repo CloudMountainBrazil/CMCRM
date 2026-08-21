@@ -1,3 +1,4 @@
+import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -267,7 +268,7 @@ function MessageHistory({
   if (messages.length === 0) {
     return (
       <span className="font-sans text-[12px] text-text-muted">
-        Nenhuma mensagem nesta thread ainda.
+        Nenhuma mensagem nesta conversa ainda.
       </span>
     );
   }
@@ -579,6 +580,8 @@ function ReaderPane({
 /** Corpo da tela abaixo do cabeçalho: skeleton de carga, ou trilha de pastas + lista + leitor. */
 function EmailWorkspace(props: {
   loading: boolean;
+  /** Fase 8 do doc 19: a fila que falhou ao carregar diz isso, em vez de girar. */
+  erroDeCarregamento: string | null;
   folder: Folder;
   statusFilter: CommunicationStatus | null;
   folderCounts: Record<Folder, number>;
@@ -592,6 +595,13 @@ function EmailWorkspace(props: {
   leitorNaFrente: boolean;
   readerProps: Parameters<typeof ReaderPane>[0];
 }) {
+  if (props.erroDeCarregamento) {
+    return (
+      <div className="p-6">
+        <InlineError message={props.erroDeCarregamento} variant="banner" />
+      </div>
+    );
+  }
   if (props.loading) {
     return (
       <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">
@@ -614,7 +624,7 @@ function EmailWorkspace(props: {
             title={props.debouncedSearch ? "Nenhum e-mail encontrado" : "Nenhum e-mail nesta pasta"}
             description={
               props.debouncedSearch
-                ? "Nenhuma thread bate com essa busca."
+                ? "Nenhuma conversa bate com essa busca."
                 : "A fila fica vazia até a primeira mensagem real chegar por e-mail (IMAP/SMTP ou OAuth Google/Microsoft já religados)."
             }
           />
@@ -872,7 +882,7 @@ export function EmailQueueView() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-1.5">
-        <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-Mail</h1>
+        <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-mail</h1>
         <Input
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
@@ -893,6 +903,7 @@ export function EmailQueueView() {
 
       <EmailWorkspace
         loading={queue.loading}
+        erroDeCarregamento={queue.erroDeCarregamento}
         folder={folder}
         statusFilter={statusFilter}
         folderCounts={folderCounts}

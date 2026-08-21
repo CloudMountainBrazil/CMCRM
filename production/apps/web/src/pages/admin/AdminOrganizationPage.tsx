@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
@@ -85,6 +86,8 @@ export function AdminOrganizationPage() {
   const [signatureHtml, setSignatureHtml] = useState("");
   const [signatureSaving, setSignatureSaving] = useState(false);
   const [signatureFeedback, setSignatureFeedback] = useState<string | null>(null);
+  /** Fase 8 do doc 19: ver `shared/mensagens.ts` — a tela parava de carregar sem dizer por quê. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +98,16 @@ export function AdminOrganizationPage() {
         setGovernance(governanceStatus);
         setOrganization(org);
         setSignatureHtml(org.emailSignatureTemplate ?? "");
+      })
+      .catch((erro: unknown) => {
+        /*
+         * Fase 8 do doc 19: havia `.finally` (que tirava o esqueleto) e não havia `.catch` —
+         * então a tela saía do carregamento com `platform` em null e dizia "Nenhum heartbeat
+         * real chegou ainda do CMSaaS", afirmando ausência de dado quando o que houve foi
+         * ausência de resposta.
+         */
+        if (!cancelled)
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "os dados da organização"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -159,7 +172,14 @@ export function AdminOrganizationPage() {
       title="Dados e branding"
       description="Gerenciado pelo CMSaaS — dado real, somente leitura nesta tela."
     >
-      {!platform ? (
+      {erroDeCarregamento ? (
+        /*
+         * Fase 8 do doc 19: sem este ramo, uma leitura que falhou caía no texto de baixo e a
+         * tela afirmava que o CMSaaS nunca mandou heartbeat — que é exatamente o que ninguém
+         * sabe quando a resposta não veio.
+         */
+        <InlineError message={erroDeCarregamento} variant="banner" />
+      ) : !platform ? (
         <div className="rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-muted">
           Nenhum heartbeat real chegou ainda do CMSaaS (worker do Temporal ainda não rodou o ciclo,
           ou a instalação não está registrada) — sem dado fabricado aqui, esta seção fica vazia até

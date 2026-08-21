@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useState } from "react";
 import { EventManager, SkeletonStack, type CalendarEvent } from "design-system";
@@ -84,8 +85,7 @@ export function CalendarPage() {
     setLoading(true);
     reload()
       .catch((err: unknown) => {
-        if (!cancelled)
-          setError(errorMessage(err, "Não foi possível carregar os eventos de calendário."));
+        if (!cancelled) setError(mensagemDeCarregamento(err, "os eventos de calendário"));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -113,7 +114,7 @@ const SEVERITY_LABEL: Record<RiskSeverity, string> = {
  * usa o componente exatamente como pensado ("pode ser usado em vários relatórios").
  */
 const DISTRIBUTION_DIMENSIONS = [
-  { value: "estagio", label: "Por estágio" },
+  { value: "estagio", label: "Por etapa" },
   { value: "origem", label: "Por origem do lead" },
   { value: "equipe", label: "Por equipe" },
   { value: "vendedor", label: "Por vendedor" },
@@ -173,6 +174,8 @@ export function ReportsPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** Fase 8 do doc 19: blocos que não vieram, por nome — a tela mostra os que vieram. */
+  const [blocosIndisponiveis, setBlocosIndisponiveis] = useState<string[]>([]);
   const [overview, setOverview] = useState<PipelineOverviewDto | null>(null);
   const [risky, setRisky] = useState<PipelineRiskDto | null>(null);
   const [severityFilter, setSeverityFilter] = useState("todas");
@@ -214,57 +217,83 @@ export function ReportsPage() {
   function reloadForecast() {
     return getForecast()
       .then(setForecast)
-      .catch((err) =>
-        setTargetActionError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar metas de vendas.",
-        ),
-      );
+      .catch((err) => setTargetActionError(mensagemDeCarregamento(err, "metas de vendas")));
   }
 
   useEffect(() => {
-    Promise.all([
-      getPipelineOverview(),
-      getPipelineRisk(),
-      getDataQuality(),
-      listTeams(),
-      listUsers(),
-      getClosingMetrics(),
-      getForecast(),
-      getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
-      getLeadOriginPerformance(),
-      getHealthTrend(30),
-    ])
-      .then(
-        ([
-          overviewDto,
-          riskyList,
-          qualityDto,
-          teamsList,
-          usersList,
-          closingDto,
-          forecastList,
-          sellerActivityList,
-          leadOriginList,
-          trendDto,
-        ]) => {
-          setOverview(overviewDto);
-          setRisky(riskyList);
-          setQuality(qualityDto);
-          setTeams(teamsList);
-          setUsers(usersList);
-          setClosing(closingDto);
-          setForecast(forecastList);
-          setSellerActivity(sellerActivityList);
-          setLeadOrigin(leadOriginList);
-          setTrend(trendDto);
-        },
-      )
-      .catch((err) =>
-        setError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios.",
-        ),
-      )
-      .finally(() => setLoading(false));
+    /*
+     * **Fase 8 do doc 19 — resiliência por bloco, do lado do cliente.**
+     *
+     * Isto era um `Promise.all` de dez chamadas: UMA falhar rejeitava o conjunto, o `.catch`
+     * setava `error`, e o gate de render lá embaixo devolvia só a mensagem — apagando os dez
+     * blocos da tela por causa de um. É o mesmo defeito que o achado A06 descreveu para o Meu
+     * Dia, e a Fase 1 resolveu no servidor com `guard()`: aqui a fonte são dez endpoints
+     * independentes, então o `guard` é o `allSettled`.
+     *
+     * Dois dos dez são estruturais — `overview` e `quality` alimentam o cabeçalho e as abas, e
+     * sem eles não há tela. Esses continuam podendo derrubar o render. Os outros oito degradam
+     * sozinhos: o bloco que falhou some, os demais aparecem, e o topo diz o que faltou.
+     */
+    void (async () => {
+      const [
+        overviewR,
+        riskyR,
+        qualityR,
+        teamsR,
+        usersR,
+        closingR,
+        forecastR,
+        sellerActivityR,
+        leadOriginR,
+        trendR,
+      ] = await Promise.allSettled([
+        getPipelineOverview(),
+        getPipelineRisk(),
+        getDataQuality(),
+        listTeams(),
+        listUsers(),
+        getClosingMetrics(),
+        getForecast(),
+        getSellerActivity(defaultSellerRange.start, defaultSellerRange.end),
+        getLeadOriginPerformance(),
+        getHealthTrend(30),
+      ]);
+
+      const faltando: string[] = [];
+      const aplicar = <T,>(
+        resultado: PromiseSettledResult<T>,
+        nomeDoBloco: string,
+        guardar: (valor: T) => void,
+      ) => {
+        if (resultado.status === "fulfilled") guardar(resultado.value);
+        else faltando.push(nomeDoBloco);
+      };
+
+      aplicar(overviewR, "a visão geral", setOverview);
+      aplicar(riskyR, "os negócios em risco", setRisky);
+      aplicar(qualityR, "a qualidade dos dados", setQuality);
+      aplicar(teamsR, "as equipes", setTeams);
+      aplicar(usersR, "os vendedores", setUsers);
+      aplicar(closingR, "as métricas de fechamento", setClosing);
+      aplicar(forecastR, "o forecast", setForecast);
+      aplicar(sellerActivityR, "a atividade por vendedor", setSellerActivity);
+      aplicar(leadOriginR, "a performance por origem", setLeadOrigin);
+      aplicar(trendR, "a tendência de saúde", setTrend);
+
+      if (overviewR.status === "rejected") {
+        setError(mensagemDeCarregamento(overviewR.reason, "os relatórios"));
+      } else if (qualityR.status === "rejected") {
+        setError(mensagemDeCarregamento(qualityR.reason, "os relatórios"));
+      } else if (faltando.length > 0) {
+        /*
+         * Aviso, não erro de tela: o resto do relatório está aí e é legítimo. O que a frase
+         * precisa dizer é QUAL parte não veio, para ninguém ler um gráfico incompleto achando
+         * que ele está completo.
+         */
+        setBlocosIndisponiveis(faltando);
+      }
+      setLoading(false);
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- carga inicial única, mesmo padrão do efeito de `overview`/`risky`/`quality` acima.
   }, []);
 
@@ -353,6 +382,11 @@ export function ReportsPage() {
       </div>
     );
   }
+
+  const avisoDeBlocosIndisponiveis =
+    blocosIndisponiveis.length > 0
+      ? `Esta tela está incompleta: não foi possível carregar ${blocosIndisponiveis.join(", ")}. O resto do relatório é dado real.`
+      : null;
 
   const riskyFiltered = risky?.items ?? [];
 
@@ -1249,6 +1283,9 @@ export function ReportsPage() {
         title="Relatórios"
         subtitle="Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais."
       />
+      {avisoDeBlocosIndisponiveis ? (
+        <InlineError message={avisoDeBlocosIndisponiveis} variant="banner" />
+      ) : null}
       <Tabs
         ariaLabel="Seções de Relatórios"
         value={activeTab}

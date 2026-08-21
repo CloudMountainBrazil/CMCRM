@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SkeletonStack } from "design-system";
@@ -67,13 +68,7 @@ export function AdminAiActionsPage() {
     setLoading(true);
     listUndoableAiActions()
       .then((data) => !cancelled && setActions(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as ações de IA.",
-          ),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "as ações de IA")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -112,7 +107,7 @@ export function AdminAiActionsPage() {
     >
       {error ? <InlineError message={error} /> : null}
 
-      {actions.length === 0 ? (
+      {actions.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nada para desfazer"
           description="Toda ação real de IA já foi desfeita, ou nenhuma foi executada ainda."

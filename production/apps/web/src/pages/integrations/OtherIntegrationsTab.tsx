@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, Checkbox } from "design-system";
@@ -45,9 +46,7 @@ export function OtherIntegrationsTab({ canConfigure, onConfigured }: OtherIntegr
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(
-            err instanceof ApiError ? err.message : "Não foi possível carregar as integrações.",
-          );
+          setError(mensagemDeCarregamento(err, "as integrações"));
         }
       })
       .finally(() => {

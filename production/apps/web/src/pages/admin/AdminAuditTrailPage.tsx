@@ -1,8 +1,8 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, EmptyState, Select, SkeletonStack } from "design-system";
 import { listAuditLog, type AuditLogEntryDto } from "../../api/audit.js";
-import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -118,10 +118,7 @@ export function AdminAuditTrailPage() {
       });
       return { items: result.items, total: result.total };
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar a trilha de auditoria.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "a trilha de auditoria"), { cause: err });
     }
   }, [entityTable, action, page]);
   const entries = auditQuery.data?.items ?? [];

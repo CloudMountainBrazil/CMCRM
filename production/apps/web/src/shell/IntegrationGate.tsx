@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button, SkeletonStack } from "design-system";
 import { useShellData } from "./useSession.js";
+import { InlineError } from "../shared/InlineError.js";
 
 /**
  * Fase 3 do plano de produção (doc 14 §2, escopos 3 e 4 — decisões D10 e D21) — **guard de rota**
@@ -39,7 +40,18 @@ const COPY: Record<
 };
 
 export function IntegrationGate({ requires, children }: IntegrationGateProps) {
-  const { whatsappConfigured, presalesConfigured, user, loading } = useShellData();
+  const { whatsappConfigured, presalesConfigured, user, loading, motivoDaIndisponibilidade } =
+    useShellData();
+
+  /*
+   * Fase 8 do doc 19: este gate é a razão pela qual `/app/products` e `/app/messages` ficavam
+   * em esqueleto para sempre. Ele devolve o esqueleto enquanto `loading` for verdadeiro, e
+   * `loading` vinha de `organization === null` — que uma falha de carregamento tornava
+   * permanente. Agora a falha do shell tem nome, e o gate diz o que houve em vez de girar.
+   */
+  if (motivoDaIndisponibilidade) {
+    return <InlineError message={motivoDaIndisponibilidade} variant="banner" />;
+  }
 
   if (loading) return <SkeletonStack />;
 

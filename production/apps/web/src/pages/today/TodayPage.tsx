@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, type NavigateFn } from "@tanstack/react-router";
@@ -1112,7 +1113,7 @@ export function TodayPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar o Meu Dia.");
+          setError(mensagemDeCarregamento(err, "o Meu Dia"));
         }
       })
       .finally(() => {
@@ -1144,13 +1145,7 @@ export function TodayPage() {
     if (!customizing || digestPrefs) return;
     getDigestPreferences()
       .then(setDigestPrefs)
-      .catch((err) =>
-        setDigestError(
-          err instanceof ApiError
-            ? err.message
-            : "Não foi possível carregar a preferência de digest.",
-        ),
-      );
+      .catch((err) => setDigestError(mensagemDeCarregamento(err, "a preferência de digest")));
   }, [customizing, digestPrefs]);
 
   async function handleDigestToggle(enabled: boolean) {
@@ -1235,7 +1230,18 @@ export function TodayPage() {
 
   if (loading) return <SkeletonStack />;
   if (!data) {
-    return <EmptyState title="Meu Dia indisponível" description={error ?? "Tente novamente."} />;
+    /*
+     * Fase 8 do doc 19: era um `EmptyState` solto, sem moldura e sem cabeçalho — a rota
+     * inteira sumia e o que restava não parecia mais o produto. A tela continua sem conteúdo
+     * (não há o que mostrar sem o agregador), mas continua sendo a tela do Meu Dia, com o
+     * cabeçalho, a moldura e um caminho de volta.
+     */
+    return (
+      <div className={PAGE_FRAME}>
+        <PageHeader title="Meu Dia" subtitle="Painel do dia" />
+        <InlineError message={error ?? "Não foi possível carregar o Meu Dia."} variant="banner" />
+      </div>
+    );
   }
 
   const { pending, commercial, focus, personalTargets, agenda, team, role, briefing, blockErrors } =

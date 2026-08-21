@@ -14,6 +14,8 @@ import {
   SectionCard,
   SkeletonStack,
 } from "design-system";
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { listPeople, type PersonListItemDto } from "../../api/people.js";
 import { formatLastInteraction } from "../companies/format.js";
 import { CreatePersonDialog } from "./CreatePersonDialog.js";
@@ -56,6 +58,8 @@ export function PeoplePage() {
   const navigate = useNavigate();
   const [people, setPeople] = useState<PersonListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [generation, setGeneration] = useState(0);
 
@@ -68,12 +72,19 @@ export function PeoplePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listPeople(searchQuery).then((data) => {
-        if (!cancelled) {
+      listPeople(searchQuery).then(
+        (data) => {
+          if (cancelled) return;
           setPeople(data);
+          setErroDeCarregamento(null);
           setLoading(false);
-        }
-      });
+        },
+        (erro: unknown) => {
+          if (cancelled) return;
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as pessoas"));
+          setLoading(false);
+        },
+      );
     }, 250);
     return () => {
       cancelled = true;
@@ -198,6 +209,8 @@ export function PeoplePage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : erroDeCarregamento ? (
+        <InlineError message={erroDeCarregamento} variant="banner" />
       ) : people.length === 0 && !searchQuery.trim() ? (
         /**
          * Fase 0 do doc 19: estado vazio **sempre com ação** — reaproveita o mesmo

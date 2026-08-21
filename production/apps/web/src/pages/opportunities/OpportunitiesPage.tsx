@@ -22,6 +22,7 @@ import {
 } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
   listOpportunities,
   moveOpportunityStage,
@@ -139,6 +140,8 @@ export function OpportunitiesPage() {
   const [pipelinesLoaded, setPipelinesLoaded] = useState(false);
   const [opportunities, setOpportunities] = useState<OpportunityListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: uma leitura que falhou não pode virar funil vazio */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState(readQueryFromUrl);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
   const [view, setView] = useState<OpportunityView>(readViewFromUrl);
@@ -147,10 +150,21 @@ export function OpportunitiesPage() {
   const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
-    listPipelines().then((data) => {
-      setPipelines(data);
-      setPipelinesLoaded(true);
-    });
+    listPipelines().then(
+      (data) => {
+        setPipelines(data);
+        setPipelinesLoaded(true);
+      },
+      (erro: unknown) => {
+        /*
+         * O gate de render exige `pipelinesLoaded`; sem marcar o fim da tentativa aqui, uma
+         * falha em `/pipelines` deixava a tela em esqueleto mesmo com as oportunidades já
+         * carregadas — duas fontes, um gate só.
+         */
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "os pipelines"));
+        setPipelinesLoaded(true);
+      },
+    );
   }, []);
 
   /**
@@ -163,12 +177,19 @@ export function OpportunitiesPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- justificado acima: busca real com debounce de 250ms, não um fetch simples de `useAsyncData`.
     setLoading(true);
     const handle = setTimeout(() => {
-      listOpportunities(searchQuery).then((data) => {
-        if (!cancelled) {
+      listOpportunities(searchQuery).then(
+        (data) => {
+          if (cancelled) return;
           setOpportunities(data);
+          setErroDeCarregamento(null);
           setLoading(false);
-        }
-      });
+        },
+        (erro: unknown) => {
+          if (cancelled) return;
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as oportunidades"));
+          setLoading(false);
+        },
+      );
     }, 250);
     return () => {
       cancelled = true;
@@ -494,6 +515,8 @@ export function OpportunitiesPage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : erroDeCarregamento ? (
+        <InlineError message={erroDeCarregamento} variant="banner" />
       ) : pendingValidation && targetStage ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-start gap-2.5 rounded-ds border border-warning bg-warning-bg px-3.5 py-2.5 font-sans text-xs text-warning">

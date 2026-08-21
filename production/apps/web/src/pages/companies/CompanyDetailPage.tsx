@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -107,6 +109,8 @@ export function CompanyDetailPage() {
   const [auditForbidden, setAuditForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  /** Fase 8 do doc 19: falhar ao ler não é o mesmo que não existir. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   /**
    * Fase 4 do doc 14: o enriquecimento altera colunas da própria empresa (razão social, CNAE,
    * situação cadastral, headcount) e cria contatos novos. Sem um gatilho de recarga, a ficha
@@ -144,11 +148,16 @@ export function CompanyDetailPage() {
         setCommunications(communicationData);
         setLoading(false);
       })
-      .catch(() => {
-        if (!cancelled) {
-          setNotFound(true);
-          setLoading(false);
-        }
+      .catch((erro: unknown) => {
+        if (cancelled) return;
+        /*
+         * Fase 8 do doc 19: 404 significa "esta empresa não existe"; 500, 403 e queda de rede
+         * significam "não deu para saber". Traduzir os três como "não encontrada" fazia a tela
+         * afirmar algo sobre o dado que ela não conseguiu ler.
+         */
+        if (erro instanceof ApiError && erro.status === 404) setNotFound(true);
+        else setErroDeCarregamento(mensagemDeCarregamento(erro, "esta empresa"));
+        setLoading(false);
       });
     // `GET /audit-log` é restrito a `org_admin` (Fase 11 do Gate F, decisão original) —
     // buscado à parte para um 403 real (perfil sem a permissão) não derrubar o resto da
@@ -173,6 +182,14 @@ export function CompanyDetailPage() {
         aria-busy="true"
       >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+
+  if (erroDeCarregamento) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError message={erroDeCarregamento} variant="banner" />
       </div>
     );
   }

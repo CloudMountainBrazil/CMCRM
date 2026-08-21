@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, type BadgeVariant, Button, EmptyState, SkeletonStack } from "design-system";
@@ -52,10 +53,7 @@ export function ApprovalsPage() {
     try {
       return await listApprovals();
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar as aprovações.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "as aprovações"), { cause: err });
     }
   }, []);
   const approvals = approvalsQuery.data ?? [];
@@ -130,7 +128,7 @@ export function ApprovalsPage() {
 
       {error ? <InlineError message={error} /> : null}
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma aprovação nesta fila"
           description={

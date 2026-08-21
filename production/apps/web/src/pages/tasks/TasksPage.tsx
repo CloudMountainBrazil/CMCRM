@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -78,6 +80,8 @@ export function TasksPage() {
 
   const [tasks, setTasks] = useState<TaskDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: leitura que falhou não vira lista vazia — ver `shared/mensagens.ts`. */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(ALL_FILTER);
   const [priorityFilter, setPriorityFilter] = useState(ALL_FILTER);
@@ -94,19 +98,27 @@ export function TasksPage() {
 
   useEffect(() => {
     let cancelled = false;
-    listTasks().then((data) => {
-      if (!cancelled) {
+    listTasks().then(
+      (data) => {
+        if (cancelled) return;
         setTasks(data);
+        setErroDeCarregamento(null);
         setLoading(false);
-      }
-    });
+      },
+      (erro: unknown) => {
+        if (cancelled) return;
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "as tarefas"));
+        setLoading(false);
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [generation]);
 
   useEffect(() => {
-    listUsers().then(setUsers);
+    /* Falha aqui só esvazia o seletor de responsável; a lista de tarefas não depende dela. */
+    listUsers().then(setUsers, () => setUsers([]));
   }, []);
 
   /**
@@ -265,7 +277,9 @@ export function TasksPage() {
   ];
 
   let tasksBody: ReactNode;
-  if (loading) {
+  if (erroDeCarregamento) {
+    tasksBody = <InlineError message={erroDeCarregamento} variant="banner" />;
+  } else if (loading) {
     tasksBody = (
       <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
         <SkeletonStack widths={["30%", "70%", "50%"]} />
@@ -296,7 +310,7 @@ export function TasksPage() {
     tasksBody = (
       <EmptyState
         title="Nenhum resultado para os filtros aplicados"
-        description="Ajuste os filtros ou limpe-os para ver todas as tarefas."
+        description="Ajuste os filtros ou limpe-os para ver todos os registros."
         action={
           <Button variant="secondary" onClick={clearFilters}>
             Limpar filtros

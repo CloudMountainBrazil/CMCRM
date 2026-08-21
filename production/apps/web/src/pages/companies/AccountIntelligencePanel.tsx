@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -665,10 +666,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
     try {
       return await listAccountObjections(company.id);
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar as objeções reais.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "as objeções reais"), { cause: err });
     }
   }, [company.id]);
   const [objections, setObjections] = useState<AccountObjectionDto[]>([]);
@@ -728,13 +726,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
           });
         }
       })
-      .catch((err) =>
-        setError(
-          err instanceof ApiError
-            ? err.message
-            : "Não foi possível carregar a inteligência da conta.",
-        ),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "a inteligência da conta")))
       .finally(() => setLoading(false));
     return () => {
       if (pollRef.current) window.clearInterval(pollRef.current);

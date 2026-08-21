@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
@@ -28,6 +30,36 @@ function statusBadge(status: CalendarConnectionSummaryDto["status"]): {
  * diferente do `CustomEmailConnectionCard` (IMAP/SMTP), que precisa de um diálogo com
  * host/porta/credencial porque não existe handshake de consentimento ali.
  */
+/**
+ * Fase 8 do doc 19: os dois estados que antecedem o cartão saem do corpo do componente.
+ *
+ * A ordem é o conteúdo desta função: **erro antes de esqueleto**. `connection` só fica null
+ * para sempre quando a leitura falhou, então o gate de carregamento sozinho prendia o cartão
+ * girando exatamente no caso em que havia algo a dizer. Extrair também paga o custo de lint —
+ * juntar os dois `if` no componente empurrava a complexidade cognitiva de 15 para 16, e no
+ * pacote `web` essa regra é erro.
+ */
+function esqueletoOuFalhaDoCartao(carregando: boolean, erro: Error | null): ReactNode | null {
+  if (erro) {
+    return (
+      <SectionCard>
+        <InlineError
+          message={mensagemDeCarregamento(erro, "a conexão de calendário")}
+          variant="banner"
+        />
+      </SectionCard>
+    );
+  }
+  if (carregando) {
+    return (
+      <SectionCard>
+        <SkeletonStack widths={["40%", "60%"]} />
+      </SectionCard>
+    );
+  }
+  return null;
+}
+
 export function GoogleCalendarConnectionCard({
   title,
   description,
@@ -87,13 +119,17 @@ export function GoogleCalendarConnectionCard({
     }
   }
 
-  if (loading || !connection) {
-    return (
-      <SectionCard>
-        <SkeletonStack widths={["40%", "60%"]} />
-      </SectionCard>
-    );
-  }
+  /*
+   * Fase 8 do doc 19: erro antes do esqueleto. `connection` só fica null para sempre quando a
+   * leitura falhou — e era esse o caso em que o gate de baixo prendia o cartão girando.
+   */
+  const estadoInicial = esqueletoOuFalhaDoCartao(loading || !connection, connectionQuery.error);
+  /*
+   * `|| !connection` é redundante em execução (a função já devolveu um nó nesse caso) e
+   * necessário para o TypeScript: o narrowing de `connection` se perde quando a condição
+   * mora dentro de outra função.
+   */
+  if (estadoInicial || !connection) return estadoInicial;
 
   const badge = statusBadge(connection.status);
 

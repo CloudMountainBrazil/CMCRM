@@ -1,3 +1,6 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { ApiError } from "../../api/client.js";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Button, EmptyState, SkeletonStack } from "design-system";
 import { getPerson, type PersonDetailDto } from "../../api/people.js";
@@ -19,8 +22,15 @@ export function PersonDetailPage() {
     if (!personId) return null;
     try {
       return await getPerson(personId);
-    } catch {
-      return null;
+    } catch (erro) {
+      /*
+       * Fase 8 do doc 19: `catch { return null }` engolia TODO erro e o traduzia como "não
+       * encontrado". Com o backend em 500, a tela dizia que o registro não existe — uma
+       * afirmação sobre o dado que quem não conseguiu ler não tem como fazer. 404 é a única
+       * resposta que significa "não existe"; o resto significa "não deu para saber".
+       */
+      if (erro instanceof ApiError && erro.status === 404) return null;
+      throw erro;
     }
   }, [personId]);
   const loading = personQuery.loading;
@@ -35,6 +45,17 @@ export function PersonDetailPage() {
         aria-busy="true"
       >
         <SkeletonStack widths={["30%", "70%", "50%"]} />
+      </div>
+    );
+  }
+
+  if (personQuery.error) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
+        <InlineError
+          message={mensagemDeCarregamento(personQuery.error, "esta pessoa")}
+          variant="banner"
+        />
       </div>
     );
   }

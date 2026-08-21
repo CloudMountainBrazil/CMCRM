@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
 import { Badge, SectionCard, SkeletonStack, Tabs } from "design-system";
 import {
@@ -41,10 +43,13 @@ interface AdminUsersData {
   accessProfiles: PermissionProfileDto[];
   capabilities: CapabilityDto[];
   loading: boolean;
+  /** Fase 8 do doc 19: leitura que falhou tem nome próprio — ver `shared/mensagens.ts`. */
+  erroDeCarregamento: string | null;
 }
 
 function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
-  const [data, setData] = useState<AdminUsersData>({
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
+  const [data, setData] = useState<Omit<AdminUsersData, "erroDeCarregamento">>({
     users: [],
     teams: [],
     accessProfiles: [],
@@ -63,15 +68,23 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
       listTeams(),
       listPermissionProfiles(),
       listCapabilities(),
-    ]).then(([users, teams, accessProfiles, capabilities]) => {
-      if (!cancelled) setData({ users, teams, accessProfiles, capabilities, loading: false });
-    });
+    ]).then(
+      ([users, teams, accessProfiles, capabilities]) => {
+        if (!cancelled) setData({ users, teams, accessProfiles, capabilities, loading: false });
+      },
+      (erro: unknown) => {
+        if (!cancelled) {
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "os usuários e as equipes"));
+          setData((atual) => ({ ...atual, loading: false }));
+        }
+      },
+    );
     return () => {
       cancelled = true;
     };
   }, [generation]);
 
-  return { ...data, refetch: () => setGeneration((g) => g + 1) };
+  return { ...data, erroDeCarregamento, refetch: () => setGeneration((g) => g + 1) };
 }
 
 /**
@@ -86,6 +99,14 @@ function useAdminUsersData(): AdminUsersData & { refetch: () => void } {
 export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
   const data = useAdminUsersData();
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+
+  if (data.erroDeCarregamento) {
+    return (
+      <AdminLayout active="usuarios" title="Usuários e equipes">
+        <InlineError message={data.erroDeCarregamento} variant="banner" />
+      </AdminLayout>
+    );
+  }
 
   if (data.loading) {
     return (

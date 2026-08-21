@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, SectionCard, SkeletonStack } from "design-system";
@@ -32,11 +33,7 @@ export function AdminPrivacyPage() {
     let cancelled = false;
     listMemoryEntries()
       .then((data) => !cancelled && setEntries(data))
-      .catch(
-        (err) =>
-          !cancelled &&
-          setError(err instanceof ApiError ? err.message : "Não foi possível carregar a memória."),
-      )
+      .catch((err) => !cancelled && setError(mensagemDeCarregamento(err, "a memória")))
       .finally(() => !cancelled && setLoading(false));
     return () => {
       cancelled = true;
@@ -84,6 +81,13 @@ export function AdminPrivacyPage() {
 
       {loading ? (
         <SkeletonStack />
+      ) : error ? (
+        /*
+         * Fase 8 do doc 19: o erro subiu para antes do estado vazio. Ele existia, mas morava
+         * DENTRO do ramo que só roda quando há entradas — então a tela que falhou ao ler
+         * afirmava "Nenhuma memória registrada ainda", que é justamente o que ninguém sabe.
+         */
+        <InlineError message={error} variant="banner" />
       ) : entries.length === 0 ? (
         <EmptyState
           title="Nenhuma memória registrada ainda"
@@ -91,7 +95,6 @@ export function AdminPrivacyPage() {
         />
       ) : (
         <div className="flex flex-col gap-2">
-          {error ? <InlineError message={error} /> : null}
           {entries.map((entry) => (
             <div
               key={entry.id}

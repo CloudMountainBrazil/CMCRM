@@ -713,7 +713,7 @@ export function EventManager({
               onClick={() => handleDeleteEvent(selectedEvent.id)}
               className="mr-auto"
             >
-              Excluir
+              Remover
             </Button>
           )}
           <Button variant="secondary" onClick={() => closeDialog(false)}>

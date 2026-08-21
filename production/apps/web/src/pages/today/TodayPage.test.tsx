@@ -337,10 +337,18 @@ describe("TodayPage", () => {
     expect(screen.getByText("Painel comercial")).toBeInTheDocument();
   });
 
-  it("mostra fallback de erro (não quebra a página) quando a busca falha", async () => {
+  it("quando a busca falha, a tela continua sendo o Meu Dia e diz o que houve", async () => {
+    /*
+     * Fase 8 do doc 19: antes, a falha devolvia um `EmptyState` solto — sem moldura e sem
+     * cabeçalho —, e a rota inteira sumia. O teste conferia o título daquele estado vazio, o
+     * que fazia dele um teste da mensagem, não do comportamento. Agora ele prova as duas
+     * coisas que importam: a tela continua identificável (o cabeçalho está lá) e a falha é
+     * anunciada com `role="alert"`, em vez de a página se apagar.
+     */
     getTodayOverviewMock.mockReset().mockRejectedValue(new Error("boom"));
     render(<TodayPage />);
 
-    await waitFor(() => expect(screen.getByText("Meu Dia indisponível")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("heading", { name: "Meu Dia" })).toBeInTheDocument();
   });
 });

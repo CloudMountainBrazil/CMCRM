@@ -1,3 +1,5 @@
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Badge, DataTable, EmptyState, PAGE_FRAME, PageHeader, SkeletonStack } from "design-system";
@@ -85,6 +87,11 @@ export function MeetingsPage() {
       />
       {loading ? (
         <SkeletonStack />
+      ) : meetingsQuery.error ? (
+        <InlineError
+          message={mensagemDeCarregamento(meetingsQuery.error, "as reuniões")}
+          variant="banner"
+        />
       ) : meetings.length === 0 ? (
         /**
          * doc 19 Fase 6: estado vazio **sempre com ação** — reaproveita o mesmo

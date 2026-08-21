@@ -12,6 +12,8 @@ import {
   PageHeader,
   SkeletonStack,
 } from "design-system";
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { listLeads, type LeadDto, type LeadStatus } from "../../api/leads.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
@@ -48,13 +50,21 @@ export function LeadsPage() {
   const navigate = useNavigate();
   const [leads, setLeads] = useState<LeadDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
-    listLeads().then((data) => {
-      setLeads(data);
-      setLoading(false);
-    });
+    listLeads().then(
+      (data) => {
+        setLeads(data);
+        setLoading(false);
+      },
+      (erro: unknown) => {
+        setErroDeCarregamento(mensagemDeCarregamento(erro, "os leads"));
+        setLoading(false);
+      },
+    );
   }, []);
 
   function handleCreated(lead: LeadDto) {
@@ -163,6 +173,8 @@ export function LeadsPage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : erroDeCarregamento ? (
+        <InlineError message={erroDeCarregamento} variant="banner" />
       ) : leads.length === 0 ? (
         <EmptyState
           title="Nenhum lead cadastrado ainda"

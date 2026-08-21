@@ -21,7 +21,7 @@ export interface FilterBarProps {
 export function FilterBar({
   searchValue,
   onSearchChange,
-  searchPlaceholder = "Buscar...",
+  searchPlaceholder = "Buscar…",
   searchLabel = "Buscar",
   children,
   actions,

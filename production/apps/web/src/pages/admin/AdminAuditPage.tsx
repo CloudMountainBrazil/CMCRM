@@ -1,8 +1,8 @@
+import { mensagemDeCarregamento, podeAfirmarVazio } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, type BadgeVariant, EmptyState, SkeletonStack } from "design-system";
 import { listAiRuns, type AiRunDto } from "../../api/ai.js";
-import { ApiError } from "../../api/client.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatPercentFromRatio } from "../../shared/number.js";
@@ -33,9 +33,7 @@ export function AdminAuditPage() {
   useEffect(() => {
     listAiRuns()
       .then(setRuns)
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : "Não foi possível carregar a auditoria."),
-      )
+      .catch((err) => setError(mensagemDeCarregamento(err, "a auditoria")))
       .finally(() => setLoading(false));
   }, []);
 
@@ -54,7 +52,7 @@ export function AdminAuditPage() {
       description="Trilha real de execuções, sugestões e decisões — evidência, confiança, ação proposta e resultado real (doc 00 §5 regra 8)."
     >
       {error ? <InlineError message={error} /> : null}
-      {runs.length === 0 ? (
+      {runs.length === 0 && podeAfirmarVazio(error) ? (
         <EmptyState
           title="Nenhuma execução registrada ainda"
           description="A trilha de auditoria aparece aqui conforme agentes reais rodam."

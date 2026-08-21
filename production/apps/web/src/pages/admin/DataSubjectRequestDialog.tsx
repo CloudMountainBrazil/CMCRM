@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Button, Dialog, Field, Input, Select } from "design-system";
@@ -33,7 +34,7 @@ export function RegisterDataSubjectRequestDialog({ onDone }: { onDone: () => voi
       setSelectedPersonId(found[0]?.id ?? "");
       if (found.length === 0) setError("Nenhuma pessoa encontrada com esse termo.");
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Não foi possível buscar.");
+      setError(mensagemDeCarregamento(err, "o pedido"));
     } finally {
       setSearching(false);
     }

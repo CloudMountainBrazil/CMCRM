@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -62,6 +63,8 @@ export function CompaniesPage() {
   const navigate = useNavigate();
   const [companies, setCompanies] = useState<CompanyListItemDto[]>([]);
   const [loading, setLoading] = useState(true);
+  /** Fase 8 do doc 19: uma leitura que falhou não pode virar lista vazia */
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [segmentFilter, setSegmentFilter] = useState(ALL_FILTER);
   const [ownerFilter, setOwnerFilter] = useState(ALL_FILTER);
@@ -101,12 +104,19 @@ export function CompaniesPage() {
       listCompanies(searchQuery, {
         irregular: registrationFilter === "irregular",
         enrichment: enrichmentFilter === ALL_FILTER ? undefined : enrichmentFilter,
-      }).then((data) => {
-        if (!cancelled) {
+      }).then(
+        (data) => {
+          if (cancelled) return;
           setCompanies(data);
+          setErroDeCarregamento(null);
           setLoading(false);
-        }
-      });
+        },
+        (erro: unknown) => {
+          if (cancelled) return;
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "as empresas"));
+          setLoading(false);
+        },
+      );
     }, 250); // debounce da busca real contra o backend (FTS não é filtro em memória — cada digitação aciona uma query real)
     return () => {
       cancelled = true;
@@ -433,6 +443,8 @@ export function CompaniesPage() {
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />
         </div>
+      ) : erroDeCarregamento ? (
+        <InlineError message={erroDeCarregamento} variant="banner" />
       ) : companies.length === 0 && !searchQuery.trim() ? (
         <EmptyState
           title="Nenhuma empresa cadastrada ainda"

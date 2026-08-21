@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -111,11 +112,7 @@ export function ManualReportsPanel() {
   useEffect(() => {
     listReportDefinitions()
       .then(setDefinitions)
-      .catch((err) =>
-        setListError(
-          err instanceof ApiError ? err.message : "Não foi possível carregar os relatórios salvos.",
-        ),
-      )
+      .catch((err) => setListError(mensagemDeCarregamento(err, "os relatórios salvos")))
       .finally(() => setListLoading(false));
   }, []);
 
@@ -316,7 +313,7 @@ export function ManualReportsPanel() {
               id="report-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Win rate por vendedor"
+              placeholder="Ex.: Taxa de vitória por vendedor"
             />
           </Field>
         </div>

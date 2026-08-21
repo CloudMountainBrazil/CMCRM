@@ -1,3 +1,4 @@
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, Dialog, EmptyState, SkeletonStack, Tabs } from "design-system";
@@ -284,10 +285,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
     try {
       return await listCandidates();
     } catch (err) {
-      throw new Error(
-        err instanceof ApiError ? err.message : "Não foi possível carregar candidatos.",
-        { cause: err },
-      );
+      throw new Error(mensagemDeCarregamento(err, "os candidatos"), { cause: err });
     }
   }, [entityTable]);
   const candidates = candidatesQuery.data ?? [];
@@ -393,7 +391,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
           if (!next) closeCompare();
         }}
         title="Comparar e mesclar"
-        description="O merge só executa depois de você revisar o preview abaixo. É destrutivo, mas reversível logo em seguida."
+        description="O merge só executa depois de você revisar a prévia abaixo. É destrutivo, mas reversível logo em seguida."
         className="max-w-[640px]"
       >
         {winner && loser ? (
