@@ -18,7 +18,9 @@ async function main() {
   // achado real: recriar o realm (ex. limpeza de dados de teste) resetava o client
   // cmcrm-web para só `http://localhost:5173`, derrubando o acesso via IP da rede local
   // que só existia como ajuste manual via admin API, perdido a cada recriação.
-  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173").split(",").map((o) => o.trim());
+  const webOrigins = (process.env.WEB_ORIGIN ?? "http://localhost:5173")
+    .split(",")
+    .map((o) => o.trim());
   /**
    * Doc 19, Fase 2 — para onde a tela de erro do Keycloak manda quem clicar em "Voltar para o
    * CMCRM" (`rootUrl`/`baseUrl` do client, logo abaixo). `WEB_ORIGIN` é uma LISTA e a ordem
@@ -35,9 +37,61 @@ async function main() {
   const token = await getAdminToken({ baseUrl, adminUsername, adminPassword });
   const admin = new AdminClient(baseUrl, token);
 
+  /**
+   * Fase 13 do doc 14 (D37) aplicou o hardening do realm **ao vivo, pela Admin REST API**, e
+   * nada dele entrou aqui. O resultado é pior que "config não versionada": este script trazia
+   * `sslRequired: "none"` escrito, então cada execução do bootstrap **desfazia** o
+   * `sslRequired: external` que a fase tinha aplicado. Medido em 22/08/2026 — o realm estava em
+   * `none`, com o resto do hardening intacto.
+   *
+   * O resto sobreviveu por acaso: `ensureRealm` faz `PUT` com merge (`{...existing, ...extra}`),
+   * então preserva tudo que NÃO está neste objeto. `sslRequired` morreu justamente por estar.
+   *
+   * Os valores abaixo foram lidos do realm real depois do hardening, não escolhidos agora.
+   * Recriar o realm do zero passa a produzir a mesma instalação endurecida, em vez de uma
+   * instalação nua que alguém precisa lembrar de endurecer de novo.
+   */
   await admin.ensureRealm(realm, {
     organizationsEnabled: true,
-    sslRequired: "none",
+    /**
+     * `external` exige TLS de fora da rede privada e libera o caminho interno — que é o que a
+     * API usa (`KEYCLOAK_BASE_URL=http://127.0.0.1:8280`, HTTP puro). Isso foi **provado antes
+     * de versionar**, não presumido: com `external` aplicado, o service account obteve token
+     * pelo caminho interno (200) e escreveu no realm (POST/DELETE de usuário, 201/204), e o
+     * login real pelo navegador via HTTPS continuou passando.
+     *
+     * A variável existe para o caso de uma instalação servir o Keycloak por HTTP puro de fora
+     * da máquina — aí `none` é a única opção que funciona, e a decisão fica explícita em vez de
+     * embutida no código.
+     */
+    sslRequired: process.env.KEYCLOAK_SSL_REQUIRED ?? "external",
+    /**
+     * Achado 53 da auditoria da Fase 12: o realm nascia sem política de senha nenhuma.
+     */
+    passwordPolicy: "length(12) and notUsername and notEmail and passwordHistory(5)",
+    /**
+     * Achado 55: os parâmetros de força bruta já existiam com valores sensatos — só o
+     * interruptor estava desligado. Ligá-lo sem versionar significava religar a cada recriação.
+     */
+    bruteForceProtected: true,
+    permanentLockout: false,
+    failureFactor: 30,
+    waitIncrementSeconds: 60,
+    maxFailureWaitSeconds: 900,
+    minimumQuickLoginWaitSeconds: 60,
+    quickLoginCheckMilliSeconds: 1000,
+    /**
+     * Achado 56: um refresh token roubado valia até o fim da sessão. Com revogação ligada e
+     * reuso zero, cada refresh invalida o anterior — reapresentar um token já usado falha.
+     */
+    revokeRefreshToken: true,
+    refreshTokenMaxReuse: 0,
+    /**
+     * Auto-cadastro e auto-reset de senha ficam desligados: quem entra no CMCRM é convidado por
+     * um administrador do tenant, e o fluxo de senha passa pelo produto.
+     */
+    registrationAllowed: false,
+    resetPasswordAllowed: false,
     accessTokenLifespan: 300,
     /**
      * Doc 19, Fase 2 — o `displayName` NÃO é um rótulo interno de administração: o
@@ -92,9 +146,15 @@ async function main() {
   });
   console.log("client público cmcrm-web (PKCE) ok");
 
-  const orgScope = await admin.request<Array<{ id: string; name: string }>>("GET", `/admin/realms/${realm}/client-scopes`);
+  const orgScope = await admin.request<Array<{ id: string; name: string }>>(
+    "GET",
+    `/admin/realms/${realm}/client-scopes`,
+  );
   const organizationScope = orgScope.json?.find((s) => s.name === "organization");
-  if (!organizationScope) throw new Error("client-scope 'organization' não encontrado — feature organization está habilitada?");
+  if (!organizationScope)
+    throw new Error(
+      "client-scope 'organization' não encontrado — feature organization está habilitada?",
+    );
 
   // Achado real da Fase 0: neste Keycloak 26.4, este PUT devolve 204 mas NÃO move
   // "organization" de optional para default de forma confiável (verificado via
@@ -102,41 +162,52 @@ async function main() {
   // Mantido como best-effort (não quebra nada se um dia passar a funcionar), mas a garantia
   // real de que o token carrega org_id vem de apps/web/src/auth/oidc.ts pedindo
   // `scope=organization` explicitamente na authorization request — não deste PUT.
-  await admin.request("PUT", `/admin/realms/${realm}/clients/${clientInternalId}/default-client-scopes/${organizationScope.id}`);
+  await admin.request(
+    "PUT",
+    `/admin/realms/${realm}/clients/${clientInternalId}/default-client-scopes/${organizationScope.id}`,
+  );
 
   const mappers = await admin.request<Array<{ name: string }>>(
     "GET",
     `/admin/realms/${realm}/clients/${clientInternalId}/protocol-mappers/models`,
   );
   if (!mappers.json?.some((m) => m.name === "cmcrm-org-id")) {
-    await admin.request("POST", `/admin/realms/${realm}/clients/${clientInternalId}/protocol-mappers/models`, {
-      name: "cmcrm-org-id",
-      protocol: "openid-connect",
-      protocolMapper: "oidc-organization-membership-mapper",
-      config: {
-        "id.token.claim": "true",
-        "access.token.claim": "true",
-        "introspection.token.claim": "true",
-        "claim.name": "org_id",
-        "jsonType.label": "String",
-        multivalued: "true",
+    await admin.request(
+      "POST",
+      `/admin/realms/${realm}/clients/${clientInternalId}/protocol-mappers/models`,
+      {
+        name: "cmcrm-org-id",
+        protocol: "openid-connect",
+        protocolMapper: "oidc-organization-membership-mapper",
+        config: {
+          "id.token.claim": "true",
+          "access.token.claim": "true",
+          "introspection.token.claim": "true",
+          "claim.name": "org_id",
+          "jsonType.label": "String",
+          multivalued: "true",
+        },
       },
-    });
+    );
   }
   // Mapper de audience: por padrão o access token de um client público só tem "account"
   // em `aud` — sem isso, apps/api/src/modules/identity (verificação JWKS + audience)
   // rejeitaria todo token real emitido para cmcrm-web.
   if (!mappers.json?.some((m) => m.name === "cmcrm-web-audience")) {
-    await admin.request("POST", `/admin/realms/${realm}/clients/${clientInternalId}/protocol-mappers/models`, {
-      name: "cmcrm-web-audience",
-      protocol: "openid-connect",
-      protocolMapper: "oidc-audience-mapper",
-      config: {
-        "included.client.audience": "cmcrm-web",
-        "id.token.claim": "false",
-        "access.token.claim": "true",
+    await admin.request(
+      "POST",
+      `/admin/realms/${realm}/clients/${clientInternalId}/protocol-mappers/models`,
+      {
+        name: "cmcrm-web-audience",
+        protocol: "openid-connect",
+        protocolMapper: "oidc-audience-mapper",
+        config: {
+          "included.client.audience": "cmcrm-web",
+          "id.token.claim": "false",
+          "access.token.claim": "true",
+        },
       },
-    });
+    );
   }
   console.log("client-scope 'organization' + mappers org_id/audience ok");
 
@@ -179,10 +250,14 @@ async function main() {
     }
     console.log(`usuário ${userEmail} ok, membro da organization ${orgId}`);
   } else {
-    console.log("DEV_ORG_ID ausente — pulando seed de organization/usuário de desenvolvimento (esperado numa instalação real).");
+    console.log(
+      "DEV_ORG_ID ausente — pulando seed de organization/usuário de desenvolvimento (esperado numa instalação real).",
+    );
   }
 
-  console.log("\nbootstrap concluído. senha do usuário (se houver) fica só no .env local (nunca impressa).");
+  console.log(
+    "\nbootstrap concluído. senha do usuário (se houver) fica só no .env local (nunca impressa).",
+  );
 }
 
 function requireEnv(name: string): string {
