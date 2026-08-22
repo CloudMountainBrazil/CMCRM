@@ -86,6 +86,21 @@ export class UsersController {
     return this.usersTeams.updateUserAssignment(tenantContext, id, dto);
   }
 
+  // Fase 9 do doc 14 (D32): designa o e-mail mestre da organização — quem é responsável por
+  // gerenciar aquela instalação. Alvo precisa já ser org_admin ativo (400 caso contrário);
+  // atômico (desliga o mestre anterior, liga o novo). Restrito a org_admin, como toda ação
+  // desta categoria.
+  @Post(":id/master")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Designa este usuário como o e-mail mestre da organização (precisa já ser org_admin ativo). Restrito a org_admin.",
+  })
+  setMasterEmail(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.usersTeams.setMasterEmail(tenantContext, id);
+  }
+
   @Post(":id/deactivate")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()

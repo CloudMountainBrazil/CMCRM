@@ -70,6 +70,7 @@ async function createUserWithProfile(
       name: email,
       role: options.role ?? "member",
       status: options.status ?? "ativo",
+      is_master_email: false,
       ...(profileId ? { permission_profile_id: profileId } : {}),
     })
     .returning("id")

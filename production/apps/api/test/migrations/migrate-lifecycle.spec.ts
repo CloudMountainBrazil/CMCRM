@@ -33,10 +33,10 @@ function lifecycleUrl(): string {
 /**
  * Número de migrations no repositório. Sobe junto com cada migration nova.
  *
- * Foi de 66 para 68 ao trazer `0064_master_email` e `0065_readai_calendar_match`, que estavam
- * aplicadas no banco de desenvolvimento e não existiam em branch integrada nenhuma — as duas
- * fases que as criaram nunca foram mergeadas. Este teste foi o que provou que elas sobem E
- * descem limpas na sequência completa.
+ * Foi de 66 para 68 quando `0064_master_email` e `0065_readai_calendar_match` foram trazidas das
+ * branches órfãs das Fases 9 e 10 do doc 14 — estavam aplicadas no banco de desenvolvimento e não
+ * existiam em branch integrada nenhuma. Este teste sobe e desce a sequência completa contra um
+ * Postgres real, e foi ele que provou que as duas descem limpas.
  */
 const EXPECTED_MIGRATIONS = 68;
 
