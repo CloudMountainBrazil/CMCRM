@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
+import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 9 do plano de produção (doc 14 §8.2, decisão D32) — e-mail mestre por tenant.
@@ -32,15 +33,21 @@ const orgNameB = `Fase9 Doc14 B ${stamp}`;
 
 const memberEmail = `membro+${stamp}@fase9-doc14.test`;
 
+/**
+ * Etapa 2 da integração do doc 14 — passou a usar os helpers compartilhados.
+ *
+ * A versão anterior era o padrão identity-first: preencher `#username`, clicar, preencher
+ * `#password`, clicar. O realm não serve mais duas telas — `login.ftl` traz os dois campos no
+ * MESMO formulário, então o primeiro clique **submetia com a senha vazia** e colhia uma falha de
+ * autenticação real antes de a segunda tentativa passar. Funcionava, e custava uma falha de login
+ * por execução num realm com `bruteForceProtected: true` e `failureFactor: 30`.
+ *
+ * Estes dois specs chegaram com esse padrão na etapa 1 porque a fase que os escreveu é anterior à
+ * correção. `entrarComCredencial` submete uma vez só.
+ */
 async function loginReal(page: Page, email: string, password: string) {
-  await page.goto("/login");
-  await page.getByRole("button", { name: "Entrar" }).click();
-  await page.waitForURL(/\/realms\/cmcrm\/protocol\/openid-connect\/auth/);
-  await page.locator("#username").fill(email);
-  await page.locator("#kc-login").click();
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
-  await page.waitForLoadState("networkidle");
+  await irParaLoginDoKeycloak(page);
+  await entrarComCredencial(page, email, password);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 }
 
