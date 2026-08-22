@@ -155,13 +155,15 @@ export interface UsersTable {
   removed_at: ColumnType<Date, string | null | undefined, string | null> | null;
   removed_by_user_id: string | null;
   /**
-   * Migration 0064 — e-mail mestre por tenant. `true` só junto com `role = 'org_admin'`
-   * (CHECK) e no máximo um por organização (índice único parcial).
+  /**
+   * Migration 0064 (Fase 9, D32) — e-mail mestre da organização: quem é responsável por
+   * gerenciar aquela instalação. Só `true` junto com `role='org_admin'` (CHECK), no máximo um
+   * por organização (índice único parcial).
    *
-   * ⚠ A coluna existe no banco e **o código que a usa não está nesta branch**: a Fase 9 do
-   * doc 14, que a introduziu, nunca foi integrada. O tipo está aqui porque este arquivo
-   * descreve o banco — e um tipo que omite coluna existente faz `selectAll()` mentir. Ver
-   * `infra/data-cleanup/2026-08-22-saneamento-producao/README.md`.
+   * O tipo é `ColumnType` e não `boolean` puro de propósito: a coluna é `NOT NULL DEFAULT
+   * false`, então um `insertInto("users")` PODE omiti-la — e a branch de integração ganhou
+   * inserts novos enquanto esta fase esperava para ser integrada. Exigir o campo em todos eles
+   * quebraria o typecheck sem ganhar nada.
    */
   is_master_email: ColumnType<boolean, boolean | undefined, boolean>;
 }
@@ -1117,10 +1119,9 @@ export interface CalendarEventsTable {
   /** 'confirmado' | 'cancelado'. */
   status: ColumnType<string, string | undefined, string>;
   /**
-   * Migration 0065 — vínculo EXPLÍCITO com o negócio, nunca inferido do conteúdo do evento
-   * (`calendar_events` continua sendo o espelho puro da agenda externa, migration 0020).
-   * O CHECK garante que nunca há `opportunity_id` sem `company_id`. Mesma ressalva de
-   * `users.is_master_email`: a Fase 10 do doc 14, que os consome, não está integrada.
+   * Migration 0065 (Fase 10, D34) — vínculo EXPLÍCITO com o CRM, definido pelo usuário e nunca
+   * inferido do conteúdo do evento (`calendar_events` segue sendo o espelho puro da agenda
+   * externa, migration 0020). Sempre em par: nunca `opportunity_id` sem `company_id` (CHECK).
    */
   company_id: string | null;
   opportunity_id: string | null;
@@ -1782,9 +1783,9 @@ export interface ReadaiMeetingsTable {
    */
   match_method: string | null;
   /**
-   * Migration 0065 — o `calendarEventId` do payload do Read.ai (mesmo espaço de
-   * `calendar_events.external_id`). Mesma ressalva de `users.is_master_email`: a coluna
-   * existe no banco, a Fase 10 do doc 14 que a consome não está integrada.
+   * Migration 0065 (Fase 10, D34) — o `calendarEventId` do payload do Read.ai, mesmo espaço de
+   * `calendar_events.external_id`. É ele que permite casar a reunião por evento de calendário
+   * antes de cair no fallback por domínio de e-mail.
    */
   calendar_event_id: string | null;
   received_at: ColumnType<Date, string | undefined, string>;

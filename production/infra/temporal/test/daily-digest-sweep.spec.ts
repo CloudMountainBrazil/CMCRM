@@ -54,7 +54,13 @@ async function seedOrgWithUser(namePrefix: string): Promise<{ orgId: string; use
     .execute();
   const user = await migratorDb
     .insertInto("users")
-    .values({ organization_id: orgId, email: `user@${slug}.test`, name: "Usuário de teste", role: "org_admin" })
+    .values({
+      organization_id: orgId,
+      email: `user@${slug}.test`,
+      name: "Usuário de teste",
+      role: "org_admin",
+      is_master_email: false,
+    })
     .returning(["id"])
     .executeTakeFirstOrThrow();
   createdOrgIds.push(orgId);
@@ -85,7 +91,12 @@ describe("runDailyDigestSweep — fase 'preparar' do digest proativo (doc 14 Fas
     await seedOrgEmailConnection(orgId);
     await migratorDb
       .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: true, digest_channel: "email" })
+      .values({
+        organization_id: orgId,
+        user_id: userId,
+        digest_enabled: true,
+        digest_channel: "email",
+      })
       .execute();
 
     const result = await runDailyDigestSweep(appDb);
@@ -116,7 +127,12 @@ describe("runDailyDigestSweep — fase 'preparar' do digest proativo (doc 14 Fas
     await seedOrgEmailConnection(orgId);
     await migratorDb
       .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: true, digest_channel: "email" })
+      .values({
+        organization_id: orgId,
+        user_id: userId,
+        digest_enabled: true,
+        digest_channel: "email",
+      })
       .execute();
     await migratorDb
       .insertInto("daily_briefings")
@@ -165,12 +181,19 @@ describe("runDailyDigestSweep — fase 'preparar' do digest proativo (doc 14 Fas
     const { orgId, userId } = await seedOrgWithUser("fase07-digest-sweep-no-channel");
     await migratorDb
       .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: true, digest_channel: "email" })
+      .values({
+        organization_id: orgId,
+        user_id: userId,
+        digest_enabled: true,
+        digest_channel: "email",
+      })
       .execute();
 
     const result = await runDailyDigestSweep(appDb);
     const mine = result.skipped.filter((i) => i.userId === userId);
-    expect(mine).toEqual([{ organizationId: orgId, userId, reason: "pulado_canal_nao_configurado" }]);
+    expect(mine).toEqual([
+      { organizationId: orgId, userId, reason: "pulado_canal_nao_configurado" },
+    ]);
     expect(result.needsGeneration.filter((i) => i.userId === userId)).toHaveLength(0);
 
     const briefing = await migratorDb
@@ -186,7 +209,12 @@ describe("runDailyDigestSweep — fase 'preparar' do digest proativo (doc 14 Fas
     await seedOrgEmailConnection(orgId);
     await migratorDb
       .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: false, digest_channel: null })
+      .values({
+        organization_id: orgId,
+        user_id: userId,
+        digest_enabled: false,
+        digest_channel: null,
+      })
       .execute();
 
     const result = await runDailyDigestSweep(appDb);

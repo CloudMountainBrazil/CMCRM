@@ -105,6 +105,35 @@ describe("ReadAiWebhookController.receive — integração real (Postgres + RLS)
     expect(row?.status).toBe("nao_associada");
   });
 
+  it("Fase 10 (D34): persiste calendarEventId do payload em calendar_event_id — antes era descartado", async () => {
+    const bodyObj = {
+      meetingId: "ext-webhook-com-calendario",
+      summary: "Reunião com evento de calendário associado.",
+      calendarEventId: "google-cal-evt-abc123",
+    };
+    const rawBody = Buffer.from(JSON.stringify(bodyObj), "utf8");
+    const signature = computeReadaiSignature(webhookSecretPlain, rawBody.toString("utf8"));
+    const request = {
+      headers: { "x-readai-signature": signature },
+      rawBody,
+      body: bodyObj,
+    } as never;
+
+    const { controller } = makeController();
+    const { reply, state } = makeReply();
+    await controller.receive(webhookToken, request, reply);
+    expect(state.statusCode).toBe(200);
+
+    const row = await withTenant(getAppDb(), tenantOf(org), (trx) =>
+      trx
+        .selectFrom("readai_meetings")
+        .select(["calendar_event_id as calendarEventId"])
+        .where("external_meeting_id", "=", "ext-webhook-com-calendario")
+        .executeTakeFirst(),
+    );
+    expect(row?.calendarEventId).toBe("google-cal-evt-abc123");
+  });
+
   it("reentrega do mesmo evento (mesmo meetingId) atualiza a linha em vez de duplicar (idempotência real)", async () => {
     const externalId = "ext-webhook-reentrega";
     const { controller } = makeController();
