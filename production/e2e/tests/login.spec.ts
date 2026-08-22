@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { irParaLoginDoKeycloak } from "./helpers/login.js";
-import { base32ToBytes, computeTotp } from "./helpers/totp.js";
+import { base32ToBytes, codigoTotpInedito } from "./helpers/totp.js";
 
 /**
  * Fase 0 (doc 10 §3): "logar de verdade com um usuário real criado no Keycloak" — este
@@ -32,6 +32,12 @@ const email = process.env.DEV_USER_EMAIL;
 const password = process.env.DEV_USER_PASSWORD;
 
 test("login real via Keycloak chega ao App Shell com sessão/tenant reais", async ({ page }) => {
+  /**
+   * Folga para `codigoTotpInedito`: se outro spec já consumiu o código desta janela, ele espera
+   * a próxima antes de submeter. Com os 30s padrão o teste morreria durante a espera — pela
+   * proteção que existe para fazê-lo passar.
+   */
+  test.setTimeout(90_000);
   test.skip(!email || !password, "DEV_USER_EMAIL/DEV_USER_PASSWORD ausentes no ambiente do teste");
 
   // A partir daqui a página é servida pelo Keycloak real (tela hospedada de login).
@@ -81,11 +87,14 @@ test("login real via Keycloak chega ao App Shell com sessão/tenant reais", asyn
     .then(() => true)
     .catch(() => false);
   if (exigeSegundoFator) {
-    expect(otpSecret, "conta de referência exige TOTP, mas DEV_USER_OTP_SECRET não está no ambiente").toBeTruthy();
+    expect(
+      otpSecret,
+      "conta de referência exige TOTP, mas DEV_USER_OTP_SECRET não está no ambiente",
+    ).toBeTruthy();
     // Base32, não a string bruta: são dois formatos do mesmo segredo, e este veio do `.env`.
     // Ver o comentário de `base32ToBytes` — a interpretação errada rende "Código autenticador
     // inválido" contra o Keycloak real.
-    await page.locator("#otp").fill(computeTotp(base32ToBytes(otpSecret!)));
+    await page.locator("#otp").fill(await codigoTotpInedito(base32ToBytes(otpSecret!)));
     await page.locator("#kc-login").click();
   }
 
@@ -101,6 +110,8 @@ test("login real via Keycloak chega ao App Shell com sessão/tenant reais", asyn
    * vem do banco, sob RLS, e aparece no próprio chrome do app).
    */
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { level: 1, name: "Meu Dia" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Meu Dia" })).toBeVisible({
+    timeout: 15_000,
+  });
   await expect(page.getByText("CMCRM Dev").first()).toBeVisible();
 });
