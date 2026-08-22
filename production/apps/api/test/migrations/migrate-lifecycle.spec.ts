@@ -38,9 +38,9 @@ function lifecycleUrl(): string {
  * existiam em branch integrada nenhuma. Este teste sobe e desce a sequência completa contra um
  * Postgres real, e foi ele que provou que as duas descem limpas.
  */
-const EXPECTED_MIGRATIONS = 68;
+const EXPECTED_MIGRATIONS = 69;
 
-describe("migrations: up() e down() de verdade, todas as 68", () => {
+describe("migrations: up() e down() de verdade, todas as 69", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -68,7 +68,7 @@ describe("migrations: up() e down() de verdade, todas as 68", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 68 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 69 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -97,7 +97,7 @@ describe("migrations: up() e down() de verdade, todas as 68", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 68 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 69 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
