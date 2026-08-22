@@ -300,14 +300,25 @@ export function PipelinePage() {
         doc 19 Fase 6: a faixa era um grid de `StatTile` montado à mão, com a mesma anatomia
         que a Fase 0 declarou obrigatória mas sem passar por ela — inclusive o `String(n)` que
         os formatadores unificados (§5.0.5) existem para não deixar acontecer.
+
+        doc 21 Fase 1: nesta faixa o que faltava era a BASE, não o absoluto — nenhum dos quatro
+        é percentual. "Sem probabilidade: 34" não diz se são 34 de 40 negócios (a previsão é
+        ficção) ou 34 de 900 (é ruído), e "Previsão ponderada: R$ 1,2 mi" não diz sobre quanto
+        de pipeline aberto ela foi calculada. Os dois primeiros cartões SÃO essas bases, e por
+        isso não recebem `scale`: ancorar um número no que já está ao lado dele é ruído.
       */}
       <KpiRow columns={4}>
         <KpiCard label="Negócios abertos" value={formatCount(data.openCount)} />
         <KpiCard label="Valor aberto" value={formatCurrencyBRL(data.openValue)} />
-        <KpiCard label="Previsão ponderada" value={formatCurrencyBRL(data.weightedForecastValue)} />
+        <KpiCard
+          label="Previsão ponderada"
+          value={formatCurrencyBRL(data.weightedForecastValue)}
+          scale={`de ${formatCurrencyBRL(data.openValue)} aberto`}
+        />
         <KpiCard
           label="Sem probabilidade"
           value={formatCount(data.opportunitiesWithoutProbability)}
+          scale={`de ${formatCount(data.openCount)} ${data.openCount === 1 ? "aberto" : "abertos"}`}
           caption="entram na previsão com peso zero"
         />
       </KpiRow>

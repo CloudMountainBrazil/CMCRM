@@ -5,6 +5,7 @@
  * classes soltas. Estes quatro nomes são essa camada.
  */
 export * from "./foundations/layout";
+export * from "./foundations/seriesColors";
 export * from "./components/PageHeader/PageHeader";
 export * from "./components/SectionCard/SectionCard";
 export * from "./components/KpiRow/KpiRow";

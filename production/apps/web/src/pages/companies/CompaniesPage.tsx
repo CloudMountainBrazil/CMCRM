@@ -223,6 +223,18 @@ export function CompaniesPage() {
 
   const carteira = resumirCarteira(companies);
   const proporcao = (parte: number) => (carteira.total === 0 ? 0 : parte / carteira.total);
+  /*
+   * doc 21 Fase 1 — o denominador é a `scale` do `KpiCard`, não a `caption`.
+   *
+   * Os três indicadores de completude já mostravam "412 de 900", mas na legenda: duas linhas
+   * abaixo do número, na menor escala tipográfica do cartão. Quem lê "46%" precisa do absoluto
+   * NO MESMO fôlego para decidir — 46% de 900 são 488 empresas a cadastrar, 46% de 13 são sete.
+   * `scale` é o slot que o `KpiCard` tem exatamente para isso (`valor → escala`, o padrão que o
+   * Meu Dia fixou na Fase 0 do doc 19), e renderiza colado ao valor.
+   *
+   * A legenda fica livre para o que ela é: contexto, não denominador.
+   */
+  const escala = (parte: number) => `${formatCount(parte)} de ${formatCount(carteira.total)}`;
 
   function clearFilters() {
     setSegmentFilter(ALL_FILTER);
@@ -410,17 +422,17 @@ export function CompaniesPage() {
             <KpiCard
               label="Com CNPJ"
               value={formatPercentFromRatio(proporcao(carteira.comCnpj))}
-              caption={`${formatCount(carteira.comCnpj)} de ${formatCount(carteira.total)}`}
+              scale={escala(carteira.comCnpj)}
             />
             <KpiCard
               label="Com responsável"
               value={formatPercentFromRatio(proporcao(carteira.comResponsavel))}
-              caption={`${formatCount(carteira.comResponsavel)} de ${formatCount(carteira.total)}`}
+              scale={escala(carteira.comResponsavel)}
             />
             <KpiCard
               label="Enriquecidas"
               value={formatPercentFromRatio(proporcao(carteira.enriquecidas))}
-              caption={`${formatCount(carteira.enriquecidas)} de ${formatCount(carteira.total)}`}
+              scale={escala(carteira.enriquecidas)}
             />
           </KpiRow>
         </SectionCard>

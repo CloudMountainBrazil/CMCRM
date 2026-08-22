@@ -93,3 +93,29 @@ describe("MetricBarChart", () => {
     expect(container.firstChild).toBeNull();
   });
 });
+
+/*
+ * Mesmo elo provado em `LineChart.test.tsx`, no segundo consumidor de `SERIES_COLOR_ORDER`:
+ * a barra pinta pela ordem compartilhada, não pela posição da série.
+ */
+describe("ordem de cor das séries", () => {
+  it("pinta as duas primeiras séries com --chart-1 e --chart-4, nunca o par azul/roxo", () => {
+    const { container } = render(
+      <BarChart
+        data={[
+          { category: "T1", a: 10, b: 20 },
+          { category: "T2", a: 14, b: 18 },
+        ]}
+        series={[
+          { key: "a", label: "Primeira" },
+          { key: "b", label: "Segunda" },
+        ]}
+        animate={false}
+      />,
+    );
+    const cores = [...container.querySelectorAll(".recharts-bar")].map((no) =>
+      no.querySelector("path")?.getAttribute("fill"),
+    );
+    expect(cores).toEqual(["var(--chart-1)", "var(--chart-4)"]);
+  });
+});

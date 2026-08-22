@@ -154,6 +154,9 @@ export function PeoplePage() {
 
   const summary = summarize(people);
   const ratio = (part: number) => (summary.total === 0 ? 0 : part / summary.total);
+  /* doc 21 Fase 1 — denominador na `scale`, colado ao número; ver o mesmo comentário em
+   * `CompaniesPage`, que é a outra metade desta faixa de completude. */
+  const escala = (part: number) => `${formatCount(part)} de ${formatCount(summary.total)}`;
 
   return (
     <div className={PAGE_FRAME}>
@@ -182,17 +185,17 @@ export function PeoplePage() {
             <KpiCard
               label="Com papel de decisão"
               value={formatPercentFromRatio(ratio(summary.withRole))}
-              caption={`${formatCount(summary.withRole)} de ${formatCount(summary.total)}`}
+              scale={escala(summary.withRole)}
             />
             <KpiCard
               label="Com postura mapeada"
               value={formatPercentFromRatio(ratio(summary.withStance))}
-              caption={`${formatCount(summary.withStance)} de ${formatCount(summary.total)}`}
+              scale={escala(summary.withStance)}
             />
             <KpiCard
               label="Com e-mail"
               value={formatPercentFromRatio(ratio(summary.withEmail))}
-              caption={`${formatCount(summary.withEmail)} de ${formatCount(summary.total)}`}
+              scale={escala(summary.withEmail)}
             />
           </KpiRow>
         </SectionCard>

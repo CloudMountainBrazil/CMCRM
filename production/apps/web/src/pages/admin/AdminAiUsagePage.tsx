@@ -196,6 +196,12 @@ function legendaDoOrcamento(card: AiBillingCardDto | null): string {
   return `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, por custo estimado do mês`;
 }
 
+/** O absoluto que falta ao "% do teto" da legenda: quanto foi gasto, em dólar, no mês. */
+function escalaDoOrcamento(card: AiBillingCardDto | null): string | undefined {
+  if (!card) return undefined;
+  return `${formatUsd(card.budget.currentMonthUsageUsd)} usados`;
+}
+
 function periodoDoCiclo(dados: AiUsageDto | null): string {
   if (!dados?.cycleStart || !dados.cycleEnd) return AUSENTE;
   return `${formatEventDateShort(dados.cycleStart)} → ${formatEventDateShort(dados.cycleEnd)}`;
@@ -237,9 +243,24 @@ function IndicadoresDoCiclo({
         caption={`${formatCount(dados?.totalLocalRuns ?? 0)} execuções registradas por esta instalação`}
       />
       <KpiCard label="Ciclo" value={periodoDoCiclo(dados)} caption={legendaDoCiclo(dados)} />
+      {/*
+        doc 21 Fase 1: a legenda deste cartão diz "56,3% do teto" — percentual sem o absoluto
+        que o torna acionável. O consumido em dólar já vem no mesmo DTO
+        (`budget.currentMonthUsageUsd`) e passa a ancorar o teto na `scale`.
+
+        Os outros três cartões ficam sem `scale` DE PROPÓSITO. "Valor faturado no ciclo" tem um
+        denominador tentador — o orçamento — e ele seria errado: o acumulado do orçamento é
+        custo estimado por mês-calendário e sem markup, enquanto o faturado é o ciclo 10 a 10 já
+        com markup. É a mesma leitura equivocada contra a qual `legendaDoOrcamento` já avisa, e
+        pô-la na escala, colada ao número, a tornaria mais fácil ainda de fazer. "Chamadas
+        faturadas" tampouco: execuções locais são o que ESTA instalação registrou, não o
+        universo de onde saíram as chamadas que a plataforma faturou — as duas contagens podem
+        divergir nos dois sentidos, e "12 de 8" é o resultado disso. E "Ciclo" é um período.
+      */}
       <KpiCard
         label="Orçamento mensal"
         value={formatUsd(card?.budget.monthlyBudgetUsd ?? null)}
+        scale={escalaDoOrcamento(card)}
         caption={legendaDoOrcamento(card)}
       />
     </KpiRow>

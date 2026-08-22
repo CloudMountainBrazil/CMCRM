@@ -31,6 +31,49 @@ describe("LineChart", () => {
     expect(container.querySelectorAll(".recharts-line")).toHaveLength(1);
   });
 
+  /*
+   * O elo entre a constante e o gráfico. `SERIES_COLOR_ORDER` pode estar certa e o componente
+   * continuar pintando por posição — foi exatamente esse o estado anterior, com a sequência
+   * escrita à mão em quatro lugares. Aqui a asserção é sobre o que sai no DOM.
+   */
+  it("pinta as duas primeiras séries com --chart-1 e --chart-4, nunca o par azul/roxo", () => {
+    const { container } = render(
+      <LineChart
+        /* DOIS pontos: com um só o recharts monta o grupo da linha mas não desenha a curva,
+           e é no `path` da curva que o `stroke` vive. */
+        data={[
+          { category: "T1", a: 10, b: 20 },
+          { category: "T2", a: 14, b: 18 },
+        ]}
+        series={[
+          { key: "a", label: "Primeira" },
+          { key: "b", label: "Segunda" },
+        ]}
+        animate={false}
+      />,
+    );
+    const cores = [...container.querySelectorAll(".recharts-line-curve")].map((no) =>
+      no.getAttribute("stroke"),
+    );
+    expect(cores).toEqual(["var(--chart-1)", "var(--chart-4)"]);
+  });
+
+  it("respeita a cor explícita da série, quando a tela passa uma", () => {
+    const { container } = render(
+      <LineChart
+        data={[
+          { category: "T1", a: 10 },
+          { category: "T2", a: 14 },
+        ]}
+        series={[{ key: "a", label: "Primeira", color: "var(--chart-3)" }]}
+        animate={false}
+      />,
+    );
+    expect(container.querySelector(".recharts-line-curve")?.getAttribute("stroke")).toBe(
+      "var(--chart-3)",
+    );
+  });
+
   it("renderiza legenda e uma linha por série quando há mais de uma (comparativo)", () => {
     const { container, getByText } = render(
       <LineChart

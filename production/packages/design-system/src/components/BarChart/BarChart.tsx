@@ -1,5 +1,6 @@
 import { Bar, CartesianGrid, BarChart as RechartsBarChart, XAxis, YAxis } from "recharts";
 import { cx } from "../../utils/cx";
+import { corDaSerie } from "../../foundations/seriesColors";
 import {
   ChartContainer,
   ChartLegend,
@@ -14,7 +15,9 @@ import {
  * manual) — `BarChart`/`LineChart` seguem o MESMO padrão trocável já usado por `FunnelChart`/
  * `PipelineFunnelChart` e `PieChart`/`DistributionPieChart` (Fases 8-10): um primitivo
  * genérico sobre `recharts`+`ChartContainer` (Fase 8) e um wrapper de domínio que aplica a
- * paleta `--chart-1..6` e a formatação padrão do CMCRM. Diferente do funil/pizza (adaptados de
+ * paleta `--chart-1..6` e a formatação padrão do CMCRM. A ORDEM em que as séries consomem essa
+ * paleta é `SERIES_COLOR_ORDER` (`foundations/seriesColors.ts`, doc 21 Fase 1) — compartilhada
+ * com `LineChart`, e o motivo de ela não ser mais `1,2,3…` está escrito lá. Diferente do funil/pizza (adaptados de
  * um componente 21st.dev específico), não havia um componente de terceiro escolhido para
  * barra nesta fase (`glowing-bar-chart`/`animated-card-chart` seguem só "candidato", seção 2
  * deste doc) — construído direto sobre o `RechartsPrimitive.BarChart` padrão via
@@ -151,7 +154,7 @@ export function BarChart({
             key={s.key}
             dataKey={s.key}
             name={s.label}
-            fill={s.color ?? `var(--chart-${(index % 6) + 1})`}
+            fill={s.color ?? corDaSerie(index)}
             radius={[4, 4, 0, 0]}
             isAnimationActive={animate}
             maxBarSize={72}
@@ -186,15 +189,6 @@ export interface MetricBarChartProps {
   animate?: boolean;
 }
 
-const METRIC_COLORS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--chart-6)",
-];
-
 /**
  * Wrapper de domínio — mesmo espírito de `DistributionPieChart`/`PipelineFunnelChart`: a tela
  * nunca importa `BarChart` (primitivo genérico) diretamente, importa este componente
@@ -211,9 +205,7 @@ export function MetricBarChart({
 }: MetricBarChartProps) {
   if (slices && slices.length > 0) {
     const data: BarChartDatum[] = slices.map((s) => ({ category: s.label, value: s.value }));
-    const chartSeries: BarChartSeries[] = [
-      { key: "value", label: "Valor", color: METRIC_COLORS[0] },
-    ];
+    const chartSeries: BarChartSeries[] = [{ key: "value", label: "Valor", color: corDaSerie(0) }];
     return (
       <BarChart
         data={data}
@@ -234,7 +226,7 @@ export function MetricBarChart({
     const chartSeries: BarChartSeries[] = series.map((s, index) => ({
       key: s.key,
       label: s.label,
-      color: METRIC_COLORS[index % METRIC_COLORS.length],
+      color: corDaSerie(index),
     }));
     return (
       <BarChart
