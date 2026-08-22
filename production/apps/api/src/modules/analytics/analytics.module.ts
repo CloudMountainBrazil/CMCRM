@@ -11,6 +11,7 @@ import { PipelinesModule } from "../pipelines/pipelines.module.js";
 import { SalesTargetsModule } from "../sales-targets/sales-targets.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { UsersTeamsModule } from "../users-teams/users-teams.module.js";
+import { HealthSeriesService } from "../shared/health-series.service.js";
 import { AnalyticsController } from "./analytics.controller.js";
 import { AnalyticsService } from "./analytics.service.js";
 
@@ -30,7 +31,7 @@ import { AnalyticsService } from "./analytics.service.js";
     SalesTargetsModule,
   ],
   controllers: [AnalyticsController],
-  providers: [AnalyticsService],
+  providers: [HealthSeriesService, AnalyticsService],
   exports: [AnalyticsService],
 })
 export class AnalyticsModule {}

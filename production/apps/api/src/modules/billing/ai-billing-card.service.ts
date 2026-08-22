@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
 
@@ -82,6 +83,32 @@ export interface AiBillingCardDto {
     currentMonthUsageUsd: number;
     /** Percentual consumido do orçamento, ou null quando não há orçamento definido. */
     usedPercent: number | null;
+    /**
+     * doc 21 Fase 2 — a variação do CONSUMO do mês, e o cuidado que ela exige.
+     *
+     * O cartão de orçamento na tela tem o teto como valor, mas fala de consumo: sua legenda é
+     * "% do teto, por custo estimado do mês". A variação, então, é do consumo — e a base tem
+     * que ser apurada do MESMO jeito que o número comparado, ou o delta mede a diferença entre
+     * duas apurações em vez da diferença entre dois meses.
+     *
+     * Por isso `comparableCurrentUsd` NÃO é `currentMonthUsageUsd`: aquele é o acumulador da
+     * organização (`ai_current_month_usage_usd`, incrementado em tempo real), e este é a soma de
+     * `ai_runs` do mês — a mesma fórmula usada para `previousMonthUsageUsd`. Comparar o
+     * acumulador de hoje com uma soma de ontem misturaria as duas.
+     *
+     * E é por isso também que a base NÃO é o ciclo faturado do CMSaaS, por mais próximo que
+     * pareça: aquele é ciclo 10 a 10 e já com markup, este é mês-calendário e sem markup — a
+     * leitura equivocada contra a qual `legendaDoOrcamento` já avisa na tela.
+     *
+     * `null` quando não há mês anterior com execução registrada: sem base, sem variação.
+     */
+    usageTrend: {
+      previousMonthKey: string;
+      previousMonthUsageUsd: number;
+      comparableCurrentUsd: number;
+      deltaPct?: number;
+      trend: TrendDirection;
+    } | null;
   };
   /** Por onde o dinheiro saiu — provedor/modelo/procedência do preço. */
   breakdown: AiBillingBreakdownRow[];
@@ -114,6 +141,33 @@ interface IaKbBillingCycleShape {
   cycle_billed_cost_usd?: number | string;
 }
 
+/**
+ * Variação do consumo do mês contra o mês anterior (doc 21 Fase 2).
+ *
+ * **Polaridade `menor-e-melhor`**: este é o cartão do ORÇAMENTO, e a pergunta que ele responde é
+ * quanta folga sobrou até o teto. Consumir menos é mais folga, e sai verde. Não é um juízo sobre
+ * usar IA — é a leitura de negócio deste cartão específico, que é o que `trend` significa (ver o
+ * cabeçalho do `KpiCard`).
+ *
+ * Sem mês anterior com execução nenhuma não há base: devolve `null`, e o cartão fica sem a linha
+ * de variação em vez de afirmar uma direção a partir de zero.
+ */
+function montarVariacaoDeConsumo(
+  atual: number,
+  anterior: number,
+  previousMonthKey: string,
+): AiBillingCardDto["budget"]["usageTrend"] {
+  if (anterior <= 0) return null;
+  const deltaPct = relativeDeltaPct(atual, anterior);
+  return {
+    previousMonthKey,
+    previousMonthUsageUsd: anterior,
+    comparableCurrentUsd: atual,
+    deltaPct,
+    trend: trendOf(deltaPct, "menor-e-melhor"),
+  };
+}
+
 @Injectable()
 export class AiBillingCardService {
   constructor(
@@ -143,6 +197,10 @@ export class AiBillingCardService {
        * seria mostrar dois números que nunca fecham.
        */
       const monthKey = org.currentMonthKey;
+      // "2026-08" -> "2026-07". `Date.UTC` com mês 0-based resolve a virada de ano sozinho.
+      const [ano, mes] = monthKey.split("-").map(Number);
+      const anteriorDate = new Date(Date.UTC(ano!, (mes ?? 1) - 2, 1));
+      const previousMonthKey = `${anteriorDate.getUTCFullYear()}-${String(anteriorDate.getUTCMonth() + 1).padStart(2, "0")}`;
 
       const rows = await trx
         .selectFrom("ai_runs")
@@ -161,6 +219,15 @@ export class AiBillingCardService {
         .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${monthKey}`)
         .groupBy(["provider", "model", "pricing_source", sql`agent_key like 'sistema:%'`])
         .execute();
+
+      // Mês anterior, MESMA fórmula (soma de `ai_runs.cost_usd` no recorte do mês) — é o que
+      // torna o delta uma comparação entre dois meses e não entre duas maneiras de contar.
+      const anteriorRow = await trx
+        .selectFrom("ai_runs")
+        .select(sql<number>`coalesce(sum(cost_usd), 0)::float8`.as("costUsd"))
+        .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${previousMonthKey}`)
+        .executeTakeFirst();
+      const previousMonthUsageUsd = Number(anteriorRow?.costUsd ?? 0);
 
       const agentCostUsd = rows.filter((r) => !r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
       const systemCostUsd = rows.filter((r) => r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
@@ -244,6 +311,7 @@ export class AiBillingCardService {
           currentMonthUsageUsd,
           usedPercent:
             monthlyBudgetUsd > 0 ? (currentMonthUsageUsd / monthlyBudgetUsd) * 100 : null,
+          usageTrend: montarVariacaoDeConsumo(ownTotal, previousMonthUsageUsd, previousMonthKey),
         },
         breakdown,
         notes,

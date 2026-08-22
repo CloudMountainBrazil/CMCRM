@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   formatCompactNumber,
+  formatDeltaPct,
+  formatDeltaPts,
   formatCount,
   formatFileSize,
   formatPercentFromPoints,
@@ -91,5 +93,24 @@ describe("tamanho de arquivo", () => {
 
   it("devolve travessão para ausente", () => {
     expect(formatFileSize(null)).toBe("—");
+  });
+});
+
+/**
+ * doc 21 Fase 2 — a variação, nas duas unidades. O que estes testes seguram é o triângulo: ele
+ * carrega o sinal, então o número vai em módulo e o zero não leva seta nenhuma.
+ */
+describe("formatDeltaPct / formatDeltaPts", () => {
+  it("o triângulo carrega o sinal e o número vai em módulo", () => {
+    expect(formatDeltaPct(12)).toBe("▲ 12%");
+    expect(formatDeltaPct(-12)).toBe("▼ 12%");
+    expect(formatDeltaPts(5)).toBe("▲ 5 pts");
+    expect(formatDeltaPts(-5)).toBe("▼ 5 pts");
+  });
+
+  /* "▲ 0%" é uma seta de alta ao lado de um número que não subiu — foi o que a captura mostrou. */
+  it("zero não leva triângulo", () => {
+    expect(formatDeltaPct(0)).toBe("0%");
+    expect(formatDeltaPts(0)).toBe("0 pts");
   });
 });

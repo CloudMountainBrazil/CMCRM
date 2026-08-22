@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from "./client.js";
+import type { CountTrendDto } from "./trends.js";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
@@ -238,6 +239,23 @@ export interface PipelineManagementDto {
   openValue: number;
   weightedForecastValue: number;
   opportunitiesWithoutProbability: number;
+  /**
+   * doc 21 Fase 2 — o comparativo dos quatro cartões da faixa.
+   *
+   * `available: false` quando há filtro de pipeline/tipo de negócio (a série diária é da
+   * organização inteira, sem recorte — comparar um recorte filtrado com ela mediria a
+   * diferença de base, não a variação no tempo), quando o perfil tem recorte, ou quando ainda
+   * não há histórico. `note` diz qual dos três é o caso.
+   */
+  trends: {
+    openCount: CountTrendDto;
+    openValue: CountTrendDto;
+    weightedForecastValue: CountTrendDto;
+    /** MENOR é melhor: cair significa menos negócios entrando na previsão com peso zero. */
+    opportunitiesWithoutProbability: CountTrendDto;
+    available: boolean;
+    note: string | null;
+  };
   forecastByMonth: Array<{ month: string; value: number; weighted: number; count: number }>;
   stageAnalytics: StageAnalyticsDto;
   pipelineComparison: Array<{

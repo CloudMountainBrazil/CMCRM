@@ -23,6 +23,7 @@ import {
   type AiUsageRowDto,
 } from "../../api/billing.js";
 import { getOrgAiSettings, updateOrgAiSettings } from "../../api/ai.js";
+import { deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { formatUsd } from "../../shared/currency.js";
 import { formatEventDate, formatEventDateShort } from "../../shared/datetime.js";
@@ -202,6 +203,18 @@ function escalaDoOrcamento(card: AiBillingCardDto | null): string | undefined {
   return `${formatUsd(card.budget.currentMonthUsageUsd)} usados`;
 }
 
+/**
+ * A legenda diz contra QUAL período a variação foi medida. Sem isso, "▼ 12%" ao lado de um total
+ * de ciclo não diz se a comparação é com o ciclo anterior, com o mês, ou com o começo do ciclo —
+ * e a Fase 1 já registrou que este é o cartão onde as bases se parecem demais entre si.
+ */
+function legendaDoFaturado(dados: AiUsageDto | null): string {
+  const base = "o que a plataforma cobra no ciclo, já com markup";
+  const anterior = dados?.billedTrend;
+  if (!anterior?.previousCycleEnd || anterior.deltaPct === undefined) return base;
+  return `${base} · ante ${formatEventDateShort(anterior.previousCycleStart ?? "")} → ${formatEventDateShort(anterior.previousCycleEnd)}`;
+}
+
 function periodoDoCiclo(dados: AiUsageDto | null): string {
   if (!dados?.cycleStart || !dados.cycleEnd) return AUSENTE;
   return `${formatEventDateShort(dados.cycleStart)} → ${formatEventDateShort(dados.cycleEnd)}`;
@@ -232,10 +245,22 @@ function IndicadoresDoCiclo({
   }
   return (
     <KpiRow columns={4}>
+      {/*
+        doc 21 Fase 2 — a variação sai do ciclo ANTERIOR já fechado, que é a única base legítima
+        aqui: mesma fonte (o CMSaaS, que fatura), mesma unidade (dólar com markup) e períodos
+        consecutivos. O orçamento continua fora dessa conta pelo motivo que o comentário abaixo
+        já registrava, e as execuções locais também — a Fase 1 mediu uma instalação real com 68
+        chamadas faturadas e 0 execuções locais no mesmo recorte: são universos distintos, e
+        divergir é o estado normal.
+
+        Sobe em vermelho porque este cartão é dinheiro a pagar; a direção vem do servidor.
+      */}
       <KpiCard
         label="Valor faturado no ciclo"
         value={formatUsd(dados?.totalBilledCostUsd ?? null)}
-        caption="o que a plataforma cobra no ciclo, já com markup"
+        caption={legendaDoFaturado(dados)}
+        delta={deltaDeContagem(dados?.billedTrend)}
+        sparklinePoints={serieOuNada(dados?.billedTrend?.sparkline)}
       />
       <KpiCard
         label="Chamadas faturadas"
@@ -257,11 +282,18 @@ function IndicadoresDoCiclo({
         universo de onde saíram as chamadas que a plataforma faturou — as duas contagens podem
         divergir nos dois sentidos, e "12 de 8" é o resultado disso. E "Ciclo" é um período.
       */}
+      {/*
+        A variação deste cartão é do CONSUMO, não do teto — é de consumo que ele fala, como a
+        legenda diz. A base vem apurada do mesmo jeito que o número comparado (soma de `ai_runs`
+        do mês, dos dois lados), e NÃO do ciclo faturado: aquele é 10 a 10 e já com markup, e
+        misturá-los é a leitura equivocada contra a qual `legendaDoOrcamento` avisa.
+      */}
       <KpiCard
         label="Orçamento mensal"
         value={formatUsd(card?.budget.monthlyBudgetUsd ?? null)}
         scale={escalaDoOrcamento(card)}
         caption={legendaDoOrcamento(card)}
+        delta={deltaDeContagem(card?.budget.usageTrend)}
       />
     </KpiRow>
   );

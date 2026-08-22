@@ -1,6 +1,14 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import {
+  buildTrendWindow,
+  dayKey,
+  pointsDelta,
+  relativeDeltaPct,
+  trendOf,
+  type TrendMetric,
+} from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { ApprovalsService } from "../approvals/approvals.service.js";
@@ -39,21 +47,12 @@ interface AgendaOportunidade {
   expectedCloseDate?: DataDoBanco;
 }
 
-export interface TodayTrendMetric {
-  value: number;
-  deltaPct?: number;
-  deltaPts?: number;
-  /**
-   * Direção SEMÂNTICA da variação (boa/ruim para este indicador), nunca o sinal do número —
-   * em "tempo médio de resposta", cair é `positivo`.
-   *
-   * `neutro` (Fase 1 do doc 19) é o estado de **sem base de comparação**: o indicador existe
-   * mas não há variação apurada. Antes só havia `positivo`/`negativo`, então um painel sem
-   * histórico era obrigado a afirmar uma direção que ninguém mediu.
-   */
-  trend: "positivo" | "negativo" | "neutro";
-  sparkline: number[];
-}
+/**
+ * A forma de indicador com variação do Meu Dia. Desde o doc 21 Fase 2 é o tipo compartilhado
+ * `TrendMetric` (`common/trend-window.ts`) — Empresas, Contatos e Pipeline passam a usar o
+ * mesmo. O alias continua porque `TodayMetricsDto` e os testes o nomeiam.
+ */
+export type TodayTrendMetric = TrendMetric;
 
 export interface TodayMetricsDto {
   pipelineOwned: TodayTrendMetric & { currency: "BRL"; funnel: PipelineFunnelStageDto[] };
@@ -76,23 +75,6 @@ export interface TodayRecommendationDto {
   relatedLeadId: string | null;
   relatedLeadName: string | null;
   createdAt: string;
-}
-
-const SPARK_DAYS = 7;
-
-function dayKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function lastNDayKeys(n: number): string[] {
-  const keys: string[] = [];
-  const now = new Date();
-  for (let i = n - 1; i >= 0; i--) {
-    const d = new Date(now);
-    d.setUTCDate(d.getUTCDate() - i);
-    keys.push(dayKey(d));
-  }
-  return keys;
 }
 
 /**
@@ -147,9 +129,7 @@ export class TodayService {
 
   async getMetrics(tenantContext: TenantContext, viewerEmail: string): Promise<TodayMetricsDto> {
     const userId = await this.resolveViewerId(tenantContext, viewerEmail);
-    const dayKeys = lastNDayKeys(SPARK_DAYS);
-    const cutoffStart = new Date(`${dayKeys[0]}T00:00:00.000Z`);
-    const previousWindowStart = new Date(cutoffStart.getTime() - SPARK_DAYS * 86_400_000);
+    const { dayKeys, cutoffStart, previousWindowStart } = buildTrendWindow();
 
     const [allOpportunities, responseSamples, allApprovals, decisionMakerCompanyIds, allPipelines] =
       await Promise.all([
@@ -180,11 +160,10 @@ export class TodayService {
         .filter((o) => new Date(o.createdAt) <= cutoff)
         .reduce((sum, o) => sum + Number(o.value), 0);
     });
-    const pipelineFirst = pipelineSparkline[0] ?? 0;
-    const pipelineDeltaPct =
-      pipelineFirst > 0
-        ? Math.round(((pipelineValue - pipelineFirst) / pipelineFirst) * 100)
-        : undefined;
+    // A base aqui é o PRIMEIRO PONTO da própria série (a carteira como estava há 7 dias), e
+    // não a janela anterior: `pipelineSparkline` é cumulativa por data de criação, então o
+    // ponto zero já É o valor de então.
+    const pipelineDeltaPct = relativeDeltaPct(pipelineValue, pipelineSparkline[0]);
 
     // --- Tempo médio de resposta ---
     const recentSamples = responseSamples.filter((s) => s.respondedAt >= cutoffStart);
@@ -205,12 +184,7 @@ export class TodayService {
         ? previousResponseSamples.reduce((sum, s) => sum + s.hours, 0) /
           previousResponseSamples.length
         : undefined;
-    const responseDeltaPct =
-      previousAvgResponseHours && previousAvgResponseHours > 0
-        ? Math.round(
-            ((avgResponseHours - previousAvgResponseHours) / previousAvgResponseHours) * 100,
-          )
-        : undefined;
+    const responseDeltaPct = relativeDeltaPct(avgResponseHours, previousAvgResponseHours);
 
     // --- Aprovação das recomendações de IA ---
     const iaItems = allApprovals.filter((a) => a.category === "ia").flatMap((a) => a.items);
@@ -241,8 +215,7 @@ export class TodayService {
     );
     const previousApprovalRate =
       previousDecided.length > 0 ? approvalRateOf(previousDecided) : undefined;
-    const approvalDeltaPts =
-      previousApprovalRate !== undefined ? currentApprovalRate - previousApprovalRate : undefined;
+    const approvalDeltaPts = pointsDelta(currentApprovalRate, previousApprovalRate);
 
     // --- Cobertura de stakeholders ---
     const openOpportunities = allOpportunities.filter((o) => o.status === "aberta");
@@ -255,21 +228,21 @@ export class TodayService {
         value: pipelineValue,
         currency: "BRL",
         deltaPct: pipelineDeltaPct,
-        trend: (pipelineDeltaPct ?? 0) >= 0 ? "positivo" : "negativo",
+        trend: trendOf(pipelineDeltaPct, "maior-e-melhor"),
         sparkline: pipelineSparkline,
         funnel: pipelineFunnel,
       },
       avgResponseTimeHours: {
         value: Math.round(avgResponseHours * 10) / 10,
         deltaPct: responseDeltaPct,
-        // menor tempo de resposta é melhor — delta negativo (caiu) é "positivo" (bom).
-        trend: (responseDeltaPct ?? 0) <= 0 ? "positivo" : "negativo",
+        // menor tempo de resposta é melhor — delta negativo (caiu) sai verde.
+        trend: trendOf(responseDeltaPct, "menor-e-melhor"),
         sparkline: responseSparkline.map((v) => Math.round(v * 10) / 10),
       },
       aiRecommendationApprovalRate: {
         value: currentApprovalRate,
         deltaPts: approvalDeltaPts,
-        trend: (approvalDeltaPts ?? 0) >= 0 ? "positivo" : "negativo",
+        trend: trendOf(approvalDeltaPts, "maior-e-melhor"),
         sparkline: approvalSparkline,
       },
       stakeholderCoverage: { coveredCount, totalCount: openOpportunities.length },

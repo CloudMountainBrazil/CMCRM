@@ -2,7 +2,16 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from "@nes
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
+import {
+  completenessTrend,
+  countTrend,
+  notaDaSerie,
+  type CompletenessTrendDto,
+  type CountTrendDto,
+} from "../analytics/registry-summary.js";
+import { HealthSeriesService } from "../shared/health-series.service.js";
 /**
  * Import de função PURA (`enrichment-fields.ts` não fala com banco nem com rede), não do módulo
  * Nest — `EnrichmentModule` importa `PeopleModule`, então importar o módulo aqui fecharia um
@@ -69,7 +78,10 @@ function normalizePersonName(name: string): string {
 /** Dona de `people`/`company_people` (doc 10 §2 item 3) — nenhum outro módulo consulta estas tabelas direto. */
 @Injectable()
 export class PeopleService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(HealthSeriesService) private readonly healthSeries: HealthSeriesService,
+  ) {}
 
   /**
    * Mesmos aliases camelCase de `list()` — achado real desta fase (mesmo de
@@ -162,6 +174,95 @@ export class PeopleService {
 
       return builder.limit(500).execute();
     });
+  }
+
+  /**
+   * **O cadastro contado NO BANCO** (doc 21 Fase 2) — mesma correção de `countPortfolio` em
+   * `CompaniesService`, pelo mesmo motivo: `list()` corta em 500 e a faixa somava sobre a
+   * lista já carregada, então acima de 500 contatos o denominador do cartão virava "de 500".
+   *
+   * Predicados iguais aos da tela e aos da varredura diária: papel e postura contam como
+   * preenchidos quando não são nulos NEM vazios; e-mail conta pela cardinalidade do array,
+   * que é o que `person.emails.length > 0` media em memória.
+   */
+  async countRegistry(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const result = await sql<{
+        total: string;
+        with_role: string;
+        with_stance: string;
+        with_email: string;
+      }>`
+        select
+          count(*) as total,
+          count(*) filter (where decision_role is not null and decision_role <> '') as with_role,
+          count(*) filter (where stance is not null and stance <> '') as with_stance,
+          count(*) filter (where emails is not null and cardinality(emails) > 0) as with_email
+        from people
+      `.execute(trx);
+      const row = result.rows[0];
+      return {
+        total: Number(row?.total ?? 0),
+        withRole: Number(row?.with_role ?? 0),
+        withStance: Number(row?.with_stance ?? 0),
+        withEmail: Number(row?.with_email ?? 0),
+      };
+    });
+  }
+
+  /**
+   * `GET /people/summary` — a faixa de Contatos com variação e série (doc 21 Fase 2). Mesma
+   * forma e mesmas regras de `CompaniesService.portfolioSummary`: pontos percentuais para os
+   * três indicadores de completude, variação relativa só para a contagem, e o recorte de
+   * perfil aplicado à série pelo `HealthSeriesService`.
+   */
+  async registrySummary(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<{
+    total: CountTrendDto;
+    withRole: CompletenessTrendDto;
+    withStance: CompletenessTrendDto;
+    withEmail: CompletenessTrendDto;
+    seriesAvailable: boolean;
+    note: string | null;
+    generatedAt: string;
+  }> {
+    const [atual, serie] = await Promise.all([
+      this.countRegistry(tenantContext),
+      this.healthSeries.read(tenantContext, viewerEmail, TREND_WINDOW_DAYS, {
+        somenteAteOntem: true,
+      }),
+    ]);
+    const pts = serie.points;
+    const total = countTrend(atual.total, pts, (m) => m.peopleTotal, "maior-e-melhor");
+    return {
+      total,
+      withRole: completenessTrend(
+        atual.withRole,
+        atual.total,
+        pts,
+        (m) => m.peopleWithRole,
+        (m) => m.peopleTotal,
+      ),
+      withStance: completenessTrend(
+        atual.withStance,
+        atual.total,
+        pts,
+        (m) => m.peopleWithStance,
+        (m) => m.peopleTotal,
+      ),
+      withEmail: completenessTrend(
+        atual.withEmail,
+        atual.total,
+        pts,
+        (m) => m.peopleWithEmail,
+        (m) => m.peopleTotal,
+      ),
+      seriesAvailable: !serie.restricted && total.sparkline.length > 0,
+      note: notaDaSerie(pts.length, TREND_WINDOW_DAYS, serie.restricted),
+      generatedAt: new Date().toISOString(),
+    };
   }
 
   async findById(tenantContext: TenantContext, id: string) {

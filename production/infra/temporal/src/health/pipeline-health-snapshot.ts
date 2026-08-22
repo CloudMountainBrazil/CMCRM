@@ -25,6 +25,14 @@ import { withScheduler, withTenant, type Database } from "db";
  *
  * `on conflict … do update` porque a varredura pode rodar mais de uma vez no mesmo dia (retry
  * do Temporal, execução manual): o dia fica com a última medição, nunca duplicado.
+ *
+ * 3. **Campo novo só produz série daí para frente** (doc 21 Fase 2). Os oito campos
+ *    acrescentados aqui — os que as faixas de Empresas, Contatos e Pipeline exibem — não têm
+ *    passado: a varredura guarda contadores, não o dado bruto de onde eles saíram, então não
+ *    há de onde reconstruir os dias anteriores. A janela começa vazia e enche em sete dias, e
+ *    é a LEITURA que precisa dizer isso em vez de desenhar uma reta a partir de hoje. Por isso
+ *    eles são opcionais em `PipelineHealthMetrics`: as linhas antigas seguem válidas e sem
+ *    eles, e quem lê é obrigado pelo tipo a tratar o ausente.
  */
 export interface PipelineHealthSnapshotResult {
   organizationsScanned: number;
@@ -68,6 +76,14 @@ export async function capturePipelineHealthSnapshots(
           companies_total: string;
           companies_without_group: string;
           companies_irregular: string;
+          companies_with_cnpj: string;
+          companies_with_owner: string;
+          companies_enriched: string;
+          people_with_role: string;
+          people_with_stance: string;
+          people_with_email: string;
+          opportunities_without_probability: string;
+          weighted_forecast_value: string;
         }>`
           select
             (select count(*) from opportunities where status = 'aberta') as opportunities_open,
@@ -83,7 +99,32 @@ export async function capturePipelineHealthSnapshots(
             (select count(*) from leads where ambiguous_matches is not null and jsonb_array_length(ambiguous_matches) > 0) as leads_ambiguous,
             (select count(*) from companies) as companies_total,
             (select count(*) from companies where economic_group_id is null) as companies_without_group,
-            (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) = any(${IRREGULAR_STATUSES})) as companies_irregular
+            (select count(*) from companies where upper(f_unaccent(coalesce(registration_status, ''))) = any(${IRREGULAR_STATUSES})) as companies_irregular,
+            -- doc 21 Fase 2: os campos que as faixas de Empresas, Contatos e Pipeline exibem.
+            -- O predicado de cada um espelha exatamente o que a tela contava em memória
+            -- (Boolean(company.taxId) -> não nulo E não vazio; emails.length > 0 ->
+            -- cardinality > 0), para a série e o valor de hoje serem o MESMO número medido de
+            -- dois lugares diferentes.
+            (select count(*) from companies where tax_id is not null and tax_id <> '') as companies_with_cnpj,
+            (select count(*) from companies where owner_user_id is not null) as companies_with_owner,
+            (select count(*) from companies where enriched_at is not null) as companies_enriched,
+            (select count(*) from people where decision_role is not null and decision_role <> '') as people_with_role,
+            (select count(*) from people where stance is not null and stance <> '') as people_with_stance,
+            (select count(*) from people where emails is not null and cardinality(emails) > 0) as people_with_email,
+            -- Previsão ponderada e negócios sem probabilidade. A regra de fallback -
+            -- probabilidade da oportunidade, senão a suggested_probability da ETAPA, senão
+            -- zero - não é veredito de classificação (aqueles continuam fora daqui, ver a
+            -- decisão 1 no cabeçalho): é uma fórmula sobre duas colunas do banco, a mesma que
+            -- AnalyticsService.pipelineManagement aplica em memória sobre o escopo do
+            -- viewer. Sem ela não existe série de previsão nenhuma, que é pior.
+            (select count(*) from opportunities o
+               left join stages s on s.id = o.stage_id
+               where o.status = 'aberta' and o.probability is null and s.suggested_probability is null
+            ) as opportunities_without_probability,
+            (select coalesce(sum(o.value * coalesce(o.probability, s.suggested_probability, 0) / 100.0), 0) from opportunities o
+               left join stages s on s.id = o.stage_id
+               where o.status = 'aberta'
+            ) as weighted_forecast_value
         `.execute(trx);
 
         const row = metrics.rows[0];
@@ -103,6 +144,14 @@ export async function capturePipelineHealthSnapshots(
           companiesTotal: Number(row.companies_total),
           companiesWithoutGroup: Number(row.companies_without_group),
           companiesIrregular: Number(row.companies_irregular),
+          companiesWithCnpj: Number(row.companies_with_cnpj),
+          companiesWithOwner: Number(row.companies_with_owner),
+          companiesEnriched: Number(row.companies_enriched),
+          peopleWithRole: Number(row.people_with_role),
+          peopleWithStance: Number(row.people_with_stance),
+          peopleWithEmail: Number(row.people_with_email),
+          opportunitiesWithoutProbability: Number(row.opportunities_without_probability),
+          weightedForecastValue: Number(row.weighted_forecast_value),
         };
 
         await sql`

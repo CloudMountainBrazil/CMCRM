@@ -19,36 +19,38 @@ import {
 } from "design-system";
 import { ApiError } from "../../api/client.js";
 import {
+  getCompaniesSummary,
   listCompanies,
   updateCompany,
+  type CompaniesSummaryDto,
   type CompanyDetailDto,
   type CompanyListItemDto,
 } from "../../api/companies.js";
+import { deltaDeCompletude, deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { isIrregularRegistration, runEnrichment } from "../../api/enrichment.js";
 import { listUsers, type UserDto } from "../../api/users-teams.js";
 import { CreateCompanyDialog } from "./CreateCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { ImportCompaniesDialog } from "./ImportCompaniesDialog.js";
 import { formatEventDate } from "../../shared/datetime.js";
-import { formatCount, formatPercentFromRatio } from "../../shared/number.js";
+import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
+import { formatCount, formatPercentFromPoints } from "../../shared/number.js";
 
 const ALL_FILTER = "todos";
 
 /**
- * doc 19 Fase 6 (leva 1) — a faixa de KPI sai da lista **já carregada**, como em Pessoas
- * (§5.0.7): nenhuma requisição nova, nenhum endpoint novo. Os três campos medidos são os
- * que decidem se a carteira é operável — CNPJ (sem ele não há enriquecimento nem nota
- * fiscal), responsável (sem ele ninguém cobra) e enriquecimento (a Fase 4 do doc 14 trouxe
- * os campos e ninguém nunca mediu de quantas empresas eles estão preenchidos).
+ * doc 19 Fase 6 (leva 1) fixou QUAIS campos a faixa mede: CNPJ (sem ele não há enriquecimento
+ * nem nota fiscal), responsável (sem ele ninguém cobra) e enriquecimento (a Fase 4 do doc 14
+ * trouxe os campos e ninguém nunca mediu de quantas empresas eles estão preenchidos).
+ *
+ * doc 21 Fase 2 mudou DE ONDE eles saem. Eram `companies.filter(...)` sobre a lista já
+ * carregada — e `GET /companies` corta em `.limit(500)`, sem paginação. Numa organização com
+ * mais de 500 empresas o denominador que a Fase 1 levou para a `scale` ("412 de 900") virava
+ * silenciosamente "de 500": número errado com cara de exato, exatamente na linha que existe
+ * para tornar o percentual acionável. `GET /companies/summary` conta no banco, e a mesma
+ * requisição já traz o período anterior e a série — que não existiam de jeito nenhum aqui,
+ * porque a lista carregada não tem passado.
  */
-function resumirCarteira(companies: CompanyListItemDto[]) {
-  return {
-    total: companies.length,
-    comCnpj: companies.filter((company) => Boolean(company.taxId)).length,
-    comResponsavel: companies.filter((company) => Boolean(company.ownerUserId)).length,
-    enriquecidas: companies.filter((company) => Boolean(company.enrichedAt)).length,
-  };
-}
 
 /**
  * Empresas (Fase 2, doc 10 §3) — evolução real de `CompaniesPage.tsx` do protótipo (Gate
@@ -221,8 +223,13 @@ export function CompaniesPage() {
     registrationFilter !== ALL_FILTER ||
     enrichmentFilter !== ALL_FILTER;
 
-  const carteira = resumirCarteira(companies);
-  const proporcao = (parte: number) => (carteira.total === 0 ? 0 : parte / carteira.total);
+  /**
+   * `generation` também recarrega o resumo: criar, importar ou atribuir empresa muda os
+   * contadores, e uma faixa que só se atualiza no F5 mente logo depois de uma ação do usuário.
+   * Falha aqui esconde a faixa em vez de derrubar a lista — o mesmo princípio de bloco que o
+   * Meu Dia adotou na Fase 1 do doc 19.
+   */
+  const carteira = useResumoDeFaixa<CompaniesSummaryDto>(getCompaniesSummary, generation);
   /*
    * doc 21 Fase 1 — o denominador é a `scale` do `KpiCard`, não a `caption`.
    *
@@ -234,7 +241,7 @@ export function CompaniesPage() {
    *
    * A legenda fica livre para o que ela é: contexto, não denominador.
    */
-  const escala = (parte: number) => `${formatCount(parte)} de ${formatCount(carteira.total)}`;
+  const escala = (parte: number, total: number) => `${formatCount(parte)} de ${formatCount(total)}`;
 
   function clearFilters() {
     setSegmentFilter(ALL_FILTER);
@@ -407,34 +414,51 @@ export function CompaniesPage() {
         }
       />
 
-      {loading || companies.length === 0 ? null : (
+      {carteira === null ? null : (
         <SectionCard
           title="Completude da carteira"
-          description="Quanto das empresas carregadas tem os campos que sustentam cobrança, enriquecimento e emissão."
+          description="Quanto da base de empresas tem os campos que sustentam cobrança, enriquecimento e emissão."
           density="compacta"
         >
           <KpiRow columns={4}>
             <KpiCard
               label="Empresas"
-              value={formatCount(carteira.total)}
-              caption="no resultado atual"
+              value={formatCount(carteira.total.value)}
+              caption="na organização"
+              delta={deltaDeContagem(carteira.total)}
+              sparklinePoints={serieOuNada(carteira.total.sparkline)}
             />
             <KpiCard
               label="Com CNPJ"
-              value={formatPercentFromRatio(proporcao(carteira.comCnpj))}
-              scale={escala(carteira.comCnpj)}
+              value={formatPercentFromPoints(carteira.withCnpj.percent)}
+              scale={escala(carteira.withCnpj.value, carteira.withCnpj.total)}
+              delta={deltaDeCompletude(carteira.withCnpj)}
+              sparklinePoints={serieOuNada(carteira.withCnpj.sparkline)}
             />
             <KpiCard
               label="Com responsável"
-              value={formatPercentFromRatio(proporcao(carteira.comResponsavel))}
-              scale={escala(carteira.comResponsavel)}
+              value={formatPercentFromPoints(carteira.withOwner.percent)}
+              scale={escala(carteira.withOwner.value, carteira.withOwner.total)}
+              delta={deltaDeCompletude(carteira.withOwner)}
+              sparklinePoints={serieOuNada(carteira.withOwner.sparkline)}
             />
             <KpiCard
               label="Enriquecidas"
-              value={formatPercentFromRatio(proporcao(carteira.enriquecidas))}
-              scale={escala(carteira.enriquecidas)}
+              value={formatPercentFromPoints(carteira.enriched.percent)}
+              scale={escala(carteira.enriched.value, carteira.enriched.total)}
+              delta={deltaDeCompletude(carteira.enriched)}
+              sparklinePoints={serieOuNada(carteira.enriched.sparkline)}
             />
           </KpiRow>
+          {/*
+            A nota diz POR QUE não há variação — série ainda enchendo, ou perfil com recorte.
+            Sem ela, um cartão sem a linha de variação e um cartão com variação zero pareceriam
+            a mesma coisa, e a diferença entre "não mudou" e "ninguém mediu" é o assunto inteiro
+            desta fase.
+          */}
+          {carteira.note ? (
+            <p className="mt-3 font-sans text-[11px] text-text-muted">{carteira.note}</p>
+          ) : null}
         </SectionCard>
       )}
 

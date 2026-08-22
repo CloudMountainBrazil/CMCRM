@@ -47,6 +47,17 @@ export class PeopleController {
     return this.people.list(tenantContext, q, companyId);
   }
 
+  @Get("summary")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Faixa de indicadores do cadastro: valor de hoje contado NO BANCO (não sobre as 500 linhas da lista), período anterior e série diária quando houver",
+  })
+  registrySummary(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.people.registrySummary(tenantContext, viewerEmail);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

@@ -29,11 +29,28 @@ function normalize(points: number[]): string {
     .join(" ");
 }
 
+/** Quantos pontos finais saem na cor de destaque — o "agora" da série. */
+const HEAD_POINTS = 3;
+
 export function Sparkline({ points, className }: SparklineProps) {
   const allCoords = normalize(points);
-  const headCoords = normalize(points.slice(-3));
+  /*
+   * ⚠ O trecho destacado é o SUFIXO das coordenadas já calculadas, não uma segunda
+   * normalização.
+   *
+   * Era `normalize(points.slice(-3))`, e isso desenhava uma linha INDEPENDENTE: `normalize`
+   * recalcula min/max sobre o que recebe e espalha os pontos pelos 64 de largura, então os três
+   * últimos valores saíam noutra escala vertical e ocupando o gráfico inteiro. O resultado eram
+   * duas curvas divergentes — a cinza (a série real) e uma azul que não era trecho de curva
+   * nenhuma —, e o olho lê as duas como se fossem duas séries comparadas.
+   *
+   * Passou despercebido enquanto só o Meu Dia desenhava sparkline; a Fase 2 do doc 21 leva a
+   * série para mais quatro faixas e o defeito aparece em todo cartão com histórico.
+   */
+  const coords = allCoords ? allCoords.split(" ") : [];
+  const headCoords = coords.slice(-HEAD_POINTS).join(" ");
   const last = points.length > 0 ? points[points.length - 1]! : 0;
-  const lastCoord = allCoords.split(" ").at(-1) ?? "64,10";
+  const lastCoord = coords.at(-1) ?? "64,10";
   const [dotX, dotY] = lastCoord.split(",").map(Number);
 
   return (

@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
-import type { Kysely } from "kysely";
-import { withTenant, type Database, type PipelineHealthMetrics, type TenantContext } from "db";
-import { KYSELY_DB } from "../../db/db.module.js";
+import type { TenantContext } from "db";
+import { toDateOnly } from "../../common/date-only.js";
+import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { CommunicationsService } from "../communications/communications.service.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { LeadsService } from "../leads/leads.service.js";
@@ -21,6 +21,8 @@ import {
   summarizeCascade,
   type MeasurementData,
 } from "./target-measurement.js";
+import { countTrend, notaDaSerie } from "./registry-summary.js";
+import { HealthSeriesService } from "../shared/health-series.service.js";
 import { computeStageAnalytics, type StageTransitionLike } from "./stage-analytics.js";
 import {
   assessOpportunityRisk,
@@ -34,14 +36,11 @@ import { TasksService } from "../tasks/tasks.service.js";
 import { UsersTeamsService } from "../users-teams/users-teams.service.js";
 
 /**
- * `date` do Postgres volta como `Date` pelo driver, não como string. `String(date).slice(0, 10)`
- * produzia "Wed Aug 31" e, daí, `new Date("Wed Aug 31T23:59:59.999Z")` = Invalid Date — que só
- * estourava mais adiante, num `toISOString()`, como 500 sem relação aparente com datas. Achado
- * do e2e da Fase 5.
+ * Mora em `common/date-only.ts` desde o doc 21 Fase 2 — `HealthSeriesService` precisa dela e
+ * importá-la daqui fecharia um ciclo de import ESM. Reexportada para quem já a importava deste
+ * módulo (`today-overview.service.ts` e os testes).
  */
-export function toDateOnly(value: Date | string): string {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
-}
+export { toDateOnly };
 
 /** Espelha o teto de `OpportunitiesService.list()` — ver o achado B6 em `pipelineManagement`. */
 const OPPORTUNITY_LIST_LIMIT = 500;
@@ -161,7 +160,6 @@ function groupWinRate<T>(
 @Injectable()
 export class AnalyticsService {
   constructor(
-    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(TasksService) private readonly tasks: TasksService,
@@ -172,6 +170,7 @@ export class AnalyticsService {
     @Inject(MeetingsService) private readonly meetings: MeetingsService,
     @Inject(CommunicationsService) private readonly communications: CommunicationsService,
     @Inject(SalesTargetsService) private readonly salesTargets: SalesTargetsService,
+    @Inject(HealthSeriesService) private readonly healthSeries: HealthSeriesService,
   ) {}
 
   async pipelineOverview(tenantContext: TenantContext, viewerEmail: string) {
@@ -1037,6 +1036,52 @@ export class AnalyticsService {
      */
     const truncated = allOpportunities.length >= OPPORTUNITY_LIST_LIMIT;
 
+    /**
+     * **Comparativo dos quatro indicadores da faixa** (doc 21 Fase 2).
+     *
+     * ⚠ Suprimido quando há filtro de pipeline ou de tipo de negócio, e a razão não é
+     * conservadorismo: o snapshot diário é da ORGANIZAÇÃO inteira e sem recorte nenhum, então
+     * comparar "a previsão do pipeline Enterprise hoje" com "a previsão de toda a organização
+     * há sete dias" produziria uma variação enorme que não mede nada. Um número comparável ao
+     * lado de um cartão filtrado é pior que nenhum — o leitor não tem como saber que a base
+     * mudou debaixo dele.
+     *
+     * Pelo mesmo motivo, `HealthSeriesService` já devolve `restricted` para quem tem recorte de
+     * perfil: os números da tela são do escopo do viewer, os do snapshot são da organização.
+     *
+     * "Sem probabilidade" é o indicador em que MENOR é melhor — cair significa que menos
+     * negócios estão entrando na previsão com peso zero. Derivar a direção do sinal do número
+     * pintaria essa queda de vermelho.
+     */
+    const temFiltro = Boolean(filters?.pipelineId || filters?.dealType);
+    const serie = temFiltro
+      ? { restricted: false, points: [] }
+      : await this.healthSeries.read(tenantContext, viewerEmail, TREND_WINDOW_DAYS, {
+          somenteAteOntem: true,
+        });
+    const pts = serie.points;
+    const openValue = open.reduce((sum, o) => sum + Number(o.value), 0);
+    const trends = {
+      openCount: countTrend(open.length, pts, (m) => m.opportunitiesOpen, "maior-e-melhor"),
+      openValue: countTrend(openValue, pts, (m) => m.opportunitiesOpenValue, "maior-e-melhor"),
+      weightedForecastValue: countTrend(
+        weighted,
+        pts,
+        (m) => m.weightedForecastValue,
+        "maior-e-melhor",
+      ),
+      opportunitiesWithoutProbability: countTrend(
+        withoutProbability,
+        pts,
+        (m) => m.opportunitiesWithoutProbability,
+        "menor-e-melhor",
+      ),
+      available: !temFiltro && !serie.restricted && pts.length > 0,
+      note: temFiltro
+        ? "A comparação com o período anterior fica de fora enquanto houver filtro de pipeline ou tipo de negócio: a série diária é da organização inteira, sem recorte."
+        : notaDaSerie(pts.length, TREND_WINDOW_DAYS, serie.restricted),
+    };
+
     return {
       truncated,
       truncationNote: truncated
@@ -1053,9 +1098,10 @@ export class AnalyticsService {
         dealType: filters?.dealType ?? null,
       },
       openCount: open.length,
-      openValue: open.reduce((sum, o) => sum + Number(o.value), 0),
+      openValue,
       weightedForecastValue: weighted,
       opportunitiesWithoutProbability: withoutProbability,
+      trends,
       forecastByMonth: [...byMonth.values()].sort((a, b) => a.month.localeCompare(b.month)),
       stageAnalytics,
       pipelineComparison,
@@ -1088,42 +1134,17 @@ export class AnalyticsService {
      * `visualizador` — continua vendo; para os demais a resposta diz que a série não está
      * disponível para o perfil, em vez de devolver número que eles não deveriam somar.
      */
-    const restricted = await this.opportunities.viewerHasScopeRestriction(
-      tenantContext,
-      viewerEmail,
-    );
-    if (restricted) {
-      return {
-        available: false,
-        points: [],
-        note: "A evolução no tempo é um agregado da organização inteira e não está disponível para o seu perfil de acesso.",
-      };
-    }
-
-    return withTenant(this.db, tenantContext, async (trx) => {
-      const rows = await trx
-        .selectFrom("pipeline_health_snapshots")
-        .select(["captured_on as capturedOn", "metrics"])
-        .orderBy("captured_on", "desc")
-        .limit(limit)
-        .execute();
-      const points = rows
-        .map((row) => ({
-          capturedOn: toDateOnly(row.capturedOn),
-          metrics: row.metrics as unknown as PipelineHealthMetrics,
-        }))
-        .reverse();
-      return {
-        available: points.length > 0,
-        points,
-        note:
-          points.length === 0
-            ? "A série começa a acumular na primeira varredura diária depois desta versão — ainda não há histórico para comparar."
-            : points.length < 7
-              ? `Série ainda curta (${points.length} ponto(s)): a tendência só fica confiável com algumas semanas de histórico.`
-              : null,
-      };
-    });
+    // doc 21 Fase 2: a checagem de recorte e a leitura dos snapshots passaram a viver em
+    // `HealthSeriesService`, para nenhuma rota nova poder esquecer de repetir a primeira.
+    const { restricted, points } = await this.healthSeries.read(tenantContext, viewerEmail, limit);
+    return {
+      available: !restricted && points.length > 0,
+      points,
+      note:
+        restricted || points.length === 0 || points.length < 7
+          ? notaDaSerie(points.length, 7, restricted)
+          : null,
+    };
   }
 
   /**

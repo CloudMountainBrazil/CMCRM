@@ -1,4 +1,19 @@
 import { apiGet, apiPatch, apiPost, apiPut } from "./client.js";
+import type { CompletenessTrendDto, CountTrendDto } from "./trends.js";
+
+/**
+ * `GET /people/summary` (doc 21 Fase 2) — mesma correção de `CompaniesSummaryDto`: a faixa de
+ * completude do cadastro passa a ser contada no banco, não sobre as 500 linhas que a lista traz.
+ */
+export interface PeopleSummaryDto {
+  total: CountTrendDto;
+  withRole: CompletenessTrendDto;
+  withStance: CompletenessTrendDto;
+  withEmail: CompletenessTrendDto;
+  seriesAvailable: boolean;
+  note: string | null;
+  generatedAt: string;
+}
 
 export interface PersonListItemDto {
   id: string;
@@ -121,6 +136,10 @@ export function listPeople(query?: string, companyId?: string): Promise<PersonLi
   if (companyId) params.set("companyId", companyId);
   const search = params.toString();
   return apiGet(`/people${search ? "?" + search : ""}`);
+}
+
+export function getPeopleSummary(): Promise<PeopleSummaryDto> {
+  return apiGet("/people/summary");
 }
 
 export function getPerson(id: string): Promise<PersonDetailDto> {
