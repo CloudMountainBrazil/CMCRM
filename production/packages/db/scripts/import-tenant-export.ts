@@ -118,16 +118,39 @@ const TABLE_ORDER = [
 ] as const;
 
 /**
- * `users` é criada ANTES de `teams`/`permission_profiles` (migrations 0002/0003), mas aponta
- * para as duas — e para si mesma (`deactivated_by_user_id`, migration 0037). Estas colunas
- * entram num segundo passo, depois de todas as linhas existirem.
+ * Colunas que NÃO entram no `insert` da própria tabela e são religadas num segundo passo,
+ * depois de todas as linhas de todas as tabelas existirem.
+ *
+ * `TABLE_ORDER` é topológica para a maioria das chaves estrangeiras, mas não pode ser para
+ * todas — há ciclo real. Cada entrada abaixo é uma FK que aponta para uma tabela inserida
+ * DEPOIS da dona da coluna, ou para a própria tabela. Todas são anuláveis, que é o que torna
+ * o adiamento possível: a linha entra com o vínculo nulo e recebe o valor no fim.
+ *
+ * ⚠ Esta lista é derivável do banco — `select` nas FKs cruzado com as posições de
+ * `TABLE_ORDER` — e é assim que ela deve ser conferida quando uma migration nova criar um
+ * vínculo. Uma FK "para frente" que falte aqui não falha no teste de ida e volta a menos que o
+ * tenant de teste tenha a coluna preenchida: as três últimas entradas só apareceram ao
+ * restaurar um tenant REAL (grupo econômico ligado a empresa), com o importador já em produção.
  */
-const USERS_DEFERRED_COLUMNS = [
-  "team_id",
-  "permission_profile_id",
-  "deactivated_by_user_id",
-  "removed_by_user_id",
-];
+const DEFERRED_COLUMNS: Record<string, readonly string[]> = {
+  /**
+   * `users` é criada ANTES de `teams`/`permission_profiles` (migrations 0002/0003), mas aponta
+   * para as duas — e para si mesma (`deactivated_by_user_id`, migration 0037).
+   */
+  users: ["team_id", "permission_profile_id", "deactivated_by_user_id", "removed_by_user_id"],
+  /**
+   * Ciclo genuíno, sem ordem topológica possível: `companies.economic_group_id` aponta para
+   * `economic_groups` (posição 30 da ordem) e `economic_groups.controlling_company_id` aponta
+   * de volta para `companies` (posição 4). Quebrar o ciclo aqui, no lado que vem primeiro, é o
+   * que permite manter a ordem — e manter a ordem é obrigatório, porque é ela que serializa o
+   * checksum.
+   */
+  companies: ["economic_group_id"],
+  /** Hierarquia de contatos: uma pessoa pode reportar a outra da mesma exportação. */
+  people: ["reports_to_person_id"],
+  /** Meta desdobrada: `parent_target_id` aponta para outra linha da mesma tabela. */
+  sales_targets: ["parent_target_id"],
+};
 
 function canonicalize(data: Record<string, Record<string, unknown>[]>): string {
   const ordered: Record<string, unknown[]> = {};
@@ -275,9 +298,7 @@ async function main() {
 
       for (const row of rows) {
         const payload = { ...row };
-        if (table === "users") {
-          for (const column of USERS_DEFERRED_COLUMNS) delete payload[column];
-        }
+        for (const column of DEFERRED_COLUMNS[table] ?? []) delete payload[column];
         // Segundo vetor do mesmo achado: a barreira "organização ainda não existe" só olhava o
         // MANIFESTO. As linhas carregam o próprio `organization_id`, e um arquivo adulterado
         // podia enxertar, por exemplo, um `users` com `role='org_admin'` dentro de uma
@@ -316,19 +337,23 @@ async function main() {
       console.log(`[import] ${table}: ${rows.length} linha(s)`);
     }
 
-    // Segundo passo dos vínculos adiados de `users`.
-    for (const row of file.data.users ?? []) {
-      const updates = USERS_DEFERRED_COLUMNS.filter((column) => row[column] != null);
-      if (updates.length === 0) continue;
-      const assignments = updates
-        .map((column, index) => `${assertKnownColumn("users", column)} = $${index + 1}`)
-        .join(", ");
-      const idPlaceholder = `$${updates.length + 1}`;
-      // eslint-disable-next-line sonarjs/sql-queries
-      await client.query(`update users set ${assignments} where id = ${idPlaceholder}`, [
-        ...updates.map((column) => toParameter(row[column], columnTypes.get("users")?.get(column))),
-        row.id,
-      ]);
+    // Segundo passo: religa os vínculos adiados, agora que todas as linhas existem.
+    for (const [table, deferred] of Object.entries(DEFERRED_COLUMNS)) {
+      for (const row of file.data[table] ?? []) {
+        const updates = deferred.filter((column) => row[column] != null);
+        if (updates.length === 0) continue;
+        const assignments = updates
+          .map((column, index) => `${assertKnownColumn(table, column)} = $${index + 1}`)
+          .join(", ");
+        const idPlaceholder = `$${updates.length + 1}`;
+        // Identificadores vêm de `assertKnownColumn` (schema do destino) e de `TABLE_ORDER`;
+        // valores vão como bind parameter.
+        // eslint-disable-next-line sonarjs/sql-queries
+        await client.query(`update ${table} set ${assignments} where id = ${idPlaceholder}`, [
+          ...updates.map((column) => toParameter(row[column], columnTypes.get(table)?.get(column))),
+          row.id,
+        ]);
+      }
     }
 
     await client.query("commit");

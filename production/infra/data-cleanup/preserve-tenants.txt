@@ -1,0 +1,17 @@
+# Organizações que a purga de tenants efêmeros NUNCA remove.
+#
+# ⚠ ESTE ARQUIVO É A LISTA DE PRESERVAÇÃO. Um tenant que não estiver aqui SAI na próxima
+# execução do timer — e o timer roda toda segunda-feira às 04:00. Criou tenant que deve
+# sobreviver? Acrescente o id AQUI, no mesmo commit.
+#
+# Por que uma lista de preservação e não um padrão de nome: das 318 organizações removidas em
+# 22/08/2026, 18 tinham nome dado por gente ("Painéis doc 21 doc21f1", "Espera e contato doc 21
+# f3v4") e nenhum padrão as pegaria. Uma denylist erra em favor da destruição — basta um tenant
+# real com nome infeliz. Uma allowlist erra em favor da preservação, que é o lado certo.
+#
+# Formato: um UUID de organização por linha. `#` começa comentário. Lista vazia aborta o script.
+
+1bfa9a1f-a5ba-4717-9bbd-2b488d75da1f   # CloudMountain — tenant de trabalho do dono
+7de52a4f-6fc8-47ac-a7ca-343061f25922   # CMCRM Dev — abriga admin@cmcrm-dev.test, a conta com
+                                       # TOTP que a suíte e2e dirige; sem ela a suíte perde o
+                                       # login e a limpeza quebra o ambiente em vez de arrumá-lo
