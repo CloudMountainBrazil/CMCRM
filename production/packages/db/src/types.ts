@@ -154,6 +154,16 @@ export interface UsersTable {
   deactivation_reason: string | null;
   removed_at: ColumnType<Date, string | null | undefined, string | null> | null;
   removed_by_user_id: string | null;
+  /**
+   * Migration 0064 — e-mail mestre por tenant. `true` só junto com `role = 'org_admin'`
+   * (CHECK) e no máximo um por organização (índice único parcial).
+   *
+   * ⚠ A coluna existe no banco e **o código que a usa não está nesta branch**: a Fase 9 do
+   * doc 14, que a introduziu, nunca foi integrada. O tipo está aqui porque este arquivo
+   * descreve o banco — e um tipo que omite coluna existente faz `selectAll()` mentir. Ver
+   * `infra/data-cleanup/2026-08-22-saneamento-producao/README.md`.
+   */
+  is_master_email: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface TeamsTable {
@@ -1106,6 +1116,14 @@ export interface CalendarEventsTable {
   timezone: string;
   /** 'confirmado' | 'cancelado'. */
   status: ColumnType<string, string | undefined, string>;
+  /**
+   * Migration 0065 — vínculo EXPLÍCITO com o negócio, nunca inferido do conteúdo do evento
+   * (`calendar_events` continua sendo o espelho puro da agenda externa, migration 0020).
+   * O CHECK garante que nunca há `opportunity_id` sem `company_id`. Mesma ressalva de
+   * `users.is_master_email`: a Fase 10 do doc 14, que os consome, não está integrada.
+   */
+  company_id: string | null;
+  opportunity_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -1758,7 +1776,17 @@ export interface ReadaiMeetingsTable {
   has_dual_analysis: ColumnType<boolean, boolean | undefined, boolean>;
   matched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   matched_by_user_id: string | null;
+  /**
+   * Migration 0065 ampliou o CHECK: 'automatico_evento_calendario' |
+   * 'automatico_dominio_e_oportunidade_unica' | 'manual'.
+   */
   match_method: string | null;
+  /**
+   * Migration 0065 — o `calendarEventId` do payload do Read.ai (mesmo espaço de
+   * `calendar_events.external_id`). Mesma ressalva de `users.is_master_email`: a coluna
+   * existe no banco, a Fase 10 do doc 14 que a consome não está integrada.
+   */
+  calendar_event_id: string | null;
   received_at: ColumnType<Date, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;

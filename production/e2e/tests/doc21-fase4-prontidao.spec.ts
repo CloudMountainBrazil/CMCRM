@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
-import { base32ToBytes, computeTotp } from "./helpers/totp.js";
+import { base32ToBytes, codigoTotpInedito } from "./helpers/totp.js";
 
 /**
  * Fase 4 do doc 21 — prova de que a purga não levou nada de que a interface precisa.
@@ -25,11 +25,7 @@ const OUT = "capturas-doc21-fase4";
  * Erros de console que não dizem respeito ao estado do banco e apareceriam igual antes da
  * purga. O filtro é uma allowlist curta e explícita — engolir tudo tornaria a prova decorativa.
  */
-const RUIDO_CONHECIDO = [
-  /favicon/i,
-  /Download the React DevTools/i,
-  /\[vite\]/i,
-];
+const RUIDO_CONHECIDO = [/favicon/i, /Download the React DevTools/i, /\[vite\]/i];
 
 test("as telas dos painéis abrem com o tenant preservado, depois da purga", async ({ page }) => {
   test.skip(!email || !password, "DEV_USER_EMAIL/DEV_USER_PASSWORD ausentes no ambiente do teste");
@@ -58,8 +54,11 @@ test("as telas dos painéis abrem com o tenant preservado, depois da purga", asy
     .then(() => true)
     .catch(() => false);
   if (exigeSegundoFator) {
-    expect(otpSecret, "a conta de referência exige TOTP e DEV_USER_OTP_SECRET não está no ambiente").toBeTruthy();
-    await page.locator("#otp").fill(computeTotp(base32ToBytes(otpSecret!)));
+    expect(
+      otpSecret,
+      "a conta de referência exige TOTP e DEV_USER_OTP_SECRET não está no ambiente",
+    ).toBeTruthy();
+    await page.locator("#otp").fill(await codigoTotpInedito(base32ToBytes(otpSecret!)));
     await page.locator("#kc-login").click();
   }
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
@@ -107,6 +106,12 @@ test("as telas dos painéis abrem com o tenant preservado, depois da purga", asy
     await page.screenshot({ path: `${OUT}/${tela.arquivo}.png`, fullPage: true });
   }
 
-  expect(respostasComErro, `respostas 5xx durante a navegação:\n${respostasComErro.join("\n")}`).toEqual([]);
-  expect(errosDeConsole, `erros de console durante a navegação:\n${errosDeConsole.join("\n")}`).toEqual([]);
+  expect(
+    respostasComErro,
+    `respostas 5xx durante a navegação:\n${respostasComErro.join("\n")}`,
+  ).toEqual([]);
+  expect(
+    errosDeConsole,
+    `erros de console durante a navegação:\n${errosDeConsole.join("\n")}`,
+  ).toEqual([]);
 });

@@ -1,4 +1,7 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 /**
  * Doc 18 Fase 3, item 5 — cálculo real de código TOTP (RFC 6238, HMAC-SHA1, 6 dígitos, passo
@@ -48,6 +51,65 @@ export function computeTotp(
 }
 
 /**
+ * O MESMO código TOTP não é aceito duas vezes. O Keycloak guarda o último contador consumido por
+ * credencial e recusa a repetição — é proteção contra replay, e está certa.
+ *
+ * Isso vira problema no e2e quando **dois logins usam a mesma conta dentro da mesma janela de 30
+ * segundos**: o segundo colhe "Código autenticador inválido" e o teste morre por timeout
+ * esperando uma navegação que não vem. Apareceu quando `doc21-fase4-prontidao.spec.ts` (Fase 4 do
+ * doc 21) passou a logar com a conta de `login.spec.ts`. É corrida, não falha fixa: cada spec
+ * sozinho passa; os dois em sequência falham só quando caem na mesma janela.
+ *
+ * ⚠ O estado do último contador vai para o DISCO, e não para uma variável de módulo. A primeira
+ * versão usava um `Map` no módulo e não funcionava: o Playwright reimporta o módulo do spec a
+ * cada teste, então o `Map` nascia vazio toda vez. Medido com log — três execuções seguidas
+ * imprimiram `ultimo=-`, e duas delas usaram o mesmo contador (`59580717`) e o mesmo código.
+ * Um arquivo cobre os dois casos que a memória não cobria: testes diferentes no mesmo processo, e
+ * execuções separadas do Playwright dentro da mesma janela.
+ *
+ * O nome do arquivo deriva de um hash do segredo, nunca do segredo — o caminho aparece em log de
+ * erro e em listagem de diretório.
+ */
+function arquivoDoContador(rawSecret: string | Buffer): string {
+  const digest = createHash("sha256")
+    .update(Buffer.isBuffer(rawSecret) ? rawSecret : Buffer.from(rawSecret, "ascii"))
+    .digest("hex")
+    .slice(0, 16);
+  return path.join(tmpdir(), `cmcrm-e2e-totp-${digest}`);
+}
+
+export async function codigoTotpInedito(
+  rawSecret: string | Buffer,
+  stepSeconds = 30,
+): Promise<string> {
+  const arquivo = arquivoDoContador(rawSecret);
+  let ultimoContador = -1;
+  try {
+    ultimoContador = Number.parseInt(readFileSync(arquivo, "utf-8").trim(), 10);
+    if (!Number.isFinite(ultimoContador)) ultimoContador = -1;
+  } catch {
+    // Primeira execução nesta máquina, ou arquivo removido — nada a evitar.
+  }
+
+  let contador = Math.floor(Date.now() / 1000 / stepSeconds);
+  if (contador <= ultimoContador) {
+    // +1s de folga na borda: o Keycloak valida contra o relógio DELE, e é exatamente na virada
+    // que uma diferença de milissegundos entre as duas máquinas decide o resultado.
+    const alvoMs = (ultimoContador + 1) * stepSeconds * 1000 + 1_000;
+    await new Promise((resolver) => setTimeout(resolver, Math.max(0, alvoMs - Date.now())));
+    contador = Math.floor(Date.now() / 1000 / stepSeconds);
+  }
+
+  try {
+    writeFileSync(arquivo, String(contador));
+  } catch {
+    // Sem permissão de escrita no tmp: seguir em frente é melhor que derrubar o teste — o pior
+    // caso volta a ser o comportamento antigo, que é o código repetido.
+  }
+  return computeTotp(rawSecret, contador * stepSeconds * 1000, stepSeconds);
+}
+
+/**
  * Doc 19 Fase 2 — o MESMO segredo TOTP existe em duas representações, e qual usar depende de
  * onde ele foi obtido. `mfa-totp.spec.ts` lê o campo oculto `#totpSecret` da tela de
  * configuração, que traz a string BRUTA (o comentário acima descreve o achado). Já um segredo
@@ -65,7 +127,8 @@ export function base32ToBytes(base32: string): Buffer {
   let bits = "";
   for (const caractere of base32.replace(/=+$/, "").toUpperCase()) {
     const valor = alfabeto.indexOf(caractere);
-    if (valor < 0) throw new Error(`caractere fora do alfabeto base32 no segredo TOTP: ${caractere}`);
+    if (valor < 0)
+      throw new Error(`caractere fora do alfabeto base32 no segredo TOTP: ${caractere}`);
     bits += valor.toString(2).padStart(5, "0");
   }
   const bytes: number[] = [];
