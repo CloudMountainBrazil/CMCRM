@@ -10,6 +10,7 @@ import { sql } from "kysely";
 import nodemailer from "nodemailer";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { computeContactMap, type ContactMapResult } from "./contact-map.js";
 import { CompaniesService } from "../companies/companies.service.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { PeopleService } from "../people/people.service.js";
@@ -511,6 +512,57 @@ export class CommunicationsService {
         }
       }
       return samples;
+    });
+  }
+
+  /**
+   * Mapa de contato de doc 21 Fase 3 — quando o contato responde, por dia da semana e hora.
+   *
+   * Irmão simétrico de `getResponseTimeSamples` logo acima: a mesma varredura sobre
+   * `communication_messages`, no mesmo escopo de visibilidade do perfil, lida no sentido
+   * contrário (outbound -> inbound em vez de inbound -> outbound). O pareamento e a
+   * bucketização vivem em `contact-map.ts`, função pura testada sem banco — aqui fica só o
+   * SELECT e a leitura do fuso.
+   *
+   * ⚠ O fuso é o da ORGANIZAÇÃO, não UTC, e o cabeçalho de `contact-map.ts` explica por que
+   * isso diverge de propósito do `dayKey` de `common/trend-window.ts`.
+   *
+   * Sem janela de tempo: o mapa é um padrão de comportamento, e recortar os últimos N dias
+   * joga fora justamente a repetição que dá sentido à célula. O total volta no retorno para a
+   * tela poder dizer sobre quantas respostas o desenho se apoia.
+   */
+  async getContactMap(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<ContactMapResult> {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const organization = await trx
+        .selectFrom("organizations")
+        .select("timezone")
+        .where("id", "=", tenantContext.organizationId)
+        .executeTakeFirst();
+      const timezone = organization?.timezone ?? "UTC";
+
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      let scopedBuilder = trx.selectFrom("communications").select(["id"]);
+      const scopeCondition = await this.resolveScopeCondition(trx, viewer);
+      if (scopeCondition) scopedBuilder = scopedBuilder.where(scopeCondition);
+      const scopedIds = (await scopedBuilder.execute()).map((row) => row.id);
+      if (scopedIds.length === 0) {
+        return { timezone, cells: [], total: 0, peak: null };
+      }
+
+      // A ordem é pré-condição de `computeContactMap`: a varredura é de uma passada só e
+      // precisa ver as mensagens de cada thread em sequência cronológica.
+      const messages = await trx
+        .selectFrom("communication_messages")
+        .select(["communication_id as communicationId", "direction", "sent_at as sentAt"])
+        .where("communication_id", "in", scopedIds)
+        .orderBy("communication_id", "asc")
+        .orderBy("sent_at", "asc")
+        .execute();
+
+      return computeContactMap(messages, timezone);
     });
   }
 

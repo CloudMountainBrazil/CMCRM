@@ -32,7 +32,15 @@ export interface RiskInput {
   ownerUserId: string | null;
 }
 
-const STALE_STAGE_DAYS = 21;
+/**
+ * Dias parado numa etapa a partir dos quais o negócio é tratado como parado. Passou a ser
+ * EXPORTADO no doc 21 Fase 3: o mesmo número decidia o fator de risco aqui, a lista "Negócios
+ * parados" em `AnalyticsService` (onde estava escrito à mão como `21`) e agora o limite
+ * desenhado no gráfico de espera por etapa. Três cópias do mesmo 21 é como um vira 30 sem que
+ * os outros dois saibam — e a tela passaria a marcar em vermelho um conjunto de negócios
+ * diferente do que a lista logo abaixo dela chama de parado.
+ */
+export const STALE_STAGE_DAYS = 21;
 const SILENT_DAYS = 14;
 
 export function assessOpportunityRisk(

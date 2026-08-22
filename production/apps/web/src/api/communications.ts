@@ -106,6 +106,34 @@ export function listCommunications(params?: {
   return apiGet(`/communications${qs ? "?" + qs : ""}`);
 }
 
+/** doc 21 Fase 3 — uma célula da grade dia x hora do mapa de contato. */
+export interface ContactMapCellDto {
+  /** 0 = domingo … 6 = sábado, no fuso da organização. */
+  weekday: number;
+  /** 0 … 23, no fuso da organização. */
+  hour: number;
+  count: number;
+}
+
+export interface ContactMapDto {
+  /**
+   * Fuso IANA em que dia e hora foram apurados — o da ORGANIZAÇÃO, não UTC. A tela mostra o
+   * identificador junto do mapa: "15h" sem fuso é um número sem significado, e este é o único
+   * lugar do produto onde a hora do dia é o próprio dado (o resto da série é bucketizado em
+   * UTC, ver `apps/api/src/modules/communications/contact-map.ts`).
+   */
+  timezone: string;
+  /** Só as células com pelo menos uma resposta; as ausentes valem zero. */
+  cells: ContactMapCellDto[];
+  total: number;
+  peak: ContactMapCellDto | null;
+}
+
+/** Respostas recebidas por dia da semana e hora, já no escopo de visibilidade do perfil. */
+export function getContactMap(): Promise<ContactMapDto> {
+  return apiGet("/communications/contact-map");
+}
+
 export function getCommunication(id: string): Promise<CommunicationDto> {
   return apiGet(`/communications/${id}`);
 }

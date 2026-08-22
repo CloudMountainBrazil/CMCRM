@@ -24,6 +24,7 @@ import {
 import { countTrend, notaDaSerie } from "./registry-summary.js";
 import { HealthSeriesService } from "../shared/health-series.service.js";
 import { computeStageAnalytics, type StageTransitionLike } from "./stage-analytics.js";
+import { STALE_STAGE_DAYS } from "./risk-assessment.js";
 import {
   assessOpportunityRisk,
   QUALITY_ISSUE_CATALOG,
@@ -1024,7 +1025,8 @@ export class AnalyticsService {
           daysInStage: daysInStage === null ? null : Math.floor(daysInStage),
         };
       })
-      .filter((o) => o.daysInStage !== null && o.daysInStage >= 21)
+      // doc 21 Fase 3: era `21` escrito à mão aqui e de novo em `risk-assessment.ts`.
+      .filter((o) => o.daysInStage !== null && o.daysInStage >= STALE_STAGE_DAYS)
       .sort((a, b) => (b.daysInStage ?? 0) - (a.daysInStage ?? 0))
       .slice(0, 20);
 

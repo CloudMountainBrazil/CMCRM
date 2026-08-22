@@ -52,6 +52,23 @@ export class CommunicationsController {
     });
   }
 
+  /**
+   * ⚠ Declarado ANTES de `@Get(":id")` de propósito. O Fastify/Nest casa rota na ordem de
+   * declaração: se este método viesse depois, `GET /communications/contact-map` entraria em
+   * `findById` com `id="contact-map"` e a resposta seria um 404 de comunicação inexistente,
+   * que é um sintoma que não aponta para a causa.
+   */
+  @Get("contact-map")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Mapa de contato: respostas recebidas por dia da semana e hora, no fuso da organização",
+  })
+  contactMap(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.communications.getContactMap(tenantContext, viewerEmail);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

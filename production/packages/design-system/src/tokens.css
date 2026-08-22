@@ -54,6 +54,22 @@
  * tema claro para o escuro em todas as 6 (mesmo padrão já usado por --accent:
  * claro é mais escuro/saturado sobre fundo branco, escuro é mais claro/vívido
  * sobre fundo escuro — não é a mesma cor "escurecida", é recalculada por tema).
+ *
+ * --heat-1..5 + --heat-empty (doc 21 Fase 3, mapa de contato): rampa
+ * SEQUENCIAL de um matiz só (h=215, o mesmo de --accent/--chart-1), com a
+ * luminosidade caindo do 1 ao 5 no tema claro e subindo no escuro. Não é
+ * paleta categórica e não deve ser usada como uma: --chart-1..6 respondem
+ * "qual série é esta?", e a resposta é o matiz; --heat-1..5 respondem
+ * "quanto?", e a resposta é a posição na rampa. Num arco-íris o leitor não
+ * sabe qual cor vale mais — num matiz que escurece, sabe sem legenda. Por
+ * isso a escala tem cinco degraus e não seis: cinco é o que o olho separa
+ * com confiança numa rampa de matiz único. --heat-empty é o zero (nenhuma
+ * resposta naquela hora), deliberadamente FORA da rampa: zero não é o
+ * degrau mais baixo de "pouco", é ausência de dado, e pintá-lo com --heat-1
+ * faz a grade vazia parecer uniformemente morna. Por isso --heat-1 também
+ * não pode encostar em --heat-empty: medido na captura real, o primeiro
+ * valor da rampa e o zero ficavam indistinguíveis no tema escuro, e uma
+ * hora com uma resposta lia-se como hora sem resposta nenhuma.
  * --chart-grid (linha de grade) e --chart-line-primary (linha/eixo de
  * referência, neutro, não é uma série) reaproveitam tokens neutros já
  * existentes em vez de inventar cor nova.
@@ -95,6 +111,13 @@
   --chart-6: #d3314c;
   --chart-grid: var(--neutral-200);
   --chart-line-primary: var(--neutral-400);
+
+  --heat-1: #d3e5f9;
+  --heat-2: #b3d0f2;
+  --heat-3: #78abe3;
+  --heat-4: #337ecc;
+  --heat-5: #175091;
+  --heat-empty: var(--neutral-100);
 
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
@@ -148,6 +171,13 @@
     --chart-grid: var(--neutral-200);
     --chart-line-primary: var(--neutral-400);
 
+    --heat-1: #1e3a63;
+    --heat-2: #22406d;
+    --heat-3: #2e5c9e;
+    --heat-4: #4083d9;
+    --heat-5: #74aef1;
+    --heat-empty: var(--neutral-100);
+
     --page-bg: #0b1017;
     --surface: var(--neutral-50);
     --border: var(--neutral-200);
@@ -192,6 +222,13 @@
   --chart-6: #f04763;
   --chart-grid: var(--neutral-200);
   --chart-line-primary: var(--neutral-400);
+
+  --heat-1: #1e3a63;
+  --heat-2: #22406d;
+  --heat-3: #2e5c9e;
+  --heat-4: #4083d9;
+  --heat-5: #74aef1;
+  --heat-empty: var(--neutral-100);
   --page-bg: #0b1017;
   --surface: var(--neutral-50);
   --border: var(--neutral-200);
@@ -235,6 +272,13 @@
   --chart-6: #d3314c;
   --chart-grid: var(--neutral-200);
   --chart-line-primary: var(--neutral-400);
+
+  --heat-1: #d3e5f9;
+  --heat-2: #b3d0f2;
+  --heat-3: #78abe3;
+  --heat-4: #337ecc;
+  --heat-5: #175091;
+  --heat-empty: var(--neutral-100);
   --page-bg: var(--neutral-50);
   --surface: var(--neutral-0);
   --border: var(--neutral-200);
