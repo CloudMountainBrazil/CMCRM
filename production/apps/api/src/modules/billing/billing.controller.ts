@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -7,6 +7,8 @@ import { AiGovernanceGuard } from "../permissions/ai-governance.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { BillingService } from "./billing.service.js";
 import { AiBillingCardService } from "./ai-billing-card.service.js";
+import { AiUsageService } from "./ai-usage.service.js";
+import { AiUsageQueryDto } from "./dto/ai-usage-query.dto.js";
 import { RunAiProxyTestDto } from "./dto/run-ai-proxy-test.dto.js";
 
 /**
@@ -22,7 +24,30 @@ export class BillingController {
   constructor(
     @Inject(BillingService) private readonly billing: BillingService,
     @Inject(AiBillingCardService) private readonly aiBillingCard: AiBillingCardService,
+    @Inject(AiUsageService) private readonly aiUsage: AiUsageService,
   ) {}
+
+  /**
+   * **Consumo de IA por recorte** (doc 19) — a leitura que substitui a antiga tela de
+   * cadastro de chave. A chave passa a viver no CMSaaS; o que a instalação vê aqui é quanto
+   * consumiu, e por quem.
+   *
+   * Mesmo guard do card (`AiGovernanceGuard`, capacidade `ai.governance`) e pelo mesmo motivo:
+   * é leitura da área de IA, não revela credencial nenhuma, e todo valor que sai daqui já é o
+   * faturado com markup — custo bruto e margem não descem do CMSaaS.
+   *
+   * `groupBy` ausente cai em `user`, a pergunta que motiva a tela.
+   */
+  @Get("ai-usage")
+  @UseGuards(JwtAuthGuard, AiGovernanceGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Consumo de IA do ciclo por recorte (usuario, agente, tarefa, gatilho, provedor): valor JA faturado pelo CMSaaS mais as execucoes registradas localmente, sem custo bruto nem margem",
+  })
+  getAiUsage(@TenantCtx() tenantContext: TenantContext, @Query() query: AiUsageQueryDto) {
+    return this.aiUsage.getUsage(tenantContext, query.groupBy ?? "user");
+  }
 
   /**
    * Fase 3 (doc 14 §2, escopo 1 / decisão D02) — card de billing de IA: faturado-plataforma e

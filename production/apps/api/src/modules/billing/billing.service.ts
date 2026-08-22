@@ -3,12 +3,53 @@ import { PlatformOperationsService } from "../platform-operations/platform-opera
 import { BillingTemporalClientService } from "./billing-temporal-client.service.js";
 import type { RunAiProxyTestDto } from "./dto/run-ai-proxy-test.dto.js";
 
+/**
+ * Recorte do ciclo de faturamento de IA que a INSTALAÇÃO pode ver.
+ *
+ * Era `unknown` e repassava o JSON cru de `platform_installation_status.ia_kb_billing` — que
+ * inclui `markup_percent`, a margem da plataforma. Com a margem na mão, a tela conseguia (e
+ * fazia, em `AdminOrganizationPage`) derivar o custo bruto por divisão e exibi-lo como "custo
+ * real (antes do markup)". A chave de IA passa a viver no CMSaaS, uma por instalação, com
+ * markup e ciclo próprios: custo bruto e margem são dado da plataforma e não descem para cá.
+ * Tipar o recorte é o que impede a fronteira de vazar de novo por um campo novo do heartbeat.
+ */
+export interface AiBillingCycleDto {
+  cycle_start: string | null;
+  next_due_date: string | null;
+  billing_due_day: number | null;
+  cycle_call_count: number | null;
+  cycle_billed_cost_usd: number | null;
+}
+
 export interface AiGovernanceStatusDto {
   ia_kb_enabled: boolean;
   plan_name: string | null;
   license_status: string | null;
-  billing_cycle: unknown | null;
+  billing_cycle: AiBillingCycleDto | null;
   last_heartbeat_at: string | null;
+}
+
+/** Forma real gravada pelo heartbeat (medida no banco em 21/08/2026). */
+interface IaKbBillingRaw {
+  cycle_start?: string;
+  next_due_date?: string;
+  billing_due_day?: number;
+  markup_percent?: number;
+  cycle_call_count?: number;
+  cycle_billed_cost_usd?: number | string;
+}
+
+function recortarCiclo(raw: unknown): AiBillingCycleDto | null {
+  if (raw === null || typeof raw !== "object") return null;
+  const cycle = raw as IaKbBillingRaw;
+  return {
+    cycle_start: cycle.cycle_start ?? null,
+    next_due_date: cycle.next_due_date ?? null,
+    billing_due_day: cycle.billing_due_day ?? null,
+    cycle_call_count: cycle.cycle_call_count ?? null,
+    cycle_billed_cost_usd:
+      cycle.cycle_billed_cost_usd != null ? Number(cycle.cycle_billed_cost_usd) : null,
+  };
 }
 
 export interface AiProxyTestResultDto {
@@ -36,7 +77,7 @@ export class BillingService {
       ia_kb_enabled: snapshot.modules.includes("ia_kb"),
       plan_name: snapshot.plan_name,
       license_status: snapshot.license_status,
-      billing_cycle: snapshot.ia_kb_billing,
+      billing_cycle: recortarCiclo(snapshot.ia_kb_billing),
       last_heartbeat_at: snapshot.last_heartbeat_at,
     };
   }

@@ -23,6 +23,7 @@ import { useShellData } from "../../shell/useSession.js";
 import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
+import { formatUsd } from "../../shared/currency.js";
 
 const SIGNATURE_PLACEHOLDERS = [
   "{{nome}}",
@@ -257,15 +258,17 @@ export function AdminOrganizationPage() {
             <>
               <InfoRow
                 name="Chamadas no ciclo"
-                value={String(governance.billing_cycle.cycle_call_count)}
+                value={String(governance.billing_cycle.cycle_call_count ?? 0)}
               />
+              {/*
+                A linha "custo real (antes do markup)" saiu daqui: ela dividia o faturado pelo
+                `markup_percent` para reconstruir o custo bruto da plataforma. Custo bruto e
+                margem são dado do CMSaaS; o que a instalação vê é o valor faturado. O recorte
+                do backend nem manda mais `markup_percent`, então a conta não tem como voltar.
+              */}
               <InfoRow
-                name="Custo real (antes do markup)"
-                value={`US$ ${(Number(governance.billing_cycle.cycle_billed_cost_usd) / (1 + Number(governance.billing_cycle.markup_percent) / 100)).toFixed(4)}`}
-              />
-              <InfoRow
-                name="Custo bilhetado (com markup)"
-                value={`US$ ${Number(governance.billing_cycle.cycle_billed_cost_usd).toFixed(4)}`}
+                name="Valor faturado no ciclo"
+                value={formatUsd(governance.billing_cycle.cycle_billed_cost_usd)}
               />
             </>
           ) : (
