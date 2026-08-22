@@ -169,6 +169,11 @@ test("o valor faturado do ciclo deixa de ser nulo, e nem o card nem o consumo tr
   expect(card.status()).toBe(200);
   const cardBody = await card.json();
 
+  // O valor que sai da API e o valor da fatura: nao pode ser arredondado no caminho. Se o
+  // CMSaaS cobra `0.00221`, e `0.00221` que tem de chegar — nao `0.0022`.
+  const cru = await card.text();
+  expect(cru).toContain(String(cardBody.platformBilled.billedCostUsd));
+
   // O defeito real: os nomes lidos do heartbeat não existiam, então isto era `null` mesmo com
   // ciclo faturado no banco.
   expect(cardBody.platformBilled.billedCostUsd).not.toBeNull();
@@ -265,6 +270,15 @@ test("a tela mostra os indicadores do ciclo, a linha sem pessoa e troca de recor
   // O valor do ciclo é um número de verdade, não travessão — é o defeito do parser aparecendo
   // na tela, que é onde ele importa.
   await expect(page.locator('[data-slot="kpi-card"]').first()).toContainText("US$");
+
+  // O valor faturado cobre so o que passou pelo `ai-proxy` do CMSaaS, e o runtime de IA do
+  // CMCRM chama o provedor direto — entao existe consumo real fora da fatura. A tela precisa
+  // dizer isso ao lado do numero, senao o mes fecha com uma base de cobranca que nao cobre o
+  // uso (medido no ciclo 10/08→10/09 de 2026: 122 execucoes reais contra 68 faturadas).
+  await expect(page.getByText("Consumo fora da fatura")).toBeVisible();
+  await expect(
+    page.getByText(/não passaram pela plataforma e, portanto, não estão no valor faturado/),
+  ).toBeVisible();
 
   await expect(page.getByRole("cell", { name: "Automático (sem pessoa)" })).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Usuário" })).toBeVisible();
