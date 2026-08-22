@@ -20,6 +20,14 @@
 export type AiUsageGroupBy = "user" | "agent" | "task" | "trigger" | "provider";
 
 /**
+ * doc 21 Fase 2 — o recorte diário. Não é um `AiUsageGroupBy` porque não é um recorte que a
+ * tela oferece ao usuário: é a matéria-prima da série do cartão de valor faturado, pedida à
+ * parte. Do lado do CMSaaS as chaves das linhas são datas `YYYY-MM-DD` em UTC, e todo dia do
+ * ciclo aparece, inclusive os sem chamada (zero medido, não ausência de medição).
+ */
+const GROUP_BY_DIA = "day";
+
+/**
  * `groupBy=user` do CMCRM é `group_by=actor` do CMSaaS — do lado de lá a dimensão é "quem
  * originou a chamada" (um identificador opaco de ator, que pode não ser pessoa); do lado de cá
  * a tela pergunta "qual pessoa gastou". Os outros quatro têm o mesmo nome nos dois lados.
@@ -56,6 +64,20 @@ export interface CmsaasUsageSummary {
   cycle_end: string | null;
   total_billed_cost_usd: number;
   total_calls: number;
+  /**
+   * doc 21 Fase 2 — totais do ciclo ANTERIOR já fechado, a base de comparação do cartão de
+   * valor faturado. Opcional no tipo porque um CMSaaS anterior a esta versão não o manda, e o
+   * cartão precisa continuar exibindo o valor de hoje sem variação em vez de quebrar.
+   *
+   * Carrega só os dois totais: `markup_percent_at_close` é snapshot imutável do ciclo fechado e
+   * não desce para a instalação, mesma regra de sempre.
+   */
+  previous_cycle?: {
+    cycle_start: string;
+    cycle_end: string;
+    total_billed_cost_usd: number;
+    total_calls: number;
+  } | null;
   rows: CmsaasUsageRow[];
 }
 
@@ -101,13 +123,37 @@ export async function fetchCmsaasUsageSummary(
   timeoutMs = 15_000,
 ): Promise<CmsaasUsageFetchResult> {
   const url = `${opts.baseUrl}/api/ai-usage/summary?group_by=${GROUP_BY_REMOTO[groupBy]}`;
+  return buscar(url, opts.apiKey, timeoutMs);
+}
+
+/**
+ * O mesmo agregado, no recorte diário — a série do ciclo para o cartão de valor faturado.
+ * Separada de `fetchCmsaasUsageSummary` porque o parâmetro não é um `AiUsageGroupBy`: oferecer
+ * "por dia" na lista de recortes da tela criaria uma aba que ninguém pediu.
+ */
+export async function fetchCmsaasDailySeries(
+  opts: { baseUrl: string; apiKey: string },
+  timeoutMs = 15_000,
+): Promise<CmsaasUsageFetchResult> {
+  return buscar(
+    `${opts.baseUrl}/api/ai-usage/summary?group_by=${GROUP_BY_DIA}`,
+    opts.apiKey,
+    timeoutMs,
+  );
+}
+
+async function buscar(
+  url: string,
+  apiKey: string,
+  timeoutMs: number,
+): Promise<CmsaasUsageFetchResult> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), timeoutMs);
 
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Authorization: `Bearer ${opts.apiKey}` },
+      headers: { Authorization: `Bearer ${apiKey}` },
       signal: abort.signal,
     });
   } catch (error) {

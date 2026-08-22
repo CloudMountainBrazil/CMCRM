@@ -1,5 +1,25 @@
 import { apiGet, apiPatch, apiPost, apiUpload, apiUploadWithProgress } from "./client.js";
 import type { CnpjEnrichmentDto } from "./cnpj-enrichment.js";
+import type { CompletenessTrendDto, CountTrendDto } from "./trends.js";
+
+/**
+ * `GET /companies/summary` (doc 21 Fase 2) — a faixa da tela deixa de ser somada no browser.
+ *
+ * O motivo não é elegância: `GET /companies` corta em 500 linhas, sem paginação, e a faixa
+ * contava o que por acaso veio. Acima de 500 empresas o denominador "de 900" que a Fase 1
+ * colocou na `scale` do cartão virava "de 500" em silêncio. Contado no banco, ele é o número.
+ */
+export interface CompaniesSummaryDto {
+  total: CountTrendDto;
+  withCnpj: CompletenessTrendDto;
+  withOwner: CompletenessTrendDto;
+  enriched: CompletenessTrendDto;
+  /** `false` enquanto a série não tiver pontos suficientes, ou para quem tem recorte de perfil. */
+  seriesAvailable: boolean;
+  /** Por que não há série, quando não há. Vai para a legenda, não para um `console.warn`. */
+  note: string | null;
+  generatedAt: string;
+}
 
 export interface CompanyListItemDto {
   id: string;
@@ -120,6 +140,10 @@ export function listCompanies(
   const search = params.toString();
   const suffix = search ? `?${search}` : "";
   return apiGet(`/companies${suffix}`);
+}
+
+export function getCompaniesSummary(): Promise<CompaniesSummaryDto> {
+  return apiGet("/companies/summary");
 }
 
 export function getCompany(id: string): Promise<CompanyDetailDto> {

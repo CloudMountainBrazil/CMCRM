@@ -24,6 +24,7 @@ import {
   type StageDurationDto,
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
+import { deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
@@ -307,21 +308,51 @@ export function PipelinePage() {
         de pipeline aberto ela foi calculada. Os dois primeiros cartões SÃO essas bases, e por
         isso não recebem `scale`: ancorar um número no que já está ao lado dele é ruído.
       */}
+      {/*
+        doc 21 Fase 2 — a variação entra ao lado da `scale` que a Fase 1 deixou.
+
+        "Sem probabilidade" é o indicador em que MENOR é melhor: cair significa menos negócios
+        entrando na previsão com peso zero, e sai VERDE. A direção vem do servidor
+        (`trends.*.trend`), nunca do sinal do número aqui — derivar a cor do sinal pintaria
+        essa queda de vermelho, que é o defeito que o cabeçalho do `KpiCard` descreve.
+      */}
       <KpiRow columns={4}>
-        <KpiCard label="Negócios abertos" value={formatCount(data.openCount)} />
-        <KpiCard label="Valor aberto" value={formatCurrencyBRL(data.openValue)} />
+        <KpiCard
+          label="Negócios abertos"
+          value={formatCount(data.openCount)}
+          delta={deltaDeContagem(data.trends?.openCount)}
+          sparklinePoints={serieOuNada(data.trends?.openCount.sparkline)}
+        />
+        <KpiCard
+          label="Valor aberto"
+          value={formatCurrencyBRL(data.openValue)}
+          delta={deltaDeContagem(data.trends?.openValue)}
+          sparklinePoints={serieOuNada(data.trends?.openValue.sparkline)}
+        />
         <KpiCard
           label="Previsão ponderada"
           value={formatCurrencyBRL(data.weightedForecastValue)}
           scale={`de ${formatCurrencyBRL(data.openValue)} aberto`}
+          delta={deltaDeContagem(data.trends?.weightedForecastValue)}
+          sparklinePoints={serieOuNada(data.trends?.weightedForecastValue.sparkline)}
         />
         <KpiCard
           label="Sem probabilidade"
           value={formatCount(data.opportunitiesWithoutProbability)}
           scale={`de ${formatCount(data.openCount)} ${data.openCount === 1 ? "aberto" : "abertos"}`}
           caption="entram na previsão com peso zero"
+          delta={deltaDeContagem(data.trends?.opportunitiesWithoutProbability)}
+          sparklinePoints={serieOuNada(data.trends?.opportunitiesWithoutProbability.sparkline)}
         />
       </KpiRow>
+
+      {/*
+        Por que não há comparação, quando não há: filtro aplicado (a série diária é da
+        organização inteira, sem recorte), perfil com recorte, ou histórico ainda enchendo.
+      */}
+      {data.trends?.note ? (
+        <p className="font-sans text-[11px] text-text-muted">{data.trends.note}</p>
+      ) : null}
 
       {data.truncated && data.truncationNote ? (
         <p className="rounded-ds border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">

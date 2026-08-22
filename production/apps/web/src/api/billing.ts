@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from "./client.js";
+import type { TrendDirection } from "./trends.js";
 
 export type AiUsageGroupBy = "user" | "agent" | "task" | "trigger" | "provider";
 
@@ -34,6 +35,21 @@ export interface AiUsageDto {
   totalBilledCalls: number | null;
   totalLocalRuns: number;
   rows: AiUsageRowDto[];
+  /**
+   * doc 21 Fase 2 — variação do valor faturado contra o ciclo ANTERIOR já fechado, e o
+   * acumulado do ciclo corrente dia a dia. Mesma fonte e mesma unidade nas duas pontas (dólar
+   * já com markup, ciclo a ciclo) — nada é cruzado com o orçamento nem com execuções locais.
+   * `null` quando o CMSaaS não respondeu; `sparkline` vazia quando só a série falhou.
+   */
+  billedTrend: {
+    value: number | null;
+    previous: number | null;
+    previousCycleStart: string | null;
+    previousCycleEnd: string | null;
+    deltaPct?: number;
+    trend: TrendDirection;
+    sparkline: number[];
+  } | null;
   cmsaasAvailable: boolean;
   cmsaasError: string | null;
   notes: string[];
@@ -61,6 +77,18 @@ export interface AiBillingCardDto {
     monthlyBudgetUsd: number;
     currentMonthUsageUsd: number;
     usedPercent: number | null;
+    /**
+     * doc 21 Fase 2 — variação do CONSUMO do mês, apurada da mesma forma dos dois lados
+     * (`comparableCurrentUsd` é a soma de `ai_runs` do mês, não o acumulador da organização).
+     * `null` quando não há mês anterior com execução: sem base, sem variação.
+     */
+    usageTrend: {
+      previousMonthKey: string;
+      previousMonthUsageUsd: number;
+      comparableCurrentUsd: number;
+      deltaPct?: number;
+      trend: TrendDirection;
+    } | null;
   };
   breakdown: Array<{
     provider: string | null;

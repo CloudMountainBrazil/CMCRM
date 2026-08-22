@@ -1461,6 +1461,28 @@ export interface PipelineHealthMetrics {
   companiesTotal: number;
   companiesWithoutGroup: number;
   companiesIrregular: number;
+
+  /**
+   * --- Acrescentados pelo doc 21 Fase 2, e OPCIONAIS por isso ------------------------------
+   *
+   * São os campos que a faixa de indicadores de Empresas, Contatos e Pipeline mostra e que
+   * ninguém guardava: sem eles não há "o valor de 7 dias atrás" para comparar, porque a
+   * varredura não preserva o dado bruto e o passado não é reconstruível.
+   *
+   * `?` não é frouxidão de tipo — é o fato. As linhas gravadas ANTES desta versão existem e
+   * não têm estes campos; `metrics` é `jsonb` lido com cast, então declará-los obrigatórios
+   * faria o compilador prometer `number` onde o runtime entrega `undefined`, e a conta
+   * seguinte viraria `NaN` exibido como número. Quem lê precisa tratar o ausente, e o tipo é
+   * quem obriga.
+   */
+  companiesWithCnpj?: number;
+  companiesWithOwner?: number;
+  companiesEnriched?: number;
+  peopleWithRole?: number;
+  peopleWithStance?: number;
+  peopleWithEmail?: number;
+  opportunitiesWithoutProbability?: number;
+  weightedForecastValue?: number;
 }
 
 /** Dono: módulo `report-definitions` (doc 12 §3 Fase 19, Parte A — motor de relatórios manual). `metric`/`dimension`/`chart_type` validados na aplicação, não no banco (ver migration 0026). */

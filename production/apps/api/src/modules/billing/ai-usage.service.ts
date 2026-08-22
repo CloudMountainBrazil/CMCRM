@@ -4,7 +4,9 @@ import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
+import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import {
+  fetchCmsaasDailySeries,
   fetchCmsaasUsageSummary,
   type AiUsageGroupBy,
   type CmsaasUsageRow,
@@ -72,6 +74,31 @@ export interface AiUsageDto {
   totalBilledCalls: number | null;
   totalLocalRuns: number;
   rows: AiUsageRowDto[];
+  /**
+   * doc 21 Fase 2 — a variação do **valor faturado** contra o ciclo anterior já fechado, e a
+   * série do ciclo corrente.
+   *
+   * As duas pontas vêm da MESMA fonte (o CMSaaS, que fatura) e da mesma unidade (dólar já com
+   * markup, ciclo a ciclo). É a única comparação legítima nesta faixa: o comentário da faixa em
+   * `AdminAiUsagePage.tsx` já registra por que o orçamento **não** serve de base para o
+   * faturado — ele é custo estimado por mês-calendário e sem markup, e o faturado é o ciclo com
+   * markup. E o número de chamadas faturadas não se compara com execuções locais: são universos
+   * distintos, e uma instalação real foi medida com 68 chamadas faturadas contra 0 execuções
+   * locais no mesmo recorte. Divergir é o estado normal, não um defeito.
+   *
+   * `sparkline` é o ACUMULADO do ciclo dia a dia, não o gasto de cada dia: o cartão mostra o
+   * total do ciclo, e uma série de gastos diários ao lado de um acumulado leria como se o
+   * número do cartão fosse o do último dia. Vazia quando o recorte diário não respondeu.
+   */
+  billedTrend: {
+    value: number | null;
+    previous: number | null;
+    previousCycleStart: string | null;
+    previousCycleEnd: string | null;
+    deltaPct?: number;
+    trend: TrendDirection;
+    sparkline: number[];
+  } | null;
   /** `false` = o faturado não pôde ser lido; a tela precisa dizer isso em vez de mostrar zero. */
   cmsaasAvailable: boolean;
   cmsaasError: string | null;
@@ -107,6 +134,49 @@ interface Acumulado {
   localOutputTokens: number | null;
 }
 
+/**
+ * A variação do valor faturado, e a série acumulada do ciclo (doc 21 Fase 2).
+ *
+ * **Polaridade `menor-e-melhor`, e não é arbitrário.** Este cartão é dinheiro a pagar, numa tela
+ * de administração de custo cujo próprio subtítulo é "quanto esta instalação consumiu". Subir é
+ * o que exige olhar; por isso a alta sai em vermelho e a queda em verde. É a mesma disciplina do
+ * tempo médio de resposta no Meu Dia — a direção é a leitura de negócio do indicador, nunca o
+ * sinal do número.
+ *
+ * A série é o ACUMULADO dia a dia dentro do ciclo, porque o valor do cartão é o total do ciclo:
+ * desenhar o gasto de cada dia ao lado de um acumulado faria a linha terminar num patamar que
+ * não é o número exibido.
+ */
+function montarVariacaoFaturada(
+  valor: number | null,
+  anterior: { cycle_start: string; cycle_end: string; total_billed_cost_usd: number } | null,
+  serie: { ok: boolean; summary?: { rows: CmsaasUsageRow[] } },
+): AiUsageDto["billedTrend"] {
+  if (valor === null) return null;
+  const previous = anterior ? Number(anterior.total_billed_cost_usd) : null;
+  const deltaPct = relativeDeltaPct(valor, previous);
+  let acumulado = 0;
+  const sparkline =
+    serie.ok && serie.summary
+      ? serie.summary.rows.map((linha) => {
+          acumulado += Number(linha.billed_cost_usd ?? 0);
+          // 6 casas: o mesmo arredondamento que a Fase 1 do doc 19 fixou para não fazer a soma
+          // das linhas divergir do total do ciclo.
+          return Math.round(acumulado * 1_000_000) / 1_000_000;
+        })
+      : [];
+  return {
+    value: valor,
+    previous,
+    previousCycleStart: anterior?.cycle_start ?? null,
+    previousCycleEnd: anterior?.cycle_end ?? null,
+    deltaPct,
+    trend: trendOf(deltaPct, "menor-e-melhor"),
+    // Uma linha só não é série: seria uma reta afirmando estabilidade a partir de uma medição.
+    sparkline: sparkline.length >= 2 ? sparkline : [],
+  };
+}
+
 @Injectable()
 export class AiUsageService {
   constructor(
@@ -127,14 +197,21 @@ export class AiUsageService {
     const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
     const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
 
-    const remoto = apiKey
-      ? await fetchCmsaasUsageSummary({ baseUrl, apiKey }, groupBy)
-      : {
-          ok: false as const,
-          httpStatus: 0,
-          message:
-            "Esta instalação não tem a chave do CMSaaS configurada, então o consumo faturado não pode ser lido.",
-        };
+    const semChave = {
+      ok: false as const,
+      httpStatus: 0,
+      message:
+        "Esta instalação não tem a chave do CMSaaS configurada, então o consumo faturado não pode ser lido.",
+    };
+    // As duas leituras em paralelo: o recorte que a tela escolheu e a série diária do ciclo.
+    // Uma requisição a mais por carregamento, e não por troca de aba — a série não muda com o
+    // recorte. Se a série falhar sozinha, o cartão perde a linha e mantém o número.
+    const [remoto, serieDiaria] = apiKey
+      ? await Promise.all([
+          fetchCmsaasUsageSummary({ baseUrl, apiKey }, groupBy),
+          fetchCmsaasDailySeries({ baseUrl, apiKey }),
+        ])
+      : [semChave, semChave];
 
     const snapshot = await this.platformOperations.getIaKbBillingSnapshot();
     const ciclo = resolverCiclo(remoto.ok ? remoto.summary : null, snapshot.ia_kb_billing);
@@ -194,6 +271,8 @@ export class AiUsageService {
         .sort(ordenarPorRelevancia);
 
       const totalLocalRuns = locais.reduce((soma, l) => soma + l.runs, 0);
+      const faturadoAgora = remoto.ok ? Number(remoto.summary.total_billed_cost_usd ?? 0) : null;
+      const anterior = remoto.ok ? (remoto.summary.previous_cycle ?? null) : null;
 
       return {
         groupBy,
@@ -204,6 +283,7 @@ export class AiUsageService {
         totalBilledCalls: remoto.ok ? Number(remoto.summary.total_calls ?? 0) : null,
         totalLocalRuns,
         rows,
+        billedTrend: montarVariacaoFaturada(faturadoAgora, anterior, serieDiaria),
         cmsaasAvailable: remoto.ok,
         cmsaasError: remoto.ok ? null : remoto.message,
         notes: montarNotas(groupBy, remoto.ok, totalLocalRuns, janela.origem),

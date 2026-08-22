@@ -2,8 +2,17 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException } fr
 import type { Kysely, Transaction } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { TREND_WINDOW_DAYS } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AccountIntelligenceService } from "../account-intelligence/account-intelligence.service.js";
+import {
+  completenessTrend,
+  countTrend,
+  notaDaSerie,
+  type CompletenessTrendDto,
+  type CountTrendDto,
+} from "../analytics/registry-summary.js";
+import { HealthSeriesService } from "../shared/health-series.service.js";
 import { EnrichmentService } from "../enrichment/enrichment.service.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import {
@@ -103,6 +112,7 @@ export class CompaniesService {
     @Inject(AccountIntelligenceService)
     private readonly accountIntelligence: AccountIntelligenceService,
     @Inject(EnrichmentService) private readonly enrichment: EnrichmentService,
+    @Inject(HealthSeriesService) private readonly healthSeries: HealthSeriesService,
   ) {}
 
   /** "Melhor esforço" real (doc 12 §3 Fase 16) — uma falha aqui NUNCA impede a empresa de ser criada/editada, só fica registrada em log. */
@@ -213,6 +223,107 @@ export class CompaniesService {
 
       return builder.limit(500).execute();
     });
+  }
+
+  /**
+   * **A carteira contada NO BANCO** (doc 21 Fase 2).
+   *
+   * A faixa de Empresas somava `companies.filter(...)` sobre a lista já carregada — e `list()`
+   * acima corta em 500 linhas, sem paginação. Numa organização com mais de 500 empresas o
+   * denominador que a Fase 1 levou para a `scale` do cartão ("412 de 900") virava
+   * silenciosamente "de 500": um número errado com cara de exato, justamente na linha que
+   * existe para ancorar o percentual e torná-lo acionável.
+   *
+   * Uma varredura só, com `count(*) filter`, dentro do mesmo `withTenant` — o RLS por
+   * organização continua sendo quem delimita, exatamente como em `list()`. Os predicados são
+   * os MESMOS da varredura diária (`pipeline-health-snapshot.ts`) e os mesmos que a tela
+   * aplicava em memória (`Boolean(taxId)` = não nulo e não vazio), para que o valor de hoje e
+   * o ponto de ontem sejam o mesmo número medido de dois lugares.
+   */
+  async countPortfolio(tenantContext: TenantContext) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const result = await sql<{
+        total: string;
+        with_cnpj: string;
+        with_owner: string;
+        enriched: string;
+      }>`
+        select
+          count(*) as total,
+          count(*) filter (where tax_id is not null and tax_id <> '') as with_cnpj,
+          count(*) filter (where owner_user_id is not null) as with_owner,
+          count(*) filter (where enriched_at is not null) as enriched
+        from companies
+      `.execute(trx);
+      const row = result.rows[0];
+      return {
+        total: Number(row?.total ?? 0),
+        withCnpj: Number(row?.with_cnpj ?? 0),
+        withOwner: Number(row?.with_owner ?? 0),
+        enriched: Number(row?.enriched ?? 0),
+      };
+    });
+  }
+
+  /**
+   * `GET /companies/summary` — a faixa de Empresas com variação e série (doc 21 Fase 2).
+   *
+   * Valor de hoje contado no banco; período anterior e série vindos dos snapshots diários,
+   * quando existirem. Os quatro campos de completude usam variação em PONTOS PERCENTUAIS
+   * (o cartão mostra "46%", e "+25%" ali responderia outra pergunta); só "Empresas" é
+   * contagem e usa variação relativa.
+   *
+   * A série carrega o recorte de perfil de `HealthSeriesService`: o snapshot é da organização
+   * inteira, então quem enxerga só a própria carteira recebe o valor de hoje — que é o mesmo
+   * que a lista da tela já mostra — e uma nota no lugar da série.
+   */
+  async portfolioSummary(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+  ): Promise<{
+    total: CountTrendDto;
+    withCnpj: CompletenessTrendDto;
+    withOwner: CompletenessTrendDto;
+    enriched: CompletenessTrendDto;
+    seriesAvailable: boolean;
+    note: string | null;
+    generatedAt: string;
+  }> {
+    const [atual, serie] = await Promise.all([
+      this.countPortfolio(tenantContext),
+      this.healthSeries.read(tenantContext, viewerEmail, TREND_WINDOW_DAYS, {
+        somenteAteOntem: true,
+      }),
+    ]);
+    const pts = serie.points;
+    const total = countTrend(atual.total, pts, (m) => m.companiesTotal, "maior-e-melhor");
+    return {
+      total,
+      withCnpj: completenessTrend(
+        atual.withCnpj,
+        atual.total,
+        pts,
+        (m) => m.companiesWithCnpj,
+        (m) => m.companiesTotal,
+      ),
+      withOwner: completenessTrend(
+        atual.withOwner,
+        atual.total,
+        pts,
+        (m) => m.companiesWithOwner,
+        (m) => m.companiesTotal,
+      ),
+      enriched: completenessTrend(
+        atual.enriched,
+        atual.total,
+        pts,
+        (m) => m.companiesEnriched,
+        (m) => m.companiesTotal,
+      ),
+      seriesAvailable: !serie.restricted && total.sparkline.length > 0,
+      note: notaDaSerie(pts.length, TREND_WINDOW_DAYS, serie.restricted),
+      generatedAt: new Date().toISOString(),
+    };
   }
 
   /**
