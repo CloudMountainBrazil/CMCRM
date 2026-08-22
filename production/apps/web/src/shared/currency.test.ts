@@ -21,23 +21,27 @@ describe("formatCurrencyBRL", () => {
 });
 
 describe("formatUsd", () => {
-  it("mantém quatro casas abaixo de US$ 1, porque consumo de IA vive em fração de centavo", () => {
-    // O ciclo real medido em 21/08/2026: US$ 0,00221 em 68 chamadas. Com a regra de duas casas
-    // do formatador de reais, o ciclo inteiro apareceria como "US$ 0,00" — que na tela lê como
-    // "não gastou nada".
-    expect(formatUsd(0.00221)).toBe("US$ 0,0022");
-    expect(formatUsd(0.845)).toBe("US$ 0,8450");
+  it("não corta casa nenhuma do valor faturado — a tela confere a fatura", () => {
+    // O ciclo real medido em 21/08/2026: US$ 0,00221 em 68 chamadas. A versão anterior
+    // arredondava para "US$ 0,0022" e perdia a última casa justamente na tela que existe para
+    // conferir cobrança.
+    expect(formatUsd(0.00221)).toBe("US$ 0,00221");
+    expect(formatUsd(0.844043)).toBe("US$ 0,844043");
   });
 
-  it("usa duas casas a partir de US$ 1, onde a quarta casa é ruído", () => {
+  it("não arredonda para duas casas acima de US$ 1 — 0,0031 de divergência é divergência", () => {
+    expect(formatUsd(47.8231)).toBe("US$ 47,8231");
+    expect(formatUsd(1234.5678)).toBe("US$ 1.234,5678");
+  });
+
+  it("mantém o mínimo de duas casas, para dinheiro parecer dinheiro", () => {
     expect(formatUsd(1)).toBe("US$ 1,00");
-    expect(formatUsd(1234.5678)).toBe("US$ 1.234,57");
+    expect(formatUsd(20)).toBe("US$ 20,00");
+    expect(formatUsd(0)).toBe("US$ 0,00");
   });
 
   it("diz 'muito pouco' em vez de 'zero' quando o valor positivo arredondaria para zero", () => {
-    expect(formatUsd(0.00000001)).toBe("< US$ 0,0001");
-    // Zero medido continua sendo zero — a distinção é entre "quase nada" e "nada".
-    expect(formatUsd(0)).toBe("US$ 0,0000");
+    expect(formatUsd(0.0000001)).toBe("< US$ 0,000001");
   });
 
   it("ausência de dado vira travessão, nunca zero", () => {

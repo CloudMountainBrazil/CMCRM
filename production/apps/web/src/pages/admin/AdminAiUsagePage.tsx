@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  Badge,
   Button,
   DataTable,
   Dialog,
@@ -188,7 +189,11 @@ function TabelaDeConsumo({
 
 function legendaDoOrcamento(card: AiBillingCardDto | null): string {
   if (!card || card.budget.usedPercent === null) return "sem orçamento definido";
-  return `${formatPercentFromPoints(card.budget.usedPercent, 1)} consumido no mês`;
+  // O acumulado do orçamento é `ai_runs.cost_usd` — custo estimado pelo catálogo do worker,
+  // SEM markup, e por mês-calendário, não pelo ciclo de fatura (10 a 10). Chamar isso de
+  // "consumido" ao lado dos indicadores de ciclo faturado convidaria a ler como proporção da
+  // fatura, que é a leitura errada mais fácil de fazer nesta tela.
+  return `${formatPercentFromPoints(card.budget.usedPercent, 1)} do teto, por custo estimado do mês`;
 }
 
 function periodoDoCiclo(dados: AiUsageDto | null): string {
@@ -224,7 +229,7 @@ function IndicadoresDoCiclo({
       <KpiCard
         label="Valor faturado no ciclo"
         value={formatUsd(dados?.totalBilledCostUsd ?? null)}
-        caption="já com markup, cobrado pela plataforma"
+        caption="o que a plataforma cobra no ciclo, já com markup"
       />
       <KpiCard
         label="Chamadas faturadas"
@@ -285,6 +290,24 @@ export function AdminAiUsagePage() {
       */}
       {dados?.cmsaasAvailable === false && dados.cmsaasError ? (
         <InlineError message={dados.cmsaasError} variant="banner" />
+      ) : null}
+
+      {/*
+        Execução registrada aqui é execução que NÃO passou pela plataforma — o `ai-proxy` do
+        CMSaaS não grava em `ai_runs`, então as duas populações não se cruzam hoje. Enquanto
+        forem maiores que zero, o valor faturado ao lado não cobre o uso do período.
+      */}
+      {dados?.cmsaasAvailable && dados.totalLocalRuns > 0 ? (
+        <SectionCard density="compacta" bodyClassName="flex flex-wrap items-center gap-2.5">
+          <Badge variant="warning">Consumo fora da fatura</Badge>
+          <span className="font-sans text-[12px] text-text">
+            {formatCount(dados.totalLocalRuns)}{" "}
+            {dados.totalLocalRuns === 1 ? "execução registrada" : "execuções registradas"} neste
+            período {dados.totalLocalRuns === 1 ? "não passou" : "não passaram"} pela plataforma e,
+            portanto, {dados.totalLocalRuns === 1 ? "não está" : "não estão"} no valor faturado. A
+            cobrança do ciclo cobre apenas o que foi roteado pelo CMSaaS.
+          </span>
+        </SectionCard>
       ) : null}
 
       <SectionCard
