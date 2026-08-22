@@ -39,7 +39,7 @@ export class AiAgentsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Configuração real de IA da organização (doc 10 §3, '/app/admin/ai/credentials' e '/app/admin/ai/autonomy') — liga/desliga, orçamento, BYO key (mascarada)",
+      "Configuração real de IA da organização (doc 10 §3, '/app/admin/ai/usage' e '/app/admin/ai/autonomy') — liga/desliga, orçamento, BYO key (mascarada)",
   })
   getOrgSettings(@TenantCtx() tenantContext: TenantContext) {
     return this.aiAgents.getOrgSettings(tenantContext);

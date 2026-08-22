@@ -50,7 +50,7 @@ const ADMIN_ROUTES = [
   "/app/admin/ai/skills",
   "/app/admin/ai/knowledge",
   "/app/admin/ai/autonomy",
-  "/app/admin/ai/credentials",
+  "/app/admin/ai/usage",
   "/app/admin/ai/runs",
   "/app/admin/privacy",
   "/app/admin/audit",
