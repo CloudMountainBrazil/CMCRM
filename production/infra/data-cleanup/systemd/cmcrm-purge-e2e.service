@@ -1,0 +1,17 @@
+[Unit]
+Description=CMCRM — purga dos tenants efêmeros deixados pela suíte e2e (Postgres + Keycloak)
+Documentation=file:/home/sakae/projects/cmcrm/production/infra/data-cleanup/README.md
+# A purga fala com o Postgres e o Keycloak, que sobem como containers.
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=sakae
+WorkingDirectory=/home/sakae/projects/cmcrm/production/infra/data-cleanup
+ExecStart=/home/sakae/projects/cmcrm/production/infra/data-cleanup/purge-e2e-tenants.sh --apply
+# `pnpm`/`tsx` vêm do PATH do usuário; um serviço systemd não herda o perfil interativo.
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Uma execução que falha não deve ficar tentando de novo contra um banco em estado inesperado:
+# o timer volta na semana seguinte, e o log fica no journal para leitura humana.
+TimeoutStartSec=3600
