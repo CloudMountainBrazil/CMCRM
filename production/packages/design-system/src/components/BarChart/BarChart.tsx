@@ -1,4 +1,12 @@
-import { Bar, CartesianGrid, BarChart as RechartsBarChart, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  BarChart as RechartsBarChart,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { cx } from "../../utils/cx";
 import { corDaSerie } from "../../foundations/seriesColors";
 import {
@@ -42,6 +50,26 @@ export interface BarChartProps {
   className?: string;
   /** Desligado nos testes deste componente — mesmo achado real já documentado em `PieChart.tsx` (jsdom não roda a animação de montagem do recharts). */
   animate?: boolean;
+  /**
+   * `"colunas"` (padrão) = barra em pé, categoria no eixo X — o formato de todos os gráficos de
+   * barra que existiam antes do doc 21 Fase 3, e o caminho que fica byte-idêntico quando esta
+   * prop é omitida. `"barras"` = barra deitada, categoria no eixo Y: é o formato certo quando o
+   * rótulo da categoria é um nome (etapa do pipeline, vendedor) em vez de um período — nome
+   * deitado cabe, nome em pé vira texto na diagonal ou reticências.
+   */
+  orientation?: "colunas" | "barras";
+  /**
+   * Cor POR PONTO, quando a cor comunica estado e não série.
+   *
+   * `SERIES_COLOR_ORDER` responde "qual série é esta?" e distribui matizes por posição. Há
+   * gráfico em que a pergunta é outra — "esta barra está dentro ou fora do limite?" — e aí a
+   * cor tem significado semântico fixo. Deixar a rotação categórica decidir faria uma barra
+   * sair vermelha por acaso de índice e contradizer o selo de risco ao lado dela na mesma tela.
+   * Só é consultada quando há UMA série; com várias, a cor volta a ser identidade de série.
+   */
+  colorOf?: (datum: BarChartDatum) => string;
+  /** Limite desenhado como linha de referência sobre o eixo dos valores. */
+  threshold?: { value: number; label: string };
 }
 
 function defaultFormatValue(value: number): string {
@@ -90,18 +118,141 @@ function larguraDoEixoY(
 const LARGURA_POR_CATEGORIA_REM = 15;
 const LARGURA_DO_EIXO_REM = 6;
 
+/**
+ * Largura do eixo de CATEGORIA quando o gráfico é deitado (doc 21 Fase 3).
+ *
+ * Deitado, o eixo Y deixa de mostrar números e passa a mostrar nomes — "Proposta enviada" mede
+ * bem mais que "1.000.000". Reusar `larguraDoEixoY` aqui cortaria o nome da etapa, que é
+ * exatamente o motivo de a barra ser deitada. `6.2px` por caractere é a largura média de letra
+ * em `font-sans` a 11px (a fonte dos rótulos de eixo do `ChartContainer`); o teto de 11rem
+ * impede que uma etapa de nome comprido coma a área do gráfico.
+ */
+function larguraDoEixoDeCategoria(data: BarChartDatum[]): number {
+  const maior = data.reduce((max, d) => Math.max(max, String(d.category).length), 0);
+  return Math.min(176, Math.max(72, Math.ceil(maior * 6.2) + 12));
+}
+
+/** Altura por categoria no formato deitado — o equivalente de `LARGURA_POR_CATEGORIA_REM`. */
+const ALTURA_POR_CATEGORIA_PX = 34;
+const ALTURA_DE_MOLDURA_PX = 56;
+
 export function BarChart({
   data,
   series,
   formatValue = defaultFormatValue,
   className,
   animate = true,
+  orientation = "colunas",
+  colorOf,
+  threshold,
 }: BarChartProps) {
   if (data.length === 0 || series.length === 0) return null;
 
   const config: ChartConfig = Object.fromEntries(
     series.map((s) => [s.key, { label: s.label, color: s.color }]),
   );
+  const deitado = orientation === "barras";
+  /* Cor por ponto é estado, e estado não se distribui entre séries: com mais de uma série a
+     cor volta a ser identidade, senão duas séries sairiam da mesma cor na mesma categoria. */
+  const corPorPonto = deitado || series.length === 1 ? colorOf : undefined;
+
+  const tooltip = (
+    <ChartTooltip
+      content={
+        <ChartTooltipContent
+          formatter={(value) => (
+            <span className="font-mono font-medium text-text tabular-nums">
+              {formatValue(Number(value))}
+            </span>
+          )}
+        />
+      }
+    />
+  );
+
+  const barras = series.map((s, index) => (
+    <Bar
+      key={s.key}
+      dataKey={s.key}
+      name={s.label}
+      fill={s.color ?? corDaSerie(index)}
+      radius={deitado ? [0, 4, 4, 0] : [4, 4, 0, 0]}
+      isAnimationActive={animate}
+      maxBarSize={deitado ? 24 : 72}
+    >
+      {corPorPonto
+        ? data.map((datum) => <Cell key={String(datum.category)} fill={corPorPonto(datum)} />)
+        : null}
+    </Bar>
+  ));
+
+  /*
+   * `ReferenceLine` entra DEPOIS das barras: o recharts desenha na ordem dos filhos, e uma
+   * linha declarada antes fica atrás da barra — some justamente na barra que a ultrapassa, que
+   * é a única em que ela precisava ser vista.
+   */
+  /* Deitado o limite é vertical (corta o eixo X, o dos valores); em pé é horizontal. Os dois
+     ternários saem daqui de dentro do JSX de propósito: aninhados dentro do `threshold ? (`
+     eles viram a mesma expressão de três níveis que o lint reprova em todo o pacote. */
+  const ancoraDoLimite = deitado ? { x: threshold?.value } : { y: threshold?.value };
+  const posicaoDoRotulo = deitado ? ("top" as const) : ("right" as const);
+  const linhaDeLimite = threshold ? (
+    <ReferenceLine
+      {...ancoraDoLimite}
+      stroke="var(--chart-line-primary)"
+      strokeDasharray="4 4"
+      strokeWidth={1.5}
+      label={{
+        value: threshold.label,
+        position: posicaoDoRotulo,
+        fill: "var(--text-muted)",
+        fontSize: 11,
+      }}
+    />
+  ) : null;
+
+  if (deitado) {
+    return (
+      /*
+       * Deitado, quem cresce com o número de categorias é a ALTURA, não a largura: uma
+       * proporção fixa daria 8 etapas espremidas em 200px ou 2 etapas esticadas em 400px. A
+       * altura é calculada, e a largura ocupa o card inteiro (é nela que o valor é lido).
+       */
+      <ChartContainer
+        config={config}
+        className={cx("w-full", className)}
+        style={{ height: `${data.length * ALTURA_POR_CATEGORIA_PX + ALTURA_DE_MOLDURA_PX}px` }}
+      >
+        <RechartsBarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 16, right: 16, left: 0, bottom: 0 }}
+        >
+          {/* Deitado, a grade útil é a VERTICAL: ela acompanha o eixo dos valores. */}
+          <CartesianGrid horizontal={false} stroke="var(--chart-grid)" />
+          <XAxis
+            type="number"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            tickFormatter={(value: number) => formatValue(value)}
+          />
+          <YAxis
+            type="category"
+            dataKey="category"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
+            width={larguraDoEixoDeCategoria(data)}
+          />
+          {tooltip}
+          {series.length > 1 ? <ChartLegend content={<ChartLegendContent />} /> : null}
+          {barras}
+          {linhaDeLimite}
+        </RechartsBarChart>
+      </ChartContainer>
+    );
+  }
 
   return (
     /*
@@ -137,29 +288,10 @@ export function BarChart({
           tickFormatter={(value: number) => formatValue(value)}
           width={larguraDoEixoY(data, series, formatValue)}
         />
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              formatter={(value) => (
-                <span className="font-mono font-medium text-text tabular-nums">
-                  {formatValue(Number(value))}
-                </span>
-              )}
-            />
-          }
-        />
+        {tooltip}
         {series.length > 1 ? <ChartLegend content={<ChartLegendContent />} /> : null}
-        {series.map((s, index) => (
-          <Bar
-            key={s.key}
-            dataKey={s.key}
-            name={s.label}
-            fill={s.color ?? corDaSerie(index)}
-            radius={[4, 4, 0, 0]}
-            isAnimationActive={animate}
-            maxBarSize={72}
-          />
-        ))}
+        {barras}
+        {linhaDeLimite}
       </RechartsBarChart>
     </ChartContainer>
   );

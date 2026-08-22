@@ -227,6 +227,13 @@ export interface StageAnalyticsDto {
   transitionsCount: number;
   historyDays: number | null;
   bottleneck: { stageId: string; stageName: string; reason: string } | null;
+  /**
+   * Dias de espera a partir dos quais a API já trata a oportunidade como parada — o mesmo
+   * número que filtra "Negócios parados" e que alimenta o selo de risco. Vem do servidor de
+   * propósito: uma cópia aqui viraria um limite desenhado no gráfico diferente do limite que
+   * decide quem entra na lista logo abaixo dele.
+   */
+  staleStageDays: number;
 }
 
 export interface PipelineManagementDto {

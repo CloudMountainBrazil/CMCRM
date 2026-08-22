@@ -216,6 +216,7 @@ export function PipelinePage() {
 
   const { stageAnalytics } = data;
   const historyDays = stageAnalytics.historyDays;
+  const staleLimite = stageAnalytics.staleStageDays;
   /**
    * O aviso de histórico curto não é decoração: com poucos dias de série, "permanência média"
    * mede quase só o tempo desde que a tabela começou a ser preenchida. Dizer isso na tela é o
@@ -239,6 +240,26 @@ export function PipelinePage() {
     .map((stage) => ({
       category: stage.stageName,
       conversao: Math.round((stage.conversionRate ?? 0) * 100),
+    }));
+
+  /*
+   * doc 21 Fase 3 — a espera das ABERTAS por etapa, ao lado da conversão.
+   *
+   * `avgDaysCurrent` (e não `avgDaysCompleted`): permanência é quanto tempo quem SAIU levou
+   * para sair, e espera é há quanto tempo quem ainda está lá está parado. São grandezas
+   * diferentes e é a segunda que o limite de negócio parado julga — o cabeçalho de
+   * `stage-analytics.ts` é explícito sobre isso.
+   *
+   * Etapa sem nenhuma oportunidade aberta fica FORA em vez de entrar como zero: uma barra de
+   * comprimento zero num gráfico de espera é lida como "aqui ninguém espera", quando o fato é
+   * "aqui não há ninguém".
+   */
+  const stageWaitChartData = stageAnalytics.stages
+    .filter((stage) => stage.stageType === "aberta")
+    .filter((stage) => stage.currentCount > 0 && stage.avgDaysCurrent !== null)
+    .map((stage) => ({
+      category: stage.stageName,
+      espera: Math.round((stage.avgDaysCurrent ?? 0) * 10) / 10,
     }));
 
   return (
@@ -450,6 +471,34 @@ export function PipelinePage() {
                 className="aspect-auto h-56"
               />
             ) : null}
+            {stageWaitChartData.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <h3 className="font-sans text-[13px] font-semibold text-text">
+                  Espera das abertas por etapa
+                </h3>
+                {/*
+                 * Deitado: o rótulo é o nome da etapa. Em pé, "Proposta enviada" sai na
+                 * diagonal ou cortado, e o eixo passa a exigir esforço para ser lido.
+                 *
+                 * A cor aqui é ESTADO, não série — `corDaEspera` abaixo. A rotação categórica
+                 * de `SERIES_COLOR_ORDER` faria uma etapa sair vermelha por acaso de índice e
+                 * contradizer o selo de risco que aparece na mesma tela.
+                 */}
+                <BarChart
+                  data={stageWaitChartData}
+                  orientation="barras"
+                  series={[{ key: "espera", label: "Espera (dias)" }]}
+                  formatValue={(value) => `${value} d`}
+                  colorOf={(datum) => corDaEspera(Number(datum.espera), staleLimite)}
+                  threshold={{ value: staleLimite, label: `${staleLimite} dias` }}
+                />
+                <p className="font-sans text-[11px] text-text-muted">
+                  Média de dias que as oportunidades abertas estão paradas em cada etapa. Acima de{" "}
+                  {staleLimite} dias a etapa é marcada como parada — o mesmo limite que alimenta a
+                  lista de negócios parados abaixo.
+                </p>
+              </div>
+            ) : null}
           </div>
         )}
       </SectionCard>
@@ -623,6 +672,18 @@ export function PipelinePage() {
       </SectionCard>
     </div>
   );
+}
+
+/**
+ * Cor da barra de espera — doc 21 Fase 3.
+ *
+ * Dois estados e não uma rampa: a pergunta que a barra responde é binária ("esta etapa passou
+ * do limite?"), e o comprimento da barra já conta a magnitude. `--danger` é exatamente o
+ * vermelho do `Badge` de risco, para a mesma tela não usar duas linguagens de cor para dizer a
+ * mesma coisa.
+ */
+function corDaEspera(dias: number, limite: number): string {
+  return dias >= limite ? "var(--danger)" : "var(--accent)";
 }
 
 function badgeForDays(days: number | null): BadgeVariant {
