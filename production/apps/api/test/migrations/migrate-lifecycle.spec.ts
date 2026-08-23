@@ -38,7 +38,7 @@ function lifecycleUrl(): string {
  * existiam em branch integrada nenhuma. Este teste sobe e desce a sequência completa contra um
  * Postgres real, e foi ele que provou que as duas descem limpas.
  */
-const EXPECTED_MIGRATIONS = 69;
+const EXPECTED_MIGRATIONS = 70;
 
 describe("migrations: up() e down() de verdade, todas as 69", () => {
   beforeAll(async () => {
