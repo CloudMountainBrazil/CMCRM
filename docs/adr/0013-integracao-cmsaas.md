@@ -1,6 +1,6 @@
 # ADR 0013 — Integração com o CMSaaS: o CMCRM passa a ouvir, a reportar e a ter a IA governada; supersede a decisão D02 do doc 14
 
-**Status:** aceito — decisões fechadas com o dono em 23/08/2026, execução planejada e não iniciada.
+**Status:** aceito — decisões fechadas com o dono em 23/08/2026. **§2.2, §2.3 e §2.4 executadas na Fase 2 (23/08/2026)**; registro de execução no §6 do plano (`fleet-manager:docs/cdc/14-integracao-cmcrm.md`). §2.1, §2.5–§2.8 seguem planejadas.
 **Data:** 23 de agosto de 2026
 **Origem:** sessão de intake da frente de integração CMSaaS ↔ CMCRM. As decisões abaixo foram
 tomadas pelo dono, uma a uma, em cima de medição real dos dois sistemas.
@@ -169,6 +169,68 @@ de propósito.
   Consequência declarada: **aplicar e reverter de fato não terão prova real** nesta frente. O que se
   prova é o contrato e a tela.
 
+## 2.9 — Decisões que a execução da Fase 2 acrescentou
+
+Registradas aqui porque mudam o desenho, e não foram previstas no intake.
+
+### 2.9.1 — A assinatura de comandos do CMSaaS não assinava os comandos (CDC14-F2-001)
+
+Medido em 23/08/2026, ao implementar §2.2. `canonicalCommandsJson`, do lado do CMSaaS, passava
+`Object.keys(payload).sort()` como segundo argumento de `JSON.stringify`. Esse argumento não é uma
+lista de ordenação: é um **replacer array**, aplicado **recursivamente** a todo objeto aninhado.
+Com a lista `["commands","latest_release"]`, cada objeto dentro de `commands` e o próprio
+`latest_release` eram serializados **vazios**. O envelope realmente assinado era sempre:
+
+```
+{"commands":[{}],"latest_release":{}}
+```
+
+Trocar `code_ref`, `release_id`, `id` ou `type` de um comando não mudava um byte do que era
+assinado — e `code_ref` é o valor que o PreSales entrega a `triggerImmediateUpdate`, que faz
+`git checkout` + build + restart. A mitigação registrada como CMS-001 no CMSaaS **nunca esteve
+valendo**, e a auditoria não pegou porque os dois lados usam a mesma serialização defeituosa: a
+verificação passa sem proteger nada.
+
+**Decisão:** o CMSaaS passa a emitir também `commands_signature_v2`, sobre uma canonicalização
+recursiva de verdade. O CMCRM **exige a v2 e não implementa a v1** — implementar a v1 seria
+escrever código que parece verificar e não verifica, que é pior do que não verificar.
+
+**Consequência declarada:** a v1 continua sendo emitida, inalterada, porque o PreSales a verifica
+hoje em produção e falha fechado — mudar os bytes sob o nome antigo faria toda instalação PreSales
+recusar comandos e `latest_release` no instante do deploy. **Isso deixa o PreSales com a
+vulnerabilidade aberta**, e é dívida com dono no §5 do plano, não silêncio.
+
+### 2.9.2 — `messages` passa a ser assinado, e falha de maneira DIFERENTE de um comando
+
+Resposta ao item 4 da Fase 2 (S3), que o plano deixou como decisão a tomar. **Sim, passa a ser
+assinado**: mensagem é texto de origem remota renderizado para todo usuário sob o nome da
+fornecedora — phishing com credibilidade emprestada — e o mecanismo já existia do lado do CMSaaS.
+
+O que **não** se repete é o comportamento em falha. Um comando com assinatura inválida é recusado
+inteiro, porque sem `ack` o CMSaaS reenvia e nada se perde. Uma mensagem, não: o CMSaaS grava a
+entrega no instante em que a coloca no corpo da resposta, então **a entrega é única** e recusar
+destruiria o dado para sempre. A mensagem é **sempre persistida**, com o veredito da assinatura
+gravado junto; só vira aviso no shell se o envelope conferiu. As não verificadas ficam no
+histórico da Subscrição, marcadas, para o administrador julgar.
+
+### 2.9.3 — Nenhum comando é executado nesta fase, e a linha do banco diz isso
+
+`ack` significa *recebi e resolvi o que fazer com isto* — a mesma semântica que o PreSales usa (ele
+confirma mesmo quando o disparo não chegou a começar). Como o Sistema de Atualização é a Fase 5 e o
+modo de produção do CMCRM está fora da frente (D5), todo comando é registrado com
+`outcome = 'registrado_sem_executor'` e um `outcome_detail` em português dizendo o que aconteceu de
+fato. Sem isso, `completed` na tela do CMSaaS seria lido daqui a três meses como "o CMCRM foi
+atualizado".
+
+### 2.9.4 — O que ficou em "Dados e branding", e o que não migrou
+
+O card **"Governança de IA (CMSaaS)"** (ciclo de billing e o botão de testar chamada governada)
+**não** foi movido para a Subscrição, embora seja dado do CMSaaS. O §2.3 enumera o que migra —
+contrato, vigência, vencimento, licença, plano, módulos, `block_mode`, chave API, nome, cidade e
+logo — e billing de IA não está na lista; existe uma tela própria de Consumo de IA, e ampliar a
+migração por conta própria seria decidir no lugar do dono. Fica como pergunta aberta, não como
+esquecimento.
+
 ## 3. Alternativas descartadas
 
 - **Fronteira no agrupamento de erro** (CMCRM dono do grupo, CMSaaS recebendo só o agregado) —
@@ -202,4 +264,5 @@ de propósito.
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 1.1 | 23/08/2026 | §2.2, §2.3 e §2.4 executadas (Fase 2). Acrescenta o §2.9 com quatro decisões que a execução impôs — a maior delas o achado CDC14-F2-001: a assinatura Ed25519 de comandos do CMSaaS não cobria o conteúdo dos comandos, por causa do replacer-array do `JSON.stringify`, e a mitigação CMS-001 nunca esteve valendo. |
 | 1.0 | 23/08/2026 | Primeira versão. 15 decisões fechadas com o dono no intake. Supersede D02 do doc 14. Registra 4 achados medidos (`app_version` literal; instalação pendurada em cliente e plano do PreSales com contrato nulo; catálogos de tarefa de IA divergentes 6×14 com descarte silencioso; 1 `apply_update` parado em `delivered`). Duas decisões deixadas explicitamente em aberto, bloqueando a Fase 4. |

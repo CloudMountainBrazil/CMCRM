@@ -1,7 +1,7 @@
 import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
-import { withTenant, type Database, type TenantContext } from "db";
+import { resolveCmsaasApiKey, withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
 import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
@@ -195,7 +195,12 @@ export class AiUsageService {
     }
 
     const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
-    const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+    // Fase 2 de `fleet-manager:docs/cdc/14`, item 6 (D8): terceiro e último ponto que lia a chave
+    // de `process.env`. Os outros dois estão no worker Temporal (`activities.ts`, heartbeat e
+    // ai-proxy). Eram dois processos, cada um com o seu `.env`: trocar a chave exigia editar dois
+    // arquivos e reiniciar os dois, e esquecer um deixava metade da instalação autenticando com a
+    // chave antiga, sem erro visível até a velha ser revogada. Agora o banco é a fonte única.
+    const { apiKey } = await resolveCmsaasApiKey(this.db);
 
     const semChave = {
       ok: false as const,

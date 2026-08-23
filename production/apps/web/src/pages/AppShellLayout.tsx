@@ -4,6 +4,7 @@ import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
+import { ShellNotices } from "../shell/ShellNotices.js";
 import { Sidebar } from "../shell/Sidebar.js";
 import { Topbar } from "../shell/Topbar.js";
 import {
@@ -100,6 +101,12 @@ export function AppShellLayout() {
           copilotOpen={copilotOpen}
           copilotPending={copilotPending}
         />
+        {/*
+          Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
+          conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
+          visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
+        */}
+        <ShellNotices />
         <main className="flex-1 overflow-y-auto">
           <Outlet />
         </main>

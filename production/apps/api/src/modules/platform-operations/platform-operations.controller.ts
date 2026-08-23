@@ -1,7 +1,13 @@
-import { Controller, Get, Inject, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { PlatformOperationsService } from "./platform-operations.service.js";
+import { SubscriptionService } from "./subscription.service.js";
+import { UpdateCmsaasApiKeyDto } from "./dto/update-cmsaas-api-key.dto.js";
 
 /**
  * `GET /platform-operations/status` (doc 10 §3 Fase 12, doc 07 §2.17) — alimenta "Dados e
@@ -16,6 +22,8 @@ export class PlatformOperationsController {
   constructor(
     @Inject(PlatformOperationsService)
     private readonly platformOperations: PlatformOperationsService,
+    @Inject(SubscriptionService)
+    private readonly subscription: SubscriptionService,
   ) {}
 
   @Get("status")
@@ -27,5 +35,93 @@ export class PlatformOperationsController {
   })
   getStatus() {
     return this.platformOperations.getStatus();
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.2-§2.4) — Administração → Subscrição.
+  //
+  // A fronteira de permissão aqui não é uniforme, e o motivo é o do ADR §2.3: LER o que o CMSaaS
+  // manda é informação da instalação que qualquer usuário autenticado já enxergava em "Dados e
+  // branding"; AGIR sobre a integração (trocar credencial, forçar heartbeat, testar conexão) é
+  // administração. O recorte de `audience` das mensagens é resolvido dentro do serviço, por
+  // e-mail — não pelo guard, porque não é binário: um não-admin lê a lista, só não vê o que é
+  // `admin_only`.
+  // -------------------------------------------------------------------------------------------
+
+  @Get("messages")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Mensagens recebidas do CMSaaS (histórico da Subscrição). `admin_only` só para administradores.",
+  })
+  listMessages(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() email: string,
+    @Query("limit") limit?: string,
+  ) {
+    return this.subscription.listMessages(tenantContext, email, limit ? Number(limit) : undefined);
+  }
+
+  @Get("notices")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Avisos a exibir no shell agora — só mensagens com assinatura verificada, não vencidas e do público certo",
+  })
+  listNotices(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() email: string) {
+    return this.subscription.listShellNotices(tenantContext, email);
+  }
+
+  @Get("commands")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Comandos recebidos do CMSaaS e o que o CMCRM fez com cada um" })
+  listCommands(@Query("limit") limit?: string) {
+    return this.subscription.listCommands(limit ? Number(limit) : undefined);
+  }
+
+  @Get("credential")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "De onde vem a chave da API do CMSaaS em uso (banco/ambiente) e os 4 últimos caracteres — nunca a chave",
+  })
+  getCredential() {
+    return this.subscription.getCredential();
+  }
+
+  @Put("credential")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Grava a chave da API do CMSaaS cifrada no banco (write-only). Passa a valer nos dois processos sem reiniciar nada.",
+  })
+  updateCredential(@TenantCtx() tenantContext: TenantContext, @Body() body: UpdateCmsaasApiKeyDto) {
+    return this.subscription.updateApiKey(tenantContext, body.apiKey);
+  }
+
+  @Post("test-connection")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Testa a conexão com o CMSaaS a partir do processo da API (poll leve, sem heartbeat completo)",
+  })
+  testConnection() {
+    return this.subscription.testConnection();
+  }
+
+  @Post("force-heartbeat")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Dispara o heartbeat real agora, no worker Temporal, sem esperar os 1800s do Schedule",
+  })
+  forceHeartbeat() {
+    return this.subscription.forceHeartbeat();
   }
 }

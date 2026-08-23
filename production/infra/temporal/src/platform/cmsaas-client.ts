@@ -36,13 +36,52 @@ export interface IaKbBillingCycle {
   status: string;
 }
 
+export interface HeartbeatCommand {
+  id: string;
+  type: string;
+  payload?: unknown;
+}
+
+export interface HeartbeatLatestRelease {
+  id: string;
+  version: string;
+  channel: string;
+  code_ref: string;
+  published_at: string | null;
+}
+
+export interface HeartbeatMessage {
+  id: string;
+  audience: string;
+  body: string;
+  created_at: string;
+  expires_at: string | null;
+}
+
 export interface HeartbeatResponse {
   success: boolean;
   license?: LicenseStatusPayload;
   signature?: string;
-  commands?: Array<{ id: string; type: string; payload: unknown }>;
+  commands?: HeartbeatCommand[];
+  /**
+   * Assinatura LEGADA de `{commands, latest_release}`. O CMCRM **não a usa** — ela não assina o
+   * conteúdo dos comandos (CDC14-F2-001, ver `verifyCommandsSignature` abaixo). Declarada só para
+   * que o campo não pareça esquecido a quem ler a resposta real do CMSaaS.
+   */
   commands_signature?: string;
+  /** CDC14-F2-001: a assinatura que de fato cobre o conteúdo. É esta que o CMCRM exige. */
+  commands_signature_v2?: string;
+  /**
+   * Fase 2, item 2: o campo que a interface antiga não conhecia. `message` (singular, mais abaixo)
+   * é a mensagem de ERRO da resposta — nunca foi isto, e confundir os dois foi como as mensagens
+   * do CMSaaS ficaram um ano sendo descartadas em silêncio.
+   */
+  messages?: HeartbeatMessage[];
+  messages_signature?: string;
+  latest_release?: HeartbeatLatestRelease | null;
   ia_kb_billing?: IaKbBillingCycle | null;
+  /** O que este heartbeat mandou em `ai_task_config` e o CMSaaS NÃO gravou (Fase 1, item 6). */
+  ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
   message?: string;
 }
 
@@ -66,6 +105,82 @@ export function verifyLicenseSignature(payload: LicenseStatusPayload, signatureB
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1 (ADR 0013 §2.2).
+//
+// `canonicalJson` acima serve para a LICENÇA e só para ela: `LicenseStatusPayload` é um objeto
+// plano, e `JSON.stringify(payload, Object.keys(payload).sort())` funciona nesse caso porque não
+// há objeto aninhado para o replacer array destruir.
+//
+// Para `{commands, latest_release}` a mesma receita é um defeito, e um defeito grave — CDC14-F2-001,
+// medido em 23/08/2026: o segundo argumento de `JSON.stringify` é um REPLACER ARRAY, aplicado
+// recursivamente, então todo objeto dentro de `commands` e o próprio `latest_release` viravam `{}`.
+// O envelope assinado pela v1 é sempre a mesma string, seja qual for o comando:
+//
+//     {"commands":[{}],"latest_release":{}}
+//
+// O `code_ref` de um `apply_update` — que manda a instalação fazer checkout de uma referência git
+// arbitrária — podia ser trocado sem invalidar a assinatura. O CMCRM, que nasce verificando nesta
+// fase, **não implementa a v1**: implementar seria escrever código que parece verificar e não
+// verifica, que é pior do que não verificar (a Fase 1 já registrou que `tsc` limpo não é prova).
+// Exige `commands_signature_v2`, criada do lado do CMSaaS na mesma fase.
+// ---------------------------------------------------------------------------------------------
+
+function canonicalizeDeep(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalizeDeep);
+  if (value !== null && typeof value === "object") {
+    const ordenado: Record<string, unknown> = {};
+    for (const chave of Object.keys(value as Record<string, unknown>).sort()) {
+      ordenado[chave] = canonicalizeDeep((value as Record<string, unknown>)[chave]);
+    }
+    return ordenado;
+  }
+  return value;
+}
+
+/** Precisa bater byte a byte com `canonicalJsonDeep` do CMSaaS (`server/utils/licenseSigning.ts`). */
+export function canonicalJsonDeep(value: unknown): string {
+  return JSON.stringify(canonicalizeDeep(value));
+}
+
+function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined): boolean {
+  if (!signatureBase64) return false;
+  try {
+    const publicKey = createPublicKey({ key: Buffer.from(CMSAAS_LICENSE_PUBLIC_KEY, "base64"), format: "der", type: "spki" });
+    const data = Buffer.from(canonicalJsonDeep(envelope), "utf8");
+    return cryptoVerify(null, data, publicKey, Buffer.from(signatureBase64, "base64"));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Falha FECHADA: sem `commands_signature_v2` válida, nenhum comando é registrado, executado ou
+ * confirmado nesta rodada. Sem ack, o CMSaaS reenvia no heartbeat seguinte — então uma falha
+ * transitória se autocorrige, e uma adulteração de verdade nunca progride em silêncio.
+ */
+export function verifyCommandsSignature(
+  commands: HeartbeatCommand[],
+  latestRelease: HeartbeatLatestRelease | null,
+  signatureBase64: string | undefined,
+): boolean {
+  return verifyEnvelope({ commands, latest_release: latestRelease }, signatureBase64);
+}
+
+/**
+ * Mensagem é texto de origem remota exibido a todo usuário sob o nome da fornecedora — phishing
+ * com credibilidade emprestada, e por isso passou a ser assinada nesta fase (item 4, S3).
+ *
+ * A consequência de falhar aqui é DIFERENTE da de um comando, e o desenho reflete isso: o CMSaaS
+ * grava a entrega no instante em que coloca a mensagem no corpo da resposta, então **a entrega é
+ * única** e recusar significa destruir o dado para sempre. Quem chama isto persiste a mensagem de
+ * qualquer jeito e usa o resultado para decidir se ela pode ser MOSTRADA — verificada vira aviso
+ * no shell; não verificada fica só no histórico da Subscrição, marcada, para o administrador.
+ */
+export function verifyMessagesSignature(messages: HeartbeatMessage[], signatureBase64: string | undefined): boolean {
+  return verifyEnvelope({ messages }, signatureBase64);
 }
 
 export interface CmsaasClientOptions {
@@ -101,6 +216,43 @@ export async function submitHeartbeat(opts: CmsaasClientOptions, body: Heartbeat
   });
   const data = (await response.json()) as HeartbeatResponse;
   return { status: response.status, data };
+}
+
+/**
+ * `POST /heartbeat/commands/:id/ack` — rota que existe no CMSaaS desde a Fase 7 dele e **nunca
+ * foi chamada** por esta instalação. É o que falta para um comando sair de `delivered` e chegar a
+ * `completed`; sem isso o CMSaaS reentrega para sempre e a tela dele mostra um comando eternamente
+ * pendente. Sem `X-Signature`: é um GET-like sem corpo, e o Bearer sozinho basta (mesmo raciocínio
+ * que o próprio CMSaaS documenta na rota).
+ */
+export async function ackCommand(opts: CmsaasClientOptions, commandId: string): Promise<{ status: number; ok: boolean; message?: string }> {
+  try {
+    const response = await fetch(`${opts.baseUrl}/api/heartbeat/commands/${encodeURIComponent(commandId)}/ack`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${opts.apiKey}` },
+    });
+    const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
+    return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };
+  } catch (error) {
+    // Mesma disciplina de `callAiProxyGenerateText`: falha de rede vira resultado estruturado, não
+    // exceção crua. Um ack perdido não é perda de dado — o CMSaaS reenvia o comando, e o registro
+    // local (`platform_commands`) já guardou o que aconteceu.
+    return { status: 0, ok: false, message: `falha de rede ao confirmar o comando: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+/** `GET /heartbeat/license-status` — poll leve do CMSaaS (sem corpo, sem HMAC). Usado pela ação "Testar conexão" da Subscrição: prova a credencial e a rota sem pagar o custo de um heartbeat inteiro. */
+export async function checkCmsaasConnection(opts: CmsaasClientOptions): Promise<{ status: number; ok: boolean; message?: string }> {
+  try {
+    const response = await fetch(`${opts.baseUrl}/api/heartbeat/license-status`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${opts.apiKey}` },
+    });
+    const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
+    return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };
+  } catch (error) {
+    return { status: 0, ok: false, message: `falha de rede ao falar com o CMSaaS: ${error instanceof Error ? error.message : String(error)}` };
+  }
 }
 
 export interface AiProxyCallInput {

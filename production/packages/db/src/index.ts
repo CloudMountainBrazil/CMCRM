@@ -2,6 +2,8 @@ export { createDb, createPool } from "./db.js";
 export { withTenant, withScheduler } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
+export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
+export type { CmsaasApiKeyResolution, CmsaasApiKeySource } from "./cmsaas-credential.js";
 export type { RetentionDataType } from "./retention-catalog.js";
 export type {
   Database,

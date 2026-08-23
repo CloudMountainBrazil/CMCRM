@@ -1,4 +1,4 @@
-import { apiGet } from "./client.js";
+import { apiGet, apiPost, apiPut } from "./client.js";
 
 export interface PlatformInstallationStatusDto {
   installation_id: string | null;
@@ -22,4 +22,102 @@ export interface PlatformInstallationStatusDto {
 /** Fase 12 (doc 10 §3): `null` quando nenhum heartbeat rodou ainda (worker do Temporal ainda não subiu ou instalação não registrada no CMSaaS) — telas consumidoras tratam como estado vazio real, nunca fabricam dado. */
 export function getPlatformOperationsStatus(): Promise<PlatformInstallationStatusDto | null> {
   return apiGet("/platform-operations/status");
+}
+
+/**
+ * Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.2-§2.4) — Administração → Subscrição.
+ * Tudo aqui é dado da INSTALAÇÃO, vindo do CMSaaS. O que é do tenant continua em
+ * "Dados e branding".
+ */
+
+export interface PlatformMessageDto {
+  id: string;
+  audience: string;
+  body: string;
+  receivedAt: string;
+  remoteCreatedAt: string | null;
+  expiresAt: string | null;
+  /** Falso = chegou fora de um envelope Ed25519 válido. Não vira aviso; fica no histórico, marcada. */
+  signatureOk: boolean;
+}
+
+export interface PlatformCommandDto {
+  id: string;
+  type: string;
+  receivedAt: string;
+  outcome: string;
+  outcomeDetail: string | null;
+  ackedAt: string | null;
+  ackOk: boolean | null;
+  ackError: string | null;
+}
+
+export type CmsaasApiKeySource = "banco" | "env" | "ausente";
+
+export interface CmsaasCredentialDto {
+  source: CmsaasApiKeySource;
+  maskedHint: string | null;
+  updatedAt: string | null;
+  updatedByName: string | null;
+}
+
+export interface ConnectionTestDto {
+  ok: boolean;
+  httpStatus: number;
+  message: string | null;
+  source: CmsaasApiKeySource;
+}
+
+export interface ForcedHeartbeatDto {
+  ok: boolean;
+  httpStatus: number;
+  licenseVerified: boolean;
+  error?: string;
+  apiKeySource?: string;
+  inbox?: {
+    commandsSignatureOk: boolean;
+    messagesSignatureOk: boolean;
+    comandosRecebidos: number;
+    comandosRegistrados: number;
+    comandosConfirmados: number;
+    mensagensRecebidas: number;
+    mensagensNovas: number;
+    mensagensNaoVerificadas: number;
+  };
+}
+
+/** `?limit=N` só quando há limite — sem template aninhado, que o lint do projeto proíbe. */
+function comLimite(caminho: string, limit?: number): string {
+  return limit ? `${caminho}?limit=${limit}` : caminho;
+}
+
+export function getPlatformMessages(limit?: number): Promise<PlatformMessageDto[]> {
+  return apiGet(comLimite("/platform-operations/messages", limit));
+}
+
+/** Só o que pode virar aviso agora: assinatura verificada, não vencido, público certo. */
+export function getShellNotices(): Promise<PlatformMessageDto[]> {
+  return apiGet("/platform-operations/notices");
+}
+
+export function getPlatformCommands(limit?: number): Promise<PlatformCommandDto[]> {
+  return apiGet(comLimite("/platform-operations/commands", limit));
+}
+
+export function getCmsaasCredential(): Promise<CmsaasCredentialDto> {
+  return apiGet("/platform-operations/credential");
+}
+
+/** Write-only: a chave sobe e nunca volta — a resposta traz só origem e os 4 últimos caracteres. */
+export function updateCmsaasCredential(apiKey: string): Promise<CmsaasCredentialDto> {
+  return apiPut("/platform-operations/credential", { apiKey });
+}
+
+/** Roda no processo da API. Par com `forceHeartbeat`, que roda no worker — é assim que se prova que a troca de chave chegou aos dois. */
+export function testCmsaasConnection(): Promise<ConnectionTestDto> {
+  return apiPost("/platform-operations/test-connection");
+}
+
+export function forceHeartbeat(): Promise<ForcedHeartbeatDto> {
+  return apiPost("/platform-operations/force-heartbeat");
 }

@@ -74,10 +74,22 @@ const LazyAdminUsersPage = lazyRouteComponent(
   "AdminUsersPage",
 );
 
+const LazyAdminSubscriptionPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminSubscriptionPage.js"),
+  "AdminSubscriptionPage",
+);
+
 export const adminOrganizationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/organization",
   component: LazyAdminOrganizationPage,
+});
+
+/** Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3) — tudo o que vem do CMSaaS. */
+export const adminSubscriptionRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/subscription",
+  component: LazyAdminSubscriptionPage,
 });
 
 export const adminUsersRoute = createRoute({

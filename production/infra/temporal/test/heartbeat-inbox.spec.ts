@@ -1,0 +1,251 @@
+import crypto from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { config } from "dotenv";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { createDb, createPool, type Database } from "db";
+import type { Kysely } from "kysely";
+import { processarEntradaDoHeartbeat } from "../src/platform/heartbeat-inbox.js";
+import {
+  canonicalJsonDeep,
+  verifyCommandsSignature,
+  verifyMessagesSignature,
+  type HeartbeatResponse,
+} from "../src/platform/cmsaas-client.js";
+
+/**
+ * Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, itens 1 a 3.
+ *
+ * A prova de fechamento da fase é explícita: *"um comando com assinatura inválida é recusado — e
+ * isso precisa de um teste, não de inspeção de código: é a diferença entre verificar e parecer
+ * que verifica"*. Este arquivo é esse teste, e ele roda contra o Postgres de TESTE real (5546),
+ * não contra dublê de banco: o que precisa ser provado é que **nada foi gravado**, e só o banco
+ * pode dizer isso.
+ *
+ * As assinaturas são geradas aqui com um par Ed25519 **próprio** — não há como assinar com a
+ * chave privada do CMSaaS, que vive só lá. Por isso o arquivo prova duas coisas separadas, e as
+ * duas juntas cobrem o caminho inteiro:
+ *
+ * 1. O **verificador real** (`verifyCommandsSignature`, com a chave pública do CMSaaS embutida)
+ *    recusa uma assinatura feita por qualquer outra chave, recusa assinatura ausente e recusa
+ *    payload adulterado. Nenhuma injeção, nenhum dublê.
+ * 2. O **processamento** (`processarEntradaDoHeartbeat`) se comporta corretamente nos dois
+ *    veredictos, com o verificador injetado para poder exercitar o ramo "assinatura válida".
+ *
+ * A terceira prova, a de ponta a ponta com a assinatura verdadeira do CMSaaS, é o heartbeat real
+ * — está no registro de execução (§6), não aqui.
+ */
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
+config({ path: path.resolve(here, "../.env"), quiet: true });
+
+if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
+  throw new Error(
+    "APP_DATABASE_URL não aponta para o banco de TESTE (porta 5546) — abortando (mesma guarda dos demais specs de infra/temporal).",
+  );
+}
+
+let db: Kysely<Database>;
+/**
+ * A limpeza usa o papel MIGRATOR, não o do app: a migration 0070 concede a `cmcrm_app` apenas
+ * `select, insert, update` nestas tabelas, de propósito — mensagem e comando recebidos são
+ * histórico da instalação, e o processo que os recebe não tem por que poder apagá-los. Isso
+ * apareceu aqui como "permission denied", que é o privilégio mínimo funcionando.
+ */
+let dbMigrator: Kysely<Database>;
+const idsCriados: string[] = [];
+
+beforeAll(() => {
+  db = createDb(createPool(process.env.APP_DATABASE_URL!, 2));
+  dbMigrator = createDb(createPool(process.env.MIGRATOR_DATABASE_URL!, 2));
+});
+
+afterEach(async () => {
+  // Limpa só o que este arquivo criou — as tabelas não têm `organization_id`, então um
+  // `deleteFrom` sem `where` apagaria o que outra suíte tivesse acabado de gravar.
+  if (idsCriados.length === 0) return;
+  await dbMigrator.deleteFrom("platform_commands").where("cmsaas_command_id", "in", idsCriados).execute();
+  await dbMigrator.deleteFrom("platform_messages").where("cmsaas_message_id", "in", idsCriados).execute();
+  idsCriados.length = 0;
+});
+
+/** Par próprio: serve para assinar de verdade um envelope e provar que a chave ERRADA é recusada. */
+const parDeTeste = crypto.generateKeyPairSync("ed25519");
+
+function assinarComParDeTeste(envelope: unknown): string {
+  return crypto.sign(null, Buffer.from(canonicalJsonDeep(envelope), "utf8"), parDeTeste.privateKey).toString("base64");
+}
+
+function respostaComComando(commandId: string, codeRef: string): HeartbeatResponse {
+  return {
+    success: true,
+    commands: [{ id: commandId, type: "apply_update", payload: { release_id: "rel_x", code_ref: codeRef } }],
+    latest_release: null,
+    messages: [],
+  };
+}
+
+describe("verificador real de assinatura (chave pública do CMSaaS embutida)", () => {
+  it("recusa assinatura ausente", () => {
+    expect(verifyCommandsSignature([{ id: "c1", type: "apply_update" }], null, undefined)).toBe(false);
+    expect(verifyMessagesSignature([], undefined)).toBe(false);
+  });
+
+  it("recusa assinatura feita por outra chave — é o caso do CMSaaS falsificado", () => {
+    const envelope = { commands: [{ id: "c1", type: "apply_update", payload: { code_ref: "main" } }], latest_release: null };
+    const assinaturaDeOutraChave = assinarComParDeTeste(envelope);
+    expect(verifyCommandsSignature(envelope.commands, null, assinaturaDeOutraChave)).toBe(false);
+  });
+
+  it("recusa lixo no lugar da assinatura sem lançar exceção", () => {
+    expect(verifyCommandsSignature([], null, "isto-nao-e-base64-de-assinatura")).toBe(false);
+    expect(verifyCommandsSignature([], null, "")).toBe(false);
+  });
+});
+
+describe("processamento da entrada do heartbeat", () => {
+  it("assinatura de comando INVÁLIDA: nada é registrado, nada é confirmado", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "branch-do-atacante"), {
+      ackCommand,
+      // Sem injeção: o verificador REAL roda, e a resposta acima não traz assinatura nenhuma.
+    });
+
+    expect(resultado.commandsSignatureOk).toBe(false);
+    expect(resultado.comandosRegistrados).toBe(0);
+    expect(resultado.comandosConfirmados).toBe(0);
+    // A prova que importa: o ack nunca foi chamado. Sem ack, o CMSaaS reenvia o comando no
+    // heartbeat seguinte — uma falha transitória se autocorrige, uma adulteração nunca progride.
+    expect(ackCommand).not.toHaveBeenCalled();
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado).toBeUndefined();
+  });
+
+  it("assinatura de comando VÁLIDA: registra, confirma e diz que não executou", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), {
+      ackCommand,
+      verifyCommands: () => true,
+    });
+
+    expect(resultado.commandsSignatureOk).toBe(true);
+    expect(resultado.comandosRegistrados).toBe(1);
+    expect(resultado.comandosConfirmados).toBe(1);
+    expect(ackCommand).toHaveBeenCalledWith(commandId);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.type).toBe("apply_update");
+    expect(gravado?.ack_ok).toBe(true);
+    // Confirmado ao CMSaaS NÃO significa aplicado — e a linha diz isso, para que ninguém leia
+    // `completed` na tela do CMSaaS como "o CMCRM foi atualizado" (Fase 5 / D5).
+    expect(gravado?.outcome).toBe("registrado_sem_executor");
+    expect(gravado?.outcome_detail).toContain("NÃO aplicado");
+  });
+
+  it("comando reentregue não vira linha duplicada", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const deps = { ackCommand: vi.fn(async () => ({ ok: true })), verifyCommands: () => true };
+
+    await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), deps);
+    const segunda = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), deps);
+
+    expect(segunda.comandosRegistrados).toBe(0);
+    const linhas = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).execute();
+    expect(linhas).toHaveLength(1);
+  });
+
+  it("ack que falha fica registrado como falho, e a reentrega tenta de novo", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackQueFalha = vi.fn(async () => ({ ok: false, message: "falha de rede ao confirmar o comando" }));
+
+    await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), { ackCommand: ackQueFalha, verifyCommands: () => true });
+    const apósFalha = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(apósFalha?.ack_ok).toBe(false);
+    expect(apósFalha?.ack_error).toContain("falha de rede");
+
+    const ackQueFunciona = vi.fn(async () => ({ ok: true }));
+    const segunda = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), { ackCommand: ackQueFunciona, verifyCommands: () => true });
+    expect(ackQueFunciona).toHaveBeenCalledWith(commandId);
+    expect(segunda.comandosConfirmados).toBe(1);
+    const apósSucesso = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(apósSucesso?.ack_ok).toBe(true);
+    expect(apósSucesso?.ack_error).toBeNull();
+  });
+
+  it("mensagem com assinatura inválida é PERSISTIDA e marcada — a entrega é única", async () => {
+    const messageId = `msg_teste_${randomUUID()}`;
+    idsCriados.push(messageId);
+    const resposta: HeartbeatResponse = {
+      success: true,
+      commands: [],
+      messages: [{ id: messageId, audience: "all_users", body: "Manutenção às 22h.", created_at: new Date().toISOString(), expires_at: null }],
+    };
+
+    const resultado = await processarEntradaDoHeartbeat(db, resposta, { ackCommand: vi.fn(async () => ({ ok: true })) });
+
+    expect(resultado.messagesSignatureOk).toBe(false);
+    expect(resultado.mensagensNovas).toBe(1);
+    expect(resultado.mensagensNaoVerificadas).toBe(1);
+
+    // O ponto todo: descartar aqui destruiria o dado para sempre, porque o CMSaaS já gravou a
+    // entrega. Ela fica, marcada — e é a exibição que decide não mostrar a usuário final.
+    const gravada = await db.selectFrom("platform_messages").selectAll().where("cmsaas_message_id", "=", messageId).executeTakeFirst();
+    expect(gravada?.body).toBe("Manutenção às 22h.");
+    expect(gravada?.signature_ok).toBe(false);
+  });
+
+  it("mensagem verificada é persistida com signature_ok, e reentrega não duplica", async () => {
+    const messageId = `msg_teste_${randomUUID()}`;
+    idsCriados.push(messageId);
+    const resposta: HeartbeatResponse = {
+      success: true,
+      commands: [],
+      messages: [{ id: messageId, audience: "admin_only", body: "Fatura disponível.", created_at: new Date().toISOString(), expires_at: null }],
+    };
+    const deps = { ackCommand: vi.fn(async () => ({ ok: true })), verifyMessages: () => true };
+
+    const primeira = await processarEntradaDoHeartbeat(db, resposta, deps);
+    expect(primeira.mensagensNovas).toBe(1);
+    expect(primeira.mensagensNaoVerificadas).toBe(0);
+
+    const segunda = await processarEntradaDoHeartbeat(db, resposta, deps);
+    expect(segunda.mensagensNovas).toBe(0);
+
+    const linhas = await db.selectFrom("platform_messages").selectAll().where("cmsaas_message_id", "=", messageId).execute();
+    expect(linhas).toHaveLength(1);
+    expect(linhas[0].signature_ok).toBe(true);
+    expect(linhas[0].audience).toBe("admin_only");
+  });
+
+  it("mensagem chega mesmo quando a assinatura dos COMANDOS falha — os dois envelopes são independentes", async () => {
+    const messageId = `msg_teste_${randomUUID()}`;
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(messageId, commandId);
+    const resposta: HeartbeatResponse = {
+      success: true,
+      commands: [{ id: commandId, type: "force_kb_sync" }],
+      messages: [{ id: messageId, audience: "all_users", body: "Aviso.", created_at: new Date().toISOString(), expires_at: null }],
+    };
+
+    const resultado = await processarEntradaDoHeartbeat(db, resposta, {
+      ackCommand: vi.fn(async () => ({ ok: true })),
+      verifyCommands: () => false,
+      verifyMessages: () => true,
+    });
+
+    expect(resultado.commandsSignatureOk).toBe(false);
+    expect(resultado.comandosRegistrados).toBe(0);
+    expect(resultado.mensagensNovas).toBe(1);
+  });
+});

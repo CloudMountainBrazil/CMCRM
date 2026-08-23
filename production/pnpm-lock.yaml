@@ -484,6 +484,9 @@ importers:
 
   packages/db:
     dependencies:
+      integrations-security:
+        specifier: workspace:*
+        version: link:../integrations-security
       kysely:
         specifier: 0.29.4
         version: 0.29.4

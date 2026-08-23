@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
+import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand } from "./platform/cmsaas-client.js";
+import { processarEntradaDoHeartbeat } from "./platform/heartbeat-inbox.js";
 import { getAppVersion } from "./platform/appVersion.js";
-import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
+import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
@@ -2267,6 +2268,19 @@ export interface CmsaasHeartbeatResult {
   httpStatus: number;
   licenseVerified: boolean;
   error?: string;
+  /** Fase 2: o que este heartbeat trouxe de `commands`/`messages` e o que foi feito com isso. */
+  inbox?: {
+    commandsSignatureOk: boolean;
+    messagesSignatureOk: boolean;
+    comandosRecebidos: number;
+    comandosRegistrados: number;
+    comandosConfirmados: number;
+    mensagensRecebidas: number;
+    mensagensNovas: number;
+    mensagensNaoVerificadas: number;
+  };
+  /** De onde veio a API key usada nesta execução — `banco` depois que a tela grava uma. */
+  apiKeySource?: string;
 }
 
 /**
@@ -2285,11 +2299,20 @@ export interface CmsaasHeartbeatResult {
 export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   const db = getDb();
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
-  const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+
+  // Fase 2, item 6 (D8): a chave vem do BANCO, cifrada, e é relida A CADA EXECUÇÃO — não no boot
+  // do worker. É o ponto inteiro da decisão: com cache de processo, trocar a chave pela tela
+  // funcionaria na API (processo por requisição) e não aqui (processo longo), deixando metade da
+  // instalação autenticando com a chave antiga até alguém reiniciar o worker. Uma leitura de uma
+  // linha a cada 1800s não é custo que justifique esse risco. `.env` segue como fallback de
+  // bootstrap — ver `resolveCmsaasApiKey`.
+  const credencial = await resolveCmsaasApiKey(db);
+  const apiKey = credencial.apiKey;
 
   if (!apiKey) {
-    await upsertPlatformInstallationStatus(db, { last_heartbeat_ok: false, last_heartbeat_error: "CMSAAS_INSTALLATION_API_KEY ausente" });
-    return { ok: false, httpStatus: 0, licenseVerified: false, error: "CMSAAS_INSTALLATION_API_KEY ausente" };
+    const semChave = "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)";
+    await upsertPlatformInstallationStatus(db, { last_heartbeat_ok: false, last_heartbeat_error: semChave });
+    return { ok: false, httpStatus: 0, licenseVerified: false, error: semChave, apiKeySource: credencial.source };
   }
 
   // Uma chamada de subprocesso por boot do worker, não por heartbeat — o cache está dentro de
@@ -2346,7 +2369,29 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     last_heartbeat_error: httpOk ? null : (result.data.message ?? `HTTP ${result.status}`),
   });
 
-  return { ok: httpOk, httpStatus: result.status, licenseVerified, error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`) };
+  // Fase 2, itens 1-3: comandos e mensagens. Só quando a resposta é boa — uma resposta de erro não
+  // carrega envelope assinado nenhum, e tentar processá-la só produziria ruído de "assinatura
+  // inválida" que esconderia a causa real (o HTTP que falhou).
+  //
+  // Fora do `upsert` de status acima de propósito: se o registro da entrada falhar, o snapshot da
+  // licença já está gravado e a tela continua contando a verdade sobre a licença. O inverso — o
+  // processamento derrubar a Activity antes de gravar o status — deixaria a tela mentindo por até
+  // 30 minutos sobre o último heartbeat.
+  let inbox: CmsaasHeartbeatResult["inbox"];
+  if (httpOk) {
+    inbox = await processarEntradaDoHeartbeat(db, result.data, {
+      ackCommand: (commandId) => ackCommand({ baseUrl, apiKey }, commandId).then((r) => ({ ok: r.ok, message: r.message })),
+    });
+  }
+
+  return {
+    ok: httpOk,
+    httpStatus: result.status,
+    licenseVerified,
+    error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`),
+    inbox,
+    apiKeySource: credencial.source,
+  };
 }
 
 interface PlatformInstallationStatusPatch {
@@ -2407,10 +2452,12 @@ export interface CmsaasAiProxyTestResult {
  */
 export async function callCmsaasAiProxyTest(input: CmsaasAiProxyTestInput): Promise<CmsaasAiProxyTestResult> {
   const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
-  const apiKey = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+  // Segundo dos três pontos que liam `process.env` (Fase 2, item 6): mesma fonte única do
+  // heartbeat, mesma releitura por execução.
+  const { apiKey } = await resolveCmsaasApiKey(getDb());
 
   if (!apiKey) {
-    return { ok: false, httpStatus: 0, errorMessage: "CMSAAS_INSTALLATION_API_KEY ausente" };
+    return { ok: false, httpStatus: 0, errorMessage: "API key do CMSaaS não configurada (nem no banco, nem em CMSAAS_INSTALLATION_API_KEY)" };
   }
 
   const result = await callAiProxyGenerateText(

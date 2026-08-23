@@ -1421,6 +1421,57 @@ export interface PlatformInstallationStatusTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/**
+ * Dono: módulo `platform-operations` (Fase 2 de `fleet-manager:docs/cdc/14`, ADR 0013 §2.2) —
+ * mensagem recebida do CMSaaS pelo heartbeat, migration 0070. Sem `organization_id`/RLS pelo
+ * mesmo motivo da 0014: é dado da instalação.
+ *
+ * `signature_ok = false` NÃO significa lixo a descartar — a entrega é única do lado do CMSaaS, e
+ * uma mensagem não gravada some para sempre. Significa "não exibir a usuário final"; ela continua
+ * no histórico da Subscrição, marcada, para o administrador.
+ */
+export interface PlatformMessagesTable {
+  id: string;
+  cmsaas_message_id: string;
+  audience: string;
+  body: string;
+  remote_created_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  expires_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  signature_ok: ColumnType<boolean, boolean | undefined, boolean>;
+  received_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `platform-operations` (migration 0070). Comando recebido do CMSaaS e o que o CMCRM
+ * fez com ele — `outcome` existe para que "confirmado ao CMSaaS" nunca seja lido como "executado":
+ * nesta fase nenhum comando é executado (Fase 5 / D5).
+ */
+export interface PlatformCommandsTable {
+  id: string;
+  cmsaas_command_id: string;
+  type: string;
+  payload: ColumnType<unknown, string | null, string | null> | null;
+  received_at: ColumnType<Date, string | undefined, string>;
+  outcome: string;
+  outcome_detail: string | null;
+  acked_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  ack_ok: boolean | null;
+  ack_error: string | null;
+}
+
+/**
+ * Dono: módulo `platform-operations` (migration 0070, ADR 0013 §2.4) — a API key da instalação
+ * contra o CMSaaS, cifrada (AES-256-GCM, `integrations-security`). Fonte ÚNICA: antes era lida de
+ * `process.env` por dois processos, cada um do seu `.env`.
+ */
+export interface PlatformCmsaasCredentialTable {
+  id: Generated<string>;
+  api_key_encrypted: string;
+  masked_hint: string | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+  updated_by_user_id: string | null;
+}
+
 /** Dono: módulo `sales-targets` (doc 12 §3 Fase 18). */
 export interface SalesTargetsTable {
   id: Generated<string>;
@@ -1856,6 +1907,9 @@ export interface Database {
   ai_memory_entries: AiMemoryEntriesTable;
   audit_log: AuditLogTable;
   platform_installation_status: PlatformInstallationStatusTable;
+  platform_messages: PlatformMessagesTable;
+  platform_commands: PlatformCommandsTable;
+  platform_cmsaas_credential: PlatformCmsaasCredentialTable;
   sales_targets: SalesTargetsTable;
   report_definitions: ReportDefinitionsTable;
   ai_saved_analyses: AiSavedAnalysesTable;

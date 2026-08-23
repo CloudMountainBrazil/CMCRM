@@ -4,6 +4,7 @@ import { PageHeader } from "design-system";
 
 export type AdminSection =
   | "organizacao"
+  | "subscricao"
   | "usuarios"
   | "equipes"
   | "integracoes"
@@ -40,6 +41,11 @@ interface AdminNavItem {
  */
 const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
+  // Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3): área nova, separada por DONO DO DADO —
+  // tudo o que vem do CMSaaS (contrato, licença, módulos, credencial, mensagens) sai de "Dados e
+  // branding" e vem para cá. Logo abaixo dela de propósito: quem procurar plano/contrato onde
+  // sempre esteve encontra a vizinha na linha seguinte.
+  { section: "subscricao", label: "Subscrição", path: "/app/admin/subscription" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
   // Fase 7 do doc 14: fila de resolução manual das reuniões do Read.ai sem casamento automático.
