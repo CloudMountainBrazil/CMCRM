@@ -249,3 +249,122 @@ describe("processamento da entrada do heartbeat", () => {
     expect(resultado.mensagensNovas).toBe(1);
   });
 });
+
+describe("Fase 3 — os dois comandos que ganharam executor", () => {
+  function respostaComTipo(commandId: string, tipo: string): HeartbeatResponse {
+    return { success: true, commands: [{ id: commandId, type: tipo }], latest_release: null, messages: [] };
+  }
+
+  it("`force_vulnerability_scan` chama o executor e o outcome deixa de ser 'sem executor'", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const forcarScanDeVulnerabilidade = vi.fn(async () => "Executado: cache invalidado.");
+    const forcarColetaDeLogs = vi.fn(async () => "não deveria ser chamado");
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand: async () => ({ ok: true }),
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade, forcarColetaDeLogs },
+    });
+
+    expect(forcarScanDeVulnerabilidade).toHaveBeenCalledTimes(1);
+    // Cada comando aciona o SEU executor. Um despacho que chamasse os dois faria um
+    // `force_log_collection` rodar `pnpm audit` sem ninguém pedir.
+    expect(forcarColetaDeLogs).not.toHaveBeenCalled();
+    expect(resultado.forcamentos).toEqual([{ idLocal: expect.any(String), tipo: "force_vulnerability_scan" }]);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("executado");
+    expect(gravado?.outcome_detail).toContain("cache invalidado");
+    // A regressão que este caso guarda: enquanto o executor não existia, o outcome era
+    // `registrado_sem_executor` e a tela dizia "não executado" — sobre algo que agora executa.
+    expect(gravado?.outcome).not.toBe("registrado_sem_executor");
+  });
+
+  it("`force_log_collection` chama o executor dele, e só ele", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const forcarColetaDeLogs = vi.fn(async () => "Executado: janela recuada.");
+    const forcarScanDeVulnerabilidade = vi.fn(async () => "não deveria ser chamado");
+
+    await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_log_collection"), {
+      ackCommand: async () => ({ ok: true }),
+      verifyCommands: () => true,
+      executores: { forcarColetaDeLogs, forcarScanDeVulnerabilidade },
+    });
+
+    expect(forcarColetaDeLogs).toHaveBeenCalledTimes(1);
+    expect(forcarScanDeVulnerabilidade).not.toHaveBeenCalled();
+  });
+
+  it("assinatura inválida NÃO executa nada — é o caso que importa", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const forcarScanDeVulnerabilidade = vi.fn(async () => "não deveria ser chamado");
+
+    // Sem injeção de verificador: o real roda contra uma resposta sem assinatura nenhuma. Um
+    // executor disparado antes da verificação seria execução remota de comando não autenticado —
+    // menos grave que `apply_update`, mas pela mesma porta.
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand: async () => ({ ok: true }),
+      executores: { forcarScanDeVulnerabilidade },
+    });
+
+    expect(resultado.commandsSignatureOk).toBe(false);
+    expect(forcarScanDeVulnerabilidade).not.toHaveBeenCalled();
+    expect(resultado.forcamentos).toEqual([]);
+  });
+
+  it("executor que falha: o comando é confirmado assim mesmo, e a linha diz que falhou", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: {
+        forcarScanDeVulnerabilidade: async () => {
+          throw new Error("registro do pnpm inacessível");
+        },
+      },
+    });
+
+    // O ack acontece: sem ele o CMSaaS reentregaria para sempre um comando cujo executor falha
+    // por motivo permanente. O registro local guarda o motivo, que é onde ele é útil.
+    expect(ackCommand).toHaveBeenCalledTimes(1);
+    expect(resultado.forcamentos).toEqual([]);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("falhou");
+    expect(gravado?.outcome_detail).toContain("registro do pnpm inacessível");
+  });
+
+  it("sem executores injetados, tudo volta a ser registrado sem executor", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+
+    await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand: async () => ({ ok: true }),
+      verifyCommands: () => true,
+    });
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("registrado_sem_executor");
+  });
+
+  it("`apply_update` continua SEM executor, e a linha continua dizendo por quê", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+
+    await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), {
+      ackCommand: async () => ({ ok: true }),
+      verifyCommands: () => true,
+      executores: { forcarColetaDeLogs: async () => "x", forcarScanDeVulnerabilidade: async () => "y" },
+    });
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("registrado_sem_executor");
+    expect(gravado?.outcome_detail).toContain("Fase 5");
+  });
+});
