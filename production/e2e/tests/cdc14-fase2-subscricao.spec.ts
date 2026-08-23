@@ -26,8 +26,19 @@ const temporalDir = fileURLToPath(new URL("../../infra/temporal", import.meta.ur
 
 // A chave real vive no `.env` do worker. Lida aqui só para ser REGRAVADA no fim da prova — nunca
 // impressa, nunca asserida, nunca comparada com nada que apareça em relatório de teste.
-carregarEnv({ path: fileURLToPath(new URL("../../infra/temporal/.env", import.meta.url)), quiet: true });
-const CHAVE_REAL = process.env.CMSAAS_INSTALLATION_API_KEY ?? "";
+//
+// `processEnv: {}` não é detalhe: sem ele, `dotenv` despeja o arquivo INTEIRO em `process.env` do
+// runner e de todo processo filho (webServer, browsers) — senha do Postgres,
+// `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, segredos do Keycloak. É exatamente o que o achado Baixo B4
+// da revisão de segurança da Fase 4 removeu de `playwright.config.ts` (ver o comentário lá), e
+// repeti-lo aqui reintroduziria o mesmo vazamento por outra porta: qualquer dump de `process.env`
+// num trace de falha levaria tudo junto. Só a chave sai do arquivo, e só para esta constante.
+const CHAVE_REAL =
+  carregarEnv({
+    path: fileURLToPath(new URL("../../infra/temporal/.env", import.meta.url)),
+    processEnv: {},
+    quiet: true,
+  }).parsed?.CMSAAS_INSTALLATION_API_KEY ?? "";
 
 const stamp = Date.now();
 const adminEmail = `admin@cdc14-fase2-e2e-${stamp}.test`;
