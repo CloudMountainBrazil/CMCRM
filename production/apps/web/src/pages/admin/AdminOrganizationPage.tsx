@@ -1,6 +1,7 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { sanitizeHtml } from "../../shared/sanitizeHtml.js";
 import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
 import { ApiError } from "../../api/client.js";
@@ -22,7 +23,6 @@ import { resolveEmailSignatureTemplate } from "../../shared/emailSignature.js";
 import { useShellData } from "../../shell/useSession.js";
 import { RichTextEditor } from "../communications/RichTextEditor.js";
 import { AdminLayout } from "./AdminLayout.js";
-import { formatEventTimestamp } from "../../shared/datetime.js";
 import { formatUsd } from "../../shared/currency.js";
 
 const SIGNATURE_PLACEHOLDERS = [
@@ -33,17 +33,6 @@ const SIGNATURE_PLACEHOLDERS = [
   "{{empresa}}",
 ];
 
-function ReadOnlyField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <label className="font-sans text-[11px] font-medium text-text-muted">{label}</label>
-      <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">
-        {value}
-      </div>
-    </div>
-  );
-}
-
 function InfoRow({ name, value }: { name: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-border py-2 font-sans text-xs last:border-b-0">
@@ -51,11 +40,6 @@ function InfoRow({ name, value }: { name: string; value: string }) {
       <span className="font-medium text-text">{value}</span>
     </div>
   );
-}
-
-function formatDateTimeBR(iso: string | null): string {
-  if (!iso) return "—";
-  return formatEventTimestamp(iso);
 }
 
 /**
@@ -72,6 +56,7 @@ function formatDateTimeBR(iso: string | null): string {
  */
 // eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc29 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio).
 export function AdminOrganizationPage() {
+  const navigate = useNavigate();
   const { organization: shellOrganization, user: shellUser } = useShellData();
   const [platform, setPlatform] = useState<PlatformInstallationStatusDto | null | undefined>(
     undefined,
@@ -171,7 +156,7 @@ export function AdminOrganizationPage() {
     <AdminLayout
       active="organizacao"
       title="Dados e branding"
-      description="Gerenciado pelo CMSaaS — dado real, somente leitura nesta tela."
+      description="O que é da sua organização. O que o CMSaaS mantém sobre a instalação fica em Subscrição."
     >
       {erroDeCarregamento ? (
         /*
@@ -180,71 +165,53 @@ export function AdminOrganizationPage() {
          * sabe quando a resposta não veio.
          */
         <InlineError message={erroDeCarregamento} variant="banner" />
-      ) : !platform ? (
-        <div className="rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-muted">
-          Nenhum heartbeat real chegou ainda do CMSaaS (worker do Temporal ainda não rodou o ciclo,
-          ou a instalação não está registrada) — sem dado fabricado aqui, esta seção fica vazia até
-          o primeiro heartbeat real.
-        </div>
-      ) : (
-        <>
-          <SectionCard bodyClassName="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h4 className="font-sans text-[13px] font-semibold text-text">Dados e branding</h4>
-              <Badge variant={platform.license_verified ? "success" : "danger"}>
-                {platform.license_verified
-                  ? "Licença verificada (Ed25519)"
-                  : "Assinatura não verificada"}
-              </Badge>
-            </div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <ReadOnlyField label="Nome de exibição" value={platform.customer_name ?? "—"} />
-              <ReadOnlyField
-                label="Cidade / Estado"
-                value={
-                  [platform.customer_city, platform.customer_state].filter(Boolean).join(" / ") ||
-                  "—"
-                }
-              />
-            </div>
-            {platform.customer_logo_base64 ? (
-              <img
-                src={platform.customer_logo_base64}
-                alt="Logo da organização"
-                className="h-12 w-auto self-start rounded-ds border border-border bg-white p-1"
-              />
-            ) : null}
-          </SectionCard>
+      ) : null}
 
-          <SectionCard bodyClassName="flex flex-col gap-2">
-            <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
-              Assinatura e contrato
-              <Badge variant="inactive">CMSaaS</Badge>
-            </h4>
-            <InfoRow name="Plano" value={platform.plan_name ?? "—"} />
-            <InfoRow
-              name="Módulos habilitados"
-              value={platform.modules.length > 0 ? platform.modules.join(", ") : "—"}
-            />
-            <InfoRow
-              name="Status da licença"
-              value={
-                platform.license_status === "active" ? "Ativa" : (platform.license_status ?? "—")
-              }
-            />
-            <InfoRow
-              name="Último heartbeat real"
-              value={formatDateTimeBR(platform.last_heartbeat_at)}
-            />
-            {!platform.last_heartbeat_ok ? (
-              <InfoRow
-                name="Erro do último heartbeat"
-                value={platform.last_heartbeat_error ?? "—"}
-              />
-            ) : null}
-          </SectionCard>
-        </>
-      )}
+      {/*
+        Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3) — MIGRAÇÃO, não remoção.
+
+        Os cards "Dados e branding" (nome, cidade/estado, logo) e "Assinatura e contrato" (plano,
+        módulos, status da licença, último heartbeat) saíram daqui e foram para
+        `/app/admin/subscription`. O motivo não é arrumação de tela: todos esses campos vêm
+        ASSINADOS na licença do CMSaaS — são dado da INSTALAÇÃO, não do tenant, e estavam numa
+        tela cujo título promete o contrário. Esta tela fica com o que é do tenant de verdade: a
+        assinatura de e-mail padrão, abaixo.
+
+        Este bloco existe para que a migração não vire sumiço: quem procurar plano ou contrato
+        onde eles sempre estiveram encontra o endereço novo, em vez de uma tela que emagreceu sem
+        explicação.
+      */}
+      <SectionCard bodyClassName="flex flex-col gap-2">
+        <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+          Dados do cliente, plano e contrato
+          <Badge variant="inactive">movido</Badge>
+        </h4>
+        <p className="font-sans text-[12px] text-text-soft">
+          Nome de exibição, cidade, logo, plano, módulos, vigência do contrato, status da licença e
+          o último heartbeat agora vivem em <strong>Administração → Subscrição</strong>, junto com a
+          chave da API e o histórico de mensagens recebidas. São dados que o CMSaaS mantém sobre
+          esta instalação — esta tela guarda o que é da sua organização.
+        </p>
+        <Button
+          variant="secondary"
+          className="self-start"
+          onClick={() => navigate({ to: "/app/admin/subscription" })}
+          data-testid="ir-para-subscricao"
+        >
+          Abrir a Subscrição
+        </Button>
+        {platform?.block_mode ? (
+          /*
+            Única exceção ao "tudo migrou": um bloqueio ativo é consequência operacional imediata
+            (o produto passa a recusar escrita), e esconder isso atrás de um clique seria fazer a
+            tela mais arrumada às custas de quem precisa da informação AGORA.
+          */
+          <InlineError
+            message={`Esta instalação está sob bloqueio do CMSaaS (${platform.block_mode}). Detalhes na Subscrição.`}
+            variant="banner"
+          />
+        ) : null}
+      </SectionCard>
 
       {governance ? (
         <SectionCard bodyClassName="flex flex-col gap-3">

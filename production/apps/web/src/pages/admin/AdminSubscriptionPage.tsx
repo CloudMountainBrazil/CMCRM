@@ -1,0 +1,600 @@
+import { useEffect, useState } from "react";
+import { Badge, Button, SectionCard, SkeletonStack } from "design-system";
+import { ApiError } from "../../api/client.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { mensagemDeCarregamento } from "../../shared/mensagens.js";
+import { formatEventTimestamp } from "../../shared/datetime.js";
+import {
+  forceHeartbeat,
+  getCmsaasCredential,
+  getPlatformCommands,
+  getPlatformMessages,
+  getPlatformOperationsStatus,
+  testCmsaasConnection,
+  updateCmsaasCredential,
+  type CmsaasCredentialDto,
+  type PlatformCommandDto,
+  type PlatformInstallationStatusDto,
+  type PlatformMessageDto,
+} from "../../api/platform-operations.js";
+import { AdminLayout } from "./AdminLayout.js";
+
+/**
+ * `/app/admin/subscription` — Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3).
+ *
+ * ## A separação é por DONO DO DADO, não por assunto
+ *
+ * Tudo o que o CMSaaS manda vive aqui: contrato, vigência, vencimento, licença, plano, módulos,
+ * `block_mode`, chave da API — **e também nome, cidade e logo do cliente**, que estavam em "Dados
+ * e branding". Não são do tenant: são da instalação, e o CMSaaS os assina dentro da licença
+ * Ed25519. "Dados e branding" fica com o que é do tenant.
+ *
+ * É **migração, não remoção**: nenhum campo desapareceu, todos têm endereço novo, e a tela de
+ * origem aponta para cá em vez de simplesmente perder as seções.
+ *
+ * ## Por que "Testar conexão" e "Forçar heartbeat" são dois botões, e não um
+ *
+ * Não é redundância: eles rodam em **processos diferentes**. "Testar conexão" bate no CMSaaS a
+ * partir da API (poll leve, `GET /heartbeat/license-status`); "Forçar heartbeat" executa o
+ * workflow no worker Temporal. Os dois liam a chave de `process.env` de arquivos `.env`
+ * separados — agora leem do banco. Ter os dois botões é o que permite a um administrador provar,
+ * sem reiniciar nada, que uma troca de chave chegou aos dois lugares (item 6, decisão D8).
+ */
+
+interface DadosDaSubscricao {
+  platform: PlatformInstallationStatusDto | null;
+  credential: CmsaasCredentialDto;
+  messages: PlatformMessageDto[];
+  commands: PlatformCommandDto[];
+}
+
+async function buscarDados(): Promise<DadosDaSubscricao> {
+  const [platform, credential, messages, commands] = await Promise.all([
+    getPlatformOperationsStatus(),
+    getCmsaasCredential(),
+    getPlatformMessages(50),
+    getPlatformCommands(20),
+  ]);
+  return { platform, credential, messages, commands };
+}
+
+function InfoRow({ name, value, testId }: { name: string; value: string; testId?: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-b border-border py-2 font-sans text-xs last:border-b-0">
+      <span className="flex-shrink-0 text-text-muted">{name}</span>
+      <span className="text-right font-medium text-text" data-testid={testId}>
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function formatDateTimeBR(iso: string | null): string {
+  if (!iso) return "—";
+  return formatEventTimestamp(iso);
+}
+
+/**
+ * Data de CONTRATO é data civil, não instante — e por isso é formatada em UTC, e não no fuso do
+ * usuário como o resto desta tela.
+ *
+ * Achado real da prova desta fase (23/08/2026): o CMSaaS grava `contract_start_date` como
+ * meia-noite UTC (`2026-08-06T00:00:00Z`). Convertida para `America/Sao_Paulo`, três horas atrás,
+ * essa meia-noite vira 21h do dia ANTERIOR — e a tela exibia uma vigência começando em
+ * **05/08/2026**, um dia antes do que consta no contrato. O e2e pegou porque afirmava a data
+ * real, não a que o código produzia.
+ *
+ * `formatDateTimeBR` continua no fuso local, e está certo: heartbeat e validade de licença são
+ * instantes, e um instante deve ser lido no fuso de quem lê.
+ */
+function formatDateBR(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("pt-BR", { timeZone: "UTC" });
+}
+
+/**
+ * Dias até o vencimento. Negativo = vencido, e a tela diz "vencido", não "faltam -3 dias" — um
+ * número negativo de dias restantes é a forma mais fácil de uma tela mentir com aritmética certa.
+ *
+ * `Math.ceil` sobre a diferença em milissegundos: o alvo é meia-noite UTC do dia do vencimento,
+ * então enquanto faltar qualquer fração de dia a conta devolve o dia inteiro — que é como uma
+ * pessoa conta prazo ("vence amanhã" até virar amanhã).
+ */
+function diasAte(iso: string | null): number | null {
+  if (!iso) return null;
+  const alvo = new Date(iso).getTime();
+  if (Number.isNaN(alvo)) return null;
+  return Math.ceil((alvo - Date.now()) / (24 * 60 * 60 * 1000));
+}
+
+function VencimentoBadge({ contractEndDate }: { contractEndDate: string | null }) {
+  const dias = diasAte(contractEndDate);
+  if (dias === null) return <Badge variant="inactive">Sem vigência definida</Badge>;
+  if (dias < 0) return <Badge variant="danger">Vencido há {Math.abs(dias)} dia(s)</Badge>;
+  if (dias <= 30) return <Badge variant="warning">Vence em {dias} dia(s)</Badge>;
+  return <Badge variant="success">Vigente — {dias} dia(s) restantes</Badge>;
+}
+
+const ROTULO_BLOCK_MODE: Record<string, string> = {
+  full_lockout: "Bloqueio total",
+  read_only: "Somente leitura",
+};
+
+const ROTULO_ORIGEM_CHAVE: Record<string, string> = {
+  banco: "Banco de dados (cifrada)",
+  env: "Variável de ambiente (.env) — configure pela tela para valer nos dois processos",
+  ausente: "Não configurada",
+};
+
+function rotuloDeStatusDaLicenca(status: string | null): string {
+  if (status === "active") return "Ativa";
+  return status ?? "—";
+}
+
+function rotuloDeVigencia(inicio: string | null, fim: string | null): string {
+  if (!inicio && !fim) return "—";
+  return `${formatDateBR(inicio)} → ${formatDateBR(fim)}`;
+}
+
+function rotuloDeHeartbeat(ok: boolean | null | undefined): string {
+  if (ok === null || ok === undefined) return "—";
+  return ok ? "Sucesso" : "Falha";
+}
+
+function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto }) {
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="font-sans text-[13px] font-semibold text-text">Contrato e licença</h4>
+        <div className="flex flex-wrap gap-1.5">
+          <VencimentoBadge contractEndDate={platform.contract_end_date} />
+          <Badge variant={platform.license_verified ? "success" : "danger"}>
+            {platform.license_verified
+              ? "Licença verificada (Ed25519)"
+              : "Assinatura não verificada"}
+          </Badge>
+        </div>
+      </div>
+      <InfoRow name="Plano" value={platform.plan_name ?? "—"} />
+      <InfoRow name="Identificador da instalação" value={platform.installation_id ?? "—"} />
+      <InfoRow
+        name="Vigência do contrato"
+        value={rotuloDeVigencia(platform.contract_start_date, platform.contract_end_date)}
+      />
+      <InfoRow name="Licença válida até" value={formatDateTimeBR(platform.license_valid_until)} />
+      <InfoRow name="Status da licença" value={rotuloDeStatusDaLicenca(platform.license_status)} />
+      <InfoRow
+        name="Módulos habilitados"
+        value={platform.modules.length > 0 ? platform.modules.join(", ") : "—"}
+      />
+      {/*
+        `block_mode` nulo é o estado NORMAL (nada bloqueado) e por isso é dito com palavras, e não
+        com um traço: um "—" aqui leria como "não sei", que é a leitura errada do campo mais
+        consequente desta tela.
+      */}
+      <InfoRow
+        name="Modo de bloqueio"
+        value={
+          platform.block_mode
+            ? (ROTULO_BLOCK_MODE[platform.block_mode] ?? platform.block_mode)
+            : "Nenhum — operação normal"
+        }
+      />
+    </SectionCard>
+  );
+}
+
+function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }) {
+  const cidadeEstado = [platform.customer_city, platform.customer_state]
+    .filter(Boolean)
+    .join(" / ");
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3">
+      <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+        Cliente
+        <Badge variant="inactive">CMSaaS</Badge>
+      </h4>
+      {/*
+        Migrado de "Dados e branding" (ADR 0013 §2.3): nome, cidade e logo vêm assinados dentro da
+        licença do CMSaaS — são dado da instalação, não do tenant.
+      */}
+      <InfoRow name="Nome de exibição" value={platform.customer_name ?? "—"} />
+      <InfoRow name="Cidade / Estado" value={cidadeEstado || "—"} />
+      {platform.customer_logo_base64 ? (
+        <img
+          src={platform.customer_logo_base64}
+          alt={`Logo de ${platform.customer_name ?? "cliente"}`}
+          className="h-12 w-auto self-start rounded-ds border border-border bg-white p-1"
+        />
+      ) : null}
+    </SectionCard>
+  );
+}
+
+function ItemDeMensagem({ mensagem }: { mensagem: PlatformMessageDto }) {
+  return (
+    <li className="rounded-ds border border-border bg-surface p-3">
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        <Badge variant={mensagem.audience === "admin_only" ? "warning" : "inactive"}>
+          {mensagem.audience === "admin_only" ? "Só administradores" : "Todos os usuários"}
+        </Badge>
+        {/*
+          Uma mensagem não verificada NÃO é exibida como aviso a ninguém — mas continua aqui,
+          marcada, porque a entrega do CMSaaS é única: descartá-la destruiria o dado para sempre.
+          Quem julga é o administrador, com o rótulo na frente.
+        */}
+        {mensagem.signatureOk ? (
+          <Badge variant="success">Assinatura verificada</Badge>
+        ) : (
+          <Badge variant="danger">Assinatura NÃO verificada — não exibida aos usuários</Badge>
+        )}
+        <span className="font-sans text-[11px] text-text-muted">
+          recebida em {formatDateTimeBR(mensagem.receivedAt)}
+        </span>
+        {mensagem.expiresAt ? (
+          <span className="font-sans text-[11px] text-text-muted">
+            • expira em {formatDateTimeBR(mensagem.expiresAt)}
+          </span>
+        ) : null}
+      </div>
+      {/* Texto puro, nunca `dangerouslySetInnerHTML`: o corpo vem de fora desta instalação. */}
+      <p className="whitespace-pre-wrap font-sans text-[12.5px] text-text">{mensagem.body}</p>
+    </li>
+  );
+}
+
+function badgeDeAck(ackOk: boolean | null): {
+  variant: "success" | "danger" | "inactive";
+  texto: string;
+} {
+  if (ackOk === true) return { variant: "success", texto: "Confirmado ao CMSaaS" };
+  if (ackOk === false) return { variant: "danger", texto: "Falha ao confirmar" };
+  return { variant: "inactive", texto: "Não confirmado" };
+}
+
+function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
+  const ack = badgeDeAck(comando.ackOk);
+  return (
+    <li className="rounded-ds border border-border bg-surface p-3">
+      <div className="mb-1 flex flex-wrap items-center gap-1.5">
+        <span className="font-mono text-[11.5px] font-semibold text-accent">{comando.type}</span>
+        <Badge variant={ack.variant}>{ack.texto}</Badge>
+        <span className="font-sans text-[11px] text-text-muted">
+          recebido em {formatDateTimeBR(comando.receivedAt)}
+        </span>
+      </div>
+      {comando.outcomeDetail ? (
+        <p className="font-sans text-[12px] text-text-soft">{comando.outcomeDetail}</p>
+      ) : null}
+      {comando.ackError ? <InlineError message={comando.ackError} /> : null}
+    </li>
+  );
+}
+
+function CartaoConexao({
+  platform,
+  onRecarregar,
+}: {
+  platform: PlatformInstallationStatusDto | null;
+  onRecarregar: () => Promise<void>;
+}) {
+  const [testando, setTestando] = useState(false);
+  const [resultadoTeste, setResultadoTeste] = useState<string | null>(null);
+  const [erroTeste, setErroTeste] = useState<string | null>(null);
+  const [batendo, setBatendo] = useState(false);
+  const [resultadoHeartbeat, setResultadoHeartbeat] = useState<string | null>(null);
+  const [erroHeartbeat, setErroHeartbeat] = useState<string | null>(null);
+
+  async function handleTestarConexao() {
+    setTestando(true);
+    setResultadoTeste(null);
+    setErroTeste(null);
+    try {
+      const resultado = await testCmsaasConnection();
+      const origem = ROTULO_ORIGEM_CHAVE[resultado.source] ?? resultado.source;
+      if (resultado.ok) {
+        setResultadoTeste(
+          `Conexão com o CMSaaS confirmada pelo processo da API (HTTP ${resultado.httpStatus}). Chave em uso: ${origem}.`,
+        );
+      } else {
+        setErroTeste(
+          `O CMSaaS recusou ou não respondeu (HTTP ${resultado.httpStatus}): ${resultado.message ?? "sem detalhe"}. Chave em uso: ${origem}.`,
+        );
+      }
+    } catch (err) {
+      setErroTeste(err instanceof ApiError ? err.message : "Não foi possível testar a conexão.");
+    } finally {
+      setTestando(false);
+    }
+  }
+
+  async function handleForcarHeartbeat() {
+    setBatendo(true);
+    setResultadoHeartbeat(null);
+    setErroHeartbeat(null);
+    try {
+      const resultado = await forceHeartbeat();
+      if (resultado.ok) {
+        setResultadoHeartbeat(resumoDoHeartbeat(resultado));
+      } else {
+        setErroHeartbeat(
+          `Heartbeat executado no worker e recusado pelo CMSaaS (HTTP ${resultado.httpStatus}): ${resultado.error ?? "sem detalhe"}.`,
+        );
+      }
+      await onRecarregar();
+    } catch (err) {
+      setErroHeartbeat(
+        err instanceof ApiError ? err.message : "Não foi possível disparar o heartbeat.",
+      );
+    } finally {
+      setBatendo(false);
+    }
+  }
+
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3">
+      <h4 className="font-sans text-[13px] font-semibold text-text">Conexão com o CMSaaS</h4>
+      <InfoRow
+        name="Último heartbeat"
+        value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
+      />
+      <InfoRow
+        name="Resultado do último heartbeat"
+        value={rotuloDeHeartbeat(platform?.last_heartbeat_ok)}
+      />
+      {platform && !platform.last_heartbeat_ok && platform.last_heartbeat_error ? (
+        /* O erro REAL, não "não foi possível conectar": é o que distingue chave errada de rede fora. */
+        <InfoRow name="Erro do último heartbeat" value={platform.last_heartbeat_error} />
+      ) : null}
+
+      <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+        <Button
+          variant="secondary"
+          disabled={testando}
+          onClick={() => void handleTestarConexao()}
+          data-testid="testar-conexao-cmsaas"
+        >
+          {testando ? "Testando…" : "Testar conexão (API)"}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={batendo}
+          onClick={() => void handleForcarHeartbeat()}
+          data-testid="forcar-heartbeat"
+        >
+          {batendo ? "Executando…" : "Forçar heartbeat agora (worker)"}
+        </Button>
+      </div>
+      {erroTeste ? <InlineError message={erroTeste} /> : null}
+      {resultadoTeste ? (
+        <p
+          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          data-testid="resultado-teste-conexao"
+        >
+          {resultadoTeste}
+        </p>
+      ) : null}
+      {erroHeartbeat ? <InlineError message={erroHeartbeat} /> : null}
+      {resultadoHeartbeat ? (
+        <p
+          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          data-testid="resultado-heartbeat"
+        >
+          {resultadoHeartbeat}
+        </p>
+      ) : null}
+    </SectionCard>
+  );
+}
+
+/** Frase única sobre o heartbeat que acabou de rodar — incluindo de onde o WORKER leu a chave. */
+function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>): string {
+  const inbox = resultado.inbox;
+  const partes = [
+    `Heartbeat real executado no worker (HTTP ${resultado.httpStatus}).`,
+    `Licença ${resultado.licenseVerified ? "verificada" : "NÃO verificada"} (Ed25519).`,
+  ];
+  if (resultado.apiKeySource) {
+    partes.push(
+      `Chave lida de: ${ROTULO_ORIGEM_CHAVE[resultado.apiKeySource] ?? resultado.apiKeySource}.`,
+    );
+  }
+  if (inbox) {
+    partes.push(
+      `Recebidos ${inbox.comandosRecebidos} comando(s) e ${inbox.mensagensRecebidas} mensagem(ns); ${inbox.comandosConfirmados} confirmado(s), ${inbox.mensagensNovas} mensagem(ns) nova(s).`,
+    );
+    if (inbox.comandosRecebidos > 0 && !inbox.commandsSignatureOk) {
+      partes.push(
+        "ATENÇÃO: a assinatura dos comandos não conferiu — nenhum comando foi registrado nem confirmado.",
+      );
+    }
+  }
+  return partes.join(" ");
+}
+
+function CartaoChave({
+  credential,
+  onTrocada,
+}: {
+  credential: CmsaasCredentialDto | null;
+  onTrocada: (atualizada: CmsaasCredentialDto) => void;
+}) {
+  const [novaChave, setNovaChave] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function handleSalvar() {
+    setSalvando(true);
+    setFeedback(null);
+    setErro(null);
+    try {
+      const atualizada = await updateCmsaasCredential(novaChave);
+      onTrocada(atualizada);
+      setNovaChave("");
+      setFeedback(
+        "Chave gravada cifrada. Ela já vale para os dois processos — teste a conexão (API) e force um heartbeat (worker) para confirmar, sem reiniciar nada.",
+      );
+    } catch (err) {
+      setErro(err instanceof ApiError ? err.message : "Não foi possível gravar a chave.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <SectionCard bodyClassName="flex flex-col gap-3">
+      <h4 className="font-sans text-[13px] font-semibold text-text">Chave da API do CMSaaS</h4>
+      <p className="font-sans text-[12px] text-text-soft">
+        Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
+        — o worker do Temporal (heartbeat e IA governada) e a API (consumo de IA). O worker relê a
+        cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
+      </p>
+      <InfoRow
+        name="Origem da chave em uso"
+        value={ROTULO_ORIGEM_CHAVE[credential?.source ?? "ausente"] ?? "—"}
+        testId="origem-chave-cmsaas"
+      />
+      <InfoRow
+        name="Final da chave"
+        value={credential?.maskedHint ? `••••${credential.maskedHint}` : "—"}
+      />
+      <InfoRow name="Trocada em" value={formatDateTimeBR(credential?.updatedAt ?? null)} />
+      <InfoRow name="Trocada por" value={credential?.updatedByName ?? "—"} />
+
+      <div className="flex flex-col gap-2 border-t border-border pt-3">
+        <label className="flex flex-col gap-1.5">
+          <span className="font-sans text-xs font-medium text-text">Nova chave</span>
+          <input
+            type="password"
+            autoComplete="off"
+            value={novaChave}
+            onChange={(event) => setNovaChave(event.target.value)}
+            placeholder="Cole a chave da instalação gerada no CMSaaS"
+            className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text"
+            data-testid="nova-chave-cmsaas"
+          />
+        </label>
+        <Button
+          variant="primary"
+          className="self-start"
+          disabled={salvando || novaChave.trim().length < 8}
+          onClick={() => void handleSalvar()}
+          data-testid="salvar-chave-cmsaas"
+        >
+          {salvando ? "Gravando…" : "Gravar chave"}
+        </Button>
+        {erro ? <InlineError message={erro} /> : null}
+        {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+      </div>
+    </SectionCard>
+  );
+}
+
+export function AdminSubscriptionPage() {
+  const [dados, setDados] = useState<DadosDaSubscricao | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [erroDeCarregamento, setErroDeCarregamento] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    buscarDados()
+      .then((novos) => {
+        if (!cancelled) setDados(novos);
+      })
+      .catch((erro: unknown) => {
+        // Mesmo cuidado da Fase 8 do doc 19 em "Dados e branding": sem este ramo, uma leitura que
+        // falhou cairia no texto de estado vazio e a tela afirmaria que nenhum heartbeat chegou —
+        // que é exatamente o que ninguém sabe quando a resposta não veio.
+        if (!cancelled)
+          setErroDeCarregamento(mensagemDeCarregamento(erro, "os dados da subscrição"));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function recarregar() {
+    setDados(await buscarDados());
+  }
+
+  if (loading) {
+    return (
+      <AdminLayout active="subscricao" title="Subscrição">
+        <SkeletonStack />
+      </AdminLayout>
+    );
+  }
+
+  const platform = dados?.platform ?? null;
+
+  return (
+    <AdminLayout
+      active="subscricao"
+      title="Subscrição"
+      description="Tudo o que vem do CMSaaS: contrato, licença, módulos, credencial e as mensagens recebidas. Somente leitura, exceto a chave da API."
+    >
+      {erroDeCarregamento ? <InlineError message={erroDeCarregamento} variant="banner" /> : null}
+
+      {platform ? (
+        <>
+          <CartaoContrato platform={platform} />
+          <CartaoCliente platform={platform} />
+        </>
+      ) : (
+        <div className="rounded-ds border border-border bg-surface p-4 font-sans text-xs text-text-muted">
+          Nenhum heartbeat real chegou ainda do CMSaaS (o worker do Temporal ainda não rodou o
+          ciclo, ou a instalação não está registrada) — sem dado fabricado aqui. Use "Forçar
+          heartbeat agora", abaixo.
+        </div>
+      )}
+
+      <CartaoConexao platform={platform} onRecarregar={recarregar} />
+
+      <CartaoChave
+        credential={dados?.credential ?? null}
+        onTrocada={(atualizada) =>
+          setDados((atual) => (atual ? { ...atual, credential: atualizada } : atual))
+        }
+      />
+
+      <SectionCard bodyClassName="flex flex-col gap-3">
+        <h4 className="font-sans text-[13px] font-semibold text-text">
+          Mensagens recebidas do CMSaaS
+        </h4>
+        {!dados || dados.messages.length === 0 ? (
+          <p className="font-sans text-[12px] text-text-muted">
+            Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo CMSaaS,
+            no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {dados.messages.map((mensagem) => (
+              <ItemDeMensagem key={mensagem.id} mensagem={mensagem} />
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+
+      <SectionCard bodyClassName="flex flex-col gap-3">
+        <h4 className="font-sans text-[13px] font-semibold text-text">
+          Comandos recebidos do CMSaaS
+        </h4>
+        {!dados || dados.commands.length === 0 ? (
+          <p className="font-sans text-[12px] text-text-muted">
+            Nenhum comando recebido até agora.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {dados.commands.map((comando) => (
+              <ItemDeComando key={comando.id} comando={comando} />
+            ))}
+          </ul>
+        )}
+      </SectionCard>
+    </AdminLayout>
+  );
+}
