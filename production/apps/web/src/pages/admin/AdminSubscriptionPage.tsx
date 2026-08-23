@@ -409,6 +409,22 @@ function resumoDoHeartbeat(resultado: Awaited<ReturnType<typeof forceHeartbeat>>
       );
     }
   }
+  // Fase 3: o que o heartbeat LEVOU. Sem isto, "executado (HTTP 200)" seria a única resposta da
+  // tela, e um Loki fora do ar apareceria como sucesso — o heartbeat de fato não falha quando uma
+  // coleta falha, de propósito, e é justamente por isso que a tela precisa dizer o que faltou.
+  const coleta = resultado.coleta;
+  if (coleta) {
+    partes.push(
+      `Levou ${coleta.logsEnviados} log(s) — ${coleta.logsGraves} de nível grave — e ${coleta.findingsEnviados} achado(s) de vulnerabilidade${coleta.scanDoCache ? " (laudo do cache de 24h)" : " (laudo recém-produzido)"}.`,
+    );
+    if (coleta.logsErro) partes.push(`ATENÇÃO: ${coleta.logsErro}`);
+    if (coleta.scanErro) partes.push(`ATENÇÃO: ${coleta.scanErro}`);
+    if (coleta.reenviadoPorComando) {
+      partes.push(
+        "Um comando do CMSaaS pediu coleta forçada, e o heartbeat foi reenviado nesta mesma execução.",
+      );
+    }
+  }
   return partes.join(" ");
 }
 

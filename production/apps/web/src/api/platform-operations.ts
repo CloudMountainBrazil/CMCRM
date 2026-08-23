@@ -83,6 +83,17 @@ export interface ForcedHeartbeatDto {
     mensagensRecebidas: number;
     mensagensNovas: number;
     mensagensNaoVerificadas: number;
+    forcamentos: { idLocal: string; tipo: string }[];
+  };
+  /** Fase 3: o que este heartbeat LEVOU ao CMSaaS, e o que falhou na coleta. */
+  coleta?: {
+    logsEnviados: number;
+    logsGraves: number;
+    logsErro?: string;
+    findingsEnviados: number;
+    scanErro?: string;
+    scanDoCache: boolean;
+    reenviadoPorComando: boolean;
   };
 }
 
