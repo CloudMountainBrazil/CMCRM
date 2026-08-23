@@ -2,8 +2,13 @@ import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand } from "./platform/cmsaas-client.js";
-import { processarEntradaDoHeartbeat } from "./platform/heartbeat-inbox.js";
-import { getAppVersion } from "./platform/appVersion.js";
+import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
+import {
+  confirmarJanelaDeLogs,
+  invalidarCacheDoScan,
+  montarPayloadDoHeartbeat,
+  recuarCursorDeLogs,
+} from "./platform/heartbeat-payload.js";
 import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
@@ -2278,9 +2283,22 @@ export interface CmsaasHeartbeatResult {
     mensagensRecebidas: number;
     mensagensNovas: number;
     mensagensNaoVerificadas: number;
+    /** Fase 3: comandos que dispararam executor nesta rodada (`force_*`). */
+    forcamentos: { idLocal: string; tipo: string }[];
   };
   /** De onde veio a API key usada nesta execução — `banco` depois que a tela grava uma. */
   apiKeySource?: string;
+  /** Fase 3: o que este heartbeat LEVOU. Alimenta a Subscrição e o registro de execução. */
+  coleta?: {
+    logsEnviados: number;
+    logsGraves: number;
+    logsErro?: string;
+    findingsEnviados: number;
+    scanErro?: string;
+    scanDoCache: boolean;
+    /** Um segundo envio aconteceu porque um comando do CMSaaS pediu coleta forçada. */
+    reenviadoPorComando: boolean;
+  };
 }
 
 /**
@@ -2315,31 +2333,14 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     return { ok: false, httpStatus: 0, licenseVerified: false, error: semChave, apiKeySource: credencial.source };
   }
 
-  // Uma chamada de subprocesso por boot do worker, não por heartbeat — o cache está dentro de
-  // `getAppVersion`, e a resposta não muda sem reiniciar o processo.
-  const appVersion = getAppVersion();
+  // Fase 3 (ADR 0013 §2.1): o corpo do heartbeat deixa de ser três campos e passa a levar logs,
+  // vulnerabilidades, saúde da máquina e configuração. A montagem vive em `heartbeat-payload.ts`
+  // — nenhuma das coletas pode derrubar o heartbeat, e cada uma devolve o próprio motivo quando
+  // falha (ver o cabeçalho daquele arquivo).
+  const payload = await montarPayloadDoHeartbeat(db);
 
-  const result = await submitHeartbeat(
-    { baseUrl, apiKey },
-    {
-      system_info: {
-        node_version: process.version,
-        // Fase 1 de `fleet-manager:docs/cdc/14`, item 5: era a string literal "gate-f-fase12",
-        // escrita à mão, que não mudava quando o código mudava — e não tinha como mudar. Em
-        // 23/08/2026 o `master` estava em `7789d49`, dezenas de commits depois da fase que deu
-        // nome à string, e todo heartbeat continuava afirmando aquela versão ao CMSaaS.
-        //
-        // Agora sai de `git describe --tags --always --long --dirty`, a MESMA receita que o
-        // PreSales usa, porque os dois reportam para o mesmo campo do mesmo CMSaaS e o valor é
-        // comparado com o `code_ref` de uma Release — que é uma referência git de verdade.
-        app_version: appVersion.version,
-        // Idem: era só `process.env.APP_GIT_SHA`, variável que não está definida em lugar nenhum
-        // deste repositório — ou seja, `undefined` em todo heartbeat já enviado. O env mantém a
-        // precedência, para quem rodar fora de um checkout git, mas deixa de ser a única fonte.
-        app_git_sha: process.env.APP_GIT_SHA ?? appVersion.gitSha ?? undefined,
-      },
-    },
-  );
+  const result = await submitHeartbeat({ baseUrl, apiKey }, payload.body);
+
 
   const httpOk = result.status === 200 && result.data.success === true;
   let licenseVerified = false;
@@ -2377,11 +2378,62 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // licença já está gravado e a tela continua contando a verdade sobre a licença. O inverso — o
   // processamento derrubar a Activity antes de gravar o status — deixaria a tela mentindo por até
   // 30 minutos sobre o último heartbeat.
+  // Fase 3: o cursor de log só avança quando o CMSaaS ACEITOU o envio. Um heartbeat que falhou não
+  // cobriu janela nenhuma — avançar aqui apagaria aqueles logs para sempre, sem erro em lugar
+  // nenhum, que é a mesma classe de defeito da entrega única de mensagem que a Fase 2 tratou.
+  if (httpOk) await confirmarJanelaDeLogs(db, payload.janelaAte);
+
   let inbox: CmsaasHeartbeatResult["inbox"];
+  let reenviadoPorComando = false;
   if (httpOk) {
     inbox = await processarEntradaDoHeartbeat(db, result.data, {
       ackCommand: (commandId) => ackCommand({ baseUrl, apiKey }, commandId).then((r) => ({ ok: r.ok, message: r.message })),
+      // Fase 3: os dois comandos que a Fase 2 registrava sem executar passam a executar. Cada um
+      // devolve o detalhe que vai para `outcome_detail` — quem executa é quem sabe descrever.
+      executores: {
+        forcarColetaDeLogs: async () => {
+          // Recua o cursor 24h. Sem isso, "coletar agora" devolveria os poucos minutos desde o
+          // último heartbeat: tecnicamente uma coleta, na prática nada.
+          await recuarCursorDeLogs(db, new Date(Date.now() - 24 * 60 * 60 * 1000));
+          return "Executado: a janela de coleta de log foi recuada para as últimas 24 horas e o heartbeat é reenviado com elas.";
+        },
+        forcarScanDeVulnerabilidade: async () => {
+          await invalidarCacheDoScan(db);
+          return "Executado: o cache do laudo foi invalidado, `pnpm audit` roda de novo e o heartbeat é reenviado com o laudo recém-produzido.";
+        },
+      },
     });
+
+    // O comando chega DENTRO da resposta do heartbeat, ou seja, sempre depois de o corpo desta
+    // rodada já ter partido. Reenviar é o que faz o comando ter efeito agora em vez de daqui a
+    // até 30 minutos — a "latência nomeada" que o plano cobra da Fase 5, resolvida aqui para os
+    // dois comandos que esta fase passou a executar.
+    //
+    // `permitirForcamento: false` no reenvio: se a segunda resposta trouxer outro comando de
+    // forçar, ele é registrado e atendido no ciclo seguinte, em vez de abrir recursão. As
+    // mensagens da segunda resposta CONTINUAM sendo processadas — a entrega é única do lado do
+    // CMSaaS, e ignorá-las aqui destruiria dado (Fase 2, ADR 0013 §2.2).
+    if (inbox.forcamentos.length > 0) {
+      reenviadoPorComando = true;
+      let desfecho: string;
+      try {
+        const forcado = await montarPayloadDoHeartbeat(db);
+        const segundo = await submitHeartbeat({ baseUrl, apiKey }, forcado.body);
+        const segundoOk = segundo.status === 200 && segundo.data.success === true;
+        if (segundoOk) {
+          await confirmarJanelaDeLogs(db, forcado.janelaAte);
+          await processarEntradaDoHeartbeat(db, segundo.data, {
+            ackCommand: (commandId) => ackCommand({ baseUrl, apiKey }, commandId).then((r) => ({ ok: r.ok, message: r.message })),
+          });
+          desfecho = `Reenvio concluído: ${forcado.logsEnviados} log(s) e ${forcado.findingsEnviados} achado(s) entregues ao CMSaaS.`;
+        } else {
+          desfecho = `Reenvio RECUSADO pelo CMSaaS (HTTP ${segundo.status}); o dado coletado vai no próximo heartbeat.`;
+        }
+      } catch (erro) {
+        desfecho = `Reenvio FALHOU: ${erro instanceof Error ? erro.message : String(erro)}; o dado coletado vai no próximo heartbeat.`;
+      }
+      await registrarDesfechoDoForcamento(db, inbox.forcamentos, desfecho);
+    }
   }
 
   return {
@@ -2391,6 +2443,15 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`),
     inbox,
     apiKeySource: credencial.source,
+    coleta: {
+      logsEnviados: payload.logsEnviados,
+      logsGraves: payload.logsGraves,
+      logsErro: payload.logsErro,
+      findingsEnviados: payload.findingsEnviados,
+      scanErro: payload.scanErro,
+      scanDoCache: payload.scanDoCache,
+      reenviadoPorComando,
+    },
   };
 }
 

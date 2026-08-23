@@ -1418,6 +1418,16 @@ export interface PlatformInstallationStatusTable {
   last_heartbeat_at: ColumnType<Date, string | undefined | null, string | null> | null;
   last_heartbeat_ok: boolean | null;
   last_heartbeat_error: string | null;
+  /**
+   * Fase 3 (migration 0071) — cursor da coleta de log: até onde o último heartbeat ACEITO já
+   * levou. Gravado depois da confirmação, nunca antes: se o envio falhar, a janela seguinte
+   * precisa cobrir os mesmos logs de novo.
+   */
+  last_log_sync_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /** Fase 3 (migration 0071) — último laudo do `pnpm audit`, cacheado por 24h (ver a migration). */
+  vuln_scan_json: ColumnType<unknown, string | null, string | null> | null;
+  /** Quando o laudo acima foi produzido. Zerado por `force_vulnerability_scan` para invalidar o cache. */
+  vuln_scan_at: ColumnType<Date, string | undefined | null, string | null> | null;
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 

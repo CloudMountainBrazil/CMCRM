@@ -1,6 +1,6 @@
 # ADR 0013 — Integração com o CMSaaS: o CMCRM passa a ouvir, a reportar e a ter a IA governada; supersede a decisão D02 do doc 14
 
-**Status:** aceito — decisões fechadas com o dono em 23/08/2026. **§2.2, §2.3 e §2.4 executadas na Fase 2 (23/08/2026)**; registro de execução no §6 do plano (`fleet-manager:docs/cdc/14-integracao-cmcrm.md`). §2.1, §2.5–§2.8 seguem planejadas.
+**Status:** aceito — decisões fechadas com o dono em 23/08/2026. **§2.2, §2.3 e §2.4 executadas na Fase 2 e §2.1 na Fase 3 (23/08/2026)**; registro de execução no §6 do plano (`fleet-manager:docs/cdc/14-integracao-cmcrm.md`). §2.5–§2.8 seguem planejadas.
 **Data:** 23 de agosto de 2026
 **Origem:** sessão de intake da frente de integração CMSaaS ↔ CMCRM. As decisões abaixo foram
 tomadas pelo dono, uma a uma, em cima de medição real dos dois sistemas.
@@ -231,6 +231,76 @@ logo — e billing de IA não está na lista; existe uma tela própria de Consum
 migração por conta própria seria decidir no lugar do dono. Fica como pergunta aberta, não como
 esquecimento.
 
+## 2.10 — Decisões que a execução da Fase 3 acrescentou
+
+### 2.10.1 — A fonte de log é o Loki, e as outras três foram descartadas por escrito
+
+§2.1 dizia "o CMCRM passa a enviar `logs`" sem dizer de onde. Quatro candidatas existiam, e não
+são equivalentes:
+
+| fonte | por quê / por que não |
+|---|---|
+| **Loki** | **escolhida**: a única com os dois processos (`cmcrm-api` e `cmcrm-temporal-worker`) e todos os níveis, indexada por tempo e por nível |
+| GlitchTip | só exceção capturada. Um heartbeat de saúde que só sabe falar de exceção não mede saúde — `warn` nunca chegaria |
+| arquivo (`LOG_FILE_PATH`) | só o processo que o escreveu: o worker leria o próprio log e nunca o da API, que é onde o tráfego acontece |
+| tabela nova no Postgres | duplicaria o Loki e poria log de infraestrutura no banco transacional que tem RLS e disciplina de tenant. Um log não tem tenant |
+
+O `audit_log` **não** é candidato apesar do nome: é auditoria de ato de negócio, com semântica,
+retenção e destinatário próprios. Enviá-lo como se fosse log de aplicação diria ao CMSaaS coisas
+sobre os clientes do cliente que ele não precisa saber.
+
+O cursor da coleta vive no **banco** (migration 0071), não em Redis como no PreSales: o CMCRM não
+tem Redis próprio — o único da topologia é o interno do GlitchTip. E o cursor só avança **depois**
+de o CMSaaS aceitar o envio.
+
+### 2.10.2 — O `pnpm audit` não fala o formato do `npm audit`, e isso expôs um defeito do CMSaaS
+
+Medido em 23/08/2026 contra a saída crua dos dois comandos. `pnpm audit --json` devolve o formato
+**antigo**: `advisories` chaveado por **aviso**, não `vulnerabilities` por pacote; sem `via`, sem
+`fixAvailable`. `resolveAdvisory`, `normalizeFixAvailable` e `extractFindings` do PreSales não
+servem. Na medição: **33 avisos em 3 pacotes**, `axios` aparecendo 25 vezes.
+
+Do lado do CMSaaS, `VulnerabilityFinding` é `@@unique([installationId, packageName])` e a
+reconciliação faz `Promise.all` de `upsert`. A hipótese inicial era "estoura a chave única";
+medido contra o Postgres, é **pior**, porque é silencioso: o Prisma emite
+`INSERT ... ON CONFLICT DO UPDATE`, ninguém falha, e **o último a escrever ganha, arbitrariamente**
+— com `[low, high, critical, moderate]` para o mesmo pacote ficou gravado `high`. Um `critical`
+pode terminar na tela como `low`.
+
+**Decisão:** o CMCRM **agrega por pacote antes de enviar** (severidade mais alta, e o título diz
+quantos avisos o pacote acumula, para a agregação não virar perda silenciosa); e o CMSaaS
+**deduplica na recepção**, de forma determinística. Duas camadas, porque confiar que todo emissor
+futuro vai agregar é confiar no cliente.
+
+### 2.10.3 — `force_log_collection` e `force_vulnerability_scan` passam a executar, e reenviam
+
+§2.9.3 dizia "nenhum comando é executado nesta fase". **Isso venceu para dois dos quatro tipos.**
+Eles saem de `outcome = 'registrado_sem_executor'` e passam a executar de verdade — senão a tela
+continuaria dizendo "não executado" sobre algo que executou.
+
+O comando chega **dentro** da resposta do heartbeat, sempre depois de o corpo daquela rodada já ter
+partido. Por isso o executor é seguido de um **reenvio na mesma rodada**: sem ele, "forçar coleta
+agora" só teria efeito no ciclo seguinte, até 30 minutos depois. O reenvio acontece **uma vez** e
+não recebe executores — um `force_*` que chegue na segunda resposta é atendido no ciclo seguinte,
+em vez de abrir recursão. As mensagens da segunda resposta **continuam** sendo processadas, porque
+a entrega é única do lado do CMSaaS (§2.2) e ignorá-las destruiria dado.
+
+`apply_update` e `force_kb_sync` continuam sem executor, e a linha do banco continua dizendo por
+quê.
+
+### 2.10.4 — O papel de aplicação passa a ler `kysely_migration`
+
+`config_snapshot` reporta a versão de schema da instalação — a pergunta que a Fase 5 fará o tempo
+todo. `cmcrm_app` não tinha `select` nessa tabela, e a falta **não apareceu no typecheck nem no
+build**: apareceu no primeiro heartbeat real, como `permission denied` engolido pelo `try/catch`
+que existe para a observabilidade não derrubar o heartbeat, com `config_backups` ficando em zero
+enquanto todo o resto chegava.
+
+**Decisão:** `grant select` — só isso, e só nessa tabela. É metadado de schema, não dado de
+negócio; escrever continua sendo exclusividade do papel migrator, que é o ponto da separação. E o
+`Promise.all` do snapshot virou `allSettled`: três perguntas independentes não devem ter um
+destino comum.
+
 ## 3. Alternativas descartadas
 
 - **Fronteira no agrupamento de erro** (CMCRM dono do grupo, CMSaaS recebendo só o agregado) —
@@ -264,5 +334,6 @@ esquecimento.
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 1.2 | 23/08/2026 | §2.1 executada (Fase 3). Acrescenta o §2.10 com quatro decisões que a execução impôs: a fonte de log escolhida com as três alternativas descartadas por escrito; o formato do `pnpm audit`, que não é o do `npm audit` e expôs um defeito silencioso de reconciliação no CMSaaS; os dois comandos que ganharam executor com reenvio na mesma rodada; e o `grant select` em `kysely_migration` que faltava para o `config_snapshot` existir. |
 | 1.1 | 23/08/2026 | §2.2, §2.3 e §2.4 executadas (Fase 2). Acrescenta o §2.9 com quatro decisões que a execução impôs — a maior delas o achado CDC14-F2-001: a assinatura Ed25519 de comandos do CMSaaS não cobria o conteúdo dos comandos, por causa do replacer-array do `JSON.stringify`, e a mitigação CMS-001 nunca esteve valendo. |
 | 1.0 | 23/08/2026 | Primeira versão. 15 decisões fechadas com o dono no intake. Supersede D02 do doc 14. Registra 4 achados medidos (`app_version` literal; instalação pendurada em cliente e plano do PreSales com contrato nulo; catálogos de tarefa de IA divergentes 6×14 com descarte silencioso; 1 `apply_update` parado em `delivered`). Duas decisões deixadas explicitamente em aberto, bloqueando a Fase 4. |

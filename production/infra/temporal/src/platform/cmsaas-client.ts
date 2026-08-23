@@ -195,10 +195,42 @@ export function signHeartbeatBody(apiKey: string, rawBody: string): string {
 
 export interface HeartbeatRequest {
   system_info?: {
+    os_platform?: string;
+    cpu_cores?: number;
+    cpu_load_percent?: number;
+    total_memory_mb?: number;
+    memory_used_mb?: number;
     node_version?: string;
     app_version?: string;
     app_git_sha?: string;
   };
+  /**
+   * Fase 3 (ADR 0013 §2.1). O contrato do CMSaaS aceita estes três campos desde sempre
+   * (`HeartbeatSchema` em `server/routes/heartbeat.ts`) e o CMCRM nunca mandou nenhum — é a razão
+   * de a Análise de Logs e a de Vulnerabilidades dele exibirem zero para este produto enquanto
+   * exibem 280 e 4.279 para o PreSales.
+   *
+   * Os tetos são do lado de lá e recusam o heartbeat INTEIRO quando estourados (Zod `.max()`, não
+   * truncamento): 500 logs, 2000 findings. Quem monta o payload respeita os dois.
+   */
+  logs?: Record<string, unknown>[];
+  vulnerabilities?: {
+    report: Record<string, unknown>;
+    critical_count: number;
+    high_count: number;
+    medium_count: number;
+    low_count: number;
+    findings: {
+      package_name: string;
+      severity: string;
+      title?: string;
+      url?: string;
+      root_cause?: string;
+      fix_available?: boolean;
+      fix_is_breaking?: boolean;
+    }[];
+  };
+  config_snapshot?: Record<string, unknown>;
 }
 
 /** `POST /heartbeat` real (client-initiated, instalação → CMSaaS, ADR 0011 §5) — sem retry aqui (a Activity que chama isto já tem `proxyActivities` retry, doc 10 §3). */

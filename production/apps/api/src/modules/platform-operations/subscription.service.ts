@@ -80,6 +80,24 @@ export interface ForcedHeartbeatDto {
     mensagensRecebidas: number;
     mensagensNovas: number;
     mensagensNaoVerificadas: number;
+    forcamentos: { idLocal: string; tipo: string }[];
+  };
+  /**
+   * Fase 3: o que este heartbeat LEVOU ao CMSaaS, e o que falhou na coleta.
+   *
+   * Precisa atravessar até a tela porque uma coleta que falha **não** derruba o heartbeat, de
+   * propósito — logs e vulnerabilidades são observabilidade, e o heartbeat carrega licença e
+   * bloqueio. Sem estes campos, um Loki fora do ar chegaria à Subscrição como um `HTTP 200`
+   * indistinguível de sucesso pleno.
+   */
+  coleta?: {
+    logsEnviados: number;
+    logsGraves: number;
+    logsErro?: string;
+    findingsEnviados: number;
+    scanErro?: string;
+    scanDoCache: boolean;
+    reenviadoPorComando: boolean;
   };
 }
 

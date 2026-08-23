@@ -1,0 +1,23 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "streams",
+    "result": [
+      {
+        "stream": {
+          "detected_level": "WARN",
+          "exporter": "OTLP",
+          "job": "cmcrm-api",
+          "level": "WARN",
+          "service_name": "cmcrm-api"
+        },
+        "values": [
+          [
+            "1787522330274000000",
+            "{\"body\":\"Unsupported route path: \\\"/api/*\\\". In previous versions, the symbols ?, *, and + were used to denote optional or repeating path parameters. The latest version of \\\"path-to-regexp\\\" now requires the use of named parameters. For example, instead of using a route like /users/* to capture all routes starting with \\\"/users\\\", you should use /users/*path. For more details, refer to the migration guide. Attempting to auto-convert to \\\"/api/{*path}\\\"...\",\"severity\":\"warn\",\"attributes\":{\"context\":\"LegacyRouteConverter\",\"service\":\"cmcrm-api\"},\"resources\":{\"deployment.environment\":\"development\",\"host.arch\":\"amd64\",\"host.id\":\"f078a405853840df871e747ff1a80a54\",\"host.name\":\"cmcrm-dev-01\",\"process.command\":\"/home/sakae/projects/cmcrm/production/apps/api/src/main.ts\",\"process.command_args\":[\"/usr/bin/node\",\"--require\",\"/home/sakae/projects/cmcrm/production/node_modules/.pnpm/tsx@4.23.5/node_modules/tsx/dist/preflight.cjs\",\"--import\",\"file:///home/sakae/projects/cmcrm/production/node_modules/.pnpm/tsx@4.23.5/node_modules/tsx/dist/loader.mjs\",\"/home/sakae/projects/cmcrm/production/apps/api/src/main.ts\"],\"process.executable.name\":\"/usr/bin/node\",\"process.executable.path\":\"/usr/bin/node\",\"process.owner\":\"sakae\",\"process.pid\":3003911,\"process.runtime.description\":\"Node.js\",\"process.runtime.name\":\"nodejs\",\"process.runtime.version\":\"24.18.0\",\"service.name\":\"cmcrm-api\",\"service.version\":\"unknown\"},\"instrumentation_scope\":{\"name\":\"@opentelemetry/instrumentation-pino\",\"version\":\"0.67.0\"}}"
+          ]
+        ]
+      }
+    ]
+  }
+}

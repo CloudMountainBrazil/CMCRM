@@ -152,4 +152,19 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
   // A chave que o WORKER usou nesta execução veio do banco — é o fecho da prova do item 6.
   await expect(page.getByTestId("resultado-heartbeat")).toContainText("Chave lida de: Banco de dados (cifrada)");
   await expect(page.getByTestId("resultado-heartbeat")).toContainText("Licença verificada");
+
+  // Fase 3: o heartbeat passou a LEVAR carga, e a tela precisa dizer o quê. Uma coleta que falha
+  // não derruba o heartbeat, de propósito — logs e vulnerabilidades são observabilidade, e o
+  // heartbeat carrega licença e bloqueio. Sem esta frase, um Loki fora do ar chegaria aqui como um
+  // `HTTP 200` indistinguível de sucesso pleno.
+  const resultado = page.getByTestId("resultado-heartbeat");
+  await expect(resultado).toContainText("log(s)");
+  await expect(resultado).toContainText("de nível grave");
+  await expect(resultado).toContainText("achado(s) de vulnerabilidade");
+
+  // E o número precisa ser um número de verdade, não o literal zero de um caminho que não rodou:
+  // a instalação tem Loki de pé e tráfego real, então o envio não pode sair vazio.
+  const texto = (await resultado.textContent()) ?? "";
+  const quantosLogs = Number(/Levou (\d+) log\(s\)/.exec(texto)?.[1] ?? "0");
+  expect(quantosLogs).toBeGreaterThan(0);
 });
