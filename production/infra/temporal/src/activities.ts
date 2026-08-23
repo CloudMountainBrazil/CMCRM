@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText } from "./platform/cmsaas-client.js";
+import { getAppVersion } from "./platform/appVersion.js";
 import { createDb, createPool, withScheduler, withTenant, type Database } from "db";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
@@ -2291,9 +2292,30 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     return { ok: false, httpStatus: 0, licenseVerified: false, error: "CMSAAS_INSTALLATION_API_KEY ausente" };
   }
 
+  // Uma chamada de subprocesso por boot do worker, não por heartbeat — o cache está dentro de
+  // `getAppVersion`, e a resposta não muda sem reiniciar o processo.
+  const appVersion = getAppVersion();
+
   const result = await submitHeartbeat(
     { baseUrl, apiKey },
-    { system_info: { node_version: process.version, app_version: "gate-f-fase12", app_git_sha: process.env.APP_GIT_SHA } },
+    {
+      system_info: {
+        node_version: process.version,
+        // Fase 1 de `fleet-manager:docs/cdc/14`, item 5: era a string literal "gate-f-fase12",
+        // escrita à mão, que não mudava quando o código mudava — e não tinha como mudar. Em
+        // 23/08/2026 o `master` estava em `7789d49`, dezenas de commits depois da fase que deu
+        // nome à string, e todo heartbeat continuava afirmando aquela versão ao CMSaaS.
+        //
+        // Agora sai de `git describe --tags --always --long --dirty`, a MESMA receita que o
+        // PreSales usa, porque os dois reportam para o mesmo campo do mesmo CMSaaS e o valor é
+        // comparado com o `code_ref` de uma Release — que é uma referência git de verdade.
+        app_version: appVersion.version,
+        // Idem: era só `process.env.APP_GIT_SHA`, variável que não está definida em lugar nenhum
+        // deste repositório — ou seja, `undefined` em todo heartbeat já enviado. O env mantém a
+        // precedência, para quem rodar fora de um checkout git, mas deixa de ser a única fonte.
+        app_git_sha: process.env.APP_GIT_SHA ?? appVersion.gitSha ?? undefined,
+      },
+    },
   );
 
   const httpOk = result.status === 200 && result.data.success === true;
