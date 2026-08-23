@@ -2663,7 +2663,17 @@ export async function processReadAiMeetingActivity(
   const matchResult = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
     const row = await trx
       .selectFrom("readai_meetings")
-      .select(["id", "status", "summary", "transcript", "participants", "topics", "action_items as actionItems", "received_at as receivedAt"])
+      .select([
+        "id",
+        "status",
+        "summary",
+        "transcript",
+        "participants",
+        "topics",
+        "action_items as actionItems",
+        "calendar_event_id as calendarEventId",
+        "received_at as receivedAt",
+      ])
       .where("id", "=", input.readaiMeetingId)
       .executeTakeFirst();
     if (!row) return { status: "nao_encontrada" as const };
@@ -2677,42 +2687,58 @@ export async function processReadAiMeetingActivity(
     const topics = (row.topics ?? []) as ReadaiTopic[];
     const actionItems = (row.actionItems ?? []) as ReadaiActionItem[];
 
-    /**
-     * Passo 1 do plano (match por `calendarEventId`) — **não implementado, decisão registrada
-     * aqui em vez de fabricar um join**: `calendar_events` (migration 0020) não tem
-     * `opportunity_id`/`company_id` — é um espelho puro da agenda (Google/Microsoft/manual),
-     * sem vínculo nenhum com CRM. Inventar essa coluna agora seria escopo novo não pedido
-     * (schema de outro módulo) só para preencher este caminho; o campo `calendarEventId` do
-     * payload é aceito e persistido (nenhum dado é perdido), mas hoje só o passo 2 (domínio)
-     * decide o match automático.
-     */
-
-    // Passo 2 do plano — domínio único + oportunidade aberta única.
-    const domains = extractCandidateDomains(participants, PUBLIC_WEBMAIL_DOMAINS);
+    // Passo 1 do plano (Fase 10, D34, migration 0065) -- match por calendarEventId: mais
+    // preciso que dominio porque e um vinculo que o usuario fez de proposito
+    // (PATCH /calendar-events/:id), nao uma inferencia. Roda ANTES do dominio.
     let matchedCompanyId: string | null = null;
-    if (domains.length > 0) {
-      const companies = await trx
-        .selectFrom("companies")
-        .select(["id"])
-        .where("domain", "in", domains)
-        .execute();
-      const distinctCompanyIds = [...new Set(companies.map((c) => c.id))];
-      if (distinctCompanyIds.length === 1) matchedCompanyId = distinctCompanyIds[0]!;
-    }
-
     let matchedOpportunityId: string | null = null;
-    if (matchedCompanyId) {
-      const openOpportunities = await trx
-        .selectFrom("opportunities")
-        .select(["id"])
-        .where("company_id", "=", matchedCompanyId)
-        .where("status", "=", "aberta")
+    let matchMethod: "automatico_evento_calendario" | "automatico_dominio_e_oportunidade_unica" | null =
+      null;
+    if (row.calendarEventId) {
+      const linkedEvents = await trx
+        .selectFrom("calendar_events")
+        .select(["company_id as companyId", "opportunity_id as opportunityId"])
+        .where("external_id", "=", row.calendarEventId)
+        .where("opportunity_id", "is not", null)
         .execute();
-      if (openOpportunities.length === 1) matchedOpportunityId = openOpportunities[0]!.id;
+      const distinctOpportunityIds = [...new Set(linkedEvents.map((e) => e.opportunityId))];
+      if (distinctOpportunityIds.length === 1) {
+        matchedOpportunityId = distinctOpportunityIds[0]!;
+        matchedCompanyId = linkedEvents[0]!.companyId;
+        matchMethod = "automatico_evento_calendario";
+      }
     }
 
-    // Passo 3 — nenhum sinal automático seguro: fica na fila de resolução manual.
-    if (!matchedCompanyId || !matchedOpportunityId) {
+    // Passo 2 do plano -- dominio unico + oportunidade aberta unica (fallback quando o passo 1
+    // nao resolveu: sem calendarEventId, sem calendar_events vinculado, ou vinculo ambiguo).
+    if (!matchedOpportunityId) {
+      const domains = extractCandidateDomains(participants, PUBLIC_WEBMAIL_DOMAINS);
+      if (domains.length > 0) {
+        const companies = await trx
+          .selectFrom("companies")
+          .select(["id"])
+          .where("domain", "in", domains)
+          .execute();
+        const distinctCompanyIds = [...new Set(companies.map((c) => c.id))];
+        if (distinctCompanyIds.length === 1) matchedCompanyId = distinctCompanyIds[0]!;
+      }
+
+      if (matchedCompanyId) {
+        const openOpportunities = await trx
+          .selectFrom("opportunities")
+          .select(["id"])
+          .where("company_id", "=", matchedCompanyId)
+          .where("status", "=", "aberta")
+          .execute();
+        if (openOpportunities.length === 1) {
+          matchedOpportunityId = openOpportunities[0]!.id;
+          matchMethod = "automatico_dominio_e_oportunidade_unica";
+        }
+      }
+    }
+
+    // Passo 3 -- nenhum sinal automatico seguro: fica na fila de resolucao manual.
+    if (!matchedCompanyId || !matchedOpportunityId || !matchMethod) {
       return { status: "nao_associada" as const };
     }
 
@@ -2775,7 +2801,7 @@ export async function processReadAiMeetingActivity(
         status: "associada",
         matched_at: new Date().toISOString(),
         matched_by_user_id: null,
-        match_method: "automatico_dominio_e_oportunidade_unica",
+        match_method: matchMethod,
         has_dual_analysis: hasDualAnalysis,
       })
       .where("id", "=", row.id)

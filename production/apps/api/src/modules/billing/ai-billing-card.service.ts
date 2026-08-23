@@ -2,6 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
+import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
 
@@ -10,8 +11,8 @@ import { PlatformOperationsService } from "../platform-operations/platform-opera
  * faturado-plataforma e estimado-chave-própria lado a lado, total e barra de orçamento.
  *
  * Os dois números medem coisas diferentes e é por isso que D02 pede os dois:
- * - **faturado-plataforma** (`ia_kb_billing.billed_cost_usd`, vindo do heartbeat do CMSaaS) é
- *   o que a plataforma **cobra** pelo ciclo, com markup — a fatura.
+ * - **faturado-plataforma** (`ia_kb_billing.cycle_billed_cost_usd`, vindo do heartbeat do
+ *   CMSaaS) é o que a plataforma **cobra** pelo ciclo, JÁ com markup — a fatura.
  * - **estimado-chave-própria** (soma de `ai_runs.cost_usd`) é o que as execuções com credencial
  *   da própria organização custaram, calculado pelo catálogo de preços do worker — estimativa.
  *
@@ -47,14 +48,23 @@ export interface AiBillingBreakdownRow {
 export interface AiBillingCardDto {
   /** Mês de referência (`YYYY-MM`) do acumulado da organização. */
   monthKey: string;
-  /** O que a plataforma cobra no ciclo (CMSaaS, com markup) — null quando não há heartbeat. */
+  /**
+   * O que a plataforma cobra no ciclo (CMSaaS, JÁ com markup) — null quando não há heartbeat.
+   *
+   * **Não existe `realCostUsd` aqui, e não é omissão.** A chave de IA passa a viver no CMSaaS,
+   * uma por instalação, com markup e ciclo próprios: custo bruto e margem são dado da
+   * PLATAFORMA e ficam só lá. Este campo existia e vinha sempre `null` porque o heartbeat
+   * nunca mandou `real_cost_usd` — devolver `null` para um número que a instalação não pode
+   * ver é pior que não ter o campo, porque parece defeito de dado em vez de fronteira
+   * deliberada. Mesmo motivo para `markup_percent` não subir daqui (ver `BillingService`).
+   */
   platformBilled: {
     billedCostUsd: number | null;
-    realCostUsd: number | null;
     callCount: number | null;
     cycleStart: string | null;
-    cycleEnd: string | null;
-    status: string | null;
+    /** Fim do ciclo = próximo vencimento (`next_due_date`); o heartbeat não manda `cycle_end`. */
+    nextDueDate: string | null;
+    billingDueDay: number | null;
   };
   /** Estimativa da própria instalação, somada de `ai_runs` (inclui `sistema:*`). */
   ownKeyEstimated: {
@@ -73,6 +83,32 @@ export interface AiBillingCardDto {
     currentMonthUsageUsd: number;
     /** Percentual consumido do orçamento, ou null quando não há orçamento definido. */
     usedPercent: number | null;
+    /**
+     * doc 21 Fase 2 — a variação do CONSUMO do mês, e o cuidado que ela exige.
+     *
+     * O cartão de orçamento na tela tem o teto como valor, mas fala de consumo: sua legenda é
+     * "% do teto, por custo estimado do mês". A variação, então, é do consumo — e a base tem
+     * que ser apurada do MESMO jeito que o número comparado, ou o delta mede a diferença entre
+     * duas apurações em vez da diferença entre dois meses.
+     *
+     * Por isso `comparableCurrentUsd` NÃO é `currentMonthUsageUsd`: aquele é o acumulador da
+     * organização (`ai_current_month_usage_usd`, incrementado em tempo real), e este é a soma de
+     * `ai_runs` do mês — a mesma fórmula usada para `previousMonthUsageUsd`. Comparar o
+     * acumulador de hoje com uma soma de ontem misturaria as duas.
+     *
+     * E é por isso também que a base NÃO é o ciclo faturado do CMSaaS, por mais próximo que
+     * pareça: aquele é ciclo 10 a 10 e já com markup, este é mês-calendário e sem markup — a
+     * leitura equivocada contra a qual `legendaDoOrcamento` já avisa na tela.
+     *
+     * `null` quando não há mês anterior com execução registrada: sem base, sem variação.
+     */
+    usageTrend: {
+      previousMonthKey: string;
+      previousMonthUsageUsd: number;
+      comparableCurrentUsd: number;
+      deltaPct?: number;
+      trend: TrendDirection;
+    } | null;
   };
   /** Por onde o dinheiro saiu — provedor/modelo/procedência do preço. */
   breakdown: AiBillingBreakdownRow[];
@@ -84,13 +120,52 @@ export interface AiBillingCardDto {
   notes: string[];
 }
 
+/**
+ * Forma REAL de `platform_installation_status.ia_kb_billing`, medida no banco de
+ * `cmcrm-dev-01` em 21/08/2026 — a mesma que `apps/web/src/api/billing.ts` já documentava
+ * desde a Fase 14 do doc 10.
+ *
+ * O que estava escrito aqui (`cycle_end`/`real_cost_usd`/`billed_cost_usd`/`call_count`/
+ * `status`) era a forma ASSUMIDA na Fase 12 e nunca bateu com o que o CMSaaS grava. O efeito
+ * não era um erro visível: `cycle?.billed_cost_usd` simplesmente nunca casava, então
+ * `platformBilled.billedCostUsd` saía `null` mesmo com ciclo faturado de verdade no banco —
+ * e o card entendia isso como "sem heartbeat", inclusive imprimindo a nota que diz isso.
+ * O front corrigiu os nomes na Fase 14; o backend ficou para trás.
+ */
 interface IaKbBillingCycleShape {
   cycle_start?: string;
-  cycle_end?: string;
-  real_cost_usd?: string;
-  billed_cost_usd?: string;
-  call_count?: number;
-  status?: string;
+  next_due_date?: string;
+  billing_due_day?: number;
+  markup_percent?: number;
+  cycle_call_count?: number;
+  cycle_billed_cost_usd?: number | string;
+}
+
+/**
+ * Variação do consumo do mês contra o mês anterior (doc 21 Fase 2).
+ *
+ * **Polaridade `menor-e-melhor`**: este é o cartão do ORÇAMENTO, e a pergunta que ele responde é
+ * quanta folga sobrou até o teto. Consumir menos é mais folga, e sai verde. Não é um juízo sobre
+ * usar IA — é a leitura de negócio deste cartão específico, que é o que `trend` significa (ver o
+ * cabeçalho do `KpiCard`).
+ *
+ * Sem mês anterior com execução nenhuma não há base: devolve `null`, e o cartão fica sem a linha
+ * de variação em vez de afirmar uma direção a partir de zero.
+ */
+function montarVariacaoDeConsumo(
+  atual: number,
+  anterior: number,
+  previousMonthKey: string,
+): AiBillingCardDto["budget"]["usageTrend"] {
+  if (anterior <= 0) return null;
+  const deltaPct = relativeDeltaPct(atual, anterior);
+  return {
+    previousMonthKey,
+    previousMonthUsageUsd: anterior,
+    comparableCurrentUsd: atual,
+    deltaPct,
+    trend: trendOf(deltaPct, "menor-e-melhor"),
+  };
 }
 
 @Injectable()
@@ -122,6 +197,10 @@ export class AiBillingCardService {
        * seria mostrar dois números que nunca fecham.
        */
       const monthKey = org.currentMonthKey;
+      // "2026-08" -> "2026-07". `Date.UTC` com mês 0-based resolve a virada de ano sozinho.
+      const [ano, mes] = monthKey.split("-").map(Number);
+      const anteriorDate = new Date(Date.UTC(ano!, (mes ?? 1) - 2, 1));
+      const previousMonthKey = `${anteriorDate.getUTCFullYear()}-${String(anteriorDate.getUTCMonth() + 1).padStart(2, "0")}`;
 
       const rows = await trx
         .selectFrom("ai_runs")
@@ -140,6 +219,15 @@ export class AiBillingCardService {
         .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${monthKey}`)
         .groupBy(["provider", "model", "pricing_source", sql`agent_key like 'sistema:%'`])
         .execute();
+
+      // Mês anterior, MESMA fórmula (soma de `ai_runs.cost_usd` no recorte do mês) — é o que
+      // torna o delta uma comparação entre dois meses e não entre duas maneiras de contar.
+      const anteriorRow = await trx
+        .selectFrom("ai_runs")
+        .select(sql<number>`coalesce(sum(cost_usd), 0)::float8`.as("costUsd"))
+        .where(sql<boolean>`to_char(started_at, 'YYYY-MM') = ${previousMonthKey}`)
+        .executeTakeFirst();
+      const previousMonthUsageUsd = Number(anteriorRow?.costUsd ?? 0);
 
       const agentCostUsd = rows.filter((r) => !r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
       const systemCostUsd = rows.filter((r) => r.isSystem).reduce((sum, r) => sum + r.costUsd, 0);
@@ -177,7 +265,7 @@ export class AiBillingCardService {
       const breakdown = [...breakdownMap.values()].sort((a, b) => b.costUsd - a.costUsd);
 
       const platformBilledUsd =
-        cycle?.billed_cost_usd != null ? Number(cycle.billed_cost_usd) : null;
+        cycle?.cycle_billed_cost_usd != null ? Number(cycle.cycle_billed_cost_usd) : null;
       const monthlyBudgetUsd = Number(org.monthlyBudgetUsd);
       const currentMonthUsageUsd = Number(org.currentMonthUsageUsd);
 
@@ -205,11 +293,10 @@ export class AiBillingCardService {
         monthKey,
         platformBilled: {
           billedCostUsd: platformBilledUsd,
-          realCostUsd: cycle?.real_cost_usd != null ? Number(cycle.real_cost_usd) : null,
-          callCount: cycle?.call_count ?? null,
+          callCount: cycle?.cycle_call_count ?? null,
           cycleStart: cycle?.cycle_start ?? null,
-          cycleEnd: cycle?.cycle_end ?? null,
-          status: cycle?.status ?? null,
+          nextDueDate: cycle?.next_due_date ?? null,
+          billingDueDay: cycle?.billing_due_day ?? null,
         },
         ownKeyEstimated: {
           totalCostUsd: ownTotal,
@@ -224,6 +311,7 @@ export class AiBillingCardService {
           currentMonthUsageUsd,
           usedPercent:
             monthlyBudgetUsd > 0 ? (currentMonthUsageUsd / monthlyBudgetUsd) * 100 : null,
+          usageTrend: montarVariacaoDeConsumo(ownTotal, previousMonthUsageUsd, previousMonthKey),
         },
         breakdown,
         notes,

@@ -68,7 +68,15 @@ const keycloakEnv = loadEnv({
   path: new URL("../infra/keycloak/.env", import.meta.url).pathname,
   processEnv: {},
 });
-for (const key of ["DEV_USER_EMAIL", "DEV_USER_PASSWORD"]) {
+/**
+ * Fase 4 do doc 21 — `DEV_USER_OTP_SECRET` entrou nesta lista. Ele mora no mesmo
+ * `infra/keycloak/.env` das outras duas e é o segredo que `login.spec.ts` usa para calcular o
+ * código do segundo fator; sem ele no ambiente, o spec chega à tela do código e falha na
+ * própria asserção que existe para dizer o que falta. Estava fora da lista desde que o spec
+ * foi destravado, e não aparecia porque um segundo bug (a espera do campo `#otp`, corrigida
+ * na mesma fase) fazia o teste nunca entrar no bloco que precisa dele.
+ */
+for (const key of ["DEV_USER_EMAIL", "DEV_USER_PASSWORD", "DEV_USER_OTP_SECRET"]) {
   if (!process.env[key] && keycloakEnv.parsed?.[key]) process.env[key] = keycloakEnv.parsed[key];
 }
 

@@ -1,5 +1,6 @@
 import { ConfigModule } from "@nestjs/config";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
+import { ValidationPipe } from "@nestjs/common";
 import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
 import request from "supertest";
@@ -43,6 +44,18 @@ function overrideAuthAs(user: SyntheticUser, org: SyntheticOrg) {
   };
 }
 
+/**
+ * `AiUsageService` le `CMSAAS_INSTALLATION_API_KEY` de `process.env`, e o `.env` de `apps/api`
+ * tem a chave real desta instalacao — sem zerar aqui, um teste de integracao sairia pela rede
+ * ate `saasmanager-01` e passaria a depender dele estar de pe. Zerada, o servico exercita o
+ * caminho real de origem indisponivel: `cmsaasAvailable: false`, faturado `null` (nunca 0) e
+ * as execucoes locais de `ai_runs` ainda visiveis. `ConfigModule` nao repoe o valor: dotenv nao
+ * sobrescreve chave ja presente em `process.env`.
+ */
+function semChaveDoCmsaas(): void {
+  process.env.CMSAAS_INSTALLATION_API_KEY = "";
+}
+
 async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({
     imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, BillingModule],
@@ -51,6 +64,12 @@ async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFa
     .useValue(overrideAuthAs(user, org))
     .compile();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  // O MESMO pipe global de `main.ts` (`whitelist` + `forbidNonWhitelisted` + `transform`). Sem
+  // ele, o app de teste aceita entrada que o app real recusa — e um DTO que so existe para
+  // recusar entrada invalida nunca seria exercitado aqui.
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   return app;
@@ -100,6 +119,7 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
       ])
       .execute();
 
+    semChaveDoCmsaas();
     governorApp = await bootAppAs(governor, org);
     plainMemberApp = await bootAppAs(plainMember, org);
   });
@@ -125,6 +145,11 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
     // Sem heartbeat do CMSaaS persistido em `platform_installation_status` para esta org
     // sintética: honestidade sobre dado ausente, nunca inventa um faturado-plataforma.
     expect(res.body.platformBilled.billedCostUsd).toBeNull();
+    // Custo bruto e margem sao dado da PLATAFORMA: o campo saiu do contrato, nao virou `null`.
+    // Devolver `null` para um numero que a instalacao nao pode ver parece defeito de dado em
+    // vez de fronteira deliberada.
+    expect(res.body.platformBilled).not.toHaveProperty("realCostUsd");
+    expect(JSON.stringify(res.body)).not.toMatch(/markup|real_?[Cc]ost/);
   });
 
   it("member SEM capacidade ai.governance recebe 403 real ao tentar ver o card (dinheiro não é leitura livre)", async () => {
@@ -138,5 +163,60 @@ describe("billing: card de custo de IA e guardas de dinheiro real (Supertest)", 
       .send({ prompt: "teste" })
       .expect(403);
     expect(res.body.message).toContain("Administrador");
+  });
+
+  /**
+   * Consumo de IA (doc 19) — a leitura que substitui o cadastro de chave. Aqui o CMSaaS esta
+   * deliberadamente indisponivel (ver `semChaveDoCmsaas`), que e o caso mais facil de errar:
+   * a tela nao pode mostrar zero no lugar de "nao deu para saber", e as execucoes que ESTA
+   * instalacao registrou nao podem sumir junto com a origem que caiu.
+   */
+  it("consumo por usuario: origem faturada indisponivel nao vira zero, e as execucoes locais continuam visiveis", async () => {
+    const res = await request(governorApp.getHttpServer())
+      .get("/billing/ai-usage?groupBy=user")
+      .expect(200);
+
+    expect(res.body.groupBy).toBe("user");
+    expect(res.body.cmsaasAvailable).toBe(false);
+    expect(res.body.cmsaasError).toBeTruthy();
+    // `null`, nao `0` — a diferenca entre "nao gastou" e "nao deu para saber".
+    expect(res.body.totalBilledCostUsd).toBeNull();
+    expect(res.body.totalBilledCalls).toBeNull();
+
+    // As 2 execucoes inseridas no `beforeAll` nao tem `created_by_user_id`: viram UMA linha
+    // sem pessoa, com rotulo proprio, nunca descartada e nunca fundida com uma pessoa.
+    expect(res.body.totalLocalRuns).toBe(2);
+    expect(res.body.rows).toHaveLength(1);
+    expect(res.body.rows[0].key).toBeNull();
+    expect(res.body.rows[0].label).toBe("Automático (sem pessoa)");
+    expect(res.body.rows[0].localRuns).toBe(2);
+    expect(res.body.rows[0].localInputTokens).toBe(1300);
+    // Dinheiro so existe do lado faturado: a fonte local nunca ganha um valor estimado.
+    expect(res.body.rows[0].billedCostUsd).toBeNull();
+  });
+
+  it("consumo por tarefa cobre so as execucoes de sistema (sistema:<tarefa>), que e o que o CMSaaS chama de task_type", async () => {
+    const res = await request(governorApp.getHttpServer())
+      .get("/billing/ai-usage?groupBy=task")
+      .expect(200);
+
+    // Das 2 execucoes, so `sistema:transcricao` tem tarefa; `qualidade-crm` e agente e aparece
+    // no recorte por agente.
+    expect(res.body.rows).toHaveLength(1);
+    expect(res.body.rows[0].key).toBe("transcricao");
+    expect(res.body.rows[0].localRuns).toBe(1);
+  });
+
+  it("groupBy fora da lista e recusado com 400 pelo proprio DTO, antes de virar chamada externa", async () => {
+    await request(governorApp.getHttpServer())
+      .get("/billing/ai-usage?groupBy=organizacao")
+      .expect(400);
+  });
+
+  it("member SEM capacidade ai.governance recebe 403 real no consumo de IA (dinheiro nao e leitura livre)", async () => {
+    const res = await request(plainMemberApp.getHttpServer())
+      .get("/billing/ai-usage?groupBy=user")
+      .expect(403);
+    expect(res.body.message).toContain("governança de IA");
   });
 });

@@ -1,5 +1,6 @@
 import { CartesianGrid, Line, LineChart as RechartsLineChart, XAxis, YAxis } from "recharts";
 import { cx } from "../../utils/cx";
+import { corDaSerie } from "../../foundations/seriesColors";
 import {
   ChartContainer,
   ChartLegend,
@@ -90,7 +91,7 @@ export function LineChart({
             type="monotone"
             dataKey={s.key}
             name={s.label}
-            stroke={s.color ?? `var(--chart-${(index % 6) + 1})`}
+            stroke={s.color ?? corDaSerie(index)}
             strokeWidth={2}
             dot={{ r: 3 }}
             isAnimationActive={animate}
@@ -110,15 +111,6 @@ export interface MetricLineChartProps {
   animate?: boolean;
 }
 
-const METRIC_COLORS = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--chart-6)",
-];
-
 /** Wrapper de domínio — mesma forma de dado (`series: {key,label,points:{x,y}[]}[]`) já devolvida por `ReportDataDto`/blocos da Análise de IA, sem transformação extra na tela. */
 export function MetricLineChart({ series, formatValue, className, animate }: MetricLineChartProps) {
   if (!series || series.length === 0) return null;
@@ -131,7 +123,7 @@ export function MetricLineChart({ series, formatValue, className, animate }: Met
   const chartSeries: LineChartSeries[] = series.map((s, index) => ({
     key: s.key,
     label: s.label,
-    color: METRIC_COLORS[index % METRIC_COLORS.length],
+    color: corDaSerie(index),
   }));
   return (
     <LineChart

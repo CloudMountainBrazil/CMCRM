@@ -22,6 +22,8 @@
  * outro campo.
  */
 
+import { STALE_STAGE_DAYS } from "./risk-assessment.js";
+
 export interface StageTransitionLike {
   opportunityId: string;
   fromStageId: string | null;
@@ -73,6 +75,13 @@ export interface StageAnalyticsResult {
   historyDays: number | null;
   /** Etapa apontada como gargalo, com o porquê. `null` quando não há amostra para afirmar. */
   bottleneck: { stageId: string; stageName: string; reason: string } | null;
+  /**
+   * Dias de espera a partir dos quais uma oportunidade aberta conta como parada — o MESMO
+   * número que `assessOpportunityRisk` usa e que filtra a lista "Negócios parados". Vai no
+   * payload em vez de a tela ter a própria cópia: o limite que o gráfico desenha e o limite
+   * que decide o selo de risco têm de ser um só, ou a tela contradiz a si mesma.
+   */
+  staleStageDays: number;
 }
 
 const MIN_SAMPLE_FOR_BOTTLENECK = 3;
@@ -106,6 +115,7 @@ export function computeStageAnalytics(
       transitionsCount: 0,
       historyDays: null,
       bottleneck: null,
+      staleStageDays: STALE_STAGE_DAYS,
     };
   }
 
@@ -243,5 +253,6 @@ export function computeStageAnalytics(
     transitionsCount: rows.length,
     historyDays,
     bottleneck,
+    staleStageDays: STALE_STAGE_DAYS,
   };
 }

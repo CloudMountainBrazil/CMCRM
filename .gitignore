@@ -17,3 +17,9 @@ coverage/
 .turbo/
 .vite/
 .serena/
+
+# Capturas de tela geradas pelas specs visuais do doc 21 (Fases 1 a 4). São artefato de
+# execução, não fonte: cada rodada as regera, e nenhuma fase anterior as versionou — ficavam só
+# como ruído permanente no `git status` de quem viesse depois.
+capturas-doc21-fase*/
+production/e2e/capturas-doc21-fase*/

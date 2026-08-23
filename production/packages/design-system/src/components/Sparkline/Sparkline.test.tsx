@@ -9,6 +9,42 @@ describe("Sparkline", () => {
     expect(polylines).toHaveLength(2);
     expect(polylines[0]!.getAttribute("points")?.split(" ")).toHaveLength(4);
   });
+
+  /**
+   * doc 21 Fase 2 — o trecho em destaque é o SUFIXO da mesma curva, não uma segunda curva.
+   *
+   * A versão anterior normalizava os três últimos valores por conta própria, o que lhes dava
+   * min/max e largura próprios: a linha de destaque saía noutra escala e ocupando o gráfico
+   * inteiro, e o cartão exibia duas curvas divergentes como se comparasse duas séries.
+   */
+  it("a linha de destaque são as ÚLTIMAS coordenadas da própria série", () => {
+    const { container } = render(<Sparkline points={[10, 20, 30, 40, 50, 60, 70]} />);
+    const [todas, destaque] = container.querySelectorAll("polyline");
+    const coordsTodas = todas!.getAttribute("points")!.split(" ");
+    const coordsDestaque = destaque!.getAttribute("points")!.split(" ");
+    expect(coordsTodas).toHaveLength(7);
+    expect(coordsDestaque).toHaveLength(3);
+    expect(coordsDestaque).toEqual(coordsTodas.slice(-3));
+  });
+
+  /** O ponto final fica exatamente sobre a ponta da linha, não numa escala paralela. */
+  it("o marcador do valor atual coincide com a última coordenada", () => {
+    const { container } = render(<Sparkline points={[4, 9, 2, 7]} />);
+    const todas = container.querySelector("polyline")!.getAttribute("points")!.split(" ");
+    const [x, y] = todas.at(-1)!.split(",").map(Number);
+    const circle = container.querySelector("circle")!;
+    // Comparação NUMÉRICA: a polyline escreve "64.0" (toFixed) e o atributo do círculo sai
+    // "64" — mesma posição, formatação diferente, e é a posição que importa.
+    expect(Number(circle.getAttribute("cx"))).toBe(x);
+    expect(Number(circle.getAttribute("cy"))).toBe(y);
+  });
+
+  it("dois pontos ainda produzem as duas linhas, sem coordenada inventada", () => {
+    const { container } = render(<Sparkline points={[3, 9]} />);
+    const [todas, destaque] = container.querySelectorAll("polyline");
+    expect(todas!.getAttribute("points")!.split(" ")).toHaveLength(2);
+    expect(destaque!.getAttribute("points")!.split(" ")).toHaveLength(2);
+  });
 });
 
 describe("StatTile", () => {

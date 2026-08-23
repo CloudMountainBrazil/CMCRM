@@ -117,12 +117,16 @@ export function getOrgAiSettings(): Promise<OrgAiSettingsDto> {
   return apiGet("/ai/org-settings");
 }
 
+/**
+ * Os campos de chave (`byoProvider`/`byoApiKey`/`clearByoKey`) SAIRAM daqui. Eles nunca
+ * existiram em `UpdateOrgAiSettingsDto` depois da decisao D01 (uma credencial por provedor,
+ * via `POST /ai/credentials/:provider`), e como a API roda com `forbidNonWhitelisted: true`,
+ * manda-los devolvia 400 — era o defeito real por tras de "Salvar chave" e "Remover" na tela
+ * de Credenciais de IA, que esta versao substitui pela tela de Consumo de IA.
+ */
 export function updateOrgAiSettings(patch: {
   aiEnabled?: boolean;
   monthlyBudgetUsd?: number;
-  byoProvider?: AiByoProvider;
-  byoApiKey?: string;
-  clearByoKey?: boolean;
 }): Promise<OrgAiSettingsDto> {
   return apiPatch("/ai/org-settings", patch);
 }

@@ -30,10 +30,17 @@ function lifecycleUrl(): string {
   return url.toString();
 }
 
-/** Número de migrations no repositório. Sobe junto com cada migration nova. */
-const EXPECTED_MIGRATIONS = 66;
+/**
+ * Número de migrations no repositório. Sobe junto com cada migration nova.
+ *
+ * Foi de 66 para 68 quando `0064_master_email` e `0065_readai_calendar_match` foram trazidas das
+ * branches órfãs das Fases 9 e 10 do doc 14 — estavam aplicadas no banco de desenvolvimento e não
+ * existiam em branch integrada nenhuma. Este teste sobe e desce a sequência completa contra um
+ * Postgres real, e foi ele que provou que as duas descem limpas.
+ */
+const EXPECTED_MIGRATIONS = 69;
 
-describe("migrations: up() e down() de verdade, todas as 66", () => {
+describe("migrations: up() e down() de verdade, todas as 69", () => {
   beforeAll(async () => {
     const admin = new Client({ connectionString: adminUrl() });
     await admin.connect();
@@ -61,7 +68,7 @@ describe("migrations: up() e down() de verdade, todas as 66", () => {
     }
   });
 
-  it("migrateToLatest() aplica as 66 migrations sem erro", async () => {
+  it("migrateToLatest() aplica as 69 migrations sem erro", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({
@@ -90,7 +97,7 @@ describe("migrations: up() e down() de verdade, todas as 66", () => {
     }
   });
 
-  it("migrateDown() repetido desfaz as 66 migrations sem erro, restando só as tabelas do Kysely", async () => {
+  it("migrateDown() repetido desfaz as 69 migrations sem erro, restando só as tabelas do Kysely", async () => {
     const pool = createPool(lifecycleUrl(), 1);
     const db = createDb(pool);
     const migrator = new Migrator({

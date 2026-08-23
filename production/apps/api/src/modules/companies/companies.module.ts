@@ -4,7 +4,9 @@ import { CnpjEnrichmentModule } from "../cnpj-enrichment/cnpj-enrichment.module.
 import { DedupModule } from "../dedup/dedup.module.js";
 import { EnrichmentModule } from "../enrichment/enrichment.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
+import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
+import { HealthSeriesService } from "../shared/health-series.service.js";
 import { HeavyQuotaService } from "../shared/heavy-quota.service.js";
 import { CompaniesController } from "./companies.controller.js";
 import { CompaniesService } from "./companies.service.js";
@@ -24,9 +26,10 @@ import { CompaniesService } from "./companies.service.js";
     DedupModule,
     AccountIntelligenceModule,
     EnrichmentModule,
+    OpportunitiesModule,
   ],
   controllers: [CompaniesController],
-  providers: [HeavyQuotaService, CompaniesService],
+  providers: [HeavyQuotaService, HealthSeriesService, CompaniesService],
   exports: [CompaniesService],
 })
 export class CompaniesModule {}

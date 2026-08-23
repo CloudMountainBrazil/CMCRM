@@ -1,15 +1,15 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
-import { AdminClient, getAdminToken } from "infra-keycloak";
+import { AdminClient, getServiceAccountToken } from "infra-keycloak";
 import { requireEnv } from "../../../config/require-env.js";
 
 /**
  * Fase 1 (doc 10 §3): primeira vez que a API real (não um script standalone) precisa criar
  * organization/usuário de verdade no Keycloak — bootstrap de tenant (`OrganizationsService`)
- * e convite de usuário (`UsersTeamsService`). Reaproveita `AdminClient`/`getAdminToken` tal
- * qual (doc 10 §2 item 5), sem reinventar; só embrulha a obtenção de token admin por
- * chamada (operações pouco frequentes — criar organização, convidar usuário — não um
- * hot-path que justifique cache/renovação de token).
+ * e convite de usuário (`UsersTeamsService`). Reaproveita `AdminClient` tal qual (doc 10 §2
+ * item 5), sem reinventar; só embrulha a obtenção do token por chamada (operações pouco
+ * frequentes — criar organização, convidar usuário — não um hot-path que justifique
+ * cache/renovação de token).
  */
 @Injectable()
 export class KeycloakAdminService {
@@ -21,11 +21,17 @@ export class KeycloakAdminService {
     this.realm = requireEnv(this.config, "KEYCLOAK_REALM");
   }
 
+  /**
+   * Fase 14 (doc 14 §8, item 58): deixou de autenticar como o superadmin do realm `master`
+   * (controle do servidor Keycloak inteiro) via `password` grant. Usa `client_credentials`
+   * contra `cmcrm-api-service`, client confidencial escopado só ao realm `cmcrm`.
+   */
   private async client(): Promise<AdminClient> {
-    const token = await getAdminToken({
+    const token = await getServiceAccountToken({
       baseUrl: this.baseUrl,
-      adminUsername: requireEnv(this.config, "KEYCLOAK_ADMIN_USER"),
-      adminPassword: requireEnv(this.config, "KEYCLOAK_ADMIN_PASSWORD"),
+      realm: this.realm,
+      clientId: requireEnv(this.config, "KEYCLOAK_SERVICE_CLIENT_ID"),
+      clientSecret: requireEnv(this.config, "KEYCLOAK_SERVICE_CLIENT_SECRET"),
     });
     return new AdminClient(this.baseUrl, token);
   }

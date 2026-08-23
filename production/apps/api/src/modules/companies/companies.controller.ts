@@ -83,6 +83,17 @@ export class CompaniesController {
     });
   }
 
+  @Get("summary")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Faixa de indicadores da carteira: valor de hoje contado NO BANCO (não sobre as 500 linhas da lista), período anterior e série diária quando houver",
+  })
+  portfolioSummary(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.companies.portfolioSummary(tenantContext, viewerEmail);
+  }
+
   @Get(":id")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

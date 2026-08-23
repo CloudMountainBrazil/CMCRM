@@ -8,6 +8,16 @@ import { createDb, createPool } from "../src/db.js";
  * Organization (ADR 0004 §3.1: alias == organizations.id, nunca gerado independentemente
  * nos dois lados). Roda com a role migrator (dona da tabela, ignora RLS) — a role de
  * aplicação nunca cria organização (doc 06 §7.6).
+ *
+ * Fase 10 do doc 14 (D35, §4.3 item 45) — este script também é, desde esta fase, o ponto
+ * único que eleva `platform_settings.rate_limit_max_requests` para ambiente de
+ * desenvolvimento/teste. É a MESMA sequência do README (`db:up` → `bootstrap:roles` →
+ * `migrate:up` → `seed:dev-tenant`) que qualquer reconstrução do banco de dev do zero roda —
+ * exatamente o passo que faltava desde a Fase 7, quando o achado real foi corrigido com um
+ * UPDATE manual direto na linha viva do banco (nunca em migration/seed, então não sobrevivia
+ * a uma reconstrução). A migration 0041 nasce a coluna em 600 (default de PRODUÇÃO real,
+ * dimensionado para "uma sessão de UI real" — nunca deve mudar por instalação) e continua
+ * assim; este seed é o que diverge, e só fora de produção.
  */
 async function main() {
   const connectionString = process.env.MIGRATOR_DATABASE_URL;
@@ -84,10 +94,37 @@ async function main() {
         email: userEmail,
         name: "Admin CMCRM Dev",
         role: "org_admin",
+        // Fase 9 (D32): mesmo raciocinio do bootstrap real -- o admin criado aqui e o
+        // e-mail mestre da organizacao seedada.
+        is_master_email: true,
       })
       .onConflict((oc) => oc.columns(["organization_id", "email"]).doNothing())
       .execute();
     console.log(`user ${userEmail} ok`);
+
+    // Fase 10 (D35) -- rate limit global da instalação (`platform_settings`, migration 0041,
+    // linha única). `NODE_ENV !== "production"` é o MESMO binário já usado em todo o repo
+    // (apps/api/src/main.ts, infra/temporal/src/observability/*, apps/api/src/observability/
+    // sentry.ts/tracing.ts) -- as imagens de deploy real definem `NODE_ENV=production`
+    // explicitamente (infra/dedicated/Dockerfile.api/worker), então esta condição nunca é
+    // verdadeira numa instalação real; localmente/em CI o `NODE_ENV` não é definido, cai no
+    // ramo de dev/teste. 3000 é o valor já validado pela suíte e2e completa (67 specs
+    // seriais, §4.3 item 45) -- 600 (default de produção) esgotava a cota já na primeira
+    // leva de specs, em `POST /organizations/bootstrap`.
+    if (process.env.NODE_ENV === "production") {
+      console.log(
+        "NODE_ENV=production -- rate limit da instalação mantido no default da migration (600).",
+      );
+    } else {
+      await db
+        .updateTable("platform_settings")
+        .set({ rate_limit_max_requests: 3000 })
+        .where("id", "=", true)
+        .execute();
+      console.log(
+        "platform_settings.rate_limit_max_requests = 3000 (ambiente não-produção, dimensionado para a suíte e2e completa -- doc 14 §4.3 item 45)",
+      );
+    }
   } finally {
     await db.destroy();
   }

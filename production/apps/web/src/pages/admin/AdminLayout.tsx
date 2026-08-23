@@ -13,7 +13,7 @@ export type AdminSection =
   | "ia-skills"
   | "ia-conhecimento"
   | "ia-autonomia"
-  | "ia-credenciais"
+  | "ia-consumo"
   | "ia-execucoes"
   | "ia-acoes"
   | "privacidade"
@@ -61,7 +61,9 @@ const AI_NAV_ITEMS: AdminNavItem[] = [
   { section: "ia-skills", label: "Agentes e skills", path: "/app/admin/ai/skills" },
   { section: "ia-conhecimento", label: "Conhecimento", path: "/app/admin/ai/knowledge" },
   { section: "ia-autonomia", label: "Autonomia", path: "/app/admin/ai/autonomy" },
-  { section: "ia-credenciais", label: "Credenciais de IA", path: "/app/admin/ai/credentials" },
+  // doc 19: a chave de IA passou a viver no CMSaaS (uma por instalacao, com markup e ciclo
+  // proprios), entao a instalacao nao cadastra credencial — ela pergunta quanto consumiu.
+  { section: "ia-consumo", label: "Consumo de IA", path: "/app/admin/ai/usage" },
   { section: "ia-execucoes", label: "Execuções (trace)", path: "/app/admin/ai/runs" },
   // Fase 7 do doc 14: "desfazer ação de IA" em um clique — lista geral, mais recentes primeiro.
   { section: "ia-acoes", label: "Ações da IA recentes", path: "/app/admin/ai/actions" },

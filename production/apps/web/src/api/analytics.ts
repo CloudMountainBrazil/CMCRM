@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from "./client.js";
+import type { CountTrendDto } from "./trends.js";
 
 export type OpportunityRiskLevel = "alto" | "atencao" | "baixo";
 
@@ -226,6 +227,13 @@ export interface StageAnalyticsDto {
   transitionsCount: number;
   historyDays: number | null;
   bottleneck: { stageId: string; stageName: string; reason: string } | null;
+  /**
+   * Dias de espera a partir dos quais a API já trata a oportunidade como parada — o mesmo
+   * número que filtra "Negócios parados" e que alimenta o selo de risco. Vem do servidor de
+   * propósito: uma cópia aqui viraria um limite desenhado no gráfico diferente do limite que
+   * decide quem entra na lista logo abaixo dele.
+   */
+  staleStageDays: number;
 }
 
 export interface PipelineManagementDto {
@@ -238,6 +246,23 @@ export interface PipelineManagementDto {
   openValue: number;
   weightedForecastValue: number;
   opportunitiesWithoutProbability: number;
+  /**
+   * doc 21 Fase 2 — o comparativo dos quatro cartões da faixa.
+   *
+   * `available: false` quando há filtro de pipeline/tipo de negócio (a série diária é da
+   * organização inteira, sem recorte — comparar um recorte filtrado com ela mediria a
+   * diferença de base, não a variação no tempo), quando o perfil tem recorte, ou quando ainda
+   * não há histórico. `note` diz qual dos três é o caso.
+   */
+  trends: {
+    openCount: CountTrendDto;
+    openValue: CountTrendDto;
+    weightedForecastValue: CountTrendDto;
+    /** MENOR é melhor: cair significa menos negócios entrando na previsão com peso zero. */
+    opportunitiesWithoutProbability: CountTrendDto;
+    available: boolean;
+    note: string | null;
+  };
   forecastByMonth: Array<{ month: string; value: number; weighted: number; count: number }>;
   stageAnalytics: StageAnalyticsDto;
   pipelineComparison: Array<{

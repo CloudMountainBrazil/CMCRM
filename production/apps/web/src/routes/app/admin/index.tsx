@@ -1,4 +1,4 @@
-import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
+import { createRoute, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { appRoute } from "../shell.js";
 
 const LazyAdminAiActionsPage = lazyRouteComponent(
@@ -13,9 +13,9 @@ const LazyAdminAiAutonomyPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminAiAutonomyPage.js"),
   "AdminAiAutonomyPage",
 );
-const LazyAdminAiCredentialsPage = lazyRouteComponent(
-  () => import("../../../pages/admin/AdminAiCredentialsPage.js"),
-  "AdminAiCredentialsPage",
+const LazyAdminAiUsagePage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminAiUsagePage.js"),
+  "AdminAiUsagePage",
 );
 const LazyAdminAiKnowledgePage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminAiKnowledgePage.js"),
@@ -143,10 +143,24 @@ export const adminAiAutonomyRoute = createRoute({
   component: LazyAdminAiAutonomyPage,
 });
 
+/** doc 19 — Consumo de IA, no lugar do cadastro de credencial (a chave vive no CMSaaS). */
+export const adminAiUsageRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/ai/usage",
+  component: LazyAdminAiUsagePage,
+});
+
+/**
+ * A rota antiga nao vira 404. Ela existia desde a Fase 10 e esta em link salvo, em atalho de
+ * quem usa o produto e em spec — some a tela, fica o caminho, redirecionando para onde o
+ * assunto foi parar.
+ */
 export const adminAiCredentialsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/ai/credentials",
-  component: LazyAdminAiCredentialsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/app/admin/ai/usage" });
+  },
 });
 
 export const adminAiRunsRoute = createRoute({

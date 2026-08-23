@@ -154,6 +154,18 @@ export interface UsersTable {
   deactivation_reason: string | null;
   removed_at: ColumnType<Date, string | null | undefined, string | null> | null;
   removed_by_user_id: string | null;
+  /**
+  /**
+   * Migration 0064 (Fase 9, D32) — e-mail mestre da organização: quem é responsável por
+   * gerenciar aquela instalação. Só `true` junto com `role='org_admin'` (CHECK), no máximo um
+   * por organização (índice único parcial).
+   *
+   * O tipo é `ColumnType` e não `boolean` puro de propósito: a coluna é `NOT NULL DEFAULT
+   * false`, então um `insertInto("users")` PODE omiti-la — e a branch de integração ganhou
+   * inserts novos enquanto esta fase esperava para ser integrada. Exigir o campo em todos eles
+   * quebraria o typecheck sem ganhar nada.
+   */
+  is_master_email: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface TeamsTable {
@@ -1106,6 +1118,13 @@ export interface CalendarEventsTable {
   timezone: string;
   /** 'confirmado' | 'cancelado'. */
   status: ColumnType<string, string | undefined, string>;
+  /**
+   * Migration 0065 (Fase 10, D34) — vínculo EXPLÍCITO com o CRM, definido pelo usuário e nunca
+   * inferido do conteúdo do evento (`calendar_events` segue sendo o espelho puro da agenda
+   * externa, migration 0020). Sempre em par: nunca `opportunity_id` sem `company_id` (CHECK).
+   */
+  company_id: string | null;
+  opportunity_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, never>;
 }
@@ -1461,6 +1480,28 @@ export interface PipelineHealthMetrics {
   companiesTotal: number;
   companiesWithoutGroup: number;
   companiesIrregular: number;
+
+  /**
+   * --- Acrescentados pelo doc 21 Fase 2, e OPCIONAIS por isso ------------------------------
+   *
+   * São os campos que a faixa de indicadores de Empresas, Contatos e Pipeline mostra e que
+   * ninguém guardava: sem eles não há "o valor de 7 dias atrás" para comparar, porque a
+   * varredura não preserva o dado bruto e o passado não é reconstruível.
+   *
+   * `?` não é frouxidão de tipo — é o fato. As linhas gravadas ANTES desta versão existem e
+   * não têm estes campos; `metrics` é `jsonb` lido com cast, então declará-los obrigatórios
+   * faria o compilador prometer `number` onde o runtime entrega `undefined`, e a conta
+   * seguinte viraria `NaN` exibido como número. Quem lê precisa tratar o ausente, e o tipo é
+   * quem obriga.
+   */
+  companiesWithCnpj?: number;
+  companiesWithOwner?: number;
+  companiesEnriched?: number;
+  peopleWithRole?: number;
+  peopleWithStance?: number;
+  peopleWithEmail?: number;
+  opportunitiesWithoutProbability?: number;
+  weightedForecastValue?: number;
 }
 
 /** Dono: módulo `report-definitions` (doc 12 §3 Fase 19, Parte A — motor de relatórios manual). `metric`/`dimension`/`chart_type` validados na aplicação, não no banco (ver migration 0026). */
@@ -1736,7 +1777,17 @@ export interface ReadaiMeetingsTable {
   has_dual_analysis: ColumnType<boolean, boolean | undefined, boolean>;
   matched_at: ColumnType<Date | null, string | undefined | null, string | null>;
   matched_by_user_id: string | null;
+  /**
+   * Migration 0065 ampliou o CHECK: 'automatico_evento_calendario' |
+   * 'automatico_dominio_e_oportunidade_unica' | 'manual'.
+   */
   match_method: string | null;
+  /**
+   * Migration 0065 (Fase 10, D34) — o `calendarEventId` do payload do Read.ai, mesmo espaço de
+   * `calendar_events.external_id`. É ele que permite casar a reunião por evento de calendário
+   * antes de cair no fallback por domínio de e-mail.
+   */
+  calendar_event_id: string | null;
   received_at: ColumnType<Date, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;

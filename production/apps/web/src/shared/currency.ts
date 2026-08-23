@@ -18,3 +18,34 @@ export function formatCurrencyBRL(value: number): string {
   }
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
+/**
+ * Dolar, para o consumo de IA. Existe separado de `formatCurrencyBRL` porque nao e so outra
+ * moeda: e outro PROPOSITO. `formatCurrencyBRL` abrevia ("R$ 250mil") porque serve a valor de
+ * proposta, onde a ordem de grandeza e a informacao. Aqui o numero e a base de conferencia da
+ * FATURA: o cliente paga o que a plataforma cobrou, entao a tela nao pode mostrar um valor
+ * diferente do cobrado, nem por um decimo de centavo.
+ *
+ * Por isso nao ha arredondamento por magnitude. Uma versao anterior mostrava quatro casas
+ * abaixo de US$ 1 e duas acima — com isso o ciclo real de `0.00221` ja aparecia como
+ * "US$ 0,0022" (perdendo a ultima casa na tela feita para conferir cobranca), e um ciclo de
+ * `47.8231` viraria "US$ 47,82", divergindo 0,0031 da fatura sem nenhum aviso.
+ *
+ * A regra agora e: minimo de 2 casas (para dinheiro parecer dinheiro) e ate 6 (a precisao com
+ * que o consumo de IA e contabilizado), sem cortar nada que o valor tenha. Valor positivo que
+ * ainda assim arredondaria para zero vira "< US$ 0,000001" — dizer "muito pouco" e verdade,
+ * dizer "zero" nao e.
+ *
+ * `null`/`undefined` viram travessao: ausencia de dado nao e zero. E o mesmo principio que faz
+ * a API devolver `null` no faturado quando o CMSaaS nao respondeu.
+ */
+const CASAS_MAXIMAS_DE_FATURA = 6;
+
+export function formatUsd(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "\u2014";
+  const arredondado = Number(value.toFixed(CASAS_MAXIMAS_DE_FATURA));
+  if (value > 0 && arredondado === 0) return "< US$ 0,000001";
+  return `US$ ${arredondado.toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: CASAS_MAXIMAS_DE_FATURA,
+  })}`;
+}

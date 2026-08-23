@@ -85,7 +85,7 @@ const ROTAS: Array<{ id: string; url?: string; detalhe?: "empresa" | "pessoa" }>
   { id: "admin-usuarios", url: "/app/admin/users" },
   { id: "admin-pipelines", url: "/app/admin/pipelines" },
   { id: "admin-ia-autonomia", url: "/app/admin/ai/autonomy" },
-  { id: "admin-ia-credenciais", url: "/app/admin/ai/credentials" },
+  { id: "admin-ia-consumo", url: "/app/admin/ai/usage" },
   { id: "admin-privacidade", url: "/app/admin/privacy" },
   { id: "admin-integracoes", url: "/app/admin/integrations" },
 ];

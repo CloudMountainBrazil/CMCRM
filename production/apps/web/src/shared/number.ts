@@ -76,6 +76,36 @@ export function formatCompactNumber(value: number | null | undefined): string {
   return formatCount(value);
 }
 
+/**
+ * **Variação, nas duas unidades** — doc 21 Fase 2. Vieram de `pages/today/format.ts`, onde
+ * moravam desde que só o Meu Dia mostrava variação; Empresas, Contatos, Pipeline e Consumo de
+ * IA passam a mostrar também, e um formatador de faixa de KPI numa pasta de tela é como as sete
+ * implementações de percentual descritas no topo deste arquivo começaram.
+ *
+ * O par repete a disciplina de `formatPercentFromRatio`/`formatPercentFromPoints`: a UNIDADE
+ * está no nome. `deltaPct` é variação relativa; `deltaPts` é diferença em pontos percentuais,
+ * para indicador que já é percentual. Trocar as duas produz um número plausível e errado.
+ *
+ * O triângulo carrega o sinal, então o número sai sempre em módulo — "▼ -12%" leria como uma
+ * queda negativa, ou seja, uma alta.
+ *
+ * E **zero não leva triângulo**. `deltaPct >= 0` mandava o 0 para o ramo da alta, e a faixa
+ * saía com "▲ 0%": uma seta para cima ao lado de um número que não subiu. O triângulo existe
+ * para dizer a direção, e não há direção nenhuma quando o valor ficou parado — que é uma
+ * informação real, diferente de "não medido" (esse não chega a ser formatado: o cartão fica sem
+ * a linha de variação).
+ */
+export function formatDeltaPct(deltaPct: number): string {
+  if (deltaPct === 0) return "0%";
+  return deltaPct > 0 ? `▲ ${deltaPct}%` : `▼ ${Math.abs(deltaPct)}%`;
+}
+
+/** Variação em PONTOS PERCENTUAIS. `5` → `"▲ 5 pts"`, `0` → `"0 pts"`. Ver `formatDeltaPct`. */
+export function formatDeltaPts(deltaPts: number): string {
+  if (deltaPts === 0) return "0 pts";
+  return deltaPts > 0 ? `▲ ${deltaPts} pts` : `▼ ${Math.abs(deltaPts)} pts`;
+}
+
 export interface FormattedScore {
   /** O número, já arredondado e localizado. */
   value: string;

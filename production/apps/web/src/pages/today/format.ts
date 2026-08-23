@@ -1,15 +1,14 @@
 /** Helpers de formatação de Meu Dia (doc 12 §3 Fase 2) — adaptados de `prototype/apps/web/src/pages/today/format.ts`, sem dependência de `mock-data`. */
 
 export { formatCurrencyBRL } from "../../shared/currency.js";
+/**
+ * doc 21 Fase 2: `formatDeltaPct`/`formatDeltaPts` foram para `shared/number.ts` — as outras
+ * quatro telas da faixa passaram a mostrar variação, e o formatador de um componente
+ * compartilhado não pode morar na pasta de uma tela. Mesmo remédio que `formatCurrencyBRL`
+ * (acima) e `formatPercentFrom*` já receberam. Reexportados para quem já os importava daqui.
+ */
+export { formatDeltaPct, formatDeltaPts } from "../../shared/number.js";
 import { formatEventTime } from "../../shared/datetime.js";
-
-export function formatDeltaPct(deltaPct: number): string {
-  return deltaPct >= 0 ? `▲ ${deltaPct}%` : `▼ ${Math.abs(deltaPct)}%`;
-}
-
-export function formatDeltaPts(deltaPts: number): string {
-  return deltaPts >= 0 ? `▲ ${deltaPts} pts` : `▼ ${Math.abs(deltaPts)} pts`;
-}
 
 export function formatDaysAgo(days: number): string {
   return days === 1 ? "há 1 dia" : `há ${days} dias`;

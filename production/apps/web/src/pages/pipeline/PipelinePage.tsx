@@ -24,6 +24,7 @@ import {
   type StageDurationDto,
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
+import { deltaDeContagem, serieOuNada } from "../../api/trends.js";
 import { getAiRun, runAgent, type AiRunDto } from "../../api/ai.js";
 import { DEAL_TYPE_LABEL, type DealType } from "../../api/pipelines.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
@@ -215,6 +216,7 @@ export function PipelinePage() {
 
   const { stageAnalytics } = data;
   const historyDays = stageAnalytics.historyDays;
+  const staleLimite = stageAnalytics.staleStageDays;
   /**
    * O aviso de histórico curto não é decoração: com poucos dias de série, "permanência média"
    * mede quase só o tempo desde que a tabela começou a ser preenchida. Dizer isso na tela é o
@@ -238,6 +240,26 @@ export function PipelinePage() {
     .map((stage) => ({
       category: stage.stageName,
       conversao: Math.round((stage.conversionRate ?? 0) * 100),
+    }));
+
+  /*
+   * doc 21 Fase 3 — a espera das ABERTAS por etapa, ao lado da conversão.
+   *
+   * `avgDaysCurrent` (e não `avgDaysCompleted`): permanência é quanto tempo quem SAIU levou
+   * para sair, e espera é há quanto tempo quem ainda está lá está parado. São grandezas
+   * diferentes e é a segunda que o limite de negócio parado julga — o cabeçalho de
+   * `stage-analytics.ts` é explícito sobre isso.
+   *
+   * Etapa sem nenhuma oportunidade aberta fica FORA em vez de entrar como zero: uma barra de
+   * comprimento zero num gráfico de espera é lida como "aqui ninguém espera", quando o fato é
+   * "aqui não há ninguém".
+   */
+  const stageWaitChartData = stageAnalytics.stages
+    .filter((stage) => stage.stageType === "aberta")
+    .filter((stage) => stage.currentCount > 0 && stage.avgDaysCurrent !== null)
+    .map((stage) => ({
+      category: stage.stageName,
+      espera: Math.round((stage.avgDaysCurrent ?? 0) * 10) / 10,
     }));
 
   return (
@@ -300,17 +322,58 @@ export function PipelinePage() {
         doc 19 Fase 6: a faixa era um grid de `StatTile` montado à mão, com a mesma anatomia
         que a Fase 0 declarou obrigatória mas sem passar por ela — inclusive o `String(n)` que
         os formatadores unificados (§5.0.5) existem para não deixar acontecer.
+
+        doc 21 Fase 1: nesta faixa o que faltava era a BASE, não o absoluto — nenhum dos quatro
+        é percentual. "Sem probabilidade: 34" não diz se são 34 de 40 negócios (a previsão é
+        ficção) ou 34 de 900 (é ruído), e "Previsão ponderada: R$ 1,2 mi" não diz sobre quanto
+        de pipeline aberto ela foi calculada. Os dois primeiros cartões SÃO essas bases, e por
+        isso não recebem `scale`: ancorar um número no que já está ao lado dele é ruído.
+      */}
+      {/*
+        doc 21 Fase 2 — a variação entra ao lado da `scale` que a Fase 1 deixou.
+
+        "Sem probabilidade" é o indicador em que MENOR é melhor: cair significa menos negócios
+        entrando na previsão com peso zero, e sai VERDE. A direção vem do servidor
+        (`trends.*.trend`), nunca do sinal do número aqui — derivar a cor do sinal pintaria
+        essa queda de vermelho, que é o defeito que o cabeçalho do `KpiCard` descreve.
       */}
       <KpiRow columns={4}>
-        <KpiCard label="Negócios abertos" value={formatCount(data.openCount)} />
-        <KpiCard label="Valor aberto" value={formatCurrencyBRL(data.openValue)} />
-        <KpiCard label="Previsão ponderada" value={formatCurrencyBRL(data.weightedForecastValue)} />
+        <KpiCard
+          label="Negócios abertos"
+          value={formatCount(data.openCount)}
+          delta={deltaDeContagem(data.trends?.openCount)}
+          sparklinePoints={serieOuNada(data.trends?.openCount.sparkline)}
+        />
+        <KpiCard
+          label="Valor aberto"
+          value={formatCurrencyBRL(data.openValue)}
+          delta={deltaDeContagem(data.trends?.openValue)}
+          sparklinePoints={serieOuNada(data.trends?.openValue.sparkline)}
+        />
+        <KpiCard
+          label="Previsão ponderada"
+          value={formatCurrencyBRL(data.weightedForecastValue)}
+          scale={`de ${formatCurrencyBRL(data.openValue)} aberto`}
+          delta={deltaDeContagem(data.trends?.weightedForecastValue)}
+          sparklinePoints={serieOuNada(data.trends?.weightedForecastValue.sparkline)}
+        />
         <KpiCard
           label="Sem probabilidade"
           value={formatCount(data.opportunitiesWithoutProbability)}
+          scale={`de ${formatCount(data.openCount)} ${data.openCount === 1 ? "aberto" : "abertos"}`}
           caption="entram na previsão com peso zero"
+          delta={deltaDeContagem(data.trends?.opportunitiesWithoutProbability)}
+          sparklinePoints={serieOuNada(data.trends?.opportunitiesWithoutProbability.sparkline)}
         />
       </KpiRow>
+
+      {/*
+        Por que não há comparação, quando não há: filtro aplicado (a série diária é da
+        organização inteira, sem recorte), perfil com recorte, ou histórico ainda enchendo.
+      */}
+      {data.trends?.note ? (
+        <p className="font-sans text-[11px] text-text-muted">{data.trends.note}</p>
+      ) : null}
 
       {data.truncated && data.truncationNote ? (
         <p className="rounded-ds border border-warning-border bg-warning-surface px-4 py-2.5 font-sans text-[12px] text-warning-text">
@@ -407,6 +470,34 @@ export function PipelinePage() {
                 formatValue={(value) => `${value}%`}
                 className="aspect-auto h-56"
               />
+            ) : null}
+            {stageWaitChartData.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                <h3 className="font-sans text-[13px] font-semibold text-text">
+                  Espera das abertas por etapa
+                </h3>
+                {/*
+                 * Deitado: o rótulo é o nome da etapa. Em pé, "Proposta enviada" sai na
+                 * diagonal ou cortado, e o eixo passa a exigir esforço para ser lido.
+                 *
+                 * A cor aqui é ESTADO, não série — `corDaEspera` abaixo. A rotação categórica
+                 * de `SERIES_COLOR_ORDER` faria uma etapa sair vermelha por acaso de índice e
+                 * contradizer o selo de risco que aparece na mesma tela.
+                 */}
+                <BarChart
+                  data={stageWaitChartData}
+                  orientation="barras"
+                  series={[{ key: "espera", label: "Espera (dias)" }]}
+                  formatValue={(value) => `${value} d`}
+                  colorOf={(datum) => corDaEspera(Number(datum.espera), staleLimite)}
+                  threshold={{ value: staleLimite, label: `${staleLimite} dias` }}
+                />
+                <p className="font-sans text-[11px] text-text-muted">
+                  Média de dias que as oportunidades abertas estão paradas em cada etapa. Acima de{" "}
+                  {staleLimite} dias a etapa é marcada como parada — o mesmo limite que alimenta a
+                  lista de negócios parados abaixo.
+                </p>
+              </div>
             ) : null}
           </div>
         )}
@@ -581,6 +672,18 @@ export function PipelinePage() {
       </SectionCard>
     </div>
   );
+}
+
+/**
+ * Cor da barra de espera — doc 21 Fase 3.
+ *
+ * Dois estados e não uma rampa: a pergunta que a barra responde é binária ("esta etapa passou
+ * do limite?"), e o comprimento da barra já conta a magnitude. `--danger` é exatamente o
+ * vermelho do `Badge` de risco, para a mesma tela não usar duas linguagens de cor para dizer a
+ * mesma coisa.
+ */
+function corDaEspera(dias: number, limite: number): string {
+  return dias >= limite ? "var(--danger)" : "var(--accent)";
 }
 
 function badgeForDays(days: number | null): BadgeVariant {
