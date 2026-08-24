@@ -74,6 +74,10 @@ const LazyAdminUsersPage = lazyRouteComponent(
   "AdminUsersPage",
 );
 
+const LazyAdminUpdatesPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminUpdatesPage.js"),
+  "AdminUpdatesPage",
+);
 const LazyAdminSubscriptionPage = lazyRouteComponent(
   () => import("../../../pages/admin/AdminSubscriptionPage.js"),
   "AdminSubscriptionPage",
@@ -90,6 +94,13 @@ export const adminSubscriptionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/subscription",
   component: LazyAdminSubscriptionPage,
+});
+
+/** Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8) — Sistema de Atualização de Produção. */
+export const adminUpdatesRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/updates",
+  component: LazyAdminUpdatesPage,
 });
 
 export const adminUsersRoute = createRoute({

@@ -233,4 +233,51 @@ export class AdminClient {
   async removeOrganizationMember(realm: string, orgId: string, userId: string): Promise<void> {
     await this.request("DELETE", `/admin/realms/${realm}/organizations/${orgId}/members/${userId}`);
   }
+
+  /**
+   * Fase 5 do doc 14 (D6, ADR 0013 §2.8) — papel de REALM, fora do catálogo de capacidades de
+   * tenant. `OrgAdminGuard` autoriza `org_admin`, que é admin da PRÓPRIA organização: usá-lo para
+   * o Sistema de Atualização deixaria qualquer admin de qualquer cliente derrubar a instalação
+   * inteira de todos. Um papel de realm não pertence a organização nenhuma, que é exatamente a
+   * propriedade necessária.
+   */
+  async ensureRealmRole(realm: string, name: string, description: string): Promise<void> {
+    // Achado real ao criar o primeiro papel (24/08/2026): `KEYCLOAK_ROLE.DESCRIPTION` é
+    // `varchar(255)` no Postgres do Keycloak, e estourar esse limite não vira um 400 explicando
+    // o campo — vira `{"error":"unknown_error"}` com HTTP 500, e a causa (`value too long for
+    // type character varying(255)`) só aparece no log do container. Checar aqui troca meia hora
+    // de investigação por uma frase.
+    if (description.length > 255) {
+      throw new Error(
+        `descrição do papel "${name}" tem ${description.length} caracteres; o Keycloak aceita no máximo 255 (acima disso responde 500 sem dizer o motivo)`,
+      );
+    }
+    const { status } = await this.request<Record<string, unknown>>("GET", `/admin/realms/${realm}/roles/${encodeURIComponent(name)}`);
+    if (status === 200) {
+      await this.request("PUT", `/admin/realms/${realm}/roles/${encodeURIComponent(name)}`, { name, description });
+      return;
+    }
+    await this.request("POST", `/admin/realms/${realm}/roles`, { name, description });
+  }
+
+  async getRealmRole(realm: string, name: string): Promise<{ id: string; name: string } | null> {
+    const { status, json } = await this.request<{ id: string; name: string }>("GET", `/admin/realms/${realm}/roles/${encodeURIComponent(name)}`);
+    return status === 200 && json ? json : null;
+  }
+
+  async listUserRealmRoles(realm: string, userId: string): Promise<Array<{ id: string; name: string }>> {
+    const { json } = await this.request<Array<{ id: string; name: string }>>(
+      "GET",
+      `/admin/realms/${realm}/users/${userId}/role-mappings/realm`,
+    );
+    return json ?? [];
+  }
+
+  async grantRealmRole(realm: string, userId: string, role: { id: string; name: string }): Promise<void> {
+    await this.request("POST", `/admin/realms/${realm}/users/${userId}/role-mappings/realm`, [role]);
+  }
+
+  async revokeRealmRole(realm: string, userId: string, role: { id: string; name: string }): Promise<void> {
+    await this.request("DELETE", `/admin/realms/${realm}/users/${userId}/role-mappings/realm`, [role]);
+  }
 }

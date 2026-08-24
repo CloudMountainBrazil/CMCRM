@@ -23,3 +23,7 @@ coverage/
 # como ruído permanente no `git status` de quem viesse depois.
 capturas-doc21-fase*/
 production/e2e/capturas-doc21-fase*/
+# Fase 5 do doc 14: capturas da revisão visual da tela de Atualizações — mesma
+# disciplina das do doc 21, que também ficam fora do versionamento.
+capturas-cdc14-fase*/
+production/e2e/capturas-cdc14-fase*/

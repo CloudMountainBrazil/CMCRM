@@ -14,7 +14,8 @@
     "bootstrap": "tsx scripts/bootstrap-realm.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "papel-de-operador": "tsx scripts/papel-de-operador.ts"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",

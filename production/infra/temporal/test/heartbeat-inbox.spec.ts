@@ -353,7 +353,12 @@ describe("Fase 3 — os dois comandos que ganharam executor", () => {
     expect(gravado?.outcome).toBe("registrado_sem_executor");
   });
 
-  it("`apply_update` continua SEM executor, e a linha continua dizendo por quê", async () => {
+  // A afirmação deste caso VENCEU em 24/08/2026: `apply_update` ganhou executor na Fase 5. O caso
+  // foi reescrito, não apagado — o que ele guarda agora é o outro ramo, que continua existindo e
+  // continua importando: o reenvio da mesma rodada roda SEM executores de propósito (para não
+  // abrir recursão), e um `apply_update` que chegue nele precisa continuar dizendo por que não
+  // fez nada. O caminho COM executor está em `update-state.spec.ts`.
+  it("`apply_update` sem executor injetado (o reenvio) segue registrado, dizendo por quê", async () => {
     const commandId = `cmd_teste_${randomUUID()}`;
     idsCriados.push(commandId);
 
@@ -365,6 +370,6 @@ describe("Fase 3 — os dois comandos que ganharam executor", () => {
 
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(gravado?.outcome).toBe("registrado_sem_executor");
-    expect(gravado?.outcome_detail).toContain("Fase 5");
+    expect(gravado?.outcome_detail).toContain("D5");
   });
 });

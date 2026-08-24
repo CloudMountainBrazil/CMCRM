@@ -7,6 +7,14 @@ export interface CmcrmTokenClaims extends JWTPayload {
   org_id?: string[];
   preferred_username?: string;
   email?: string;
+  /**
+   * Fase 5 do doc 14 (D6): papéis de REALM do Keycloak — a única credencial deste sistema que não
+   * pertence a organização nenhuma. É o que autoriza agir sobre o Sistema de Atualização, que é
+   * ato da instalação inteira e não de um tenant (ver `PlatformOperatorGuard`). Chega no access
+   * token pelo mapper `realm roles` do client-scope `roles`, default do client `cmcrm-web` —
+   * conferido ao vivo no realm real antes de o guard passar a depender dele.
+   */
+  realm_access?: { roles?: string[] };
 }
 
 /**

@@ -220,6 +220,23 @@ async function main() {
   // (achado crítico de segurança desta fase, `organizations.service.ts`). Passo opcional,
   // pulado quando `DEV_ORG_ID` não está setado — o runbook de instalação real (doc 11 §2)
   // nunca define essas variáveis.
+  /**
+   * Fase 5 do doc 14 (D6, ADR 0013 §2.8) — o papel que separa LER o Sistema de Atualização de
+   * AGIR nele. Fica aqui, versionado, e não só aplicado ao vivo pela Admin API: foi exatamente
+   * assim que o hardening do realm da Fase 13 se perdeu — recriar o realm o desfazia. Criar o
+   * papel não concede a ninguém; conceder é ato de operação, em `scripts/papel-de-operador.ts`.
+   */
+  await admin.ensureRealmRole(
+    realm,
+    "cmcrm-platform-operator",
+    // Limite real de 255 caracteres (ver `ensureRealmRole`) — o porquê completo desta separação
+    // de permissão está no ADR 0013 §2.8, não cabe e não pertence a um campo de descrição.
+    "Aciona o Sistema de Atualização do CMCRM (atualizar agora, planejar, cancelar). Ler é de org_admin; agir exige este papel de realm, que não pertence a organização nenhuma. Ver ADR 0013 §2.8.",
+  );
+  console.log(
+    'papel de realm "cmcrm-platform-operator" ok (conceder: pnpm --filter infra-keycloak papel-de-operador -- --conceder <usuario>)',
+  );
+
   if (process.env.DEV_ORG_ID) {
     const orgId = requireEnv("DEV_ORG_ID");
     const orgName = requireEnv("DEV_ORG_NAME");

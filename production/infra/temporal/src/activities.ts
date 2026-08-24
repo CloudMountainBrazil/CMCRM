@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { ApplicationFailure } from "@temporalio/common";
 import { sql, type Kysely, type Transaction } from "kysely";
-import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand } from "./platform/cmsaas-client.js";
+import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCommand, fetchReleaseNotes } from "./platform/cmsaas-client.js";
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
+import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
+import { getAppVersion } from "./platform/appVersion.js";
+import { logger } from "./observability/logger.js";
 import {
   confirmarJanelaDeLogs,
   invalidarCacheDoScan,
@@ -2443,6 +2446,38 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // nenhum, que é a mesma classe de defeito da entrega única de mensagem que a Fase 2 tratou.
   if (httpOk) await confirmarJanelaDeLogs(db, payload.janelaAte);
 
+  // Fase 5 (ADR 0013 §2.8): `latest_release` chega em toda resposta, dentro do envelope assinado
+  // v2, e até aqui era VERIFICADO e descartado. A tela de Atualizações roda no processo da API,
+  // que não fala com o CMSaaS — guardar o que ele oferece (e quando isso foi conferido) é o que
+  // faz os dois processos concordarem sobre qual é a versão nova.
+  //
+  // Fora do `if` do inbox de propósito: mesmo uma resposta sem comando nenhum traz `latest_release`
+  // e traz a hora em que ela foi conferida, que é a informação que a tela usa para não apresentar
+  // um dado de até 30 minutos atrás como se fosse de agora.
+  if (httpOk) {
+    try {
+      await registrarReleaseOferecida(db, result.data.latest_release, getAppVersion(), {
+        buscarNotas: (releaseId) =>
+          fetchReleaseNotes({ baseUrl, apiKey }, releaseId).then((r) => ({ ok: r.ok, notes: r.notes })),
+      });
+      // O agendamento ("Planejar atualização") é disparado AQUI, e não por um Schedule próprio:
+      // uma segunda fonte de "quando é hora de atualizar" divergiria da primeira no primeiro fuso
+      // horário mal resolvido. A consequência é a latência de até 1800s, que a tela nomeia.
+      const agendamento = await dispararAgendamentoVencido(db, getAppVersion());
+      if (agendamento.disparou) {
+        logger.info({ detalhe: agendamento.detalhe }, "heartbeat: agendamento de atualização disparado");
+      }
+    } catch (erro) {
+      // Mesma disciplina da coleta (Fase 3): o Sistema de Atualização é informação, e a licença
+      // não pode cair junto com ele. O erro vai para o log com a mensagem em texto — `{ err }`
+      // saiu vazio no log real uma vez, e a causa teve de ser reproduzida à mão.
+      logger.warn(
+        { erro: erro instanceof Error ? erro.message : String(erro) },
+        "heartbeat: não consegui gravar o estado do Sistema de Atualização",
+      );
+    }
+  }
+
   // Fase 4, item 1 — o que o CMSaaS fez com as 14 chaves declaradas. Não silencioso: um
   // catálogo que muda sozinho do lado de lá, sem que ninguém veja, é o mesmo defeito que a
   // Fase 1 corrigiu para `ai_task_config_descartadas`.
@@ -2469,6 +2504,11 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
           await invalidarCacheDoScan(db);
           return "Executado: o cache do laudo foi invalidado, `pnpm audit` roda de novo e o heartbeat é reenviado com o laudo recém-produzido.";
         },
+        // Fase 5 (D5/D7): registra a solicitação, calcula o plano por peça a partir do diff git
+        // real e grava tudo no histórico — sem aplicar, porque não há onde aplicar. O detalhe
+        // devolvido é o que a tela do CMSaaS vai ler em `outcome_detail`, e ele diz "NÃO
+        // aplicado" com todas as letras.
+        aplicarAtualizacao: (payload) => executarApplyUpdate(db, payload, getAppVersion()),
       },
     });
 

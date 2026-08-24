@@ -5,6 +5,7 @@ import { PageHeader } from "design-system";
 export type AdminSection =
   | "organizacao"
   | "subscricao"
+  | "atualizacoes"
   | "usuarios"
   | "equipes"
   | "integracoes"
@@ -46,6 +47,10 @@ const NAV_ITEMS: AdminNavItem[] = [
   // branding" e vem para cá. Logo abaixo dela de propósito: quem procurar plano/contrato onde
   // sempre esteve encontra a vizinha na linha seguinte.
   { section: "subscricao", label: "Subscrição", path: "/app/admin/subscription" },
+  // Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8): Sistema de Atualização de Produção.
+  // Vizinha da Subscrição porque é o mesmo dono de dado — o que o CMSaaS oferece a esta
+  // instalação — e porque quem procura "em que versão eu estou" procura perto do contrato.
+  { section: "atualizacoes", label: "Atualizações", path: "/app/admin/updates" },
   { section: "usuarios", label: "Usuários e equipes", path: "/app/admin/users" },
   { section: "integracoes", label: "Integrações", path: "/app/admin/integrations" },
   // Fase 7 do doc 14: fila de resolução manual das reuniões do Read.ai sem casamento automático.
