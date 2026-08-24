@@ -135,7 +135,7 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      - name: Build de packages/db, infra/keycloak e integrations-security (expõem tipos via dist/)
+      - name: Build de packages/db, infra/keycloak, integrations-security e ai-gateway (expõem tipos via dist/)
         # Achado real ao rodar este workflow no Actions de verdade (PR #1, 2 rounds):
         # "Cannot find module 'db'" e depois "Cannot find module 'infra-keycloak'" — os
         # pacotes do workspace que declaram "types": "./dist/index.d.ts" no package.json
@@ -144,9 +144,13 @@ jobs:
         # existir. `integrations-security` (doc 18 §2 Fase 1, item 4) juntou-se a essa lista
         # ao nascer com o mesmo padrão — mesmo achado se repetiu em CI de verdade (revisor
         # independente da Fase 1 do doc 18, checkout limpo — nunca detectado localmente
-        # porque o host de dev já tinha os 3 dist/ de sessões anteriores). packages/contracts
-        # e infra/temporal não precisam disso (sem campo "types"/dist).
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security run build
+        # porque o host de dev já tinha os 3 dist/ de sessões anteriores). `ai-gateway`
+        # (Fase 4 do doc 14, D11) repetiu o MESMO achado ao nascer — desta vez local, não em
+        # CI: `tsc --noEmit` direto em cada pacote passava limpo porque o dist/ já existia da
+        # sessão que o criou, e só o CI real (checkout limpo, sem dist/ nenhum) revelou a
+        # falta. packages/contracts e infra/temporal não precisam disso (sem campo
+        # "types"/dist).
+        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway run build
       - name: tsc --noEmit em cada pacote
         # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
         # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
