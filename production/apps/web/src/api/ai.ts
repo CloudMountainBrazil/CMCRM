@@ -52,8 +52,10 @@ export interface OrgAiSettingsDto {
   byoConfigured: boolean;
   byoKeyMasked: string | null;
   byoConfiguredAt: string | null;
-  platformKeyConfigured: boolean;
-  activeSource: "byo" | "plataforma" | "nenhuma";
+  // Fase 4 do doc 14 (D11/D17): `platformKeyConfigured` e `activeSource` saíram do retorno real
+  // de `getOrgSettings` — a IA passou a ser sempre fornecida pelo CMSaaS, e qual chave ele usa
+  // por baixo (o pool dele ou a própria da instalação) deixou de ser uma pergunta que o CMCRM
+  // responde. Nenhuma tela lia estes dois campos.
 }
 
 export interface AiRunDto {

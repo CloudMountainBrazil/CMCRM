@@ -14,7 +14,6 @@ import { PermissionsModule } from "../permissions/permissions.module.js";
 import { TasksModule } from "../tasks/tasks.module.js";
 import { AiAgentsController } from "./ai-agents.controller.js";
 import { AiAgentsService } from "./ai-agents.service.js";
-import { AiCredentialsService } from "./ai-credentials.service.js";
 import { AiAgentsTemporalClientService } from "./ai-agents-temporal-client.service.js";
 import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
 
@@ -49,11 +48,13 @@ import { AiApprovalDecisionListener } from "./ai-approval-decision.listener.js";
   controllers: [AiAgentsController],
   providers: [
     AiAgentsService,
-    // Fase 3 (doc 14 §2, D01/D03) — credenciais de IA por provedor (`ai_credentials`).
-    AiCredentialsService,
+    // Fase 4 do doc 14 (D11/D17) — `AiCredentialsService` foi removido: a chave própria da
+    // organização não tem mais caminho de produção (todo consumo passa pelo ai-proxy do
+    // CMSaaS), e quem quiser usar chave própria a cadastra lá, em
+    // `InstallationAiProviderCredential`.
     AiAgentsTemporalClientService,
     AiApprovalDecisionListener,
   ],
-  exports: [AiAgentsService, AiCredentialsService],
+  exports: [AiAgentsService],
 })
 export class AiAgentsModule {}

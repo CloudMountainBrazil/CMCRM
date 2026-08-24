@@ -29,6 +29,7 @@ import {
  */
 
 export type { AiProvider } from "./model-catalog.js";
+import { chatViaGateway, GatewayIndisponivelError, type GatewayOptions, type Atribuicao } from "ai-gateway";
 import {
   computeCostUsd,
   resolveModelSpec,
@@ -971,16 +972,6 @@ function isRetryableStatus(status: number): boolean {
   return status === 408 || status === 409 || status === 429 || status >= 500;
 }
 
-/** `Retry-After` aceita segundos OU uma data HTTP — os dois formatos aparecem em provedores reais. */
-function parseRetryAfterMs(header: string | null): number | null {
-  if (!header) return null;
-  const seconds = Number(header);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MODEL_CALL_MAX_BACKOFF_MS);
-  const date = Date.parse(header);
-  if (!Number.isNaN(date)) return Math.max(0, Math.min(date - Date.now(), MODEL_CALL_MAX_BACKOFF_MS));
-  return null;
-}
-
 /**
  * Fase 2 (revisão de segurança, Médio #1) — o corpo bruto do erro do provedor NUNCA entra na
  * mensagem que será persistida e exibida. Corpos de erro trazem `request_id` interno, trechos
@@ -992,26 +983,22 @@ function redactSecrets(text: string): string {
   return text.replace(/\b(sk|rk)-[A-Za-z0-9_-]{4,}/g, "$1-<redacted>").replace(/Bearer\s+[A-Z0-9._-]+/gi, "Bearer <redacted>");
 }
 
-async function readError(response: Response, provider: string): Promise<ModelCallError> {
-  const body = await response.text().catch(() => "");
-  // `code` e sempre reatribuido nos 2 ramos abaixo antes do primeiro uso (linha com
-  // `code ? ...`) -- o inicializador "" so existia para satisfazer `let`, nunca era lido
-  // (achado real de lint, doc 18 Fase 3 item 2, no-useless-assignment). Declarar sem
-  // inicializador deixa o TS confirmar por analise de fluxo que esta sempre atribuido.
-  let code: string;
-  try {
-    const parsed = JSON.parse(body) as { error?: { code?: string; type?: string } };
-    code = parsed.error?.code ?? parsed.error?.type ?? "";
-  } catch {
-    code = "";
-  }
-  console.error(`[ai-runtime] ${provider} HTTP ${response.status}: ${redactSecrets(body).slice(0, 500)}`);
-  return new ModelCallError(
-    `${provider} falhou: HTTP ${response.status}${code ? ` (${code})` : ""}`,
-    response.status,
-    isRetryableStatus(response.status),
-    parseRetryAfterMs(response.headers.get("retry-after")),
-  );
+// `readError` existia aqui para construir `ModelCallError` a partir do `Response` cru do
+// `fetch` direto ao provedor. Removida na Fase 4 do doc 14 (D11): os três adaptadores passaram a
+// falar com o provedor através do ai-proxy do CMSaaS (`enviarPeloGateway`, mais abaixo), que
+// reclassifica a falha em `ModelCallError` a partir de `GatewayIndisponivelError.providerHttpStatus`.
+//
+// `parseRetryAfterMs` continua — o `Retry-After` cru do provedor atravessa a fronteira do CMSaaS
+// (`GatewayIndisponivelError.providerRetryAfter`) pelo mesmo motivo do status: sem ele, todo
+// backoff cairia no exponencial+jitter, mesmo quando o provedor pediu um tempo exato.
+/** `Retry-After` aceita segundos OU uma data HTTP — os dois formatos aparecem em provedores reais. */
+function parseRetryAfterMs(header: string | null): number | null {
+  if (!header) return null;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, MODEL_CALL_MAX_BACKOFF_MS);
+  const date = Date.parse(header);
+  if (!Number.isNaN(date)) return Math.max(0, Math.min(date - Date.now(), MODEL_CALL_MAX_BACKOFF_MS));
+  return null;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -1058,10 +1045,69 @@ async function callWithRetry(label: string, attemptFn: () => Promise<ModelCallRe
  * modelo por provedor, e recebe `callIdPrefix` para o Gemini, que não devolve id de tool call
  * (ver `callGemini`).
  */
-async function callModel(provider: AiProvider, apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  if (provider === "anthropic") return callAnthropic(apiKey, spec, messages, tools, timeoutMs);
-  if (provider === "gemini") return callGemini(apiKey, spec, messages, tools, callIdPrefix, timeoutMs);
-  return callOpenAi(apiKey, spec, messages, tools, timeoutMs);
+async function callModel(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+  if (provider === "anthropic") return callAnthropic(gateway, atribuicao, spec, messages, tools, timeoutMs);
+  if (provider === "gemini") return callGemini(gateway, atribuicao, spec, messages, tools, callIdPrefix, timeoutMs);
+  return callOpenAi(gateway, atribuicao, spec, messages, tools, timeoutMs);
+}
+
+/**
+ * Fase 4 do doc 14 (D11) — o transporte dos três adaptadores, num lugar só.
+ *
+ * O que mudou nesta fase foi SÓ o transporte: cada adaptador continua montando o corpo no
+ * formato de fio do provedor dele (as conversões entre os três protocolos são a parte cara e
+ * testada deste arquivo, e não saíram do lugar), mas o envio deixou de ser um `fetch` direto ao
+ * provedor com a chave da organização e passou a ser uma chamada ao ai-proxy do CMSaaS.
+ *
+ * É aqui que estava o buraco de bilhetagem que a fase fecha: das três chaves com execuções reais
+ * em produção — `analise-ia`, `qualidade-crm` e `comunicacao` — as três são agentes, e as três
+ * passavam por estes adaptadores. Cem por cento do consumo real do produto saía por fora da
+ * governança.
+ *
+ * `timeoutMs` deixou de ser aplicado aqui e passou a ser do lado do proxy — mantê-lo dos dois
+ * lados faria o mais curto vencer sempre, e o de lá já é maior de propósito (uma conversa com
+ * ferramentas pode legitimamente demorar). O parâmetro continua na assinatura porque o laço o
+ * usa para decidir seu próprio orçamento por passo (`stepTimeoutFor`).
+ */
+async function enviarPeloGateway(
+  gateway: GatewayOptions,
+  atribuicao: Atribuicao,
+  provider: AiProvider,
+  spec: ModelSpec,
+  corpo: Record<string, unknown>,
+  rotulo: string,
+): Promise<any> {
+  try {
+    const resultado = await chatViaGateway(gateway, { taskType: atribuicao.agentKey ?? "agente", provider, model: spec.model, body: corpo }, atribuicao);
+    // O laço roda em Activity do Temporal, então o gateway é `assincrono` e já teria lançado no
+    // catch abaixo. Este ramo guarda a mudança de natureza que alguém possa fazer sem perceber
+    // que o retorno passou a poder ser falha.
+    if (!resultado.ok) throw new Error(`${rotulo}: ${resultado.motivo}`);
+    return resultado.dados.providerResponse;
+  } catch (err) {
+    if (err instanceof GatewayIndisponivelError) {
+      // Reclassifica como `ModelCallError`, com a MESMA distinção definitivo/transitório que
+      // `readError` construía antes desta fase a partir do status cru do `fetch` direto ao
+      // provedor. `callWithRetry` (retry de 3 tentativas dentro de um passo) e o fallback entre
+      // provedores em `activities.ts` dependem dela — sem isto, um `GatewayIndisponivelError`
+      // qualquer cairia no `isAbort || err instanceof TypeError` de `callWithRetry`, que é
+      // `false` para um erro deste tipo, e a chamada nunca seria retentada nem cairia para o
+      // próximo provedor: falharia direto, sempre.
+      //
+      // `providerHttpStatus` nulo (rede, timeout, ou o CMSaaS não conseguiu preservá-lo) vira
+      // `retryable: true` — é a mesma convenção que `callWithRetry` já usa para exceção sem
+      // forma conhecida: um desconhecido é tratado como transitório, nunca como definitivo.
+      const status = err.providerHttpStatus;
+      const retryable = status !== null ? isRetryableStatus(status) : true;
+      // O status entra LITERALMENTE na mensagem, como `readError` sempre fez — é o que permite
+      // grep no log de produção por "HTTP 401" e é o que os testes desta fase (assinatura
+      // /401/, /429/) continuam afirmando: a mensagem humanizada do CMSaaS sozinha não contém
+      // o número.
+      const prefixoStatus = status !== null ? ` (HTTP ${status})` : "";
+      throw new ModelCallError(`${rotulo}: ${err.message}${prefixoStatus}`, status, retryable, parseRetryAfterMs(err.providerRetryAfter));
+    }
+    throw err;
+  }
 }
 
 /**
@@ -1076,33 +1122,27 @@ async function callModel(provider: AiProvider, apiKey: string, spec: ModelSpec, 
  * da execução varia, e vem por último. Isso já é verdade em `runAgentToolLoop`. O retorno
  * real vem em `usage.prompt_tokens_details.cached_tokens` e é o que prova a economia.
  */
-async function callOpenAi(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: spec.model, messages, tools, tool_choice: "auto", parallel_tool_calls: true }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw await readError(response, "OpenAI chat completions (ai-agents)");
-    const body = (await response.json()) as {
-      choices: Array<{ message: ChatMessage }>;
-      usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
-    };
-    const message = body.choices[0]?.message ?? { role: "assistant", content: "" };
-    return {
-      message,
-      usage: {
-        inputTokens: body.usage.prompt_tokens,
-        outputTokens: body.usage.completion_tokens,
-        cachedInputTokens: body.usage.prompt_tokens_details?.cached_tokens ?? 0,
-      },
-    };
-  } finally {
-    clearTimeout(timeout);
-  }
+async function callOpenAi(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+  const body = (await enviarPeloGateway(
+    gateway,
+    atribuicao,
+    "openai",
+    spec,
+    { messages, tools, tool_choice: "auto", parallel_tool_calls: true },
+    "OpenAI chat completions (ai-agents)",
+  )) as {
+    choices: Array<{ message: ChatMessage }>;
+    usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
+  };
+  const message = body.choices?.[0]?.message ?? { role: "assistant", content: "" };
+  return {
+    message,
+    usage: {
+      inputTokens: body.usage?.prompt_tokens ?? 0,
+      outputTokens: body.usage?.completion_tokens ?? 0,
+      cachedInputTokens: body.usage?.prompt_tokens_details?.cached_tokens ?? 0,
+    },
+  };
 }
 
 interface AnthropicContentBlock {
@@ -1135,10 +1175,8 @@ interface AnthropicContentBlock {
  * modelo (`spec.promptCacheMinTokens`): em `claude-haiku-4-5` são 4096 tokens e um prefixo
  * menor NÃO cacheia — sem erro nenhum, só `cache_read_input_tokens: 0`.
  */
-async function callAnthropic(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
+async function callAnthropic(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+  {
     const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
     const wireMessages: Array<{ role: "user" | "assistant"; content: string | AnthropicContentBlock[] }> = [];
     for (const m of messages) {
@@ -1170,23 +1208,24 @@ async function callAnthropic(apiKey: string, spec: ModelSpec, messages: ChatMess
     // definições em `READ_TOOL_SCHEMAS`/terminais já usam.
     const anthropicTools = tools.map((t) => ({ name: t.function.name, description: t.function.description, input_schema: t.function.parameters }));
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "x-api-key": apiKey, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-      body: JSON.stringify({
-        model: spec.model,
+    const body = (await enviarPeloGateway(
+      gateway,
+      atribuicao,
+      "anthropic",
+      spec,
+      {
         max_tokens: 4096,
         // Breakpoint único no fim do system: cacheia `tools` + `system` de uma vez (ver o
         // comentário do cabeçalho da função). Volátil (o alvo da execução) fica em `messages`,
-        // depois do breakpoint, e nunca invalida o prefixo.
+        // depois do breakpoint, e nunca invalida o prefixo. O marcador atravessa o proxy
+        // intacto porque o corpo viaja no formato nativo — era o motivo de a rota `chat` do
+        // CMSaaS ser passagem, e não uma tradução dela.
         system: [{ type: "text", text: systemText, cache_control: { type: "ephemeral" } }],
         messages: wireMessages,
         tools: anthropicTools,
-      }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw await readError(response, "Anthropic messages (ai-agents)");
-    const body = (await response.json()) as {
+      },
+      "Anthropic messages (ai-agents)",
+    )) as {
       content: AnthropicContentBlock[];
       usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number; cache_creation_input_tokens?: number };
     };
@@ -1209,8 +1248,6 @@ async function callAnthropic(apiKey: string, spec: ModelSpec, messages: ChatMess
         cacheWriteTokens: body.usage.cache_creation_input_tokens ?? 0,
       },
     };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
@@ -1242,10 +1279,8 @@ interface GeminiPart {
  * `spec.promptCacheMinTokens` (2048 nos modelos 2.5), sem marcador nenhum na requisição; o
  * retorno vem em `usageMetadata.cachedContentTokenCount`.
  */
-async function callGemini(apiKey: string, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
+async function callGemini(gateway: GatewayOptions, atribuicao: Atribuicao, spec: ModelSpec, messages: ChatMessage[], tools: ToolSchema[], callIdPrefix: string, _timeoutMs: number = STEP_TIMEOUT_MS): Promise<ModelCallResult> {
+  {
     const systemText = messages.filter((m) => m.role === "system").map((m) => m.content ?? "").join("\n\n");
     const toolNameByCallId = new Map<string, string>();
     for (const m of messages) {
@@ -1285,14 +1320,14 @@ async function callGemini(apiKey: string, spec: ModelSpec, messages: ChatMessage
 
     const geminiTools = [{ functionDeclarations: tools.map((t) => ({ name: t.function.name, description: t.function.description, parameters: t.function.parameters })) }];
 
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${spec.model}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": apiKey, "content-type": "application/json" },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: systemText }] }, contents, tools: geminiTools }),
-      signal: controller.signal,
-    });
-    if (!response.ok) throw await readError(response, "Gemini generateContent (ai-agents)");
-    const body = (await response.json()) as {
+    const body = (await enviarPeloGateway(
+      gateway,
+      atribuicao,
+      "gemini",
+      spec,
+      { systemInstruction: { parts: [{ text: systemText }] }, contents, tools: geminiTools },
+      "Gemini generateContent (ai-agents)",
+    )) as {
       candidates: Array<{ content: { parts: GeminiPart[] } }>;
       usageMetadata: { promptTokenCount: number; candidatesTokenCount: number; cachedContentTokenCount?: number };
     };
@@ -1315,15 +1350,31 @@ async function callGemini(apiKey: string, spec: ModelSpec, messages: ChatMessage
         cachedInputTokens: body.usageMetadata.cachedContentTokenCount ?? 0,
       },
     };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
 export async function resolveActorId(db: Kysely<Database>, organizationId: string, email: string): Promise<string | null> {
+  return (await resolveActor(db, organizationId, email)).id;
+}
+
+/**
+ * Fase 4 do doc 14 (D12) — o mesmo usuário, agora também com o NOME.
+ *
+ * O nome vai para `actor_ref` no ai-proxy, e é o que faz o painel de consumo do CMSaaS responder
+ * "Maria Silva gastou US$ 4,10" em vez de "usr_8812 gastou US$ 4,10" — que mandava o operador
+ * procurar em outro produto quem era, toda vez. Até 23/08/2026 o CMSaaS RECUSAVA com 400 qualquer
+ * valor com espaço ou acento; o dono levantou essa restrição, e as consequências de privacidade
+ * estão declaradas em `docs/cdc/07-privacy-security-lgpd.md` do lado de lá e no inventário de
+ * dados deste repositório.
+ *
+ * O id continua sendo o que grava em `ai_runs.created_by_user_id`: quem é dono da execução DENTRO
+ * do CRM é uma pergunta do CRM, e ela se responde por id, não por nome — dois usuários podem se
+ * chamar igual.
+ */
+export async function resolveActor(db: Kysely<Database>, organizationId: string, email: string): Promise<{ id: string | null; nome: string | null }> {
   return withTenant(db, { organizationId }, async (trx) => {
-    const user = await trx.selectFrom("users").select(["id"]).where("email", "=", email).executeTakeFirst();
-    return user?.id ?? null;
+    const user = await trx.selectFrom("users").select(["id", "name"]).where("email", "=", email).executeTakeFirst();
+    return { id: user?.id ?? null, nome: user?.name ?? null };
   });
 }
 
@@ -2373,7 +2424,7 @@ const PROMPT_INJECTION_GUARDRAIL =
  * `no_action` ou `propose_suggestion` (ou, se esgotar os passos, encerra com um resumo real
  * de "limite de passos atingido" — controle real, não decorativo, ADR 0005 §3.7).
  */
-export async function runAgentToolLoop(provider: AiProvider, apiKey: string, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
+export async function runAgentToolLoop(provider: AiProvider, gateway: GatewayOptions, atribuicao: Atribuicao, input: RunAiAgentInput, actorId: string | null, db: Kysely<Database>, options: AgentLoopOptions = {}): Promise<RunAiAgentOutcome> {
   const taskType = taskTypeForAgent(input.agentKey);
   const resolved: ResolvedModel = resolveModelSpec(provider, taskType, options.modelOverrides ?? null);
   const spec = resolved.spec;
@@ -2472,7 +2523,7 @@ export async function runAgentToolLoop(provider: AiProvider, apiKey: string, inp
       // anteriores continua em `usageTotal` — um 429 transitório não descarta mais tokens pagos.
       result = await callWithRetry(
         `${input.agentKey} passo ${step + 1}`,
-        () => callModel(provider, apiKey, spec, messages, tools, `${runCallIdBase}-s${step}`, stepTimeoutFor(input.agentKey)),
+        () => callModel(provider, gateway, atribuicao, spec, messages, tools, `${runCallIdBase}-s${step}`, stepTimeoutFor(input.agentKey)),
         (attempt, delayMs, err) => retryTrace.push({ step: step + 1, attempt, delayMs, error: err instanceof Error ? redactSecrets(err.message).slice(0, 300) : String(err) }),
       );
     } catch (err) {

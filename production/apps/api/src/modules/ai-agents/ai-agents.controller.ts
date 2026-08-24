@@ -1,15 +1,4 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  Inject,
-  Param,
-  Patch,
-  Post,
-  Put,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -19,8 +8,6 @@ import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { AiGovernanceGuard } from "../permissions/ai-governance.guard.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { AiAgentsService } from "./ai-agents.service.js";
-import { AiCredentialsService } from "./ai-credentials.service.js";
-import { UpsertAiCredentialDto } from "./dto/upsert-ai-credential.dto.js";
 import { RunAgentDto } from "./dto/run-agent.dto.js";
 import { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js";
 import { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
@@ -29,10 +16,7 @@ import { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 @ApiTags("ai-agents")
 @Controller("ai")
 export class AiAgentsController {
-  constructor(
-    @Inject(AiAgentsService) private readonly aiAgents: AiAgentsService,
-    @Inject(AiCredentialsService) private readonly aiCredentials: AiCredentialsService,
-  ) {}
+  constructor(@Inject(AiAgentsService) private readonly aiAgents: AiAgentsService) {}
 
   @Get("org-settings")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)
@@ -59,60 +43,12 @@ export class AiAgentsController {
     return this.aiAgents.updateOrgSettings(tenantContext, dto);
   }
 
-  /**
-   * Fase 3 (doc 14 §2, escopo 1 / decisões D01+D03) — credenciais de IA por provedor.
-   *
-   * A leitura exige `AiGovernanceGuard` (mesma porta da tela de IA) e **toda escrita exige
-   * `OrgAdminGuard`**, que é literalmente o "só admin" de D03. Nenhum endpoint aqui devolve a
-   * chave: `AiCredentialsService` só expõe `configured`/`maskedHint`/estado do teste, e o
-   * `audit_log` é escrito pelo trigger da migration 0040 (com o ciphertext removido da trilha),
-   * não por um INSERT manual que um caminho novo possa esquecer.
-   */
-  @Get("credentials")
-  @UseGuards(JwtAuthGuard, AiGovernanceGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Credenciais de IA da organização — SEMPRE os 3 provedores (D01), chave nunca retornada (D03), com estado do último teste real e a verificação do adaptador",
-  })
-  listCredentials(@TenantCtx() tenantContext: TenantContext) {
-    return this.aiCredentials.list(tenantContext);
-  }
-
-  @Put("credentials/:provider")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Cadastra/troca a chave de UM provedor sem afetar os outros (D01) — write-only, entra como não testada",
-  })
-  upsertCredential(
-    @TenantCtx() tenantContext: TenantContext,
-    @ViewerEmail() viewerEmail: string,
-    @Param("provider") provider: string,
-    @Body() dto: UpsertAiCredentialDto,
-  ) {
-    return this.aiCredentials.upsert(tenantContext, viewerEmail, provider, dto.apiKey);
-  }
-
-  @Delete("credentials/:provider")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
-  @ApiBearerAuth()
-  @ApiOperation({ summary: "Remove a credencial de um provedor (D03, registrado em audit_log)" })
-  removeCredential(@TenantCtx() tenantContext: TenantContext, @Param("provider") provider: string) {
-    return this.aiCredentials.remove(tenantContext, provider);
-  }
-
-  @Post("credentials/:provider/test")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Testar conexão REAL com o provedor (D03): autenticação sem custo + chamada mínima de geração; grava o resultado inclusive quando reprova",
-  })
-  testCredential(@TenantCtx() tenantContext: TenantContext, @Param("provider") provider: string) {
-    return this.aiCredentials.test(tenantContext, provider);
-  }
+  // Fase 4 do doc 14 (D11/D17) — os endpoints de credenciais de IA por provedor
+  // (`GET/PUT/DELETE /ai/credentials/:provider`, `POST /ai/credentials/:provider/test`) foram
+  // REMOVIDOS. Nenhuma tela do CMCRM os consumia (a rota web `/admin/ai/credentials` já era um
+  // redirect para `/admin/ai/usage` desde antes desta fase), e o caminho que eles alimentavam —
+  // `ai_credentials` — não tem mais consumidor real: todo agente passa pelo ai-proxy do CMSaaS.
+  // Quem quiser usar chave própria a cadastra lá, em Subscrição.
 
   @Get("agents")
   @UseGuards(JwtAuthGuard, AiGovernanceGuard)

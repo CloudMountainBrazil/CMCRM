@@ -208,14 +208,10 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
   integration_custom_email_connections: "contém credencial cifrada de e-mail",
   integration_calendar_connections: "contém credencial cifrada de calendário",
   /**
-   * Fase 3 do doc 14: mesma política das tabelas de integração acima. `ai_credentials` guarda a
-   * chave de API do provedor de LLM do cliente e `integration_settings` guarda o blob cifrado de
-   * segredos de integração — os dois cifrados com a chave GLOBAL da instalação
-   * (`INTEGRATIONS_TOKEN_ENCRYPTION_KEY`). Ciphertext fora do perímetro, com chave mestra
-   * reutilizada por toda a instalação, é o risco que motivou excluir as outras. No restore, as
-   * credenciais são recadastradas pela Administração.
+   * `ai_credentials` foi REMOVIDA na Fase 4 do doc 14 (D11/D17, migration 0072) — não existe
+   * mais como tabela, então não aparece mais aqui. A entrada existiu desde a Fase 3, pelo mesmo
+   * motivo das outras (ciphertext cifrado com a chave GLOBAL da instalação, fora do perímetro).
    */
-  ai_credentials: "contém credencial cifrada de provedor de IA",
   integration_settings: "contém segredo cifrado de integração",
   document_chunks: "embeddings derivados, reproduzíveis a partir dos documentos",
   job_runs: "dado da instalação, não do tenant",
@@ -243,9 +239,10 @@ export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
    * por toda a instalação, é o risco que motivou excluir `integration_connections`.
    *
    * **Fase 3 do doc 14**: aquela coluna foi REMOVIDA (migration 0040) — as credenciais viraram uma
-   * linha por provedor em `ai_credentials`, que está excluída como TABELA em
-   * `EXCLUDED_TABLES_REASON` acima. A entrada aqui deixou de ter alvo e sai, para ninguém ler esta
-   * lista e concluir que a proteção continua sendo por coluna: ela agora é por tabela.
+   * linha por provedor em `ai_credentials`. **Fase 4 (D11/D17, migration 0072)**: `ai_credentials`
+   * também foi removida — não sobrou credencial de LLM do cliente em tabela nenhuma deste banco.
+   * A entrada aqui deixou de ter alvo e sai, para ninguém ler esta lista e concluir que a proteção
+   * continua sendo por coluna: ela não é nem por coluna nem por tabela — o dado não existe mais.
    *
    * ⚠ Se um dia uma coluna de segredo voltar a `organizations`, é aqui que ela entra.
    */

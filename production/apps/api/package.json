@@ -38,6 +38,7 @@
     "@temporalio/client": "1.21.1",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
+    "ai-gateway": "workspace:*",
     "db": "workspace:*",
     "fastify": "^5.2.1",
     "googleapis": "174.0.0",

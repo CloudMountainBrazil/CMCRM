@@ -1,13 +1,13 @@
 import { IsBoolean, IsNumber, IsObject, IsOptional, Min } from "class-validator";
 
 /**
- * Fase 3 (doc 14 §2, decisão D01) — as chaves de API **saíram deste DTO**. Cadastrar credencial
- * agora é `POST /ai/credentials/:provider` (`AiCredentialsService`), uma por provedor, porque a
- * chave única que vivia em `organizations.ai_byo_*` não conseguia representar D01 ("uma por
- * provider, até 3") e deixava o fallback entre provedores da Fase 2 sem matéria-prima.
+ * As chaves de API não vivem neste DTO. Até a Fase 3 (doc 14 §2, D01) elas ficavam em
+ * `ai_credentials`, uma por provedor, cadastradas por `POST /ai/credentials/:provider`. A Fase 4
+ * (D11/D17) removeu essa tabela: com o proxy de IA obrigatório, a chave que roda a chamada é a
+ * do CMSaaS, e quem quiser usar chave própria a cadastra lá (Subscrição), não aqui.
  *
- * O que sobra aqui é a configuração de IA que não é credencial. `modelOverrides` é novo e fecha
- * a pendência §4.3 item 18 (`organizations.ai_model_overrides` existia como coluna, respeitada
+ * O que sobra aqui é a configuração de IA que não é credencial. `modelOverrides` fecha a
+ * pendência §4.3 item 18 (`organizations.ai_model_overrides` existia como coluna, respeitada
  * pelo runtime, e só era editável por SQL).
  */
 export class UpdateOrgAiSettingsDto {

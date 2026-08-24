@@ -1,4 +1,5 @@
-import { computeCostUsd, resolveModelSpec } from "../ai/model-catalog.js";
+import { gerarTextoViaGateway, type GatewayOptions } from "ai-gateway";
+import { resolveModelSpec } from "../ai/model-catalog.js";
 
 export interface BriefingUsage {
   inputTokens: number;
@@ -30,54 +31,67 @@ export interface MeetingBriefing {
  * específica e isolada deste módulo, com `response_format: json_object` para devolver um
  * objeto estruturado real, sem parsing frágil de texto livre.
  */
-export async function generateMeetingBriefing(apiKey: string, input: { title: string; attendeeNames: string[]; transcript: string }): Promise<{ briefing: MeetingBriefing; usage: BriefingUsage }> {
-  const response = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-    body: JSON.stringify({
+/**
+ * Fase 4 do doc 14 (D11) — deixou de falar direto com a OpenAI e passou a ir pelo ai-proxy do
+ * CMSaaS.
+ *
+ * Esta chamada SEMPRE coube nas rotas que já existiam: é um `chat/completions` com
+ * `response_format: json_object`, que é exatamente o que `generate-json` faz. O que faltava não
+ * era caminho técnico, era a decisão — e enquanto ela saía daqui direto, o custo dela não gerava
+ * linha em `ai_proxy_usage_logs` do CMSaaS.
+ *
+ * O que se perde na tradução, e está declarado: o proxy recebe um `prompt` único, então o par
+ * system+user vira um texto só. O conteúdo é o mesmo, na mesma ordem; o que muda é que a
+ * instrução deixa de viajar no campo `system`. Para este briefing isso não altera o resultado
+ * (é uma instrução de formato, seguida por um conteúdo), e a alternativa — um campo `system`
+ * próprio no contrato do proxy — só se justificaria com mais de um chamador precisando dele.
+ *
+ * `usage.costUsd` passa a ser o COBRADO pelo CMSaaS: `computeCostUsd` estimava por conta própria,
+ * e manter os dois daria dois números para a mesma chamada, sendo que o que a organização paga é
+ * o de lá.
+ */
+export async function generateMeetingBriefing(
+  gateway: GatewayOptions,
+  input: { title: string; attendeeNames: string[]; transcript: string },
+): Promise<{ briefing: MeetingBriefing; usage: BriefingUsage }> {
+  const instrucao =
+    "Você resume reuniões comerciais de CRM B2B em português do Brasil. Responda só com um objeto JSON " +
+    '{"summary": string, "actionItems": string[]} — summary é um resumo objetivo de até 3 frases; ' +
+    "actionItems é uma lista curta de próximos passos concretos mencionados na transcrição (pode ser vazia se a transcrição não tiver conteúdo semântico real).";
+  const conteudo =
+    `Reunião: "${input.title}"\n` +
+    `Participantes: ${input.attendeeNames.join(", ") || "não informado"}\n` +
+    `Transcrição:\n${input.transcript || "(transcrição vazia)"}`;
+
+  const resultado = await gerarTextoViaGateway(
+    gateway,
+    {
+      taskType: "sistema:briefing-reuniao",
+      provider: "openai",
       model: BRIEFING_MODEL,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "Você resume reuniões comerciais de CRM B2B em português do Brasil. Responda só com um objeto JSON " +
-            '{"summary": string, "actionItems": string[]} — summary é um resumo objetivo de até 3 frases; ' +
-            "actionItems é uma lista curta de próximos passos concretos mencionados na transcrição (pode ser vazia se a transcrição não tiver conteúdo semântico real).",
-        },
-        {
-          role: "user",
-          content: `Reunião: "${input.title}"\nParticipantes: ${input.attendeeNames.join(", ") || "não informado"}\nTranscrição:\n${input.transcript || "(transcrição vazia)"}`,
-        },
-      ],
-    }),
-  });
-  if (!response.ok) {
-    throw new Error(`OpenAI chat completions (briefing) falhou: ${response.status} ${await response.text()}`);
-  }
-  const body = (await response.json()) as {
-    choices: Array<{ message: { content: string } }>;
-    usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
-  };
-  const raw = body.choices[0]?.message.content ?? "{}";
+      prompt: `${instrucao}\n\n${conteudo}`,
+      json: true,
+    },
+    { agentKey: "sistema:briefing-reuniao", triggerType: "automation" }
+  );
+  // A Activity que chama isto é `assincrono`, então uma falha já teria sido lançada pelo gateway.
+  // Este ramo guarda a mudança de natureza que alguém possa fazer sem perceber.
+  if (!resultado.ok) throw new Error(resultado.motivo);
+
   let parsed: { summary?: string; actionItems?: string[] };
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(resultado.dados.text || "{}");
   } catch {
-    parsed = { summary: raw, actionItems: [] };
+    parsed = { summary: resultado.dados.text, actionItems: [] };
   }
-  // Fase 2: cache de prompt da OpenAI é automático (prefixo estável ≥1024 tokens); o system
-  // prompt deste briefing é idêntico em toda reunião, então o desconto aparece sozinho aqui.
-  const cachedInputTokens = body.usage.prompt_tokens_details?.cached_tokens ?? 0;
-  const usage = {
-    inputTokens: body.usage.prompt_tokens,
-    outputTokens: body.usage.completion_tokens,
-    cachedInputTokens,
-    costUsd: computeCostUsd(BRIEFING_MODEL_SPEC, {
-      inputTokens: body.usage.prompt_tokens,
-      outputTokens: body.usage.completion_tokens,
-      cachedInputTokens,
-    }),
+  const usage: BriefingUsage = {
+    inputTokens: resultado.dados.inputTokens,
+    outputTokens: resultado.dados.outputTokens,
+    // O proxy não devolve a contagem de tokens cacheados nesta rota (só na de conversa), então o
+    // campo fica em 0 — e 0 aqui significa "não sabemos", não "não houve cache". O desconto real,
+    // se houve, já está DENTRO do custo cobrado, que é calculado do lado do CMSaaS.
+    cachedInputTokens: 0,
+    costUsd: resultado.custoCobradoUsd,
   };
   return { briefing: { summary: parsed.summary ?? "", actionItems: parsed.actionItems ?? [] }, usage };
 }

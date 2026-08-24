@@ -1,0 +1,23 @@
+{
+  "name": "ai-gateway",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Fase 4 do doc 14 (D11) — o ÚNICO caminho pelo qual o CMCRM fala com um provedor de IA: o ai-proxy do CMSaaS. Pacote compartilhado, e não uma cópia por processo, pelo mesmo motivo de integrations-security: apps/api e infra/temporal chamam IA, e duas cópias do cliente divergiriam no primeiro campo novo. Cada consumidor importa o dist/ compilado.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "typescript": "6.0.3",
+    "vitest": "^3.2.4"
+  }
+}

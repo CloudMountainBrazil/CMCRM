@@ -45,6 +45,7 @@
     "@temporalio/common": "1.21.1",
     "@temporalio/worker": "1.21.1",
     "@temporalio/workflow": "1.21.1",
+    "ai-gateway": "workspace:*",
     "db": "workspace:*",
     "googleapis": "174.0.0",
     "imapflow": "^1.6.6",

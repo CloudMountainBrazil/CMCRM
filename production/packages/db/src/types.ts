@@ -569,40 +569,6 @@ export interface NotificationsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
-/**
- * Fase 3 (doc 14 §2, migration 0040, decisão D01) — **uma credencial de IA por provedor**.
- * Substitui `organizations.ai_byo_*`, que só sabia guardar UMA chave por organização (cadastrar
- * a da Anthropic apagava a da OpenAI) e por isso deixava o fallback entre provedores da Fase 2
- * sem matéria-prima.
- *
- * Write-only (D03): `api_key_ciphertext` **nunca** volta ao front. A API devolve
- * `configured`/`maskedHint`/estado do teste. Decifrar só acontece no worker (chamada real) e no
- * "testar conexão".
- */
-export interface AiCredentialsTable {
-  id: Generated<string>;
-  organization_id: string;
-  /** 'openai' | 'anthropic' | 'gemini'. */
-  provider: string;
-  /** AES-256-GCM com `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, a mesma chave de `integrations`. */
-  api_key_ciphertext: string;
-  /** Últimos 4 caracteres, gravados no cadastro — o único resquício que pode voltar ao front. */
-  masked_hint: string | null;
-  configured_at: ColumnType<Date, string | undefined, string>;
-  configured_by_user_id: string | null;
-  /**
-   * Estado do último "testar conexão" REAL. Complementa (não substitui) `PROVIDER_VERIFICATION`:
-   * aquele é a verdade sobre o ADAPTADOR (igual em toda instalação), estes são a verdade sobre
-   * ESTA credencial nesta organização. Nulo = nunca testada.
-   */
-  last_test_at: ColumnType<Date, string | undefined | null, string | null> | null;
-  last_test_ok: boolean | null;
-  last_test_model: string | null;
-  /** Mensagem já sanitizada — nunca o corpo cru do provedor (Médio corrigido na Fase 2). */
-  last_test_error: string | null;
-  updated_at: ColumnType<Date, string | undefined, never>;
-}
-
 /** Fase 3 (doc 14 §2, migration 0041) — feriados por organização, usados pelo SLA em dias úteis. */
 export interface OrganizationHolidaysTable {
   id: Generated<string>;
@@ -1929,7 +1895,9 @@ export interface Database {
   job_runs: JobRunsTable;
   data_retention_policies: DataRetentionPoliciesTable;
   data_subject_requests: DataSubjectRequestsTable;
-  ai_credentials: AiCredentialsTable;
+  // ai_credentials REMOVIDA na Fase 4 do doc 14 (D11/D17, migration 0072) — a chave própria
+  // da organização deixou de ter caminho de produção; quem quiser usar a própria chave a
+  // cadastra em `InstallationAiProviderCredential`, no banco do CMSaaS.
   organization_holidays: OrganizationHolidaysTable;
   platform_settings: PlatformSettingsTable;
   approval_tiers: ApprovalTiersTable;

@@ -10,6 +10,7 @@ import {
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
 import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { transcreverViaGateway, gerarEmbeddingsViaGateway, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
 import { capturePipelineHealthSnapshots } from "./health/pipeline-health-snapshot.js";
@@ -47,10 +48,8 @@ export type { RetentionSweepResult };
 import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
 import { extractPdfText } from "./documents/pdf.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
-import { embedTexts } from "./documents/embeddings.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
 import { extractCnpjFromImage } from "./ai/cnpj-vision.js";
-import { transcribeWithOpenAiWhisper } from "./transcription/openai-whisper.js";
 import { createGoogleOAuth2Client, getGmailProfileEmailAddress, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken, watchCalendar, watchGmail } from "./integrations/google-adapter.js";
 import {
   GraphThrottledError,
@@ -72,7 +71,7 @@ import {
   type ReadaiTopic,
 } from "./integrations/readai-matching.js";
 import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyncSource, type CalendarSyncResult } from "./integrations/calendar-sync.js";
-import { ModelCallError, resolveActorId, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
+import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
 import { triggerCommunicationAgentRun, triggerInboundTriageAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
@@ -994,10 +993,46 @@ function getStorageRoot(): string {
   return root;
 }
 
-function requireOpenAiKey(): string {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("OPENAI_API_KEY ausente — reaproveitado do Spike 5, ver ADR 0010 §3");
-  return apiKey;
+/**
+ * Fase 4 do doc 14 (D11) — `requireOpenAiKey` NÃO existe mais, e a remoção é o ponto.
+ *
+ * Ela devolvia `process.env.OPENAI_API_KEY` e era usada por cinco caminhos que falavam direto com
+ * a OpenAI. Cada um deles gastava dinheiro que não gerava linha em `ai_proxy_usage_logs` do
+ * CMSaaS — o painel de lá mostrava US$ 0,0029 do botão de teste enquanto o produto tinha gasto
+ * US$ 0,079 de verdade. O dono resolveu isso com uma regra categórica em 23/08/2026: toda chamada
+ * de IA passa pelo CMSaaS.
+ *
+ * Esta função é o que sobrou no lugar: o endereço e a credencial do gateway, relidos POR EXECUÇÃO
+ * (mesma disciplina de `resolveCmsaasApiKey`, sem cache de propósito — com cache, trocar a chave
+ * pela tela valeria na API e não no worker, que é um processo longo).
+ *
+ * `natureza` é D16, e é o único parâmetro: decide o que acontece quando o CMSaaS não responde.
+ * Ver o cabeçalho de `packages/ai-gateway/src/gateway.ts`.
+ */
+/**
+ * Os modelos das tarefas de SISTEMA (as `sistema:*`), agora explícitos num lugar só.
+ *
+ * Estavam espalhados como literais dentro de cada chamada e repetidos na linha de `ai_runs` logo
+ * abaixo dela — o mesmo nome escrito duas vezes por tarefa, que é como um deles vira mentira: a
+ * chamada mudaria de modelo e a linha gravada continuaria dizendo o antigo. Com o proxy, o nome
+ * do modelo também é o que precifica a chamada do lado do CMSaaS, então errá-lo deixou de ser um
+ * detalhe de registro.
+ */
+const EMBEDDING_PROVIDER = "openai";
+const EMBEDDING_MODEL = "text-embedding-3-small";
+const TRANSCRICAO_PROVIDER = "openai";
+const TRANSCRICAO_MODEL = "whisper-1";
+
+async function opcoesDoGateway(natureza: NaturezaDaChamada): Promise<GatewayOptions> {
+  const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+  const { apiKey } = await resolveCmsaasApiKey(getDb());
+  if (!apiKey) {
+    throw new Error(
+      "A IA está indisponível: a chave da instalação no CMSaaS não está configurada. " +
+        "Um administrador precisa cadastrá-la em Administração → Subscrição."
+    );
+  }
+  return { baseUrl, apiKey, natureza };
 }
 
 // --- documents ---------------------------------------------------------------------------
@@ -1048,22 +1083,38 @@ export async function embedDocumentChunksActivity(input: { texts: string[]; orga
   const db = input.organizationId ? getDb() : null;
   if (db && input.organizationId) await assertAiAllowance(db, input.organizationId, "embeddings-documento");
 
-  const { vectors, usage } = await embedTexts(requireOpenAiKey(), input.texts);
+  // Fase 4 do doc 14 (D18): esta chamada não tinha caminho pelo proxy até agora — o endpoint é
+  // `/v1/embeddings` e devolve um VETOR, que nenhuma das três rotas de chat sabia transportar. A
+  // rota nova é o que permite D11 valer aqui em vez de declarar exceção.
+  //
+  // Activity do Temporal, então `assincrono`: uma falha propaga e o retry do orquestrador cuida.
+  const resultado = await gerarEmbeddingsViaGateway(
+    await opcoesDoGateway("assincrono"),
+    { taskType: "sistema:embeddings-documento", provider: EMBEDDING_PROVIDER, model: EMBEDDING_MODEL, texts: input.texts },
+    { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
+  );
+  // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
+  // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
+  if (!resultado.ok) throw new Error(resultado.motivo);
+  const { vectors, inputTokens } = resultado.dados;
 
   if (db && input.organizationId) {
     await recordSystemAiRun(db, input.organizationId, {
       task: "embeddings-documento",
       targetType: "document",
       targetId: input.documentId ?? null,
-      provider: "openai",
-      model: "text-embedding-3-small",
-      tokensInput: usage.inputTokens,
-      costUsd: usage.costUsd,
+      provider: EMBEDDING_PROVIDER,
+      model: EMBEDDING_MODEL,
+      tokensInput: inputTokens,
+      // O custo gravado passa a ser o COBRADO pelo CMSaaS, não o estimado por nós: é o que a
+      // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
+      // daria dois números para a mesma chamada, e o do cliente seria o errado.
+      costUsd: resultado.custoCobradoUsd,
       summary: { chunks: input.texts.length },
     });
   }
 
-  return { vectors, totalCostUsd: usage.costUsd };
+  return { vectors, totalCostUsd: resultado.custoCobradoUsd };
 }
 
 /**
@@ -1105,7 +1156,7 @@ export async function extractCnpjFromImageActivity(input: ExtractCnpjFromImageIn
   // (`finishCnpjOcrRunActivity`), que roda uma única vez, com sucesso ou com falha definitiva.
   await assertAiAllowance(db, input.organizationId, "ocr-cnpj");
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { cnpj, usage, model } = await extractCnpjFromImage(requireOpenAiKey(), data, input.mimeType);
+  const { cnpj, usage, model } = await extractCnpjFromImage(await opcoesDoGateway("assincrono"), data, input.mimeType);
   return {
     cnpj,
     model,
@@ -1260,21 +1311,38 @@ export async function transcribeMeetingRecordingActivity(input: TranscribeMeetin
   await assertAiAllowance(db, input.organizationId, "transcricao-reuniao");
 
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  const { text, durationSeconds, usage } = await transcribeWithOpenAiWhisper(requireOpenAiKey(), data, input.declaredMimeType);
+
+  // Fase 4 do doc 14 (D18): a outra das duas que não tinham caminho pelo proxy. O endpoint é
+  // `/v1/audio/transcriptions`, e a cobrança é POR MINUTO de áudio — a rota nova do CMSaaS
+  // aprendeu essa forma de precificar junto com a rota em si.
+  const resultado = await transcreverViaGateway(
+    await opcoesDoGateway("assincrono"),
+    {
+      taskType: "sistema:transcricao-reuniao",
+      provider: TRANSCRICAO_PROVIDER,
+      model: TRANSCRICAO_MODEL,
+      mimeType: input.declaredMimeType,
+      base64Data: data.toString("base64"),
+    },
+    { agentKey: "sistema:transcricao-reuniao", triggerType: "automation" }
+  );
+  if (!resultado.ok) throw new Error(resultado.motivo);
+  const { text, audioSeconds: durationSeconds } = resultado.dados;
 
   // Fase 2: `usage.costUsd` era calculado e devolvido, e ninguém gravava — o gasto real de
-  // transcrição não existia em `ai_runs` nem no acumulado mensal.
+  // transcrição não existia em `ai_runs` nem no acumulado mensal. Fase 4: o custo passa a ser o
+  // COBRADO pelo CMSaaS, que é o que a organização paga.
   await recordSystemAiRun(db, input.organizationId, {
     task: "transcricao-reuniao",
     targetType: "meeting",
     targetId: input.meetingId ?? null,
-    provider: "openai",
-    model: "whisper-1",
-    costUsd: usage.costUsd,
+    provider: TRANSCRICAO_PROVIDER,
+    model: TRANSCRICAO_MODEL,
+    costUsd: resultado.custoCobradoUsd,
     summary: { durationSeconds, characters: text.length },
   });
 
-  return { text, provider: "openai:whisper-1", durationSeconds, costUsd: usage.costUsd };
+  return { text, provider: `${TRANSCRICAO_PROVIDER}:${TRANSCRICAO_MODEL}`, durationSeconds, costUsd: resultado.custoCobradoUsd };
 }
 
 export interface GenerateBriefingInput {
@@ -1291,7 +1359,10 @@ export async function generateMeetingBriefingActivity(input: GenerateBriefingInp
   const db = getDb();
   await assertAiAllowance(db, input.organizationId, "briefing-reuniao");
 
-  const { briefing, usage } = await generateMeetingBriefing(requireOpenAiKey(), input);
+  // Fase 4 do doc 14 (D11): o briefing SEMPRE coube nas rotas antigas do proxy — é um
+  // chat/completions com `response_format: json_object`, que é exatamente `generate-json`. O que
+  // faltava não era caminho, era a decisão de usá-lo.
+  const { briefing, usage } = await generateMeetingBriefing(await opcoesDoGateway("assincrono"), input);
 
   // Fase 2: o `usage` real (tokens de entrada/saída + custo) era simplesmente descartado aqui.
   await recordSystemAiRun(db, input.organizationId, {
@@ -1903,55 +1974,38 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
     return { status: "orcamento_excedido" };
   }
 
-  // Fase 2 (doc 14 §2, "modelo por tarefa ... com fallback entre provedores") — credenciais
-  // REAIS disponíveis, na ordem de preferência.
+  // Fase 4 do doc 14 (D11/D17) — `ai_credentials` foi REMOVIDA (migration 0072): não há mais
+  // credencial própria por provedor guardada no CMCRM. Toda chamada passa pelo ai-proxy do
+  // CMSaaS, que resolve a chave real (pool compartilhado ou, se a instalação cadastrou a
+  // própria em `InstallationAiProviderCredential`, essa) — o CMCRM não precisa mais saber para
+  // qual provedor "tem credencial", porque a resposta passou a ser sempre "todos, via o mesmo
+  // gateway". A LISTA de provedores a tentar continua existindo — é o fallback da Fase 2, que
+  // segue valioso: se o pool do CMSaaS não atender OpenAI de forma definitiva (401/403/404),
+  // cai para Anthropic, depois Gemini.
   //
-  // **Fase 3 (doc 14 §2, decisão D01) — a lista finalmente pode ter três entradas.** Até aqui a
-  // única credencial própria vivia em `organizations.ai_byo_*` (uma por organização: cadastrar a
-  // chave da Anthropic apagava a da OpenAI), então este fallback nunca tinha mais de duas
-  // opções — a BYO única e a chave de plataforma. Agora as credenciais são uma linha por
-  // provedor em `ai_credentials` (migration 0040) e o mecanismo passa a ter matéria-prima de
-  // verdade: se a OpenAI recusar de forma definitiva (401/403/404), cai para Anthropic, e depois
-  // para Gemini.
-  //
-  // Ordem: as credenciais próprias na ordem canônica de `AI_PROVIDERS`, e a chave de plataforma por
-  // último — ela é compartilhada, então usar a do cliente antes é o comportamento correto.
-  //
-  // ⚠ A ordem NÃO considera o override de modelo por tarefa (`ai_model_overrides`), e isso é um
-  // achado da revisão de segurança desta fase: uma organização com override para Anthropic e
-  // credencial OpenAI cadastrada roda na OpenAI. Ordenar por provedor preferido do tipo de tarefa é
-  // trabalho pendente, registrado no §4.3.
+  // ⚠ A ordem NÃO considera o override de modelo por tarefa (`ai_model_overrides`) — mesmo
+  // achado da revisão de segurança de fases anteriores, ainda registrado como pendente no §4.3.
   const AI_PROVIDERS: AiProvider[] = ["openai", "anthropic", "gemini"];
-  const credentials: Array<{ provider: AiProvider; apiKey: string; origin: "byo" | "plataforma" }> = [];
-
-  const ownCredentialRows = await withTenant(db, { organizationId }, (trx) =>
-    trx
-      .selectFrom("ai_credentials")
-      .select(["provider", "api_key_ciphertext as apiKeyCiphertext"])
-      .execute(),
-  );
-  for (const provider of AI_PROVIDERS) {
-    const row = ownCredentialRows.find((candidate) => candidate.provider === provider);
-    if (!row) continue;
-    try {
-      credentials.push({ provider, apiKey: decryptSecret(row.apiKeyCiphertext), origin: "byo" });
-    } catch {
-      // Credencial cifrada com outra `INTEGRATIONS_TOKEN_ENCRYPTION_KEY` (rotação de segredo sem
-      // recadastro). Pular é melhor que abortar a execução inteira: o fallback ainda pode
-      // atender por outro provedor, e o administrador vê o problema no "Testar conexão".
-    }
-  }
-  if (process.env.OPENAI_API_KEY && !credentials.some((c) => c.provider === "openai")) {
-    credentials.push({ provider: "openai", apiKey: process.env.OPENAI_API_KEY, origin: "plataforma" });
-  }
-  if (credentials.length === 0) {
-    await finishAiRun(db, organizationId, input.runId, { status: "sem_provedor", output: { reason: "nenhuma credencial de IA configurada (nem credencial própria por provedor nem OPENAI_API_KEY de plataforma)" } });
-    return { status: "sem_provedor" };
-  }
-  const provider = credentials[0]!.provider;
+  const provider = AI_PROVIDERS[0]!;
   const modelOverrides = parseModelOverrides(org.modelOverrides);
 
-  const actorId = await resolveActorId(db, organizationId, input.requestedByUserEmail);
+  const gateway = await opcoesDoGateway("assincrono");
+  const actor = await resolveActor(db, organizationId, input.requestedByUserEmail);
+  const actorId = actor.id;
+  // D12 (23/08/2026) — atribuição com nome legível, enviada ao CMSaaS em toda chamada. Antes
+  // desta fase, `actor_ref`/`agent_key`/`trigger_type` eram sempre nulos nas 118 chamadas
+  // registradas em produção; o painel de consumo não tinha como dizer QUEM gastou.
+  //
+  // `actorRef` é o NOME (`actor.nome`), quando existe — se o usuário não tiver nome cadastrado,
+  // cai para o e-mail, que ainda identifica melhor que nada; nunca fica vazio quando há um
+  // requisitante humano. Gatilho automático (`SYSTEM_TRIGGER_EMAIL`) não tem usuário: `actorRef`
+  // fica ausente e `triggerType` diz "automation" — é o próprio agente que gasta, não uma pessoa.
+  const atribuicao: Atribuicao = {
+    actorRef: isAutomaticTrigger ? null : (actor.nome ?? input.requestedByUserEmail),
+    agentKey: input.agentKey,
+    triggerType: isAutomaticTrigger ? "automation" : "user",
+  };
+
   const runtimeInput: RunAiAgentInput = {
     runId: input.runId,
     organizationId,
@@ -1984,11 +2038,15 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
   if (input.mode === "dry_run") {
     outcome = await runAgentDryRun(provider, runtimeInput, actorId, db, loopOptions);
   } else {
+    // Fase 4 (D11/D17): a lista que se percorre não é mais "credenciais que a organização
+    // cadastrou" — é sempre a canônica dos 3 provedores, porque o CMSaaS é quem decide qual
+    // credencial real atende cada um. `gateway`/`atribuicao` são os MESMOS em toda tentativa: é
+    // uma única chave (a da instalação no CMSaaS), não uma por provedor.
     let lastDefinitiveError: unknown = null;
     let selected: RunAiAgentOutcome | null = null;
-    for (const credential of credentials) {
+    for (const tentativa of AI_PROVIDERS) {
       try {
-        selected = await runAgentToolLoop(credential.provider, credential.apiKey, runtimeInput, actorId, db, loopOptions);
+        selected = await runAgentToolLoop(tentativa, gateway, atribuicao, runtimeInput, actorId, db, loopOptions);
         break;
       } catch (err) {
         const partial = (err as { partialOutcome?: RunAiAgentOutcome }).partialOutcome;
@@ -2000,17 +2058,17 @@ export async function runAiAgentActivity(input: RunAiAgentActivityInput): Promis
           // Deixa o Temporal retentar (`workflows.ts` já configura o retry da Activity).
           await finishAiRun(db, organizationId, input.runId, {
             status: "em_execucao",
-            errorMessage: `falha transitória em ${credential.provider} (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
+            errorMessage: `falha transitória em ${tentativa} (HTTP ${status ?? "?"}) — aguardando retry do Temporal: ${err instanceof Error ? err.message.slice(0, 500) : String(err)}`,
           });
           throw err;
         }
-        console.warn(`[ai-runtime] provedor ${credential.provider} recusou definitivamente (HTTP ${status ?? "?"}); tentando o próximo provedor disponível`);
+        console.warn(`[ai-runtime] provedor ${tentativa} recusou definitivamente (HTTP ${status ?? "?"}); tentando o próximo provedor disponível`);
         lastDefinitiveError = err;
       }
     }
     if (!selected) {
       const message = lastDefinitiveError instanceof Error ? lastDefinitiveError.message : String(lastDefinitiveError);
-      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "nenhum provedor de IA disponível atendeu a execução" }, errorMessage: message.slice(0, 1000) });
+      await finishAiRun(db, organizationId, input.runId, { status: "falha", output: { reason: "nenhum provedor de IA disponível atendeu a execução (via CMSaaS)" }, errorMessage: message.slice(0, 1000) });
       return { status: "falha" };
     }
     outcome = selected;
@@ -2299,6 +2357,8 @@ export interface CmsaasHeartbeatResult {
     /** Um segundo envio aconteceu porque um comando do CMSaaS pediu coleta forçada. */
     reenviadoPorComando: boolean;
   };
+  /** Fase 4, item 1 — o que o CMSaaS fez com o catálogo de tarefas de IA declarado neste heartbeat. */
+  catalogoDeTarefasAdotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
 }
 
 /**
@@ -2382,6 +2442,14 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   // cobriu janela nenhuma — avançar aqui apagaria aqueles logs para sempre, sem erro em lugar
   // nenhum, que é a mesma classe de defeito da entrega única de mensagem que a Fase 2 tratou.
   if (httpOk) await confirmarJanelaDeLogs(db, payload.janelaAte);
+
+  // Fase 4, item 1 — o que o CMSaaS fez com as 14 chaves declaradas. Não silencioso: um
+  // catálogo que muda sozinho do lado de lá, sem que ninguém veja, é o mesmo defeito que a
+  // Fase 1 corrigiu para `ai_task_config_descartadas`.
+  const catalogoAdotado = httpOk ? (result.data.ai_task_catalog_adotado ?? null) : null;
+  if (catalogoAdotado && (catalogoAdotado.acrescentadas.length || catalogoAdotado.removidas.length || catalogoAdotado.atualizadas.length)) {
+    console.info(`[heartbeat] catálogo de tarefas de IA adotado pelo CMSaaS: ${JSON.stringify(catalogoAdotado)}`);
+  }
 
   let inbox: CmsaasHeartbeatResult["inbox"];
   let reenviadoPorComando = false;

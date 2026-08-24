@@ -8,6 +8,7 @@ import { coletarLogsRecentes, type LogParaHeartbeat } from "./logs-collector.js"
 import { rodarScanDeVulnerabilidade, type LaudoDeVulnerabilidade } from "./vulnerability-scan.js";
 import { coletarConfigSnapshot, coletarSystemInfo } from "./system-info.js";
 import type { HeartbeatRequest } from "./cmsaas-client.js";
+import { catalogoDeTarefasDeIa } from "./catalogo-de-tarefas.js";
 
 /**
  * Fase 3 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1 — a montagem do corpo do
@@ -157,6 +158,10 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
   const body: HeartbeatRequest = {
     system_info: coletarSystemInfo(),
     logs: coleta.logs as unknown as Record<string, unknown>[],
+    // Fase 4, item 1 (ADR 0013 §2.6) — enviado em TODO heartbeat, não só no primeiro: é barato
+    // (upsert de 14 linhas) e autocorretivo — se o catálogo do CMSaaS um dia divergir do real
+    // por qualquer motivo, o próximo heartbeat conserta sozinho.
+    ai_task_catalog: catalogoDeTarefasDeIa(),
   };
   if (scan.laudo) body.vulnerabilities = scan.laudo;
   if (configSnapshot) body.config_snapshot = configSnapshot;

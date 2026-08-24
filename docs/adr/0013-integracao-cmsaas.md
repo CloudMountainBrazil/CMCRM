@@ -108,19 +108,50 @@ A decisão **D02** do doc 14 (Fase 3) fixou dois caminhos de custo lado a lado:
 organização). **Essa decisão fica superada**: o dono escolheu tornar o proxy obrigatório, para que o
 consumo seja medido inteiro e o markup incida sobre tudo.
 
-Consequências que esta decisão cria, e que precisam de resposta **antes** de qualquer código:
+As três consequências que esta decisão criava foram **respondidas pelo dono em 23/08/2026**, antes
+de qualquer código da Fase 4, e viraram D16, D17 e D18 no §2 do doc 14 do CMSaaS.
 
-1. **Disponibilidade.** Toda chamada de IA passa a depender da rede até `saasmanager-01`. Se o
-   CMSaaS cair ou ficar lento, a IA do CMCRM para junto. Degradar, enfileirar ou recusar? **Não
-   decidido.**
-2. **Destino de `ai_credentials`** (migration 0040). A Fase 3 do doc 14 construiu credencial por
-   organização, write-only, com teste de conexão e auditoria por trigger. Se a chave própria sai do
-   caminho de produção: remover, manter como fallback, ou manter para outro uso? **Não decidido.**
-3. **Cobertura.** O ai-proxy expõe `generate-text`, `generate-json` e `search-web`. Duas tarefas do
-   CMCRM não são texto: `sistema:transcricao-reuniao` (áudio) e `sistema:embeddings-documento`
-   (vetor) — o próprio catálogo do CMSaaS as marca com capacidades `audio` e `embedding`. **Se não
-   houver caminho por proxy para elas, esta decisão não pode valer para 100% do consumo**, e volta
-   ao dono.
+1. **Disponibilidade** → **D16: híbrido por natureza da chamada.** O caminho **síncrono** — copiloto,
+   Meu Dia, comando em linguagem natural — **recusa** com mensagem clara, porque um usuário parado
+   diante da tela precisa saber que a IA está indisponível e por quê. O caminho **assíncrono** —
+   briefing de reunião, análise agendada, agente de inbound, tudo que já roda em Activity do
+   Temporal — **enfileira e retenta**, que é o comportamento nativo do Temporal e não exige
+   mecanismo novo. **Nenhum dos dois cai na chave própria**: um fallback silencioso tira o gasto da
+   governança exatamente no momento em que ninguém está observando, e faria a tela de consumo do
+   CMSaaS mentir por omissão.
+2. **Destino de `ai_credentials`** → **D17: removida, com a função reposta no CMSaaS.** É essa
+   tabela que permite ao CMCRM gastar por fora sem gerar linha em `AiProxyUsageLog` — e é por isso
+   que o painel do CMSaaS mostra US$ 0,0029 do botão de teste enquanto o CMCRM gastou US$ 0,079 de
+   verdade. Quem quiser usar a própria chave passa a cadastrá-la em
+   `InstallationAiProviderCredential`, **que já existe no CMSaaS** e faz a mesma coisa (a chave da
+   instalação vence o pool do fornecedor), com a diferença de que o consumo é registrado. Não é
+   corrigir removendo: a função continua existindo, do outro lado da fronteira, onde ela não fura a
+   conta.
+3. **Cobertura** → medida antes de decidir, e **D18: as duas rotas que faltavam são construídas.**
+   A medição corrigiu o próprio enunciado desta seção. São **seis** os caminhos de saída do CMCRM
+   para a OpenAI, e a conta é 4 a 2:
+
+   | caminho | endpoint HTTP real | modalidade | cabia no proxy? |
+   |---|---|---|---|
+   | `infra/temporal/src/ai/agent-runtime.ts` (os 10 agentes) | `/v1/chat/completions` | texto | sim |
+   | `infra/temporal/src/documents/briefing.ts` | `/v1/chat/completions` | texto | sim |
+   | `infra/temporal/src/ai/cnpj-vision.ts` | `/v1/chat/completions` | imagem | sim |
+   | `apps/api/src/modules/cnpj-enrichment/vision-cnpj-extractor.ts` | `/v1/chat/completions` | imagem | sim |
+   | `infra/temporal/src/transcription/openai-whisper.ts` | `/v1/audio/transcriptions` | áudio | **não** |
+   | `infra/temporal/src/documents/embeddings.ts` | `/v1/embeddings` | vetor | **não** |
+
+   A **imagem** — que esta seção não listava e que o §4 do doc 14 dava como candidata a ficar de
+   fora — **tem** caminho: `ProxyRequestSchema` aceita `files` e o cliente do proxy monta bloco de
+   visão nos três provedores nativos. O que não tinha caminho é o que estava certo aqui, áudio e
+   vetor, e não por falta de campo: as três rotas são todas `chat/completions`, e nenhuma sabe
+   devolver um vetor nem falar com `/v1/audio/transcriptions`.
+
+   O dono recusou a exceção declarada e formulou a regra assim: *"toda chamada de IA deve passar
+   pelo CMSaaS. Como vou bilhetar?"*. Era a alternativa cara — a precificação do proxy só sabia
+   cobrar por token de entrada e de saída, e áudio se cobra **por minuto**, embedding só por
+   **entrada**. Declarar exceção teria sido barato, porque as duas modalidades tinham **zero**
+   execuções em produção no dia da decisão; e teria deixado a fronteira aberta para o dia em que o
+   primeiro cliente subisse uma gravação.
 
 ### 2.6 — O catálogo de tarefas de IA passa a ter uma fonte só
 
@@ -301,6 +332,62 @@ negócio; escrever continua sendo exclusividade do papel migrator, que é o pont
 `Promise.all` do snapshot virou `allSettled`: três perguntas independentes não devem ter um
 destino comum.
 
+## 2.11 — Decisões que a execução da Fase 4 acrescentou
+
+### 2.11.1 — Eram seis caminhos de IA, não dois, e um deles (imagem) já cabia
+
+O §4 do doc 14 media dois caminhos fora do proxy (áudio, vetor) como o risco não resolvido. A
+medição feita antes de qualquer código da Fase 4 achou **seis** caminhos de saída de IA no CMCRM
+inteiro, dos quais quatro (os 10 agentes, o briefing, e as DUAS cópias do OCR de CNPJ por
+visão — `infra/temporal/src/ai/cnpj-vision.ts` para quem tem organização, e
+`apps/api/.../vision-cnpj-extractor.ts` para o wizard de Setup, antes de existir organização) já
+cabiam nas rotas de chat existentes. Os dois que não cabiam eram exatamente os que o §4 nomeava.
+
+O SEXTO caminho (`vision-cnpj-extractor.ts`) só apareceu no meio da execução, ao conferir a
+contagem de arquivos alterados contra a medição original — e é o único caminho síncrono (D16) do
+lado da API: roda no wizard de Setup, sem organização, sem `ai_runs` para registrar custo.
+
+### 2.11.2 — Uma quarta rota nova no CMSaaS, não prevista: `POST /ai-proxy/chat`
+
+D18 previa duas rotas novas (áudio, embedding). Uma terceira se revelou necessária para D11 valer
+para os 10 agentes: eles rodam um laço de tool-calling multi-turno (`messages`, `tools`,
+`tool_choice`, `parallel_tool_calls`) que não cabe em `prompt: string`. A rota é **passagem**, não
+tradução — o corpo viaja no formato nativo do provedor, e o CMSaaS controla credencial, destino e
+conta; as três conversões de protocolo (OpenAI/Anthropic/Gemini) continuam vivendo só no CMCRM,
+onde já eram testadas.
+
+### 2.11.3 — A classificação definitivo/transitório precisou atravessar o proxy explicitamente
+
+Antes desta fase, um erro do provedor chegava ao CMCRM com o `Response` cru do `fetch` direto —
+`readError()` construía `ModelCallError` com o status HTTP real e o `Retry-After`, e essa
+distinção decidia entre retentar (3 tentativas com backoff) e cair para o próximo provedor (Fase
+2). Com o proxy, o CMSaaS sempre responde 502/504 do PRÓPRIO chamador — o status real do provedor
+se perderia. `providerHttpStatus` e `providerRetryAfter` passaram a viajar explicitamente nas
+respostas de erro do CMSaaS (`provider_http_status`, `provider_retry_after`), e
+`enviarPeloGateway` (agent-runtime.ts) os usa para reconstruir o mesmo `ModelCallError` de antes.
+
+### 2.11.4 — `ai_credentials` removida por completo, não só desativada
+
+D17 foi implementado como remoção real: tabela (migration `0072`, reversível), serviço, DTOs,
+controller e o comentário write-only-com-motivo do schema — reescrito para explicar por que a
+regra que ele descrevia foi superada, não apagado. Nenhuma tela do CMCRM lia
+`configuredProviders`/`activeSource`/`platformKeyConfigured`, campos que dependiam da tabela — a
+remoção não deixou órfão nenhum visível.
+
+Um defeito real só apareceu no primeiro heartbeat de produção com o catálogo cheio: o id de
+`ProductAiTaskCatalogEntry` era derivado truncando o hex da CHAVE, e duas chaves reais
+(`inteligencia-oportunidade`/`inteligencia-conta`) compartilham os primeiros 12 caracteres —
+colidiam, e o segundo `upsert` derrubava o heartbeat inteiro com 500. Corrigido trocando por
+`randomId()`, com caso de regressão exercitando exatamente as duas chaves reais.
+
+### 2.11.5 — Item 5 do escopo (`ai_task_config` no heartbeat) não foi implementado
+
+A única instalação real do CMCRM (`inst_bed57121b7635e0c`) tem `ia_kb` habilitado, e o próprio
+heartbeat.ts do CMSaaS descarta esse campo INTEIRO quando `ia_kb` está ligado (achado da Fase 1,
+§6 do doc 14) — não há como provar a adoção contra uma instalação real. Construir sem essa prova
+seria "deve funcionar", que a regra de ouro da frente proíbe. Fica registrado como dívida com
+dono no §5 do doc 14.
+
 ## 3. Alternativas descartadas
 
 - **Fronteira no agrupamento de erro** (CMCRM dono do grupo, CMSaaS recebendo só o agregado) —
@@ -334,6 +421,7 @@ destino comum.
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 1.3 | 24/08/2026 | §2.5, §2.6, §2.7 executadas (Fase 4). D16/D17/D18 respondidas antes do código. Acrescenta o §2.11 com cinco decisões que a execução impôs: eram seis caminhos de IA, não dois; uma quarta rota nova (`POST /ai-proxy/chat`, passagem de tool-calling); a classificação definitivo/transitório teve de atravessar o proxy explicitamente; `ai_credentials` removida por completo, com um defeito real de colisão de id só achado pelo heartbeat de produção; e o item 5 do escopo (`ai_task_config`) ficou fora, por não haver instalação real sem `ia_kb` contra a qual provar a adoção. Prova de fechamento real: login OIDC completo + TOTP real, execução do agente `analise-ia` aparecendo no CMSaaS com `actor_ref="Admin CMCRM Dev"`. |
 | 1.2 | 23/08/2026 | §2.1 executada (Fase 3). Acrescenta o §2.10 com quatro decisões que a execução impôs: a fonte de log escolhida com as três alternativas descartadas por escrito; o formato do `pnpm audit`, que não é o do `npm audit` e expôs um defeito silencioso de reconciliação no CMSaaS; os dois comandos que ganharam executor com reenvio na mesma rodada; e o `grant select` em `kysely_migration` que faltava para o `config_snapshot` existir. |
 | 1.1 | 23/08/2026 | §2.2, §2.3 e §2.4 executadas (Fase 2). Acrescenta o §2.9 com quatro decisões que a execução impôs — a maior delas o achado CDC14-F2-001: a assinatura Ed25519 de comandos do CMSaaS não cobria o conteúdo dos comandos, por causa do replacer-array do `JSON.stringify`, e a mitigação CMS-001 nunca esteve valendo. |
 | 1.0 | 23/08/2026 | Primeira versão. 15 decisões fechadas com o dono no intake. Supersede D02 do doc 14. Registra 4 achados medidos (`app_version` literal; instalação pendurada em cliente e plano do PreSales com contrato nulo; catálogos de tarefa de IA divergentes 6×14 com descarte silencioso; 1 `apply_update` parado em `delivered`). Duas decisões deixadas explicitamente em aberto, bloqueando a Fase 4. |
