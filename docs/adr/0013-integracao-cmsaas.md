@@ -200,6 +200,14 @@ de propósito.
   Consequência declarada: **aplicar e reverter de fato não terão prova real** nesta frente. O que se
   prova é o contrato e a tela.
 
+> **Executada em 24/08/2026 (Fase 5).** Tudo acima foi construído, e o que a execução acrescentou
+> está no §2.12. A consequência declarada se confirmou por inteiro: as nove linhas de
+> `platform_update_history` dizem `nao_aplicado`, e dizem por quê. O contrato está exercitado até o
+> comando confirmado — release por produto, `latest_release` persistida, tela, agendamento
+> disparado, `apply_update` entregue e confirmado, plano por peça calculado do diff real.
+
+
+
 ## 2.9 — Decisões que a execução da Fase 2 acrescentou
 
 Registradas aqui porque mudam o desenho, e não foram previstas no intake.
@@ -388,6 +396,105 @@ heartbeat.ts do CMSaaS descarta esse campo INTEIRO quando `ia_kb` está ligado (
 seria "deve funcionar", que a regra de ouro da frente proíbe. Fica registrado como dívida com
 dono no §5 do doc 14.
 
+## 2.12 — Decisões que a execução da Fase 5 acrescentou
+
+### 2.12.1 — O plano de rollback deixou de ser texto e passou a ser derivado do diff git
+
+§2.8 enuncia D7 em uma frase por peça, e isso vale enquanto alguém lê o documento antes de agir.
+`packages/update-plan` (pacote novo do workspace, consumido por `apps/api` e `infra/temporal` — o
+mesmo padrão de `integrations-security` e `ai-gateway`) transforma a decisão em algo que a máquina
+produz sozinha, a partir do conjunto de arquivos que mudaram entre a versão instalada e a release
+alvo, e que a tela mostra **antes** de o administrador decidir.
+
+A razão de o diff decidir, e não uma lista fixa de passos: *"tocar o Keycloak só se ele foi tocado"*
+é uma condição sobre o **conteúdo da atualização**, não sobre a instalação. Uma lista fixa ou
+reaplica o Keycloak sempre — risco gratuito num realm de produção — ou nunca o reaplica, e a
+atualização que muda um client OIDC quebra o login sem que o plano tivesse avisado.
+
+Duas peças **nunca** dependem do diff, de propósito: o **Temporal** entra em todo plano com o verbo
+`drenar` (o worker roda o código que está sendo trocado sob ele), e o **banco de teste** entra em
+todo plano com `nao_tocar` — está escrito exatamente porque é a peça que alguém incluiria por
+engano, já que a URL dele mora no mesmo arquivo de configuração que a do banco da aplicação e
+difere por uma porta.
+
+### 2.12.2 — `apply_update` ganhou executor, e o que ele executa é registrar
+
+O comando saiu de `registrado_sem_executor`, e isso **não** significa que uma atualização passou a
+ser aplicada. O executor valida o alvo, calcula o plano por peça e grava tudo em
+`platform_update_history` com o desfecho `nao_aplicado` e o motivo por extenso — porque não existe
+servidor de produção do CMCRM (D5).
+
+A distinção está no vocabulário do banco, e é deliberada: `outcome = executado` em
+`platform_commands` significa **o executor rodou**; `outcome = nao_aplicado` em
+`platform_update_history` significa **nada foi trocado**. Sem os dois, um `completed` na tela do
+CMSaaS lido daqui a um ano seria entendido como "o CMCRM foi atualizado". `nao_aplicado` é desfecho
+de primeira classe, e não um erro: enquanto D5 valer, é o desfecho **correto** e o mais frequente —
+chamá-lo de `falhou` faria a tela mentir na direção oposta.
+
+O caminho de aplicação existe como uma trava de configuração explícita
+(`CMCRM_UPDATE_APPLY_ENABLED`), e não como um `if` que alguém precisa lembrar de trocar: o dia em
+que o servidor existir, o que falta escrever é o executor, não o contrato.
+
+### 2.12.3 — `latest_release` era verificado e descartado
+
+Desde a Fase 2 o CMCRM verifica a assinatura de `{commands, latest_release}` — e jogava fora o
+conteúdo de `latest_release`. A tela de Atualizações roda no processo da **API**, que não fala com
+o CMSaaS de 1800s em 1800s; guardar o que ele oferece (migration `0073`) é o que faz os dois
+processos concordarem sobre qual é a versão nova.
+
+A versão **em execução** é gravada pelo mesmo caminho, e pelo worker, que é quem já a calcula
+(`getAppVersion`, `git describe`). A API deliberadamente **não** recalcula: um segundo caminho para
+o mesmo campo é exatamente como `app_version` passou um ano afirmando `gate-f-fase12` (Fase 1).
+
+Uma release que deixa de ser oferecida (retratada, ou canal mudou) **limpa** os campos em vez de
+deixar a última conhecida: uma tela oferecendo uma versão que o CMSaaS já retirou é pior do que uma
+tela dizendo que não há versão nova.
+
+### 2.12.4 — A latência é resolvida em dois lugares diferentes, porque são dois problemas
+
+O item 5 do escopo da Fase 5 (S4c) pedia: *ou o intervalo cai, ou a tela diz que "agora" leva até 30
+minutos*. A execução separou dois casos que a formulação juntava:
+
+- **"Atualizar agora" não tem latência nenhuma**: a ação força um heartbeat **antes** de decidir.
+  Sem isso ela decidiria sobre uma release que pode ter sido retratada há vinte minutos. É o mesmo
+  desenho que a Fase 3 usou para `force_log_collection` (reenviar na mesma rodada).
+- **O agendamento tem, e a tela o diz onde se agenda**: quem dispara o horário vencido é o próprio
+  heartbeat. Não há um Schedule próprio no Temporal para isso de propósito — seria uma segunda
+  fonte de "quando é hora de atualizar", e as duas divergiriam no primeiro fuso horário mal
+  resolvido.
+
+Além disso, a tela exibe a **idade** da informação ao lado dela ("conferida há menos de um minuto"),
+em vez de apresentar um dado de até meia hora atrás como se fosse de agora.
+
+### 2.12.5 — O papel de realm precisou de dois guards, não de um
+
+`PlatformOperatorGuard` (papel `cmcrm-platform-operator`, lido de `realm_access.roles` no JWT que
+`JwtAuthGuard` já verificou por RS256) **não substitui** `OrgAdminGuard`: as rotas de ação usam os
+dois, nesta ordem. Ter o papel de realm sem ser administrador de organização nenhuma não deveria
+bastar para agir sobre a instalação de um cliente, e já se sabia que ser admin de um cliente não
+basta. São condições independentes, e as duas precisam valer.
+
+O papel é lido do **token**, e não de uma tabela, porque `users` é por organização (com RLS) — um
+direito que atravessa organizações não pode morar nela sem virar mentira de escopo.
+
+**Achado real ao criar o papel**: o Keycloak responde `HTTP 500` com `{"error":"unknown_error"}`
+quando a descrição de um papel passa de **255 caracteres** (limite do `varchar` de
+`KEYCLOAK_ROLE.DESCRIPTION`); a causa só aparece no log do container. `ensureRealmRole` passou a
+checar antes e a dizer o motivo. O papel também entrou no `bootstrap-realm.ts`, versionado — foi
+exatamente assim que o hardening do realm da Fase 13 se perdeu: recriar o realm o desfazia.
+
+### 2.12.6 — Uma fronteira entre produtos que só existiu depois de a Fase 5 criá-la
+
+`GET /heartbeat/releases/:id`, no CMSaaS, não recortava por produto: a chave de qualquer instalação
+lia as notas de qualquer release publicada, inclusive de outro produto. Isso nunca se manifestou
+porque só o PreSales tinha release — a Fase 5 criou a primeira do CMCRM e, com ela, a fronteira.
+Corrigido do lado do CMSaaS, com o caso **cruzado** sob teste (a instalação do produto A não lê a
+release do produto B), no mesmo desenho de prova que a Fase 3 usou nas telas agregadas.
+
+Registrado aqui, e não só no doc 14, porque é a rota da qual esta tela depende para não pedir que o
+administrador aceite uma atualização às cegas: "existe a versão v0.5.0" sem dizer o que ela muda é
+um botão, não uma decisão.
+
 ## 3. Alternativas descartadas
 
 - **Fronteira no agrupamento de erro** (CMCRM dono do grupo, CMSaaS recebendo só o agregado) —
@@ -421,6 +528,7 @@ dono no §5 do doc 14.
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 1.4 | 24/08/2026 | §2.8 executada (Fase 5), fechando a frente em 5 de 5. Acrescenta o §2.12 com seis decisões que a execução impôs: o plano de rollback derivado do diff git em vez de texto; `apply_update` com executor que REGISTRA sem aplicar, e o vocabulário de banco que separa as duas coisas; `latest_release` que era verificado e descartado; a latência resolvida em dois lugares diferentes porque são dois problemas; o papel de realm exigindo DOIS guards e não um (com o 500 opaco do Keycloak acima de 255 caracteres de descrição); e uma fronteira entre produtos que só passou a existir quando a primeira release do CMCRM foi criada. **Não provado, e escrito como não provado: aplicar e reverter de verdade (D5).** |
 | 1.3 | 24/08/2026 | §2.5, §2.6, §2.7 executadas (Fase 4). D16/D17/D18 respondidas antes do código. Acrescenta o §2.11 com cinco decisões que a execução impôs: eram seis caminhos de IA, não dois; uma quarta rota nova (`POST /ai-proxy/chat`, passagem de tool-calling); a classificação definitivo/transitório teve de atravessar o proxy explicitamente; `ai_credentials` removida por completo, com um defeito real de colisão de id só achado pelo heartbeat de produção; e o item 5 do escopo (`ai_task_config`) ficou fora, por não haver instalação real sem `ia_kb` contra a qual provar a adoção. Prova de fechamento real: login OIDC completo + TOTP real, execução do agente `analise-ia` aparecendo no CMSaaS com `actor_ref="Admin CMCRM Dev"`. |
 | 1.2 | 23/08/2026 | §2.1 executada (Fase 3). Acrescenta o §2.10 com quatro decisões que a execução impôs: a fonte de log escolhida com as três alternativas descartadas por escrito; o formato do `pnpm audit`, que não é o do `npm audit` e expôs um defeito silencioso de reconciliação no CMSaaS; os dois comandos que ganharam executor com reenvio na mesma rodada; e o `grant select` em `kysely_migration` que faltava para o `config_snapshot` existir. |
 | 1.1 | 23/08/2026 | §2.2, §2.3 e §2.4 executadas (Fase 2). Acrescenta o §2.9 com quatro decisões que a execução impôs — a maior delas o achado CDC14-F2-001: a assinatura Ed25519 de comandos do CMSaaS não cobria o conteúdo dos comandos, por causa do replacer-array do `JSON.stringify`, e a mitigação CMS-001 nunca esteve valendo. |
