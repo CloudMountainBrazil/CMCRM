@@ -304,6 +304,38 @@ export async function checkCmsaasConnection(opts: CmsaasClientOptions): Promise<
   }
 }
 
+/**
+ * `GET /heartbeat/releases/:id` — as notas completas da release que o CMSaaS está oferecendo a
+ * esta instalação. Não vêm no heartbeat de propósito (o corpo dele é deliberadamente leve e roda
+ * a cada 1800s); são buscadas quando a release oferecida MUDA, e guardadas com o resto do estado.
+ *
+ * Existe para a tela de Atualizações não pedir que o administrador aceite uma atualização às
+ * cegas: "existe a versão v0.5.0" sem dizer o que ela muda é um botão, não uma decisão.
+ *
+ * Falha de rede não é erro fatal aqui — a tela mostra a versão nova sem as notas, e tenta de novo
+ * no heartbeat seguinte. Perder as notas é perder contexto; derrubar o heartbeat por causa delas
+ * seria perder a licença.
+ */
+export async function fetchReleaseNotes(
+  opts: CmsaasClientOptions,
+  releaseId: string,
+): Promise<{ ok: boolean; notes?: string; version?: string; name?: string | null; message?: string }> {
+  try {
+    const response = await fetch(`${opts.baseUrl}/api/heartbeat/releases/${encodeURIComponent(releaseId)}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${opts.apiKey}` },
+    });
+    if (response.status !== 200) {
+      const data = (await response.json().catch(() => ({}))) as { message?: string };
+      return { ok: false, message: data.message ?? `HTTP ${response.status}` };
+    }
+    const data = (await response.json()) as { release_notes_md?: string; version?: string; name?: string | null };
+    return { ok: true, notes: data.release_notes_md, version: data.version, name: data.name ?? null };
+  } catch (error) {
+    return { ok: false, message: `falha de rede ao buscar as notas da release: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
 export interface AiProxyCallInput {
   task_type: string;
   provider: string;

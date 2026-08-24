@@ -1,13 +1,18 @@
-import { Body, Controller, Get, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Inject, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
+import { PlatformOperatorGuard } from "../permissions/platform-operator.guard.js";
+import { AuthClaims } from "../identity/infrastructure/auth-claims.decorator.js";
+import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
 import { PlatformOperationsService } from "./platform-operations.service.js";
 import { SubscriptionService } from "./subscription.service.js";
 import { UpdateCmsaasApiKeyDto } from "./dto/update-cmsaas-api-key.dto.js";
+import { ScheduleUpdateDto } from "./dto/schedule-update.dto.js";
+import { UpdatesService } from "./updates.service.js";
 
 /**
  * `GET /platform-operations/status` (doc 10 §3 Fase 12, doc 07 §2.17) — alimenta "Dados e
@@ -24,6 +29,8 @@ export class PlatformOperationsController {
     private readonly platformOperations: PlatformOperationsService,
     @Inject(SubscriptionService)
     private readonly subscription: SubscriptionService,
+    @Inject(UpdatesService)
+    private readonly updates: UpdatesService,
   ) {}
 
   @Get("status")
@@ -123,5 +130,71 @@ export class PlatformOperationsController {
   })
   forceHeartbeat() {
     return this.subscription.forceHeartbeat();
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8, decisão D6) — Administração →
+  // Atualizações.
+  //
+  // A fronteira de permissão aqui é DUPLA, e é o ponto da decisão D6: **ler** o Sistema de
+  // Atualização é de `org_admin` (é informação da instalação que um administrador precisa ter);
+  // **agir** exige, ALÉM disso, o papel de realm `cmcrm-platform-operator`. Os dois guards juntos,
+  // nunca um só: `org_admin` sozinho deixaria o admin de um cliente trocar a versão da instalação
+  // de todos, e o papel de realm sozinho autorizaria agir sem ser administrador de nada.
+  // -------------------------------------------------------------------------------------------
+
+  @Get("updates")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Versão em execução, versão oferecida pelo CMSaaS, idade dessa informação, agendamento e o plano por peça da atualização",
+  })
+  getUpdateStatus(@AuthClaims() claims: CmcrmTokenClaims) {
+    return this.updates.getStatus(claims);
+  }
+
+  @Get("updates/history")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Histórico de solicitações de atualização, com o desfecho real de cada uma",
+  })
+  getUpdateHistory(@Query("limit") limit?: string) {
+    return this.updates.listarHistorico(limit ? Number(limit) : undefined);
+  }
+
+  @Post("updates/apply-now")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, PlatformOperatorGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Solicita a atualização agora. Força um heartbeat antes de decidir, para não agir sobre um dado de até 30 minutos atrás.",
+  })
+  applyUpdateNow(
+    @AuthClaims() claims: CmcrmTokenClaims,
+    @TenantCtx() tenantContext: TenantContext,
+  ) {
+    return this.updates.aplicarAgora(claims, tenantContext);
+  }
+
+  @Post("updates/schedule")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, PlatformOperatorGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Planeja a atualização para uma data e hora futuras" })
+  scheduleUpdate(
+    @AuthClaims() claims: CmcrmTokenClaims,
+    @TenantCtx() tenantContext: TenantContext,
+    @Body() body: ScheduleUpdateDto,
+  ) {
+    return this.updates.agendar(claims, tenantContext, body.paraQuando);
+  }
+
+  @Delete("updates/schedule")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard, PlatformOperatorGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Cancela o agendamento existente" })
+  cancelScheduledUpdate() {
+    return this.updates.cancelarAgendamento();
   }
 }

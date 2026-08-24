@@ -1,0 +1,23 @@
+{
+  "name": "update-plan",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Fase 5 do doc 14 (D7) — o plano por PEÇA de uma atualização e do rollback dela, derivado do diff git real entre a versão instalada e a release alvo. Pacote compartilhado, e não uma cópia por processo, porque os dois caminhos precisam do MESMO plano: a tela de Atualizações (apps/api) mostra o que aconteceria, e o comando apply_update vindo do CMSaaS (infra/temporal) registra no histórico o plano que valia quando ele chegou. Duas cópias divergiriam na primeira peça nova.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.2",
+    "typescript": "6.0.3",
+    "vitest": "^3.2.4"
+  }
+}

@@ -135,7 +135,7 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      - name: Build de packages/db, infra/keycloak, integrations-security e ai-gateway (expõem tipos via dist/)
+      - name: Build de packages/db, infra/keycloak, integrations-security, ai-gateway e update-plan (expõem tipos via dist/)
         # Achado real ao rodar este workflow no Actions de verdade (PR #1, 2 rounds):
         # "Cannot find module 'db'" e depois "Cannot find module 'infra-keycloak'" — os
         # pacotes do workspace que declaram "types": "./dist/index.d.ts" no package.json
@@ -150,7 +150,7 @@ jobs:
         # sessão que o criou, e só o CI real (checkout limpo, sem dist/ nenhum) revelou a
         # falta. packages/contracts e infra/temporal não precisam disso (sem campo
         # "types"/dist).
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway run build
+        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
       - name: tsc --noEmit em cada pacote
         # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
         # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
@@ -200,8 +200,8 @@ jobs:
       # sintoma ("Failed to resolve entry for package 'ai-gateway'", agora via Vite/vitest, nao
       # tsc): cada job de CI tem o proprio checkout e instalacao, entao corrigir um nao corrige
       # os outros.
-      - name: Build de packages/db, infra/keycloak, integrations-security e ai-gateway
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway run build
+      - name: Build de packages/db, infra/keycloak, integrations-security, ai-gateway e update-plan
+        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
       # Mesmo fluxo 2x do host de dev (packages/db/package.json, script test:setup):
       # cmcrm_app precisa existir ANTES da migration 0002 grantar nele; cmcrm_bootstrap só
       # existe DEPOIS da migration 0003 — por isso bootstrap:test:roles roda duas vezes.
@@ -302,8 +302,8 @@ jobs:
       # (mesmo achado já resolvido nos jobs typecheck/test acima — ai-gateway juntou-se a esta
       # lista na Fase 4 do doc 14, pelo mesmo motivo: cada job de CI faz o próprio checkout, e
       # corrigir um job não corrige os outros).
-      - name: Build de packages/db, integrations-security e ai-gateway
-        run: pnpm --filter db --filter integrations-security --filter ai-gateway run build
+      - name: Build de packages/db, integrations-security, ai-gateway e update-plan
+        run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - name: Roles + schema no Postgres de teste
         run: |
           pnpm --filter db run bootstrap:test:roles

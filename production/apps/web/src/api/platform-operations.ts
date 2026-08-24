@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from "./client.js";
+import { apiDelete, apiGet, apiPost, apiPut } from "./client.js";
 
 export interface PlatformInstallationStatusDto {
   installation_id: string | null;
@@ -131,4 +131,113 @@ export function testCmsaasConnection(): Promise<ConnectionTestDto> {
 
 export function forceHeartbeat(): Promise<ForcedHeartbeatDto> {
   return apiPost("/platform-operations/force-heartbeat");
+}
+
+/**
+ * Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8) — Administração → Atualizações.
+ *
+ * Ler é de `org_admin`; agir exige, além disso, o papel de realm `cmcrm-platform-operator`. Por
+ * isso `podeAgir` vem do servidor: a tela desabilita a ação e explica o motivo, em vez de deixar
+ * o administrador descobrir a fronteira com um 403 depois de clicar.
+ */
+
+export interface PecaDoPlanoDto {
+  chave: string;
+  rotulo: string;
+  verbo: "restaurar" | "drenar" | "reaplicar" | "nao_tocar";
+  passos: string[];
+  motivo: string;
+  afetadaPelaAtualizacao: boolean;
+}
+
+export interface PlanoDeAtualizacaoDto {
+  refAtual: string;
+  refAlvo: string;
+  refAlvoExiste: boolean;
+  commitsDeDiferenca: number | null;
+  arquivosAlterados: number;
+  migrationsNovas: string[];
+  tocaKeycloak: boolean;
+  tocaTemporal: boolean;
+  tocaPacotes: boolean;
+  pecas: PecaDoPlanoDto[];
+  impedimentos: string[];
+}
+
+export interface ReleaseOferecidaDto {
+  id: string;
+  versao: string;
+  canal: string | null;
+  codeRef: string | null;
+  publicadaEm: string | null;
+  notasMd: string | null;
+}
+
+export interface AgendamentoDto {
+  releaseId: string | null;
+  versao: string | null;
+  codeRef: string | null;
+  paraQuando: string;
+  agendadoPor: string | null;
+  agendadoEm: string | null;
+  vencido: boolean;
+}
+
+export interface StatusDeAtualizacaoDto {
+  versaoAtual: string | null;
+  versaoAtualEm: string | null;
+  releaseOferecida: ReleaseOferecidaDto | null;
+  situacao: "atualizada" | "desatualizada" | "desconhecida";
+  conferidoEm: string | null;
+  conferidoHaSegundos: number | null;
+  /** 1800s. É a latência que a tela nomeia em vez de deixar o botão demorar meia hora em silêncio. */
+  intervaloDoHeartbeatSegundos: number;
+  ultimoHeartbeatOk: boolean | null;
+  ultimoHeartbeatErro: string | null;
+  agendamento: AgendamentoDto | null;
+  podeAgir: boolean;
+  plano: PlanoDeAtualizacaoDto | null;
+}
+
+export interface HistoricoDeAtualizacaoDto {
+  id: string;
+  origem: string;
+  releaseVersion: string | null;
+  codeRef: string | null;
+  versaoAnterior: string | null;
+  solicitadoPor: string | null;
+  solicitadoEm: string;
+  concluidoEm: string | null;
+  desfecho: string;
+  desfecheDetalhe: string | null;
+  plano: PlanoDeAtualizacaoDto | null;
+}
+
+export interface SolicitacaoAplicadaDto {
+  registroId: string;
+  desfecho: string;
+  detalhe: string;
+  plano: PlanoDeAtualizacaoDto | null;
+  heartbeatForcado: { ok: boolean; httpStatus: number };
+}
+
+export function getUpdateStatus(): Promise<StatusDeAtualizacaoDto> {
+  return apiGet("/platform-operations/updates");
+}
+
+export function getUpdateHistory(limit?: number): Promise<HistoricoDeAtualizacaoDto[]> {
+  const consulta = limit ? `?limit=${limit}` : "";
+  return apiGet(`/platform-operations/updates/history${consulta}`);
+}
+
+export function applyUpdateNow(): Promise<SolicitacaoAplicadaDto> {
+  return apiPost("/platform-operations/updates/apply-now");
+}
+
+export function scheduleUpdate(paraQuando: string): Promise<AgendamentoDto> {
+  return apiPost("/platform-operations/updates/schedule", { paraQuando });
+}
+
+export function cancelScheduledUpdate(): Promise<{ cancelado: boolean }> {
+  return apiDelete("/platform-operations/updates/schedule");
 }

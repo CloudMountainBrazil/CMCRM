@@ -1448,6 +1448,65 @@ export interface PlatformCmsaasCredentialTable {
   updated_by_user_id: string | null;
 }
 
+/**
+ * Dono: módulo `platform-operations` (migration 0073, ADR 0013 §2.8, decisão D6) — o **presente**
+ * do Sistema de Atualização: o que o CMSaaS oferece hoje e o que está agendado. Linha única
+ * (`id = 'singleton'`), sem `organization_id` e sem RLS, pelo mesmo motivo da 0014: atualizar é
+ * ato da instalação inteira, não de um tenant.
+ */
+export interface PlatformUpdateStateTable {
+  id: Generated<string>;
+  /** O que a instalação está rodando, como foi REPORTADO ao CMSaaS pelo worker (`getAppVersion`). */
+  current_version: string | null;
+  current_git_sha: string | null;
+  current_version_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  latest_release_id: string | null;
+  latest_release_version: string | null;
+  latest_release_channel: string | null;
+  latest_release_code_ref: string | null;
+  latest_release_published_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /** Quando esta cópia foi feita — a idade que a tela exibe em vez de fingir que o dado é de agora. */
+  latest_release_seen_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  latest_release_notes_md: string | null;
+  scheduled_release_id: string | null;
+  scheduled_release_version: string | null;
+  scheduled_code_ref: string | null;
+  scheduled_for: ColumnType<Date, string | undefined | null, string | null> | null;
+  scheduled_by_user_id: string | null;
+  scheduled_by_name: string | null;
+  scheduled_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `platform-operations` (migration 0073) — o **passado**, append-only: toda
+ * solicitação de atualização com o desfecho real dela. `cmcrm_app` tem `insert` e `select`, e
+ * deliberadamente **não** tem `delete`: um histórico que o próprio papel de aplicação pode apagar
+ * não prova o que rodou nesta instalação.
+ */
+export interface PlatformUpdateHistoryTable {
+  id: string;
+  /** `cmsaas_command` | `tela_local` | `agendamento`. */
+  origin: string;
+  release_id: string | null;
+  release_version: string | null;
+  code_ref: string | null;
+  version_before: string | null;
+  requested_by_user_id: string | null;
+  requested_by_name: string | null;
+  requested_at: ColumnType<Date, string | undefined, string>;
+  finished_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /**
+   * `nao_aplicado` | `aplicado` | `falhou`. Enquanto D5 valer (não existe servidor de produção do
+   * CMCRM), `nao_aplicado` é o desfecho CORRETO — não um erro. Chamá-lo de `falhou` faria a tela
+   * mentir na direção oposta.
+   */
+  outcome: string;
+  outcome_detail: string | null;
+  /** O plano por peça (D7) derivado do diff git real, congelado no momento da solicitação. */
+  plan_json: ColumnType<unknown, string | null, string | null> | null;
+}
+
 /** Dono: módulo `sales-targets` (doc 12 §3 Fase 18). */
 export interface SalesTargetsTable {
   id: Generated<string>;
@@ -1886,6 +1945,8 @@ export interface Database {
   platform_messages: PlatformMessagesTable;
   platform_commands: PlatformCommandsTable;
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;
+  platform_update_state: PlatformUpdateStateTable;
+  platform_update_history: PlatformUpdateHistoryTable;
   sales_targets: SalesTargetsTable;
   report_definitions: ReportDefinitionsTable;
   ai_saved_analyses: AiSavedAnalysesTable;

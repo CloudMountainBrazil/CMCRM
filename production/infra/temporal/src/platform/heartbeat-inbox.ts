@@ -46,7 +46,7 @@ import {
  * |---|---|
  * | `force_log_collection` | **executa**: recua o cursor de log e o heartbeat é reenviado nesta mesma rodada |
  * | `force_vulnerability_scan` | **executa**: invalida o cache do laudo e reenvia com `pnpm audit` recém-rodado |
- * | `apply_update` | não executa — Sistema de Atualização é a Fase 5, e não há servidor de produção do CMCRM (D5) |
+ * | `apply_update` | **executa desde a Fase 5**, e o que ele executa é: validar o alvo, calcular o plano por peça (D7) a partir do diff git real, e registrar tudo no histórico com o desfecho `nao_aplicado` — porque não há servidor de produção do CMCRM para aplicar (D5). Aplicar de fato é o que falta, e o registro diz isso |
  * | `force_kb_sync` | não executa — o CMCRM não sincroniza base de conhecimento com o CMSaaS |
  *
  * `outcome` deixa de ser `registrado_sem_executor` para os dois primeiros e passa a contar o que
@@ -70,10 +70,16 @@ import {
 export interface ExecutoresDeComando {
   forcarColetaDeLogs?: () => Promise<string>;
   forcarScanDeVulnerabilidade?: () => Promise<string>;
+  /**
+   * Fase 5 (D5/D7): recebe o `payload` do comando porque, ao contrário dos dois acima, ESTE
+   * comando carrega para onde atualizar (`release_id`, `code_ref`) — um executor sem o payload
+   * registraria "atualizar" sem dizer para quê.
+   */
+  aplicarAtualizacao?: (payload: unknown) => Promise<string>;
 }
 
 /** Tipos com executor. Fora desta lista, o comando é registrado e confirmado sem ação. */
-export const TIPOS_COM_EXECUTOR = ["force_log_collection", "force_vulnerability_scan"] as const;
+export const TIPOS_COM_EXECUTOR = ["force_log_collection", "force_vulnerability_scan", "apply_update"] as const;
 
 export interface InboxDeps {
   /** Confirma o comando no CMSaaS. Injetável para o teste provar o caminho sem rede. */
@@ -105,8 +111,12 @@ export interface InboxResult {
 
 /** O que o CMCRM faz hoje com cada tipo de comando, e a partir de quando fará mais. */
 const DETALHE_POR_TIPO: Record<string, string> = {
+  // Fase 5: `apply_update` PASSOU a ter executor (`aplicarAtualizacao`), que registra a
+  // solicitação e o plano por peça no histórico de atualizações. Este texto continua valendo
+  // para o caminho em que o executor NÃO está injetado — o reenvio da mesma rodada, que roda
+  // sem executores de propósito para não abrir recursão (ver `activities.ts`).
   apply_update:
-    "Recebido e confirmado, mas NÃO aplicado: o Sistema de Atualização do CMCRM é a Fase 5 do plano de integração, e não há servidor de produção do CMCRM para aplicar (decisão D5).",
+    "Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5 do plano de integração). Nenhum executor de atualização estava disponível nesta rodada.",
   force_kb_sync:
     "Recebido e confirmado, mas NÃO executado: o CMCRM não sincroniza base de conhecimento com o CMSaaS.",
 };
@@ -182,7 +192,12 @@ export async function processarEntradaDoHeartbeat(
         ? deps.executores?.forcarColetaDeLogs
         : comando.type === "force_vulnerability_scan"
           ? deps.executores?.forcarScanDeVulnerabilidade
-          : undefined;
+          : comando.type === "apply_update"
+            ? // O único executor que precisa do payload: é ele que diz para onde atualizar.
+              deps.executores?.aplicarAtualizacao
+              ? () => deps.executores!.aplicarAtualizacao!(comando.payload)
+              : undefined
+            : undefined;
 
     let idLocal: string;
     if (jaRegistrado) {
