@@ -1,0 +1,33 @@
+import { AGENT_RUNTIME_CATALOG } from "../ai/agent-catalog.js";
+
+/**
+ * Fase 4 de `docs/cdc/14-integracao-cmcrm.md`, item 1 (ADR 0013 §2.6) — o catálogo REAL de
+ * tarefas de IA do CMCRM, para o CMSaaS adotar em vez da cópia de 6 entradas que mantinha
+ * escrita à mão (duas delas com o nome errado: `sistema:transcricao` contra
+ * `sistema:transcricao-reuniao`, `sistema:briefing` contra `sistema:briefing-reuniao`).
+ *
+ * As 14 chaves reais: os 10 agentes de `agent-catalog.ts` (a MESMA fonte que
+ * `AGENT_RUNTIME_CATALOG` já é para o runtime — nenhuma lista nova, nenhuma terceira cópia) mais
+ * as 4 `sistema:*` da migration 0039 do CMCRM.
+ *
+ * `capability` é o que o CMSaaS usa para saber que MODELO oferecer para cada tarefa: nenhum dos
+ * 10 agentes é `audio`/`embedding` (eles conversam — texto), e as 4 `sistema:*` são onde a
+ * modalidade de verdade importa. Errar isso não é uma tela feia: é oferecer um modelo de chat
+ * para transcrever áudio.
+ */
+export interface TarefaDoCatalogo {
+  key: string;
+  label: string;
+  capability: "vision" | "web_search" | "text" | "audio" | "embedding";
+  requires_module?: string | null;
+}
+
+export function catalogoDeTarefasDeIa(): TarefaDoCatalogo[] {
+  return [
+    ...AGENT_RUNTIME_CATALOG.map((agente) => ({ key: agente.key, label: agente.name, capability: "text" as const })),
+    { key: "sistema:transcricao-reuniao", label: "Transcrição de Reuniões", capability: "audio" as const },
+    { key: "sistema:briefing-reuniao", label: "Briefing de Reunião", capability: "text" as const },
+    { key: "sistema:ocr-cnpj", label: "OCR de Cartão CNPJ", capability: "vision" as const },
+    { key: "sistema:embeddings-documento", label: "Embeddings de Documentos", capability: "embedding" as const },
+  ];
+}

@@ -1,4 +1,5 @@
-import { computeCostUsd, resolveModelSpec, type TokenUsage } from "./model-catalog.js";
+import { chatViaGateway, type GatewayOptions } from "ai-gateway";
+import { resolveModelSpec, type TokenUsage } from "./model-catalog.js";
 
 /**
  * Fase 2 (doc 14 §2 item 13) — OCR real de CNPJ por visão, agora executado dentro de uma
@@ -17,7 +18,6 @@ import { computeCostUsd, resolveModelSpec, type TokenUsage } from "./model-catal
  */
 export class CnpjVisionExtractionError extends Error {}
 
-const VISION_TIMEOUT_MS = 30_000;
 
 export interface CnpjVisionResult {
   cnpj: string | null;
@@ -25,18 +25,29 @@ export interface CnpjVisionResult {
   usage: TokenUsage & { costUsd: number };
 }
 
-export async function extractCnpjFromImage(apiKey: string, imageBuffer: Buffer, mimeType: string): Promise<CnpjVisionResult> {
+/**
+ * Fase 4 do doc 14 (D11) — passou a ir pelo ai-proxy do CMSaaS.
+ *
+ * Vai pela rota `chat` e não por `generate-json`, e o motivo é o `response_format`: esta chamada
+ * usa `json_schema` com `strict: true`, que amarra a resposta a um esquema exato. `generate-json`
+ * só sabe pedir `json_object` — "devolva um JSON qualquer". Trocar um pelo outro faria o modelo
+ * poder devolver um objeto com outro formato, e a extração passaria a falhar de vez em quando,
+ * de um jeito que só aparece em produção.
+ *
+ * A rota `chat` transporta o corpo NATIVO, então o esquema estrito atravessa intacto — junto com
+ * a imagem, que viaja como `image_url` no mesmo bloco de conteúdo de sempre.
+ */
+export async function extractCnpjFromImage(gateway: GatewayOptions, imageBuffer: Buffer, mimeType: string): Promise<CnpjVisionResult> {
   const spec = resolveModelSpec("openai", "extracao").spec;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), VISION_TIMEOUT_MS);
-  try {
-    const dataUri = `data:${mimeType};base64,${imageBuffer.toString("base64")}`;
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: spec.model,
+  const dataUri = `data:${mimeType};base64,${imageBuffer.toString("base64")}`;
+
+  const resultado = await chatViaGateway(
+    gateway,
+    {
+      taskType: "sistema:ocr-cnpj",
+      provider: "openai",
+      model: spec.model,
+      body: {
         messages: [
           {
             role: "user",
@@ -62,28 +73,25 @@ export async function extractCnpjFromImage(apiKey: string, imageBuffer: Buffer, 
             strict: true,
           },
         },
-      }),
-    });
-    if (!response.ok) {
-      throw new CnpjVisionExtractionError(`OpenAI vision (extração de CNPJ) falhou: ${response.status} ${await response.text()}`);
-    }
-    const body = (await response.json()) as {
-      choices: Array<{ message: { content: string | null } }>;
-      usage: { prompt_tokens: number; completion_tokens: number; prompt_tokens_details?: { cached_tokens?: number } };
-    };
-    const cachedInputTokens = body.usage.prompt_tokens_details?.cached_tokens ?? 0;
-    const usage = {
-      inputTokens: body.usage.prompt_tokens,
-      outputTokens: body.usage.completion_tokens,
-      cachedInputTokens,
-      costUsd: computeCostUsd(spec, { inputTokens: body.usage.prompt_tokens, outputTokens: body.usage.completion_tokens, cachedInputTokens }),
-    };
+      },
+    },
+    { agentKey: "sistema:ocr-cnpj", triggerType: "automation" }
+  );
 
-    const raw = body.choices[0]?.message.content;
-    if (!raw) return { cnpj: null, model: spec.model, usage };
-    const parsed = JSON.parse(raw) as { cnpj: string | null };
-    return { cnpj: parsed.cnpj, model: spec.model, usage };
-  } finally {
-    clearTimeout(timeout);
-  }
+  if (!resultado.ok) throw new CnpjVisionExtractionError(resultado.motivo);
+
+  const corpo = resultado.dados.providerResponse as { choices?: Array<{ message?: { content?: string | null } }> };
+  const usage = {
+    inputTokens: resultado.dados.inputTokens,
+    outputTokens: resultado.dados.outputTokens,
+    cachedInputTokens: resultado.dados.cachedInputTokens,
+    // O custo passa a ser o COBRADO pelo CMSaaS, com o markup do plano da instalação dentro —
+    // `computeCostUsd` estimava o preço de tabela do provedor, que não é o que a organização paga.
+    costUsd: resultado.custoCobradoUsd,
+  };
+
+  const raw = corpo?.choices?.[0]?.message?.content;
+  if (!raw) return { cnpj: null, model: spec.model, usage };
+  const parsed = JSON.parse(raw) as { cnpj: string | null };
+  return { cnpj: parsed.cnpj, model: spec.model, usage };
 }

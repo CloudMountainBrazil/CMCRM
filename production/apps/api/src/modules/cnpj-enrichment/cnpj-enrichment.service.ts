@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Inject } from "@nestjs/common";
-import { withTenant, type Database, type TenantContext } from "db";
+import { withTenant, resolveCmsaasApiKey, type Database, type TenantContext } from "db";
 import { Kysely } from "kysely";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
@@ -232,12 +232,28 @@ export class CnpjEnrichmentService {
         );
       }
     } else if (IMAGE_MIME_TYPES.has(mimeType)) {
-      const apiKey = process.env.OPENAI_API_KEY;
+      // Fase 4 do doc 14 (D11) — a chave de plataforma (`OPENAI_API_KEY`) saiu daqui: a chamada
+      // passou a ir pelo ai-proxy do CMSaaS, com a MESMA credencial da instalação que o resto do
+      // produto usa (`resolveCmsaasApiKey`, banco cifrado, sem cache). D16: síncrono, porque há
+      // uma pessoa parada no wizard de Setup — falha vira mensagem legível, nunca exceção crua.
+      const { apiKey } = await resolveCmsaasApiKey(this.db);
       if (!apiKey)
         throw new BadGatewayException(
-          "extração de CNPJ por imagem indisponível (sem credencial de IA de plataforma configurada) — digite o CNPJ manualmente",
+          "extração de CNPJ por imagem indisponível (a chave da instalação no CMSaaS não está configurada) — digite o CNPJ manualmente",
         );
-      const extracted = await extractCnpjFromImage(apiKey, buffer, mimeType);
+      const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+      let extracted: string | null;
+      try {
+        extracted = await extractCnpjFromImage(
+          { baseUrl, apiKey, natureza: "sincrono" },
+          buffer,
+          mimeType,
+        );
+      } catch (erro) {
+        throw new BadGatewayException(
+          `extração de CNPJ por imagem indisponível (${erro instanceof Error ? erro.message : String(erro)}) — digite o CNPJ manualmente`,
+        );
+      }
       if (!extracted || !isValidCnpj(extracted)) {
         throw new BadRequestException(
           "não foi possível identificar um CNPJ válido na imagem — tente uma foto mais nítida ou digite o CNPJ manualmente",

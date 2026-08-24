@@ -1,32 +1,38 @@
+import { chatViaGateway, type GatewayOptions } from "ai-gateway";
+
 /**
- * OCR real via visão da OpenAI (`gpt-4o-mini`, já a credencial de plataforma reaproveitada —
- * `OPENAI_API_KEY`, mesma usada por `ai-agents`/`embeddings`/`briefing`) — usado só quando o
- * documento enviado é uma IMAGEM (foto/scan sem camada de texto real, ex. `image/jpeg`,
- * `image/png`); para PDF com texto real (Cartão CNPJ oficial), `pdf-cnpj-extractor.ts` +
- * regex é preferido (determinístico, sem custo de IA — doc 00 §5 regra "nunca gastar uma
- * chamada de API à toa"). Resposta estruturada (`response_format: json_schema`) — nunca
- * texto livre reprocessado por regex frágil.
+ * OCR real via visão — passou a ir pelo ai-proxy do CMSaaS na Fase 4 do doc 14 (D11).
+ *
+ * Antes falava direto com `api.openai.com` usando `OPENAI_API_KEY` de plataforma. Era o SEXTO
+ * caminho de saída de IA do CMCRM, e o único que sobrou fora do proxy depois de embeddings,
+ * transcrição, briefing, OCR do worker e os 10 agentes — a medição do §4 desta fase contou os
+ * seis antes de decidir, e este é o que o worker (`infra/temporal/src/ai/cnpj-vision.ts`) NÃO
+ * cobre: aquele roda dentro de uma Activity, com organização real; este roda SÍNCRONO, no wizard
+ * de Setup, ANTES de existir organização — não há tenant para registrar custo em `ai_runs`, e é
+ * exatamente por isso que os dois arquivos são cópias deliberadas em vez de um só.
+ *
+ * `natureza: "sincrono"` (D16): há uma pessoa parada no wizard esperando a extração. Falha vira
+ * `{ok:false, motivo}` com texto legível, nunca uma exceção crua — quem chama decide o que fazer
+ * (aqui, `BadGatewayException` com a mesma mensagem de fallback manual que já existia).
  */
 export class CnpjVisionExtractionError extends Error {}
 
 const OPENAI_VISION_MODEL = "gpt-4o-mini";
-const VISION_TIMEOUT_MS = 30_000;
 
 export async function extractCnpjFromImage(
-  apiKey: string,
+  gateway: GatewayOptions,
   imageBuffer: Buffer,
   mimeType: string,
 ): Promise<string | null> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), VISION_TIMEOUT_MS);
-  try {
-    const dataUri = `data:${mimeType};base64,${imageBuffer.toString("base64")}`;
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      signal: controller.signal,
-      body: JSON.stringify({
-        model: OPENAI_VISION_MODEL,
+  const dataUri = `data:${mimeType};base64,${imageBuffer.toString("base64")}`;
+
+  const resultado = await chatViaGateway(
+    gateway,
+    {
+      taskType: "sistema:ocr-cnpj",
+      provider: "openai",
+      model: OPENAI_VISION_MODEL,
+      body: {
         messages: [
           {
             role: "user",
@@ -52,21 +58,18 @@ export async function extractCnpjFromImage(
             strict: true,
           },
         },
-      }),
-    });
-    if (!response.ok) {
-      throw new CnpjVisionExtractionError(
-        `OpenAI vision (extração de CNPJ) falhou: ${response.status} ${await response.text()}`,
-      );
-    }
-    const body = (await response.json()) as {
-      choices: Array<{ message: { content: string | null } }>;
-    };
-    const raw = body.choices[0]?.message.content;
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { cnpj: string | null };
-    return parsed.cnpj;
-  } finally {
-    clearTimeout(timeout);
-  }
+      },
+    },
+    { agentKey: "sistema:ocr-cnpj", triggerType: "automation" },
+  );
+
+  if (!resultado.ok) throw new CnpjVisionExtractionError(resultado.motivo);
+
+  const corpo = resultado.dados.providerResponse as {
+    choices?: Array<{ message?: { content?: string | null } }>;
+  };
+  const raw = corpo?.choices?.[0]?.message?.content;
+  if (!raw) return null;
+  const parsed = JSON.parse(raw) as { cnpj: string | null };
+  return parsed.cnpj;
 }

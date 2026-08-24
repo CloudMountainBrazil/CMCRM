@@ -135,7 +135,7 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      - name: Build de packages/db, infra/keycloak e integrations-security (expõem tipos via dist/)
+      - name: Build de packages/db, infra/keycloak, integrations-security e ai-gateway (expõem tipos via dist/)
         # Achado real ao rodar este workflow no Actions de verdade (PR #1, 2 rounds):
         # "Cannot find module 'db'" e depois "Cannot find module 'infra-keycloak'" — os
         # pacotes do workspace que declaram "types": "./dist/index.d.ts" no package.json
@@ -144,9 +144,13 @@ jobs:
         # existir. `integrations-security` (doc 18 §2 Fase 1, item 4) juntou-se a essa lista
         # ao nascer com o mesmo padrão — mesmo achado se repetiu em CI de verdade (revisor
         # independente da Fase 1 do doc 18, checkout limpo — nunca detectado localmente
-        # porque o host de dev já tinha os 3 dist/ de sessões anteriores). packages/contracts
-        # e infra/temporal não precisam disso (sem campo "types"/dist).
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security run build
+        # porque o host de dev já tinha os 3 dist/ de sessões anteriores). `ai-gateway`
+        # (Fase 4 do doc 14, D11) repetiu o MESMO achado ao nascer — desta vez local, não em
+        # CI: `tsc --noEmit` direto em cada pacote passava limpo porque o dist/ já existia da
+        # sessão que o criou, e só o CI real (checkout limpo, sem dist/ nenhum) revelou a
+        # falta. packages/contracts e infra/temporal não precisam disso (sem campo
+        # "types"/dist).
+        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway run build
       - name: tsc --noEmit em cada pacote
         # --workspace-concurrency=1: rodar todos os tsc em paralelo já OOM-matou apps/api
         # no host de dev desta fase (8GB RAM) — runners padrão do GitHub Actions têm
@@ -188,12 +192,16 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      # apps/api importa via dist/ de packages/db, infra/keycloak E integrations-security
-      # (approvals.spec.ts, entre outros, depende transitivamente de infra-keycloak) --
-      # mesmo achado ja resolvido no job typecheck, integrations-security juntou-se a esta
-      # lista na Fase 1 do doc 18.
-      - name: Build de packages/db, infra/keycloak e integrations-security
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security run build
+      # apps/api importa via dist/ de packages/db, infra/keycloak, integrations-security E
+      # ai-gateway (approvals.spec.ts, entre outros, depende transitivamente de infra-keycloak)
+      # -- mesmo achado ja resolvido no job typecheck. integrations-security juntou-se a esta
+      # lista na Fase 1 do doc 18; ai-gateway na Fase 4 do doc 14 (D11) -- o job typecheck foi
+      # corrigido primeiro, e este job (test) falhou por conta propria em seguida com o MESMO
+      # sintoma ("Failed to resolve entry for package 'ai-gateway'", agora via Vite/vitest, nao
+      # tsc): cada job de CI tem o proprio checkout e instalacao, entao corrigir um nao corrige
+      # os outros.
+      - name: Build de packages/db, infra/keycloak, integrations-security e ai-gateway
+        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway run build
       # Mesmo fluxo 2x do host de dev (packages/db/package.json, script test:setup):
       # cmcrm_app precisa existir ANTES da migration 0002 grantar nele; cmcrm_bootstrap só
       # existe DEPOIS da migration 0003 — por isso bootstrap:test:roles roda duas vezes.
@@ -290,10 +298,12 @@ jobs:
           cache-dependency-path: production/pnpm-lock.yaml
       - name: Instalar dependências
         run: pnpm install --frozen-lockfile
-      # infra/temporal importa via dist/ de packages/db e integrations-security (mesmo achado
-      # já resolvido nos jobs typecheck/test acima).
-      - name: Build de packages/db e integrations-security
-        run: pnpm --filter db --filter integrations-security run build
+      # infra/temporal importa via dist/ de packages/db, integrations-security E ai-gateway
+      # (mesmo achado já resolvido nos jobs typecheck/test acima — ai-gateway juntou-se a esta
+      # lista na Fase 4 do doc 14, pelo mesmo motivo: cada job de CI faz o próprio checkout, e
+      # corrigir um job não corrige os outros).
+      - name: Build de packages/db, integrations-security e ai-gateway
+        run: pnpm --filter db --filter integrations-security --filter ai-gateway run build
       - name: Roles + schema no Postgres de teste
         run: |
           pnpm --filter db run bootstrap:test:roles

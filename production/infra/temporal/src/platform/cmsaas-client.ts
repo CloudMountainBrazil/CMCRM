@@ -82,6 +82,8 @@ export interface HeartbeatResponse {
   ia_kb_billing?: IaKbBillingCycle | null;
   /** O que este heartbeat mandou em `ai_task_config` e o CMSaaS NÃO gravou (Fase 1, item 6). */
   ai_task_config_descartadas?: Array<{ task_type: string; motivo: string }>;
+  /** O que o CMSaaS fez com o `ai_task_catalog` declarado neste heartbeat (Fase 4, item 1). */
+  ai_task_catalog_adotado?: { acrescentadas: string[]; removidas: string[]; atualizadas: string[] } | null;
   message?: string;
 }
 
@@ -231,6 +233,21 @@ export interface HeartbeatRequest {
     }[];
   };
   config_snapshot?: Record<string, unknown>;
+  /**
+   * Fase 4 (ADR 0013 §2.6, D11 item 1) — o CATÁLOGO de tarefas de IA que este produto executa,
+   * declarado por ele mesmo. Substitui a cópia de 6 entradas (duas com o nome errado) que o
+   * CMSaaS mantinha escrita à mão. É a lista COMPLETA — o CMSaaS SUBSTITUI o catálogo dele por
+   * esta, não acrescenta; uma tarefa que deixou de existir aqui precisa sumir de lá também.
+   *
+   * Diferente de `ai_task_config` (mais adiante): aquele é a ESCOLHA de UMA instalação (que
+   * modelo usa em cada tarefa); isto é a AFIRMAÇÃO do PRODUTO sobre o que ele sabe executar.
+   */
+  ai_task_catalog?: Array<{
+    key: string;
+    label: string;
+    capability: "vision" | "web_search" | "text" | "audio" | "embedding";
+    requires_module?: string | null;
+  }>;
 }
 
 /** `POST /heartbeat` real (client-initiated, instalação → CMSaaS, ADR 0011 §5) — sem retry aqui (a Activity que chama isto já tem `proxyActivities` retry, doc 10 §3). */

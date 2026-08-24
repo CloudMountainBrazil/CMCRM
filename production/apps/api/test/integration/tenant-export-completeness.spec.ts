@@ -71,8 +71,11 @@ describe("exportação do tenant: completude (Fase 3)", () => {
      * cifrado com a chave GLOBAL da instalação, reutilizada por todos os tenants. Foi o achado da
      * revisão de segurança da Fase 1 e vale igual para as tabelas de credencial da Fase 3.
      */
+    // `ai_credentials` saiu desta lista na Fase 4 (D11/D17, migration 0072): não existe mais
+    // como tabela, então não pode mais figurar num teste que verifica que uma tabela real está
+    // excluída — o próprio primeiro teste deste arquivo (varredura de information_schema) já
+    // garante que nenhuma tabela de tenant fica sem classificação.
     for (const table of [
-      "ai_credentials",
       "integration_settings",
       "integration_connections",
       "integration_custom_email_connections",

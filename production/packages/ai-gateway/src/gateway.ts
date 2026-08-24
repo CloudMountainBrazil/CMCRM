@@ -1,0 +1,429 @@
+// O único caminho pelo qual o CMCRM fala com um provedor de IA.
+//
+// ## Por que existe (D11, ADR 0013 §2.5)
+//
+// Até a Fase 4 do doc 14 havia SETE caminhos de saída para a OpenAI espalhados pelos dois
+// processos, cada um com a própria `fetch` e a própria chave (`process.env.OPENAI_API_KEY` ou a
+// credencial da organização em `ai_credentials`). O efeito prático não era de arquitetura: era de
+// dinheiro. Uma chamada que sai daqui direto para o provedor **não gera linha em
+// `ai_proxy_usage_logs`** do CMSaaS — ela acontece, custa, e some da conta. É por isso que o
+// painel do CMSaaS mostrava US$ 0,0029 (só o botão de teste) enquanto o produto tinha gasto
+// US$ 0,079 de verdade.
+//
+// O dono resolveu a questão em 23/08/2026 com uma regra categórica: *"toda chamada de IA deve
+// passar pelo CMSaaS. Como vou bilhetar?"*. Este arquivo é essa regra escrita em código.
+//
+// ## Por que um pacote, e não uma cópia por processo
+//
+// `apps/api` e `infra/temporal` chamam IA os dois. O repositório já carrega duplicações
+// deliberadas entre eles (`agent-catalog.ts`, `token-crypto.ts` antes da consolidação), e o preço
+// delas está medido nesta mesma fase: o catálogo de tarefas duplicado entre CMCRM e CMSaaS chegou
+// a 6 entradas contra 14, com duas grafadas errado. Um cliente de IA duplicado divergiria no
+// primeiro campo novo — e o campo novo desta fase é justamente a atribuição, que precisa sair
+// idêntica dos dois lados para o painel do CMSaaS somar certo.
+//
+// ## O comportamento em falha é o assunto central (D16)
+//
+// Com o proxy obrigatório, toda IA do produto passa a depender da rede até `saasmanager-01`. O
+// dono decidiu **híbrido por natureza da chamada**, e a distinção não é técnica, é de quem está
+// esperando:
+//
+//  - **`sincrono`** — há uma pessoa parada diante da tela (copiloto, Meu Dia, comando em
+//    linguagem natural). Falha vira `{ ok: false, motivo }` com texto que ela entende, na hora.
+//    Retentar por conta própria a deixaria olhando para um spinner sem explicação.
+//  - **`assincrono`** — é trabalho de fundo em Activity do Temporal (briefing, análise agendada,
+//    agente de inbound). A exceção **propaga**, e o retry do Temporal cuida — que é o mecanismo
+//    que já existe, já é durável, e já tem backoff. Enfileirar à mão aqui seria reconstruir pior
+//    o que o orquestrador faz de graça.
+//
+// **Nenhum dos dois cai na chave própria.** Um fallback silencioso tiraria o gasto da governança
+// exatamente no momento em que ninguém está observando, e faria a tela de consumo do CMSaaS
+// mentir por omissão — que é o estado do qual esta fase está saindo.
+
+/** Onde a chamada nasce, e portanto o que fazer quando ela falha. Ver D16 acima. */
+export type NaturezaDaChamada = "sincrono" | "assincrono";
+
+export interface GatewayOptions {
+  baseUrl: string;
+  apiKey: string;
+  natureza: NaturezaDaChamada;
+}
+
+/**
+ * Quem, dentro do produto, causou esta chamada. Os três campos viajam até
+ * `ai_proxy_usage_logs.actor_ref/agent_key/trigger_type` e são o que faz o painel do CMSaaS
+ * responder "para onde está indo o dinheiro" em vez de só "quanto".
+ *
+ * `actorRef` passou a poder ser o NOME legível do usuário em 23/08/2026 (D12) — antes o CMSaaS
+ * recusava com 400 qualquer valor com "@", espaço ou acento. As consequências de privacidade
+ * dessa mudança estão declaradas em `docs/cdc/07-privacy-security-lgpd.md` (do lado do CMSaaS) e
+ * no inventário de dados deste repositório; não é um campo a preencher sem ler aquilo.
+ */
+export interface Atribuicao {
+  actorRef?: string | null;
+  agentKey?: string | null;
+  triggerType?: string | null;
+}
+
+export class GatewayIndisponivelError extends Error {
+  readonly httpStatus: number;
+  readonly codigo: string;
+  /**
+   * O status HTTP CRU do PROVEDOR (401/403/404/429/5xx), quando o CMSaaS conseguiu preservá-lo
+   * — distinto de `httpStatus`, que é a resposta do PRÓPRIO CMSaaS (quase sempre 502/504). É o
+   * que permite a quem chama (`agent-runtime.ts`) reconstruir a mesma distinção
+   * definitivo/transitório que tinha quando falava com o provedor direto, antes desta fase —
+   * sem ele, um 401 (credencial errada) e um 500 (provedor fora do ar) chegariam indistintos,
+   * os dois como "502 do CMSaaS".
+   */
+  readonly providerHttpStatus: number | null;
+  /** `Retry-After` do provedor, cru (segundos OU data HTTP) — quem interpreta é quem sabe as duas formas (`agent-runtime.ts` já sabia, antes desta fase). */
+  readonly providerRetryAfter: string | null;
+  constructor(
+    message: string,
+    httpStatus: number,
+    codigo: string,
+    providerHttpStatus: number | null = null,
+    providerRetryAfter: string | null = null,
+  ) {
+    super(message);
+    this.name = "GatewayIndisponivelError";
+    this.httpStatus = httpStatus;
+    this.codigo = codigo;
+    this.providerHttpStatus = providerHttpStatus;
+    this.providerRetryAfter = providerRetryAfter;
+  }
+}
+
+export type ResultadoDoGateway<T> =
+  | { ok: true; dados: T; custoCobradoUsd: number }
+  | {
+      ok: false;
+      motivo: string;
+      httpStatus: number;
+      codigo: string;
+      providerHttpStatus: number | null;
+      providerRetryAfter: string | null;
+    };
+
+/**
+ * Mensagem que uma pessoa consegue ler. O erro cru do provedor — ou pior, um `ECONNREFUSED` —
+ * numa tela de CRM não diz a ela nem o que aconteceu nem o que fazer.
+ *
+ * A distinção que a mensagem faz é a que importa para quem está esperando: "a IA está fora do ar"
+ * (passa sozinho, tente de novo) é diferente de "a configuração está errada" (não passa sozinho,
+ * chame o administrador).
+ */
+function motivoLegivel(httpStatus: number, codigo: string, mensagemCrua: string): string {
+  if (httpStatus === 0)
+    return "A IA está indisponível: não foi possível falar com o CMSaaS. Tente novamente em instantes.";
+  if (httpStatus === 401 || httpStatus === 403) {
+    return "A IA está indisponível: o CMSaaS recusou a credencial desta instalação. Um administrador precisa verificar a chave em Administração → Subscrição.";
+  }
+  if (httpStatus === 402 || codigo === "quota_exceeded")
+    return "A cota de IA desta instalação foi atingida. Fale com o administrador.";
+  if (httpStatus === 504 || codigo === "timeout")
+    return "A IA demorou mais do que o limite para responder. Tente novamente.";
+  if (codigo === "rate_limited")
+    return "O provedor de IA atingiu o limite de uso no momento. Tente novamente em instantes.";
+  if (codigo === "capability_unsupported")
+    return `Esta tarefa não pode ser executada pelo provedor escolhido: ${mensagemCrua}`;
+  if (httpStatus >= 500)
+    return "A IA está indisponível: o CMSaaS não conseguiu completar a chamada. Tente novamente em instantes.";
+  return `A IA recusou a chamada: ${mensagemCrua}`;
+}
+
+/** O corpo da resposta do proxy — campos conhecidos tipados, o resto (por rota) atrás do índice. */
+interface CorpoDaResposta {
+  success?: boolean;
+  code?: string;
+  message?: string;
+  billed_cost_usd?: number;
+  provider_http_status?: number;
+  provider_retry_after?: string;
+  [campo: string]: unknown;
+}
+
+interface RespostaBruta {
+  status: number;
+  corpo: CorpoDaResposta;
+}
+
+async function postar(
+  opts: GatewayOptions,
+  caminho: string,
+  corpo: unknown,
+): Promise<RespostaBruta> {
+  const resposta = await fetch(`${opts.baseUrl}/api/ai-proxy/${caminho}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${opts.apiKey}` },
+    body: JSON.stringify(corpo),
+  });
+  const texto = await resposta.text();
+  let json: CorpoDaResposta;
+  try {
+    json = JSON.parse(texto) as CorpoDaResposta;
+  } catch {
+    json = { message: texto.slice(0, 500) };
+  }
+  return { status: resposta.status, corpo: json };
+}
+
+/**
+ * O ponto onde D16 acontece, e o único lugar do produto que decide o que fazer quando a IA não
+ * responde.
+ *
+ * Uma falha de rede é indistinguível, do lado de cá, de um CMSaaS fora do ar — e as duas têm o
+ * mesmo desfecho, por isso caem no mesmo ramo com `httpStatus: 0`.
+ */
+async function chamar<T>(
+  opts: GatewayOptions,
+  caminho: string,
+  corpo: unknown,
+  extrair: (c: CorpoDaResposta) => T,
+): Promise<ResultadoDoGateway<T>> {
+  let resposta: RespostaBruta;
+  try {
+    resposta = await postar(opts, caminho, corpo);
+  } catch (erro) {
+    const mensagem = erro instanceof Error ? erro.message : String(erro);
+    const motivo = motivoLegivel(0, "network", mensagem);
+    // Assíncrono: propaga, e o retry do Temporal cuida. A mensagem carrega a causa real para que
+    // o histórico do workflow não guarde um "Activity failed" sem explicação.
+    if (opts.natureza === "assincrono")
+      throw new GatewayIndisponivelError(
+        `${motivo} (causa: ${mensagem})`,
+        0,
+        "network",
+        null,
+        null,
+      );
+    return {
+      ok: false,
+      motivo,
+      httpStatus: 0,
+      codigo: "network",
+      providerHttpStatus: null,
+      providerRetryAfter: null,
+    };
+  }
+
+  if (resposta.status === 200 && resposta.corpo?.success === true) {
+    return {
+      ok: true,
+      dados: extrair(resposta.corpo),
+      custoCobradoUsd: Number(resposta.corpo.billed_cost_usd ?? 0),
+    };
+  }
+
+  const codigo = String(resposta.corpo?.code ?? `http_${resposta.status}`);
+  const motivo = motivoLegivel(
+    resposta.status,
+    codigo,
+    String(resposta.corpo?.message ?? `HTTP ${resposta.status}`),
+  );
+  const providerHttpStatus =
+    typeof resposta.corpo?.provider_http_status === "number"
+      ? resposta.corpo.provider_http_status
+      : null;
+  const providerRetryAfter =
+    typeof resposta.corpo?.provider_retry_after === "string"
+      ? resposta.corpo.provider_retry_after
+      : null;
+  if (opts.natureza === "assincrono")
+    throw new GatewayIndisponivelError(
+      motivo,
+      resposta.status,
+      codigo,
+      providerHttpStatus,
+      providerRetryAfter,
+    );
+  return {
+    ok: false,
+    motivo,
+    httpStatus: resposta.status,
+    codigo,
+    providerHttpStatus,
+    providerRetryAfter,
+  };
+}
+
+function corpoComAtribuicao(
+  base: Record<string, unknown>,
+  atribuicao?: Atribuicao,
+): Record<string, unknown> {
+  // Campo ausente e campo nulo são a mesma coisa para o CMSaaS (os três são opcionais lá), mas
+  // omitir mantém o corpo legível no log de rede — e um `"actor_ref": null` num payload sugere
+  // que alguém tentou preencher e não conseguiu, que é outra história.
+  const saida = { ...base };
+  if (atribuicao?.actorRef) saida.actor_ref = atribuicao.actorRef;
+  if (atribuicao?.agentKey) saida.agent_key = atribuicao.agentKey;
+  if (atribuicao?.triggerType) saida.trigger_type = atribuicao.triggerType;
+  return saida;
+}
+
+export interface ChatResultado {
+  /** A resposta NATIVA do provedor, no formato que o chamador já sabe ler — não tipada aqui de
+   * propósito: os três formatos de fio (OpenAI/Anthropic/Gemini) são diferentes, e quem lê já
+   * sabe qual está lendo. */
+  providerResponse: unknown;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+}
+
+/**
+ * Uma conversa com ferramentas — o laço de tool-calling dos 10 agentes.
+ *
+ * O `corpo` vai no formato nativo do provedor porque as conversões entre os três protocolos já
+ * existem, testadas, em `infra/temporal/src/ai/agent-runtime.ts`. Duplicá-las do lado do CMSaaS
+ * criaria uma segunda implementação para envelhecer sozinha — ver o cabeçalho de
+ * `server/utils/aiProxyChat.ts` lá.
+ */
+export async function chatViaGateway(
+  opts: GatewayOptions,
+  entrada: { taskType: string; provider: string; model: string; body: Record<string, unknown> },
+  atribuicao?: Atribuicao,
+): Promise<ResultadoDoGateway<ChatResultado>> {
+  return chamar(
+    opts,
+    "chat",
+    corpoComAtribuicao(
+      {
+        task_type: entrada.taskType,
+        provider: entrada.provider,
+        model: entrada.model,
+        body: entrada.body,
+      },
+      atribuicao,
+    ),
+    (c) => ({
+      providerResponse: c.provider_response,
+      inputTokens: Number(c.input_tokens ?? 0),
+      outputTokens: Number(c.output_tokens ?? 0),
+      cachedInputTokens: Number(c.cached_input_tokens ?? 0),
+    }),
+  );
+}
+
+export interface TextoResultado {
+  text: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** Uma pergunta e uma resposta. `json: true` exige objeto JSON de volta (briefing, OCR). */
+export async function gerarTextoViaGateway(
+  opts: GatewayOptions,
+  entrada: {
+    taskType: string;
+    provider: string;
+    model: string;
+    prompt: string;
+    json?: boolean;
+    files?: { mimeType: string; base64Data: string }[];
+  },
+  atribuicao?: Atribuicao,
+): Promise<ResultadoDoGateway<TextoResultado>> {
+  return chamar(
+    opts,
+    entrada.json ? "generate-json" : "generate-text",
+    corpoComAtribuicao(
+      {
+        task_type: entrada.taskType,
+        provider: entrada.provider,
+        model: entrada.model,
+        prompt: entrada.prompt,
+        ...(entrada.files?.length
+          ? {
+              files: entrada.files.map((f) => ({
+                mime_type: f.mimeType,
+                base64_data: f.base64Data,
+              })),
+            }
+          : {}),
+      },
+      atribuicao,
+    ),
+    (c) => ({
+      text: String(c.text ?? ""),
+      inputTokens: Number(c.input_tokens ?? 0),
+      outputTokens: Number(c.output_tokens ?? 0),
+    }),
+  );
+}
+
+export interface TranscricaoResultado {
+  text: string;
+  audioSeconds: number;
+}
+
+/**
+ * Transcrição de áudio. Rota que não existia no proxy até esta fase (D18) — o endpoint do
+ * provedor é outro (`/v1/audio/transcriptions`), e nenhuma das três rotas de chat sabia falar
+ * com ele.
+ */
+export async function transcreverViaGateway(
+  opts: GatewayOptions,
+  entrada: {
+    taskType: string;
+    provider: string;
+    model: string;
+    mimeType: string;
+    base64Data: string;
+    durationSeconds?: number;
+  },
+  atribuicao?: Atribuicao,
+): Promise<ResultadoDoGateway<TranscricaoResultado>> {
+  return chamar(
+    opts,
+    "transcribe-audio",
+    corpoComAtribuicao(
+      {
+        task_type: entrada.taskType,
+        provider: entrada.provider,
+        model: entrada.model,
+        audio: { mime_type: entrada.mimeType, base64_data: entrada.base64Data },
+        ...(entrada.durationSeconds ? { duration_seconds: entrada.durationSeconds } : {}),
+      },
+      atribuicao,
+    ),
+    (c) => ({ text: String(c.text ?? ""), audioSeconds: Number(c.audio_seconds ?? 0) }),
+  );
+}
+
+export interface EmbeddingResultado {
+  vectors: number[][];
+  inputTokens: number;
+}
+
+/**
+ * Embeddings. A outra rota que não existia (D18): o endpoint devolve um VETOR, e `generate-text`
+ * não tem como devolver `number[][]`.
+ *
+ * A ordem dos vetores é a ordem dos textos — contrato, não coincidência: quem chama associa cada
+ * vetor ao seu trecho por índice, e um vetor no trecho errado não quebra nada de forma visível,
+ * só devolve a busca errada para sempre.
+ */
+export async function gerarEmbeddingsViaGateway(
+  opts: GatewayOptions,
+  entrada: { taskType: string; provider: string; model: string; texts: string[] },
+  atribuicao?: Atribuicao,
+): Promise<ResultadoDoGateway<EmbeddingResultado>> {
+  if (entrada.texts.length === 0)
+    return { ok: true, dados: { vectors: [], inputTokens: 0 }, custoCobradoUsd: 0 };
+  return chamar(
+    opts,
+    "embed-text",
+    corpoComAtribuicao(
+      {
+        task_type: entrada.taskType,
+        provider: entrada.provider,
+        model: entrada.model,
+        texts: entrada.texts,
+      },
+      atribuicao,
+    ),
+    (c) => ({ vectors: (c.vectors ?? []) as number[][], inputTokens: Number(c.input_tokens ?? 0) }),
+  );
+}

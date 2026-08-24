@@ -20,20 +20,6 @@ import type { UpdateAgentSettingsDto } from "./dto/update-agent-settings.dto.js"
 import type { UpdateOrgAiSettingsDto } from "./dto/update-org-ai-settings.dto.js";
 
 /**
- * Fase 3: passou a receber "existe alguma credencial própria?" em vez do ciphertext da chave
- * única — as credenciais viraram uma linha por provedor em `ai_credentials` (D01, migration
- * 0040), e a chave em si nunca precisa chegar até aqui para responder qual fonte está ativa.
- */
-function aiActiveKeySource(
-  hasOwnCredential: boolean,
-  platformKeyConfigured: boolean,
-): "byo" | "plataforma" | "nenhuma" {
-  if (hasOwnCredential) return "byo";
-  if (platformKeyConfigured) return "plataforma";
-  return "nenhuma";
-}
-
-/**
  * Fase 20 (copiloto flutuante) — superset estrutural de `RunAgentDto` (o DTO de `class-
  * validator` continua sendo a validação real do corpo do endpoint público `POST /ai-agents/
  * :key/run`; esta interface só existe para `run()` também aceitar as chamadas internas do
@@ -87,14 +73,14 @@ export class AiAgentsService {
   }
 
   /**
-   * Fase 3 (doc 14 §2, decisão D01) — as credenciais saíram de `organizations.ai_byo_*` para a
-   * tabela `ai_credentials` (uma por provedor, migration 0040) e são servidas por
-   * `AiCredentialsService`. O que fica aqui é a configuração de IA da organização que **não** é
-   * credencial: liga/desliga, orçamento, acumulado e seleção de modelo por tarefa.
+   * Fase 4 do doc 14 (D11/D17) — a IA passou a ser fornecida pelo CMSaaS, sempre. O que fica
+   * aqui é a configuração de IA da organização que não é credencial: liga/desliga, orçamento,
+   * acumulado e seleção de modelo por tarefa.
    *
-   * `activeSource` continua existindo, mas agora deriva de "existe QUALQUER credencial própria
-   * cadastrada?" em vez de uma coluna única — é o que o fallback entre provedores da Fase 2
-   * realmente considera ao montar a lista ordenada de credenciais.
+   * `configuredProviders`/`platformKeyConfigured`/`activeSource` SAÍRAM: eram a resposta a "de
+   * onde vem a chave que este agente usa", e essa pergunta deixou de fazer sentido do lado do
+   * CMCRM — a resposta é sempre "do CMSaaS", e QUAL chave o CMSaaS usa (o pool dele ou a própria
+   * da instalação) é decisão de lá, não daqui. Nenhuma tela do CMCRM lia esses três campos.
    */
   async getOrgSettings(tenantContext: TenantContext) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -110,10 +96,6 @@ export class AiAgentsService {
         .where("id", "=", tenantContext.organizationId)
         .executeTakeFirstOrThrow();
 
-      const ownCredentials = await trx.selectFrom("ai_credentials").select(["provider"]).execute();
-
-      const platformKeyConfigured = Boolean(process.env.OPENAI_API_KEY);
-
       return {
         aiEnabled: org.aiEnabled,
         monthlyBudgetUsd: Number(org.monthlyBudgetUsd),
@@ -122,13 +104,10 @@ export class AiAgentsService {
         currentMonthKey: org.currentMonthKey,
         /** Fase 3: seleção de modelo por tipo de tarefa — coluna existia sem tela (§4.3 item 18). */
         modelOverrides: (org.modelOverrides ?? null) as Record<string, unknown> | null,
-        /** Provedores com credencial própria cadastrada — matéria-prima do fallback da Fase 2. */
-        configuredProviders: ownCredentials.map((row) => row.provider),
-        platformKeyConfigured,
-        activeSource: aiActiveKeySource(ownCredentials.length > 0, platformKeyConfigured),
         // Fase 2 (doc 14 §2, "adapters não provados") — a tela precisa dizer quais provedores
         // foram REALMENTE executados contra uma credencial verdadeira e quais só existem como
-        // implementação do contrato documentado.
+        // implementação do contrato documentado. Continua valendo: é sobre o ADAPTADOR (o
+        // código de conversão de formato), não sobre onde a chave mora.
         providerVerification: PROVIDER_VERIFICATION,
       };
     });
