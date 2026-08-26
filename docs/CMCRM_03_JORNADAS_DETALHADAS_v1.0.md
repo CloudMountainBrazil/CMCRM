@@ -704,38 +704,83 @@ Gestor chega da visão agregada à ação sem reconstruir o contexto.
   
 ---  
   
-# 18. Jornada 17 — Colaboração com Pré-vendas  
+# 18. Jornada 17 — Enviar uma oportunidade para a pré-venda  
+  
+> Reescrita em 26/08/2026 (ADR 0014). A jornada anterior descrevia um acionamento que entregava  
+> contexto direto a uma pessoa de pré-vendas, incluindo as pessoas do cliente. O fluxo decidido tem  
+> fila, atribuição, devolução e cancelamento, e **não leva contato pessoal nenhum**. O lado de quem  
+> atende está na Jornada 17B.  
+  
+## Ator  
+  
+Executivo de contas, na oportunidade.  
   
 ## Fluxo  
   
 1. Executivo identifica necessidade técnica.  
-2. Na oportunidade, seleciona “Acionar pré-vendas”.  
-3. Informa objetivo, prazo e escopo.  
-4. Sistema cria vínculo e tarefa.  
-5. Pré-vendas recebe contexto:  
- - empresa;  
- - pessoas;  
- - histórico;  
- - necessidade;  
- - documentos;  
- - riscos.  
-6. Pré-vendas registra análise e perguntas.  
-7. Quando necessário, cria ou vincula projeto do PreSales.  
-8. Atualizações relevantes voltam ao CMCRM por eventos.  
-9. Executivo vê status e pendências.  
-10. Conclusão gera resumo técnico e próximos passos.  
+2. Anexa os documentos do edital à oportunidade.  
+3. Seleciona “Enviar para pré-vendas”, disponível apenas no modo integrado.  
+4. A IA lê os documentos e propõe a ficha: vertical, prazo de entrega, validade da proposta,  
+ modalidade de compra e orientação de marca.  
+5. Executivo revisa a ficha, informa o objetivo e confirma. Ficha incompleta não envia.  
+6. O sistema entrega em segundo plano, com repetição automática, e mostra o estado real:  
+ entregando, entregue ou falhou.  
+7. A oportunidade passa a exibir a demanda, com estado e tempo decorrido.  
+8. Executivo é notificado nos marcos: assumida, devolvida, proposta pronta.  
+9. Recebendo devolução, completa o que faltou e reenvia.  
+10. Precisando cancelar, justifica; o líder direto aprova.  
+11. Aceita a proposta, o sistema sugere marcar a oportunidade como ganha, e ele confirma.  
   
 ## Exceções  
   
-- PreSales desconectado;  
-- projeto duplicado;  
-- usuário sem licença;  
-- dados comerciais restritos;  
-- conflito de atualização.  
+- PreSales indisponível — a entrega fica pendente e repete, sem travar o executivo;  
+- ficha incompleta — o envio é bloqueado antes de sair;  
+- demanda devolvida por informação insuficiente;  
+- cancelamento sem aprovação do líder;  
+- oportunidade perdida com trabalho técnico em andamento;  
+- par desligado — o histórico permanece visível, congelado.  
   
 ## Critério de sucesso  
   
-Pré-vendas não precisa pedir novamente o contexto básico ao vendedor.  
+O executivo não digita nada que já existe no CRM, e sabe a qualquer momento em que pé está o  
+trabalho técnico sem perguntar a ninguém.  
+  
+---  
+  
+# 18.1 Jornada 17B — Atender a fila de demandas  
+  
+> Nova em 26/08/2026 (ADR 0014). Numerada como 18.1 de propósito: inseri-la como seção 19  
+> renumeraria treze seções e quebraria toda referência existente a “Jornada 18” em diante.  
+  
+## Ator  
+  
+Pré-vendas, e o gerente de pré-vendas quando existir.  
+  
+## Fluxo  
+  
+1. A demanda chega à fila, sem dono, com prazo derivado do prazo de entrega.  
+2. A equipe inteira vê a fila, com filtros por prazo, valor e vertical.  
+3. Alguém assume. Conforme a política da instalação, o próprio pré-vendas pega, o gerente  
+ direciona, ou o sistema distribui para quem tem menos carga.  
+4. Ao assumir, a demanda vira projeto e a análise começa.  
+5. Faltando informação, devolve com motivo; havendo gerente, ele aprova a devolução.  
+6. O trabalho segue: análise, precificação, POC, proposta.  
+7. Cada avanço relevante volta ao CRM: marcos, riscos, escopo, POC, valor e proposta.  
+8. Mudanças feitas no CRM depois do envio chegam como atualização pendente, com o antes e o  
+ depois, e são incorporadas por decisão de quem assumiu.  
+9. Vencido o prazo sem dono, o gerente é alertado e a demanda sobe na fila.  
+  
+## Exceções  
+  
+- ninguém assume até o prazo;  
+- oportunidade perdida no CRM durante a análise;  
+- pedido de cancelamento com trabalho já em andamento;  
+- CRM indisponível no retorno — o envio fica pendente e repete;  
+- expurgo do documento no CRM, que apaga a cópia local.  
+  
+## Critério de sucesso  
+  
+Nenhuma demanda fica sem dono sem que alguém saiba, e todo tempo gasto é medido.  
   
 ---  
   

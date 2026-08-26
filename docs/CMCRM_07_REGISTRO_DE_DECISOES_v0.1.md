@@ -26,6 +26,13 @@
 
 ### 1.2.1 Integração bidirecional Propostas ↔ PreSales Compliance Platform (novo requisito, fechado)
 
+> **Atualizado em 26/08/2026:** a decisão continua valendo por inteiro. O detalhamento — fluxo,
+> contrato, dados que trafegam e quem é dono de quê — está no **ADR 0014** e no plano
+> `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`. Dois pontos deste texto foram
+> superados na prática: o catálogo de produtos **não** será sincronizado (os itens da proposta
+> casam por código), e o que o PreSales consome do CRM chega por envio explícito do vendedor, não
+> por consulta livre.
+
 O CMCRM precisa integrar com o PreSales Compliance Platform nos dois sentidos:
 
 - **PreSales → consome do CRM:** clientes (empresas), projetos/oportunidades vinculados.

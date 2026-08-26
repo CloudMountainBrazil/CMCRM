@@ -649,10 +649,15 @@ Destaques por gravidade:
 
 ### 4.3 Pendências registradas (fora do escopo destas 7 fases)
 1. **Integração com o Pre-Sales Compliance Platform** (`commercial-assistant-ai`,
-   host `home-comercial-01` 192.168.3.166). Perguntas em aberto: contrato de API,
-   direção do sincronismo, autenticação, quem é dono do catálogo de produtos, o que
-   acontece com produtos/propostas já cadastrados. Gate F Fase 13 já estava bloqueada
-   por pré-requisito externo (ADR 0011).
+   host `home-comercial-01` 192.168.3.166). **FECHADA em 26/08/2026** — as cinco perguntas
+   que este item registrava foram respondidas no intake: contrato (duas specs em
+   `fleet-manager:docs/cdc/16-contratos/`), direção do sincronismo (o CRM envia a demanda; o
+   PreSales devolve marcos, valor, proposta, riscos, POC e escopo), autenticação (chave do par,
+   emitida e revogada pelo CMSaaS), dono do catálogo (**nenhum dos dois** — não há sincronismo,
+   os itens da proposta casam por código) e o que acontece com o que já existe (nada
+   automático; vínculo manual). Decisão no **ADR 0014**; plano de fases em
+   `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`. Continua fora do escopo das 7 fases
+   deste plano, mas deixou de ser pergunta em aberto.
 2. **Rotação da chave Econodata** `ek_live_...` — passou pelo histórico de chat. **Decisão do dono (14/08/2026): não rotacionar.** Registrado e aceito conscientemente; não é mais recomendação pendente, é decisão tomada.
 3. **Realm do Keycloak** — auditado na Fase 12 (14/08/2026, doc 14 §8.3, doc **15**
    completo). Nenhuma configuração alterada nesta fase (decisão do dono: correção exige
