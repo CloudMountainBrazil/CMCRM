@@ -711,6 +711,23 @@ Wizard compacto:
 9. PreSales;  
 10. Histórico.  
   
+### Aba PreSales (só no modo integrado)  
+  
+> Acrescentado em 26/08/2026 (ADR 0014). O item de menu já existia; o conteúdo não estava definido.  
+  
+- demanda atual e histórico de demandas da oportunidade;  
+- estado, quem assumiu e desde quando;  
+- tempo de resposta desta demanda e média da equipe;  
+- marcos com data real e timeline detalhada do projeto;  
+- riscos técnicos e escopo resumido;  
+- POC e decisão do aceite;  
+- propostas vinculadas, por versão, com documento e link;  
+- atualizações enviadas depois do envio;  
+- botão de enviar para pré-vendas, quando não houver demanda aberta.  
+  
+Fora do modo integrado a aba não aparece. O mesmo vale para o item Propostas; **Produtos deixa de  
+depender da integração**, porque o catálogo é do CMCRM e nada o alimenta de fora.  
+  
 ## 11.3 Pipeline Kanban  
   
 - cards compactos;  

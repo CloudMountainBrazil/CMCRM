@@ -751,7 +751,11 @@ Não será um CPQ completo.
   
 ## 7.14 Proposta  
   
+> Revisto em 26/08/2026 (ADR 0014): a proposta pode nascer aqui ou vir pronta do PreSales, e por  
+> isso passa a ter proveniência, documento próprio e histórico de versões.  
+  
 - oportunidade;  
+- proveniência (gerada no CMCRM ou vinda do PreSales);  
 - versão;  
 - status;  
 - valor;  
@@ -759,6 +763,7 @@ Não será um CPQ completo.
 - itens;  
 - condições;  
 - documento;  
+- link de origem;  
 - responsável;  
 - aprovadores;  
 - envio;  
@@ -776,20 +781,47 @@ Status:
 - rejeitada;  
 - expirada.  
   
-## 7.15 Projeto externo de PreSales  
+Proposta com proveniência PreSales chega aprovada e **não reabre a alçada de desconto do CMCRM**:  
+o fluxo de aprovação aconteceu do outro lado. O teto da organização continua valendo para as  
+propostas que nascem aqui. Cada versão é registro novo, nunca sobrescrita — é o histórico de  
+versões que permite medir tempo de negociação e evolução de desconto até o fechamento.  
   
-Vínculo opcional, sem duplicar o domínio técnico:  
+Itens vindos do PreSales casam por código com o catálogo quando houver correspondência, e entram  
+soltos quando não houver. Nenhum catálogo é sincronizado em direção nenhuma.  
+  
+## 7.15 Demanda de pré-vendas e projeto vinculado  
+  
+> Revisto em 26/08/2026 (ADR 0014): o que era um vínculo único passa a ser dois objetos. Uma  
+> oportunidade gera várias demandas ao longo da vida, e uma demanda devolvida nunca chega a ter  
+> projeto.  
+  
+**Demanda de pré-vendas** — o pedido que o vendedor envia:  
+  
+- oportunidade;  
+- sequência dentro da oportunidade;  
+- ficha confirmada (vertical, prazo de entrega, validade da proposta, modalidade, orientação de marca);  
+- objetivo declarado;  
+- documentos enviados;  
+- quem enviou e quando;  
+- estado: enviada, na fila, assumida, em análise, devolvida, cancelada, concluída;  
+- quem assumiu, por nome e referência externa;  
+- prazo e tempo de resposta medido;  
+- motivo da devolução;  
+- justificativa e aprovação do cancelamento.  
+  
+**Projeto vinculado de PreSales** — passa a existir no momento em que alguém assume:  
   
 - ID externo;  
 - status;  
 - responsável;  
-- resumo;  
+- resumo e escopo técnico;  
 - riscos críticos;  
-- proposta;  
-- POC;  
+- proposta e suas versões;  
+- POC e decisão do aceite;  
+- valor em trabalho;  
 - última sincronização;  
 - link seguro;  
-- divergências de sincronização.  
+- atualizações pendentes de incorporação.  
   
 ---  
   
@@ -1371,9 +1403,13 @@ Pode:
 - reuniões;  
 - projetos de PreSales;  
 - POCs;  
-- skills técnicas.  
+- skills técnicas;  
+- valor e margem das oportunidades a que está vinculado.  
   
-Valores, margens e descontos dependem de permissão adicional.  
+> Revisto em 26/08/2026 (ADR 0014): valor e margem deixam de exigir permissão adicional nas  
+> oportunidades vinculadas. O envelope enviado ao PreSales leva a margem por decisão do dono, e  
+> esconder aqui o número que viaja para o outro produto seria teatro. Nas demais oportunidades, o  
+> acesso continua dependendo de permissão adicional, como os descontos em qualquer caso.  
   
 ## 13.6 Visualizador  
   
