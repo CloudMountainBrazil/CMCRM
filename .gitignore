@@ -27,3 +27,8 @@ production/e2e/capturas-doc21-fase*/
 # disciplina das do doc 21, que também ficam fora do versionamento.
 capturas-cdc14-fase*/
 production/e2e/capturas-cdc14-fase*/
+# F2 do doc 16: capturas da revisão visual da aba PreSales da oportunidade — mesma
+# razão das de cima (prova de fase, não baseline versionado). Caminho com barra final
+# de propósito: um padrão sem barra casaria também um ARQUIVO com esse nome.
+capturas-cdc16-f2/
+production/e2e/capturas-cdc16-f2/

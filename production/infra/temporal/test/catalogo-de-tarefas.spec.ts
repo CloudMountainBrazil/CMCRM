@@ -9,10 +9,13 @@ import { catalogoDeTarefasDeIa } from "../src/platform/catalogo-de-tarefas.js";
  * ainda seria "sem nome errado", e passaria num teste que só checasse ausência.
  */
 describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
-  it("declara as 14 chaves reais — os 10 agentes mais as 4 sistema:*", () => {
+  it("declara as 15 chaves reais — os 10 agentes mais as 5 sistema:*", () => {
     const chaves = catalogoDeTarefasDeIa().map((t) => t.key);
-    expect(chaves).toHaveLength(14);
-    expect(new Set(chaves).size).toBe(14); // nenhuma duplicada
+    // 15 desde a F2 do doc 16 (`sistema:ficha-presales`, a leitura do edital que monta a ficha da
+    // demanda). O número é conferido de propósito: o CMSaaS SUBSTITUI o catálogo dele por esta
+    // lista, então uma tarefa que deixe de ser declarada some do painel de quem paga.
+    expect(chaves).toHaveLength(15);
+    expect(new Set(chaves).size).toBe(15); // nenhuma duplicada
 
     for (const agente of [
       "assistente-comercial",
@@ -34,6 +37,7 @@ describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
     expect(chaves).toContain("sistema:briefing-reuniao");
     expect(chaves).toContain("sistema:ocr-cnpj");
     expect(chaves).toContain("sistema:embeddings-documento");
+    expect(chaves).toContain("sistema:ficha-presales");
     expect(chaves).not.toContain("sistema:transcricao");
     expect(chaves).not.toContain("sistema:briefing");
   });

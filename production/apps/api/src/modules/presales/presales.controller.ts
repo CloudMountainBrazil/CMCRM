@@ -1,0 +1,110 @@
+import { Body, Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { TenantContext } from "db";
+import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
+import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
+import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { CriarDemandaDto } from "./dto/criar-demanda.dto.js";
+import { PresalesService } from "./presales.service.js";
+
+/**
+ * F2 do doc 16 — o envio da oportunidade para a fila de pré-vendas.
+ *
+ * Sem permissão nova: D08 decidiu que o envio é livre para qualquer vendedor, e o controle de
+ * volume vive na fila do outro lado, não nesta porta. O que já existe basta — `JwtAuthGuard` para
+ * autenticar e `BusinessWriteGuard` para separar quem escreve de quem só olha.
+ */
+@ApiTags("presales")
+@Controller("presales")
+export class PresalesController {
+  constructor(@Inject(PresalesService) private readonly presales: PresalesService) {}
+
+  @Get("status")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Estado do par com o PreSales, como a licença assinada o entrega (D39): se há chave, o que o /pair/verify respondeu e se os ambientes cruzam",
+  })
+  status() {
+    return this.presales.status();
+  }
+
+  @Post("verify")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Verifica o par contra a porta do PreSales agora, sem esperar o próximo heartbeat",
+  })
+  verificar() {
+    return this.presales.verificarAgora();
+  }
+
+  @Post("opportunities/:opportunityId/sheet-draft")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "A IA do CRM lê o texto já extraído dos documentos e propõe a ficha (D09); o vendedor confere e confirma antes de enviar",
+  })
+  rascunhar(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("opportunityId") opportunityId: string,
+  ) {
+    return this.presales.rascunharFicha(tenantContext, opportunityId);
+  }
+
+  @Get("opportunities/:opportunityId/demands")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Histórico de demandas desta oportunidade (D26), com o estado real de cada entrega",
+  })
+  listar(@TenantCtx() tenantContext: TenantContext, @Param("opportunityId") opportunityId: string) {
+    return this.presales.listarDemandas(tenantContext, opportunityId);
+  }
+
+  @Post("opportunities/:opportunityId/demands")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Envia a oportunidade para a fila de pré-vendas — ficha incompleta é recusada aqui (D09), entrega em segundo plano (D10)",
+  })
+  criar(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("opportunityId") opportunityId: string,
+    @Body() dto: CriarDemandaDto,
+  ) {
+    return this.presales.criarDemanda(tenantContext, viewerEmail, opportunityId, {
+      sheet: dto.sheet,
+      objective: dto.objective,
+      documentIds: dto.documentIds,
+      marginPercent: dto.marginPercent,
+    });
+  }
+
+  @Post("demands/:demandId/retry")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Reenvia a MESMA demanda: mesmo envelope, mesma Idempotency-Key — nunca abre uma segunda",
+  })
+  reenviar(@TenantCtx() tenantContext: TenantContext, @Param("demandId") demandId: string) {
+    return this.presales.reenviar(tenantContext, demandId);
+  }
+
+  @Post("demands/:demandId/reconcile")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Lê no PreSales o estado atual da demanda (reconciliação; a F3 troca isto por evento empurrado)",
+  })
+  reconciliar(@TenantCtx() tenantContext: TenantContext, @Param("demandId") demandId: string) {
+    return this.presales.reconciliar(tenantContext, demandId);
+  }
+}

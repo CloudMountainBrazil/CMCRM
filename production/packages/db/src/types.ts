@@ -1436,6 +1436,87 @@ export interface PlatformCommandsTable {
 }
 
 /**
+ * Dono: módulo `presales` (migration 0074, F2 do doc 16, D39) — a chave do par que o CMSaaS
+ * ENTREGA a esta instalação dentro do payload assinado da licença, e o último retrato do
+ * `/pair/verify` do PreSales. Linha única, sem `organization_id` e sem RLS: a chave é do deploy
+ * inteiro, como a credencial do CMSaaS logo abaixo.
+ */
+export interface PlatformPresalesPairTable {
+  id: Generated<string>;
+  pair_key_encrypted: string | null;
+  pair_key_hint: string | null;
+  key_received_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  key_removed_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  environment: string | null;
+  presales_installation_id: string | null;
+  presales_customer_id: string | null;
+  presales_environment: string | null;
+  queue_enabled: boolean | null;
+  verified_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  verify_error: string | null;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `presales` (migration 0074, F2 do doc 16) — a Demanda enviada ao PreSales.
+ *
+ * `envelope` é o corpo EXATO que viajou, congelado: a retentativa reenvia os mesmos bytes, porque
+ * o outro lado recusa (409) a mesma `Idempotency-Key` com corpo diferente — e remontar mudaria
+ * `sent_at`, que é o instante do fato e não o do envio.
+ */
+export interface PresalesDemandsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  company_id: string | null;
+  demand_ref: string;
+  sequence: number;
+  idempotency_key: string;
+  envelope: ColumnType<unknown, string, string>;
+  sheet: ColumnType<unknown, string, string>;
+  objective: string | null;
+  delivery_status: Generated<string>;
+  delivery_error: string | null;
+  delivery_attempts: Generated<number>;
+  delivered_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  remote_status: string | null;
+  remote_assigned_to: string | null;
+  remote_assigned_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  remote_project_id: string | null;
+  remote_returned_reason: string | null;
+  remote_due_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  remote_state_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  sent_by_user_id: string | null;
+  sent_at: ColumnType<Date, string, string>;
+  created_at: ColumnType<Date, string | undefined, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `presales` (migration 0074, F2 do doc 16, D11) — cada documento declarado na
+ * demanda, com o hash que o PreSales confere e o desfecho do upload. `ja_existia` é um desfecho
+ * de sucesso: o outro lado respondeu 200 sem regravar porque já tinha aquele conteúdo.
+ */
+export interface PresalesDemandDocumentsTable {
+  id: Generated<string>;
+  organization_id: string;
+  demand_id: string;
+  document_id: string | null;
+  document_ref: string;
+  filename: string;
+  mime_type: string;
+  size_bytes: ColumnType<string, string | number, string | number>;
+  sha256: string;
+  extracted_chars: number | null;
+  upload_status: Generated<string>;
+  upload_error: string | null;
+  upload_attempts: Generated<number>;
+  uploaded_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
  * Dono: módulo `platform-operations` (migration 0070, ADR 0013 §2.4) — a API key da instalação
  * contra o CMSaaS, cifrada (AES-256-GCM, `integrations-security`). Fonte ÚNICA: antes era lida de
  * `process.env` por dois processos, cada um do seu `.env`.
@@ -1945,6 +2026,9 @@ export interface Database {
   platform_messages: PlatformMessagesTable;
   platform_commands: PlatformCommandsTable;
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;
+  platform_presales_pair: PlatformPresalesPairTable;
+  presales_demands: PresalesDemandsTable;
+  presales_demand_documents: PresalesDemandDocumentsTable;
   platform_update_state: PlatformUpdateStateTable;
   platform_update_history: PlatformUpdateHistoryTable;
   sales_targets: SalesTargetsTable;

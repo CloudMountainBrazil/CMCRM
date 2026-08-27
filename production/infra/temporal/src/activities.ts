@@ -13,6 +13,18 @@ import {
   recuarCursorDeLogs,
 } from "./platform/heartbeat-payload.js";
 import { createDb, createPool, withScheduler, withTenant, resolveCmsaasApiKey, type Database } from "db";
+import { aplicarChaveDaLicenca } from "db";
+import {
+  entregarDemanda,
+  reconciliarDemanda,
+  subirDocumento,
+  verificarParDoPresales,
+  type EntregaResultado,
+  type UploadResultado,
+} from "./presales/delivery.js";
+
+// Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
+export type { EntregaResultado, UploadResultado };
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
@@ -2334,6 +2346,8 @@ export interface CmsaasHeartbeatResult {
   httpStatus: number;
   licenseVerified: boolean;
   error?: string;
+  /** F2 do doc 16: o que a licença desta rodada fez com a chave do par (D39). */
+  parDoPresales?: { mudou: boolean; estado: string };
   /** Fase 2: o que este heartbeat trouxe de `commands`/`messages` e o que foi feito com isso. */
   inbox?: {
     commandsSignatureOk: boolean;
@@ -2412,6 +2426,26 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   }
 
   const license = httpOk && licenseVerified ? result.data.license : undefined;
+
+  // F2 do doc 16 (D39): a chave do par chega DENTRO deste envelope, e é guardada só quando a
+  // assinatura Ed25519 verificou — `license` acima já é `undefined` quando não verificou. Uma
+  // chave de origem não verificada seria pior do que chave nenhuma: ela apontaria a escrita do
+  // CRM para quem tivesse conseguido responder no lugar do CMSaaS. A AUSÊNCIA do campo também é
+  // aplicada, e é assim que a revogação do par chega aqui: sem comando, sem passo manual.
+  let parDoPresales: { mudou: boolean; estado: string } | undefined;
+  if (license) {
+    try {
+      parDoPresales = await aplicarChaveDaLicenca(db, license as { pair_key?: string; environment?: string });
+      // Chave nova (primeiro pareamento ou repareamento) verifica a porta na hora, em vez de
+      // esperar o próximo heartbeat: é a diferença entre o botão aparecer agora e aparecer em
+      // meia hora, para quem acabou de parear na tela do CMSaaS.
+      if (parDoPresales.estado === "recebida") await verificarParDoPresales(db);
+    } catch (erro) {
+      // Guardar a chave do par não pode derrubar o heartbeat: sem ele a instalação perde licença,
+      // bloqueio e módulos — muito mais do que uma integração parada.
+      logger.warn({ erro: erro instanceof Error ? erro.message : String(erro) }, "cdc16-f2: falha ao guardar a chave do par");
+    }
+  }
 
   await upsertPlatformInstallationStatus(db, {
     installation_id: license?.installation_id,
@@ -2548,6 +2582,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
     ok: httpOk,
     httpStatus: result.status,
     licenseVerified,
+    parDoPresales,
     error: httpOk ? undefined : (result.data.message ?? `HTTP ${result.status}`),
     inbox,
     apiKeySource: credencial.source,
@@ -3059,4 +3094,44 @@ export async function processReadAiMeetingActivity(
   }
 
   return matchResult;
+}
+
+// =============================================================================================
+// F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o envio ao PreSales.
+//
+// Fronteira fina de propósito: a lógica mora em `presales/delivery.ts`, que é testável sem
+// Temporal. Aqui ficam só o `getDb()` e o nome pelo qual o workflow chama.
+// =============================================================================================
+
+export interface EntregarDemandaInput {
+  organizationId: string;
+  demandId: string;
+}
+
+export async function entregarDemandaPresalesActivity(input: EntregarDemandaInput): Promise<EntregaResultado> {
+  return entregarDemanda(getDb(), input);
+}
+
+export interface SubirDocumentoInput {
+  organizationId: string;
+  demandDocumentId: string;
+}
+
+export async function subirDocumentoPresalesActivity(input: SubirDocumentoInput): Promise<UploadResultado> {
+  return subirDocumento(getDb(), input);
+}
+
+export async function reconciliarDemandaPresalesActivity(
+  input: EntregarDemandaInput,
+): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
+  return reconciliarDemanda(getDb(), input);
+}
+
+export async function verificarParPresalesActivity(): Promise<{
+  ok: boolean;
+  status: number;
+  queueEnabled: boolean | null;
+  erro: string | null;
+}> {
+  return verificarParDoPresales(getDb());
 }

@@ -1,0 +1,634 @@
+import { useEffect, useState } from "react";
+import {
+  Badge,
+  Button,
+  CARD_PADDING,
+  CARD_SURFACE,
+  Dialog,
+  EmptyState,
+  Field,
+  Input,
+  Select,
+  SkeletonStack,
+  Textarea,
+} from "design-system";
+import { ApiError } from "../../api/client.js";
+import { InlineError } from "../../shared/InlineError.js";
+import {
+  createPresalesDemand,
+  draftPresalesSheet,
+  getPresalesStatus,
+  IDIOMAS,
+  listPresalesDemands,
+  MODOS_DE_ORIENTACAO,
+  reconcilePresalesDemand,
+  retryPresalesDemand,
+  ROTULO_DA_ORIENTACAO,
+  ROTULO_DO_ESTADO_REMOTO,
+  verifyPresalesPair,
+  type DemandaDto,
+  type DocumentoElegivelDto,
+  type ModoDeOrientacao,
+  type PresalesStatusDto,
+  type ProjectSheetDto,
+  type RascunhoDaFichaDto,
+} from "../../api/presales.js";
+
+/**
+ * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a aba PreSales da oportunidade.
+ *
+ * Três coisas, nesta ordem, e a ordem é a decisão de desenho:
+ *
+ * 1. **o estado do par**, porque um botão que some sem explicação é pior do que um botão ausente
+ *    com motivo escrito (D07: o botão só existe no modo integrado);
+ * 2. **o que viaja e o que não viaja**, no próprio formulário — a lista do §2.4 do plano, com
+ *    "nenhum contato pessoal" dito em voz alta (D32), porque quem aperta o botão é quem responde
+ *    pelo dado que sai do CRM;
+ * 3. **o histórico**, porque uma oportunidade gera várias demandas (D26) e a segunda precisa
+ *    nascer sabendo da primeira.
+ */
+
+const ESTADOS_DE_ENTREGA: Record<
+  DemandaDto["deliveryStatus"],
+  { rotulo: string; variante: "success" | "warning" | "danger" | "inactive" }
+> = {
+  pendente: { rotulo: "Aguardando entrega", variante: "inactive" },
+  entregando: { rotulo: "Entregando", variante: "warning" },
+  entregue: { rotulo: "Entregue", variante: "success" },
+  falhou: { rotulo: "Falhou", variante: "danger" },
+};
+
+const ESTADOS_DE_UPLOAD: Record<string, string> = {
+  pendente: "aguardando",
+  enviado: "enviado",
+  ja_existia: "já existia lá",
+  falhou: "falhou",
+};
+
+function formatarTamanho(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatarData(iso: string | null): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+}
+
+function mensagemDeErro(erro: unknown): string {
+  if (erro instanceof ApiError) return erro.message;
+  return erro instanceof Error ? erro.message : String(erro);
+}
+
+export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
+  const [status, setStatus] = useState<PresalesStatusDto | null>(null);
+  const [demandas, setDemandas] = useState<DemandaDto[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [verificando, setVerificando] = useState(false);
+  const [formularioAberto, setFormularioAberto] = useState(false);
+
+  async function recarregar() {
+    if (!opportunityId) return;
+    try {
+      const [s, d] = await Promise.all([getPresalesStatus(), listPresalesDemands(opportunityId)]);
+      setStatus(s);
+      setDemandas(d);
+      setErro(null);
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    }
+  }
+
+  useEffect(() => {
+    let cancelado = false;
+    // Nenhum `setState` no corpo síncrono do efeito: o estado só muda quando as duas chamadas
+    // voltam, e o `cancelado` evita escrever num componente que já saiu da tela.
+    Promise.all([getPresalesStatus(), listPresalesDemands(opportunityId ?? "")])
+      .then(([s, d]) => {
+        if (cancelado) return;
+        setStatus(s);
+        setDemandas(d);
+        setErro(null);
+      })
+      .catch((e: unknown) => {
+        if (!cancelado) setErro(mensagemDeErro(e));
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [opportunityId]);
+
+  /**
+   * D10 — "o estado mostrado ao vendedor é o estado real". A entrega acontece no worker, então o
+   * estado muda DEPOIS da resposta que criou a demanda: sem esta releitura, o vendedor ficaria
+   * olhando "Aguardando entrega" até recarregar a página à mão, e concluiria que o envio travou.
+   *
+   * Só enquanto há demanda em trânsito, e para sozinho quando não há mais nenhuma — um polling
+   * que continua depois de tudo entregue seria tráfego eterno numa aba aberta e esquecida.
+   */
+  const emTransito = (demandas ?? []).some(
+    (d) => d.deliveryStatus === "pendente" || d.deliveryStatus === "entregando",
+  );
+  useEffect(() => {
+    if (!opportunityId || !emTransito) return;
+    let cancelado = false;
+    const timer = setInterval(() => {
+      listPresalesDemands(opportunityId)
+        .then((d) => {
+          if (!cancelado) setDemandas(d);
+        })
+        .catch(() => undefined);
+    }, 3000);
+    return () => {
+      cancelado = true;
+      clearInterval(timer);
+    };
+  }, [opportunityId, emTransito]);
+
+  async function verificarAgora() {
+    setVerificando(true);
+    try {
+      setStatus(await verifyPresalesPair());
+      setErro(null);
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setVerificando(false);
+    }
+  }
+
+  if (!opportunityId) return null;
+  if (!status || !demandas) {
+    return erro ? <InlineError message={erro} variant="banner" /> : <SkeletonStack />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {erro ? <InlineError message={erro} variant="banner" /> : null}
+
+      <section className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h3 className="font-sans text-sm font-semibold text-text">Integração com o PreSales</h3>
+            <Badge variant={status.integrado ? "success" : "inactive"}>
+              {status.integrado ? "Integrado" : "Não integrado"}
+            </Badge>
+            {/* D03: o par que cruza ambientes é marcado VISIVELMENTE nos dois lados — é o aviso que
+                impede dado de teste de entrar no CRM de produção sem ninguém perceber. */}
+            {status.crossEnvironment ? (
+              <Badge variant="warning">
+                Ambientes cruzados: este CRM em {status.environment}, o PreSales em{" "}
+                {status.presalesEnvironment}
+              </Badge>
+            ) : null}
+          </div>
+          <Button variant="secondary" onClick={() => void verificarAgora()} disabled={verificando}>
+            {verificando ? "Verificando…" : "Verificar agora"}
+          </Button>
+        </div>
+
+        {status.motivo ? <p className="font-sans text-xs text-text-soft">{status.motivo}</p> : null}
+
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div>
+            <dt className="font-sans text-xs text-text-soft">Chave do par</dt>
+            <dd className="font-sans text-sm text-text">
+              {status.hasKey
+                ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
+                : "não entregue"}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-sans text-xs text-text-soft">Instalação do PreSales</dt>
+            <dd className="font-sans text-sm text-text">{status.presalesInstallationId ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="font-sans text-xs text-text-soft">Última verificação</dt>
+            <dd className="font-sans text-sm text-text">{formatarData(status.verifiedAt)}</dd>
+          </div>
+        </dl>
+
+        {/* D07: o botão só existe no modo integrado. Fora dele, o lugar do botão explica por quê —
+            e a explicação vem do estado real do par, não de um texto fixo. */}
+        {status.integrado ? (
+          <div>
+            <Button onClick={() => setFormularioAberto(true)}>Enviar para pré-vendas</Button>
+          </div>
+        ) : null}
+      </section>
+
+      {formularioAberto ? (
+        <FormularioDeEnvio
+          opportunityId={opportunityId}
+          onFechar={() => setFormularioAberto(false)}
+          onEnviado={() => {
+            setFormularioAberto(false);
+            void recarregar();
+          }}
+        />
+      ) : null}
+
+      <section className="flex flex-col gap-3">
+        <h3 className="font-sans text-sm font-semibold text-text">
+          Demandas desta oportunidade {demandas.length > 0 ? `(${demandas.length})` : ""}
+        </h3>
+        {demandas.length === 0 ? (
+          <EmptyState
+            title="Nenhuma demanda enviada"
+            description="Quando esta oportunidade for enviada ao pré-vendas, cada envio aparece aqui com o estado real da entrega."
+          />
+        ) : (
+          demandas.map((demanda) => (
+            <CartaoDaDemanda key={demanda.id} demanda={demanda} onMudou={() => void recarregar()} />
+          ))
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CartaoDaDemanda({ demanda, onMudou }: { demanda: DemandaDto; onMudou: () => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const entrega = ESTADOS_DE_ENTREGA[demanda.deliveryStatus];
+
+  async function agir(acao: () => Promise<unknown>) {
+    setOcupado(true);
+    try {
+      await acao();
+      setErro(null);
+      onMudou();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <article className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-sans text-sm font-semibold text-text">#{demanda.sequence}</span>
+          <span className="font-sans text-sm text-text">
+            {demanda.sheet?.title ?? "(sem título)"}
+          </span>
+          <Badge variant={entrega.variante}>{entrega.rotulo}</Badge>
+          {/* Estado local e estado remoto são coisas diferentes, e a tela mostra os dois: uma
+              demanda entregue ainda pode estar na fila sem dono do outro lado. */}
+          {demanda.remoteStatus ? (
+            <Badge variant={demanda.remoteStatus === "returned" ? "warning" : "inactive"}>
+              {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
+            </Badge>
+          ) : null}
+        </div>
+        <div className="flex gap-2">
+          {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              onClick={() => void agir(() => retryPresalesDemand(demanda.id))}
+            >
+              Reenviar
+            </Button>
+          ) : null}
+          {demanda.deliveryStatus === "entregue" ? (
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              onClick={() => void agir(() => reconcilePresalesDemand(demanda.id))}
+            >
+              Atualizar estado
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {erro ? <InlineError message={erro} variant="text" /> : null}
+      {demanda.deliveryError ? (
+        <InlineError message={demanda.deliveryError} variant="text" />
+      ) : null}
+      {demanda.remoteReturnedReason ? (
+        <p className="font-sans text-xs text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
+      ) : null}
+
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div>
+          <dt className="font-sans text-xs text-text-soft">Enviada em</dt>
+          <dd className="font-sans text-sm text-text">{formatarData(demanda.sentAt)}</dd>
+        </div>
+        <div>
+          <dt className="font-sans text-xs text-text-soft">Por</dt>
+          <dd className="font-sans text-sm text-text">{demanda.sentByName ?? "—"}</dd>
+        </div>
+        <div>
+          <dt className="font-sans text-xs text-text-soft">Quem assumiu</dt>
+          <dd className="font-sans text-sm text-text">
+            {demanda.remoteAssignedTo ?? "ninguém ainda"}
+          </dd>
+        </div>
+        <div>
+          <dt className="font-sans text-xs text-text-soft">Referência</dt>
+          <dd className="font-sans text-xs text-text-soft">{demanda.demandRef}</dd>
+        </div>
+      </dl>
+
+      {demanda.documentos.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {demanda.documentos.map((doc) => (
+            <li
+              key={doc.id}
+              className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+            >
+              <span className="text-text">{doc.filename}</span>
+              <span>{formatarTamanho(Number(doc.sizeBytes))}</span>
+              <span>· {ESTADOS_DE_UPLOAD[doc.uploadStatus] ?? doc.uploadStatus}</span>
+              {doc.uploadError ? <span className="text-danger">— {doc.uploadError}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </article>
+  );
+}
+
+function FormularioDeEnvio({
+  opportunityId,
+  onFechar,
+  onEnviado,
+}: {
+  opportunityId: string;
+  onFechar: () => void;
+  onEnviado: () => void;
+}) {
+  const [rascunho, setRascunho] = useState<RascunhoDaFichaDto | null>(null);
+  const [ficha, setFicha] = useState<Partial<ProjectSheetDto>>({});
+  const [selecionados, setSelecionados] = useState<string[]>([]);
+  const [objetivo, setObjetivo] = useState("");
+  const [margem, setMargem] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [carregando, setCarregando] = useState(true);
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    let cancelado = false;
+    // `carregando` já nasce `true` (useState acima): reafirmá-lo aqui seria um setState síncrono
+    // dentro do efeito, que dispara uma renderização em cascata sem mudar nada.
+    draftPresalesSheet(opportunityId)
+      .then((r) => {
+        if (cancelado) return;
+        setRascunho(r);
+        setFicha(r.sheet);
+        setSelecionados(r.documentos.filter((d) => d.enviavel).map((d) => d.id));
+      })
+      .catch((e) => {
+        if (!cancelado) setErro(mensagemDeErro(e));
+      })
+      .finally(() => {
+        if (!cancelado) setCarregando(false);
+      });
+    return () => {
+      cancelado = true;
+    };
+  }, [opportunityId]);
+
+  function alternarDocumento(id: string, marcado: boolean) {
+    setSelecionados((atual) => (marcado ? [...atual, id] : atual.filter((outro) => outro !== id)));
+  }
+
+  function campo(nome: keyof ProjectSheetDto, valor: string) {
+    setFicha((atual) => ({ ...atual, [nome]: valor }));
+  }
+
+  async function enviar() {
+    setEnviando(true);
+    try {
+      await createPresalesDemand(opportunityId, {
+        sheet: ficha as ProjectSheetDto,
+        objective: objetivo || undefined,
+        documentIds: selecionados,
+        marginPercent: margem.trim() === "" ? undefined : Number(margem),
+      });
+      onEnviado();
+    } catch (e) {
+      setErro(mensagemDeErro(e));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const documentos: DocumentoElegivelDto[] = rascunho?.documentos ?? [];
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(aberto) => {
+        if (!aberto) onFechar();
+      }}
+      title="Enviar para pré-vendas"
+      description="A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+      className="max-w-3xl"
+    >
+      {carregando ? (
+        <SkeletonStack />
+      ) : (
+        <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
+          {erro ? <InlineError message={erro} variant="banner" /> : null}
+          {rascunho?.aviso ? (
+            <p className="font-sans text-xs text-warning">{rascunho.aviso}</p>
+          ) : null}
+          {rascunho && rascunho.caracteresLidos > 0 ? (
+            <p className="font-sans text-xs text-text-soft">
+              A IA leu {rascunho.caracteresLidos.toLocaleString("pt-BR")} caracteres de{" "}
+              {documentos.filter((d) => d.extractedChars > 0).length} documento(s).
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Título" htmlFor="ficha-titulo" className="max-w-none">
+              <Input
+                id="ficha-titulo"
+                value={ficha.title ?? ""}
+                onChange={(e) => campo("title", e.target.value)}
+              />
+            </Field>
+            <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none">
+              <Input
+                id="ficha-vertical"
+                value={ficha.vertical ?? ""}
+                onChange={(e) => campo("vertical", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Prazo de entrega"
+              htmlFor="ficha-prazo"
+              help="AAAA-MM-DD"
+              className="max-w-none"
+            >
+              <Input
+                id="ficha-prazo"
+                type="date"
+                value={ficha.deadline ?? ""}
+                onChange={(e) => campo("deadline", e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Validade da proposta"
+              htmlFor="ficha-validade"
+              help="AAAA-MM-DD"
+              className="max-w-none"
+            >
+              <Input
+                id="ficha-validade"
+                type="date"
+                value={ficha.proposal_validity_date ?? ""}
+                onChange={(e) => campo("proposal_validity_date", e.target.value)}
+              />
+            </Field>
+            <Field label="Orientação de marca" htmlFor="ficha-orientacao" className="max-w-none">
+              <Select
+                id="ficha-orientacao"
+                value={ficha.ai_orientation_mode ?? ""}
+                onValueChange={(v) => campo("ai_orientation_mode", v as ModoDeOrientacao)}
+                options={MODOS_DE_ORIENTACAO.map((m) => ({
+                  value: m,
+                  label: ROTULO_DA_ORIENTACAO[m],
+                }))}
+                placeholder="Escolha"
+              />
+            </Field>
+            <Field label="Modalidade de compra" htmlFor="ficha-modalidade" className="max-w-none">
+              <Input
+                id="ficha-modalidade"
+                value={ficha.procurement_modality ?? ""}
+                onChange={(e) => campo("procurement_modality", e.target.value)}
+              />
+            </Field>
+            <Field label="Subtipo / critério" htmlFor="ficha-subtipo" className="max-w-none">
+              <Input
+                id="ficha-subtipo"
+                value={ficha.procurement_subtype ?? ""}
+                onChange={(e) => campo("procurement_subtype", e.target.value)}
+              />
+            </Field>
+            <Field label="Idioma da proposta" htmlFor="ficha-idioma" className="max-w-none">
+              <Select
+                id="ficha-idioma"
+                value={ficha.proposal_language ?? ""}
+                onValueChange={(v) => campo("proposal_language", v)}
+                options={IDIOMAS.map((i) => ({ value: i, label: i }))}
+                placeholder="Escolha"
+              />
+            </Field>
+          </div>
+
+          <Field label="Descrição" htmlFor="ficha-descricao" className="max-w-none">
+            <Textarea
+              id="ficha-descricao"
+              rows={4}
+              value={ficha.description ?? ""}
+              onChange={(e) => campo("description", e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Trecho que sustenta a orientação de marca"
+            htmlFor="ficha-orientacao-texto"
+            className="max-w-none"
+          >
+            <Textarea
+              id="ficha-orientacao-texto"
+              rows={2}
+              value={ficha.ai_orientation_text ?? ""}
+              onChange={(e) => campo("ai_orientation_text", e.target.value)}
+            />
+          </Field>
+          <Field
+            label="O que você precisa da pré-venda"
+            htmlFor="ficha-objetivo"
+            className="max-w-none"
+          >
+            <Textarea
+              id="ficha-objetivo"
+              rows={2}
+              value={objetivo}
+              onChange={(e) => setObjetivo(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Margem (%)"
+            htmlFor="ficha-margem"
+            help="Opcional. Viaja no envelope para quem assumir a demanda (D33) e não é gravada na oportunidade."
+          >
+            <Input
+              id="ficha-margem"
+              type="number"
+              value={margem}
+              onChange={(e) => setMargem(e.target.value)}
+            />
+          </Field>
+
+          <div className="flex flex-col gap-2">
+            <h4 className="font-sans text-sm font-semibold text-text">Documentos que vão junto</h4>
+            {documentos.length === 0 ? (
+              <p className="font-sans text-xs text-text-soft">
+                Esta oportunidade não tem documentos anexados.
+              </p>
+            ) : (
+              documentos.map((doc) => (
+                <label
+                  key={doc.id}
+                  className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selecionados.includes(doc.id)}
+                    disabled={!doc.enviavel}
+                    onChange={(e) => alternarDocumento(doc.id, e.target.checked)}
+                  />
+                  <span className="text-text">{doc.fileName}</span>
+                  <span>{formatarTamanho(doc.sizeBytes)}</span>
+                  {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o
+                      reenvio duplicado (D11) — não é enfeite técnico. */}
+                  <span>
+                    sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}
+                  </span>
+                  <span>
+                    {doc.extractedChars > 0
+                      ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
+                      : "sem texto extraído"}
+                  </span>
+                  {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
+                </label>
+              ))
+            )}
+          </div>
+
+          <div className="rounded-md border border-border bg-surface-soft p-3">
+            <h4 className="font-sans text-xs font-semibold text-text">
+              O que viaja, e o que não viaja
+            </h4>
+            <p className="font-sans text-xs text-text-soft">
+              Vão: a empresa por referência (razão social, CNPJ e raiz, setor), o retrato da
+              oportunidade (valor, probabilidade, margem quando informada, prazo, riscos, origem e
+              etapa), esta ficha, os documentos marcados acima com o hash e o texto já extraído, e o
+              seu nome como quem enviou.
+            </p>
+            <p className="font-sans text-xs text-text-soft">
+              Não vai nenhum contato pessoal: nem pessoas da empresa, nem e-mail, nem telefone.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4 flex justify-end gap-2">
+        <Button variant="secondary" onClick={onFechar} disabled={enviando}>
+          Cancelar
+        </Button>
+        <Button onClick={() => void enviar()} disabled={enviando || carregando}>
+          {enviando ? "Enviando…" : "Enviar para pré-vendas"}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

@@ -29,5 +29,9 @@ export function catalogoDeTarefasDeIa(): TarefaDoCatalogo[] {
     { key: "sistema:briefing-reuniao", label: "Briefing de Reunião", capability: "text" as const },
     { key: "sistema:ocr-cnpj", label: "OCR de Cartão CNPJ", capability: "vision" as const },
     { key: "sistema:embeddings-documento", label: "Embeddings de Documentos", capability: "embedding" as const },
+    // F2 do doc 16 (D09): a leitura do edital que monta a ficha da demanda de pré-vendas. É
+    // declarada aqui porque o CMSaaS SUBSTITUI o catálogo dele por esta lista — uma tarefa que
+    // não aparecer aqui vira consumo sem nome no painel de quem paga.
+    { key: "sistema:ficha-presales", label: "Ficha de Demanda de Pré-vendas", capability: "text" as const },
   ];
 }

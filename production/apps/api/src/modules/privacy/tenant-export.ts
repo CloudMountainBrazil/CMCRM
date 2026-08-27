@@ -183,6 +183,25 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "ai_autonomy_promotions",
+  /**
+   * F2 do doc 16 (migration 0074) — a Demanda de pré-vendas e os documentos que ela declarou.
+   *
+   * Dado de NEGÓCIO do tenant, e não trilha operacional: a demanda é o pedido que o vendedor fez,
+   * com a ficha que ele confirmou e o retrato comercial que viajou. Um tenant restaurado sem ela
+   * perderia o histórico de tudo o que já foi enviado ao pré-vendas — inclusive o `demand_ref`,
+   * que é o endereço pelo qual o outro produto conhece cada pedido. Vem depois de `opportunities`
+   * e `companies` (ambas mais acima) porque referencia as duas, e por último entre si:
+   * `presales_demand_documents` tem FK para `presales_demands`.
+   *
+   * `platform_presales_pair` NÃO entra, e está em `EXCLUDED_TABLES_REASON`: é a chave do par,
+   * cifrada, da INSTALAÇÃO inteira — a mesma classe de `integration_connections`.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "presales_demands",
+  "presales_demand_documents",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -224,6 +243,13 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    * por falta de escopo de tenant.
    */
   ai_action_undo_log: "trilha operacional de execução de IA, não dado de negócio do tenant",
+  /**
+   * F2 do doc 16 (migration 0074): a chave do par com o PreSales, cifrada, e o retrato da porta
+   * do outro lado. É da INSTALAÇÃO, não do tenant (nem tem `organization_id`) — e é material de
+   * credencial, o mesmo motivo que mantém `integration_connections` fora.
+   */
+  platform_presales_pair:
+    "contém a chave do par com o PreSales, cifrada; é da instalação, não do tenant",
 };
 
 /**
