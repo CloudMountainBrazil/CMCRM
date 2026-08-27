@@ -18,6 +18,12 @@ export interface ProposalItemDto {
   lineTotal: string;
   /** Fase 9: desconto acima do limite explicitamente aprovado pelo módulo approvals (não relevante para itens dentro do limite). */
   discountApproved: boolean;
+  /**
+   * F4 do doc 16 (D23): o código com que o item veio do Pre-Sales. `productId` nulo com
+   * `externalCode` presente é "veio com código e o catálogo do CRM não tem esse produto" — que é
+   * diferente de "veio sem código", e é por isso que os dois campos existem.
+   */
+  externalCode: string | null;
 }
 
 export interface ProposalListItemDto {
@@ -37,10 +43,39 @@ export interface ProposalListItemDto {
   createdAt: string;
   updatedAt: string;
   itemCount: number;
+  /** F4 do doc 16: 'crm' | 'presales'. Proposta do Pre-Sales não é editada nem reaprovada aqui (D24). */
+  origin: "crm" | "presales";
+}
+
+/** F4 do doc 16 — de onde a proposta veio, quando veio do Pre-Sales. Null nas nascidas no CRM. */
+export interface ProposalPresalesOriginDto {
+  demandRef: string | null;
+  presalesProposalId: string;
+  presalesVersion: number;
+  /** Os oito estados do contrato; `status` acima tem quatro e o mapa perde informação de propósito. */
+  presalesStatus: string;
+  proposalType: string | null;
+  paymentTerms: string | null;
+  deliveryTerms: string | null;
+  link: string | null;
+  approvedByName: string | null;
+  approvedAt: string | null;
+  approvalMaxDiscountPercent: number | null;
+  documentFilename: string | null;
+  documentMimeType: string | null;
+  documentSizeBytes: number | null;
+  documentSha256: string | null;
+  documentUploadedAt: string | null;
+  /** Declarado no POST e ainda não recebido: o binário sobe separado do registro. */
+  documentPendente: boolean;
+  itemsMatched: number;
+  itemsUnmatched: number;
+  receivedAt: string;
 }
 
 export interface ProposalDetailDto extends ProposalListItemDto {
   items: ProposalItemDto[];
+  presales: ProposalPresalesOriginDto | null;
 }
 
 export interface CreateProposalItemPayload {

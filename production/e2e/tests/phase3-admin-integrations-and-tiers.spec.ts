@@ -126,7 +126,16 @@ test("WhatsApp: rota bloqueada antes, configurável pela UI, item de menu aparec
   await expect(page.getByText("Mensagens exige a integração de WhatsApp")).toHaveCount(0);
 });
 
-test("Produtos e Propostas: gate pelo mesmo mecanismo, e o aviso de que nada é sincronizado (escopo 4, D21)", async ({
+/**
+ * F4 do doc 16 (D37) reescreveu este teste, e a reescrita é a prova: **Produtos saiu do gate e
+ * Propostas ficou**.
+ *
+ * O teste afirma os DOIS lados da regra, e não só o que mudou. Afirmar apenas "Produtos aparece
+ * sem a integração" passaria igual se o gate tivesse sido removido inteiro — e o gate de Propostas
+ * é justamente o que a D37 mandou manter. Por isso Propostas é conferida ausente antes e presente
+ * depois, no mesmo trajeto.
+ */
+test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que diz a verdade sobre o par", async ({
   page,
   request,
 }) => {
@@ -134,26 +143,35 @@ test("Produtos e Propostas: gate pelo mesmo mecanismo, e o aviso de que nada é 
   await login(page, adminEmail, adminPassword);
 
   const sidebar = page.locator("nav").first();
-  await expect(sidebar.getByText("Produtos", { exact: true })).toHaveCount(0);
+  // Produtos NÃO depende mais da integração: aparece com ela desligada.
+  await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible();
+  // Propostas continua dependendo.
   await expect(sidebar.getByText("Propostas", { exact: true })).toHaveCount(0);
 
+  // E a tela do catálogo abre de verdade, sem gate — não basta o item de menu existir.
   await page.goto("/app/products");
-  await expect(page.getByText("Produtos e Propostas exigem a integração Pre-Sales")).toBeVisible();
+  await expect(page.getByText("Produtos e Propostas exigem a integração Pre-Sales")).toHaveCount(0);
+  await expect(page.getByText("Propostas exige a integração Pre-Sales")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   await page.goto("/app/admin/integrations");
   await page.getByRole("tab", { name: "Outras integrações" }).click();
 
   const presalesCard = page.getByTestId("integration-catalog-presales");
-  // Honestidade sobre o que o gate faz: a sincronização não existe (pendência §4.3 item 1) e a
-  // tela diz isso, em vez de sugerir que habilitar importa produtos.
-  await expect(presalesCard).toContainText("A sincronização com o Pre-Sales ainda não existe");
+  // O aviso deixou de prometer sincronização de catálogo (que foi decidido NÃO fazer, D23) e passou
+  // a dizer o que é verdade: o par se declara no CMSaaS, e este campo só libera a tela.
+  await expect(presalesCard).toContainText("Este campo não liga a integração");
+  await expect(presalesCard).toContainText("não é sincronizado com o Pre-Sales");
+  await expect(presalesCard).toContainText("Habilitar (libera o item de menu Propostas)");
+  // O texto antigo não pode ter sobrado em lugar nenhum da tela.
+  await expect(presalesCard).not.toContainText("A sincronização com o Pre-Sales ainda não existe");
 
   await presalesCard.locator("#integration-presales-enabled").check();
   await presalesCard.getByRole("button", { name: "Salvar" }).click();
 
-  await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await page.goto("/app/products");
-  await expect(page.getByText("Produtos e Propostas exigem a integração Pre-Sales")).toHaveCount(0);
+  await expect(sidebar.getByText("Propostas", { exact: true })).toBeVisible({ timeout: 15_000 });
+  // E Produtos continua lá, sem depender de nada — ligar a integração não muda o que já valia.
+  await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible();
 });
 
 test("Credenciais de IA: sempre os 3 provedores, chave nunca volta ao front, audit_log registra (escopo 1, D01/D03)", async ({

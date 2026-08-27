@@ -1,5 +1,6 @@
 import { InlineError } from "../../shared/InlineError.js";
 import { PresalesPanel } from "./PresalesPanel.js";
+import { ValueTrailPanel } from "./ValueTrailPanel.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -446,6 +447,13 @@ function OverviewTab({
           <CardEmpty>Nenhuma próxima ação registrada.</CardEmpty>
         )}
       </AccountCard>
+      {/*
+        F4 do doc 16 (D21): a trilha fica na Visão geral, ao lado do card que mostra o Valor, porque
+        é ela que EXPLICA aquele número. O valor vindo do Pre-Sales sobrescreve o do vendedor; sem a
+        trilha aqui, ele abriria a oportunidade e encontraria um número que não digitou, sem nada
+        dizendo quem o mudou.
+      */}
+      <ValueTrailPanel opportunityId={opportunity.id} />
       <AccountCard title="Riscos">
         <div className="flex items-center justify-between">
           <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">

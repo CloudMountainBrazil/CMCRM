@@ -15,8 +15,9 @@ export interface SidebarProps {
   /** Fase 11.4 Parte C: gate real de `NavItem.requiresWhatsapp` ("Mensagens"), mesmo padrão de `requiresManageTeam`. */
   whatsappConfigured: boolean;
   /**
-   * Fase 3 do doc 14 (escopo 4, D21): gate real de `NavItem.requiresPresales` (Produtos e
-   * Propostas), alimentado por `unlocked.productsProposals` do catálogo de integrações.
+   * Fase 3 do doc 14 (escopo 4, D21), reduzido pela F4 do doc 16 (D37): gate de
+   * `NavItem.requiresPresales` — hoje só Propostas —, alimentado por `unlocked.proposals` do
+   * catálogo de integrações.
    */
   presalesConfigured: boolean;
 }
@@ -267,7 +268,7 @@ export function Sidebar({
   /**
    * Fase 3 do doc 14: um único predicado de gate para TODOS os itens, em vez de filtrar só o
    * `NAV_TOP`. Antes desta fase os grupos (`NAV_GROUPS`) não passavam por filtro nenhum — o que
-   * bastava enquanto só "Mensagens" tinha gate, e deixaria Produtos/Propostas visíveis sem a
+   * bastava enquanto só "Mensagens" tinha gate, e deixaria Propostas visível sem a
    * integração se o filtro não fosse generalizado aqui.
    */
   const isNavItemVisible = useCallback(

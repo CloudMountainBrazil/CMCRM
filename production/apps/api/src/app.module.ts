@@ -42,6 +42,7 @@ import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
 import { PlatformOperationsModule } from "./modules/platform-operations/platform-operations.module.js";
 import { PresalesModule } from "./modules/presales/presales.module.js";
 import { PresalesInboundModule } from "./modules/presales-inbound/presales-inbound.module.js";
+import { ValueTrailModule } from "./modules/value-trail/value-trail.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
 import { ReportDefinitionsModule } from "./modules/report-definitions/report-definitions.module.js";
@@ -110,6 +111,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     PlatformOperationsModule,
     PresalesModule,
     PresalesInboundModule,
+    ValueTrailModule,
     BillingModule,
     HealthModule,
     NotificationsModule,

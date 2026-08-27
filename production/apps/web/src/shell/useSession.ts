@@ -46,7 +46,7 @@ export interface ShellData {
   /** Fase 11.4 Parte C: sinal real (não mock) de que a organização tem WhatsApp Cloud API wireado — `organization.whatsappPhoneNumberId` já existe no backend desde a Fase 5, só não estava exposto no frontend. Gate condicional do item de nav "Mensagens" (mesmo padrão de `requiresManageTeam` já usado para "Administração"). */
   whatsappConfigured: boolean;
   /**
-   * Fase 3 do doc 14 (escopo 4, D21) — integração Pre-Sales habilitada. Gate de Produtos e
+   * Fase 3 do doc 14 (escopo 4, D21) — integração Pre-Sales habilitada. Gate de
    * Propostas no menu e nas rotas, mesmo mecanismo de `whatsappConfigured`.
    */
   presalesConfigured: boolean;
@@ -154,7 +154,7 @@ export function useShellData(): ShellData {
             messages: communications.filter((item) => item.channel === "whatsapp").length,
           },
           whatsappConfigured: catalog.unlocked.messages,
-          presalesConfigured: catalog.unlocked.productsProposals,
+          presalesConfigured: catalog.unlocked.proposals,
         });
       })
       .catch((erro: unknown) => {

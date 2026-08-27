@@ -404,12 +404,21 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
       ) : null}
 
       {projeto.workingValue ? (
+        /*
+         * F4 do doc 16 (D21): esta frase MUDOU, e a mudança é a fase inteira em uma linha.
+         *
+         * Na F3 ela dizia "ainda não substitui o valor da oportunidade", porque não substituía
+         * mesmo — a trilha não existia, e sobrescrever valor sem rastro é o que a D21 existe para
+         * impedir. Com a trilha de pé, esse valor passa a valer, e a tela precisa dizer isso ou
+         * mente na direção contrária: o vendedor veria o número mudar no funil e leria, ao lado,
+         * que ele não muda nada.
+         */
         <p className="font-sans text-xs text-text-soft">
           Valor em trabalho:{" "}
           <span className="text-text">
             {formatarDinheiro(projeto.workingValue.amount, projeto.workingValue.currency)}
           </span>{" "}
-          — ainda não substitui o valor da oportunidade
+          — já aplicado ao valor da oportunidade, com registro na trilha de valor
         </p>
       ) : null}
 

@@ -47,6 +47,7 @@ import {
 } from "../../api/analytics.js";
 import { ApiError } from "../../api/client.js";
 import { ManualReportsPanel } from "./ManualReportsPanel.js";
+import { ValueAccuracyTab } from "./ValueAccuracyTab.js";
 import {
   CreateSalesTargetDialog,
   formatMetricValue,
@@ -68,6 +69,7 @@ const TAB_VALUES = [
   "metas-forecast",
   "atividade-vendedor",
   "origem-lead",
+  "estimativa-realidade",
   "relatorio-manual",
 ];
 
@@ -1302,6 +1304,14 @@ export function ReportsPage() {
             content: sellerActivityTab,
           },
           { value: "origem-lead", label: "Origem de leads", content: leadOriginTab },
+          {
+            // F4 do doc 16 (D21): o KPI que a trilha de valor torna possível. Fica em Relatórios, e
+            // não na oportunidade, porque a pergunta que ele responde é sobre o TIME — a trilha de
+            // uma oportunidade só conta a história dela.
+            value: "estimativa-realidade",
+            label: "Estimativa × realidade",
+            content: <ValueAccuracyTab />,
+          },
           { value: "relatorio-manual", label: "Relatório manual", content: <ManualReportsPanel /> },
         ]}
       />

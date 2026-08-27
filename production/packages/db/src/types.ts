@@ -1167,7 +1167,15 @@ export interface ProposalsTable {
   id: Generated<string>;
   organization_id: string;
   opportunity_id: string;
+  /**
+   * F4 do doc 16 (migration 0076): sequencial POR OPORTUNIDADE, como `ProposalsService.create` a
+   * calcula. NÃO é a versão do contrato do PreSales — aquela é por proposta de lá e mora em
+   * `presales_proposal_provenance.presales_version`. Igualá-las quebraria uma das duas assim que
+   * uma oportunidade tivesse duas demandas (D26).
+   */
   version: ColumnType<number, number | undefined, number>;
+  /** F4 do doc 16 (migration 0076): crm | presales. A alçada de desconto do CRM só vale para crm (D24). */
+  origin: ColumnType<string, string | undefined, string>;
   /** 'rascunho' | 'enviada' | 'aceita' | 'recusada'. */
   status: ColumnType<string, string | undefined, string>;
   currency: ColumnType<string, string | undefined, string>;
@@ -1194,6 +1202,13 @@ export interface ProposalItemsTable {
   line_total: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
   /** Fase 9 (doc 10 §3/§6): marca um item cujo desconto acima do limite da organização foi EXPLICITAMENTE aprovado (`approvals`) — distingue "acima do limite, aprovado" de "acima do limite, nunca decidido" sem `proposals` precisar conhecer o módulo `approvals`. Um item capado (rejeitado) volta a ter `discount_percent` dentro do limite e não precisa desta flag. */
   discount_approved: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * F4 do doc 16 (migration 0076, D23): o código pelo qual o item casou — ou TENTOU casar — com o
+   * catálogo. Guardado casando ou não: descartar o código do item que não casou jogaria fora
+   * exatamente o dado que faria o casamento acontecer quando o produto fosse cadastrado depois.
+   * Null nas propostas nascidas no CRM, onde o item já aponta para o produto.
+   */
+  external_code: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
@@ -1561,6 +1576,74 @@ export interface PresalesDemandProjectStateTable {
   applied_at: ColumnType<Date, string | undefined, string>;
   created_at: ColumnType<Date, string | undefined, string>;
   updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `presales-inbound` (migration 0076, F4 do doc 16, D22/D23/D24) — a ORIGEM de uma
+ * proposta que veio do PreSales. A proposta em si está em `proposals`/`proposal_items`, porque ela
+ * é uma proposta da oportunidade e o vendedor a lê na mesma lista das outras.
+ */
+export interface PresalesProposalProvenanceTable {
+  id: Generated<string>;
+  organization_id: string;
+  proposal_id: string;
+  demand_id: string;
+  presales_proposal_id: string;
+  /** A versão DO CONTRATO (a do PreSales) — é ela que endereça `PUT .../proposals/{version}/document`. */
+  presales_version: number;
+  /** O status como veio, nos oito valores do contrato; `proposals.status` tem quatro. */
+  presales_status: string;
+  proposal_type: string | null;
+  payment_terms: string | null;
+  delivery_terms: string | null;
+  link: string | null;
+  approved_by_name: string | null;
+  approved_by_presales_user_id: string | null;
+  approved_by_crm_user_id: string | null;
+  approved_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  approval_max_discount_percent: ColumnType<
+    string | null,
+    ColumnNumeric | null | undefined,
+    ColumnNumeric | null
+  >;
+  document_filename: string | null;
+  document_mime_type: string | null;
+  document_size_bytes: ColumnType<string | null, string | number | null, string | number | null>;
+  document_sha256: string | null;
+  /** Null com `document_sha256` preenchido = declarado e ainda não subiu. */
+  document_storage_key: string | null;
+  document_uploaded_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  items_matched: Generated<number>;
+  items_unmatched: Generated<number>;
+  received_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `value-trail` (migration 0076, F4 do doc 16, D21) — toda mudança de valor de uma
+ * oportunidade, com a etapa do funil NAQUELE momento. Append-only: a migration não cria policy de
+ * update nem de delete, e a ausência é a decisão.
+ */
+export interface OpportunityValueTrailTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  /** Null quando ainda não se sabia o valor. Zero e nulo contam diferente no KPI. */
+  previous_value: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  new_value: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  currency: ColumnType<string, string | undefined, string>;
+  /** vendedor | ia | pricing | proposal. */
+  source: string;
+  stage_id: string | null;
+  stage_name: string | null;
+  changed_by_user_id: string | null;
+  changed_by_name: string | null;
+  presales_demand_id: string | null;
+  proposal_id: string | null;
+  note: string | null;
+  occurred_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, never>;
 }
 
 /**
@@ -2097,6 +2180,8 @@ export interface Database {
   presales_demand_events: PresalesDemandEventsTable;
   presales_demand_project_state: PresalesDemandProjectStateTable;
   presales_inbound_idempotency: PresalesInboundIdempotencyTable;
+  presales_proposal_provenance: PresalesProposalProvenanceTable;
+  opportunity_value_trail: OpportunityValueTrailTable;
   platform_update_state: PlatformUpdateStateTable;
   platform_update_history: PlatformUpdateHistoryTable;
   sales_targets: SalesTargetsTable;

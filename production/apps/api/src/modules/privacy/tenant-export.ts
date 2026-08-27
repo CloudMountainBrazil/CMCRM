@@ -218,6 +218,18 @@ export const EXPORTED_TABLES = [
    */
   "presales_demand_events",
   "presales_demand_project_state",
+  /**
+   * F4 do doc 16 (migration 0076) — a proveniência da proposta e a TRILHA DE VALOR.
+   *
+   * As duas são dado de negócio, e a trilha é o caso mais forte da lista: a D21 decidiu que o
+   * valor vindo do Pre-Sales SOBRESCREVE o da oportunidade justamente porque haveria um rastro. Um
+   * tenant restaurado com os valores atuais e sem a trilha teria os números e nenhuma explicação
+   * para eles — e perderia, de vez, o histórico de que sai o KPI de estimativa contra realidade.
+   *
+   * Depois de `proposals`, `opportunities` e `presales_demands`, das quais dependem por FK.
+   */
+  "presales_proposal_provenance",
+  "opportunity_value_trail",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

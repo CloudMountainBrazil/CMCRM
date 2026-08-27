@@ -20,6 +20,10 @@ const LIST_COLUMNS = [
   "proposals.opportunity_id as opportunityId",
   "proposals.version",
   "proposals.status",
+  // F4 do doc 16 (D22/D24): 'crm' | 'presales'. A tela precisa dizer de onde a proposta veio antes
+  // de o usuário abrir qualquer detalhe — e é esta coluna que impede a alçada de reabrir o que o
+  // Pre-Sales já aprovou sem pagar um join em toda listagem.
+  "proposals.origin",
   "proposals.currency",
   "proposals.total_value as totalValue",
   "proposals.valid_until as validUntil",
@@ -47,6 +51,10 @@ const ITEM_COLUMNS = [
   "proposal_items.line_total as lineTotal",
   // Fase 9 (doc 10 §3): distingue "acima do limite, aprovado de verdade" de "acima do limite, nunca decidido" — ver ProposalsService.submitForSending.
   "proposal_items.discount_approved as discountApproved",
+  // F4 do doc 16 (D23): o código com que o item veio do Pre-Sales. Preenchido casando ou não com o
+  // catálogo — `productId` nulo com `externalCode` presente é exatamente "veio com código e não
+  // achamos o produto", que é diferente de "veio sem código".
+  "proposal_items.external_code as externalCode",
 ] as const;
 
 /**
@@ -180,7 +188,84 @@ export class ProposalsService {
     const items = await withTenant(this.db, tenantContext, (trx) =>
       this.selectItems(trx, id).execute(),
     );
-    return { ...proposal, items };
+    return { ...proposal, items, presales: await this.selectProvenance(tenantContext, id) };
+  }
+
+  /**
+   * A origem da proposta, quando ela veio do Pre-Sales (F4 do doc 16).
+   *
+   * Consulta separada, e só no detalhe: numa listagem ela seria um join que devolve nulo em toda
+   * proposta nascida aqui, que é a maioria. O que a tela faz com isso é dizer, em voz alta, que a
+   * aprovação já aconteceu do outro lado e que a alçada do CRM não a reabre (D24) — sem isso, um
+   * desconto de 40% apareceria como se ninguém tivesse decidido nada.
+   */
+  private async selectProvenance(tenantContext: TenantContext, proposalId: string) {
+    const linha = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_proposal_provenance")
+        .leftJoin(
+          "presales_demands",
+          "presales_demands.id",
+          "presales_proposal_provenance.demand_id",
+        )
+        .select([
+          "presales_proposal_provenance.presales_proposal_id as presalesProposalId",
+          "presales_proposal_provenance.presales_version as presalesVersion",
+          "presales_proposal_provenance.presales_status as presalesStatus",
+          "presales_proposal_provenance.proposal_type as proposalType",
+          "presales_proposal_provenance.payment_terms as paymentTerms",
+          "presales_proposal_provenance.delivery_terms as deliveryTerms",
+          "presales_proposal_provenance.link",
+          "presales_proposal_provenance.approved_by_name as approvedByName",
+          "presales_proposal_provenance.approved_at as approvedAt",
+          "presales_proposal_provenance.approval_max_discount_percent as approvalMaxDiscountPercent",
+          "presales_proposal_provenance.document_filename as documentFilename",
+          "presales_proposal_provenance.document_mime_type as documentMimeType",
+          "presales_proposal_provenance.document_size_bytes as documentSizeBytes",
+          "presales_proposal_provenance.document_sha256 as documentSha256",
+          "presales_proposal_provenance.document_uploaded_at as documentUploadedAt",
+          "presales_proposal_provenance.items_matched as itemsMatched",
+          "presales_proposal_provenance.items_unmatched as itemsUnmatched",
+          "presales_proposal_provenance.received_at as receivedAt",
+          "presales_demands.demand_ref as demandRef",
+        ])
+        .where("presales_proposal_provenance.proposal_id", "=", proposalId)
+        .executeTakeFirst(),
+    );
+    if (!linha) return null;
+    return {
+      ...linha,
+      approvalMaxDiscountPercent:
+        linha.approvalMaxDiscountPercent === null ? null : Number(linha.approvalMaxDiscountPercent),
+      documentSizeBytes: linha.documentSizeBytes === null ? null : Number(linha.documentSizeBytes),
+      // Declarado e ainda não recebido: é o meio do caminho da regra 2 do §4 do plano ("o binário
+      // sobe separado do registro"), e a tela precisa poder dizer isso em vez de oferecer um
+      // download que dá 404.
+      documentPendente: linha.documentSha256 !== null && linha.documentUploadedAt === null,
+    };
+  }
+
+  /**
+   * D24 do doc 16 — **a alçada do CRM não reabre o que o Pre-Sales aprovou**.
+   *
+   * A proposta nascida do outro lado já passou por um fluxo de aprovação lá, com carimbo de quem
+   * aprovou e o teto que valia. Submetê-la ao fluxo daqui criaria uma SEGUNDA aprovação para o
+   * mesmo compromisso comercial — e uma proposta que o cliente já viu poderia ser "recusada" no
+   * CRM depois de aprovada e enviada, o que não é uma alçada, é uma contradição.
+   *
+   * Editar também não: o dono do conteúdo é o Pre-Sales, e uma edição aqui divergiria em silêncio
+   * do documento que o cliente recebeu. O caminho de mudar uma proposta do Pre-Sales é gerar
+   * versão nova lá, que chega aqui como registro novo (D22).
+   *
+   * O teto do CRM continua valendo INTEIRO para as propostas nascidas no CRM — e há teste disso,
+   * porque "não reabre" e "deixou de existir" se parecem muito quando ninguém mede.
+   */
+  private assertNaoEhDoPresales(proposta: { origin: string }, acao: string): void {
+    if (proposta.origin === "presales") {
+      throw new BadRequestException(
+        `esta proposta veio do Pre-Sales e não ${acao} no CRM — a aprovação dela já aconteceu lá (D24). Para mudá-la, gere uma versão nova no Pre-Sales.`,
+      );
+    }
   }
 
   private buildLatestProposalSummary(
@@ -314,6 +399,7 @@ export class ProposalsService {
     dto: UpdateProposalDto,
   ) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
+    this.assertNaoEhDoPresales(existing, "é editada");
 
     await withTenant(this.db, tenantContext, async (trx) => {
       if (dto.responsibleUserId) await this.assertUserInOrg(trx, dto.responsibleUserId);
@@ -361,6 +447,7 @@ export class ProposalsService {
    */
   async submitForSending(tenantContext: TenantContext, viewerEmail: string, id: string) {
     const existing = await this.findById(tenantContext, viewerEmail, id);
+    this.assertNaoEhDoPresales(existing, "passa pela alçada de desconto");
     if (existing.status !== "rascunho" && existing.status !== "aguardando_aprovacao") {
       throw new BadRequestException(
         "só é possível enviar uma proposta em rascunho ou aguardando aprovação",

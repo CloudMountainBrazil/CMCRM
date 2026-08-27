@@ -27,6 +27,31 @@ vi.mock("../proposals/ProposalsPanel.js", () => ({
 vi.mock("../documents/DocumentsPanel.js", () => ({
   DocumentsPanel: () => <div data-testid="documents-panel-stub" />,
 }));
+/*
+ * F4 do doc 16: a trilha de valor mora na Visão geral, que é a aba que abre por padrão — então ela
+ * monta em TODO teste deste arquivo. Aqui se dubla a API, e não o componente (como se faz com os
+ * painéis das outras abas): assim o painel de verdade renderiza, e qualquer erro dentro dele
+ * derruba estes testes em vez de aparecer só em produção. Foi exatamente assim que a ausência
+ * deste mock apareceu: a página inteira vinha vazia.
+ */
+vi.mock("../../api/value-trail.js", () => ({
+  listValueTrail: vi.fn().mockResolvedValue([
+    {
+      id: "vt-1",
+      previousValue: 100000,
+      newValue: 125000,
+      currency: "BRL",
+      source: "proposal",
+      stageName: "Negociação",
+      changedByName: "Ana (Pre-Sales)",
+      proposalId: "p-1",
+      demandId: "d-1",
+      note: "proposta prop_1 v2 (sent)",
+      occurredAt: "2026-08-27T12:00:00.000Z",
+    },
+  ]),
+  getValueTrailKpi: vi.fn(),
+}));
 
 const {
   getOpportunityMock,
@@ -365,6 +390,27 @@ describe("OpportunityDetailPage", () => {
 
     await user.click(screen.getByRole("button", { name: /Reunião de descoberta/ }));
     expect(navigateMock).toHaveBeenCalledWith({ to: "/app/meetings/meeting-1" });
+  });
+
+  /*
+   * F4 do doc 16 (D21). O que este teste afirma, e por que ele é sobre a Visão geral e não sobre a
+   * trilha isolada: o vendedor abre a oportunidade e o valor que ele digitou está diferente. A
+   * pergunta dele é "quem mudou isso?", e a resposta precisa estar na MESMA tela, ao lado do
+   * número — não atrás de mais um clique.
+   */
+  it("a Visão geral explica o valor: a trilha mostra de quanto para quanto, por quem e de onde", async () => {
+    render(<OpportunityDetailPage />);
+    await waitFor(() => expect(screen.getByTestId("trilha-de-valor")).toBeInTheDocument());
+    const trilha = screen.getByTestId("trilha-de-valor");
+    // O valor INTEIRO, e não a forma abreviada que o resto do app usa: numa trilha que existe para
+    // mostrar mudança, "R$ 100mil → R$ 100mil" seria uma linha que não mostra mudança nenhuma.
+    expect(trilha.textContent).toContain("125.000,00");
+    expect(trilha.textContent).toContain("100.000,00");
+    // A ORIGEM em português, e não o valor cru do banco: "proposal" não diz nada a quem vende.
+    expect(trilha.textContent).toContain("proposta do Pre-Sales");
+    expect(trilha.textContent).toContain("Ana (Pre-Sales)");
+    // A etapa é a do INSTANTE do fato — é esse par (valor, etapa daquele momento) que sustenta o KPI.
+    expect(trilha.textContent).toContain("Negociação");
   });
 
   it("aba Histórico mostra as entradas reais de auditoria", async () => {

@@ -33,7 +33,7 @@ export interface NavItem {
   /**
    * Fase 3 do doc 14 (escopo 4, decisão D21): item só aparece com a integração Pre-Sales
    * habilitada em Administração > Integrações. Mesmo mecanismo de `requiresWhatsapp`, alimentado
-   * por `unlocked.productsProposals` do catálogo de integrações.
+   * por `unlocked.proposals` do catálogo de integrações.
    */
   requiresPresales?: boolean;
   /**
@@ -111,9 +111,11 @@ export const NAV_GROUPS: NavGroup[] = [
       // Agora é a visão gerencial (previsão, conversão, gargalo, comparação); arrastar card
       // continua sendo assunto de Oportunidades.
       { label: "Pipeline", path: "/app/pipeline", icon: PipelineIcon },
-      // Fase 3 do doc 14 (escopo 4, D21): Produtos e Propostas só aparecem com a integração
-      // Pre-Sales habilitada — o catálogo de produtos e a geração de proposta vêm dela.
-      { label: "Produtos", path: "/app/products", icon: ProductsIcon, requiresPresales: true },
+      // F4 do doc 16 (D37): Produtos NÃO depende mais da integração. O catálogo é do CRM e não é
+      // sincronizado com o Pre-Sales (D23) — esconder atrás de uma integração que não o alimenta
+      // era prometer um recurso que ninguém ia entregar.
+      { label: "Produtos", path: "/app/products", icon: ProductsIcon },
+      // Propostas fica: é do Pre-Sales que a proposta pronta chega (D22).
       { label: "Propostas", path: "/app/proposals", icon: ProposalsIcon, requiresPresales: true },
     ],
   },

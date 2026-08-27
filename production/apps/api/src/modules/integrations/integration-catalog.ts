@@ -56,8 +56,13 @@ export interface IntegrationDef {
   fields?: IntegrationFieldDef[];
   /**
    * Recurso do produto que esta integração destrava. É o que liga o catálogo ao gate de menu e de
-   * rota do FRONTEND: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera Produtos
-   * e Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   * rota do FRONTEND: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera
+   * Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   *
+   * F4 do doc 16 (D37): **Produtos saiu**. O gate existia porque o catálogo de produtos viria do
+   * Pre-Sales; quando se decidiu que catálogo NÃO é sincronizado (D23), esconder o catálogo do CRM
+   * atrás de uma integração que não o alimenta passou a ser uma promessa quebrada com cara de
+   * recurso. Propostas fica, e agora com motivo verdadeiro: é do Pre-Sales que a proposta vem.
    *
    * ⚠ **É gate comercial de interface, não fronteira de dado** (precisão pedida pela revisão de
    * segurança desta fase). Nenhum endpoint de products/proposals/messages verifica `unlocked` — um
@@ -65,7 +70,7 @@ export interface IntegrationDef {
    * (as rotas seguem com RLS e seus guards de permissão); afeta apenas o empacotamento comercial.
    * Se algum dia o gate precisar valer no servidor, é um guard novo nos módulos, não este campo.
    */
-  unlocks?: "messages" | "products_proposals";
+  unlocks?: "messages" | "proposals";
   /**
    * Quando a integração não está pronta para uso real, isto é dito na tela em vez de oferecer um
    * formulário que grava configuração para um caminho que não existe (doc 14 §1.2 princípio 5).
@@ -189,25 +194,24 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
   },
   {
     /**
-     * Fase 3 (doc 14 §2, escopo 4 / decisão D21) — o **gate** de Produtos e Propostas. A
-     * integração em si é pendência declarada (§4.3 item 1: contrato de API, direção do
-     * sincronismo, autenticação e dono do catálogo em aberto), então este formulário **não
-     * sincroniza nada** — ele registra a intenção e destrava os menus, que é exatamente o que o
-     * escopo pede ("menu + guard de rota, mesmo mecanismo do WhatsApp; a integração em si fica
-     * como pendência, não se implementa agora").
+     * O **gate** de Propostas. Nasceu na Fase 3 do doc 14 (D21) cobrindo também Produtos, e a F4
+     * do doc 16 (D37) tirou Produtos daqui: o catálogo é do CRM e não é sincronizado (D23).
      *
-     * Oferecer campos de URL e token aqui daria a impressão de que configurar faz o CRM falar com
-     * o Pre-Sales, o que seria mentira. Então há um único campo de confirmação e um aviso.
+     * Continua sem campo de URL nem de token, e agora por um motivo mais forte do que antes: a
+     * ligação entre as duas instalações **não se configura aqui**. O par é declarado no CMSaaS
+     * (D01) e a chave chega ao CRM dentro do envelope assinado da licença (D39) — oferecer aqui um
+     * formulário de endereço e segredo criaria um segundo lugar para a mesma verdade, e o dia em
+     * que os dois divergissem ninguém saberia qual vale.
      */
     key: "presales",
     name: "Pre-Sales Compliance Platform",
     tab: "outras",
     description:
-      "Catálogo de produtos e geração de propostas vêm do Pre-Sales. Habilitar isto libera os itens de menu Produtos e Propostas no CRM.",
+      "As propostas montadas no Pre-Sales chegam prontas ao CRM, com itens, valor, condições e documento. Habilitar isto libera o item de menu Propostas.",
     storage: "generic",
-    unlocks: "products_proposals",
+    unlocks: "proposals",
     unavailableReason:
-      "A sincronização com o Pre-Sales ainda não existe (pendência registrada no §4.3 item 1 do plano de produção: contrato de API, direção do sincronismo, autenticação e dono do catálogo seguem em aberto). Habilitar aqui apenas libera as telas de Produtos e Propostas com os dados que já vivem no CRM — nada é importado nem enviado.",
+      "Este campo não liga a integração: o par entre esta instalação e a do Pre-Sales é declarado no CMSaaS, e a chave chega sozinha no envelope assinado da licença. Aqui você apenas libera a tela de Propostas. O catálogo de produtos é do CRM e não é sincronizado com o Pre-Sales — por isso Produtos deixou de depender desta integração.",
     fields: [],
   },
   {

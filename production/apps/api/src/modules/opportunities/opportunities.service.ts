@@ -13,6 +13,7 @@ import type { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
+import { ValueTrailService } from "../value-trail/value-trail.service.js";
 
 interface ViewerScope {
   userId: string;
@@ -67,7 +68,10 @@ const DETAIL_COLUMNS = [
  */
 @Injectable()
 export class OpportunitiesService {
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(ValueTrailService) private readonly valueTrail: ValueTrailService,
+  ) {}
 
   /**
    * Recorte fino de visibilidade (doc 01 §13.3/§13.5, achado 8 da Fase 1 / achado 5 da Fase
@@ -472,6 +476,16 @@ export class OpportunitiesService {
         })
         .execute();
 
+      // F4 do doc 16 (D21): a primeira linha da trilha. Uma oportunidade que nasce com valor nasce
+      // com uma ESTIMATIVA, e é contra ela que a conta do pré-vendas vai ser comparada depois.
+      await this.valueTrail.registrarValorInicialNaTransacao(trx, tenantContext.organizationId, {
+        opportunityId: inserted.id,
+        valor: dto.value ?? 0,
+        moeda: dto.currency ?? "BRL",
+        usuarioId: actor.userId,
+        stageId,
+      });
+
       return this.selectDetail(trx, inserted.id).executeTakeFirstOrThrow();
     });
   }
@@ -503,34 +517,62 @@ export class OpportunitiesService {
       if (dto.ownerUserId) await this.assertUserInOrg(trx, dto.ownerUserId);
       if (dto.presalesUserId) await this.assertUserInOrg(trx, dto.presalesUserId);
 
-      await trx
-        .updateTable("opportunities")
-        .set({
-          ...(dto.name !== undefined ? { name: dto.name } : {}),
-          ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
-          ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
-          ...(dto.presalesUserId !== undefined ? { presales_user_id: dto.presalesUserId } : {}),
-          ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
-          ...(dto.value !== undefined ? { value: dto.value } : {}),
-          ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
-          ...(dto.expectedCloseDate !== undefined
-            ? { expected_close_date: dto.expectedCloseDate }
-            : {}),
-          ...(dto.probability !== undefined ? { probability: dto.probability } : {}),
-          ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
-          ...(dto.nextActionDate !== undefined ? { next_action_date: dto.nextActionDate } : {}),
-          ...(dto.outcomeReason !== undefined ? { outcome_reason: dto.outcomeReason } : {}),
-          ...(dto.latestProposalSummary !== undefined
-            ? { latest_proposal_summary: dto.latestProposalSummary }
-            : {}),
-          ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
-          // Reclassificar NÃO move de pipeline (mesma regra da migração declarada na 0052:
-          // negócio real não muda de etapa sem ação humana). Quem quiser mover chama
-          // `POST /opportunities/:id/reroute`, que é explícito e grava histórico.
-          ...(dto.dealType !== undefined ? { deal_type: dto.dealType } : {}),
-        })
-        .where("id", "=", id)
-        .execute();
+      /*
+       * F4 do doc 16 (D21): o valor NÃO é escrito aqui. Ele passa pela trilha, que lê o valor
+       * anterior, aplica o novo e grava a linha na MESMA transação — e é essa transação única que
+       * torna impossível existir valor aplicado sem rastro. Esta é a origem `vendedor`, a que
+       * fecha o par do KPI de estimativa contra realidade: sem ela, a trilha só teria as correções
+       * vindas do PreSales e não haveria estimativa alguma contra a qual comparar.
+       *
+       * Vem ANTES do `set` de propósito: depois, o valor anterior já teria sido sobrescrito e a
+       * trilha registraria "de X para X".
+       */
+      if (dto.value !== undefined) {
+        await this.valueTrail.registrarNaTransacao(trx, tenantContext.organizationId, {
+          opportunityId: id,
+          novoValor: dto.value,
+          moeda: dto.currency,
+          origem: "vendedor",
+          usuarioId: viewer.userId,
+        });
+      }
+
+      /*
+       * O `set` é montado ANTES de ser aplicado, e só é aplicado se tiver alguma coluna.
+       *
+       * Tirar `value` daqui (ele agora passa pela trilha) criou a possibilidade de o objeto ficar
+       * VAZIO — e uma edição que só mexe no valor é o caso mais comum de todos. Kysely gera
+       * `update opportunities set where id = ...` para um `set` vazio, que o Postgres recusa com
+       * "syntax error at or near where": um 500 numa operação que funcionou. Um teste de
+       * integração desta fase pegou isso na primeira execução.
+       */
+      const mudancas = {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.companyId !== undefined ? { company_id: dto.companyId } : {}),
+        ...(dto.ownerUserId !== undefined ? { owner_user_id: dto.ownerUserId } : {}),
+        ...(dto.presalesUserId !== undefined ? { presales_user_id: dto.presalesUserId } : {}),
+        ...(dto.origin !== undefined ? { origin: dto.origin } : {}),
+        ...(dto.currency !== undefined ? { currency: dto.currency } : {}),
+        ...(dto.expectedCloseDate !== undefined
+          ? { expected_close_date: dto.expectedCloseDate }
+          : {}),
+        ...(dto.probability !== undefined ? { probability: dto.probability } : {}),
+        ...(dto.nextAction !== undefined ? { next_action: dto.nextAction } : {}),
+        ...(dto.nextActionDate !== undefined ? { next_action_date: dto.nextActionDate } : {}),
+        ...(dto.outcomeReason !== undefined ? { outcome_reason: dto.outcomeReason } : {}),
+        ...(dto.latestProposalSummary !== undefined
+          ? { latest_proposal_summary: dto.latestProposalSummary }
+          : {}),
+        ...(dto.risks !== undefined ? { risks: dto.risks } : {}),
+        // Reclassificar NÃO move de pipeline (mesma regra da migração declarada na 0052:
+        // negócio real não muda de etapa sem ação humana). Quem quiser mover chama
+        // `POST /opportunities/:id/reroute`, que é explícito e grava histórico.
+        ...(dto.dealType !== undefined ? { deal_type: dto.dealType } : {}),
+      };
+
+      if (Object.keys(mudancas).length > 0) {
+        await trx.updateTable("opportunities").set(mudancas).where("id", "=", id).execute();
+      }
 
       return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });

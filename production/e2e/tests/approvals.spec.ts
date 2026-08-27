@@ -55,26 +55,12 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   await page.goto("/app/admin/commercial-rules");
   await expect(page.locator("#discount-approval-threshold")).toHaveValue("15");
 
-  /**
-   * **Pré-requisito novo da Fase 3 do doc 14 (escopo 4, decisão D21):** Produtos e Propostas ficam
-   * atrás do gate da integração Pre-Sales — o catálogo de produtos e a geração de proposta vêm
-   * dela. Numa organização nova o item de menu não aparece e `/app/products` é barrada pelo
-   * `IntegrationGate`, então este teste faz o que um administrador faria: habilita a integração em
-   * Administração > Integrações antes de cadastrar produto.
-   *
-   * ⚠ Consequência real, registrada no §4.3: como a sincronização com o Pre-Sales é pendência
-   * declarada, esse switch hoje **só destrava as telas** — e sem ele uma organização nova não
-   * consegue criar produto nem proposta. A própria tela diz isso, em vez de sugerir que habilitar
-   * importa catálogo.
+  /*
+   * O passo que HAVIA aqui — habilitar a integração Pre-Sales para poder abrir `/app/products` —
+   * saiu na F4 do doc 16 (D37). O catálogo de produtos é do CRM e não é sincronizado com o
+   * Pre-Sales (D23), então a tela não depende mais de integração nenhuma. Que este teste chegue ao
+   * catálogo numa organização recém-criada, sem ligar coisa alguma, é a segunda prova disso.
    */
-  await page.goto("/app/admin/integrations");
-  await page.getByRole("tab", { name: "Outras integrações" }).click();
-  const presalesCard = page.getByTestId("integration-catalog-presales");
-  await presalesCard.locator("#integration-presales-enabled").check();
-  await Promise.all([
-    page.waitForLoadState("load"),
-    presalesCard.getByRole("button", { name: "Salvar" }).click(),
-  ]);
 
   // Produto real (preço redondo, R$ 100,00) e empresa/oportunidade reais.
   await page.goto("/app/products");

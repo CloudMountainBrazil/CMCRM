@@ -1,6 +1,6 @@
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Badge, type BadgeVariant, Button, DistributionPieChart } from "design-system";
 import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
@@ -11,6 +11,7 @@ import {
   updateProposal,
   type ProposalDetailDto,
   type ProposalListItemDto,
+  type ProposalPresalesOriginDto,
   type ProposalStatus,
 } from "../../api/proposals.js";
 import { formatCurrencyBRL } from "../opportunities/format.js";
@@ -30,6 +31,107 @@ const STATUS_VARIANT: Record<ProposalStatus, BadgeVariant> = {
   aceita: "success",
   recusada: "danger",
 };
+
+/**
+ * Os oito estados do contrato do Pre-Sales, ditos em português.
+ *
+ * Existem porque `proposals.status` tem QUATRO e o mapa entre os dois perde informação de
+ * propósito (F4 do doc 16): `in_approval`, `revised` e `expired` não têm equivalente no CRM, e
+ * `rejected` lá é a aprovação interna recusada — não o cliente dizendo não. Mostrar os dois lado a
+ * lado é o que impede a tradução de virar mentira.
+ */
+const STATUS_NO_PRESALES: Record<string, string> = {
+  draft: "rascunho no Pre-Sales",
+  in_approval: "em aprovação no Pre-Sales",
+  approved: "aprovada no Pre-Sales",
+  sent: "enviada ao cliente",
+  revised: "em revisão no Pre-Sales",
+  accepted: "aceita pelo cliente",
+  rejected: "aprovação interna recusada no Pre-Sales",
+  expired: "validade expirada",
+};
+
+function formatarBytes(bytes: number | null): string {
+  if (bytes === null) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/**
+ * A origem da proposta que veio do Pre-Sales.
+ *
+ * O bloco existe para dizer três coisas que a linha de cima não consegue: que a **aprovação já
+ * aconteceu do outro lado** e por isso a alçada daqui não se aplica (D24); **quantos itens casaram
+ * com o catálogo** e quantos entraram soltos (D23), porque um item solto não é erro e precisa
+ * parecer o que é; e se o **documento já chegou**, já que ele sobe separado do registro e "sem
+ * arquivo ainda" é um estado legítimo, não uma falha.
+ */
+function Linha({ children }: { children: ReactNode }) {
+  return <span className="font-sans text-[11px] text-text-muted">{children}</span>;
+}
+
+/** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
+function frasesDaAprovacao(origem: ProposalPresalesOriginDto): string {
+  if (!origem.approvedByName && !origem.approvedAt) {
+    return "Sem carimbo de aprovação — o Pre-Sales não declarou quem aprovou esta versão.";
+  }
+  const partes = ["Aprovada"];
+  if (origem.approvedByName) partes.push(`por ${origem.approvedByName}`);
+  if (origem.approvedAt) partes.push(`em ${new Date(origem.approvedAt).toLocaleString("pt-BR")}`);
+  if (origem.approvalMaxDiscountPercent !== null) {
+    partes.push(`· teto de desconto de lá: ${origem.approvalMaxDiscountPercent}%`);
+  }
+  return `${partes.join(" ")}. A alçada de desconto do CRM não reabre esta decisão.`;
+}
+
+/** Quantos itens casaram com o catálogo e quantos entraram soltos (D23) — solto não é erro. */
+function fraseDoCasamento(origem: ProposalPresalesOriginDto): string {
+  const casados = `${origem.itemsMatched} ${origem.itemsMatched === 1 ? "item casou" : "itens casaram"}`;
+  const soltos = `${origem.itemsUnmatched} ${origem.itemsUnmatched === 1 ? "entrou solto" : "entraram soltos"}`;
+  return `${casados} com o catálogo do CRM · ${soltos}. Nada é sincronizado: o item solto guarda descrição e preço próprios.`;
+}
+
+/** O documento sobe separado do registro: "declarado e ainda não recebido" é estado legítimo. */
+function fraseDoDocumento(origem: ProposalPresalesOriginDto): string {
+  if (!origem.documentSha256) return "Esta versão não trouxe documento.";
+  if (origem.documentPendente) {
+    return `Documento "${origem.documentFilename}" declarado e ainda não recebido — o arquivo sobe separado do registro.`;
+  }
+  const tamanho = origem.documentSizeBytes ? ` (${formatarBytes(origem.documentSizeBytes)})` : "";
+  return `Documento "${origem.documentFilename}" recebido${tamanho}, sha256 conferido.`;
+}
+
+function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
+  const demanda = origem.demandRef ? ` · demanda ${origem.demandRef}` : "";
+  return (
+    <div
+      data-testid="proposta-origem-presales"
+      className="flex flex-col gap-1 rounded-ds border border-border bg-neutral-50 px-3 py-2.5"
+    >
+      <span className="font-sans text-[11px] font-semibold text-text">
+        Veio do Pre-Sales · versão {origem.presalesVersion} ·{" "}
+        {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
+        {demanda}
+      </span>
+      <Linha>{frasesDaAprovacao(origem)}</Linha>
+      <Linha>{fraseDoCasamento(origem)}</Linha>
+      {origem.paymentTerms ? <Linha>Pagamento: {origem.paymentTerms}</Linha> : null}
+      {origem.deliveryTerms ? <Linha>Entrega: {origem.deliveryTerms}</Linha> : null}
+      <Linha>{fraseDoDocumento(origem)}</Linha>
+      {origem.link ? (
+        <a
+          className="font-sans text-[11px] text-brand-600 underline underline-offset-2"
+          href={origem.link}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          Abrir no Pre-Sales
+        </a>
+      ) : null}
+    </div>
+  );
+}
 
 export function proposalTotalValueNumber(
   proposal: Pick<ProposalListItemDto, "totalValue">,
@@ -205,9 +307,14 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   Proposta v{proposal.version} ·{" "}
                   {formatCurrencyBRL(proposalTotalValueNumber(proposal))}
                 </span>
-                <Badge variant={STATUS_VARIANT[proposal.status]}>
-                  {STATUS_LABEL[proposal.status]}
-                </Badge>
+                <span className="flex items-center gap-1.5">
+                  {proposal.origin === "presales" ? (
+                    <Badge variant="inactive">Pre-Sales</Badge>
+                  ) : null}
+                  <Badge variant={STATUS_VARIANT[proposal.status]}>
+                    {STATUS_LABEL[proposal.status]}
+                  </Badge>
+                </span>
               </div>
               <span className="font-sans text-[11px] text-text-muted">
                 {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} ·{" "}
@@ -225,7 +332,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   Aprovações.
                 </p>
               ) : null}
-              {proposal.itemCount > 1 ? (
+              {proposal.itemCount > 1 || proposal.origin === "presales" ? (
                 <div className="pt-1">
                   <Button
                     variant="secondary"
@@ -233,8 +340,10 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                     onClick={() => void toggleComposition(proposal)}
                   >
                     {expandedId === proposal.id
-                      ? "Ocultar composição"
-                      : "Ver composição de produtos"}
+                      ? "Ocultar detalhe"
+                      : proposal.origin === "presales"
+                        ? "Ver origem e composição"
+                        : "Ver composição de produtos"}
                   </Button>
                   {expandedId === proposal.id ? (
                     <div className="mt-2 rounded-ds border border-border bg-neutral-50 px-3 py-3">
@@ -243,19 +352,39 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       ) : detailError ? (
                         <InlineError message={detailError} />
                       ) : detailById[proposal.id] ? (
-                        <DistributionPieChart
-                          slices={detailById[proposal.id]!.items.map((item) => ({
-                            key: item.id,
-                            label: item.productName ?? item.description,
-                            value: Number(item.lineTotal),
-                          }))}
-                        />
+                        <div className="flex flex-col gap-3">
+                          {detailById[proposal.id]!.presales ? (
+                            <OrigemPresales origem={detailById[proposal.id]!.presales!} />
+                          ) : null}
+                          {detailById[proposal.id]!.items.length > 1 ? (
+                            <DistributionPieChart
+                              slices={detailById[proposal.id]!.items.map((item) => ({
+                                key: item.id,
+                                // O rótulo mostra o código que o item TROUXE quando ele não casou
+                                // com produto nenhum — sem isso, o item solto vira só uma
+                                // descrição e a informação de que havia um código se perde na tela.
+                                label:
+                                  item.productName ??
+                                  (item.externalCode
+                                    ? `${item.externalCode} — ${item.description}`
+                                    : item.description),
+                                value: Number(item.lineTotal),
+                              }))}
+                            />
+                          ) : null}
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
                 </div>
               ) : null}
-              {proposal.status === "rascunho" || proposal.status === "enviada" ? (
+              {proposal.origin === "presales" ? (
+                <p className="font-sans text-[11px] text-text-muted">
+                  Esta proposta é mantida no Pre-Sales: o CRM a registra e não a edita nem a
+                  reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
+                  aqui como registro novo.
+                </p>
+              ) : proposal.status === "rascunho" || proposal.status === "enviada" ? (
                 <div className="flex justify-end gap-2 pt-1">
                   {proposal.status === "rascunho" ? (
                     <Button
