@@ -19,7 +19,7 @@ import { InlineError } from "../shared/InlineError.js";
 
 export interface IntegrationGateProps {
   /** Recurso exigido — as duas chaves do catálogo que destravam navegação. */
-  requires: "messages" | "productsProposals";
+  requires: "messages" | "proposals";
   children: ReactNode;
 }
 
@@ -32,10 +32,10 @@ const COPY: Record<
     integrationName: "WhatsApp Cloud API",
     body: "Para receber e responder mensagens de WhatsApp dentro do CRM é preciso informar o Phone Number ID da conta do WhatsApp Business. Sem ele, o CRM não consegue descobrir a qual organização pertence uma mensagem recebida — e mensagens que chegam são descartadas.",
   },
-  productsProposals: {
-    title: "Produtos e Propostas exigem a integração Pre-Sales",
+  proposals: {
+    title: "Propostas exige a integração Pre-Sales",
     integrationName: "Pre-Sales Compliance Platform",
-    body: "O catálogo de produtos e a geração de propostas vêm do Pre-Sales. Habilite a integração em Administração > Integrações para liberar estas telas.",
+    body: "As propostas montadas no Pre-Sales chegam prontas ao CRM, com itens, valor e documento. Habilite a integração em Administração > Integrações para liberar esta tela. O catálogo de Produtos é do CRM e não depende dela.",
   },
 };
 

@@ -1,0 +1,91 @@
+import { AccountCard, CardEmpty } from "../../shared/DetailCard.js";
+import { InlineError } from "../../shared/InlineError.js";
+import { useAsyncData } from "../../shared/useAsyncData.js";
+import { listValueTrail, type ValueTrailEntryDto } from "../../api/value-trail.js";
+import { formatCurrencyExactBRL } from "../../shared/currency.js";
+
+/**
+ * F4 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (D21) — a trilha de valor da
+ * oportunidade.
+ *
+ * ## Por que ela aparece na Visão geral, e não numa aba
+ *
+ * Porque ela explica o número que está logo acima dela. A D21 decidiu que o valor vindo do
+ * Pre-Sales SOBRESCREVE o do vendedor; sem a trilha ao lado, o vendedor abre a oportunidade um dia
+ * depois e encontra um valor diferente do que ele digitou, sem nada dizendo quem o mudou. Esconder
+ * isso atrás de mais um clique seria transformar uma explicação em uma investigação.
+ */
+
+const ROTULO_DA_ORIGEM: Record<ValueTrailEntryDto["source"], string> = {
+  vendedor: "vendedor",
+  ia: "IA",
+  pricing: "precificação no Pre-Sales",
+  proposal: "proposta do Pre-Sales",
+};
+
+function variacao(entrada: ValueTrailEntryDto): string {
+  if (entrada.previousValue === null) return "primeiro valor registrado";
+  const delta = entrada.newValue - entrada.previousValue;
+  if (entrada.previousValue === 0) return delta >= 0 ? "saiu de zero" : "";
+  const pct = (delta / entrada.previousValue) * 100;
+  const sinal = delta >= 0 ? "+" : "−";
+  return `${sinal}${Math.abs(pct).toFixed(1)}%`;
+}
+
+export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
+  const {
+    data: entradas,
+    loading,
+    error,
+  } = useAsyncData<ValueTrailEntryDto[]>(
+    () => (opportunityId ? listValueTrail(opportunityId) : Promise.resolve([])),
+    [opportunityId],
+  );
+
+  if (!opportunityId) return null;
+
+  return (
+    <AccountCard title="Trilha de valor">
+      {error ? <InlineError message={error} /> : null}
+      {loading ? (
+        <p className="font-sans text-xs text-text-muted">Carregando…</p>
+      ) : !entradas || entradas.length === 0 ? (
+        /*
+         * Estado vazio com o motivo escrito, e não uma tabela em branco: uma oportunidade criada
+         * antes desta fase não tem trilha nenhuma, e isso é diferente de "o valor nunca mudou".
+         */
+        <CardEmpty>
+          Nenhuma mudança de valor registrada. A trilha começa a partir da próxima alteração — ou da
+          primeira precificação vinda do Pre-Sales.
+        </CardEmpty>
+      ) : (
+        <ol data-testid="trilha-de-valor" className="flex flex-col gap-1.5">
+          {entradas.map((entrada) => (
+            <li key={entrada.id} className="flex flex-col gap-0.5 border-l-2 border-border pl-2.5">
+              <span className="font-sans text-xs text-text">
+                {entrada.previousValue === null
+                  ? formatCurrencyExactBRL(entrada.newValue)
+                  : `${formatCurrencyExactBRL(entrada.previousValue)} → ${formatCurrencyExactBRL(entrada.newValue)}`}{" "}
+                <span className="text-text-muted">({variacao(entrada)})</span>
+              </span>
+              <span className="font-sans text-[11px] text-text-muted">
+                {ROTULO_DA_ORIGEM[entrada.source]}
+                {entrada.changedByName ? ` · ${entrada.changedByName}` : ""}
+                {/*
+                  A etapa é a do INSTANTE do fato, guardada por nome junto do id: renomear a etapa
+                  amanhã não pode reescrever o que se sabia ontem, e é esse par (valor, etapa
+                  daquele momento) que sustenta o KPI por etapa.
+                */}
+                {entrada.stageName ? ` · em ${entrada.stageName}` : ""} ·{" "}
+                {new Date(entrada.occurredAt).toLocaleString("pt-BR")}
+              </span>
+              {entrada.note ? (
+                <span className="font-sans text-[11px] text-text-muted">{entrada.note}</span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+      )}
+    </AccountCard>
+  );
+}

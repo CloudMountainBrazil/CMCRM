@@ -123,6 +123,12 @@ const TABLE_ORDER = [
   // entra no checksum, então a ordem aqui é a de lá.
   "presales_demand_events",
   "presales_demand_project_state",
+  // F4 do doc 16 (migration 0076) — cópia deliberada de `tenant-export.ts`, mesma ordem: a
+  // proveniência da proposta e a trilha de valor. Acrescentá-las só no exportador faria o
+  // importador serializar em outra ordem e RECUSAR o arquivo por checksum — foi exatamente o
+  // que o teste de round-trip pegou nesta fase, que é o motivo de este aviso existir.
+  "presales_proposal_provenance",
+  "opportunity_value_trail",
 ] as const;
 
 /**

@@ -45,7 +45,7 @@ export interface IntegrationStatusDto {
 export interface IntegrationCatalogDto {
   integrations: IntegrationStatusDto[];
   /** Recursos destravados — a base dos gates de menu e de rota. */
-  unlocked: { messages: boolean; productsProposals: boolean };
+  unlocked: { messages: boolean; proposals: boolean };
 }
 
 @Injectable()
@@ -183,7 +183,7 @@ export class IntegrationCatalogService {
         integrations,
         unlocked: {
           messages: unlockedBy("messages"),
-          productsProposals: unlockedBy("products_proposals"),
+          proposals: unlockedBy("proposals"),
         },
       };
     });

@@ -20,10 +20,11 @@ import { PresalesInboundService } from "./presales-inbound.service.js";
  * `AllExceptionsFilter` formatar faria o outro lado ler um campo que a spec não declara. Por isso
  * cada handler escreve na resposta com `@Res()`.
  *
- * ## Três caminhos nesta fase, e cinco que ainda não existem
+ * ## Cinco caminhos agora, e três que ainda não existem
  *
- * A spec tem oito. Proposta com itens e o documento dela são F4; busca e criação de empresa e
- * oportunidade são F6. Eles **não existem** e o `@All` no fim é o que garante isso de forma
+ * A spec tem oito. A F3 abriu os três primeiros; a F4 acrescentou a proposta com itens e o
+ * documento dela. Busca e criação de empresa e oportunidade são F6: eles **não existem** e o
+ * `@All` no fim é o que garante isso de forma
  * verificável: com chave válida respondem **404**, que é a única maneira de provar que ainda não
  * existem em vez de existirem pela metade. Sem chave respondem **401**, antes de resolver a rota —
  * quem não tem par não mapeia, por tentativa e erro, o que existe do outro lado.
@@ -123,8 +124,52 @@ export class PresalesInboundController {
     reply.status(resposta.status).type("application/json").send(resposta.corpo);
   }
 
+  @Post("demands/:demandRef/proposals")
+  async receberProposta(
+    @Param("demandRef") demandRef: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.registrarProposta(par, demandRef, idempotencyKey, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
   /**
-   * O que ainda não existe (F4 e F6) e o que nunca existiu.
+   * O binário da proposta.
+   *
+   * Sem `Idempotency-Key` — e a ausência é do contrato, não um esquecimento: aqui a identidade da
+   * mensagem é o próprio `sha256` do conteúdo, exatamente como no upload de edital da F1. Uma
+   * chave de idempotência ao lado do hash daria duas verdades sobre a mesma coisa.
+   *
+   * O corpo chega como `Buffer` porque `main.ts` registra um parser de `application/octet-stream`;
+   * sem ele o Fastify recusaria com 415 antes de qualquer código desta classe rodar.
+   */
+  @Put("demands/:demandRef/proposals/:version/document")
+  async receberDocumentoDaProposta(
+    @Param("demandRef") demandRef: string,
+    @Param("version") version: string,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const bruto = request.body;
+    const conteudo = Buffer.isBuffer(bruto) ? bruto : undefined;
+    const resposta = await this.inbound.guardarDocumentoDaProposta(
+      par,
+      demandRef,
+      version,
+      conteudo,
+    );
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  /**
+   * O que ainda não existe (F6) e o que nunca existiu.
    *
    * Declarado por último de propósito: o roteador do Fastify casa a rota mais específica primeiro,
    * então os três caminhos acima continuam sendo atendidos por seus handlers.

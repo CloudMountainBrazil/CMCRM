@@ -1,5 +1,4 @@
 import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
-import { IntegrationGate } from "../../../shell/IntegrationGate.js";
 import { appRoute } from "../shell.js";
 
 const LazyProductsPage = lazyRouteComponent(
@@ -11,13 +10,10 @@ export const productsListRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/products",
   /**
-   * Fase 3 do doc 14 (escopo 4, D21): mesmo mecanismo do WhatsApp — o catálogo de produtos vem do
-   * Pre-Sales, então a tela só abre com a integração habilitada. Acesso por URL direta é barrado
-   * aqui, não só pelo menu.
+   * F4 do doc 16 (D37): o guard SAIU. Ele existia porque o catálogo viria do Pre-Sales; decidido
+   * que catálogo não é sincronizado (D23), o que estava atrás do gate era o catálogo do próprio
+   * CRM — barrar a tela dizia ao usuário que o dado dele dependia de uma integração que nunca ia
+   * trazê-lo.
    */
-  component: () => (
-    <IntegrationGate requires="productsProposals">
-      <LazyProductsPage />
-    </IntegrationGate>
-  ),
+  component: () => <LazyProductsPage />,
 });

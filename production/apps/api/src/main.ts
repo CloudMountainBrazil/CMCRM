@@ -91,6 +91,29 @@ async function bootstrap() {
   );
   app.useLogger(app.get(Logger));
 
+  /*
+   * F4 do doc 16: `PUT /api/external/presales/v1/demands/{ref}/proposals/{version}/document` recebe
+   * o arquivo da proposta como `application/octet-stream`, que é o que o contrato declara. O
+   * Fastify não tem parser para esse tipo e responderia **415 antes de qualquer handler rodar** —
+   * um "não implementado" falso, indistinguível de rota ausente para quem chama.
+   *
+   * Registrado DEPOIS de `NestFactory.create` e ANTES de `listen()`, que é a única janela em que o
+   * `FastifyAdapter` já existe e o parser padrão do Nest ainda não colidiu (a tentativa de
+   * registrar um parser de `application/json` manual quebrou o boot exatamente por isso, ver o
+   * comentário acima). `octet-stream` está livre.
+   *
+   * O teto é o mesmo 25 MB da borda de multipart logo abaixo: um caminho de upload não pode ter
+   * um limite mais generoso que o outro só por falar outro dialeto.
+   */
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addContentTypeParser(
+      "application/octet-stream",
+      { parseAs: "buffer", bodyLimit: 25 * 1024 * 1024 },
+      (_request, body, done) => done(null, body),
+    );
+
   // Fase 6, item 5: hook de erro do Fastify que repassa toda exceção não capturada ao
   // GlitchTip (SDK compatível com Sentry) -- no-op seguro se `GLITCHTIP_DSN` não estiver
   // configurada (initSentry() não inicializou o SDK, ver observability/sentry.ts).

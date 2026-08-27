@@ -187,7 +187,7 @@ function IntegrationCard({
 
       {/*
         Integração de armazenamento genérico sem campo nenhum (o gate do Pre-Sales) precisa de um
-        controle explícito de liga/desliga — é ele que destrava os menus. Para as de coluna de
+        controle explícito de liga/desliga — é ele que destrava o menu. Para as de coluna de
         organização, "configurada" é ter o dado, então um toggle separado seria um segundo estado
         para a mesma coisa.
       */}
@@ -200,8 +200,8 @@ function IntegrationCard({
             onChange={(event) => setEnabled(event.target.checked)}
           />
           <span className="font-sans text-xs text-text">
-            {entry.unlocks === "products_proposals"
-              ? "Habilitar (libera os itens de menu Produtos e Propostas)"
+            {entry.unlocks === "proposals"
+              ? "Habilitar (libera o item de menu Propostas)"
               : "Habilitar esta integração"}
           </span>
         </label>

@@ -195,9 +195,12 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
   await expect(page.getByText("com Marina Alves")).toBeVisible();
   await expect(page.getByText(/SD-WAN em 12 unidades/)).toBeVisible();
   await expect(page.getByText("Janela de migração de 4 horas por unidade")).toBeVisible();
-  // O valor em trabalho aparece dizendo que NÃO substitui o da oportunidade — a trilha é F4, e
-  // uma tela que omitisse isso deixaria o vendedor achar que o funil já foi corrigido.
-  await expect(page.getByText(/ainda não substitui o valor da oportunidade/)).toBeVisible();
+  // O valor em trabalho aparece dizendo que JÁ substitui o da oportunidade.
+  //
+  // Na F3 esta linha afirmava o contrário, e estava certa: a trilha de valor não existia e
+  // sobrescrever sem rastro era exatamente o que a D21 proibia. A F4 construiu a trilha, e a
+  // frase mudou junto — deixar a antiga aqui faria o teste defender uma tela que passou a mentir.
+  await expect(page.getByText(/já aplicado ao valor da oportunidade/)).toBeVisible();
   await expect(page.getByText(/POC: em andamento — aceite: pendente/)).toBeVisible();
 
   // A timeline: os três eventos, na ordem do fato, com o marco marcado.

@@ -489,3 +489,307 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
       return `Novidade na demanda de ${oportunidade}`;
   }
 }
+
+// ─── F4: a proposta (D22, D23, D24) ────────────────────────────────────────────────────────────
+
+/** Os oito estados do contrato. Repare que não são os quatro de `proposals.status`. */
+export const STATUS_DE_PROPOSTA = [
+  "draft",
+  "in_approval",
+  "approved",
+  "sent",
+  "revised",
+  "accepted",
+  "rejected",
+  "expired",
+] as const;
+export type StatusDeProposta = (typeof STATUS_DE_PROPOSTA)[number];
+
+/**
+ * O mapa para os estados que o CRM sabe exibir, e as duas escolhas que ele contém.
+ *
+ * `rejected` vira **rascunho**, e não `recusada`. No PreSales — de onde a spec foi escrita — o
+ * estado `rejected` é a APROVAÇÃO INTERNA recusada, e a proposta volta para revisão; `recusada` no
+ * CRM significa que o CLIENTE não quis. Mapear um no outro diria ao vendedor que ele perdeu um
+ * negócio que ninguém sequer apresentou. Quem carrega a verdade é `presales_status`, que a
+ * proveniência guarda inteira e a tela mostra ao lado.
+ *
+ * `expired` vira **enviada** pelo mesmo motivo, do outro lado: a proposta chegou ao cliente e a
+ * validade passou sem resposta. Não é recusa, e chamar de recusa inventaria um desfecho.
+ */
+export const STATUS_NO_CRM: Record<StatusDeProposta, string> = {
+  draft: "rascunho",
+  in_approval: "aguardando_aprovacao",
+  approved: "rascunho",
+  revised: "rascunho",
+  rejected: "rascunho",
+  sent: "enviada",
+  accepted: "aceita",
+  expired: "enviada",
+};
+
+/**
+ * O rótulo que o resumo da oportunidade mostra, igual ao que `ProposalsService` já usa para as
+ * propostas nascidas no CRM. Duas propostas na mesma tela não podem escrever o mesmo estado de
+ * dois jeitos ("Enviada" e "enviada") só porque vieram de lugares diferentes.
+ */
+export const ROTULO_DO_STATUS_NO_CRM: Record<string, string> = {
+  rascunho: "Rascunho",
+  aguardando_aprovacao: "Aguardando aprovação",
+  enviada: "Enviada",
+  aceita: "Aceita",
+  recusada: "Recusada",
+};
+
+export interface ItemDeProposta {
+  code?: string;
+  description: string;
+  quantity: number;
+  unit_price: number;
+  discount_percent: number;
+  line_total: number;
+}
+
+export interface DocumentoDeProposta {
+  filename: string;
+  mime_type: string;
+  size_bytes?: number;
+  sha256: string;
+}
+
+export interface PropostaValidada {
+  presales_proposal_id: string;
+  version: number;
+  status: StatusDeProposta;
+  proposal_type?: string;
+  total_value: number;
+  currency: string;
+  valid_until?: string;
+  payment_terms?: string;
+  delivery_terms?: string;
+  items: ItemDeProposta[];
+  approval?: {
+    approved_by?: AtorRef;
+    approved_at?: string;
+    max_discount_percent?: number;
+  };
+  document?: DocumentoDeProposta;
+  link?: string;
+}
+
+const SHA256 = /^[a-f0-9]{64}$/;
+
+function numero(v: unknown, campo: string, erros: string[]): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    erros.push(`${campo} deve ser número`);
+    return null;
+  }
+  return v;
+}
+
+function numeroOpcional(v: unknown, campo: string, erros: string[]): number | undefined {
+  if (v === undefined || v === null) return undefined;
+  const n = numero(v, campo, erros);
+  return n === null ? undefined : n;
+}
+
+/**
+ * Data civil, e não instante: `valid_until` é `format: date` no contrato. Guardada como o texto
+ * `YYYY-MM-DD` que chegou, porque uma validade é um DIA — convertê-la em instante e formatá-la de
+ * volta em outro fuso já recuou vigência de contrato em um dia neste código antes.
+ */
+function dataCivil(v: unknown, campo: string, erros: string[]): string | undefined {
+  const texto = textoOpcional(v, campo, erros);
+  if (!texto) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(texto)) {
+    erros.push(`${campo} deve ser uma data no formato YYYY-MM-DD`);
+    return undefined;
+  }
+  const d = new Date(`${texto}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) {
+    erros.push(`${campo} não é uma data válida`);
+    return undefined;
+  }
+  return texto;
+}
+
+function itemDeProposta(v: unknown, campo: string, erros: string[]): ItemDeProposta | null {
+  if (!ehObjeto(v)) {
+    erros.push(`${campo} deve ser objeto`);
+    return null;
+  }
+  const description = textoOpcional(v.description, `${campo}.description`, erros);
+  if (!description) {
+    erros.push(`${campo}.description é obrigatório`);
+    return null;
+  }
+  const quantity = numero(v.quantity, `${campo}.quantity`, erros);
+  const unitPrice = numero(v.unit_price, `${campo}.unit_price`, erros);
+  const lineTotal = numero(v.line_total, `${campo}.line_total`, erros);
+  const desconto = numeroOpcional(v.discount_percent, `${campo}.discount_percent`, erros) ?? 0;
+  if (quantity === null || unitPrice === null || lineTotal === null) return null;
+  if (quantity < 0 || unitPrice < 0 || lineTotal < 0) {
+    erros.push(`${campo}: quantidade, preço e total não podem ser negativos`);
+    return null;
+  }
+  if (desconto < 0 || desconto > 100) {
+    erros.push(`${campo}.discount_percent deve estar entre 0 e 100`);
+    return null;
+  }
+  return {
+    code: textoOpcional(v.code, `${campo}.code`, erros),
+    description: description.slice(0, 2000),
+    quantity,
+    unit_price: unitPrice,
+    discount_percent: desconto,
+    line_total: lineTotal,
+  };
+}
+
+function documentoDeProposta(
+  v: unknown,
+  campo: string,
+  erros: string[],
+): DocumentoDeProposta | undefined {
+  if (v === undefined || v === null) return undefined;
+  if (!ehObjeto(v)) {
+    erros.push(`${campo} deve ser objeto`);
+    return undefined;
+  }
+  const filename = textoOpcional(v.filename, `${campo}.filename`, erros);
+  const mime = textoOpcional(v.mime_type, `${campo}.mime_type`, erros);
+  const sha = textoOpcional(v.sha256, `${campo}.sha256`, erros);
+  if (!filename) erros.push(`${campo}.filename é obrigatório`);
+  if (!mime) erros.push(`${campo}.mime_type é obrigatório`);
+  if (!sha) erros.push(`${campo}.sha256 é obrigatório`);
+  else if (!SHA256.test(sha)) erros.push(`${campo}.sha256 deve ser 64 caracteres hexadecimais`);
+  const tamanho = inteiroOpcional(v.size_bytes, `${campo}.size_bytes`, erros);
+  if (!filename || !mime || !sha || !SHA256.test(sha)) return undefined;
+  // O nome do arquivo NUNCA entra no caminho físico (CMCRM-P3-003); aqui ele é só metadado, e o
+  // que se corta é a possibilidade de um nome absurdo virar linha de log de quilômetros.
+  return {
+    filename: filename.slice(0, 400),
+    mime_type: mime.slice(0, 200),
+    sha256: sha,
+    size_bytes: tamanho,
+  };
+}
+
+export function validarProposta(corpo: unknown): Validacao<PropostaValidada> {
+  const erros: string[] = [];
+  if (!ehObjeto(corpo)) {
+    return {
+      ok: false,
+      erro: { error: "invalid_payload", message: "O corpo deve ser um objeto JSON." },
+    };
+  }
+
+  const presalesId = textoOpcional(corpo.presales_proposal_id, "presales_proposal_id", erros);
+  if (!presalesId) erros.push("presales_proposal_id é obrigatório");
+
+  const versao = inteiroOpcional(corpo.version, "version", erros);
+  if (versao === undefined) erros.push("version é obrigatório");
+  else if (versao < 1) erros.push("version deve ser >= 1");
+
+  const status = typeof corpo.status === "string" ? corpo.status.trim() : "";
+  if (!STATUS_DE_PROPOSTA.includes(status as StatusDeProposta)) {
+    erros.push(`status deve ser um de: ${STATUS_DE_PROPOSTA.join(", ")}`);
+  }
+
+  const total = numero(corpo.total_value, "total_value", erros);
+  if (total !== null && total < 0) erros.push("total_value não pode ser negativo");
+
+  const moeda = textoOpcional(corpo.currency, "currency", erros) ?? "BRL";
+  if (moeda.length !== 3) erros.push("currency deve ter 3 letras");
+
+  let itens: ItemDeProposta[] = [];
+  if (!Array.isArray(corpo.items)) {
+    erros.push("items é obrigatório e deve ser lista");
+  } else {
+    itens = corpo.items
+      .map((it, i) => itemDeProposta(it, `items[${i}]`, erros))
+      .filter((it): it is ItemDeProposta => it !== null);
+  }
+
+  let aprovacao: PropostaValidada["approval"];
+  if (corpo.approval !== undefined && corpo.approval !== null) {
+    if (!ehObjeto(corpo.approval)) {
+      erros.push("approval deve ser objeto");
+    } else {
+      const quando =
+        corpo.approval.approved_at === undefined || corpo.approval.approved_at === null
+          ? undefined
+          : (instanteObrigatorio(corpo.approval.approved_at, "approval.approved_at", erros) ??
+            undefined);
+      const teto = numeroOpcional(
+        corpo.approval.max_discount_percent,
+        "approval.max_discount_percent",
+        erros,
+      );
+      aprovacao = {
+        approved_by: ator(corpo.approval.approved_by, "approval.approved_by", erros),
+        approved_at: quando,
+        max_discount_percent: teto,
+      };
+    }
+  }
+
+  const documento = documentoDeProposta(corpo.document, "document", erros);
+
+  /*
+   * Os opcionais são lidos AQUI, antes do teste de erros — e não dentro do objeto de retorno.
+   *
+   * Um teste desta fase pegou o defeito: com as leituras lá embaixo, `dataCivil` empurrava o erro
+   * para `erros` DEPOIS de `erros.length` já ter sido conferido, e um `valid_until: "2026-13-40"`
+   * atravessava validado. É a armadilha de acumular erro por efeito colateral: a ordem das linhas
+   * vira parte da regra, em silêncio.
+   */
+  const tipo = textoOpcional(corpo.proposal_type, "proposal_type", erros);
+  const validade = dataCivil(corpo.valid_until, "valid_until", erros);
+  const pagamento = textoOpcional(corpo.payment_terms, "payment_terms", erros);
+  const entrega = textoOpcional(corpo.delivery_terms, "delivery_terms", erros);
+  const link = textoOpcional(corpo.link, "link", erros);
+
+  if (erros.length > 0 || !presalesId || versao === undefined || total === null) {
+    return {
+      ok: false,
+      erro: {
+        error: "invalid_payload",
+        message: "A proposta não está conforme o contrato.",
+        details: erros,
+      },
+    };
+  }
+
+  return {
+    ok: true,
+    valor: {
+      presales_proposal_id: presalesId,
+      version: versao,
+      status: status as StatusDeProposta,
+      proposal_type: tipo,
+      total_value: total,
+      currency: moeda.toUpperCase(),
+      valid_until: validade,
+      payment_terms: pagamento,
+      delivery_terms: entrega,
+      items: itens,
+      approval: aprovacao,
+      document: documento,
+      link,
+    },
+  };
+}
+
+/**
+ * Uma proposta que declara documento e ainda não o recebeu não é um erro — é o meio do caminho que
+ * a regra 2 do §4 do plano descreve ("o binário sobe separado do registro"). Esta função existe
+ * para que a tela possa dizer isso com essas palavras em vez de mostrar um botão de download que
+ * dá 404.
+ */
+export function documentoPendente(p: {
+  document_sha256: string | null;
+  document_storage_key: string | null;
+}): boolean {
+  return p.document_sha256 !== null && p.document_storage_key === null;
+}

@@ -19,6 +19,20 @@ export function formatCurrencyBRL(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 /**
+ * O MESMO dinheiro, sem abreviar — e existe separado pelo mesmo motivo que `formatUsd` existe:
+ * não é outra moeda, é outro PROPÓSITO.
+ *
+ * `formatCurrencyBRL` abrevia porque serve a valor de proposta em cartão e tabela, onde a ordem de
+ * grandeza é a informação e o número grande estoura o layout. A trilha de valor (F4 do doc 16, D21)
+ * mostra a MUDANÇA: "de quanto para quanto". Abreviada, uma correção de R$ 100.400 para R$ 100.900
+ * apareceria como "R$ 100mil → R$ 100mil" — uma linha que registra uma mudança e não mostra
+ * mudança nenhuma, que é o oposto do que a trilha existe para fazer.
+ */
+export function formatCurrencyExactBRL(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/**
  * Dolar, para o consumo de IA. Existe separado de `formatCurrencyBRL` porque nao e so outra
  * moeda: e outro PROPOSITO. `formatCurrencyBRL` abrevia ("R$ 250mil") porque serve a valor de
  * proposta, onde a ordem de grandeza e a informacao. Aqui o numero e a base de conferencia da

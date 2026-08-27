@@ -93,7 +93,8 @@ export function disconnectCustomEmailPersonalConnection(): Promise<CustomEmailCo
  *
  * `unlocked` é a base dos gates de navegação: configurar o WhatsApp libera o item de menu
  * "Mensagens" (que existia com gate desde a Fase 11.4 e era inalcançável porque nenhuma UI
- * chamava o endpoint de configuração), e habilitar o Pre-Sales libera Produtos e Propostas.
+ * chamava o endpoint de configuração), e habilitar o Pre-Sales libera Propostas (Produtos saiu do
+ * gate na F4 do doc 16, D37).
  */
 export type IntegrationTab = "email" | "calendario" | "outras";
 
@@ -116,14 +117,14 @@ export interface IntegrationStatusDto {
   enabled: boolean;
   values: Record<string, unknown>;
   fields?: IntegrationFieldDto[];
-  unlocks?: "messages" | "products_proposals" | null;
+  unlocks?: "messages" | "proposals" | null;
   unavailableReason?: string | null;
   configuredAt: string | null;
 }
 
 export interface IntegrationCatalogDto {
   integrations: IntegrationStatusDto[];
-  unlocked: { messages: boolean; productsProposals: boolean };
+  unlocked: { messages: boolean; proposals: boolean };
 }
 
 export function getIntegrationCatalog(): Promise<IntegrationCatalogDto> {

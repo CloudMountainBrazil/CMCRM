@@ -43,20 +43,11 @@ test("produto real no catálogo + proposta real anexada a uma oportunidade, com 
 
   // Produto real no catálogo (Fase 8, doc 10 §3, "catálogo de produtos real") — preço
   // redondo (R$ 100,00) para a asserção do valor total da proposta ser exata e legível.
-  /**
-   * Pré-requisito novo da Fase 3 do doc 14 (escopo 4, decisão D21): Produtos e Propostas ficam atrás
-   * do gate da integração Pre-Sales — numa organização nova o item de menu não aparece e
-   * `/app/products` é barrada pelo `IntegrationGate`. Este teste faz o que um administrador faria.
+  /*
+   * Sem habilitar integração nenhuma: a F4 do doc 16 (D37) tirou Produtos do gate do Pre-Sales,
+   * porque o catálogo é do CRM e não é sincronizado (D23). Este teste é a terceira prova — ele
+   * abre o catálogo de uma organização nova direto.
    */
-  await page.goto("/app/admin/integrations");
-  await page.getByRole("tab", { name: "Outras integrações" }).click();
-  const presalesGate = page.getByTestId("integration-catalog-presales");
-  await presalesGate.locator("#integration-presales-enabled").check();
-  await Promise.all([
-    page.waitForLoadState("load"),
-    presalesGate.getByRole("button", { name: "Salvar" }).click(),
-  ]);
-
   await page.goto("/app/products");
   await expect(page.getByText("Nenhum produto cadastrado ainda")).toBeVisible();
   await page.getByRole("button", { name: "+ Produto" }).click();
