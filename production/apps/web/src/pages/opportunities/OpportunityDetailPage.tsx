@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { PresalesPanel } from "./PresalesPanel.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
@@ -1045,12 +1046,9 @@ export function OpportunityDetailPage() {
           {
             value: "presales",
             label: "PreSales",
-            content: (
-              <ModuleNotBuiltYet
-                moduleLabel="Integração PreSales"
-                phaseLabel="uma fase futura (doc 01 §12.2)"
-              />
-            ),
+            // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
+            // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
+            content: <PresalesPanel opportunityId={opportunityId} />,
           },
           {
             value: "historico",

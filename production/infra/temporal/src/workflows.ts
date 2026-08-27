@@ -631,3 +631,99 @@ export async function readAiMeetingIngestWorkflow(
 ): Promise<activities.ProcessReadAiMeetingResult> {
   return processReadAiMeetingActivity(input);
 }
+
+// =============================================================================================
+// F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a entrega da demanda ao
+// PreSales, em segundo plano e com retentativa (D10).
+//
+// A divisão em duas configurações de retry não é cosmética. A CRIAÇÃO da demanda é o que decide
+// se o pedido existe do outro lado, e vale insistir bastante: enquanto ela não passa, não há nada
+// para o pré-vendas assumir. O UPLOAD de cada documento é acessório ao pedido — a demanda já está
+// na fila com o texto extraído dentro (D36) —, então ele tenta menos e, sobretudo, falha SOZINHO:
+// um edital que não subiu não pode derrubar o envio inteiro (§4 do escopo da fase).
+// =============================================================================================
+
+const { entregarDemandaPresalesActivity, reconciliarDemandaPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
+});
+
+const { subirDocumentoPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "15 seconds", backoffCoefficient: 2, maximumAttempts: 4 },
+});
+
+const { verificarParPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "1 minute",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+export interface PresalesDemandDeliveryInput {
+  organizationId: string;
+  demandId: string;
+  /** Ids de `presales_demand_documents`, na ordem em que o vendedor os vê. */
+  demandDocumentIds: string[];
+}
+
+export interface PresalesDemandDeliveryResult {
+  entrega: activities.EntregaResultado;
+  documentos: { demandDocumentId: string; ok: boolean; desfecho: string; detalhe: string | null }[];
+  remoteStatus: string | null;
+}
+
+export async function presalesDemandDeliveryWorkflow(
+  input: PresalesDemandDeliveryInput,
+): Promise<PresalesDemandDeliveryResult> {
+  const entrega = await entregarDemandaPresalesActivity({ organizationId: input.organizationId, demandId: input.demandId });
+
+  // Sem demanda do outro lado não há para onde subir documento: o contrato recusa upload de
+  // documento não declarado (404), e tentar produziria uma lista de falhas que esconde a causa
+  // real, que é uma só.
+  if (!entrega.ok) return { entrega, documentos: [], remoteStatus: null };
+
+  const documentos: PresalesDemandDeliveryResult["documentos"] = [];
+  for (const demandDocumentId of input.demandDocumentIds) {
+    try {
+      const r = await subirDocumentoPresalesActivity({ organizationId: input.organizationId, demandDocumentId });
+      documentos.push({ demandDocumentId, ok: r.ok, desfecho: r.desfecho, detalhe: r.detalhe });
+    } catch (err) {
+      // O `catch` é o ponto inteiro deste laço: esgotadas as tentativas de UM documento, os
+      // outros continuam. Sem ele, o primeiro arquivo problemático levaria os demais junto.
+      documentos.push({
+        demandDocumentId,
+        ok: false,
+        desfecho: "falhou",
+        detalhe: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  // Uma leitura final para a tela nascer com o estado real do outro lado, e não com o que este
+  // workflow supõe. Falhar aqui não desfaz nada do que foi entregue.
+  let remoteStatus: string | null = null;
+  try {
+    const r = await reconciliarDemandaPresalesActivity({ organizationId: input.organizationId, demandId: input.demandId });
+    remoteStatus = r.remoteStatus;
+  } catch {
+    remoteStatus = null;
+  }
+  return { entrega, documentos, remoteStatus };
+}
+
+/** Verificação sob demanda do par, disparada pela tela (o botão "verificar agora"). */
+export async function presalesPairVerifyWorkflow(): Promise<{
+  ok: boolean;
+  status: number;
+  queueEnabled: boolean | null;
+  erro: string | null;
+}> {
+  return verificarParPresalesActivity();
+}
+
+/** Reconciliação sob demanda de uma demanda já entregue (a F3 troca isto por evento empurrado). */
+export async function presalesDemandReconcileWorkflow(input: {
+  organizationId: string;
+  demandId: string;
+}): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
+  return reconciliarDemandaPresalesActivity(input);
+}

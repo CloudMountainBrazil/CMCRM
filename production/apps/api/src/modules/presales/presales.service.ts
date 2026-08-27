@@ -1,0 +1,610 @@
+import { randomUUID } from "node:crypto";
+import {
+  BadGatewayException,
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnprocessableEntityException,
+} from "@nestjs/common";
+import type { Kysely } from "kysely";
+import { gerarTextoViaGateway } from "ai-gateway";
+import {
+  lerEstadoDoPar,
+  resolveCmsaasApiKey,
+  withTenant,
+  type Database,
+  type PresalesPairState,
+  type TenantContext,
+} from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
+import {
+  faltamNaFicha,
+  normalizarFichaDaIa,
+  PROMPT_DA_FICHA,
+  type ProjectSheet,
+} from "./presales-sheet.js";
+
+/**
+ * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014) — o envio da
+ * oportunidade para a fila de pré-vendas.
+ *
+ * ## O que este serviço decide, e o que ele não decide
+ *
+ * Ele decide se a ficha está completa (D09) e monta o envelope que vai viajar. Ele **não** decide
+ * se a integração existe: isso é estado do par, declarado no CMSaaS e lido da licença assinada
+ * (D01/D39). E ele não fala com o PreSales — quem faz isso é o worker, porque a entrega é em
+ * segundo plano com retentativa (D10) e o vendedor não pode ficar preso a uma barra de progresso
+ * enquanto três editais de 20 MB sobem.
+ */
+
+/** Texto extraído por documento. Teto por documento, e o corte é DECLARADO no próprio texto. */
+const TETO_DE_TEXTO_POR_DOCUMENTO = 300_000;
+
+/**
+ * Extração estruturada sobre texto já pronto — a mesma classe de tarefa do OCR de CNPJ, e o mesmo
+ * modelo. A leitura pesada do PDF já aconteceu na ingestão do documento; aqui é uma passada leve
+ * sobre texto (D36, e o item 4 do §7 do plano estimou centavos de dólar por envio).
+ */
+const MODELO_DA_FICHA = "gpt-4o-mini";
+
+export interface DocumentoElegivel {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string | null;
+  status: string;
+  extractedChars: number;
+  /** Falso quando falta hash ou texto: o contrato exige `sha256`, então sem ele não viaja. */
+  enviavel: boolean;
+  motivo: string | null;
+}
+
+export interface RascunhoDaFicha {
+  sheet: Partial<ProjectSheet>;
+  faltando: string[];
+  documentos: DocumentoElegivel[];
+  /** Quanto de texto a IA leu, para a tela poder dizer que a leitura foi de fato sobre o edital. */
+  caracteresLidos: number;
+  custoUsd: number | null;
+  aviso: string | null;
+}
+
+@Injectable()
+export class PresalesService {
+  private readonly logger = new Logger(PresalesService.name);
+
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
+  ) {}
+
+  /**
+   * O estado do par, como a tela precisa vê-lo.
+   *
+   * Lido do banco, e não da rede: quem verifica a porta é o worker, depois de cada heartbeat e no
+   * instante em que uma chave nova chega. Uma chamada HTTP ao outro produto a cada carregamento de
+   * oportunidade transformaria uma oscilação de rede dele numa lentidão do CRM inteiro.
+   */
+  async status(): Promise<PresalesPairState & { integrado: boolean; motivo: string | null }> {
+    const estado = await lerEstadoDoPar(this.db);
+    let motivo: string | null = null;
+    if (!estado.hasKey) {
+      motivo = estado.keyRemovedAt
+        ? "O par com o PreSales foi desfeito no CMSaaS — o histórico continua visível, e nada novo é enviado."
+        : "Nenhum par com o PreSales está declarado no CMSaaS para esta instalação.";
+    } else if (!estado.baseUrlConfigured) {
+      motivo =
+        "A chave do par chegou, mas o endereço do PreSales não está configurado nesta instalação (PRESALES_BASE_URL).";
+    } else if (estado.queueEnabled === false) {
+      motivo = "O PreSales respondeu que a fila ainda não está habilitada do lado dele.";
+    } else if (estado.queueEnabled === null) {
+      motivo = estado.verifyError
+        ? `A última verificação do par falhou: ${estado.verifyError}`
+        : "O par ainda não foi verificado contra o PreSales.";
+    }
+    return {
+      ...estado,
+      integrado: estado.hasKey && estado.baseUrlConfigured && estado.queueEnabled === true,
+      motivo,
+    };
+  }
+
+  /** Dispara a verificação no worker e devolve o estado já atualizado. */
+  async verificarAgora(): Promise<
+    PresalesPairState & { integrado: boolean; motivo: string | null }
+  > {
+    await this.temporal.verificarPar();
+    return this.status();
+  }
+
+  /**
+   * A leitura do edital pela IA do CRM (D09/D36).
+   *
+   * O texto vem do que a ingestão do documento já extraiu (`document_chunks`): a extração do PDF
+   * **não** se repete aqui, e é a mesma decisão que faz o texto viajar pronto para o PreSales.
+   */
+  async rascunharFicha(
+    tenantContext: TenantContext,
+    opportunityId: string,
+  ): Promise<RascunhoDaFicha> {
+    const { oportunidade, documentos, textos } = await this.carregarContexto(
+      tenantContext,
+      opportunityId,
+    );
+    const caracteresLidos = textos.reduce((soma, t) => soma + t.texto.length, 0);
+
+    if (caracteresLidos === 0) {
+      // Sem texto não há o que extrair, e chamar a IA aqui gastaria dinheiro para receber campos
+      // vazios com aparência de resposta. O vendedor preenche a ficha à mão, que é um caminho
+      // legítimo — D09 exige ficha completa, não ficha feita por IA.
+      return {
+        sheet: { title: oportunidade.name },
+        faltando: faltamNaFicha({ title: oportunidade.name }),
+        documentos,
+        caracteresLidos: 0,
+        custoUsd: null,
+        aviso:
+          "Nenhum documento desta oportunidade tem texto extraído ainda — a ficha começa vazia e pode ser preenchida à mão.",
+      };
+    }
+
+    const { apiKey } = await resolveCmsaasApiKey(this.db);
+    if (!apiKey) {
+      throw new BadGatewayException(
+        "a leitura do edital por IA está indisponível (a chave da instalação no CMSaaS não está configurada) — preencha a ficha manualmente",
+      );
+    }
+
+    const conteudo = textos.map((t) => `--- documento: ${t.fileName} ---\n${t.texto}`).join("\n\n");
+    const resultado = await gerarTextoViaGateway(
+      {
+        baseUrl: process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01",
+        apiKey,
+        // D16: há um vendedor parado na tela esperando a ficha. Falha vira mensagem legível, não
+        // exceção crua, e nunca uma retentativa silenciosa que o deixe olhando para um spinner.
+        natureza: "sincrono",
+      },
+      {
+        taskType: "sistema:ficha-presales",
+        provider: "openai",
+        model: MODELO_DA_FICHA,
+        prompt: `${PROMPT_DA_FICHA}\n\nOportunidade: "${oportunidade.name}"\nEmpresa: "${oportunidade.companyName ?? ""}"\n\n${conteudo}`,
+        json: true,
+      },
+      { agentKey: "sistema:ficha-presales", triggerType: "user" },
+    );
+
+    if (!resultado.ok) {
+      throw new BadGatewayException(
+        `a IA não conseguiu ler o edital agora (${resultado.motivo}) — preencha a ficha manualmente`,
+      );
+    }
+
+    let bruto: Record<string, unknown>;
+    try {
+      bruto = JSON.parse(resultado.dados.text || "{}") as Record<string, unknown>;
+    } catch {
+      bruto = {};
+    }
+    const sheet = normalizarFichaDaIa(bruto);
+    if (!sheet.title) sheet.title = oportunidade.name;
+
+    return {
+      sheet,
+      faltando: faltamNaFicha(sheet),
+      documentos,
+      caracteresLidos,
+      custoUsd: resultado.custoCobradoUsd,
+      aviso: null,
+    };
+  }
+
+  /** O histórico de demandas da oportunidade (D26): várias, com ordem e estado de cada uma. */
+  async listarDemandas(tenantContext: TenantContext, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const demandas = await trx
+        .selectFrom("presales_demands")
+        .leftJoin("users", "users.id", "presales_demands.sent_by_user_id")
+        .select([
+          "presales_demands.id",
+          "presales_demands.demand_ref as demandRef",
+          "presales_demands.sequence",
+          "presales_demands.delivery_status as deliveryStatus",
+          "presales_demands.delivery_error as deliveryError",
+          "presales_demands.delivery_attempts as deliveryAttempts",
+          "presales_demands.delivered_at as deliveredAt",
+          "presales_demands.remote_status as remoteStatus",
+          "presales_demands.remote_assigned_to as remoteAssignedTo",
+          "presales_demands.remote_assigned_at as remoteAssignedAt",
+          "presales_demands.remote_project_id as remoteProjectId",
+          "presales_demands.remote_returned_reason as remoteReturnedReason",
+          "presales_demands.remote_due_at as remoteDueAt",
+          "presales_demands.remote_state_at as remoteStateAt",
+          "presales_demands.sheet",
+          "presales_demands.objective",
+          "presales_demands.sent_at as sentAt",
+          "users.name as sentByName",
+        ])
+        .where("presales_demands.opportunity_id", "=", opportunityId)
+        .orderBy("presales_demands.sequence", "desc")
+        .execute();
+
+      if (demandas.length === 0) return [];
+      const docs = await trx
+        .selectFrom("presales_demand_documents")
+        .select([
+          "id",
+          "demand_id as demandId",
+          "document_ref as documentRef",
+          "filename",
+          "mime_type as mimeType",
+          "size_bytes as sizeBytes",
+          "sha256",
+          "upload_status as uploadStatus",
+          "upload_error as uploadError",
+          "uploaded_at as uploadedAt",
+        ])
+        .where(
+          "demand_id",
+          "in",
+          demandas.map((d) => d.id),
+        )
+        .execute();
+
+      return demandas.map((d) => ({
+        ...d,
+        documentos: docs.filter((doc) => doc.demandId === d.id),
+      }));
+    });
+  }
+
+  /**
+   * Cria a demanda e entrega em segundo plano (D10).
+   *
+   * A ordem importa: a demanda é gravada ANTES de o workflow começar. Se o Temporal estiver fora
+   * do ar, o pedido do vendedor não se perde — ele fica `pendente` e visível, e reenviar é um
+   * botão. O contrário (disparar e gravar depois) produziria demanda entregue do outro lado sem
+   * registro nenhum deste.
+   */
+  async criarDemanda(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+    corpo: {
+      sheet: ProjectSheet;
+      objective?: string;
+      documentIds?: string[];
+      marginPercent?: number;
+    },
+  ) {
+    const estado = await this.status();
+    if (!estado.integrado) {
+      throw new BadRequestException(
+        estado.motivo ?? "a integração com o PreSales não está ativa nesta instalação",
+      );
+    }
+
+    const faltando = faltamNaFicha(corpo.sheet);
+    if (faltando.length > 0) {
+      // D09, e é aqui que ela se cumpre: a recusa acontece antes de existir demanda, e não como
+      // um 422 do outro lado depois de o vendedor achar que enviou.
+      throw new UnprocessableEntityException(
+        `a ficha está incompleta: falta ${faltando.join(", ")}`,
+      );
+    }
+
+    const { oportunidade, documentos, textos } = await this.carregarContexto(
+      tenantContext,
+      opportunityId,
+    );
+    const escolhidos = corpo.documentIds?.length
+      ? documentos.filter((d) => corpo.documentIds!.includes(d.id))
+      : documentos.filter((d) => d.enviavel);
+    const recusados = escolhidos.filter((d) => !d.enviavel);
+    if (recusados.length > 0) {
+      const lista = recusados.map((d) => d.fileName + " (" + d.motivo + ")").join("; ");
+      throw new UnprocessableEntityException(
+        `estes documentos ainda não podem ser enviados: ${lista}`,
+      );
+    }
+
+    const criada = await withTenant(this.db, tenantContext, async (trx) => {
+      const autor = await trx
+        .selectFrom("users")
+        .select(["id", "name", "email"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
+
+      const anterior = await trx
+        .selectFrom("presales_demands")
+        .select(["sequence"])
+        .where("opportunity_id", "=", opportunityId)
+        .orderBy("sequence", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      const sequence = (anterior?.sequence ?? 0) + 1;
+
+      // `demand_ref` é gerado aqui e é o endereço nos dois lados. Prefixo legível de propósito: ele
+      // aparece em log dos dois produtos, e um UUID cru não diz de onde veio.
+      const demandRef = `cmcrm-${sequence}-${randomUUID()}`;
+      // Estável por demanda, nunca regerada: é ela que torna a retentativa segura, e trocá-la
+      // faria o outro lado abrir uma SEGUNDA demanda para o mesmo pedido.
+      const idempotencyKey = `cmcrm-demand-${demandRef}`;
+      const sentAt = new Date().toISOString();
+
+      const declaracoes = escolhidos.map((doc) => {
+        const texto = textos.find((t) => t.documentId === doc.id);
+        return {
+          document_ref: `doc-${doc.id}`,
+          filename: doc.fileName,
+          mime_type: doc.mimeType,
+          size_bytes: doc.sizeBytes,
+          sha256: doc.sha256 as string,
+          crm_document_id: doc.id,
+          ...(texto?.texto ? { extracted_text: texto.texto } : {}),
+        };
+      });
+
+      const envelope = {
+        demand_ref: demandRef,
+        sequence,
+        company: {
+          crm_company_id: oportunidade.companyId,
+          name: oportunidade.companyName ?? "",
+          ...(oportunidade.companyLegalName ? { legal_name: oportunidade.companyLegalName } : {}),
+          ...(oportunidade.companyTaxId ? { tax_id: oportunidade.companyTaxId } : {}),
+          ...(oportunidade.companyCnpjRoot ? { cnpj_root: oportunidade.companyCnpjRoot } : {}),
+          ...(oportunidade.companySector ? { sector: oportunidade.companySector } : {}),
+          ...(oportunidade.companySegment ? { segment: oportunidade.companySegment } : {}),
+          ...(oportunidade.companyType ? { type: oportunidade.companyType } : {}),
+        },
+        opportunity: {
+          crm_opportunity_id: oportunidade.id,
+          name: oportunidade.name,
+          deal_type: oportunidade.dealType,
+          stage: oportunidade.stageName ?? undefined,
+          value: oportunidade.value == null ? undefined : Number(oportunidade.value),
+          currency: oportunidade.currency ?? "BRL",
+          probability: oportunidade.probability ?? undefined,
+          // O CRM não tem coluna de margem (medido em 27/08/2026): o número viaja quando o
+          // vendedor o informa no formulário, e fica ausente quando não. Um zero fabricado seria
+          // pior do que a ausência — do outro lado ele pareceria margem medida.
+          ...(typeof corpo.marginPercent === "number"
+            ? { margin_percent: corpo.marginPercent }
+            : {}),
+          ...(oportunidade.expectedCloseDate
+            ? {
+                expected_close_date: new Date(oportunidade.expectedCloseDate as unknown as string)
+                  .toISOString()
+                  .slice(0, 10),
+              }
+            : {}),
+          risks: oportunidade.risks ?? [],
+          ...(oportunidade.origin ? { origin: oportunidade.origin } : {}),
+        },
+        sheet: corpo.sheet,
+        ...(corpo.objective ? { objective: corpo.objective } : {}),
+        documents: declaracoes,
+        // D32: id e nome de quem enviou, e nada de contato pessoal. O e-mail é opcional no
+        // contrato e fica de fora — o PreSales não cria conta a partir dele (D34), e mandá-lo
+        // seria dado pessoal viajando sem uso.
+        sent_by: { crm_user_id: autor?.id ?? "desconhecido", name: autor?.name ?? viewerEmail },
+        sent_at: sentAt,
+      };
+
+      const demanda = await trx
+        .insertInto("presales_demands")
+        .values({
+          organization_id: tenantContext.organizationId,
+          opportunity_id: opportunityId,
+          company_id: oportunidade.companyId,
+          demand_ref: demandRef,
+          sequence,
+          idempotency_key: idempotencyKey,
+          envelope: JSON.stringify(envelope),
+          sheet: JSON.stringify(corpo.sheet),
+          objective: corpo.objective ?? null,
+          delivery_status: "pendente",
+          sent_by_user_id: autor?.id ?? null,
+          sent_at: sentAt,
+        })
+        .returning(["id", "demand_ref as demandRef", "sequence"])
+        .executeTakeFirstOrThrow();
+
+      const docsGravados = [];
+      for (const doc of escolhidos) {
+        const texto = textos.find((t) => t.documentId === doc.id);
+        const gravado = await trx
+          .insertInto("presales_demand_documents")
+          .values({
+            organization_id: tenantContext.organizationId,
+            demand_id: demanda.id,
+            document_id: doc.id,
+            document_ref: `doc-${doc.id}`,
+            filename: doc.fileName,
+            mime_type: doc.mimeType,
+            size_bytes: doc.sizeBytes,
+            sha256: doc.sha256 as string,
+            extracted_chars: texto?.texto.length ?? 0,
+            upload_status: "pendente",
+          })
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+        docsGravados.push(gravado.id);
+      }
+
+      return {
+        id: demanda.id,
+        demandRef: demanda.demandRef,
+        sequence: demanda.sequence,
+        docsGravados,
+      };
+    });
+
+    // O workflow começa DEPOIS do commit, e nunca dentro dele: uma activity que rode antes do
+    // commit lê um banco onde a demanda ainda não existe e devolve "demanda não encontrada" —
+    // uma falha que só aparece sob carga, e some quando alguém vai reproduzir.
+    //
+    // Gravar primeiro e disparar depois também é o que preserva o pedido do vendedor quando o
+    // Temporal está fora do ar: a demanda fica `pendente`, visível na tela, e reenviar é um botão.
+    try {
+      await this.temporal.entregarDemanda({
+        organizationId: tenantContext.organizationId,
+        demandId: criada.id,
+        demandDocumentIds: criada.docsGravados,
+      });
+    } catch (erro) {
+      this.logger.error(
+        `cdc16-f2: falha ao iniciar a entrega da demanda ${criada.demandRef}: ${erro instanceof Error ? erro.message : String(erro)}`,
+      );
+      await withTenant(this.db, tenantContext, async (trx) => {
+        await trx
+          .updateTable("presales_demands")
+          .set({
+            delivery_error: "não foi possível iniciar a entrega em segundo plano — use Reenviar",
+          })
+          .where("id", "=", criada.id)
+          .execute();
+      });
+    }
+
+    return {
+      id: criada.id,
+      demandRef: criada.demandRef,
+      sequence: criada.sequence,
+      documentos: criada.docsGravados.length,
+    };
+  }
+
+  /** Reenvio manual: mesma demanda, mesma chave de idempotência, mesmo envelope. */
+  async reenviar(tenantContext: TenantContext, demandId: string) {
+    const demanda = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("presales_demands")
+        .select(["id", "delivery_status as deliveryStatus"])
+        .where("id", "=", demandId)
+        .executeTakeFirst(),
+    );
+    if (!demanda) throw new NotFoundException("demanda não encontrada");
+
+    const docs = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("presales_demand_documents")
+        .select(["id"])
+        .where("demand_id", "=", demandId)
+        .where("upload_status", "!=", "ja_existia")
+        .execute(),
+    );
+
+    await withTenant(this.db, tenantContext, async (trx) => {
+      await trx
+        .updateTable("presales_demands")
+        .set({
+          delivery_status: demanda.deliveryStatus === "entregue" ? "entregue" : "pendente",
+          delivery_error: null,
+        })
+        .where("id", "=", demandId)
+        .execute();
+    });
+
+    await this.temporal.entregarDemanda({
+      organizationId: tenantContext.organizationId,
+      demandId,
+      demandDocumentIds: docs.map((d) => d.id),
+    });
+    return { ok: true };
+  }
+
+  /** Lê o estado atual da demanda no PreSales (reconciliação — a F3 troca isto por evento). */
+  async reconciliar(tenantContext: TenantContext, demandId: string) {
+    return this.temporal.reconciliar({ organizationId: tenantContext.organizationId, demandId });
+  }
+
+  // -------------------------------------------------------------------------------------------
+
+  private async carregarContexto(tenantContext: TenantContext, opportunityId: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const oportunidade = await trx
+        .selectFrom("opportunities")
+        .innerJoin("companies", "companies.id", "opportunities.company_id")
+        .leftJoin("stages", "stages.id", "opportunities.stage_id")
+        .select([
+          "opportunities.id",
+          "opportunities.name",
+          "opportunities.company_id as companyId",
+          "opportunities.deal_type as dealType",
+          "opportunities.value",
+          "opportunities.currency",
+          "opportunities.probability",
+          "opportunities.expected_close_date as expectedCloseDate",
+          "opportunities.risks",
+          "opportunities.origin",
+          "stages.name as stageName",
+          "companies.name as companyName",
+          "companies.legal_name as companyLegalName",
+          "companies.tax_id as companyTaxId",
+          "companies.cnpj_root as companyCnpjRoot",
+          "companies.sector as companySector",
+          "companies.segment as companySegment",
+          "companies.type as companyType",
+        ])
+        .where("opportunities.id", "=", opportunityId)
+        .executeTakeFirst();
+      if (!oportunidade) throw new NotFoundException("oportunidade não encontrada");
+
+      const linhas = await trx
+        .selectFrom("documents")
+        .select([
+          "id",
+          "file_name as fileName",
+          "declared_mime_type as declaredMimeType",
+          "detected_mime_type as detectedMimeType",
+          "size_bytes as sizeBytes",
+          "checksum_sha256 as sha256",
+          "status",
+        ])
+        .where("opportunity_id", "=", opportunityId)
+        .orderBy("created_at", "asc")
+        .execute();
+
+      const textos: { documentId: string; fileName: string; texto: string }[] = [];
+      const documentos: DocumentoElegivel[] = [];
+      for (const linha of linhas) {
+        const pedacos = await trx
+          .selectFrom("document_chunks")
+          .select(["text"])
+          .where("document_id", "=", linha.id)
+          .orderBy("chunk_index", "asc")
+          .execute();
+        let texto = pedacos.map((p) => p.text).join("\n");
+        if (texto.length > TETO_DE_TEXTO_POR_DOCUMENTO) {
+          // Corte DECLARADO dentro do próprio texto: um corte silencioso faria o pré-vendas
+          // analisar meio edital sem saber que era meio.
+          texto = `${texto.slice(0, TETO_DE_TEXTO_POR_DOCUMENTO)}\n\n[texto truncado pelo CRM em ${TETO_DE_TEXTO_POR_DOCUMENTO} caracteres — o arquivo completo está anexado a esta demanda]`;
+        }
+        if (texto) textos.push({ documentId: linha.id, fileName: linha.fileName, texto });
+
+        let motivo: string | null = null;
+        if (!linha.sha256) motivo = "ainda sem hash — o processamento do documento não terminou";
+        else if (linha.status === "infectado") motivo = "reprovado no antivírus";
+        else if (linha.status === "falha") motivo = "o processamento falhou";
+        documentos.push({
+          id: linha.id,
+          fileName: linha.fileName,
+          mimeType: linha.detectedMimeType ?? linha.declaredMimeType,
+          sizeBytes: Number(linha.sizeBytes),
+          sha256: linha.sha256,
+          status: linha.status,
+          extractedChars: texto.length,
+          enviavel: motivo === null,
+          motivo,
+        });
+      }
+      return { oportunidade, documentos, textos };
+    });
+  }
+}

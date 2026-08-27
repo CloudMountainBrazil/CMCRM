@@ -4,6 +4,15 @@ export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
 export type { CmsaasApiKeyResolution, CmsaasApiKeySource } from "./cmsaas-credential.js";
+export {
+  presalesBaseUrl,
+  pairKeyHintOf,
+  aplicarChaveDaLicenca,
+  resolvePairKey,
+  registrarVerificacao,
+  lerEstadoDoPar,
+} from "./presales-pair.js";
+export type { PresalesPairState } from "./presales-pair.js";
 export type { RetentionDataType } from "./retention-catalog.js";
 export type {
   Database,
@@ -38,4 +47,7 @@ export type {
   AiAnalysisThreadsTable,
   AiAnalysisTurnsTable,
   AiAnalysisSchedulesTable,
+  PlatformPresalesPairTable,
+  PresalesDemandsTable,
+  PresalesDemandDocumentsTable,
 } from "./types.js";

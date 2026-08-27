@@ -115,6 +115,10 @@ const TABLE_ORDER = [
   // Fase 0 do doc 20 (migration 0068) — trilha das decisões de promoção de autonomia, cópia
   // deliberada de `tenant-export.ts`, mesma ordem (o checksum é serializado por ela).
   "ai_autonomy_promotions",
+  // F2 do doc 16 (migration 0074) — cópia deliberada da lista de `tenant-export.ts`; a ORDEM
+  // entra no checksum, então estas duas entram no fim, na mesma ordem de lá.
+  "presales_demands",
+  "presales_demand_documents",
 ] as const;
 
 /**
