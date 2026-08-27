@@ -245,6 +245,29 @@ export function createPresalesDemand(
   return apiPost(`/presales/opportunities/${opportunityId}/demands`, body);
 }
 
+/**
+ * F5 (D20): a média da equipe de pré-vendas. AGREGADO, e nunca por pessoa.
+ *
+ * O vendedor precisa de um ponto de comparação para o tempo da demanda dele — "6 h" só quer dizer
+ * alguma coisa ao lado de "a equipe costuma levar 11 h". O que ele NÃO vê é quem levou quanto: o
+ * desempenho por pessoa fica no PreSales, e essa fronteira é decisão do dono.
+ */
+export interface MediasDeRespostaDto {
+  days: number;
+  since: string;
+  ateAssumirSegundos: number | null;
+  ateAnaliseSegundos: number | null;
+  ateConcluirSegundos: number | null;
+  amostraAteAssumir: number;
+  amostraAteAnalise: number;
+  amostraAteConcluir: number;
+  demandas: number;
+}
+
+export function getPresalesResponseTimes(): Promise<MediasDeRespostaDto> {
+  return apiGet<MediasDeRespostaDto>("/presales/response-times");
+}
+
 export function retryPresalesDemand(demandId: string): Promise<{ ok: boolean }> {
   return apiPost(`/presales/demands/${demandId}/retry`);
 }

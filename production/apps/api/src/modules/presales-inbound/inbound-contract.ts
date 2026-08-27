@@ -216,6 +216,17 @@ export interface EventoValidado {
   is_milestone: boolean;
   elapsed_since_sent_seconds?: number;
   elapsed_since_assigned_seconds?: number;
+  /**
+   * F5 (D19): o prazo da etapa que a demanda ainda deve, do lado do PreSales.
+   *
+   * OPCIONAL, e tem de continuar sendo: uma instalação sem SLA configurado — o
+   * estado de todas até esta fase — simplesmente não manda o campo, e exigi-lo
+   * recusaria um cliente conforme. Quando vem, é ele que mantém
+   * `remote_due_at` verdadeiro: sem isto o prazo só chegaria na criação da
+   * demanda e ficaria congelado na etapa de assumir para sempre, exibindo na
+   * tela do vendedor um número que deixou de valer.
+   */
+  due_at?: string;
 }
 
 export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
@@ -235,6 +246,13 @@ export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
   const quem = ator(corpo.actor, "actor", erros);
   const note = textoOpcional(corpo.note, "note", erros);
   const reason = textoOpcional(corpo.reason, "reason", erros);
+  // Validado como instante, e não copiado como veio: uma data que `new Date()`
+  // aceitaria calada viraria "Invalid Date" na tela do vendedor muito depois,
+  // longe de quem a mandou. Mesma régua de `occurred_at`.
+  const dueAt =
+    corpo.due_at === undefined || corpo.due_at === null
+      ? undefined
+      : (instanteObrigatorio(corpo.due_at, "due_at", erros) ?? undefined);
 
   // "obrigatório em returned e em completed sem proposta" — a segunda metade dessa frase depende
   // da proposta, que é F4. Aqui vale o que é verificável hoje: devolver sem motivo é o caso que
@@ -294,6 +312,7 @@ export function validarEvento(corpo: unknown): Validacao<EventoValidado> {
       is_milestone: marco,
       elapsed_since_sent_seconds: desdeEnvio,
       elapsed_since_assigned_seconds: desdeAssumir,
+      due_at: dueAt,
     },
   };
 }

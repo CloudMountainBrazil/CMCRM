@@ -210,3 +210,46 @@ describe("cdc16 F3 — o hash que separa retentativa de erro de integração", (
     expect(a).not.toBe(b);
   });
 });
+
+describe("cdc16 F5 — o prazo que viaja no evento (D19)", () => {
+  const agora = new Date().toISOString();
+
+  it("o campo é OPCIONAL: uma instalação sem SLA não o manda, e isso é conforme", () => {
+    // Toda instalação até a F5 está neste estado. Exigir o campo recusaria um
+    // cliente que segue o contrato à risca.
+    const r = validarEvento({ event: "assigned", occurred_at: agora });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.valor.due_at).toBeUndefined();
+  });
+
+  it("quando vem, é validado como instante — e não copiado como veio", () => {
+    const r = validarEvento({
+      event: "assigned",
+      occurred_at: agora,
+      due_at: "2026-09-01T14:00:00.000Z",
+    });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.valor.due_at).toBe("2026-09-01T14:00:00.000Z");
+  });
+
+  it("data que `new Date()` aceitaria calada é recusada aqui", () => {
+    // Sem isto, um "2026-13-40" viraria "Invalid Date" na tela do vendedor
+    // muito depois, longe de quem o mandou.
+    for (const ruim of ["2026-13-40", "amanhã", "1758000000"]) {
+      expect(validarEvento({ event: "assigned", occurred_at: agora, due_at: ruim }).ok).toBe(false);
+    }
+  });
+
+  it("`sla_breached` é marco por padrão, é atividade no ciclo, e tem título próprio", () => {
+    // As três coisas juntas: ele avisa o vendedor (marco), NÃO move a demanda
+    // (uma demanda em análise que estourou o prazo continua em análise) e o
+    // aviso diz o que aconteceu em vez de "evento sla_breached".
+    expect(EVENTOS).toContain("sla_breached");
+    expect(MARCO_POR_PADRAO.sla_breached).toBe(true);
+    expect(TRANSICAO.sla_breached).toBeNull();
+    expect(tituloDoMarco("sla_breached", "Pregão 12/2026")).toContain("prazo");
+    // E NÃO é marco forte: prazo vencido avisa no CRM, e não tira ninguém do
+    // trabalho com e-mail — os três fortes continuam sendo os do §2.8.
+    expect(MARCOS_FORTES.has("sla_breached")).toBe(false);
+  });
+});

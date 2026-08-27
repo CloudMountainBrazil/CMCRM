@@ -135,7 +135,8 @@ async function main() {
   );
   checar(
     "e o installation_id do par é o desta instalação",
-    !!campo(verify.corpo, "installation_id") && verify.corpo.installation_id === instalacao?.installation_id,
+    !!campo(verify.corpo, "installation_id") &&
+      campo(verify.corpo, "installation_id") === instalacao?.installation_id,
     `par=${campo(verify.corpo, "installation_id")} licença=${instalacao?.installation_id}`,
   );
   checar(
@@ -298,7 +299,7 @@ async function main() {
   const criadas: Array<{ papel: string; demandRef: string; demandId: string }> = [];
 
   for (let i = 0; i < 3; i++) {
-    const papel = ["conclusao", "devolucao", "contrato"][i];
+    const papel = ["conclusao", "devolucao", "contrato"][i] as string;
     const demandRef = `cmcrm-f3-${papel}-${randomUUID()}`;
     const sentAt = new Date().toISOString();
     const envelope = {
@@ -373,7 +374,8 @@ async function main() {
     criadas.push({ papel, demandRef, demandId: demanda.id });
   }
 
-  const paraContrato = criadas.find((d) => d.papel === "contrato")!;
+  const paraContrato = criadas.find((d) => d.papel === "contrato");
+  if (!paraContrato) throw new Error("a demanda \"contrato\" não foi criada; a etapa 1 não tem o que continuar");
 
   // ─────────────────────────────────────────────────── 5. o contrato da escrita
   linhas.push("== 5. POST /demands/{ref}/events — o contrato, caminho por caminho ==");

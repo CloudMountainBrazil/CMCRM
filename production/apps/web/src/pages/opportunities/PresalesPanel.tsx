@@ -17,6 +17,7 @@ import { InlineError } from "../../shared/InlineError.js";
 import {
   createPresalesDemand,
   draftPresalesSheet,
+  getPresalesResponseTimes,
   getPresalesStatus,
   IDIOMAS,
   listPresalesDemands,
@@ -34,6 +35,7 @@ import {
   type DemandaEventoDto,
   type DemandaProjetoDto,
   type DocumentoElegivelDto,
+  type MediasDeRespostaDto,
   type ModoDeOrientacao,
   type PresalesStatusDto,
   type ProjectSheetDto,
@@ -82,6 +84,33 @@ function formatarData(iso: string | null): string {
   return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
+/** F5: duração legível. Segundos crus na tela do vendedor não são resposta. */
+function duracao(segundos: number | null | undefined): string {
+  if (segundos === null || segundos === undefined) return "—";
+  const s = Math.max(0, segundos);
+  const dias = Math.floor(s / 86400);
+  const horas = Math.floor((s % 86400) / 3600);
+  const minutos = Math.floor((s % 3600) / 60);
+  if (dias > 0) return horas > 0 ? `${dias}d ${horas}h` : `${dias}d`;
+  if (horas > 0) return minutos > 0 ? `${horas}h ${minutos}min` : `${horas}h`;
+  return `${minutos}min`;
+}
+
+/**
+ * F5 (D19): o prazo que o PreSales prometeu para a etapa que a demanda ainda deve.
+ *
+ * Vencido é `danger`, e não um texto cinza a mais: o vendedor precisa distinguir num relance a
+ * demanda que está andando da que passou do prazo — é para isso que o prazo viaja.
+ */
+function estadoDoPrazo(iso: string | null): { texto: string; vencido: boolean } | null {
+  if (!iso) return null;
+  const restante = new Date(iso).getTime() - Date.now();
+  if (Number.isNaN(restante)) return null;
+  return restante < 0
+    ? { texto: `vencido há ${duracao(Math.round(-restante / 1000))}`, vencido: true }
+    : { texto: `faltam ${duracao(Math.round(restante / 1000))}`, vencido: false };
+}
+
 function mensagemDeErro(erro: unknown): string {
   if (erro instanceof ApiError) return erro.message;
   return erro instanceof Error ? erro.message : String(erro);
@@ -93,13 +122,19 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
   const [erro, setErro] = useState<string | null>(null);
   const [verificando, setVerificando] = useState(false);
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const [medias, setMedias] = useState<MediasDeRespostaDto | null>(null);
 
   async function recarregar() {
     if (!opportunityId) return;
     try {
-      const [s, d] = await Promise.all([getPresalesStatus(), listPresalesDemands(opportunityId)]);
+      const [s, d, m] = await Promise.all([
+        getPresalesStatus(),
+        listPresalesDemands(opportunityId),
+        getPresalesResponseTimes(),
+      ]);
       setStatus(s);
       setDemandas(d);
+      setMedias(m);
       setErro(null);
     } catch (e) {
       setErro(mensagemDeErro(e));
@@ -110,11 +145,16 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
     let cancelado = false;
     // Nenhum `setState` no corpo síncrono do efeito: o estado só muda quando as duas chamadas
     // voltam, e o `cancelado` evita escrever num componente que já saiu da tela.
-    Promise.all([getPresalesStatus(), listPresalesDemands(opportunityId ?? "")])
-      .then(([s, d]) => {
+    Promise.all([
+      getPresalesStatus(),
+      listPresalesDemands(opportunityId ?? ""),
+      getPresalesResponseTimes(),
+    ])
+      .then(([s, d, m]) => {
         if (cancelado) return;
         setStatus(s);
         setDemandas(d);
+        setMedias(m);
         setErro(null);
       })
       .catch((e: unknown) => {
@@ -246,7 +286,12 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
           />
         ) : (
           demandas.map((demanda) => (
-            <CartaoDaDemanda key={demanda.id} demanda={demanda} onMudou={() => void recarregar()} />
+            <CartaoDaDemanda
+              key={demanda.id}
+              demanda={demanda}
+              medias={medias}
+              onMudou={() => void recarregar()}
+            />
           ))
         )}
       </section>
@@ -254,7 +299,15 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
   );
 }
 
-function CartaoDaDemanda({ demanda, onMudou }: { demanda: DemandaDto; onMudou: () => void }) {
+function CartaoDaDemanda({
+  demanda,
+  medias,
+  onMudou,
+}: {
+  demanda: DemandaDto;
+  medias: MediasDeRespostaDto | null;
+  onMudou: () => void;
+}) {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const entrega = ESTADOS_DE_ENTREGA[demanda.deliveryStatus];
@@ -340,6 +393,8 @@ function CartaoDaDemanda({ demanda, onMudou }: { demanda: DemandaDto; onMudou: (
         </div>
       </dl>
 
+      <MedicaoDaDemanda demanda={demanda} medias={medias} />
+
       {demanda.documentos.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {demanda.documentos.map((doc) => (
@@ -358,6 +413,64 @@ function CartaoDaDemanda({ demanda, onMudou }: { demanda: DemandaDto; onMudou: (
       <PainelDoProjeto projeto={demanda.projeto} />
       <Timeline eventos={demanda.eventos} />
     </article>
+  );
+}
+
+/**
+ * F5 (D19, D20): o prazo desta demanda e o tempo dela ao lado da média da equipe.
+ *
+ * Os dois juntos, e não em painéis separados, porque é assim que o número é lido: "assumida em
+ * 6 h" não diz nada sozinho — só diz alguma coisa ao lado de "a equipe costuma levar 11 h". A
+ * média é da EQUIPE, e nunca da pessoa que assumiu (D20).
+ *
+ * Nada aparece quando não há o que mostrar. Uma linha de rótulos com travessões diria que a
+ * pré-venda não respondeu, quando o que houve é que esta instalação não configurou prazo nenhum.
+ */
+function MedicaoDaDemanda({
+  demanda,
+  medias,
+}: {
+  demanda: DemandaDto;
+  medias: MediasDeRespostaDto | null;
+}) {
+  const prazo = estadoDoPrazo(demanda.remoteDueAt);
+  // O tempo DESTA demanda sai do PRIMEIRO `assigned` da timeline. `reassigned` também é uma
+  // atribuição, e pegá-lo mediria quanto tempo levou para trocar de pessoa.
+  const assumida = [...demanda.eventos]
+    .filter((e) => e.event === "assigned" && e.elapsedSinceSentSeconds !== null)
+    .sort((a, b) => a.occurredAt.localeCompare(b.occurredAt))[0];
+  const venceu = demanda.eventos.some((e) => e.event === "sla_breached");
+
+  if (!prazo && !assumida) return null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border-soft px-3 py-2">
+      {prazo ? (
+        <span className="font-sans text-xs text-text-soft">
+          Prazo do pré-vendas:{" "}
+          <span className={prazo.vencido ? "text-danger" : "text-text"}>
+            {formatarData(demanda.remoteDueAt)} · {prazo.texto}
+          </span>
+        </span>
+      ) : null}
+      {venceu ? <Badge variant="danger">prazo vencido</Badge> : null}
+      {assumida ? (
+        <span className="font-sans text-xs text-text-soft">
+          Assumida em <span className="text-text">{duracao(assumida.elapsedSinceSentSeconds)}</span>
+          {medias?.ateAssumirSegundos !== null && medias !== null ? (
+            <>
+              {" · média da equipe "}
+              <span className="text-text">{duracao(medias.ateAssumirSegundos)}</span>
+              {/* O denominador vai junto: "11 h" sobre uma demanda só não é média. */}
+              <span>
+                {" "}
+                ({medias.amostraAteAssumir} demanda(s), {medias.days} dias)
+              </span>
+            </>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
   );
 }
 

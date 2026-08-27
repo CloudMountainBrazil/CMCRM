@@ -75,7 +75,7 @@ async function bater(
   const cabecalhos: Record<string, string> = {};
   if (opcoes.chave) cabecalhos["X-Pair-Key"] = opcoes.chave;
   if (opcoes.idem) cabecalhos["Idempotency-Key"] = opcoes.idem;
-  let corpoEnviado: BodyInit | undefined;
+  let corpoEnviado: string | Uint8Array | undefined;
   if (opcoes.binario) {
     cabecalhos["Content-Type"] = "application/octet-stream";
     corpoEnviado = new Uint8Array(opcoes.binario);
@@ -350,7 +350,7 @@ async function main() {
   const criadas: Array<{ papel: string; demandRef: string; demandId: string }> = [];
   const papeis = ["contrato", "ponta-a-ponta"];
   for (let i = 0; i < papeis.length; i++) {
-    const papel = papeis[i];
+    const papel = papeis[i] as string;
     const demandRef = `cmcrm-f4-${papel}-${randomUUID()}`;
     const sentAt = new Date().toISOString();
     // O envelope INTEIRO, no formato que a porta do PreSales exige (contrato
@@ -415,7 +415,9 @@ async function main() {
     );
     criadas.push({ papel, demandRef, demandId: demanda.id });
   }
-  const refContrato = criadas[0].demandRef;
+  const primeira = criadas[0];
+  if (!primeira) throw new Error("nenhuma demanda foi criada; a etapa 1 não tem o que continuar");
+  const refContrato = primeira.demandRef;
 
   // ───────────────────────────────── 4. o contrato da proposta, caminho de erro por caminho de erro
   linhas.push("== 4. O contrato da proposta: cada recusa que a spec declara ==");
@@ -746,7 +748,7 @@ async function main() {
   console.log(linhas.join("\n"));
   console.log(`\nETAPA 1: ${passou} passaram, ${falhou} falharam.`);
   console.log(`ponte escrita em ${PONTE}`);
-  console.log(`demanda para a etapa 2: ${criadas[1].demandRef}`);
+  console.log(`demanda para a etapa 2: ${criadas[1]?.demandRef ?? "(nenhuma)"}`);
   await db.destroy();
   process.exit(falhou === 0 ? 0 : 1);
 }

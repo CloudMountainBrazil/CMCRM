@@ -277,16 +277,35 @@ export class PresalesInboundService {
           .returning("id")
           .executeTakeFirstOrThrow();
 
+        const mudanca: Record<string, unknown> = {};
         if (aplicaTransicao && alvo) {
-          const mudanca: Record<string, unknown> = {
-            remote_status: alvo,
-            remote_state_at: evento.occurred_at,
-          };
+          mudanca.remote_status = alvo;
+          mudanca.remote_state_at = evento.occurred_at;
           if (alvo === "assigned") {
             mudanca.remote_assigned_to = evento.actor?.name ?? null;
             mudanca.remote_assigned_at = evento.occurred_at;
           }
           if (alvo === "returned") mudanca.remote_returned_reason = evento.reason ?? null;
+        }
+        // F5 (D19): o prazo viaja em TODO evento que o traz, e não só nos que movem o ciclo — um
+        // `sla_breached` é ATIVIDADE, não muda estado, e é justamente o evento em que o vendedor
+        // mais precisa ver o prazo certo.
+        //
+        // E é escrito mesmo quando o evento é retroativo, ao contrário do ciclo. A distinção não
+        // é um detalhe: `occurred_at` é o instante do FATO, e `due_at` é um RETRATO do prazo
+        // corrente no momento em que a mensagem foi enfileirada. Um `sla_breached` tem, por
+        // construção, `occurred_at` no passado — é o instante em que o prazo venceu —, e recusar
+        // o prazo dele por isso deixaria a tela do vendedor sem prazo exatamente na demanda
+        // atrasada. A ordem está garantida do outro lado: a fila de saída entrega uma demanda por
+        // vez, em ordem, e para no primeiro item que falha; o último `due_at` a chegar é o mais
+        // novo.
+        if (evento.due_at !== undefined) mudanca.remote_due_at = evento.due_at;
+
+        if (Object.keys(mudanca).length > 0) {
+          // Guardado contra objeto vazio: sem esta condição, um evento de
+          // atividade sem `due_at` geraria `update ... set where id = ...`, que
+          // o Postgres recusa com erro de sintaxe. É o mesmo defeito que a F4
+          // pagou no PATCH de oportunidade.
           await trx
             .updateTable("presales_demands")
             .set(mudanca as never)

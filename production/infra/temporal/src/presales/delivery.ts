@@ -129,18 +129,43 @@ export async function entregarDemanda(
 
   if (r.status === 201 || r.status === 200) {
     await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+      // A ENTREGA sempre se registra: ela é fato deste lado.
       await trx
         .updateTable("presales_demands")
         .set({
           delivery_status: "entregue",
           delivery_error: null,
           delivered_at: new Date().toISOString(),
+        })
+        .where("id", "=", input.demandId)
+        .execute();
+
+      /*
+       * O RETRATO do outro lado, só quando ainda não houve nenhum.
+       *
+       * `remote_state_at is null` é a condição, e ela existe por uma corrida real: a resposta da
+       * criação chega aqui DEPOIS de o outro lado já ter processado a demanda, e ele pode ter
+       * empurrado um evento nesse meio-tempo — com a política automática (D16) ele empurra o
+       * `assigned` no ato da chegada, antes mesmo de responder. Sem a condição, o retrato da
+       * CRIAÇÃO sobrescreveria um estado mais novo, e a tela do vendedor voltaria para "na fila,
+       * sem dono" segundos depois de a demanda ter sido assumida. Foi assim que o e2e desta fase
+       * pegou o defeito.
+       *
+       * F5 (D19): `remote_due_at` entra aqui porque o prazo já vem na resposta da criação e antes
+       * desta fase era descartado — sem ele, a tela ficaria sem prazo até o primeiro evento.
+       */
+      await trx
+        .updateTable("presales_demands")
+        .set({
           remote_status: r.corpo?.status ?? "queued",
           remote_state_at: new Date().toISOString(),
           remote_project_id: r.corpo?.presales_project_id ?? null,
           remote_assigned_to: r.corpo?.assigned_to ?? null,
+          remote_assigned_at: r.corpo?.assigned_at ?? null,
+          remote_due_at: r.corpo?.due_at ?? null,
         })
         .where("id", "=", input.demandId)
+        .where("remote_state_at", "is", null)
         .execute();
     });
     return {
