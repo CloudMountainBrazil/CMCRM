@@ -50,4 +50,7 @@ export type {
   PlatformPresalesPairTable,
   PresalesDemandsTable,
   PresalesDemandDocumentsTable,
+  PresalesDemandEventsTable,
+  PresalesDemandProjectStateTable,
+  PresalesInboundIdempotencyTable,
 } from "./types.js";

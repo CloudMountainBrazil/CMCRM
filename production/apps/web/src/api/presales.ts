@@ -95,6 +95,102 @@ export interface DemandaDocumentoDto {
   uploadedAt: string | null;
 }
 
+/**
+ * F3 do doc 16 (D30) — um evento da timeline, como o PreSales o empurrou.
+ *
+ * `occurredAt` é o instante do FATO e `receivedAt` o da chegada. Os dois aparecem na tela quando
+ * divergem: sem isso, uma entrega que atrasou uma hora ficaria indistinguível de um trabalho que
+ * demorou uma hora — e é justamente essa diferença que a medição de tempo de resposta (D20) mede.
+ */
+export interface DemandaEventoDto {
+  id: string;
+  demandId: string;
+  event: string;
+  occurredAt: string;
+  receivedAt: string;
+  isMilestone: boolean;
+  actorName: string | null;
+  note: string | null;
+  reason: string | null;
+  elapsedSinceSentSeconds: number | null;
+  elapsedSinceAssignedSeconds: number | null;
+}
+
+export interface RiscoTecnicoDto {
+  description: string;
+  severity?: "baixa" | "media" | "alta";
+}
+
+/** O retrato do projeto vinculado, substituído por completo a cada `PUT` do PreSales (D25). */
+export interface DemandaProjetoDto {
+  demandId: string;
+  presalesProjectId: string;
+  status: string;
+  ownerName: string | null;
+  scopeSummary: string | null;
+  technicalRisks: RiscoTecnicoDto[];
+  poc: {
+    exists?: boolean;
+    status?: string;
+    acceptance_decision?: string;
+    accepted_at?: string;
+  } | null;
+  workingValue: { amount: number; currency: string; computed_at?: string } | null;
+  link: string | null;
+  appliedAt: string;
+}
+
+export const ROTULO_DO_EVENTO: Record<string, string> = {
+  assigned: "Assumida",
+  reassigned: "Passada para outra pessoa",
+  in_analysis: "Análise técnica iniciada",
+  returned: "Devolvida",
+  cancellation_ack: "Cancelamento confirmado",
+  completed: "Concluída",
+  poc_started: "POC iniciada",
+  poc_accepted: "POC aceita",
+  pricing_ready: "Precificação pronta",
+  proposal_ready: "Proposta pronta",
+  proposal_sent: "Proposta enviada ao cliente",
+  proposal_accepted: "Proposta aceita",
+  proposal_rejected: "Proposta recusada",
+  sla_breached: "Prazo vencido",
+};
+
+/**
+ * Rótulos da POC do outro lado.
+ *
+ * O contrato declara `poc.status` como texto livre — quem o preenche é o PreSales, com o enum
+ * DELE. Um mapa, e não uma tradução automática: valor desconhecido aparece como veio, que é
+ * melhor do que sumir ou virar um "—" que esconderia informação real.
+ */
+export const ROTULO_DO_STATUS_DA_POC: Record<string, string> = {
+  not_started: "não iniciada",
+  in_progress: "em andamento",
+  completed: "concluída",
+  canceled: "cancelada",
+  cancelled: "cancelada",
+  on_hold: "em espera",
+};
+
+export const ROTULO_DA_DECISAO_DA_POC: Record<string, string> = {
+  pending: "pendente",
+  pendente: "pendente",
+  approved: "aprovada",
+  rejected: "recusada",
+  won: "ganha",
+  lost: "perdida",
+};
+
+export const ROTULO_DO_STATUS_DO_PROJETO: Record<string, string> = {
+  draft: "Rascunho",
+  analysis_in_progress: "Análise em andamento",
+  waiting_customer: "Aguardando o cliente",
+  waiting_internal: "Aguardando interno",
+  completed: "Concluído",
+  canceled: "Cancelado",
+};
+
 export interface DemandaDto {
   id: string;
   demandRef: string;
@@ -115,6 +211,10 @@ export interface DemandaDto {
   sentAt: string;
   sentByName: string | null;
   documentos: DemandaDocumentoDto[];
+  /** F3: a timeline, do mais recente para o mais antigo pelo instante do fato. */
+  eventos: DemandaEventoDto[];
+  /** F3: o retrato do projeto vinculado, ou `null` enquanto o PreSales não mandou nenhum. */
+  projeto: DemandaProjetoDto | null;
 }
 
 export function getPresalesStatus(): Promise<PresalesStatusDto> {
