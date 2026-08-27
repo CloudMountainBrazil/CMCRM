@@ -26,6 +26,7 @@ import {
   PROMPT_DA_FICHA,
   type ProjectSheet,
 } from "./presales-sheet.js";
+import { calcularMediaDaEquipe, type EventoParaMedia } from "./presales-response-times.js";
 
 /**
  * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014) — o envio da
@@ -325,6 +326,51 @@ export class PresalesService {
         projeto: retratos.find((r) => r.demandId === d.id) ?? null,
       }));
     });
+  }
+
+  /**
+   * A média da equipe de pré-vendas (D20), sobre as demandas desta organização.
+   *
+   * Uma janela, e não "sempre": uma média de dois anos de histórico responde a pergunta errada
+   * — o vendedor quer saber quanto a equipe está levando AGORA, para calibrar o que promete ao
+   * cliente. 180 dias por padrão, pelo mesmo motivo do KPI da trilha de valor: o ciclo deste
+   * negócio é medido em meses.
+   *
+   * O recorte por PESSOA não existe aqui e não deve existir (D20) — ver o cabeçalho de
+   * `presales-response-times.ts`.
+   */
+  async mediasDeResposta(tenantContext: TenantContext, dias: number) {
+    const janela = Number.isFinite(dias) && dias > 0 && dias <= 1095 ? dias : 180;
+    const desde = new Date(Date.now() - janela * 24 * 60 * 60 * 1000).toISOString();
+
+    const eventos = await withTenant(this.db, tenantContext, async (trx) =>
+      trx
+        .selectFrom("presales_demand_events")
+        .select([
+          "demand_id as demandId",
+          "event",
+          "occurred_at as occurredAt",
+          "elapsed_since_sent_seconds as elapsedSinceSentSeconds",
+          "elapsed_since_assigned_seconds as elapsedSinceAssignedSeconds",
+        ])
+        .where("occurred_at", ">=", new Date(desde))
+        .where("event", "in", ["assigned", "in_analysis", "completed"])
+        .execute(),
+    );
+
+    return {
+      days: janela,
+      since: desde,
+      ...calcularMediaDaEquipe(
+        eventos.map((e) => ({
+          demandId: e.demandId,
+          event: e.event,
+          occurredAt: new Date(e.occurredAt as unknown as string).toISOString(),
+          elapsedSinceSentSeconds: e.elapsedSinceSentSeconds,
+          elapsedSinceAssignedSeconds: e.elapsedSinceAssignedSeconds,
+        })) as EventoParaMedia[],
+      ),
+    };
   }
 
   /**

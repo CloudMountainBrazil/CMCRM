@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Inject, Param, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
@@ -95,6 +95,17 @@ export class PresalesController {
   })
   reenviar(@TenantCtx() tenantContext: TenantContext, @Param("demandId") demandId: string) {
     return this.presales.reenviar(tenantContext, demandId);
+  }
+
+  @Get("response-times")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Média da equipe de pré-vendas na janela pedida (D20) — agregado, nunca por pessoa: o desempenho individual fica no PreSales",
+  })
+  mediasDeResposta(@TenantCtx() tenantContext: TenantContext, @Query("days") days?: string) {
+    return this.presales.mediasDeResposta(tenantContext, Number.parseInt(days ?? "", 10));
   }
 
   @Post("demands/:demandId/reconcile")

@@ -85,16 +85,16 @@ export function ValueAccuracyTab() {
 
   return (
     <div className="flex flex-col gap-3">
-      <Field label="Janela">
+      <Field label="Janela" htmlFor="value-accuracy-janela">
         <Select
           id="value-accuracy-janela"
           value={janela}
-          onChange={(event) => setJanela(event.target.value)}
+          onValueChange={setJanela}
           options={JANELAS}
         />
       </Field>
 
-      {error ? <InlineError message={error} /> : null}
+      {error ? <InlineError message={error.message} /> : null}
       {loading ? <SkeletonStack /> : null}
 
       {!loading && kpi ? (

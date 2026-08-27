@@ -92,6 +92,7 @@ async function main() {
     // ───────────────────────────── 2. os itens
     linhas.push("== 2. Os itens: um casou com o catálogo, o outro entrou solto (D23) ==");
     const ultima = provenancias[provenancias.length - 1];
+    if (!ultima) throw new Error("nenhuma proveniência de proposta encontrada para esta demanda");
     const itens = await trx
       .selectFrom("proposal_items")
       .select(["description", "product_id", "external_code", "quantity", "unit_price", "line_total"])

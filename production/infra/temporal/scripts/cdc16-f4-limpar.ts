@@ -11,7 +11,9 @@ import { createDb, createPool } from "db";
  * aplicação encontraria "permission denied", que é exatamente o que se quer que aconteça com
  * qualquer código de produto que tente apagar uma linha da trilha.
  */
-const ponte = JSON.parse(readFileSync(process.argv[2], "utf-8"));
+const arquivoDaPonte = process.argv[2];
+if (!arquivoDaPonte) throw new Error("uso: cdc16-f4-limpar.ts <arquivo-da-ponte.json>");
+const ponte = JSON.parse(readFileSync(arquivoDaPonte, "utf-8"));
 const url = process.env.MIGRATOR_DATABASE_URL;
 if (!url) throw new Error("MIGRATOR_DATABASE_URL ausente");
 const db = createDb(createPool(url, 5));

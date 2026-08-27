@@ -46,7 +46,7 @@ export function ValueTrailPanel({ opportunityId }: { opportunityId?: string }) {
 
   return (
     <AccountCard title="Trilha de valor">
-      {error ? <InlineError message={error} /> : null}
+      {error ? <InlineError message={error.message} /> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : !entradas || entradas.length === 0 ? (
