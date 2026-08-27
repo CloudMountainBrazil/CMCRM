@@ -78,6 +78,15 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // `integration_custom_email_connections` e toda escrita acontecem dentro de `withTenant()`,
   // um tenant por vez, com a RLS da própria organização ativa.
   "infra/temporal/src/ai/daily-digest-sweep.ts",
+  // F3 do doc 16: a porta de máquina que o PreSales chama resolve a ORGANIZAÇÃO a partir do
+  // `demand_ref` antes de existir tenant — o mesmo problema dos webhooks do Read.ai e do
+  // WhatsApp já na lista, e a mesma solução. Revisado sob o critério do CMCRM-P3-005: o único
+  // `withScheduler()` deste arquivo lê 7 colunas de `presales_demands` (id, organization_id,
+  // opportunity_id, demand_ref, remote_status, remote_state_at, sent_by_user_id) pela policy
+  // `presales_demands_select_scheduler` criada na migration 0075 — nenhuma delas é credencial
+  // nem dado pessoal (o envelope, que carrega o retrato comercial, é lido depois, já dentro de
+  // `withTenant()`). Toda escrita acontece dentro de `withTenant()` com a organização resolvida.
+  "apps/api/src/modules/presales-inbound/presales-inbound.service.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

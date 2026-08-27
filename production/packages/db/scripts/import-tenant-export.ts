@@ -119,6 +119,10 @@ const TABLE_ORDER = [
   // entra no checksum, então estas duas entram no fim, na mesma ordem de lá.
   "presales_demands",
   "presales_demand_documents",
+  // F3 do doc 16 (migration 0075) — cópia deliberada da lista de `tenant-export.ts`; a ordem
+  // entra no checksum, então a ordem aqui é a de lá.
+  "presales_demand_events",
+  "presales_demand_project_state",
 ] as const;
 
 /**

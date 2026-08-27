@@ -1517,6 +1517,71 @@ export interface PresalesDemandDocumentsTable {
 }
 
 /**
+ * Dono: módulo `presales-inbound` (migration 0075, F3 do doc 16, D30) — a timeline da demanda:
+ * marcos e atividades empurrados pelo PreSales. `occurred_at` é o instante do FATO e `received_at`
+ * o da chegada; a diferença entre os dois é a única evidência de que a entrega atrasou.
+ */
+export interface PresalesDemandEventsTable {
+  id: Generated<string>;
+  organization_id: string;
+  demand_id: string;
+  event: string;
+  occurred_at: ColumnType<Date, string, string>;
+  received_at: ColumnType<Date, string | undefined, string>;
+  is_milestone: Generated<boolean>;
+  actor_name: string | null;
+  actor_presales_user_id: string | null;
+  actor_crm_user_id: string | null;
+  note: string | null;
+  reason: string | null;
+  elapsed_since_sent_seconds: number | null;
+  elapsed_since_assigned_seconds: number | null;
+  idempotency_key: string;
+  created_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `presales-inbound` (migration 0075, F3 do doc 16, D25) — o retrato do projeto
+ * vinculado, substituído por completo a cada `PUT`, como o contrato manda. Uma linha por demanda.
+ */
+export interface PresalesDemandProjectStateTable {
+  id: Generated<string>;
+  organization_id: string;
+  demand_id: string;
+  presales_project_id: string;
+  status: string;
+  owner_name: string | null;
+  owner_presales_user_id: string | null;
+  owner_crm_user_id: string | null;
+  scope_summary: string | null;
+  technical_risks: ColumnType<unknown, string | undefined, string>;
+  poc: ColumnType<unknown, string | null, string | null> | null;
+  working_value: ColumnType<unknown, string | null, string | null> | null;
+  link: string | null;
+  applied_at: ColumnType<Date, string | undefined, string>;
+  created_at: ColumnType<Date, string | undefined, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Dono: módulo `presales-inbound` (migration 0075, F3 do doc 16) — a memória das escritas da
+ * porta. Guarda a RESPOSTA, e não só a chave: é o que permite devolver o mesmo corpo na
+ * retentativa em vez de recalculá-lo, e o que distingue "já fiz isso" de "estou fazendo".
+ */
+export interface PresalesInboundIdempotencyTable {
+  id: Generated<string>;
+  organization_id: string;
+  idempotency_key: string;
+  scope: string;
+  request_hash: string;
+  state: Generated<string>;
+  status_code: number | null;
+  response: ColumnType<unknown, string | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, string>;
+  completed_at: ColumnType<Date, string | undefined | null, string | null> | null;
+}
+
+/**
  * Dono: módulo `platform-operations` (migration 0070, ADR 0013 §2.4) — a API key da instalação
  * contra o CMSaaS, cifrada (AES-256-GCM, `integrations-security`). Fonte ÚNICA: antes era lida de
  * `process.env` por dois processos, cada um do seu `.env`.
@@ -2029,6 +2094,9 @@ export interface Database {
   platform_presales_pair: PlatformPresalesPairTable;
   presales_demands: PresalesDemandsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
+  presales_demand_events: PresalesDemandEventsTable;
+  presales_demand_project_state: PresalesDemandProjectStateTable;
+  presales_inbound_idempotency: PresalesInboundIdempotencyTable;
   platform_update_state: PlatformUpdateStateTable;
   platform_update_history: PlatformUpdateHistoryTable;
   sales_targets: SalesTargetsTable;

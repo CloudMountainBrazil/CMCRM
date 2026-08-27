@@ -25,8 +25,14 @@ import {
   retryPresalesDemand,
   ROTULO_DA_ORIENTACAO,
   ROTULO_DO_ESTADO_REMOTO,
+  ROTULO_DO_EVENTO,
+  ROTULO_DA_DECISAO_DA_POC,
+  ROTULO_DO_STATUS_DA_POC,
+  ROTULO_DO_STATUS_DO_PROJETO,
   verifyPresalesPair,
   type DemandaDto,
+  type DemandaEventoDto,
+  type DemandaProjetoDto,
   type DocumentoElegivelDto,
   type ModoDeOrientacao,
   type PresalesStatusDto,
@@ -349,8 +355,142 @@ function CartaoDaDemanda({ demanda, onMudou }: { demanda: DemandaDto; onMudou: (
           ))}
         </ul>
       ) : null}
+      <PainelDoProjeto projeto={demanda.projeto} />
+      <Timeline eventos={demanda.eventos} />
     </article>
   );
+}
+
+const VARIANTE_DA_SEVERIDADE: Record<string, "warning" | "danger" | "inactive"> = {
+  baixa: "inactive",
+  media: "warning",
+  alta: "danger",
+};
+
+/**
+ * F3 (D25): o retrato do projeto do lado do PreSales — status, escopo, riscos técnicos e POC.
+ *
+ * Só aparece depois que o outro lado manda o primeiro `PUT`. Um painel vazio com rótulos e
+ * travessões diria que o pré-vendas não fez nada, quando o que houve é que ainda não contou.
+ */
+function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
+  if (!projeto) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-md border border-border-soft p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-sans text-xs font-semibold uppercase tracking-wide text-text-soft">
+          Projeto no pré-vendas
+        </span>
+        <Badge variant={projeto.status === "completed" ? "success" : "inactive"}>
+          {ROTULO_DO_STATUS_DO_PROJETO[projeto.status] ?? projeto.status}
+        </Badge>
+        {projeto.ownerName ? (
+          <span className="font-sans text-xs text-text-soft">com {projeto.ownerName}</span>
+        ) : null}
+        {projeto.link ? (
+          <a
+            className="font-sans text-xs text-brand underline"
+            href={projeto.link}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Abrir no PreSales
+          </a>
+        ) : null}
+      </div>
+
+      {projeto.scopeSummary ? (
+        <p className="font-sans text-sm text-text">{projeto.scopeSummary}</p>
+      ) : null}
+
+      {projeto.workingValue ? (
+        <p className="font-sans text-xs text-text-soft">
+          Valor em trabalho:{" "}
+          <span className="text-text">
+            {formatarDinheiro(projeto.workingValue.amount, projeto.workingValue.currency)}
+          </span>{" "}
+          — ainda não substitui o valor da oportunidade
+        </p>
+      ) : null}
+
+      {projeto.technicalRisks.length > 0 ? (
+        <ul className="flex flex-col gap-1">
+          {projeto.technicalRisks.map((risco, i) => (
+            <li key={`${i}-${risco.description}`} className="flex items-start gap-2">
+              <Badge variant={VARIANTE_DA_SEVERIDADE[risco.severity ?? ""] ?? "inactive"}>
+                {risco.severity ?? "risco"}
+              </Badge>
+              <span className="font-sans text-xs text-text">{risco.description}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {projeto.poc?.exists ? (
+        <p className="font-sans text-xs text-text-soft">
+          POC:{" "}
+          <span className="text-text">
+            {projeto.poc.status
+              ? (ROTULO_DO_STATUS_DA_POC[projeto.poc.status] ?? projeto.poc.status)
+              : "em andamento"}
+          </span>
+          {projeto.poc.acceptance_decision
+            ? ` — aceite: ${ROTULO_DA_DECISAO_DA_POC[projeto.poc.acceptance_decision] ?? projeto.poc.acceptance_decision}`
+            : ""}
+          {projeto.poc.accepted_at ? ` (${formatarData(projeto.poc.accepted_at)})` : ""}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * F3 (D30): a timeline detalhada.
+ *
+ * O horário mostrado é o do FATO. Quando a entrega atrasou, a linha diz também quando a mensagem
+ * chegou — sem isso, uma demanda assumida às 9h e contada às 11h pareceria assumida às 11h, e a
+ * medição de tempo de resposta (D20) mediria a rede em vez do trabalho.
+ */
+function Timeline({ eventos }: { eventos: DemandaEventoDto[] }) {
+  if (eventos.length === 0) return null;
+  return (
+    <ol className="flex flex-col gap-2 border-l border-border-soft pl-3">
+      {eventos.map((e) => {
+        const atrasou =
+          Math.abs(new Date(e.receivedAt).getTime() - new Date(e.occurredAt).getTime()) > 120_000;
+        return (
+          <li key={e.id} className="flex flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-sans text-sm text-text">
+                {ROTULO_DO_EVENTO[e.event] ?? e.event}
+              </span>
+              {e.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
+              <span className="font-sans text-xs text-text-soft">{formatarData(e.occurredAt)}</span>
+              {atrasou ? (
+                <span className="font-sans text-xs text-text-soft">
+                  (chegou em {formatarData(e.receivedAt)})
+                </span>
+              ) : null}
+            </div>
+            {e.actorName ? (
+              <span className="font-sans text-xs text-text-soft">por {e.actorName}</span>
+            ) : null}
+            {e.reason ? <span className="font-sans text-xs text-warning">{e.reason}</span> : null}
+            {e.note ? <span className="font-sans text-xs text-text-soft">{e.note}</span> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function formatarDinheiro(valor: number, moeda: string): string {
+  try {
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: moeda }).format(valor);
+  } catch {
+    // Moeda que o Intl não conhece não pode derrubar o painel inteiro.
+    return `${moeda} ${valor.toFixed(2)}`;
+  }
 }
 
 function FormularioDeEnvio({

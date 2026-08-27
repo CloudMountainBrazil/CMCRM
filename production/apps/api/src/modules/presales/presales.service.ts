@@ -73,6 +73,20 @@ export interface RascunhoDaFicha {
   aviso: string | null;
 }
 
+/**
+ * O endereço em que o PreSales chama de volta (F3).
+ *
+ * Vazio quando a instalação não declarou nenhum — e vazio é a resposta honesta: o campo não viaja,
+ * o PreSales registra o estado local do jeito que já registrava e nada é entregue a um endereço
+ * imaginado.
+ */
+export function enderecoDeRetorno(): string {
+  let raiz = (process.env.CRM_PUBLIC_BASE_URL ?? process.env.WEB_ORIGIN ?? "").trim();
+  while (raiz.endsWith("/")) raiz = raiz.slice(0, -1);
+  if (!raiz) return "";
+  return `${raiz}/api/external/presales/v1`;
+}
+
 @Injectable()
 export class PresalesService {
   private readonly logger = new Logger(PresalesService.name);
@@ -255,9 +269,60 @@ export class PresalesService {
         )
         .execute();
 
+      // F3 (D30): a timeline e o retrato do projeto vêm JUNTO da demanda, na mesma consulta.
+      // Uma rota separada faria a tela pedir duas vezes a mesma coisa e mostrar um painel meio
+      // carregado enquanto a segunda resposta não chega — e o painel só faz sentido inteiro.
+      const eventos = await trx
+        .selectFrom("presales_demand_events")
+        .select([
+          "id",
+          "demand_id as demandId",
+          "event",
+          "occurred_at as occurredAt",
+          "received_at as receivedAt",
+          "is_milestone as isMilestone",
+          "actor_name as actorName",
+          "note",
+          "reason",
+          "elapsed_since_sent_seconds as elapsedSinceSentSeconds",
+          "elapsed_since_assigned_seconds as elapsedSinceAssignedSeconds",
+        ])
+        .where(
+          "demand_id",
+          "in",
+          demandas.map((d) => d.id),
+        )
+        // Pelo instante do FATO, não pelo da chegada: é o que a timeline precisa mostrar, e o que
+        // faz um evento atrasado aparecer no lugar certo da história em vez de no fim dela.
+        .orderBy("occurred_at", "desc")
+        .execute();
+
+      const retratos = await trx
+        .selectFrom("presales_demand_project_state")
+        .select([
+          "demand_id as demandId",
+          "presales_project_id as presalesProjectId",
+          "status",
+          "owner_name as ownerName",
+          "scope_summary as scopeSummary",
+          "technical_risks as technicalRisks",
+          "poc",
+          "working_value as workingValue",
+          "link",
+          "applied_at as appliedAt",
+        ])
+        .where(
+          "demand_id",
+          "in",
+          demandas.map((d) => d.id),
+        )
+        .execute();
+
       return demandas.map((d) => ({
         ...d,
         documentos: docs.filter((doc) => doc.demandId === d.id),
+        eventos: eventos.filter((e) => e.demandId === d.id),
+        projeto: retratos.find((r) => r.demandId === d.id) ?? null,
       }));
     });
   }
@@ -349,6 +414,12 @@ export class PresalesService {
         };
       });
 
+      // O endereço PÚBLICO desta instalação, com o prefixo da porta de máquina já embutido: é o
+      // que o PreSales chama de volta, e o caminho é fixo (`servers.url` da spec
+      // `cmcrm-inbound.v1.yaml`). `CRM_PUBLIC_BASE_URL` é a raiz da API; sem ela, o `WEB_ORIGIN`
+      // serve de padrão razoável numa instalação em que a API e o front saem pelo mesmo endereço.
+      const callbackBaseUrl = enderecoDeRetorno();
+
       const envelope = {
         demand_ref: demandRef,
         sequence,
@@ -394,6 +465,16 @@ export class PresalesService {
         // seria dado pessoal viajando sem uso.
         sent_by: { crm_user_id: autor?.id ?? "desconhecido", name: autor?.name ?? viewerEmail },
         sent_at: sentAt,
+        // F3: onde o PreSales devolve os eventos. O contrato da porta oposta declara este campo
+        // desde a F1, e o CMCRM nunca o preencheu — medido em 27/08/2026, ao abrir a F3: sem ele
+        // o outro lado registra estado local e não tem para onde contar.
+        //
+        // É configuração de IMPLANTAÇÃO, e não algo que o CMSaaS entregue: ele não guarda URL de
+        // instalação nenhuma (§8, item 7 — o mesmo motivo pelo qual `PRESALES_BASE_URL` mora no
+        // `.env` daqui). Ausente quando não configurada, e o campo simplesmente não viaja: uma
+        // URL inventada faria o PreSales tentar entregar para um endereço que não existe e
+        // registrar falhas de rede por conta própria.
+        ...(callbackBaseUrl ? { crm_callback_base_url: callbackBaseUrl } : {}),
       };
 
       const demanda = await trx

@@ -202,6 +202,22 @@ export const EXPORTED_TABLES = [
    */
   "presales_demands",
   "presales_demand_documents",
+  /**
+   * F3 do doc 16 (migration 0075) — o RETORNO: a timeline da demanda e o retrato do projeto
+   * vinculado do lado do PreSales.
+   *
+   * Dado de NEGÓCIO do tenant, pela mesma razão da demanda logo acima: são os marcos, os riscos
+   * técnicos, o escopo e a POC que sustentam a leitura do vendedor sobre o que o pré-vendas fez —
+   * um tenant restaurado sem eles teria o pedido e nenhuma história dele. Vêm depois de
+   * `presales_demands`, das quais as duas dependem por FK.
+   *
+   * `presales_inbound_idempotency` NÃO entra, e está em `EXCLUDED_TABLES_REASON`: é a memória de
+   * quais mensagens já foram processadas, útil enquanto o par está de pé e sem sentido nenhum num
+   * tenant restaurado — restaurá-la faria o CRM recusar, como "repetida", uma mensagem que o
+   * outro lado ainda vai mandar.
+   */
+  "presales_demand_events",
+  "presales_demand_project_state",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
@@ -250,6 +266,14 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    */
   platform_presales_pair:
     "contém a chave do par com o PreSales, cifrada; é da instalação, não do tenant",
+  /**
+   * F3 do doc 16 (migration 0075): a memória de quais mensagens da porta já foram processadas.
+   * Tem `organization_id` — a exclusão é pela NATUREZA do dado, não por falta de escopo: uma
+   * chave de idempotência restaurada faria o CRM recusar como "repetida" uma mensagem que o
+   * outro lado ainda não mandou naquele tenant novo.
+   */
+  presales_inbound_idempotency:
+    "memória de idempotência da porta de entrada, sem sentido fora do par em que foi gravada",
 };
 
 /**
