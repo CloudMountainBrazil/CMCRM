@@ -93,10 +93,20 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   // D07: o botão só existe no modo integrado. Com o par real de pé, ele existe.
   const botaoEnviar = page.getByRole("button", { name: "Enviar para pré-vendas" });
   await expect(botaoEnviar).toBeVisible();
-  // D03: o par desta instalação cruza ambientes (CRM em desenvolvimento, PreSales em produção), e
-  // a tela precisa dizer isso em voz alta — é o aviso que impede dado de teste de entrar sem
-  // ninguém perceber.
-  await expect(page.getByText(/Ambientes cruzados/)).toBeVisible();
+  // D03: o aviso de ambientes cruzados aparece quando — e só quando — os ambientes de fato
+  // cruzam. A afirmação é de COERÊNCIA, e não de estado: quais ambientes as duas instalações
+  // ocupam é cadastro no CMSaaS e muda sem o produto mudar. Um teste que exigisse o aviso
+  // afirmaria o cadastro, e falharia no dia em que o par deixasse de cruzar — que foi exatamente
+  // o que aconteceu quando a chave passou a vir da licença real, em 27/08.
+  const estadoDoPar = await request.get(`${apiBase}/presales/status`, { headers: auth });
+  expect(estadoDoPar.ok()).toBeTruthy();
+  const { crossEnvironment, environment, presalesEnvironment } = await estadoDoPar.json();
+  const aviso = page.getByText(/Ambientes cruzados/);
+  if (crossEnvironment) {
+    await expect(aviso, `ambientes ${environment} × ${presalesEnvironment} cruzam e o aviso precisa aparecer`).toBeVisible();
+  } else {
+    await expect(aviso, `ambientes iguais (${environment}) — o aviso não pode aparecer`).toHaveCount(0);
+  }
   await expect(page.getByText("Nenhuma demanda enviada")).toBeVisible();
   await page.screenshot({ path: "capturas-cdc16-f2/aba-presales-1440.png", fullPage: true });
 
