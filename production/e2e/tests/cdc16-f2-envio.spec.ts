@@ -140,7 +140,8 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
   // quando o worker termina.
   await expect(page.getByText("Demandas desta oportunidade (1)")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Entregue")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("Na fila, sem dono")).toBeVisible({ timeout: 60_000 });
+  // `.first()` desde a F12: a FaseBar repete "Na fila, sem dono" ao lado do badge que já existia.
+  await expect(page.getByText("Na fila, sem dono").first()).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: "capturas-cdc16-f2/demanda-entregue-1440.png", fullPage: true });
 
   // 390 com RELOAD: o shell decide o layout na montagem, e trocar o viewport sem recarregar

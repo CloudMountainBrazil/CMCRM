@@ -9,6 +9,9 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import type { Kysely, Transaction } from "kysely";
+import { EventEmitter2 } from "@nestjs/event-emitter";
+import { Observable, fromEvent, merge, interval } from "rxjs";
+import { filter, map } from "rxjs/operators";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   lerEstadoDoPar,
@@ -102,6 +105,7 @@ export class PresalesService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
+    @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
   ) {}
 
   /**
@@ -368,6 +372,78 @@ export class PresalesService {
         cancelamentos: cancelamentos.filter((c) => c.demandId === d.id),
       }));
     });
+  }
+
+  /**
+   * F12 do doc 16 (doc 06 §6.5 do CMCRM: SSE é o padrão para status/notificação) — o primeiro
+   * canal de push da API. A aba PreSales assina este fluxo em vez de fazer polling, e continua
+   * recebendo depois que a entrega termina — que é justamente o ponto cego que a F8 mediu (o
+   * polling antigo desligava quando a entrega acabava, exatamente quando o trabalho técnico do
+   * outro lado começa).
+   *
+   * O payload que atravessa este canal é só o sinal (organização, oportunidade, demanda, motivo)
+   * — nunca o estado em si. Quem recebe o sinal refaz a leitura tenant-scoped de sempre
+   * (`listarDemandas`), que é a única fonte de verdade auditada para dado sensível (margem,
+   * proposta). Um canal de fan-out em memória não é o lugar de decidir isolamento de tenant duas
+   * vezes; a filtragem abaixo é defesa em profundidade, não a fronteira real — a fronteira real é
+   * a confirmação de acesso à oportunidade, feita ANTES de abrir o stream.
+   */
+  async streamOportunidade(
+    tenantContext: TenantContext,
+    opportunityId: string,
+  ): Promise<Observable<{ data: unknown }>> {
+    const existe = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("opportunities")
+        .select("id")
+        .where("id", "=", opportunityId)
+        .executeTakeFirst(),
+    );
+    if (!existe) {
+      throw new NotFoundException({
+        error: "opportunity_not_found",
+        message: "Nenhuma oportunidade com este id nesta organização.",
+      });
+    }
+
+    type SinalDeMudanca = {
+      organizationId: string;
+      opportunityId: string;
+      demandId: string;
+      reason: "event" | "project" | "proposal" | "document";
+    };
+
+    const sinais = fromEvent<SinalDeMudanca>(this.eventos, "presales.demand.updated").pipe(
+      filter(
+        (sinal) =>
+          sinal.organizationId === tenantContext.organizationId &&
+          sinal.opportunityId === opportunityId,
+      ),
+      map((sinal) => ({ data: sinal })),
+    );
+
+    // Heartbeat a cada 20s: mantém a conexão viva através de qualquer proxy intermediário que
+    // derrube stream ocioso, e dá ao cliente um jeito rápido de perceber uma conexão morta —
+    // sem heartbeat, a única forma de notar seria um `presales.demand.updated` que nunca chega.
+    const heartbeat = interval(20_000).pipe(map(() => ({ data: { type: "ping" as const } })));
+
+    return merge(sinais, heartbeat);
+  }
+
+  /**
+   * F12 do doc 16 — o lado que RECEBE o canal interno worker→API (o outro lado é
+   * `infra/temporal/src/presales/notify-api-of-delivery-change.ts`). `WorkerSecretGuard`, no
+   * controller, já garantiu que quem chamou é o próprio worker; aqui só reemite localmente, no
+   * mesmo `EventEmitter2` que `streamOportunidade` escuta — a demanda dessa organização recebe
+   * o sinal sem precisar de mais uma leitura de banco só para confirmar o que o worker já sabe.
+   */
+  notificarMudancaDaDemandaInterna(sinal: {
+    organizationId: string;
+    opportunityId: string;
+    demandId: string;
+    reason: "delivering" | "delivered" | "failed";
+  }): void {
+    this.eventos.emit("presales.demand.updated", sinal);
   }
 
   /**

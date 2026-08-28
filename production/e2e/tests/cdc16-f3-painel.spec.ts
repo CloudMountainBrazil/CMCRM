@@ -206,10 +206,14 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
   // A timeline: os três eventos, na ordem do fato, com o marco marcado.
   // O badge do cartão acompanha o ciclo: os eventos moveram a demanda de `queued` para
   // `in_analysis`, e a tela mostra o estado REAL do outro lado, não o da entrega.
-  await expect(page.getByText("Em análise", { exact: true })).toBeVisible();
-  await expect(page.getByText("Assumida", { exact: true })).toBeVisible();
-  await expect(page.getByText("Análise técnica iniciada")).toBeVisible();
-  await expect(page.getByText("Precificação pronta")).toBeVisible();
+  //
+  // `.first()` nas duas linhas abaixo desde a F12: a FaseBar repete o rótulo do marco de
+  // relance, então o mesmo texto aparece duas vezes na tela de propósito — a asserção real é
+  // a mesma, só deixa de presumir unicidade que o F12 encerrou.
+  await expect(page.getByText("Em análise", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Assumida", { exact: true }).first()).toBeVisible();
+  await expect(page.getByText("Análise técnica iniciada").first()).toBeVisible();
+  await expect(page.getByText("Precificação pronta").first()).toBeVisible();
   await expect(page.getByText("Precificação v1, com desconto de linha aprovado.")).toBeVisible();
   // A atividade NÃO é marco, e os dois primeiros são: o emblema separa o que avisa do que só conta.
   await expect(page.getByText("marco").first()).toBeVisible();
