@@ -23,6 +23,8 @@ import {
   listPresalesDemands,
   MODOS_DE_ORIENTACAO,
   reconcilePresalesDemand,
+  requestPresalesCancellation,
+  decidePresalesCancellation,
   retryPresalesDemand,
   ROTULO_DA_ORIENTACAO,
   ROTULO_DO_ESTADO_REMOTO,
@@ -31,6 +33,7 @@ import {
   ROTULO_DO_STATUS_DA_POC,
   ROTULO_DO_STATUS_DO_PROJETO,
   verifyPresalesPair,
+  type DemandaCancelamentoDto,
   type DemandaDto,
   type DemandaEventoDto,
   type DemandaProjetoDto,
@@ -64,6 +67,11 @@ const ESTADOS_DE_ENTREGA: Record<
   entregando: { rotulo: "Entregando", variante: "warning" },
   entregue: { rotulo: "Entregue", variante: "success" },
   falhou: { rotulo: "Falhou", variante: "danger" },
+  // A demanda ESPELHO da F6: ela nasceu do outro lado e nunca foi entregue daqui, então "entregue"
+  // afirmaria um envio que não houve. Faltava aqui desde a F6 — e a falta não era cosmética: o
+  // `Record` é indexado pelo estado, e um estado sem entrada devolvia `undefined`, derrubando a
+  // aba inteira ao ler `.variante`. A F7 achou porque passou a desenhar nesse mesmo cartão.
+  espelho: { rotulo: "Espelho do pré-vendas", variante: "inactive" },
 };
 
 const ESTADOS_DE_UPLOAD: Record<string, string> = {
@@ -311,6 +319,13 @@ function CartaoDaDemanda({
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const entrega = ESTADOS_DE_ENTREGA[demanda.deliveryStatus];
+  // F7 (D18): o formulário do pedido de cancelamento, aberto sob demanda.
+  const [pedindo, setPedindo] = useState(false);
+  const pendente = demanda.cancelamentos?.find((c) => c.status === "pendente") ?? null;
+  const podePedirCancelamento =
+    demanda.deliveryStatus === "entregue" &&
+    !pendente &&
+    !["returned", "cancelled", "completed"].includes(demanda.remoteStatus ?? "");
 
   async function agir(acao: () => Promise<unknown>) {
     setOcupado(true);
@@ -361,6 +376,13 @@ function CartaoDaDemanda({
               Atualizar estado
             </Button>
           ) : null}
+          {/* F7 (D18): pedir o cancelamento. O botão some quando já há pedido aberto e quando a
+              demanda acabou do outro lado — não há o que cancelar em nenhum dos dois casos. */}
+          {podePedirCancelamento ? (
+            <Button variant="secondary" disabled={ocupado} onClick={() => setPedindo((v) => !v)}>
+              Cancelar demanda
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -371,6 +393,31 @@ function CartaoDaDemanda({
       {demanda.remoteReturnedReason ? (
         <p className="font-sans text-xs text-warning">Devolvida: {demanda.remoteReturnedReason}</p>
       ) : null}
+
+      {/* F7 (D27/D29): o que já foi mandado e ainda não foi incorporado do outro lado. É o número
+          que o PATCH devolve, e ele separa "eu mandei" de "eles decidiram". */}
+      {demanda.remotePendingUpdates > 0 ? (
+        <p
+          className="font-sans text-xs text-text-soft"
+          data-testid="presales-atualizacoes-pendentes"
+        >
+          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
+          pré-vendas{demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}
+          .
+        </p>
+      ) : null}
+
+      {/* F7 (D18): o pedido de cancelamento — formulário, pendência e desfecho — vive num
+          componente próprio. Ele saiu daqui porque o cartão passou do teto de complexidade que o
+          lint deste repositório cobra, e a saída é a certa: são três estados de UM assunto. */}
+      <CancelamentoDaDemanda
+        demanda={demanda}
+        pendente={pendente}
+        pedindo={pedindo}
+        ocupado={ocupado}
+        onFechar={() => setPedindo(false)}
+        agir={agir}
+      />
 
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div>
@@ -426,6 +473,143 @@ function CartaoDaDemanda({
  * Nada aparece quando não há o que mostrar. Uma linha de rótulos com travessões diria que a
  * pré-venda não respondeu, quando o que houve é que esta instalação não configurou prazo nenhum.
  */
+/**
+ * F7 do doc 16 (D18) — o cancelamento pedido pelo vendedor, no cartão da demanda.
+ *
+ * Três estados de um assunto só: o formulário do pedido, a pendência que espera o líder direto, e
+ * o desfecho de quem já decidiu. Componente próprio porque `CartaoDaDemanda` já é grande — e
+ * porque este bloco é o único do painel em que uma pessoa DECIDE, e não só lê.
+ */
+function CancelamentoDaDemanda({
+  demanda,
+  pendente,
+  pedindo,
+  ocupado,
+  onFechar,
+  agir,
+}: {
+  demanda: DemandaDto;
+  pendente: DemandaCancelamentoDto | null;
+  pedindo: boolean;
+  ocupado: boolean;
+  onFechar: () => void;
+  agir: (acao: () => Promise<unknown>) => Promise<void>;
+}) {
+  const [justificativa, setJustificativa] = useState("");
+  const decidido = demanda.cancelamentos?.find((c) => c.status !== "pendente") ?? null;
+
+  return (
+    <>
+      {/* F7 (D27/D29): o que já foi mandado e ainda não foi incorporado do outro lado. É o número
+          que o PATCH devolve, e ele separa "eu mandei" de "eles decidiram". */}
+      {demanda.remotePendingUpdates > 0 ? (
+        <p
+          className="font-sans text-xs text-text-soft"
+          data-testid="presales-atualizacoes-pendentes"
+        >
+          {demanda.remotePendingUpdates} atualização(ões) enviada(s) aguardando decisão do
+          pré-vendas{demanda.lastPatchAt ? ` · última em ${formatarData(demanda.lastPatchAt)}` : ""}
+          .
+        </p>
+      ) : null}
+
+      {pedindo ? (
+        <div className="flex flex-col gap-2" data-testid="presales-form-cancelamento">
+          <p className="font-sans text-xs text-text-soft">
+            O cancelamento precisa de justificativa e da aprovação do seu líder direto (D18). Nada é
+            mandado ao pré-vendas antes disso.
+          </p>
+          <textarea
+            value={justificativa}
+            onChange={(e) => setJustificativa(e.target.value)}
+            rows={3}
+            data-testid="presales-cancelamento-justificativa"
+            placeholder="Por que esta demanda deve ser cancelada?"
+            className="w-full rounded border border-border bg-surface p-2 font-sans text-sm text-text"
+          />
+          <div className="flex gap-2">
+            <Button
+              disabled={ocupado || justificativa.trim().length < 10}
+              data-testid="presales-cancelamento-enviar"
+              onClick={() =>
+                void agir(async () => {
+                  await requestPresalesCancellation(demanda.id, justificativa.trim());
+                  setJustificativa("");
+                  onFechar();
+                })
+              }
+            >
+              Pedir cancelamento
+            </Button>
+            <Button variant="secondary" onClick={onFechar}>
+              Voltar
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {/* O pedido aberto, e os botões para quem o pedido NOMEOU como líder direto. O nome de quem
+          decide aparece em voz alta: um "aguardando aprovação" sem dizer de quem manda todo mundo
+          perguntar por aí. */}
+      {pendente ? (
+        <div
+          className="flex flex-col gap-2 rounded border border-warning/40 bg-warning/5 p-2"
+          data-testid="presales-cancelamento-pendente"
+        >
+          <p className="font-sans text-xs text-warning">
+            Cancelamento pedido por {pendente.requestedByName ?? "—"}, aguardando{" "}
+            {pendente.approverName ?? "o líder direto"}
+            {pendente.approverKind === "org_admin" ? " (administrador da organização)" : ""}.
+          </p>
+          <p className="font-sans text-sm text-text">{pendente.justification}</p>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              data-testid="presales-cancelamento-recusar"
+              onClick={() => void agir(() => decidePresalesCancellation(pendente.id, false))}
+            >
+              Recusar
+            </Button>
+            <Button
+              disabled={ocupado}
+              data-testid="presales-cancelamento-aprovar"
+              onClick={() => void agir(() => decidePresalesCancellation(pendente.id, true))}
+            >
+              Aprovar cancelamento
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      {!pendente && decidido ? (
+        <p
+          className="font-sans text-xs text-text-soft"
+          data-testid="presales-cancelamento-decidido"
+        >
+          Cancelamento {decidido.status} por {decidido.decidedByName ?? "—"}
+          {decidido.status === "aprovado" ? ` · ${estadoDoCancelamento(decidido)}` : ""}
+          {decidido.sendError ? ` · ${decidido.sendError}` : ""}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Onde o cancelamento aprovado está, do ponto de vista de quem pediu.
+ *
+ * Quatro estados, e a diferença entre os dois do meio é o que a D18 desenhou: o outro lado pode
+ * ter cancelado NA HORA (a demanda estava na fila) ou registrado um pedido de encerramento que
+ * quem assumiu conclui — e entre a aprovação e a confirmação podem passar dias.
+ */
+function estadoDoCancelamento(c: DemandaCancelamentoDto): string {
+  if (c.acknowledgedAt) return "confirmado pelo pré-vendas";
+  if (c.outcome === "cancellation_requested") return "aguardando quem assumiu encerrar";
+  if (c.sentAt) return "entregue ao pré-vendas";
+  return "a caminho do pré-vendas";
+}
+
 function MedicaoDaDemanda({
   demanda,
   medias,

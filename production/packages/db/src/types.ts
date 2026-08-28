@@ -1508,6 +1508,15 @@ export interface PresalesDemandsTable {
   remote_returned_reason: string | null;
   remote_due_at: ColumnType<Date, string | undefined | null, string | null> | null;
   remote_state_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  /**
+   * F7 (migration 0078) — quantas atualizações pós-envio (D27) o PreSales ainda tem aguardando
+   * decisão de quem assumiu. É o número que o `PATCH` do contrato devolve, guardado aqui para o
+   * painel do vendedor poder dizer "eu mandei, e eles ainda não incorporaram" sem perguntar ao
+   * outro lado a cada abertura de tela.
+   */
+  remote_pending_updates: Generated<number>;
+  /** F7 — quando a última atualização pós-envio saiu daqui. */
+  last_patch_at: ColumnType<Date, string | undefined | null, string | null> | null;
   sent_by_user_id: string | null;
   sent_at: ColumnType<Date, string, string>;
   created_at: ColumnType<Date, string | undefined, string>;
@@ -1519,6 +1528,42 @@ export interface PresalesDemandsTable {
  * demanda, com o hash que o PreSales confere e o desfecho do upload. `ja_existia` é um desfecho
  * de sucesso: o outro lado respondeu 200 sem regravar porque já tinha aquele conteúdo.
  */
+/**
+ * Dono: módulo `presales` (migration 0078, F7 do doc 16, D18) — o pedido de cancelamento de uma
+ * demanda, feito pelo vendedor e decidido pelo LÍDER DIRETO.
+ *
+ * `approver_user_id` e `approver_kind` são resolvidos no momento do PEDIDO e guardados: o líder de
+ * alguém muda, e resolver na hora de exibir faria um pedido antigo aparecer para quem não era o
+ * líder na época — e sumir da caixa de quem precisava decidir.
+ *
+ * `outcome` é o que o PreSales respondeu: `cancelled` quando a demanda estava na fila e foi
+ * cancelada na hora, `cancellation_requested` quando alguém já a tinha assumido. `acknowledged_at`
+ * é quando o `cancellation_ack` voltou — e entre ele e `sent_at` pode haver dias.
+ */
+export interface PresalesDemandCancellationsTable {
+  id: Generated<string>;
+  organization_id: string;
+  demand_id: string;
+  opportunity_id: string;
+  requested_by_user_id: string | null;
+  justification: string;
+  /** 'pendente' | 'aprovado' | 'recusado'. Um só pendente por demanda (índice único parcial). */
+  status: Generated<string>;
+  approver_user_id: string | null;
+  /** 'team_manager' | 'org_admin' — de que régua da D18 este aprovador saiu. */
+  approver_kind: string;
+  decided_by_user_id: string | null;
+  decided_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  decision_note: string | null;
+  /** 'cancelled' | 'cancellation_requested', como o PreSales respondeu. */
+  outcome: string | null;
+  sent_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  send_error: string | null;
+  acknowledged_at: ColumnType<Date, string | undefined | null, string | null> | null;
+  created_at: ColumnType<Date, string | undefined, string>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 export interface PresalesDemandDocumentsTable {
   id: Generated<string>;
   organization_id: string;
@@ -2183,6 +2228,7 @@ export interface Database {
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;
   platform_presales_pair: PlatformPresalesPairTable;
   presales_demands: PresalesDemandsTable;
+  presales_demand_cancellations: PresalesDemandCancellationsTable;
   presales_demand_documents: PresalesDemandDocumentsTable;
   presales_demand_events: PresalesDemandEventsTable;
   presales_demand_project_state: PresalesDemandProjectStateTable;

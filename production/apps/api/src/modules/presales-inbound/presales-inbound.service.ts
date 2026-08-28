@@ -330,6 +330,28 @@ export class PresalesInboundService {
             .execute();
         }
 
+        /*
+         * F7 do doc 16 (D18) — o `cancellation_ack` FECHA o pedido de cancelamento deste lado.
+         *
+         * O evento existe no contrato desde a F3 e nunca tinha sido emitido por ninguém; agora
+         * ele chega, e é a única confirmação de que o cancelamento aconteceu de verdade lá. Entre
+         * a aprovação do líder (`sent_at`) e este instante pode haver dias: quem assumiu decide
+         * quando parar, e é isso que `acknowledged_at` registra — sem ele, a tela do vendedor
+         * diria "aprovado" para sempre, sem saber se o trabalho parou.
+         *
+         * `updateMany` por demanda, e não por id do pedido: quem manda o evento é o PreSales, que
+         * não conhece o id do pedido daqui — e não precisa conhecer.
+         */
+        if (evento.event === "cancellation_ack") {
+          await trx
+            .updateTable("presales_demand_cancellations")
+            .set({ acknowledged_at: evento.occurred_at })
+            .where("demand_id", "=", demanda.id)
+            .where("status", "=", "aprovado")
+            .where("acknowledged_at", "is", null)
+            .execute();
+        }
+
         if (evento.is_milestone) {
           await this.avisarNoCrm(trx, demanda, evento.event, evento.reason ?? evento.note ?? null);
         }

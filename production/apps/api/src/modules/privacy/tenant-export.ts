@@ -230,6 +230,17 @@ export const EXPORTED_TABLES = [
    */
   "presales_proposal_provenance",
   "opportunity_value_trail",
+  /**
+   * F7 do doc 16 (migration 0078) — o pedido de cancelamento de uma demanda, com quem pediu, quem
+   * era o LÍDER DIRETO na época e o veredito dele (D18). Entra no fim porque a ordem desta lista é
+   * a de CRIAÇÃO das tabelas, e porque ela referencia `presales_demands`, `opportunities` e
+   * `users` — todas acima.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "presales_demand_cancellations",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

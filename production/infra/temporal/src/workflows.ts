@@ -57,6 +57,15 @@ export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
   return runSlaSweep();
 }
 
+// F7 do doc 16 (D35) — o expurgo em cascata. Declarado aqui, e não junto dos outros dois do
+// ciclo de vida, porque quem o dispara é o `retentionSweepWorkflow` logo abaixo. Ele tenta MAIS
+// que qualquer outra chamada desta frente: é a única em que desistir deixa dado vivo do outro
+// lado depois de o CRM já o ter apagado daqui.
+const { expurgarPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "30 seconds", backoffCoefficient: 2, maximumAttempts: 10 },
+});
+
 /**
  * Alvo do Schedule diário `cmcrm-retention-sweep` (`ensure-retention-schedule.ts`) e também
  * do botão "Executar agora" da Administração, que passa `organizationId` para limitar a
@@ -64,8 +73,30 @@ export async function slaSweepWorkflow(): Promise<activities.SlaSweepResult> {
  */
 export async function retentionSweepWorkflow(
   input: activities.RunRetentionSweepInput = {},
-): Promise<activities.RetentionSweepResult> {
-  return runRetentionSweepActivity(input);
+): Promise<activities.RetentionSweepResult & { presalesPurge: activities.ExpurgoResultado | null }> {
+  const resultado = await runRetentionSweepActivity(input);
+
+  /*
+   * F7 do doc 16 (D35) — o EXPURGO EM CASCATA, e é aqui que ele tem de estar.
+   *
+   * A varredura apagou o documento DAQUI; se ele tinha viajado ao PreSales, a cópia de lá vai
+   * junto — senão apagar aqui é conformidade de mentira. Fica no WORKFLOW, e não dentro da
+   * varredura, por uma razão só: esta é a única chamada da frente inteira em que desistir cedo
+   * produz inconsistência de CONFORMIDADE. Ela ganha activity própria, com dez tentativas e
+   * espera crescente, e a retentativa dela é independente da varredura — que, reexecutada, não
+   * reencontraria estes ids, porque as linhas já não existem.
+   *
+   * Uma chamada só, com a lista inteira: o contrato aceita vários alvos exatamente para que uma
+   * retenção de centenas de arquivos não abra centenas de conexões ao outro produto.
+   */
+  if (resultado.presalesPurgeTargets.length === 0) {
+    return { ...resultado, presalesPurge: null };
+  }
+  const presalesPurge = await expurgarPresalesActivity({
+    reason: "retention",
+    targets: resultado.presalesPurgeTargets.map((crmId) => ({ kind: "document" as const, crm_id: crmId })),
+  });
+  return { ...resultado, presalesPurge };
 }
 
 /**
@@ -718,6 +749,51 @@ export async function presalesPairVerifyWorkflow(): Promise<{
   erro: string | null;
 }> {
   return verificarParPresalesActivity();
+}
+
+// =============================================================================================
+// F7 do doc 16 — o ciclo de vida: atualização pós-envio (D27/D29), cancelamento (D18) e expurgo
+// em cascata (D35).
+//
+// Três workflows de UMA activity cada, e é de propósito: nenhuma das três tem passo composto
+// como a entrega tem (criar, subir N documentos, reconciliar). O que elas ganham do Temporal é o
+// que a API não tem — retentativa com espera crescente e estado durável entre reinicializações do
+// worker —, e não orquestração.
+//
+// O expurgo tenta MAIS que os outros dois, e a razão é a única na frente inteira: quando ele
+// falha, o dado continua vivo do outro lado depois de o CRM já o ter apagado daqui. É a única
+// superfície em que desistir cedo produz uma inconsistência de CONFORMIDADE, e não de tela.
+// =============================================================================================
+
+const { atualizarDemandaPresalesActivity, cancelarDemandaPresalesActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "2 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 6 },
+});
+
+export interface PresalesDemandUpdateInput {
+  organizationId: string;
+  demandId: string;
+  idempotencyKey: string;
+  corpo: unknown;
+}
+
+/** O que mudou na oportunidade depois do envio (D27) — e a perda, que é um caso dela (D29). */
+export async function presalesDemandUpdateWorkflow(
+  input: PresalesDemandUpdateInput,
+): Promise<activities.AtualizacaoResultado> {
+  return atualizarDemandaPresalesActivity(input);
+}
+
+export interface PresalesDemandCancelInput {
+  organizationId: string;
+  cancellationId: string;
+}
+
+/** O cancelamento aprovado pelo líder direto, a caminho do PreSales (D18). */
+export async function presalesDemandCancelWorkflow(
+  input: PresalesDemandCancelInput,
+): Promise<activities.CancelamentoResultado> {
+  return cancelarDemandaPresalesActivity(input);
 }
 
 /** Reconciliação sob demanda de uma demanda já entregue (a F3 troca isto por evento empurrado). */

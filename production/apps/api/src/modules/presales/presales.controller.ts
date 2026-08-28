@@ -6,6 +6,7 @@ import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.j
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CriarDemandaDto } from "./dto/criar-demanda.dto.js";
+import { DecidirCancelamentoDto, PedirCancelamentoDto } from "./dto/cancelar-demanda.dto.js";
 import { PresalesService } from "./presales.service.js";
 
 /**
@@ -106,6 +107,41 @@ export class PresalesController {
   })
   mediasDeResposta(@TenantCtx() tenantContext: TenantContext, @Query("days") days?: string) {
     return this.presales.mediasDeResposta(tenantContext, Number.parseInt(days ?? "", 10));
+  }
+
+  @Post("demands/:demandId/cancel")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Pede o cancelamento da demanda (D18): nasce PENDENTE e nada sai daqui até o líder direto aprovar",
+  })
+  pedirCancelamento(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("demandId") demandId: string,
+    @Body() dto: PedirCancelamentoDto,
+  ) {
+    return this.presales.pedirCancelamento(tenantContext, viewerEmail, demandId, dto.justification);
+  }
+
+  @Post("cancellations/:cancellationId/decide")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "O líder direto decide (D18) — aprovado, o cancelamento vai ao PreSales pelo worker; recusado, nada viaja",
+  })
+  decidirCancelamento(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("cancellationId") cancellationId: string,
+    @Body() dto: DecidirCancelamentoDto,
+  ) {
+    return this.presales.decidirCancelamento(tenantContext, viewerEmail, cancellationId, {
+      aprovado: dto.aprovado,
+      note: dto.note,
+    });
   }
 
   @Post("demands/:demandId/reconcile")

@@ -137,6 +137,64 @@ export function lerDemanda(pairKey: string, demandRef: string) {
  * Sem `Idempotency-Key`: o contrato não a declara neste caminho, e a idempotência aqui é o próprio
  * `sha256` declarado na criação da demanda (D11) — hash já conhecido devolve 200 sem regravar.
  */
+/**
+ * F7 (D27): o que mudou na oportunidade DEPOIS do envio.
+ *
+ * O corpo é montado agora, e não congelado como o da criação — e a diferença é deliberada. O
+ * envelope da criação é congelado porque a RETENTATIVA precisa reenviar os mesmos bytes com a
+ * mesma chave; aqui cada atualização é uma mensagem própria, com a própria chave, e o que ela
+ * descreve é o estado do CRM no instante em que ela nasceu. Congelá-la seria congelar o retrato
+ * errado: a atualização seguinte descreveria a mesma oportunidade mais tarde.
+ */
+export function atualizarDemanda(pairKey: string, demandRef: string, idempotencyKey: string, corpo: unknown) {
+  return chamar<{ pending_updates?: number } & ErroDaPorta>(
+    pairKey,
+    "PATCH",
+    `/demands/${encodeURIComponent(demandRef)}`,
+    { corpo, idempotencyKey },
+  );
+}
+
+/**
+ * F7 (D18): o cancelamento, já aprovado pelo líder direto DESTE lado.
+ *
+ * Sem `Idempotency-Key`, e é leitura do contrato: a spec declara o cabeçalho em `POST /demands` e
+ * em `PATCH`, e não aqui. Mandar um que o contrato não declara não quebraria nada, mas passaria a
+ * mensagem errada sobre onde está a idempotência deste caminho — que é o próprio estado da
+ * demanda do outro lado: cancelar o que já está cancelado devolve o mesmo 200.
+ */
+export function cancelarDemanda(
+  pairKey: string,
+  demandRef: string,
+  corpo: { justification: string; approved_by: { crm_user_id: string; name: string; email?: string } },
+) {
+  return chamar<{ outcome?: string; state?: DemandState } & ErroDaPorta>(
+    pairKey,
+    "POST",
+    `/demands/${encodeURIComponent(demandRef)}/cancel`,
+    { corpo },
+  );
+}
+
+/**
+ * F7 (D35): o expurgo em cascata.
+ *
+ * Caminho de RAIZ, e não endereçado por demanda: o que se apaga é tudo o que veio daquele
+ * documento ou daquela empresa, em qualquer estado do ciclo. Conformidade não espera o trabalho
+ * terminar.
+ */
+export function expurgar(
+  pairKey: string,
+  corpo: { reason: "retention" | "data_subject_request"; targets: Array<{ kind: "document" | "company"; crm_id: string }> },
+) {
+  return chamar<{ purged?: Array<{ crm_id: string; deleted: number }>; executed_at?: string } & ErroDaPorta>(
+    pairKey,
+    "POST",
+    "/purge",
+    { corpo },
+  );
+}
+
 export function subirConteudo(pairKey: string, demandRef: string, documentRef: string, conteudo: Uint8Array) {
   return chamar<ErroDaPorta>(
     pairKey,
