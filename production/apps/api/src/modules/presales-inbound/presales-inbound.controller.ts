@@ -1,4 +1,17 @@
-import { All, Body, Controller, Headers, Inject, Param, Post, Put, Req, Res } from "@nestjs/common";
+import {
+  All,
+  Body,
+  Controller,
+  Get,
+  Headers,
+  Inject,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  Res,
+} from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
@@ -20,14 +33,21 @@ import { PresalesInboundService } from "./presales-inbound.service.js";
  * `AllExceptionsFilter` formatar faria o outro lado ler um campo que a spec não declara. Por isso
  * cada handler escreve na resposta com `@Res()`.
  *
- * ## Cinco caminhos agora, e três que ainda não existem
+ * ## Os oito caminhos da spec, agora inteiros
  *
- * A spec tem oito. A F3 abriu os três primeiros; a F4 acrescentou a proposta com itens e o
- * documento dela. Busca e criação de empresa e oportunidade são F6: eles **não existem** e o
- * `@All` no fim é o que garante isso de forma
- * verificável: com chave válida respondem **404**, que é a única maneira de provar que ainda não
- * existem em vez de existirem pela metade. Sem chave respondem **401**, antes de resolver a rota —
- * quem não tem par não mapeia, por tentativa e erro, o que existe do outro lado.
+ * A F3 abriu os três primeiros; a F4 acrescentou a proposta com itens e o documento dela; a F6
+ * fecha a superfície com a busca de empresa, a criação de empresa e a criação de oportunidade do
+ * caminho secundário (D12/D13). O `@All` do fim continua, e continua importando: com chave válida
+ * ele responde **404** a qualquer caminho que a spec não declare, e sem chave responde **401**
+ * antes de resolver a rota — quem não tem par não mapeia, por tentativa e erro, o que existe do
+ * outro lado.
+ *
+ * ## O cabeçalho `X-Crm-Organization-Id`
+ *
+ * Só os três caminhos da F6 o leem, e a razão está escrita em `resolverOrganizacao`, no serviço:
+ * os outros cinco endereçam uma demanda, e é ela que diz de que organização se trata. Estes não
+ * têm demanda nenhuma, e a chave do par sozinha resolve a INSTALAÇÃO, não a organização dentro
+ * dela.
  */
 @ApiExcludeController()
 @Controller("external/presales/v1")
@@ -88,7 +108,53 @@ export class PresalesInboundController {
         // sem uma segunda chamada ao CMSaaS.
         cross_environment: par.crossEnvironment,
         installation_known_locally: linha?.installation_id ?? null,
+        // F6: as organizações desta instalação que LIGARAM a integração `presales`, e só elas.
+        // É o que permite ao outro lado nomear uma no `X-Crm-Organization-Id` dos três caminhos do
+        // caminho secundário sem ter de adivinhar um UUID. Ligar a integração é o consentimento:
+        // quem não a ligou não aparece aqui e não é alcançável por aqueles caminhos.
+        organizations: await this.inbound.organizacoesElegiveis(),
       });
+  }
+
+  @Get("companies/search")
+  async buscarEmpresa(
+    @Query() query: Record<string, unknown>,
+    @Headers("x-crm-organization-id") organizacao: string | undefined,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.buscarEmpresa(par, organizacao, query ?? {});
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  @Post("companies")
+  async criarEmpresa(
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Headers("x-crm-organization-id") organizacao: string | undefined,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.criarEmpresa(par, organizacao, idempotencyKey, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  @Post("opportunities")
+  async criarOportunidade(
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Headers("x-crm-organization-id") organizacao: string | undefined,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.criarOportunidade(par, organizacao, idempotencyKey, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
   }
 
   @Post("demands/:demandRef/events")

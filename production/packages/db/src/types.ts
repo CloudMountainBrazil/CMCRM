@@ -1490,6 +1490,13 @@ export interface PresalesDemandsTable {
   envelope: ColumnType<unknown, string, string>;
   sheet: ColumnType<unknown, string, string>;
   objective: string | null;
+  /**
+   * F6 (migration 0077) — 'crm' | 'presales'. Quem ORIGINOU a demanda. `crm` é toda demanda que um
+   * vendedor enviou daqui; `presales` é a demanda ESPELHO que o caminho secundário cria para um
+   * projeto que já existe do outro lado, e que serve só de endereço (`demand_ref`) para o retorno.
+   */
+  source: Generated<string>;
+  /** 'pendente' | 'entregando' | 'entregue' | 'falhou' | 'espelho' (F6: nada a entregar). */
   delivery_status: Generated<string>;
   delivery_error: string | null;
   delivery_attempts: Generated<number>;

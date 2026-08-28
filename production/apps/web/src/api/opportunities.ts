@@ -120,3 +120,22 @@ export function moveOpportunityStage(
 export function rerouteOpportunity(id: string): Promise<OpportunityDetailDto> {
   return apiPost(`/opportunities/${id}/reroute`, {});
 }
+
+/**
+ * F6 do doc 16 (D13 / ADR 0014 §2.10) — a fila de oportunidades SEM DONO.
+ *
+ * Endpoint próprio, e não `listOpportunities` com um filtro: o recorte de visibilidade daquela
+ * listagem é por dono (`owner_user_id in (equipe)`), e uma oportunidade sem dono não está em
+ * equipe nenhuma — o filtro a excluiria justamente para o gerente que tem de adotá-la.
+ */
+export function listUnassignedOpportunities(): Promise<OpportunityListItemDto[]> {
+  return apiGet("/opportunities/sem-dono");
+}
+
+/** Adota (ou direciona) uma oportunidade da fila. 409 quando alguém chegou primeiro. */
+export function assignUnassignedOpportunity(
+  id: string,
+  ownerUserId: string,
+): Promise<OpportunityDetailDto> {
+  return apiPatch(`/opportunities/sem-dono/${id}/dono`, { ownerUserId });
+}

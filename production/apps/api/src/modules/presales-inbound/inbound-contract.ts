@@ -812,3 +812,286 @@ export function documentoPendente(p: {
 }): boolean {
   return p.document_sha256 !== null && p.document_storage_key === null;
 }
+
+// ─── F6: o caminho secundário ──────────────────────────────────────────────────────────────────
+//
+// `GET /companies/search`, `POST /companies` e `POST /opportunities` da spec. Os três existem para
+// o pré-vendas que sobe um edital DIRETO (D12): sem demanda, sem `demand_ref`, e portanto sem o
+// que resolvia a organização nos cinco caminhos anteriores. Ver `resolverOrganizacao` no serviço.
+
+/**
+ * O mínimo de caracteres de uma busca por NOME.
+ *
+ * Buscar empresa por nome é a superfície de vazamento desta fase: quem tem a chave do par pode, em
+ * princípio, varrer a carteira do CRM por tentativa e erro. Três limites, juntos, é o que torna
+ * isso inútil como varredura e suficiente como busca: mínimo de caracteres (uma letra devolveria
+ * meia carteira), teto de candidatas por resposta, e o recorte por organização — que é o mesmo de
+ * sempre, só que agora declarado em vez de derivado da demanda.
+ *
+ * Três e não dois: "SA", "ME" e "LTDA" são sufixos de razão social, e um mínimo de dois deixaria
+ * "SA" devolver toda empresa que tem "S.A." no nome.
+ */
+export const MINIMO_DE_CARACTERES_DA_BUSCA_POR_NOME = 3;
+
+/**
+ * O teto de candidatas por resposta.
+ *
+ * Dez porque a resposta existe para uma pessoa ESCOLHER: uma lista maior do que isso não é
+ * escolha, é listagem — e listagem é justamente o que não se quer oferecer a quem só tem a chave
+ * do par. Quem tem mais de dez candidatas por nome deve refinar o nome ou usar o CNPJ.
+ */
+export const MAXIMO_DE_CANDIDATAS = 10;
+
+export type TipoDeCasamento = "exact_tax_id" | "cnpj_root" | "name_candidates" | "none";
+
+export interface BuscaDeEmpresaValidada {
+  tax_id?: string;
+  cnpj_root?: string;
+  name?: string;
+}
+
+/** Só os dígitos. O CNPJ chega formatado de um lado e cru do outro, e os dois são o mesmo número. */
+export function normalizarCnpj(v: string | undefined | null): string | undefined {
+  if (!v) return undefined;
+  const digitos = v.replace(/\D/g, "");
+  return digitos.length > 0 ? digitos : undefined;
+}
+
+/**
+ * A raiz de 8 dígitos, que identifica a EMPRESA — o CNPJ inteiro identifica o ESTABELECIMENTO.
+ *
+ * É a mesma conta de `cnpjRoot` do módulo de empresas (doc 19 Fase 4), repetida aqui de propósito:
+ * este arquivo é a leitura do contrato e não pode depender de um módulo de domínio, que é o que
+ * mantém as funções puras e prováveis sem subir servidor.
+ */
+export function raizDoCnpj(v: string | undefined | null): string | undefined {
+  const digitos = normalizarCnpj(v);
+  return digitos && digitos.length >= 8 ? digitos.slice(0, 8) : undefined;
+}
+
+export function validarBuscaDeEmpresa(
+  query: Record<string, unknown>,
+): Validacao<BuscaDeEmpresaValidada> {
+  const erros: string[] = [];
+  const taxId = textoOpcional(query.tax_id, "tax_id", erros);
+  const raiz = textoOpcional(query.cnpj_root, "cnpj_root", erros);
+  const nome = textoOpcional(query.name, "name", erros);
+
+  if (!taxId && !raiz && !nome) {
+    erros.push("informe tax_id, cnpj_root ou name");
+  }
+  if (nome && nome.length < MINIMO_DE_CARACTERES_DA_BUSCA_POR_NOME) {
+    erros.push(`name deve ter ao menos ${MINIMO_DE_CARACTERES_DA_BUSCA_POR_NOME} caracteres`);
+  }
+  if (taxId && !normalizarCnpj(taxId)) {
+    erros.push("tax_id deve conter dígitos");
+  }
+  if (raiz && !normalizarCnpj(raiz)) {
+    erros.push("cnpj_root deve conter dígitos");
+  }
+
+  if (erros.length > 0) {
+    return {
+      ok: false,
+      erro: { error: "invalid_query", message: "Busca inválida.", details: erros },
+    };
+  }
+  return { ok: true, valor: { tax_id: taxId, cnpj_root: raiz, name: nome } };
+}
+
+/**
+ * O grau de confiança de uma candidata por NOME.
+ *
+ * Nunca 1: a spec e a ADR 0001 §2.9 dizem que busca por nome **sempre** volta para confirmação
+ * humana, e devolver 1 convidaria o outro lado a decidir sozinho quando o nome batesse exato.
+ * "PETROBRAS - EDISE" é o nome fantasia da matriz da Petrobras, e bate com "PETROBRAS" muito
+ * melhor do que "PETRÓLEO BRASILEIRO S.A." — que é a razão social certa. O número serve para
+ * ORDENAR a lista que a pessoa vê, e para mais nada.
+ */
+export function confiancaDoNome(procurado: string, candidata: string): number {
+  const a = normalizarParaComparacao(procurado);
+  const b = normalizarParaComparacao(candidata);
+  if (a.length === 0 || b.length === 0) return 0;
+  // A comparação é feita DUAS vezes: com os separadores virados em espaço e com eles removidos.
+  // Sem a segunda, "PETRÓLEO BRASILEIRO S.A." e "PETROLEO BRASILEIRO SA" — que são a MESMA
+  // empresa, escrita como os dois cadastros de fato a escrevem — caem no pior grau de todos, e a
+  // candidata certa desce para o fim da lista que a pessoa vai olhar. Foi o caso que o teste desta
+  // fase pegou, e é o mesmo nome que a ADR 0001 §2.9 usa de exemplo.
+  const compactoA = a.replace(/ /g, "");
+  const compactoB = b.replace(/ /g, "");
+  if (a === b || compactoA === compactoB) return 0.9;
+  if (
+    b.startsWith(a) ||
+    a.startsWith(b) ||
+    compactoB.startsWith(compactoA) ||
+    compactoA.startsWith(compactoB)
+  )
+    return 0.75;
+  if (
+    b.includes(a) ||
+    a.includes(b) ||
+    compactoB.includes(compactoA) ||
+    compactoA.includes(compactoB)
+  )
+    return 0.6;
+  return 0.4;
+}
+
+function normalizarParaComparacao(v: string): string {
+  return v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export interface CriacaoDeEmpresaValidada {
+  name: string;
+  legal_name?: string;
+  tax_id?: string;
+  sector?: string;
+  type: string;
+  created_from?: { presales_project_id?: string; document_ref?: string };
+}
+
+/**
+ * Os tipos que `companies.type` aceita. A spec declara `type` com `default: prospect` e não fecha
+ * o conjunto; fechá-lo aqui é o que impede o outro lado de gravar um valor que a tela deste não
+ * sabe desenhar — e um 422 dizendo quais valem é mais útil do que uma empresa com tipo inventado.
+ */
+const TIPOS_DE_EMPRESA: ReadonlySet<string> = new Set([
+  "prospect",
+  "cliente",
+  "parceiro",
+  "distribuidor",
+  "integrador",
+  "fornecedor",
+  "concorrente",
+  "orgao-publico",
+  "inativa",
+]);
+
+export function validarCriacaoDeEmpresa(corpo: unknown): Validacao<CriacaoDeEmpresaValidada> {
+  const erros: string[] = [];
+  if (!ehObjeto(corpo)) {
+    return {
+      ok: false,
+      erro: { error: "invalid_payload", message: "O corpo deve ser um objeto JSON." },
+    };
+  }
+
+  const name = textoOpcional(corpo.name, "name", erros);
+  if (!name) erros.push("name é obrigatório");
+
+  const legalName = textoOpcional(corpo.legal_name, "legal_name", erros);
+  const taxId = textoOpcional(corpo.tax_id, "tax_id", erros);
+  const sector = textoOpcional(corpo.sector, "sector", erros);
+  const tipo = textoOpcional(corpo.type, "type", erros) ?? "prospect";
+  if (!TIPOS_DE_EMPRESA.has(tipo)) {
+    erros.push(`type deve ser um de: ${[...TIPOS_DE_EMPRESA].join(", ")}`);
+  }
+  // Recusado quando vem e não é CNPJ: um `tax_id` de 3 dígitos entraria no cadastro, não casaria
+  // com nada, e reapareceria como empresa duplicada meses depois.
+  if (taxId !== undefined && normalizarCnpj(taxId)?.length !== 14) {
+    erros.push("tax_id deve ser um CNPJ de 14 dígitos");
+  }
+
+  let createdFrom: CriacaoDeEmpresaValidada["created_from"];
+  if (corpo.created_from !== undefined && corpo.created_from !== null) {
+    if (!ehObjeto(corpo.created_from)) {
+      erros.push("created_from deve ser objeto");
+    } else {
+      createdFrom = {
+        presales_project_id: textoOpcional(
+          corpo.created_from.presales_project_id,
+          "created_from.presales_project_id",
+          erros,
+        ),
+        document_ref: textoOpcional(
+          corpo.created_from.document_ref,
+          "created_from.document_ref",
+          erros,
+        ),
+      };
+    }
+  }
+
+  if (erros.length > 0) {
+    return {
+      ok: false,
+      erro: { error: "invalid_payload", message: "Empresa inválida.", details: erros },
+    };
+  }
+  return {
+    ok: true,
+    valor: {
+      name: name as string,
+      legal_name: legalName,
+      tax_id: taxId,
+      sector,
+      type: tipo,
+      created_from: createdFrom,
+    },
+  };
+}
+
+export interface CriacaoDeOportunidadeValidada {
+  crm_company_id: string;
+  name: string;
+  presales_project_id: string;
+  expected_close_date?: string;
+  value?: number;
+  currency: string;
+  origin: string;
+  created_by?: AtorRef;
+}
+
+export function validarCriacaoDeOportunidade(
+  corpo: unknown,
+): Validacao<CriacaoDeOportunidadeValidada> {
+  const erros: string[] = [];
+  if (!ehObjeto(corpo)) {
+    return {
+      ok: false,
+      erro: { error: "invalid_payload", message: "O corpo deve ser um objeto JSON." },
+    };
+  }
+
+  const companyId = textoOpcional(corpo.crm_company_id, "crm_company_id", erros);
+  if (!companyId) erros.push("crm_company_id é obrigatório");
+  const name = textoOpcional(corpo.name, "name", erros);
+  if (!name) erros.push("name é obrigatório");
+  const projectId = textoOpcional(corpo.presales_project_id, "presales_project_id", erros);
+  if (!projectId) erros.push("presales_project_id é obrigatório");
+
+  // Data CIVIL, e pela mesma régua de `valid_until` da F4: `expected_close_date` é `format: date`
+  // no contrato, e a coluna daqui é `date`. Um instante convertido e reformatado noutro fuso já
+  // recuou vigência em um dia neste código.
+  const fechamento = dataCivil(corpo.expected_close_date, "expected_close_date", erros);
+  const valor = numeroOpcional(corpo.value, "value", erros);
+  if (valor !== undefined && valor < 0) erros.push("value não pode ser negativo");
+  const moeda = textoOpcional(corpo.currency, "currency", erros) ?? "BRL";
+  const origem = textoOpcional(corpo.origin, "origin", erros) ?? "presales";
+  const criadoPor = ator(corpo.created_by, "created_by", erros);
+
+  if (erros.length > 0) {
+    return {
+      ok: false,
+      erro: { error: "invalid_payload", message: "Oportunidade inválida.", details: erros },
+    };
+  }
+  return {
+    ok: true,
+    valor: {
+      crm_company_id: companyId as string,
+      name: name as string,
+      presales_project_id: projectId as string,
+      expected_close_date: fechamento,
+      value: valor,
+      currency: moeda,
+      origin: origem,
+      created_by: criadoPor,
+    },
+  };
+}

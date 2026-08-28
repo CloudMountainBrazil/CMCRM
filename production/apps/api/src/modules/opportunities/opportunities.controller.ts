@@ -15,6 +15,7 @@ import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
+import { AssignOwnerDto } from "./dto/assign-owner.dto.js";
 import { CreateOpportunityDto } from "./dto/create-opportunity.dto.js";
 import { MoveStageDto } from "./dto/move-stage.dto.js";
 import { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
@@ -40,6 +41,39 @@ export class OpportunitiesController {
     @Query("companyId") companyId?: string,
   ) {
     return this.opportunities.list(tenantContext, viewerEmail, q, companyId);
+  }
+
+  /**
+   * F6 do doc 16 (D13) — a fila de oportunidades sem dono.
+   *
+   * Declarada ANTES de `@Get(":id")` de propósito: `sem-dono` casaria com o parâmetro de rota e
+   * viraria uma busca por uma oportunidade de id "sem-dono", que responde 404. É o mesmo cuidado
+   * de ordem que o curinga da porta de máquina tem, pelo mesmo motivo.
+   */
+  @Get("sem-dono")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Oportunidades abertas sem responsável (D13) — só administrador, executivo ou gestor comercial",
+  })
+  listUnassigned(@TenantCtx() tenantContext: TenantContext, @ViewerEmail() viewerEmail: string) {
+    return this.opportunities.listUnassigned(tenantContext, viewerEmail);
+  }
+
+  @Patch("sem-dono/:id/dono")
+  @UseGuards(JwtAuthGuard, BusinessWriteGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: "Adota ou direciona uma oportunidade da fila de sem dono (409 se já tem dono)",
+  })
+  assignUnassigned(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Body() dto: AssignOwnerDto,
+  ) {
+    return this.opportunities.assignUnassigned(tenantContext, viewerEmail, id, dto.ownerUserId);
   }
 
   @Get(":id")

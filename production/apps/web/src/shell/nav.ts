@@ -107,6 +107,11 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "Leads", path: "/app/leads", icon: LeadsIcon, countKey: "leads" },
       { label: "Oportunidades", path: "/app/opportunities", icon: OpportunitiesIcon },
+      // F6 do doc 16 (D13, ADR 0014 §2.10): a fila de oportunidades sem dono. Fica no menu, e não
+      // como aba de Oportunidades, porque quem a trabalha não é quem trabalha o funil — é quem
+      // ATRIBUI, e a API recusa os outros perfis. Sem `requiresPresales`: toda oportunidade aberta
+      // sem responsável entra nela, tenha vindo do Pre-Sales ou não.
+      { label: "Sem dono", path: "/app/opportunities/sem-dono", icon: OpportunitiesIcon },
       // Doc 14 Fase 5 escopo 1 (D18): Pipeline deixou de ser um segundo item para a MESMA tela.
       // Agora é a visão gerencial (previsão, conversão, gargalo, comparação); arrastar card
       // continua sendo assunto de Oportunidades.

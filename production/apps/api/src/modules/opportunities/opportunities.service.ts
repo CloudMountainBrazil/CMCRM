@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -14,6 +15,7 @@ import type { MoveStageDto } from "./dto/move-stage.dto.js";
 import type { UpdateOpportunityDto } from "./dto/update-opportunity.dto.js";
 import { DEAL_TYPE_LABEL } from "../pipelines/dto/deal-types.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
+import { resolverPipelineEEtapa } from "./pipeline-routing.js";
 
 interface ViewerScope {
   userId: string;
@@ -266,39 +268,13 @@ export class OpportunitiesService {
    * = false`), para a tela poder avisar "não existe pipeline de renovação; usando Vendas
    * Diretas" em vez de fingir que roteou.
    */
+  /**
+   * Delegação: a regra foi extraída para `pipeline-routing.ts` na F6 do doc 16, porque a porta de
+   * máquina do PreSales passou a criar oportunidade sem pessoa autenticada e precisava da MESMA
+   * resposta. O método continua aqui para não mudar nenhum chamador.
+   */
   private async resolvePipelineAndStageFor(trx: Transaction<Database>, dealType: DealType) {
-    const byDealType = await trx
-      .selectFrom("pipelines")
-      .select("id")
-      .where("deal_type", "=", dealType)
-      .executeTakeFirst();
-    const pipeline =
-      byDealType ??
-      (await trx
-        .selectFrom("pipelines")
-        .select("id")
-        .where("is_default", "=", true)
-        .executeTakeFirst());
-    if (!pipeline)
-      throw new BadRequestException("organização sem pipeline default — contate o administrador");
-    // Fase 22 (doc 12): primeira etapa ATIVA em ordem, não necessariamente stage_order=1 —
-    // uma etapa inicial desativada ("ativar/desativar etapa") não pode mais receber oportunidade nova.
-    const stage = await trx
-      .selectFrom("stages")
-      .select("id")
-      .where("pipeline_id", "=", pipeline.id)
-      .where("is_active", "=", true)
-      .orderBy("stage_order", "asc")
-      .executeTakeFirst();
-    if (!stage)
-      throw new BadRequestException(
-        "pipeline de destino sem etapa ativa — contate o administrador",
-      );
-    return {
-      pipelineId: pipeline.id,
-      stageId: stage.id,
-      routedByDealType: byDealType !== undefined,
-    };
+    return resolverPipelineEEtapa(trx, dealType);
   }
 
   /**
@@ -811,6 +787,119 @@ export class OpportunitiesService {
         .where("opportunity_id", "=", opportunityId)
         .orderBy("created_at", "desc")
         .execute();
+    });
+  }
+
+  // ─── F6 do doc 16 (D13 / ADR 0014 §2.10): a fila de oportunidades SEM DONO ───────────────────
+  //
+  // ## Por que ela não é `list()` com um filtro
+  //
+  // Porque o recorte de visibilidade de `list()` a esvaziaria justamente para quem tem de
+  // trabalhá-la. O gestor comercial vê `owner_user_id in (equipe dele)`, e uma oportunidade sem
+  // dono tem `owner_user_id is null` — ela não está em equipe nenhuma, por definição. Um
+  // `?unassigned=true` em cima daquela consulta devolveria uma lista vazia ao gerente, e o defeito
+  // pareceria "não chegou nada" em vez de "o filtro exclui exatamente o que ele procura".
+  //
+  // ## Quem vê
+  //
+  // Quem pode ATRIBUIR: administrador da organização, executivo comercial e gestor comercial. Uma
+  // fila que existe para alguém adotar o que o pré-vendas criou não tem uso para quem não pode
+  // adotar, e mostrá-la ao pré-vendas ou ao visualizador daria a eles a carteira inteira da
+  // organização sem o recorte que os perfis deles têm no resto do produto.
+
+  private perfilPodeAtribuir(viewer: ViewerScope): boolean {
+    return (
+      viewer.role === "org_admin" ||
+      viewer.profileSlug === "executivo-comercial" ||
+      viewer.profileSlug === "gestor-comercial"
+    );
+  }
+
+  async listUnassigned(tenantContext: TenantContext, viewerEmail: string) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      if (!this.perfilPodeAtribuir(viewer)) {
+        throw new ForbiddenException(
+          "somente administrador, executivo comercial ou gestor comercial acessa a fila de oportunidades sem dono",
+        );
+      }
+      return (
+        trx
+          .selectFrom("opportunities")
+          .innerJoin("companies", "companies.id", "opportunities.company_id")
+          .innerJoin("stages", "stages.id", "opportunities.stage_id")
+          .leftJoin("users as owner", "owner.id", "opportunities.owner_user_id")
+          .leftJoin("users as presales", "presales.id", "opportunities.presales_user_id")
+          .select(DETAIL_COLUMNS)
+          .where("opportunities.owner_user_id", "is", null)
+          // Só as ABERTAS: uma oportunidade perdida sem dono não espera adoção nenhuma, e enchê-la
+          // na fila faria a fila crescer para sempre sem que ninguém pudesse esvaziá-la.
+          .where("opportunities.status", "=", "aberta")
+          .orderBy("opportunities.created_at", "desc")
+          .limit(500)
+          .execute()
+      );
+    });
+  }
+
+  /**
+   * Adotar (ou direcionar) uma oportunidade da fila.
+   *
+   * Não é `update()` com `ownerUserId`: aquele caminho aplica o mesmo recorte de visibilidade da
+   * listagem e recusaria, com 404, exatamente a oportunidade que esta fila mostra. É também por
+   * isto que este método existe separado, e não como um `if` lá dentro: um caminho que ignora o
+   * recorte precisa dizer em voz alta que o ignora, e quem pode usá-lo.
+   *
+   * A corrida entre duas pessoas adotando ao mesmo tempo é resolvida pelo `where owner_user_id is
+   * null` do próprio UPDATE — quem chega depois não altera linha nenhuma e recebe 409, em vez de
+   * sobrescrever calado o dono que a primeira acabou de pôr. É a mesma trava do "assumir demanda"
+   * que a F1 escreveu do outro lado.
+   */
+  async assignUnassigned(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    id: string,
+    ownerUserId: string,
+  ) {
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const viewer = await this.resolveViewer(trx, viewerEmail);
+      if (!this.perfilPodeAtribuir(viewer)) {
+        throw new ForbiddenException(
+          "somente administrador, executivo comercial ou gestor comercial atribui oportunidade sem dono",
+        );
+      }
+
+      // A FK de `opportunities` para `users` é checada pelo Postgres IGNORANDO RLS (o mesmo achado
+      // que `assertUserInOrg` documenta acima): sem esta leitura escopada, um id de usuário de
+      // OUTRO tenant entraria como dono e a FK aceitaria calada.
+      const dono = await trx
+        .selectFrom("users")
+        .select(["id"])
+        .where("id", "=", ownerUserId)
+        .executeTakeFirst();
+      if (!dono) throw new NotFoundException("usuário não encontrado na organização");
+
+      const existente = await trx
+        .selectFrom("opportunities")
+        .select(["id", "owner_user_id as ownerUserId"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!existente) throw new NotFoundException("oportunidade não encontrada");
+      if (existente.ownerUserId !== null) {
+        throw new ConflictException("esta oportunidade já tem dono");
+      }
+
+      const atualizadas = await trx
+        .updateTable("opportunities")
+        .set({ owner_user_id: ownerUserId })
+        .where("id", "=", id)
+        .where("owner_user_id", "is", null)
+        .executeTakeFirst();
+      if (Number(atualizadas.numUpdatedRows ?? 0) === 0) {
+        throw new ConflictException("esta oportunidade já tem dono");
+      }
+
+      return this.selectDetail(trx, id).executeTakeFirstOrThrow();
     });
   }
 }
