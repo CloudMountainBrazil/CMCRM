@@ -40,7 +40,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: build de pacotes com dist/ (tipos)
         run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
-      - run: pnpm run typecheck
+      - name: typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=2560
+        run: pnpm run typecheck
 
   build:
     runs-on: pilot-node24
