@@ -1,4 +1,5 @@
 import { ConfigModule } from "@nestjs/config";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fastify";
 import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
@@ -47,7 +48,16 @@ const fakeAiAgents = { run: async () => ({ runId: "fake-run-id-doc18-fase1" }) }
 
 async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFastifyApplication> {
   const moduleRef = await Test.createTestingModule({
-    imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, CopilotModule],
+    // F12 do doc 16: `PresalesService` (alcançado por este grafo de módulos) passou a injetar
+    // `EventEmitter2` para o canal de push da aba PreSales — global em produção
+    // (`app.module.ts`), mas `Test.createTestingModule` não herda módulos globais do app real,
+    // então precisa entrar aqui, mesmo padrão que `ConfigModule` já seguia.
+    imports: [
+      ConfigModule.forRoot({ isGlobal: true }),
+      EventEmitterModule.forRoot(),
+      DbModule,
+      CopilotModule,
+    ],
   })
     .overrideGuard(JwtAuthGuard)
     .useValue(overrideAuthAs(user, org))

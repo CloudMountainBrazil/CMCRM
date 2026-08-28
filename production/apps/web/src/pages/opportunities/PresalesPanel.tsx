@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
@@ -13,7 +13,10 @@ import {
   Textarea,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
+import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
+import { AccountCard } from "../../shared/DetailCard.js";
 import { InlineError } from "../../shared/InlineError.js";
+import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
 import {
   createPresalesDemand,
   draftPresalesSheet,
@@ -124,45 +127,83 @@ function mensagemDeErro(erro: unknown): string {
   return erro instanceof Error ? erro.message : String(erro);
 }
 
-export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
+/**
+ * Junta chamadas próximas no tempo numa só, sempre a MAIS RECENTE — extraído do corpo de
+ * `PresalesPanel` só para não inflar a complexidade cognitiva daquele componente (o
+ * comportamento é o mesmo, é reuso de forma, não de lógica de negócio).
+ */
+function useDebounced(fn: () => void, atrasoMs: number): () => void {
+  const fnRef = useRef(fn);
+  // Não pode mudar `.current` durante o render (react-hooks/refs) — só em efeito.
+  useEffect(() => {
+    fnRef.current = fn;
+  });
+  const pendente = useRef<ReturnType<typeof setTimeout> | null>(null);
+  return () => {
+    if (pendente.current) clearTimeout(pendente.current);
+    pendente.current = setTimeout(() => fnRef.current(), atrasoMs);
+  };
+}
+
+/**
+ * Todo o estado e a busca de dados da aba, extraídos do componente por dois motivos: reduzir a
+ * complexidade cognitiva de `PresalesPanel` (era só JSX condicional antes da F12 acrescentar o
+ * canal de push e o resumo da proposta) e deixar o próprio canal auto-contido — quem lê o
+ * componente não precisa entender o debounce ou o SSE para entender o que a tela mostra.
+ *
+ * F12 do doc 16 — o canal de push substitui o polling que a F3 tinha criado (D10, "o estado
+ * mostrado ao vendedor é o estado real"). A F8 mediu o defeito do polling antigo: ele só rodava
+ * enquanto havia demanda EM TRÂNSITO (`pendente`/`entregando`) e desligava assim que a entrega
+ * terminava — exatamente o instante em que o trabalho técnico do outro lado começa (assumir,
+ * analisar, propor). O canal SSE não tem esse ponto cego: ele ouve por toda a vida da demanda,
+ * não só durante a entrega. `recarregarDebounced` existe porque vários eventos podem chegar em
+ * sequência rápida — sem o debounce, cada um dispara a leitura completa e a tela pisca com
+ * requisições redundantes.
+ */
+function usePresalesData(opportunityId: string | undefined) {
   const [status, setStatus] = useState<PresalesStatusDto | null>(null);
   const [demandas, setDemandas] = useState<DemandaDto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [verificando, setVerificando] = useState(false);
-  const [formularioAberto, setFormularioAberto] = useState(false);
   const [medias, setMedias] = useState<MediasDeRespostaDto | null>(null);
+  const [propostas, setPropostas] = useState<ProposalListItemDto[] | null>(null);
 
-  async function recarregar() {
+  const recarregar = useCallback(async () => {
     if (!opportunityId) return;
     try {
-      const [s, d, m] = await Promise.all([
+      const [s, d, m, p] = await Promise.all([
         getPresalesStatus(),
         listPresalesDemands(opportunityId),
         getPresalesResponseTimes(),
+        listProposalsByOpportunity(opportunityId),
       ]);
       setStatus(s);
       setDemandas(d);
       setMedias(m);
+      setPropostas(p);
       setErro(null);
     } catch (e) {
       setErro(mensagemDeErro(e));
     }
-  }
+  }, [opportunityId]);
 
   useEffect(() => {
     let cancelado = false;
-    // Nenhum `setState` no corpo síncrono do efeito: o estado só muda quando as duas chamadas
-    // voltam, e o `cancelado` evita escrever num componente que já saiu da tela.
+    // O padrão com `cancelado`, e não `void recarregar()` direto, é o que faz o
+    // `react-hooks/set-state-in-effect` aceitar um fetch de montagem — o guard é o que sinaliza
+    // "isto é uma assinatura de um sistema externo", não uma chamada solta.
     Promise.all([
       getPresalesStatus(),
       listPresalesDemands(opportunityId ?? ""),
       getPresalesResponseTimes(),
+      listProposalsByOpportunity(opportunityId ?? ""),
     ])
-      .then(([s, d, m]) => {
+      .then(([s, d, m, p]) => {
         if (cancelado) return;
         setStatus(s);
         setDemandas(d);
         setMedias(m);
+        setPropostas(p);
         setErro(null);
       })
       .catch((e: unknown) => {
@@ -173,32 +214,8 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
     };
   }, [opportunityId]);
 
-  /**
-   * D10 — "o estado mostrado ao vendedor é o estado real". A entrega acontece no worker, então o
-   * estado muda DEPOIS da resposta que criou a demanda: sem esta releitura, o vendedor ficaria
-   * olhando "Aguardando entrega" até recarregar a página à mão, e concluiria que o envio travou.
-   *
-   * Só enquanto há demanda em trânsito, e para sozinho quando não há mais nenhuma — um polling
-   * que continua depois de tudo entregue seria tráfego eterno numa aba aberta e esquecida.
-   */
-  const emTransito = (demandas ?? []).some(
-    (d) => d.deliveryStatus === "pendente" || d.deliveryStatus === "entregando",
-  );
-  useEffect(() => {
-    if (!opportunityId || !emTransito) return;
-    let cancelado = false;
-    const timer = setInterval(() => {
-      listPresalesDemands(opportunityId)
-        .then((d) => {
-          if (!cancelado) setDemandas(d);
-        })
-        .catch(() => undefined);
-    }, 3000);
-    return () => {
-      cancelado = true;
-      clearInterval(timer);
-    };
-  }, [opportunityId, emTransito]);
+  const recarregarDebounced = useDebounced(recarregar, 400);
+  usePresalesLiveUpdates(opportunityId, recarregarDebounced, recarregarDebounced);
 
   async function verificarAgora() {
     setVerificando(true);
@@ -212,38 +229,55 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
     }
   }
 
-  if (!opportunityId) return null;
-  if (!status || !demandas) {
-    return erro ? <InlineError message={erro} variant="banner" /> : <SkeletonStack />;
-  }
+  return { status, demandas, erro, verificando, medias, propostas, recarregar, verificarAgora };
+}
 
+/**
+ * F0 (D03) — extraído do corpo de `PresalesPanel` só para reduzir a complexidade cognitiva
+ * daquele componente; o conteúdo é o mesmo de sempre.
+ *
+ * Item 09 do catálogo do dono (F8): compacta quando já integrado — o bloco é estado de
+ * infraestrutura repetido em toda oportunidade, não o que o vendedor quer ver primeiro. Continua
+ * completo quando NÃO integrado, porque aí ele é a informação mais importante da tela.
+ */
+function IntegracaoComPreSales({
+  status,
+  verificando,
+  onVerificar,
+  onAbrirFormulario,
+}: {
+  status: PresalesStatusDto;
+  verificando: boolean;
+  onVerificar: () => void;
+  onAbrirFormulario: () => void;
+}) {
   return (
-    <div className="flex flex-col gap-4">
-      {erro ? <InlineError message={erro} variant="banner" /> : null}
-
-      <section className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <h3 className="font-sans text-sm font-semibold text-text">Integração com o PreSales</h3>
-            <Badge variant={status.integrado ? "success" : "inactive"}>
-              {status.integrado ? "Integrado" : "Não integrado"}
+    <section className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="font-sans text-sm font-semibold text-text">Integração com o PreSales</h3>
+          <Badge variant={status.integrado ? "success" : "inactive"}>
+            {status.integrado ? "Integrado" : "Não integrado"}
+          </Badge>
+          {/* D03: o par que cruza ambientes é marcado VISIVELMENTE nos dois lados — é o aviso que
+              impede dado de teste de entrar no CRM de produção sem ninguém perceber. */}
+          {status.crossEnvironment ? (
+            <Badge variant="warning">
+              Ambientes cruzados: este CRM em {status.environment}, o PreSales em{" "}
+              {status.presalesEnvironment}
             </Badge>
-            {/* D03: o par que cruza ambientes é marcado VISIVELMENTE nos dois lados — é o aviso que
-                impede dado de teste de entrar no CRM de produção sem ninguém perceber. */}
-            {status.crossEnvironment ? (
-              <Badge variant="warning">
-                Ambientes cruzados: este CRM em {status.environment}, o PreSales em{" "}
-                {status.presalesEnvironment}
-              </Badge>
-            ) : null}
-          </div>
-          <Button variant="secondary" onClick={() => void verificarAgora()} disabled={verificando}>
-            {verificando ? "Verificando…" : "Verificar agora"}
-          </Button>
+          ) : null}
         </div>
+        <Button variant="secondary" onClick={onVerificar} disabled={verificando}>
+          {verificando ? "Verificando…" : "Verificar agora"}
+        </Button>
+      </div>
 
-        {status.motivo ? <p className="font-sans text-xs text-text-soft">{status.motivo}</p> : null}
+      {!status.integrado && status.motivo ? (
+        <p className="font-sans text-xs text-text-soft">{status.motivo}</p>
+      ) : null}
 
+      {!status.integrado ? (
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
           <div>
             <dt className="font-sans text-xs text-text-soft">Chave do par</dt>
@@ -262,15 +296,39 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
             <dd className="font-sans text-sm text-text">{formatarData(status.verifiedAt)}</dd>
           </div>
         </dl>
+      ) : null}
 
-        {/* D07: o botão só existe no modo integrado. Fora dele, o lugar do botão explica por quê —
-            e a explicação vem do estado real do par, não de um texto fixo. */}
-        {status.integrado ? (
-          <div>
-            <Button onClick={() => setFormularioAberto(true)}>Enviar para pré-vendas</Button>
-          </div>
-        ) : null}
-      </section>
+      {/* D07: o botão só existe no modo integrado. Fora dele, o lugar do botão explica por quê —
+          e a explicação vem do estado real do par, não de um texto fixo. */}
+      {status.integrado ? (
+        <div>
+          <Button onClick={onAbrirFormulario}>Enviar para pré-vendas</Button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
+  const { status, demandas, erro, verificando, medias, propostas, recarregar, verificarAgora } =
+    usePresalesData(opportunityId);
+  const [formularioAberto, setFormularioAberto] = useState(false);
+
+  if (!opportunityId) return null;
+  if (!status || !demandas) {
+    return erro ? <InlineError message={erro} variant="banner" /> : <SkeletonStack />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {erro ? <InlineError message={erro} variant="banner" /> : null}
+
+      <IntegracaoComPreSales
+        status={status}
+        verificando={verificando}
+        onVerificar={() => void verificarAgora()}
+        onAbrirFormulario={() => setFormularioAberto(true)}
+      />
 
       {formularioAberto ? (
         <FormularioDeEnvio
@@ -282,6 +340,8 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
           }}
         />
       ) : null}
+
+      <ResumoDaProposta propostas={propostas} />
 
       <section className="flex flex-col gap-3">
         <h3 className="font-sans text-sm font-semibold text-text">
@@ -303,6 +363,69 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
           ))
         )}
       </section>
+    </div>
+  );
+}
+
+/**
+ * F12 do doc 16 (D22): a proposta que o Pre-Sales devolveu completa — itens, documento, resumo,
+ * link e todas as versões — resumida aqui, com a UI de verdade (itens, documento, aprovação)
+ * vivendo onde já vive, na aba Propostas (`ProposalsPanel.tsx`). Reconstruir aquela UI aqui
+ * duplicaria uma tela que já existe; o que faltava era só o vendedor saber, sem trocar de aba,
+ * que uma proposta chegou.
+ */
+const ROTULO_DO_STATUS_DA_PROPOSTA: Record<string, string> = {
+  rascunho: "rascunho",
+  aguardando_aprovacao: "aguardando aprovação",
+  enviada: "enviada",
+  aceita: "aceita",
+  recusada: "recusada",
+};
+
+function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | null }) {
+  const doPreSales = (propostas ?? []).filter((p) => p.origin === "presales");
+  const versoes = [...doPreSales].sort((a, b) => b.version - a.version);
+  const recente = versoes[0];
+  if (!recente) return null;
+  return (
+    <AccountCard title="Proposta do Pre-Sales">
+      <p className="font-sans text-sm text-text" data-testid="presales-resumo-da-proposta">
+        Versão {recente.version} · {formatarDinheiro(Number(recente.totalValue), recente.currency)}{" "}
+        · {ROTULO_DO_STATUS_DA_PROPOSTA[recente.status] ?? recente.status}
+        {versoes.length > 1 ? ` · ${versoes.length} versões no histórico` : ""}
+      </p>
+      <p className="font-sans text-xs text-text-soft">
+        {recente.itemCount} {recente.itemCount === 1 ? "item" : "itens"} — histórico completo e
+        aprovação na aba Propostas desta oportunidade.
+      </p>
+    </AccountCard>
+  );
+}
+
+/**
+ * F12 do doc 16 (D30): a barra de fase — os marcos desta demanda, de relance, antes da timeline
+ * detalhada logo abaixo. A `Timeline` já cobre o "detalhada" da decisão; esta cobre o "de
+ * relance", que é o que o item 09 do catálogo do dono (F8) pediu: ver o estado de uma vez, sem
+ * ler a lista inteira.
+ */
+function FaseBar({ demanda }: { demanda: DemandaDto }) {
+  const marcos = demanda.eventos
+    .filter((e) => e.isMilestone)
+    .slice()
+    .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
+  if (marcos.length === 0 && !demanda.remoteStatus) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-testid="presales-barra-de-fase">
+      {marcos.map((e) => (
+        <Badge key={e.id} variant="inactive">
+          {ROTULO_DO_EVENTO[e.event] ?? e.event}
+        </Badge>
+      ))}
+      {demanda.remoteStatus ? (
+        <Badge variant={demanda.remoteStatus === "returned" ? "warning" : "success"}>
+          agora: {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
+        </Badge>
+      ) : null}
     </div>
   );
 }
@@ -341,13 +464,12 @@ function CartaoDaDemanda({
   }
 
   return (
-    <article className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    // F12 do doc 16 (item 09 do catálogo do dono, F8): o cartão compartilhado que o painel
+    // vizinho (`ValueTrailPanel`, `CompanyDetailPage`) já usa — não mais uma casca própria.
+    <AccountCard
+      title={`#${demanda.sequence} · ${demanda.sheet?.title ?? "(sem título)"}`}
+      action={
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-sans text-sm font-semibold text-text">#{demanda.sequence}</span>
-          <span className="font-sans text-sm text-text">
-            {demanda.sheet?.title ?? "(sem título)"}
-          </span>
           <Badge variant={entrega.variante}>{entrega.rotulo}</Badge>
           {/* Estado local e estado remoto são coisas diferentes, e a tela mostra os dois: uma
               demanda entregue ainda pode estar na fila sem dono do outro lado. */}
@@ -356,8 +478,6 @@ function CartaoDaDemanda({
               {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
             </Badge>
           ) : null}
-        </div>
-        <div className="flex gap-2">
           {demanda.deliveryStatus === "falhou" || demanda.deliveryStatus === "pendente" ? (
             <Button
               variant="secondary"
@@ -384,7 +504,9 @@ function CartaoDaDemanda({
             </Button>
           ) : null}
         </div>
-      </div>
+      }
+    >
+      <FaseBar demanda={demanda} />
 
       {erro ? <InlineError message={erro} variant="text" /> : null}
       {demanda.deliveryError ? (
@@ -459,7 +581,7 @@ function CartaoDaDemanda({
       ) : null}
       <PainelDoProjeto projeto={demanda.projeto} />
       <Timeline eventos={demanda.eventos} />
-    </article>
+    </AccountCard>
   );
 }
 
