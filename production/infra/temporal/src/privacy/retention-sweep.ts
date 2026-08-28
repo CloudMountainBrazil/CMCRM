@@ -22,6 +22,17 @@ export interface RetentionSweepResult {
   deletedByType: Record<string, number>;
   storageObjectsDeleted: number;
   errors: string[];
+  /**
+   * F7 do doc 16 (D35) — os documentos que tinham viajado ao PreSales e acabam de sair daqui.
+   *
+   * A varredura só os COLETA: quem chama a porta do outro lado é o WORKFLOW, numa activity
+   * própria e com retentativa própria. A razão é a única desta espécie na frente inteira: quando
+   * a cascata falha, o dado continua vivo do outro lado depois de o CRM já o ter apagado daqui —
+   * é a única superfície em que desistir cedo produz inconsistência de CONFORMIDADE, e não de
+   * tela. Uma chamada solta dentro da varredura teria a retentativa da varredura, que não serve:
+   * reexecutar a varredura não reencontra estes ids, porque as linhas já foram apagadas.
+   */
+  presalesPurgeTargets: string[];
 }
 
 interface RetentionPolicyRow {
@@ -77,7 +88,10 @@ export async function runRetentionSweep(params: {
     deletedByType: {},
     storageObjectsDeleted: 0,
     errors: [],
+    presalesPurgeTargets: [],
   };
+  /** Ids de `documents` que tinham viajado ao PreSales e acabam de ser apagados daqui (D35). */
+  const expurgosPendentes: string[] = result.presalesPurgeTargets;
 
   for (const [organizationId, orgPolicies] of byOrganization) {
     for (const policy of orgPolicies) {
@@ -92,7 +106,7 @@ export async function runRetentionSweep(params: {
       try {
         const deleted = definition.privileged
           ? await purgePrivileged(retentionDb, organizationId, policy)
-          : await purgeTenantData(db, storageRoot, organizationId, policy, result);
+          : await purgeTenantData(db, storageRoot, organizationId, policy, result, expurgosPendentes);
         if (deleted > 0) {
           result.deletedByType[policy.dataType] =
             (result.deletedByType[policy.dataType] ?? 0) + deleted;
@@ -106,6 +120,14 @@ export async function runRetentionSweep(params: {
     }
   }
 
+  /*
+   * F7 (D35): a cascata NÃO sai daqui.
+   *
+   * `presalesPurgeTargets` volta com os ids, e é o `retentionSweepWorkflow` que chama a porta do
+   * PreSales — numa activity própria, com dez tentativas e espera crescente. Ver o comentário do
+   * campo, logo acima: uma chamada solta aqui herdaria a retentativa da VARREDURA, que não serve,
+   * porque reexecutá-la não reencontra estes ids — as linhas já foram apagadas.
+   */
   return result;
 }
 
@@ -130,6 +152,8 @@ async function purgeTenantData(
   organizationId: string,
   policy: RetentionPolicyRow,
   result: RetentionSweepResult,
+  /** F7 (D35): acumula os `documents.id` que tinham viajado ao PreSales e acabam de sair daqui. */
+  expurgosPendentes: string[],
 ): Promise<number> {
   const limit = sql<Date>`${cutoff(policy.retentionDays)}::timestamptz`;
 
@@ -167,6 +191,34 @@ async function purgeTenantData(
           .select(["id", "storage_key as storageKey"])
           .where("created_at", "<", limit)
           .execute();
+
+        /*
+         * F7 do doc 16 (D35) — o EXPURGO EM CASCATA nasce aqui.
+         *
+         * Este é o único caminho do produto que de fato APAGA documento (medido em 28/08/2026:
+         * não há `DELETE /documents` em lugar nenhum da API), e é por isso que ele é o produtor
+         * do expurgo em cascata. Quando um documento que VIAJOU ao PreSales é apagado por
+         * retenção, a cópia do outro lado tem de ir junto — senão apagar aqui é conformidade de
+         * mentira: o mesmo arquivo continua vivo lá.
+         *
+         * A leitura acontece ANTES do delete, e tem de acontecer: `presales_demand_documents.
+         * document_id` é `ON DELETE SET NULL` (decisão da 0074, para que apagar o documento não
+         * apague o registro de que ele foi enviado), então depois do delete não haveria mais como
+         * saber quais deles tinham ido para o pré-vendas.
+         */
+        const enviados = rows.length
+          ? await trx
+              .selectFrom("presales_demand_documents")
+              .select(["document_id as documentId"])
+              .where(
+                "document_id",
+                "in",
+                rows.map((r) => r.id),
+              )
+              .execute()
+          : [];
+        const alvosDoExpurgo = [...new Set(enviados.map((e) => e.documentId).filter((id): id is string => Boolean(id)))];
+
         for (const row of rows) {
           await deleteStoredFile(storageRoot, organizationId, row.storageKey, result);
         }
@@ -175,6 +227,13 @@ async function purgeTenantData(
           .deleteFrom("documents")
           .where("created_at", "<", limit)
           .executeTakeFirst();
+
+        if (alvosDoExpurgo.length > 0) {
+          // Depois do delete local, e nunca antes: mandar o outro lado apagar uma cópia de algo
+          // que continua vivo aqui inverteria a cascata. E o resultado é REGISTRADO no ledger
+          // desta varredura, porque um expurgo que não alcançou o outro lado precisa aparecer.
+          expurgosPendentes.push(...alvosDoExpurgo);
+        }
         return Number(deleted.numDeletedRows);
       }
       case "calendar_events": {

@@ -129,6 +129,10 @@ const TABLE_ORDER = [
   // que o teste de round-trip pegou nesta fase, que é o motivo de este aviso existir.
   "presales_proposal_provenance",
   "opportunity_value_trail",
+  // F7 do doc 16 (migration 0078) — cópia deliberada da lista de `tenant-export.ts`, mesma
+  // posição: o pedido de cancelamento com o líder direto que decidiu. Acrescentá-la só no
+  // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
+  "presales_demand_cancellations",
 ] as const;
 
 /**

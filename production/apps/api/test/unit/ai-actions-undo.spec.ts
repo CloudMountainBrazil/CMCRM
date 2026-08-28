@@ -32,7 +32,17 @@ import {
  * partir do estado gravado, mesmo padrão de `createSyntheticTask`/`createSyntheticPerson`.
  */
 function buildAiActions(): AiActionsService {
-  const opportunities = new OpportunitiesService(getAppDb());
+  /*
+   * F7 do doc 16: `OpportunitiesService` passou a AVISAR o PreSales quando a oportunidade muda
+   * (D27) — inclusive quando quem move é o reversor de ação de IA, e isso está certo: desfazer
+   * uma mudança de etapa é uma mudança de etapa. O que o reversor não pode é depender do outro
+   * produto, então aqui entra um dublê que não faz nada.
+   *
+   * Sem ele o teste quebrava com "Cannot read properties of undefined" — e o motivo é o de
+   * sempre: um construtor que ganha dependência quebra quem o constrói à mão.
+   */
+  const presalesMudo = { avisarMudancaDaOportunidade: async () => undefined } as never;
+  const opportunities = new OpportunitiesService(getAppDb(), null as never, presalesMudo);
   const leads = new LeadsService(getAppDb(), opportunities);
   // `resolveTaskScopeCondition` só usa `resolveViewer`/`resolveScopeCondition` (consulta
   // `users`/`permission_profiles`/`teams` direto) — não toca companies/opportunities/people/

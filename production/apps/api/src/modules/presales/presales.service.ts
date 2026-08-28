@@ -8,7 +8,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 import { gerarTextoViaGateway } from "ai-gateway";
 import {
   lerEstadoDoPar,
@@ -27,6 +27,13 @@ import {
   type ProjectSheet,
 } from "./presales-sheet.js";
 import { calcularMediaDaEquipe, type EventoParaMedia } from "./presales-response-times.js";
+import {
+  chaveDaAtualizacao,
+  demandasAtualizaveis,
+  novoIdDePedido,
+  resolverLiderDireto,
+  retratoDaOportunidade,
+} from "./presales-lifecycle.js";
 
 /**
  * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014) — o envio da
@@ -319,11 +326,46 @@ export class PresalesService {
         )
         .execute();
 
+      // F7 (D18): os pedidos de cancelamento vêm junto, pela mesma razão da timeline — o painel
+      // só faz sentido inteiro, e quem aprova precisa ver o pedido no mesmo lugar em que vê a
+      // demanda.
+      const cancelamentos = await trx
+        .selectFrom("presales_demand_cancellations as c")
+        .leftJoin("users as solicitante", "solicitante.id", "c.requested_by_user_id")
+        .leftJoin("users as aprovador", "aprovador.id", "c.approver_user_id")
+        .leftJoin("users as decisor", "decisor.id", "c.decided_by_user_id")
+        .select([
+          "c.id as id",
+          "c.demand_id as demandId",
+          "c.justification as justification",
+          "c.status as status",
+          "c.approver_kind as approverKind",
+          "c.approver_user_id as approverUserId",
+          "c.outcome as outcome",
+          "c.sent_at as sentAt",
+          "c.send_error as sendError",
+          "c.acknowledged_at as acknowledgedAt",
+          "c.decided_at as decidedAt",
+          "c.decision_note as decisionNote",
+          "c.created_at as createdAt",
+          "solicitante.name as requestedByName",
+          "aprovador.name as approverName",
+          "decisor.name as decidedByName",
+        ])
+        .where(
+          "c.demand_id",
+          "in",
+          demandas.map((d) => d.id),
+        )
+        .orderBy("c.created_at", "desc")
+        .execute();
+
       return demandas.map((d) => ({
         ...d,
         documentos: docs.filter((doc) => doc.demandId === d.id),
         eventos: eventos.filter((e) => e.demandId === d.id),
         projeto: retratos.find((r) => r.demandId === d.id) ?? null,
+        cancelamentos: cancelamentos.filter((c) => c.demandId === d.id),
       }));
     });
   }
@@ -652,6 +694,297 @@ export class PresalesService {
   }
 
   // -------------------------------------------------------------------------------------------
+
+  // ═══ F7 — o ciclo de vida (D18, D27, D29) ══════════════════════════════════
+
+  /**
+   * O vendedor pede o cancelamento da demanda; o LÍDER DIRETO decide (D18).
+   *
+   * O pedido nasce `pendente` e não sai daqui: nada é mandado ao PreSales antes da aprovação.
+   * Contar ao outro lado um cancelamento que o líder ainda pode recusar tiraria alguém do
+   * trabalho por um fato que talvez nunca aconteça — é a mesma decisão que o PreSales tomou ao
+   * NÃO empurrar `returned` enquanto a devolução espera o gerente dele.
+   */
+  async pedirCancelamento(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    demandId: string,
+    justification: string,
+  ) {
+    const texto = (justification ?? "").trim();
+    if (texto.length < 10) {
+      // A mesma régua que o outro lado exige no contrato (`minLength: 10`). Recusar aqui é o que
+      // impede o pedido de nascer, ser aprovado por alguém e só então ser recusado lá.
+      throw new UnprocessableEntityException(
+        "a justificativa do cancelamento precisa ter ao menos 10 caracteres (D18)",
+      );
+    }
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const demanda = await trx
+        .selectFrom("presales_demands")
+        .select([
+          "id",
+          "opportunity_id as opportunityId",
+          "delivery_status as deliveryStatus",
+          "remote_status as remoteStatus",
+          "source",
+        ])
+        .where("id", "=", demandId)
+        .executeTakeFirst();
+      if (!demanda) throw new NotFoundException("demanda não encontrada");
+      if (demanda.deliveryStatus !== "entregue") {
+        throw new BadRequestException(
+          `esta demanda está em '${demanda.deliveryStatus}' e não chegou ao PreSales: não há o que cancelar lá`,
+        );
+      }
+      if (
+        demanda.remoteStatus &&
+        ["returned", "cancelled", "completed"].includes(demanda.remoteStatus)
+      ) {
+        throw new BadRequestException(
+          `esta demanda já está em '${demanda.remoteStatus}' no PreSales: não há mais o que cancelar`,
+        );
+      }
+
+      const solicitante = await trx
+        .selectFrom("users")
+        .select(["id", "name"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
+      if (!solicitante) throw new NotFoundException("usuário não encontrado nesta organização");
+
+      const lider = await resolverLiderDireto(trx, solicitante.id);
+      if (!lider.userId) {
+        // Sem líder e sem administrador, a D18 não tem como se cumprir. Recusar é melhor do que
+        // aprovar sozinho: "sempre com aprovação do líder direto" não admite exceção silenciosa.
+        throw new BadRequestException(
+          "não há líder direto nem administrador nesta organização para aprovar o cancelamento (D18)",
+        );
+      }
+
+      const id = novoIdDePedido();
+      try {
+        await trx
+          .insertInto("presales_demand_cancellations")
+          .values({
+            id,
+            organization_id: tenantContext.organizationId,
+            demand_id: demanda.id,
+            opportunity_id: demanda.opportunityId,
+            requested_by_user_id: solicitante.id,
+            justification: texto,
+            status: "pendente",
+            approver_user_id: lider.userId,
+            approver_kind: lider.kind,
+          })
+          .execute();
+      } catch (err) {
+        // O índice único PARCIAL da 0078 é quem decide, e não a leitura acima: dois cliques no
+        // mesmo segundo passariam por qualquer leitura-antes-de-escrever.
+        const codigo = (err as { code?: string })?.code;
+        if (codigo === "23505") {
+          throw new BadRequestException(
+            "já existe um pedido de cancelamento aguardando decisão nesta demanda",
+          );
+        }
+        throw err;
+      }
+
+      const quemPediu = solicitante.name ?? "Um vendedor";
+      await this.avisar(trx, tenantContext.organizationId, lider.userId, {
+        title: "Cancelamento de demanda aguardando sua aprovação",
+        body: `${quemPediu} pediu o cancelamento de uma demanda de pré-vendas: ${texto}`,
+        opportunityId: demanda.opportunityId,
+        sourceId: id,
+      });
+
+      return {
+        id,
+        status: "pendente",
+        approver: { id: lider.userId, name: lider.name, kind: lider.kind },
+      };
+    });
+  }
+
+  /**
+   * O líder direto decide. Aprovado, o cancelamento vai ao PreSales pelo worker.
+   *
+   * Quem decide é o aprovador RESOLVIDO no momento do pedido — ou um administrador, que é a saída
+   * para o pedido cujo aprovador saiu da empresa. Um pedido que ninguém pode decidir é um pedido
+   * que fica aberto para sempre, e o vendedor não teria a quem recorrer.
+   */
+  async decidirCancelamento(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    cancellationId: string,
+    decisao: { aprovado: boolean; note?: string },
+  ) {
+    await withTenant(this.db, tenantContext, async (trx) => {
+      const linha = await trx
+        .selectFrom("presales_demand_cancellations")
+        .select([
+          "id",
+          "demand_id as demandId",
+          "opportunity_id as opportunityId",
+          "status",
+          "approver_user_id as approverUserId",
+          "requested_by_user_id as requestedBy",
+        ])
+        .where("id", "=", cancellationId)
+        .executeTakeFirst();
+      if (!linha) throw new NotFoundException("pedido de cancelamento não encontrado");
+      if (linha.status !== "pendente") {
+        throw new BadRequestException(`este pedido já foi ${linha.status}`);
+      }
+
+      const decisor = await trx
+        .selectFrom("users")
+        .select(["id", "name", "role"])
+        .where("email", "=", viewerEmail)
+        .executeTakeFirst();
+      if (!decisor) throw new NotFoundException("usuário não encontrado nesta organização");
+      if (decisor.id !== linha.approverUserId && decisor.role !== "org_admin") {
+        throw new BadRequestException(
+          "só o líder direto que o pedido nomeou, ou um administrador, pode decidir",
+        );
+      }
+
+      await trx
+        .updateTable("presales_demand_cancellations")
+        .set({
+          status: decisao.aprovado ? "aprovado" : "recusado",
+          decided_by_user_id: decisor.id,
+          decided_at: new Date().toISOString(),
+          decision_note: decisao.note?.trim() || null,
+        })
+        .where("id", "=", cancellationId)
+        .where("status", "=", "pendente")
+        .execute();
+
+      if (linha.requestedBy) {
+        const motivoDaRecusa = decisao.note ? `: ${decisao.note}` : ".";
+        const quemDecidiu = decisor.name ?? "O líder";
+        await this.avisar(trx, tenantContext.organizationId, linha.requestedBy, {
+          title: decisao.aprovado ? "Cancelamento aprovado" : "Cancelamento recusado",
+          body: decisao.aprovado
+            ? `${quemDecidiu} aprovou o cancelamento; o pré-vendas foi avisado.`
+            : `${quemDecidiu} recusou o cancelamento${motivoDaRecusa}`,
+          opportunityId: linha.opportunityId,
+          sourceId: cancellationId,
+        });
+      }
+
+      return linha;
+    });
+
+    if (decisao.aprovado) {
+      // Só agora sai daqui — e sai pelo worker, com retentativa: o PreSales pode estar fora do ar,
+      // e a decisão do líder não pode depender disso.
+      await this.temporal.cancelarDemanda({
+        organizationId: tenantContext.organizationId,
+        cancellationId,
+      });
+    }
+
+    return { id: cancellationId, status: decisao.aprovado ? "aprovado" : "recusado" };
+  }
+
+  /**
+   * A oportunidade mudou depois do envio: o PreSales é AVISADO (D27), e a perda é um caso disto
+   * (D29).
+   *
+   * Nunca lança para quem chamou. Quem chama é o fluxo do CRM — mover a oportunidade de etapa,
+   * editar o valor —, e esse trabalho não pode falhar porque a integração está fora do ar. É a
+   * mesma regra que atravessa a frente inteira, e o preço é dito em voz alta: com o PreSales
+   * inalcançável, o worker retenta; esgotadas as tentativas, a atualização não chega e o
+   * pré-vendas continua com o retrato anterior, que é o que ele tinha antes de qualquer coisa.
+   */
+  async avisarMudancaDaOportunidade(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string,
+    nota: string,
+  ): Promise<void> {
+    try {
+      const alvos = await demandasAtualizaveis(this.db, tenantContext, opportunityId);
+      if (alvos.length === 0) return;
+
+      const contexto = await withTenant(this.db, tenantContext, async (trx) => {
+        const oportunidade = await trx
+          .selectFrom("opportunities")
+          .leftJoin("stages", "stages.id", "opportunities.stage_id")
+          .select([
+            "opportunities.id",
+            "opportunities.name",
+            "opportunities.deal_type as dealType",
+            "opportunities.value",
+            "opportunities.currency",
+            "opportunities.probability",
+            "opportunities.expected_close_date as expectedCloseDate",
+            "opportunities.risks",
+            "opportunities.origin",
+            "stages.name as stageName",
+          ])
+          .where("opportunities.id", "=", opportunityId)
+          .executeTakeFirst();
+        const autor = await trx
+          .selectFrom("users")
+          .select(["id", "name"])
+          .where("email", "=", viewerEmail)
+          .executeTakeFirst();
+        return { oportunidade, autor };
+      });
+      if (!contexto.oportunidade) return;
+
+      const agora = new Date();
+      const corpo = {
+        opportunity: retratoDaOportunidade(contexto.oportunidade as never),
+        ...(contexto.autor
+          ? { changed_by: { crm_user_id: contexto.autor.id, name: contexto.autor.name ?? "CRM" } }
+          : {}),
+        changed_at: agora.toISOString(),
+        note: nota,
+      };
+
+      for (const alvo of alvos) {
+        await this.temporal.atualizarDemanda({
+          organizationId: tenantContext.organizationId,
+          demandId: alvo.id,
+          idempotencyKey: chaveDaAtualizacao(alvo.id, agora),
+          corpo,
+        });
+      }
+    } catch (err) {
+      this.logger.warn(
+        `cdc16 F7: falha ao avisar o PreSales sobre a mudança da oportunidade ${opportunityId}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
+
+  /** Um aviso no sino, no mesmo formato que a porta de entrada já usa desde a F3. */
+  private async avisar(
+    trx: Transaction<Database>,
+    organizationId: string,
+    userId: string,
+    aviso: { title: string; body: string; opportunityId: string; sourceId: string },
+  ): Promise<void> {
+    await trx
+      .insertInto("notifications")
+      .values({
+        organization_id: organizationId,
+        user_id: userId,
+        kind: "presales_demand",
+        title: aviso.title,
+        body: aviso.body,
+        route: `/opportunities/${aviso.opportunityId}`,
+        source_table: "presales_demand_cancellations",
+        source_id: aviso.sourceId,
+      })
+      .execute();
+  }
 
   private async carregarContexto(tenantContext: TenantContext, opportunityId: string) {
     return withTenant(this.db, tenantContext, async (trx) => {

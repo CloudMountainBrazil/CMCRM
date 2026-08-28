@@ -21,10 +21,18 @@ import {
   verificarParDoPresales,
   type EntregaResultado,
   type UploadResultado,
+  atualizarDemandaNoPresales,
+  cancelarDemandaNoPresales,
+  expurgarNoPresales,
+  type AtualizacaoResultado,
+  type CancelamentoResultado,
+  type ExpurgoResultado,
 } from "./presales/delivery.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
 export type { EntregaResultado, UploadResultado };
+// F7 do doc 16 — os workflows do ciclo de vida declaram estes três como retorno.
+export type { AtualizacaoResultado, CancelamentoResultado, ExpurgoResultado };
 import { transcreverViaGateway, gerarEmbeddingsViaGateway, type GatewayOptions, type NaturezaDaChamada, type Atribuicao } from "ai-gateway";
 import { deleteObject, readStoredObject } from "./storage/filesystem-storage.js";
 import { purgeSubjectAuditTrail, runRetentionSweep, type RetentionSweepResult } from "./privacy/retention-sweep.js";
@@ -3134,4 +3142,39 @@ export async function verificarParPresalesActivity(): Promise<{
   erro: string | null;
 }> {
   return verificarParDoPresales(getDb());
+}
+
+// F7 do doc 16 — o ciclo de vida. Mesma fronteira fina: a lógica vive em `presales/delivery.ts`.
+
+export interface AtualizarDemandaInput {
+  organizationId: string;
+  demandId: string;
+  idempotencyKey: string;
+  corpo: unknown;
+}
+
+export async function atualizarDemandaPresalesActivity(
+  input: AtualizarDemandaInput,
+): Promise<AtualizacaoResultado> {
+  return atualizarDemandaNoPresales(getDb(), input);
+}
+
+export interface CancelarDemandaInput {
+  organizationId: string;
+  cancellationId: string;
+}
+
+export async function cancelarDemandaPresalesActivity(
+  input: CancelarDemandaInput,
+): Promise<CancelamentoResultado> {
+  return cancelarDemandaNoPresales(getDb(), input);
+}
+
+export interface ExpurgarInput {
+  reason: "retention" | "data_subject_request";
+  targets: Array<{ kind: "document" | "company"; crm_id: string }>;
+}
+
+export async function expurgarPresalesActivity(input: ExpurgarInput): Promise<ExpurgoResultado> {
+  return expurgarNoPresales(getDb(), input);
 }

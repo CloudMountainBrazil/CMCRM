@@ -1,7 +1,16 @@
 import type { Kysely } from "kysely";
 import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
 import { readStoredObject } from "../storage/filesystem-storage.js";
-import { criarDemanda, lerDemanda, subirConteudo, verificarPar, PortaIndisponivelError } from "./port-client.js";
+import {
+  atualizarDemanda,
+  cancelarDemanda,
+  criarDemanda,
+  expurgar,
+  lerDemanda,
+  subirConteudo,
+  verificarPar,
+  PortaIndisponivelError,
+} from "./port-client.js";
 
 /**
  * F2 do doc 16 — a entrega da demanda ao PreSales, em segundo plano e com retentativa (D10).
@@ -335,6 +344,253 @@ export async function reconciliarDemanda(
       .execute();
   });
   return { ok: true, status: r.status, remoteStatus: r.corpo.status };
+}
+
+
+// ═══ F7 — o ciclo de vida: atualização, cancelamento e expurgo ═══════════════
+//
+// As três saem daqui, e não da API, pela mesma razão de sempre nesta frente: são chamadas de rede
+// para outro produto, e prender a transação de quem clicou pelo tempo da rede do outro lado faria
+// o trabalho DAQUI falhar por um problema DE LÁ. O caso oposto — a busca de empresa da F6, em que
+// há uma pessoa parada na tela esperando o resultado — continua sendo síncrono, e é a exceção que
+// confirma a regra.
+
+export interface AtualizacaoResultado {
+  ok: boolean;
+  status: number;
+  desfecho: "aceita" | "encerrada" | "recusada" | "sem_par";
+  pendingUpdates: number | null;
+  detalhe: string | null;
+}
+
+/**
+ * F7 (D27/D29): manda ao PreSales o que mudou na oportunidade depois do envio.
+ *
+ * O corpo vem PRONTO de quem chamou — a API monta o retrato no instante do fato, que é quando ele
+ * é verdade. Montá-lo aqui leria a oportunidade de novo, mais tarde, e mandaria um retrato que já
+ * não é o da mudança que disparou a chamada.
+ *
+ * `409 demand_closed` NÃO é falha desta chamada: significa que a demanda acabou do outro lado, e
+ * insistir não muda isso. É registrado e o desfecho é `encerrada` — a diferença importa para a
+ * tela, que precisa dizer "não havia mais o que atualizar", e não "falhou".
+ */
+export async function atualizarDemandaNoPresales(
+  db: Kysely<Database>,
+  input: { organizationId: string; demandId: string; idempotencyKey: string; corpo: unknown },
+): Promise<AtualizacaoResultado> {
+  const demanda = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .selectFrom("presales_demands")
+      .select(["id", "demand_ref", "delivery_status"])
+      .where("id", "=", input.demandId)
+      .executeTakeFirst(),
+  );
+  if (!demanda) {
+    return { ok: false, status: 0, desfecho: "recusada", pendingUpdates: null, detalhe: "demanda não encontrada" };
+  }
+  // Uma demanda que nunca foi entregue não tem o que atualizar do outro lado — e uma ESPELHO (F6)
+  // nunca viajou daqui. Nos dois casos o PATCH responderia 404, e a chamada é dispensada antes.
+  if (demanda.delivery_status !== "entregue") {
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      pendingUpdates: null,
+      detalhe: `a demanda está em '${demanda.delivery_status}': não há o que atualizar do outro lado`,
+    };
+  }
+
+  const pairKey = await chaveOuNada(db);
+  if (!pairKey) {
+    return { ok: false, status: 0, desfecho: "sem_par", pendingUpdates: null, detalhe: "sem chave do par" };
+  }
+
+  const r = await atualizarDemanda(pairKey, demanda.demand_ref, input.idempotencyKey, input.corpo);
+
+  if (r.status === 202) {
+    const pendentes = r.corpo?.pending_updates ?? 0;
+    await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+      await trx
+        .updateTable("presales_demands")
+        .set({ remote_pending_updates: pendentes, last_patch_at: new Date().toISOString() })
+        .where("id", "=", input.demandId)
+        .execute();
+    });
+    return { ok: true, status: r.status, desfecho: "aceita", pendingUpdates: pendentes, detalhe: null };
+  }
+
+  if (r.status === 409 && r.corpo?.error === "demand_closed") {
+    return {
+      ok: false,
+      status: r.status,
+      desfecho: "encerrada",
+      pendingUpdates: null,
+      detalhe: motivo(r.corpo, r.bruto),
+    };
+  }
+
+  if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422) {
+    return {
+      ok: false,
+      status: r.status,
+      desfecho: "recusada",
+      pendingUpdates: null,
+      detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}`,
+    };
+  }
+  throw new PortaIndisponivelError(`o PreSales respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+}
+
+export interface CancelamentoResultado {
+  ok: boolean;
+  status: number;
+  /** Os dois desfechos do contrato, mais os de erro. */
+  desfecho: "cancelled" | "cancellation_requested" | "encerrada" | "recusada" | "sem_par";
+  detalhe: string | null;
+}
+
+/**
+ * F7 (D18): manda ao PreSales o cancelamento que o líder direto já aprovou AQUI.
+ *
+ * A alçada é conferida deste lado, e é aqui que ela pode ser conferida: quem sabe quem é o líder
+ * de quem são as equipes, a hierarquia e o papel de administrador desta organização. O outro lado
+ * recebe `approved_by` e o guarda — pedir a ele que valide o organograma de uma organização que
+ * ele não conhece seria teatro de controle.
+ */
+export async function cancelarDemandaNoPresales(
+  db: Kysely<Database>,
+  input: { organizationId: string; cancellationId: string },
+): Promise<CancelamentoResultado> {
+  const pedido = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
+    trx
+      .selectFrom("presales_demand_cancellations as c")
+      .innerJoin("presales_demands as d", "d.id", "c.demand_id")
+      .leftJoin("users as aprovador", "aprovador.id", "c.decided_by_user_id")
+      .select([
+        "c.id as id",
+        "c.justification as justification",
+        "c.status as status",
+        "c.decided_by_user_id as decidedBy",
+        "aprovador.name as approverName",
+        "aprovador.email as approverEmail",
+        "d.demand_ref as demandRef",
+        "d.delivery_status as deliveryStatus",
+      ])
+      .where("c.id", "=", input.cancellationId)
+      .executeTakeFirst(),
+  );
+  if (!pedido) return { ok: false, status: 0, desfecho: "recusada", detalhe: "pedido de cancelamento não encontrado" };
+  if (pedido.status !== "aprovado") {
+    return { ok: false, status: 0, desfecho: "recusada", detalhe: `o pedido está em '${pedido.status}'` };
+  }
+  if (pedido.deliveryStatus !== "entregue") {
+    return {
+      ok: false,
+      status: 0,
+      desfecho: "recusada",
+      detalhe: `a demanda está em '${pedido.deliveryStatus}': não há o que cancelar do outro lado`,
+    };
+  }
+
+  const pairKey = await chaveOuNada(db);
+  if (!pairKey) return { ok: false, status: 0, desfecho: "sem_par", detalhe: "sem chave do par" };
+
+  const r = await cancelarDemanda(pairKey, pedido.demandRef, {
+    justification: pedido.justification,
+    approved_by: {
+      crm_user_id: pedido.decidedBy ?? "",
+      name: pedido.approverName ?? "Líder direto",
+      ...(pedido.approverEmail ? { email: pedido.approverEmail } : {}),
+    },
+  });
+
+  const agora = new Date().toISOString();
+  if (r.status === 200) {
+    const desfecho = r.corpo?.outcome === "cancelled" ? "cancelled" : "cancellation_requested";
+    await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+      await trx
+        .updateTable("presales_demand_cancellations")
+        .set({ sent_at: agora, outcome: desfecho, send_error: null })
+        .where("id", "=", input.cancellationId)
+        .execute();
+      // O ciclo da demanda quem move é o EVENTO que volta (`cancellation_ack`), e não esta
+      // resposta: o outro lado é o dono do estado dele. O que se guarda aqui é o desfecho do
+      // PEDIDO — se ele foi executado na hora ou se ficou com quem assumiu.
+    });
+    return { ok: true, status: r.status, desfecho, detalhe: null };
+  }
+
+  const detalhe = `${r.status}: ${motivo(r.corpo, r.bruto)}`;
+  if (r.status === 400 || r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422) {
+    await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+      await trx
+        .updateTable("presales_demand_cancellations")
+        .set({ sent_at: agora, send_error: detalhe })
+        .where("id", "=", input.cancellationId)
+        .execute();
+    });
+    return {
+      ok: false,
+      status: r.status,
+      desfecho: r.status === 409 ? "encerrada" : "recusada",
+      detalhe,
+    };
+  }
+  throw new PortaIndisponivelError(`o PreSales respondeu ${r.status}: ${motivo(r.corpo, r.bruto)}`);
+}
+
+export interface ExpurgoResultado {
+  ok: boolean;
+  status: number;
+  purged: Array<{ crm_id: string; deleted: number }>;
+  executedAt: string | null;
+  detalhe: string | null;
+}
+
+/**
+ * F7 (D35): o expurgo em cascata, quando o CRM apaga documento ou empresa.
+ *
+ * Nunca lança por recusa do outro lado, e é decisão: quem chama é a VARREDURA DE RETENÇÃO, que já
+ * apagou o dado daqui quando chega neste ponto. Uma exceção aqui abortaria a varredura no meio e
+ * deixaria metade da política de retenção por aplicar — trocando um expurgo que não alcançou o
+ * outro lado por um que não aconteceu de lado nenhum. O que ela faz é devolver o desfecho, e quem
+ * chamou registra.
+ */
+export async function expurgarNoPresales(
+  db: Kysely<Database>,
+  input: {
+    reason: "retention" | "data_subject_request";
+    targets: Array<{ kind: "document" | "company"; crm_id: string }>;
+  },
+): Promise<ExpurgoResultado> {
+  if (input.targets.length === 0) {
+    return { ok: true, status: 0, purged: [], executedAt: null, detalhe: "nenhum alvo" };
+  }
+  const pairKey = await chaveOuNada(db);
+  if (!pairKey) {
+    return { ok: false, status: 0, purged: [], executedAt: null, detalhe: "sem chave do par" };
+  }
+  try {
+    const r = await expurgar(pairKey, input);
+    if (r.status === 200) {
+      return {
+        ok: true,
+        status: r.status,
+        purged: r.corpo?.purged ?? [],
+        executedAt: r.corpo?.executed_at ?? null,
+        detalhe: null,
+      };
+    }
+    return { ok: false, status: r.status, purged: [], executedAt: null, detalhe: `${r.status}: ${motivo(r.corpo, r.bruto)}` };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      purged: [],
+      executedAt: null,
+      detalhe: err instanceof Error ? err.message : String(err),
+    };
+  }
 }
 
 function getStorageRoot(): string {

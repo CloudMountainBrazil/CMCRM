@@ -18,6 +18,20 @@ export interface PresalesDemandDeliveryInput {
   demandDocumentIds: string[];
 }
 
+/** F7 — mantenha em sincronia com `PresalesDemandUpdateInput` de `infra/temporal/src/workflows.ts`. */
+export interface PresalesDemandUpdateInput {
+  organizationId: string;
+  demandId: string;
+  idempotencyKey: string;
+  corpo: unknown;
+}
+
+/** F7 — mantenha em sincronia com `PresalesDemandCancelInput` de `infra/temporal/src/workflows.ts`. */
+export interface PresalesDemandCancelInput {
+  organizationId: string;
+  cancellationId: string;
+}
+
 const TASK_QUEUE = process.env.TEMPORAL_TASK_QUEUE ?? "cmcrm-prod-crm";
 
 @Injectable()
@@ -57,6 +71,49 @@ export class PresalesTemporalClientService implements OnModuleDestroy {
     } catch (err) {
       if (err instanceof WorkflowExecutionAlreadyStartedError) {
         this.logger.log(`entrega da demanda ${input.demandId} já em andamento — ignorado`);
+        return;
+      }
+      throw err;
+    }
+  }
+
+  /**
+   * F7 (D27/D29): a atualização pós-envio, uma por demanda alcançável.
+   *
+   * `workflowId` derivado da CHAVE DE IDEMPOTÊNCIA, e não só da demanda: uma oportunidade pode
+   * mudar duas vezes no mesmo minuto, e um id por demanda faria a segunda mudança ser engolida
+   * como "já em andamento" — que é exatamente o que o id por demanda faz de certo na ENTREGA, e
+   * de errado aqui.
+   */
+  async atualizarDemanda(input: PresalesDemandUpdateInput): Promise<void> {
+    const client = await this.getClient();
+    try {
+      await client.start("presalesDemandUpdateWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `presales-update-${input.idempotencyKey}`,
+        args: [input],
+      });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionAlreadyStartedError) {
+        this.logger.log(`atualização ${input.idempotencyKey} já em andamento — ignorado`);
+        return;
+      }
+      throw err;
+    }
+  }
+
+  /** F7 (D18): o cancelamento aprovado pelo líder direto, a caminho do PreSales. */
+  async cancelarDemanda(input: PresalesDemandCancelInput): Promise<void> {
+    const client = await this.getClient();
+    try {
+      await client.start("presalesDemandCancelWorkflow", {
+        taskQueue: TASK_QUEUE,
+        workflowId: `presales-cancel-${input.cancellationId}`,
+        args: [input],
+      });
+    } catch (err) {
+      if (err instanceof WorkflowExecutionAlreadyStartedError) {
+        this.logger.log(`cancelamento ${input.cancellationId} já em andamento — ignorado`);
         return;
       }
       throw err;

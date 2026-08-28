@@ -195,7 +195,8 @@ export interface DemandaDto {
   id: string;
   demandRef: string;
   sequence: number;
-  deliveryStatus: "pendente" | "entregando" | "entregue" | "falhou";
+  /** F6 acrescentou `espelho`: a demanda que nasceu do outro lado e nunca foi entregue daqui. */
+  deliveryStatus: "pendente" | "entregando" | "entregue" | "falhou" | "espelho";
   deliveryError: string | null;
   deliveryAttempts: number;
   deliveredAt: string | null;
@@ -215,6 +216,34 @@ export interface DemandaDto {
   eventos: DemandaEventoDto[];
   /** F3: o retrato do projeto vinculado, ou `null` enquanto o PreSales não mandou nenhum. */
   projeto: DemandaProjetoDto | null;
+  /** F5/F7: quantas atualizações pós-envio (D27) o pré-vendas ainda não decidiu. */
+  remotePendingUpdates: number;
+  /** F7: quando a última atualização pós-envio saiu daqui. */
+  lastPatchAt: string | null;
+  /** F7 (D18): os pedidos de cancelamento desta demanda, do mais recente ao mais antigo. */
+  cancelamentos: DemandaCancelamentoDto[];
+}
+
+/** F7 (D18) — o pedido de cancelamento e o veredito do líder direto. */
+export interface DemandaCancelamentoDto {
+  id: string;
+  demandId: string;
+  justification: string;
+  status: "pendente" | "aprovado" | "recusado";
+  /** De que régua da D18 o aprovador saiu. */
+  approverKind: "team_manager" | "org_admin";
+  approverUserId: string | null;
+  approverName: string | null;
+  requestedByName: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  /** O que o PreSales respondeu: cancelou na hora, ou registrou o pedido de encerramento. */
+  outcome: "cancelled" | "cancellation_requested" | null;
+  sentAt: string | null;
+  sendError: string | null;
+  acknowledgedAt: string | null;
+  createdAt: string;
 }
 
 export function getPresalesStatus(): Promise<PresalesStatusDto> {
@@ -276,6 +305,27 @@ export function reconcilePresalesDemand(
   demandId: string,
 ): Promise<{ ok: boolean; status: number; remoteStatus: string | null }> {
   return apiPost(`/presales/demands/${demandId}/reconcile`);
+}
+
+/** F7 (D18): pede o cancelamento — nasce PENDENTE e nada sai daqui até o líder aprovar. */
+export function requestPresalesCancellation(
+  demandId: string,
+  justification: string,
+): Promise<{
+  id: string;
+  status: string;
+  approver: { id: string; name: string | null; kind: string };
+}> {
+  return apiPost(`/presales/demands/${demandId}/cancel`, { justification });
+}
+
+/** F7 (D18): o veredito do líder direto. Aprovado, o worker leva ao PreSales. */
+export function decidePresalesCancellation(
+  cancellationId: string,
+  aprovado: boolean,
+  note?: string,
+): Promise<{ id: string; status: string }> {
+  return apiPost(`/presales/cancellations/${cancellationId}/decide`, { aprovado, note });
 }
 
 /** Rótulos do ciclo da Demanda do outro lado (`DemandState.status` da spec). */
