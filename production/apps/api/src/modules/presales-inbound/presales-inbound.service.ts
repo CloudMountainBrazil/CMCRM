@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
@@ -12,8 +12,16 @@ import {
   tituloDoMarco,
   TRANSICAO,
   validarEstadoDoProjeto,
+  validarBuscaDeEmpresa,
+  validarCriacaoDeEmpresa,
+  validarCriacaoDeOportunidade,
   validarEvento,
   validarProposta,
+  confiancaDoNome,
+  normalizarCnpj,
+  raizDoCnpj,
+  MAXIMO_DE_CANDIDATAS,
+  type TipoDeCasamento,
   type ErroDoContrato,
   type EstadoRemoto,
   type ItemDeProposta,
@@ -22,6 +30,8 @@ import {
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
+import { resolverPipelineEEtapa } from "../opportunities/pipeline-routing.js";
+import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import {
   concluirIdempotencia,
   hashDoCorpo,
@@ -61,6 +71,12 @@ export interface RespostaDaPorta {
 const ESCOPO_EVENTO = "demand_event";
 const ESCOPO_PROJETO = "demand_project";
 const ESCOPO_PROPOSTA = "demand_proposal";
+// F6: os dois caminhos de escrita do caminho secundário. Escopos próprios porque a chave é do
+// CHAMADOR e nada garante que ele não use a mesma para mensagens de espécies diferentes — o escopo
+// é o que impede que uma criação de empresa devolva a resposta guardada de uma criação de
+// oportunidade.
+const ESCOPO_EMPRESA = "company_create";
+const ESCOPO_OPORTUNIDADE = "opportunity_create";
 
 /**
  * Os estados de proposta em que o valor SOBRESCREVE o da oportunidade (D21).
@@ -112,6 +128,7 @@ export class PresalesInboundService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PresalesInboundEmailService) private readonly email: PresalesInboundEmailService,
     @Inject(ValueTrailService) private readonly trilha: ValueTrailService,
+    @Inject(CnpjEnrichmentService) private readonly enriquecimento: CnpjEnrichmentService,
   ) {}
 
   /**
@@ -1140,5 +1157,682 @@ export class PresalesInboundService {
       status: 201,
       corpo: { stored: true, sha256: sha, size_bytes: conteudo.length },
     };
+  }
+
+  // ─── F6: o caminho secundário ────────────────────────────────────────────────────────────────
+  //
+  // ## A decisão de segurança desta fase: sem `demand_ref`, o que resolve a organização
+  //
+  // Os cinco caminhos anteriores endereçam uma DEMANDA, e é ela que diz de que organização se
+  // trata (`resolverDemanda`, acima). Estes três não têm demanda: o pré-vendas está subindo um
+  // edital direto e ainda não existe nada dos dois lados. A chave do par resolve o PAR, e o par
+  // diz qual INSTALAÇÃO do CRM — mas uma instalação hospeda muitas organizações (521 nesta, no dia
+  // em que a fase abriu), e escrever em qualquer uma delas porque a chave é válida seria dar à
+  // chave do par um alcance que ela nunca teve.
+  //
+  // A resposta é: **a organização é declarada por quem chama, e conferida contra as organizações
+  // que JÁ EXERCERAM ESTE PAR — as que mandaram ao menos uma demanda por ele.**
+  //
+  // É a mesma regra que a F3 escreveu para a direção oposta ("só se chama de volta um par que já
+  // foi exercido de verdade"), aplicada aqui. Ela é grounded em fato observado, e não numa
+  // configuração: a organização que enviou uma demanda para aquela instalação do PreSales já lhe
+  // confiou empresa, oportunidade, valor, margem e o edital inteiro. Devolver a ela o direito de
+  // receber uma empresa nova é estritamente menos do que ela já deu.
+  //
+  // **O que NÃO serve de âncora, e por quê.** `integration_settings.enabled` da entrada `presales`
+  // parece o lugar óbvio, e não é: a F4 decidiu ao aplicar a D37 que aquele campo **não liga a
+  // integração** — o par é declarado no CMSaaS (D01) e a chave chega pela licença (D39) —, ele só
+  // libera a tela de Propostas. Usá-lo como consentimento faria a fase contradizer, em código, o
+  // que a fase anterior escreveu; e, medido em 27/08, a organização que de fato usa o par nesta
+  // instalação não o tem ligado, enquanto seis organizações de e2e o têm.
+  //
+  // Três consequências, e cada uma é deliberada:
+  //
+  // 1. **Uma só elegível resolve sozinha.** É o caso de toda instalação real, e pedir um cabeçalho
+  //    para escolher entre uma opção seria cerimônia.
+  // 2. **Nenhuma elegível é 409, e não 404.** Dizer "não encontrado" faria o outro lado procurar o
+  //    defeito no `demand_ref` que ele não mandou; o que aconteceu é que este par nunca carregou
+  //    demanda nenhuma, e a mensagem diz isso — junto do que fazer: mandar uma da tela do CRM.
+  //    Um par novo, portanto, começa pelo caminho PRINCIPAL, e é a ordem certa: o §6.1 do plano já
+  //    diz que o caminho secundário é a exceção, não o fluxo.
+  // 3. **Organização declarada e não elegível responde igual a organização inexistente.** Um 403
+  //    só para as duas, com a mesma mensagem: distinguir "existe e não habilitou" de "não existe"
+  //    devolveria, um id por vez, o mapa das organizações desta instalação.
+  //
+  // O que NÃO foi feito, e por quê: **não se abriu superfície de leitura nova**. A policy
+  // `presales_demands_select_scheduler` é a mesma que a F3 criou na 0075 e que `resolverDemanda`
+  // usa acima; `organizations_select_scheduler` é anterior a esta frente inteira. Um
+  // `withScheduler` largo aqui é exatamente o que a allowlist de `with-scheduler-allowlist.spec.ts`
+  // existe para impedir; este arquivo já está nela desde a F3, e a justificativa lá foi estendida
+  // para dizer também o que esta fase lê.
+
+  /**
+   * As organizações que já exerceram este par. É esta lista que o `/pair/verify` devolve.
+   *
+   * Duas colunas de `organizations` e uma de `presales_demands`, e nada mais — o envelope, que
+   * carrega o retrato comercial, não é tocado aqui.
+   */
+  async organizacoesElegiveis(): Promise<Array<{ id: string; name: string }>> {
+    return withScheduler(this.db, (trx) =>
+      trx
+        .selectFrom("presales_demands")
+        .innerJoin("organizations", "organizations.id", "presales_demands.organization_id")
+        .select(["organizations.id as id", "organizations.name as name"])
+        .distinct()
+        .orderBy("organizations.name", "asc")
+        .execute(),
+    );
+  }
+
+  private async resolverOrganizacao(
+    declarada: string | undefined,
+  ): Promise<{ ok: true; organizationId: string } | { ok: false; resposta: RespostaDaPorta }> {
+    const elegiveis = await this.organizacoesElegiveis();
+    const pedida = (declarada ?? "").trim();
+
+    if (pedida.length > 0) {
+      const achada = elegiveis.find((o) => o.id === pedida);
+      if (!achada) {
+        return {
+          ok: false,
+          resposta: erro(403, {
+            error: "organization_not_enabled",
+            message:
+              "This organization does not exist in this installation, or has never exchanged a demand through this pair.",
+          }),
+        };
+      }
+      return { ok: true, organizationId: achada.id };
+    }
+
+    if (elegiveis.length === 0) {
+      return {
+        ok: false,
+        resposta: erro(409, {
+          error: "no_organization_enabled",
+          message:
+            "This pair has never carried a demand; send one from the CRM first so the organization is known.",
+        }),
+      };
+    }
+    if (elegiveis.length > 1) {
+      return {
+        ok: false,
+        resposta: erro(409, {
+          error: "organization_required",
+          message:
+            "More than one organization has exchanged demands through this pair; declare which one in the X-Crm-Organization-Id header.",
+          details: elegiveis.map((o) => `${o.id} — ${o.name}`),
+        }),
+      };
+    }
+    const unica = elegiveis[0];
+    if (!unica) {
+      return {
+        ok: false,
+        resposta: erro(409, {
+          error: "no_organization_enabled",
+          message:
+            "This pair has never carried a demand; send one from the CRM first so the organization is known.",
+        }),
+      };
+    }
+    return { ok: true, organizationId: unica.id };
+  }
+
+  // ─── GET /companies/search ───────────────────────────────────────────────────────────────────
+
+  /**
+   * A busca que evita criar a segunda empresa.
+   *
+   * Três buscas, e a ordem entre elas é a ordem da certeza: CNPJ exato identifica o
+   * ESTABELECIMENTO e casa sozinho; a raiz identifica a EMPRESA e casa uma filial com a matriz —
+   * também sozinha, mas dizendo que é raiz, porque a pessoa precisa saber que achou a matriz e não
+   * a filial que ela procurava; o nome nunca casa sozinho (ADR 0001 §2.9), e o `confidence` existe
+   * para ORDENAR a lista que uma pessoa vai olhar.
+   *
+   * Cada candidata vem com as **oportunidades abertas** dela. É o campo que faz a diferença entre
+   * esta busca e uma listagem: quem está subindo um edital de um cliente que já tem oportunidade
+   * aberta quase sempre quer VINCULAR a ela, não abrir a segunda — e sem este campo ele não teria
+   * como saber que ela existe.
+   */
+  async buscarEmpresa(
+    _par: VerifiedPair,
+    organizacaoDeclarada: string | undefined,
+    query: Record<string, unknown>,
+  ): Promise<RespostaDaPorta> {
+    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    if (!org.ok) return org.resposta;
+
+    const validado = validarBuscaDeEmpresa(query);
+    if (!validado.ok) return erro(422, validado.erro);
+    const busca = validado.valor;
+
+    const tenant = { organizationId: org.organizationId };
+    const cnpj = normalizarCnpj(busca.tax_id);
+    const raizPedida = raizDoCnpj(busca.cnpj_root) ?? raizDoCnpj(busca.tax_id);
+
+    return withTenant(this.db, tenant, async (trx) => {
+      const selecao = [
+        "companies.id as id",
+        "companies.name as name",
+        "companies.legal_name as legalName",
+        "companies.tax_id as taxId",
+        "companies.cnpj_root as cnpjRoot",
+        "companies.owner_user_id as ownerUserId",
+        "users.name as ownerName",
+        "users.email as ownerEmail",
+      ] as const;
+
+      const base = () =>
+        trx
+          .selectFrom("companies")
+          .leftJoin("users", "users.id", "companies.owner_user_id")
+          .select(selecao);
+
+      let tipo: TipoDeCasamento = "none";
+      let achadas: Array<{
+        id: string;
+        name: string;
+        legalName: string | null;
+        taxId: string | null;
+        cnpjRoot: string | null;
+        ownerUserId: string | null;
+        ownerName: string | null;
+        ownerEmail: string | null;
+      }> = [];
+
+      // Comparação por DÍGITOS dos dois lados: `companies.tax_id` é gravado como veio (formatado
+      // ou não, e as duas formas existem no banco), e comparar texto com texto erraria em metade
+      // dos cadastros. O índice não é usado, e a carteira de uma organização cabe nessa varredura.
+      if (cnpj && cnpj.length === 14) {
+        achadas = await base()
+          .where(sql<boolean>`regexp_replace(companies.tax_id, '\\D', '', 'g') = ${cnpj}`)
+          .limit(MAXIMO_DE_CANDIDATAS)
+          .execute();
+        if (achadas.length > 0) tipo = "exact_tax_id";
+      }
+
+      if (achadas.length === 0 && raizPedida && raizPedida.length === 8) {
+        achadas = await base()
+          .where((eb) =>
+            eb.or([
+              eb("companies.cnpj_root", "=", raizPedida),
+              eb(
+                sql<string>`substring(regexp_replace(companies.tax_id, '\\D', '', 'g') from 1 for 8)`,
+                "=",
+                raizPedida,
+              ),
+            ]),
+          )
+          .limit(MAXIMO_DE_CANDIDATAS)
+          .execute();
+        if (achadas.length > 0) tipo = "cnpj_root";
+      }
+
+      if (achadas.length === 0 && busca.name) {
+        const alvo = busca.name;
+        achadas = await base()
+          .where((eb) =>
+            eb.or([
+              eb(
+                sql<string>`f_unaccent(companies.name)`,
+                "ilike",
+                sql<string>`f_unaccent(${"%" + alvo + "%"})`,
+              ),
+              eb(
+                sql<string>`f_unaccent(coalesce(companies.legal_name, ''))`,
+                "ilike",
+                sql<string>`f_unaccent(${"%" + alvo + "%"})`,
+              ),
+            ]),
+          )
+          .orderBy("companies.name", "asc")
+          .limit(MAXIMO_DE_CANDIDATAS)
+          .execute();
+        if (achadas.length > 0) tipo = "name_candidates";
+      }
+
+      const ids = achadas.map((c) => c.id);
+      const abertas = ids.length
+        ? await trx
+            .selectFrom("opportunities")
+            .leftJoin("stages", "stages.id", "opportunities.stage_id")
+            .select([
+              "opportunities.id as id",
+              "opportunities.company_id as companyId",
+              "opportunities.name as name",
+              "opportunities.value as value",
+              "stages.name as stageName",
+            ])
+            .where("opportunities.company_id", "in", ids)
+            .where("opportunities.status", "=", "aberta")
+            .orderBy("opportunities.created_at", "desc")
+            .execute()
+        : [];
+
+      const candidates = achadas.map((c) => ({
+        crm_company_id: c.id,
+        name: c.name,
+        ...(c.legalName ? { legal_name: c.legalName } : {}),
+        ...(c.taxId ? { tax_id: c.taxId } : {}),
+        // O dono da empresa é o que vai virar o dono da oportunidade (D13), e mostrá-lo aqui é o
+        // que permite ao outro lado dizer, antes de criar, se a oportunidade vai nascer com dono
+        // ou na fila.
+        ...(c.ownerUserId
+          ? {
+              owner: {
+                name: c.ownerName ?? c.ownerEmail ?? "sem nome",
+                crm_user_id: c.ownerUserId,
+              },
+            }
+          : {}),
+        confidence:
+          tipo === "exact_tax_id"
+            ? 1
+            : tipo === "cnpj_root"
+              ? 0.8
+              : confiancaDoNome(busca.name ?? "", c.legalName ?? c.name),
+        open_opportunities: abertas
+          .filter((o) => o.companyId === c.id)
+          .map((o) => ({
+            crm_opportunity_id: o.id,
+            name: o.name,
+            stage: o.stageName ?? "",
+            value: Number(o.value ?? 0),
+          })),
+      }));
+
+      candidates.sort((a, b) => b.confidence - a.confidence);
+
+      return {
+        status: 200,
+        corpo: { match_kind: tipo, candidates },
+      };
+    });
+  }
+
+  // ─── POST /companies ─────────────────────────────────────────────────────────────────────────
+
+  /**
+   * A empresa que não existia.
+   *
+   * ## Por que o CNPJ decide, e a ausência dele não decide nada
+   *
+   * A idempotência que esta porta já tem é por CHAVE DE MENSAGEM: ela impede que a mesma chamada
+   * repetida crie duas empresas. Não impede que **duas chamadas diferentes** com o mesmo CNPJ o
+   * façam — e é justamente o que acontece quando duas pessoas sobem o mesmo edital. O CNPJ é a
+   * chave natural, e por isso é ele que faz o dedup, aqui, no ato: uma empresa com o mesmo CNPJ
+   * (comparado por dígitos dos dois lados) devolve `deduplicated_into`, e nada é criado.
+   *
+   * A RAIZ **não** deduplica, e a diferença importa: dois CNPJs da mesma raiz são estabelecimentos
+   * diferentes da mesma empresa — matriz e filial —, e `companies.cnpj_root` existe exatamente
+   * para reconhecê-los como parentes em vez de fundi-los. Deduplicar por raiz apagaria a filial.
+   *
+   * Sem CNPJ **não há dedup nenhum**, e isso é decisão, não esquecimento. Duas empresas podem
+   * legitimamente ter o mesmo nome, e fundi-las por nome é o erro que a busca por nome já recusa
+   * cometer sozinha um parágrafo acima. Quem decide isso no CRM é a tela de duplicatas
+   * (`DedupService`), com uma pessoa olhando — e é lá que o caso deve chegar.
+   *
+   * ## O status é sempre 201, e o discriminador é o corpo
+   *
+   * A spec declara só o 201 neste caminho, e declara `deduplicated_into` "preenchido quando o
+   * dedup apontou uma empresa já existente". O contrato, portanto, já deu ao chamador um campo
+   * para distinguir criação de reaproveitamento; inventar aqui um 200 que a spec não declara seria
+   * mudar o contrato na implementação. (Onde a spec separou os dois status — a criação de demanda
+   * da F1 —, a F1 os respeitou, e pagou por não ter respeitado antes.)
+   */
+  async criarEmpresa(
+    _par: VerifiedPair,
+    organizacaoDeclarada: string | undefined,
+    idempotencyKey: string | undefined,
+    corpo: unknown,
+  ): Promise<RespostaDaPorta> {
+    const chave = (idempotencyKey || "").trim();
+    if (chave.length < 8) return this.chaveAusente();
+
+    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    if (!org.ok) return org.resposta;
+
+    const validado = validarCriacaoDeEmpresa(corpo);
+    if (!validado.ok) return erro(422, validado.erro);
+    const empresa = validado.valor;
+
+    const tenant = { organizationId: org.organizationId };
+    const hash = hashDoCorpo(corpo);
+    const reserva = await withTenant(this.db, tenant, (trx) =>
+      reservarIdempotencia(trx, org.organizationId, ESCOPO_EMPRESA, chave, hash),
+    );
+    const jaRespondida = this.respostaDaReserva(reserva);
+    if (jaRespondida) return jaRespondida;
+
+    // O enriquecimento que o CRM já faz quando alguém cadastra empresa pelo formulário. Melhor
+    // esforço por construção (`tryEnrich` nunca lança): a empresa nasce com colunas nulas se a
+    // BrasilAPI estiver fora, e não deixa de nascer.
+    const enriquecimento = await this.enriquecimento.tryEnrich(empresa.tax_id ?? null);
+
+    let resposta: RespostaDaPorta;
+    try {
+      resposta = await withTenant(this.db, tenant, async (trx) => {
+        const digitos = normalizarCnpj(empresa.tax_id);
+        if (digitos && digitos.length === 14) {
+          const existente = await trx
+            .selectFrom("companies")
+            .select(["id"])
+            .where(sql<boolean>`regexp_replace(companies.tax_id, '\\D', '', 'g') = ${digitos}`)
+            .orderBy("created_at", "asc")
+            .executeTakeFirst();
+          if (existente) {
+            return {
+              status: 201,
+              corpo: { crm_company_id: existente.id, deduplicated_into: existente.id },
+            };
+          }
+        }
+
+        const inserida = await trx
+          .insertInto("companies")
+          .values({
+            organization_id: org.organizationId,
+            name: empresa.name,
+            legal_name: empresa.legal_name ?? enriquecimento?.legalName ?? null,
+            tax_id: empresa.tax_id ?? null,
+            cnpj_root: raizDoCnpj(empresa.tax_id) ?? null,
+            sector: empresa.sector ?? "",
+            type: empresa.type,
+            // Sem dono, e de propósito: quem cria não tem conta aqui (D34), e escolher um dono
+            // arbitrário é exatamente o que a D13 recusa fazer com a oportunidade logo abaixo.
+            owner_user_id: null,
+            origin: "presales",
+            ...(enriquecimento
+              ? {
+                  cnae_code: enriquecimento.cnaeCode ?? null,
+                  cnae_description: enriquecimento.cnaeDescription ?? null,
+                  cnae_secondary: JSON.stringify(enriquecimento.cnaeSecondary ?? []),
+                  registration_status: enriquecimento.registrationStatus ?? null,
+                  legal_nature: enriquecimento.legalNature ?? null,
+                  company_size: enriquecimento.companySize ?? null,
+                  address: enriquecimento.address ? JSON.stringify(enriquecimento.address) : null,
+                  partners: JSON.stringify(enriquecimento.partners ?? []),
+                  enrichment_source: "brasilapi",
+                  enriched_at: new Date().toISOString(),
+                }
+              : {}),
+          })
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+
+        return { status: 201, corpo: { crm_company_id: inserida.id } };
+      });
+    } catch (err) {
+      await withTenant(this.db, tenant, (trx) =>
+        soltarIdempotencia(trx, org.organizationId, ESCOPO_EMPRESA, chave),
+      );
+      throw err;
+    }
+
+    await withTenant(this.db, tenant, (trx) =>
+      concluirIdempotencia(
+        trx,
+        org.organizationId,
+        ESCOPO_EMPRESA,
+        chave,
+        resposta.status,
+        resposta.corpo,
+      ),
+    );
+    return resposta;
+  }
+
+  // ─── POST /opportunities ─────────────────────────────────────────────────────────────────────
+
+  /**
+   * A oportunidade do caminho secundário, e a demanda espelho que a liga ao projeto de lá.
+   *
+   * ## O dono é o da EMPRESA, ou não há dono (D13)
+   *
+   * Nascer com um dono arbitrário — quem chamou, o primeiro vendedor da lista — distorceria o
+   * relatório de quem vende, que é a frase da ADR 0014 §2.10. Sem dono da empresa, a oportunidade
+   * nasce sem dono e aparece na fila de oportunidades sem dono, que é a outra metade desta fase:
+   * sem a fila, "sem dono" não seria um estado, seria uma oportunidade perdida dentro do banco.
+   *
+   * ## Por que uma demanda ESPELHO
+   *
+   * A resposta do contrato declara `demand_ref` — "demanda espelho criada para o projeto que já
+   * existe do outro lado" — e ela é o que faz o retorno funcionar. Todo o caminho de volta que a
+   * F3, a F4 e a F5 construíram endereça `/demands/{ref}/...`: sem um `demand_ref`, um projeto
+   * nascido do caminho secundário nunca mandaria marco, nem retrato, nem proposta, nem prazo. A
+   * oportunidade ficaria no funil como um registro que ninguém atualiza — o oposto do que a frente
+   * inteira existe para fazer.
+   *
+   * Ela é marcada `source = 'presales'` e `delivery_status = 'espelho'` porque nada foi entregue
+   * daqui: o projeto, a ficha e os documentos já estão do outro lado. Ver a 0077.
+   */
+  async criarOportunidade(
+    // Não é lido, e continua na assinatura pelo mesmo motivo de `registrarEvento`: nenhum caminho
+    // deste serviço pode ser chamado sem um par já verificado, e um método que não pede o par
+    // aceitaria essa chamada.
+    _par: VerifiedPair,
+    organizacaoDeclarada: string | undefined,
+    idempotencyKey: string | undefined,
+    corpo: unknown,
+  ): Promise<RespostaDaPorta> {
+    const chave = (idempotencyKey || "").trim();
+    if (chave.length < 8) return this.chaveAusente();
+
+    const org = await this.resolverOrganizacao(organizacaoDeclarada);
+    if (!org.ok) return org.resposta;
+
+    const validado = validarCriacaoDeOportunidade(corpo);
+    if (!validado.ok) return erro(422, validado.erro);
+    const pedido = validado.valor;
+
+    const tenant = { organizationId: org.organizationId };
+    const hash = hashDoCorpo(corpo);
+    const reserva = await withTenant(this.db, tenant, (trx) =>
+      reservarIdempotencia(trx, org.organizationId, ESCOPO_OPORTUNIDADE, chave, hash),
+    );
+    const jaRespondida = this.respostaDaReserva(reserva);
+    if (jaRespondida) return jaRespondida;
+
+    let resposta: RespostaDaPorta;
+    try {
+      resposta = await withTenant(this.db, tenant, async (trx) => {
+        const empresa = await trx
+          .selectFrom("companies")
+          .leftJoin("users", "users.id", "companies.owner_user_id")
+          .select([
+            "companies.id as id",
+            "companies.name as name",
+            "companies.legal_name as legalName",
+            "companies.tax_id as taxId",
+            "companies.cnpj_root as cnpjRoot",
+            "companies.sector as sector",
+            "companies.type as type",
+            "companies.owner_user_id as ownerUserId",
+            "users.name as ownerName",
+            "users.email as ownerEmail",
+          ])
+          .where("companies.id", "=", pedido.crm_company_id)
+          .executeTakeFirst();
+        if (!empresa) {
+          return erro(404, {
+            error: "company_not_found",
+            message: "No company with this id exists in the resolved organization.",
+          });
+        }
+
+        const rota = await resolverPipelineEEtapa(trx, "nova_venda");
+
+        const oportunidade = await trx
+          .insertInto("opportunities")
+          .values({
+            organization_id: org.organizationId,
+            name: pedido.name,
+            company_id: empresa.id,
+            pipeline_id: rota.pipelineId,
+            stage_id: rota.stageId,
+            deal_type: "nova_venda",
+            owner_user_id: empresa.ownerUserId,
+            // `presales_user_id` só quando a pessoa por acaso TAMBÉM é usuária do CRM (D34/ADR
+            // 0014 §2.8). Nome sem conta local não vira usuário aqui.
+            presales_user_id: pedido.created_by?.crm_user_id ?? null,
+            origin: pedido.origin,
+            value: pedido.value ?? 0,
+            currency: pedido.currency,
+            expected_close_date: pedido.expected_close_date ?? null,
+            last_contact_at: new Date().toISOString(),
+          })
+          .returning(["id"])
+          .executeTakeFirstOrThrow();
+
+        await trx
+          .insertInto("opportunity_stage_history")
+          .values({
+            organization_id: org.organizationId,
+            opportunity_id: oportunidade.id,
+            from_stage_id: null,
+            to_stage_id: rota.stageId,
+            // Sem ator: quem criou não tem conta aqui (D34). Pôr um usuário local seria dizer que
+            // alguém do CRM moveu a oportunidade — é a mesma regra do `sla_breached` sem `actor`
+            // que a F5 escreveu: quando ninguém daqui agiu, o campo fica vazio.
+            changed_by_user_id: null,
+          })
+          .execute();
+
+        await this.trilha.registrarValorInicialNaTransacao(trx, org.organizationId, {
+          opportunityId: oportunidade.id,
+          valor: pedido.value ?? 0,
+          moeda: pedido.currency,
+          usuarioId: null,
+          stageId: rota.stageId,
+        });
+
+        const anterior = await trx
+          .selectFrom("presales_demands")
+          .select(["sequence"])
+          .where("opportunity_id", "=", oportunidade.id)
+          .orderBy("sequence", "desc")
+          .executeTakeFirst();
+        const sequence = (anterior?.sequence ?? 0) + 1;
+        const demandRef = `presales-${sequence}-${randomUUID()}`;
+
+        const envelope = {
+          demand_ref: demandRef,
+          sequence,
+          source: "presales",
+          company: {
+            crm_company_id: empresa.id,
+            name: empresa.name,
+            ...(empresa.legalName ? { legal_name: empresa.legalName } : {}),
+            ...(empresa.taxId ? { tax_id: empresa.taxId } : {}),
+            ...(empresa.cnpjRoot ? { cnpj_root: empresa.cnpjRoot } : {}),
+            ...(empresa.sector ? { sector: empresa.sector } : {}),
+            ...(empresa.type ? { type: empresa.type } : {}),
+          },
+          opportunity: {
+            crm_opportunity_id: oportunidade.id,
+            name: pedido.name,
+            deal_type: "nova_venda",
+            value: pedido.value ?? 0,
+            currency: pedido.currency,
+            ...(pedido.expected_close_date
+              ? { expected_close_date: pedido.expected_close_date }
+              : {}),
+            origin: pedido.origin,
+          },
+          presales_project_id: pedido.presales_project_id,
+          // Referência externa, e não conta local (D34). É o `ActorRef` do contrato, guardado como
+          // veio — o mesmo desenho do `sent_by` do envelope da ida.
+          ...(pedido.created_by ? { created_by: pedido.created_by } : {}),
+          created_at: new Date().toISOString(),
+        };
+
+        await trx
+          .insertInto("presales_demands")
+          .values({
+            organization_id: org.organizationId,
+            opportunity_id: oportunidade.id,
+            company_id: empresa.id,
+            demand_ref: demandRef,
+            sequence,
+            idempotency_key: chave,
+            envelope: JSON.stringify(envelope),
+            sheet: JSON.stringify({}),
+            objective: null,
+            source: "presales",
+            delivery_status: "espelho",
+            // O projeto já existe e já tem dono do outro lado: a demanda espelho nasce no estado
+            // que descreve a verdade, e não em `queued`. Um `queued` faria a tela do vendedor
+            // dizer que o pedido está esperando alguém assumir um trabalho que já começou.
+            remote_status: "assigned",
+            remote_project_id: pedido.presales_project_id,
+            ...(pedido.created_by ? { remote_assigned_to: pedido.created_by.name } : {}),
+            remote_assigned_at: new Date().toISOString(),
+            remote_state_at: new Date().toISOString(),
+            sent_by_user_id: null,
+            sent_at: new Date().toISOString(),
+          })
+          .execute();
+
+        return {
+          status: 201,
+          corpo: {
+            crm_opportunity_id: oportunidade.id,
+            ...(empresa.ownerUserId
+              ? {
+                  owner: {
+                    name: empresa.ownerName ?? empresa.ownerEmail ?? "sem nome",
+                    crm_user_id: empresa.ownerUserId,
+                  },
+                }
+              : {}),
+            unassigned: empresa.ownerUserId === null,
+            demand_ref: demandRef,
+          },
+        };
+      });
+    } catch (err) {
+      await withTenant(this.db, tenant, (trx) =>
+        soltarIdempotencia(trx, org.organizationId, ESCOPO_OPORTUNIDADE, chave),
+      );
+      throw err;
+    }
+
+    await withTenant(this.db, tenant, (trx) =>
+      concluirIdempotencia(
+        trx,
+        org.organizationId,
+        ESCOPO_OPORTUNIDADE,
+        chave,
+        resposta.status,
+        resposta.corpo,
+      ),
+    );
+    return resposta;
+  }
+
+  /** As três respostas da reserva que já encerram a chamada, iguais nos três caminhos de escrita. */
+  private respostaDaReserva(reserva: {
+    tipo: "reservada" | "repetida" | "em_execucao" | "conflito";
+    status?: number;
+    corpo?: unknown;
+  }): RespostaDaPorta | null {
+    if (reserva.tipo === "repetida") {
+      return { status: reserva.status as number, corpo: reserva.corpo };
+    }
+    if (reserva.tipo === "em_execucao") {
+      return erro(409, {
+        error: "idempotency_in_progress",
+        message: "A request with this Idempotency-Key is still being processed.",
+      });
+    }
+    if (reserva.tipo === "conflito") {
+      return erro(409, {
+        error: "idempotency_key_reused",
+        message: "This Idempotency-Key was already used with a different body.",
+      });
+    }
+    return null;
   }
 }

@@ -4,6 +4,7 @@ import { PresalesInboundService } from "./presales-inbound.service.js";
 import { PresalesInboundEmailService } from "./presales-inbound-email.service.js";
 import { PairKeyVerifierService } from "./pair-key-verifier.service.js";
 import { ValueTrailModule } from "../value-trail/value-trail.module.js";
+import { CnpjEnrichmentModule } from "../cnpj-enrichment/cnpj-enrichment.module.js";
 
 /**
  * F3 do doc 16 — a porta de máquina que o PreSales chama.
@@ -14,7 +15,11 @@ import { ValueTrailModule } from "../value-trail/value-trail.module.js";
  * regimes de autenticação, que é o tipo de arquivo em que um `@UseGuards` esquecido não aparece.
  */
 @Module({
-  imports: [ValueTrailModule],
+  // `CnpjEnrichmentModule` entra na F6: `POST /companies` dispara o MESMO enriquecimento por
+  // CNPJ que o formulário de empresa dispara — a spec o pede em voz alta, e uma empresa criada
+  // pelo pré-vendas não pode nascer mais pobre do que a criada pelo vendedor ao lado. Ele importa
+  // só `IdentityModule`, então não fecha ciclo com este.
+  imports: [ValueTrailModule, CnpjEnrichmentModule],
   controllers: [PresalesInboundController],
   providers: [PresalesInboundService, PresalesInboundEmailService, PairKeyVerifierService],
   exports: [PresalesInboundService],

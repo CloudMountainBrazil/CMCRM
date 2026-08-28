@@ -86,6 +86,20 @@ const ALLOWLISTED_CALL_SITES = new Set([
   // `presales_demands_select_scheduler` criada na migration 0075 — nenhuma delas é credencial
   // nem dado pessoal (o envelope, que carrega o retrato comercial, é lido depois, já dentro de
   // `withTenant()`). Toda escrita acontece dentro de `withTenant()` com a organização resolvida.
+  //
+  // F6 do doc 16: o mesmo arquivo ganhou um SEGUNDO uso, e ele é a decisão de segurança daquela
+  // fase. Os três caminhos do caminho secundário (`GET /companies/search`, `POST /companies`,
+  // `POST /opportunities`) não têm `demand_ref` — não existe demanda ainda —, então a organização
+  // não pode ser derivada de nada: ela é DECLARADA no cabeçalho `X-Crm-Organization-Id` e
+  // conferida contra as organizações que JÁ EXERCERAM O PAR — as que mandaram ao menos uma
+  // demanda por ele. Essa conferência é o segundo `withScheduler()`, e ele lê UMA coluna de
+  // `presales_demands` (`organization_id`, pela MESMA policy da 0075 que o primeiro uso já usa) e
+  // duas de `organizations` (`id`, `name`, por `organizations_select_scheduler`, anterior a esta
+  // frente). **Nenhuma superfície de leitura nova foi aberta, e nenhuma policy foi criada.**
+  // Nenhuma dessas colunas é credencial ou dado pessoal, e o envelope da demanda — que carrega o
+  // retrato comercial — não é tocado. Sem organização declarada e com mais de uma elegível, a
+  // porta RECUSA (409) em vez de escolher: escrever numa organização arbitrária porque a chave do
+  // par é válida é exatamente o alcance que esta allowlist existe para impedir.
   "apps/api/src/modules/presales-inbound/presales-inbound.service.ts",
 ]);
 

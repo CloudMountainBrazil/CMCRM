@@ -1,0 +1,52 @@
+import { BadRequestException } from "@nestjs/common";
+import type { Transaction } from "kysely";
+import type { Database, DealType } from "db";
+
+/**
+ * A rota de destino de uma oportunidade nova: qual pipeline e qual primeira etapa.
+ *
+ * Vive fora de `OpportunitiesService` desde a F6 do doc 16 porque passou a ter DOIS chamadores com
+ * regimes de autenticação diferentes: a criação pela tela, que tem uma pessoa autenticada, e a
+ * porta de máquina do PreSales (`POST /opportunities` do caminho secundário), que não tem — e o
+ * método do serviço exige `viewerEmail` para resolver o ator, que ali não existe (D34). Duplicar a
+ * regra daria duas respostas para "onde a oportunidade nasce" no mesmo produto, e a primeira
+ * divergência entre elas seria invisível: as duas telas mostrariam uma etapa, e seriam etapas
+ * diferentes.
+ *
+ * A regra em si não mudou nesta extração.
+ */
+export async function resolverPipelineEEtapa(
+  trx: Transaction<Database>,
+  dealType: DealType,
+): Promise<{ pipelineId: string; stageId: string; routedByDealType: boolean }> {
+  const byDealType = await trx
+    .selectFrom("pipelines")
+    .select("id")
+    .where("deal_type", "=", dealType)
+    .executeTakeFirst();
+  const pipeline =
+    byDealType ??
+    (await trx
+      .selectFrom("pipelines")
+      .select("id")
+      .where("is_default", "=", true)
+      .executeTakeFirst());
+  if (!pipeline)
+    throw new BadRequestException("organização sem pipeline default — contate o administrador");
+  // Fase 22 (doc 12): primeira etapa ATIVA em ordem, não necessariamente stage_order=1 —
+  // uma etapa inicial desativada ("ativar/desativar etapa") não pode mais receber oportunidade nova.
+  const stage = await trx
+    .selectFrom("stages")
+    .select("id")
+    .where("pipeline_id", "=", pipeline.id)
+    .where("is_active", "=", true)
+    .orderBy("stage_order", "asc")
+    .executeTakeFirst();
+  if (!stage)
+    throw new BadRequestException("pipeline de destino sem etapa ativa — contate o administrador");
+  return {
+    pipelineId: pipeline.id,
+    stageId: stage.id,
+    routedByDealType: byDealType !== undefined,
+  };
+}
