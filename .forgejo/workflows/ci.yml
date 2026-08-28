@@ -139,7 +139,6 @@ jobs:
         image: greenmail/standalone:2.1.3
         env:
           GREENMAIL_OPTS: >-
-            -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap
             -Dgreenmail.users=e2e-imap-test:e2eImapTest123!@localhost
             -Dgreenmail.hostname=0.0.0.0
             -Dgreenmail.smtp.port=13025 -Dgreenmail.imap.port=13143
@@ -155,8 +154,18 @@ jobs:
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
-      - name: instalar git (ausente na imagem, app-version.spec.ts chama o binario de verdade)
-        run: apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
+      - name: instalar git e ca-certificates (ausentes na imagem; app-version.spec.ts chama o binario de verdade e o Temporal test server baixa binario via HTTPS)
+        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+      - name: recriar .git real (o worktree do checkout usa gitdir fora do mount deste container)
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          rm -rf .git
+          git init -q
+          git config user.email "ci@local.invalid"
+          git config user.name "ci"
+          echo "node_modules/" > .gitignore
+          git add -A
+          git commit -q -m "ci snapshot"
       - run: |
           export INTEGRATIONS_TOKEN_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('base64'))")"
           pnpm --filter infra-temporal run test
