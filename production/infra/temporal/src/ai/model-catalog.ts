@@ -192,7 +192,6 @@ export const MODEL_CATALOG: Record<AiProvider, Partial<Record<AiTaskType, ModelS
 export const AGENT_TASK_TYPE: Record<string, AiTaskType> = {
   // Extração/classificação a partir de dado já estruturado: barato basta.
   "assistente-comercial": "extracao",
-  "atendimento-inicial-whatsapp": "extracao",
   "qualidade-crm": "extracao",
   // Redação real endereçada a um humano externo.
   comunicacao: "redacao",

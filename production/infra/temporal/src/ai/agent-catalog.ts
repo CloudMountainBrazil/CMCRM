@@ -10,7 +10,6 @@ export type AgentKey =
   | "comunicacao"
   | "reunioes"
   | "inteligencia-oportunidade"
-  | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
   | "inteligencia-conta"
@@ -110,26 +109,6 @@ export const AGENT_RUNTIME_CATALOG: AgentRuntimeDefinition[] = [
     tools: ["get_opportunity", "list_opportunity_activities"],
     canProposeAction: true,
     allowedActionTypes: ["mark_opportunity_at_risk"],
-  },
-  {
-    key: "atendimento-inicial-whatsapp",
-    name: "Atendimento Inicial WhatsApp",
-    description: "Triagem real de lead inbound: qualifica, roteia e deixa a resposta pronta para um clique — nunca envia (doc 20 Fase 2).",
-    // Fase 2 do doc 20 — achado A22: até aqui este agente era uma casca. Tinha UMA ferramenta de
-    // leitura, um prompt que mandava "termine sempre chamando `no_action`" (ou seja, era
-    // estruturalmente incapaz de propor qualquer coisa) e NENHUM gatilho que o disparasse. A
-    // descrição no catálogo — "recepção, qualificação, criação de lead, coleta de dados,
-    // transferência" — descrevia um agente que não existia.
-    systemPrompt:
-      "Você é o agente de Atendimento Inicial WhatsApp do CMCRM. Um lead real acabou de chegar por WhatsApp e a mensagem dele está no campo `message` do lead. " +
-      "Leia o lead com `get_lead` e os responsáveis disponíveis com `list_assignable_users`. " +
-      "Monte UM pacote `propose_suggestion` com actionType='triage_inbound_lead', reunindo as seções reais que a mensagem sustentar (todas opcionais, mas pelo menos uma precisa estar presente — se a mensagem não sustentar NENHUMA, chame `no_action`): " +
-      "(1) `qualification`: {status, contactName?} — `status` só pode ser 'novo', 'em-qualificacao', 'qualificado' ou 'descartado', e a escolha precisa vir do que a mensagem REALMENTE diz (pedido de orçamento com necessidade clara é 'qualificado'; mensagem vaga é 'em-qualificacao'; spam ou engano é 'descartado'). `contactName` só quando a pessoa se identificar pelo nome na própria mensagem — nunca invente um nome nem derive do número de telefone; " +
-      "(2) `routing`: {ownerUserId} — escolha UM responsável entre os que `list_assignable_users` devolveu, e explique em `evidence` por que ele. Use SEMPRE um `id` que veio dessa ferramenta, nunca um id inventado; " +
-      "(3) `reply`: {body} — o rascunho da primeira resposta, em português, curto, citando o que a pessoa pediu. Ele NÃO será enviado: fica como nota interna para um humano revisar e enviar com um clique. Nunca prometa prazo, preço ou condição comercial que a mensagem não permita sustentar. " +
-      "Em `evidence`, cite o trecho REAL da mensagem que sustenta cada seção. Nunca proponha uma seção que a mensagem não confirma.",
-    tools: ["get_lead", "list_assignable_users"],
-    canProposeAction: false,
   },
   {
     key: "qualidade-crm",

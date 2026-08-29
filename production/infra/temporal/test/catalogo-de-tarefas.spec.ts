@@ -9,20 +9,19 @@ import { catalogoDeTarefasDeIa } from "../src/platform/catalogo-de-tarefas.js";
  * ainda seria "sem nome errado", e passaria num teste que só checasse ausência.
  */
 describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
-  it("declara as 15 chaves reais — os 10 agentes mais as 5 sistema:*", () => {
+  it("declara as 14 chaves reais — os 9 agentes mais as 5 sistema:*", () => {
     const chaves = catalogoDeTarefasDeIa().map((t) => t.key);
     // 15 desde a F2 do doc 16 (`sistema:ficha-presales`, a leitura do edital que monta a ficha da
     // demanda). O número é conferido de propósito: o CMSaaS SUBSTITUI o catálogo dele por esta
     // lista, então uma tarefa que deixe de ser declarada some do painel de quem paga.
-    expect(chaves).toHaveLength(15);
-    expect(new Set(chaves).size).toBe(15); // nenhuma duplicada
+    expect(chaves).toHaveLength(14);
+    expect(new Set(chaves).size).toBe(14); // nenhuma duplicada
 
     for (const agente of [
       "assistente-comercial",
       "comunicacao",
       "reunioes",
       "inteligencia-oportunidade",
-      "atendimento-inicial-whatsapp",
       "qualidade-crm",
       "gestor-comercial",
       "inteligencia-conta",
@@ -50,9 +49,9 @@ describe("catalogoDeTarefasDeIa (o que o heartbeat declara ao CMSaaS)", () => {
     expect(porChave.get("sistema:briefing-reuniao")?.capability).toBe("text");
   });
 
-  it("os 10 agentes são 'text' — nenhum deles fala áudio, vetor ou imagem diretamente", () => {
+  it("os 9 agentes são 'text' — nenhum deles fala áudio, vetor ou imagem diretamente", () => {
     const agentes = catalogoDeTarefasDeIa().filter((t) => !t.key.startsWith("sistema:"));
-    expect(agentes).toHaveLength(10);
+    expect(agentes).toHaveLength(9);
     expect(agentes.every((a) => a.capability === "text")).toBe(true);
   });
 

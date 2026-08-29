@@ -27,7 +27,6 @@ export type ActionType =
   | "mark_opportunity_at_risk"
   | "sync_meeting_to_crm"
   | "draft_communication_reply"
-  | "triage_inbound_lead"
   | "merge_duplicate_company";
 
 /**
@@ -118,17 +117,6 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoBranch: "AiActionsService.undoLeadFieldChange",
     undoReason:
       'volta contact_name para o valor anterior, inclusive quando esse valor era vazio — o caso de uso real deste actionType é PREENCHER um contact_name em branco, e até a Fase 1 do doc 20 o desfazer recusava (409) as 39 de 39 entradas reais medidas em 21/08/2026, porque UpdateLeadDto não tinha semântica de limpar campo. Passou a ter (contactName aceita null como limpeza explícita), e o ramo usa: o actionType de maior taxa de aceite do inventário deixou de ser o que não se desfaz. Limitação que permanece, e é declarada: sem checagem de "ninguém mexeu depois", porque o undo_payload guarda o valor anterior e não o que a IA gravou',
-    blockedByD02: false,
-  },
-  {
-    actionType: "triage_inbound_lead",
-    label: "Triagem de lead inbound",
-    agentKeys: ["atendimento-inicial-whatsapp"],
-    entityTables: ["leads"],
-    undoVerdict: "reverte",
-    undoBranch: "AiActionsService.undoLeadTriage (ramo 'leads' com payload.fields)",
-    undoReason:
-      "o executor lê o estado anterior dos três campos (status, contact_name, owner_user_id) ANTES de escrever e grava os três inteiros no undo_payload, então a reversão volta ao estado exato de antes — inclusive quando esse estado era vazio, que é o caso comum de um inbound novo. Nasce reversível por construção, diferente de update_lead_field, que precisou de uma fase inteira para chegar lá (achado A09). O rascunho de resposta é nota interna e nunca sai para o cliente",
     blockedByD02: false,
   },
   {

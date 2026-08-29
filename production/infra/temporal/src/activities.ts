@@ -1615,7 +1615,6 @@ const BASELINE_AUTONOMY_BY_AGENT: Record<string, string> = {
   comunicacao: "aprovacao_antes_envio",
   reunioes: "pacote_aprovacao",
   "inteligencia-oportunidade": "pacote_aprovacao",
-  "atendimento-inicial-whatsapp": "n5_opcional",
   "qualidade-crm": "pacote_aprovacao",
   "gestor-comercial": "automatico_informativo",
   "inteligencia-conta": "automatico_informativo",
