@@ -252,63 +252,40 @@ function PendingSection({
             />
           ) : (
             <ul className="flex flex-col gap-2">
-              {pending.approvals.slice(0, 6).map((approval) => (
-                <li
-                  key={approval.id}
-                  className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={approval.overdue ? "danger" : "warning"}>
-                      {approval.categoryLabel}
-                    </Badge>
-                    <span className="font-sans text-[13px] font-medium text-text">
-                      {approval.subject}
-                    </span>
-                  </div>
-                  <p className="font-sans text-[11px] text-text-muted">
-                    {approval.pendingItems} de {approval.totalItems} item(ns) pendente(s)
-                    {approval.requiredTierLevel !== null
-                      ? ` · alçada nível ${approval.requiredTierLevel}`
-                      : ""}
-                    {approval.deadlineAt
-                      ? ` · prazo ${formatDayMonth(approval.deadlineAt)}${approval.overdue ? " (vencido)" : ""}`
-                      : ""}
-                    {approval.requestedByUserName
-                      ? ` · pedido por ${approval.requestedByUserName}`
-                      : ""}
-                  </p>
-                  {approval.items.length > 0 ? (
-                    <ul className="flex flex-col gap-1.5">
-                      {approval.items.slice(0, 3).map((item) => (
-                        <li
-                          key={item.id}
-                          className="flex flex-wrap items-center justify-between gap-2"
-                        >
-                          <span className="font-sans text-[12px] text-text-soft">{item.label}</span>
-                          <span className="flex gap-2">
-                            <Button onClick={() => onDecide(approval.id, item.id, "aprovado")}>
-                              Aprovar
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              onClick={() => onDecide(approval.id, item.id, "rejeitado")}
-                            >
-                              Rejeitar
-                            </Button>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => navigate({ to: "/app/approvals" })}
-                    className="-my-1 self-start py-1 font-sans text-[11px] font-medium text-accent underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              {pending.approvals.slice(0, 6).map((approval) => {
+                const primaryItem = approval.items[0];
+                return (
+                  <li
+                    key={approval.id}
+                    className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
                   >
-                    Abrir fila completa
-                  </button>
-                </li>
-              ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={approval.overdue ? "danger" : "warning"}>
+                        {approval.categoryLabel}
+                      </Badge>
+                      <span className="font-sans text-[13px] font-medium text-text">
+                        {approval.subject}
+                      </span>
+                      <span className="font-sans text-[11px] text-text-muted">
+                        {approval.pendingItems} de {approval.totalItems} pendente(s)
+                      </span>
+                    </div>
+                    {primaryItem ? (
+                      <div className="flex gap-2">
+                        <Button onClick={() => onDecide(approval.id, primaryItem.id, "aprovado")}>
+                          Aprovar
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          onClick={() => onDecide(approval.id, primaryItem.id, "rejeitado")}
+                        >
+                          Rejeitar
+                        </Button>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>

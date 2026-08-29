@@ -1,4 +1,10 @@
-import { useMemo, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEventHandler, type ReactNode } from "react";
+import {
+  useMemo,
+  type AnchorHTMLAttributes,
+  type ButtonHTMLAttributes,
+  type MouseEventHandler,
+  type ReactNode,
+} from "react";
 import { cx } from "../../utils/cx";
 
 /*
@@ -51,7 +57,10 @@ export interface TimelineItem {
   href?: string;
   onClick?: MouseEventHandler<HTMLButtonElement>;
   anchorProps?: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href" | "className" | "style">;
-  buttonProps?: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "className" | "style" | "type">;
+  buttonProps?: Omit<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    "onClick" | "className" | "style" | "type"
+  >;
 }
 
 export interface TimelineRailProps {

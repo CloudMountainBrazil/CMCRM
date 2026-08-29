@@ -1057,12 +1057,12 @@ export function OpportunityDetailPage() {
             // F2 do doc 16: deixa de ser promessa e passa a ser o envio — estado do par, botão
             // (só no modo integrado, D07) e o histórico de demandas da oportunidade (D26).
             //
-            // F14 (segunda rodada do feedback do dono sobre a F13): o rótulo de texto SAI — a
-            // aba mostra só o wordmark oficial do PreSales, que já carrega o nome no próprio
-            // desenho. `label` continua existindo (obrigatório no tipo, e é o que o leitor de
-            // tela anuncia via `hideLabelVisually`) — só não aparece na tela pra quem enxerga.
-            // Duas versões porque o SVG do PreSales tem cor de texto fixa, não `currentColor`:
-            // a clara por padrão, a escura só quando `data-theme="dark"` (tokens.css).
+            // F14 (2ª rodada) tirou o rótulo de texto e deixou só o wordmark — na prática ele
+            // ficou ilegível nessa escala (achado real, não previsto no feedback original).
+            // Volta o texto "PreSales" visível ao lado da logo (`hideLabelVisually` removido).
+            // Duas versões de logo porque o SVG do PreSales tem cor de texto fixa, não
+            // `currentColor`: a clara por padrão, a escura só quando `data-theme="dark"`
+            // (tokens.css).
             icon: (
               <>
                 <img
@@ -1077,7 +1077,6 @@ export function OpportunityDetailPage() {
                 />
               </>
             ),
-            hideLabelVisually: true,
             content: <PresalesPanel opportunityId={opportunityId} />,
           },
           {

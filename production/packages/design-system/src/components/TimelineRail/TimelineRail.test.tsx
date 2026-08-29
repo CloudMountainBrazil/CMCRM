@@ -48,7 +48,10 @@ describe("TimelineRail", () => {
 
   it("sem nenhum item active, o trilho não estende preenchimento (lastActive = -1)", () => {
     const { container } = render(
-      <TimelineRail items={[{ caption: "A" }, { caption: "B" }]} activeLineColorClass="bg-accent" />,
+      <TimelineRail
+        items={[{ caption: "A" }, { caption: "B" }]}
+        activeLineColorClass="bg-accent"
+      />,
     );
     expect(container.querySelector(".bg-accent")).toBeNull();
   });
