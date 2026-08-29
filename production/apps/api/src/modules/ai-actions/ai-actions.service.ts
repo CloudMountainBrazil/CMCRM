@@ -225,17 +225,6 @@ export class AiActionsService {
         }
         break;
       case "leads":
-        // Fase 2 do doc 20 — `fields` (plural) é a marca do payload de `triage_inbound_lead`,
-        // que toca status/nome/dono de uma vez. `update_lead_field` continua caindo no ramo de
-        // campo único abaixo: a distinção é pela CHAVE do payload, não pela tabela, mesma
-        // disciplina já usada para `opportunities` (etapa vs. risco).
-        if (Array.isArray(payload.fields)) {
-          await this.undoLeadTriage(tenantContext, viewerEmail, {
-            leadId: String(payload.leadId ?? entry.entityId),
-            previous: (payload.previous ?? {}) as Record<string, unknown>,
-          });
-          break;
-        }
         await this.undoLeadFieldChange(tenantContext, viewerEmail, {
           leadId: String(payload.leadId ?? entry.entityId),
           field: typeof payload.field === "string" ? payload.field : "",
@@ -429,34 +418,6 @@ export class AiActionsService {
       previousPhones: hasPhones ? (params.payload.previousPhones as string[]) : null,
       previousTitle:
         typeof params.payload.previousTitle === "string" ? params.payload.previousTitle : null,
-    });
-  }
-
-  /**
-   * Fase 2 do doc 20 — desfaz a triagem de lead inbound, restaurando os três campos ao estado
-   * exato de antes. `null` é um valor legítimo aqui (o lead não tinha nome nem dono antes da
-   * triagem, que é o caso comum de um inbound), e voltar a ele é a reversão correta — a mesma
-   * lição que `update_lead_field` custou uma fase inteira para aprender (achado A09).
-   */
-  private async undoLeadTriage(
-    tenantContext: TenantContext,
-    viewerEmail: string,
-    params: { leadId: string; previous: Record<string, unknown> },
-  ): Promise<void> {
-    const status = typeof params.previous.status === "string" ? params.previous.status : null;
-    if (!status) {
-      throw new ConflictException(
-        "esta triagem não guarda o status anterior do lead — desfazer automático não está disponível para ela",
-      );
-    }
-    await this.leads.update(tenantContext, viewerEmail, params.leadId, {
-      status: status as never,
-      contactName:
-        typeof params.previous.contactName === "string" ? params.previous.contactName : null,
-      // `null`, e não `undefined`: o estado anterior de um inbound novo é SEM DONO, e
-      // `undefined` significaria "não mexa", deixando o lead roteado depois de desfeito.
-      ownerUserId:
-        typeof params.previous.ownerUserId === "string" ? params.previous.ownerUserId : null,
     });
   }
 

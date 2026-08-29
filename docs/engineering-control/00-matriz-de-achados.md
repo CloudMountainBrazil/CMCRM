@@ -1432,6 +1432,24 @@ arquivos** de `apps/web`.
   autônoma com lógica de undo própria sem entender o impacto completo seria decisão às cegas.
 - **Evidência:** `grep -rn triggerInboundTriageAgentRun` no repo, nenhum resultado fora da
   própria definição, após a remoção de `ingestWhatsappMessage`.
-- **Responsável:** a definir pelo dono do produto · **Prazo:** — · **Status:** Identificado,
-  não corrigido — sinalizado para decisão numa fase própria
-- **Commit:** — (achado registrado, sem correção nesta fase) · **Teste de regressão:** N/A
+- **Atualização (F5b, 29/08/2026):** dono do produto decidiu a opção (a) — aposentar por
+  completo. Removidos nesta fase: `triggerInboundTriageAgentRun` inteira
+  (`infra/temporal/src/ai/ai-agent-trigger.ts`); a entrada `atendimento-inicial-whatsapp` dos
+  DOIS catálogos de agente duplicados (`apps/api/src/modules/ai-agents/agent-catalog.ts` e
+  `infra/temporal/src/ai/agent-catalog.ts`, mantidos em sincronia); a entrada
+  `triage_inbound_lead` do catálogo de autonomia (`apps/api/src/modules/ai-autonomy/
+  autonomy-catalog.ts`) e da lista de action types elegíveis a execução automática
+  (`automatic-action.service.ts`); o executor real (`case "triage_inbound_lead"` +
+  `executeTriageInboundLead` + helpers privados, `ai-action-execution/
+  ai-action-executor.service.ts`); a lógica de undo (`undoLeadTriage`,
+  `ai-actions/ai-actions.service.ts`); e as referências residuais em
+  `infra/temporal/src/ai/model-catalog.ts`, `activities.ts` (mapa de autonomia baseline) e
+  `agent-runtime.ts` (enum/descrição de `actionType` do schema de function-calling). Grep final
+  (`atendimento-inicial-whatsapp|triage_inbound_lead|triggerInboundTriageAgentRun|
+  undoLeadTriage`) em todo `apps/api`/`infra/temporal` (`src`+`test`): zero resultados.
+- **Responsável:** implementador da F5b · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver fechamento da Fase F5b · **Teste de regressão:**
+  `infra/temporal/test/catalogo-de-tarefas.spec.ts` ajustado (contagem de agentes/chaves
+  9/14, antes 10/15; lista explícita sem a chave removida)
+- **Resultado do reteste:** Passou (`pnpm --filter api test` 459/459,
+  `pnpm --filter infra-temporal test` 103/103, `tsc --noEmit` limpo nos dois pacotes)

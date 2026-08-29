@@ -79,7 +79,6 @@ const SUPPORTED_ACTION_TYPES = new Set([
   "create_meeting_action_items",
   "sync_meeting_to_crm",
   "update_lead_field",
-  "triage_inbound_lead",
   "merge_duplicate_company",
 ]);
 

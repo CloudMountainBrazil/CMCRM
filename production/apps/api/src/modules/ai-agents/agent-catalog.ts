@@ -25,7 +25,6 @@ export type AgentKey =
   | "comunicacao"
   | "reunioes"
   | "inteligencia-oportunidade"
-  | "atendimento-inicial-whatsapp"
   | "qualidade-crm"
   | "gestor-comercial"
   | "inteligencia-conta"
@@ -138,21 +137,6 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     tools: ["get_opportunity", "list_opportunity_activities"],
     baselineAutonomy: "pacote_aprovacao",
     baselineActionLabel: "Alteração de estágio — pacote de aprovação (doc 01 §11.2)",
-    realExecutionSupport: "full",
-  },
-  {
-    key: "atendimento-inicial-whatsapp",
-    name: "Atendimento Inicial WhatsApp",
-    description:
-      "Triagem real de lead inbound: qualifica, roteia e deixa a resposta pronta para um clique — nunca envia (doc 20 Fase 2).",
-    targetTypes: ["lead"],
-    skills: ["qualificar-lead-inicial", "rotear-lead", "responder-com-base-em-conhecimento"],
-    tools: ["get_lead", "list_assignable_users"],
-    baselineAutonomy: "n5_opcional",
-    baselineActionLabel: "Atendimento inicial WhatsApp — N5 opcional (doc 01 §11.2)",
-    // Fase 2 do doc 20 — deixou de ser `catalog_only`: o agente ganhou gatilho real
-    // (`ingestWhatsappMessage` quando a mensagem não resolve empresa nenhuma), uma ferramenta
-    // para escolher responsável e um actionType com executor e desfazer próprios.
     realExecutionSupport: "full",
   },
   {
