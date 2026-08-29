@@ -22,3 +22,12 @@ b0dbcbf5795912f141bcfc5c9cde29110e096276:artifacts/reports/fase-01/antes/build.t
 # runtime (openssl rand) no mesmo arquivo -- o valor antigo so existe no HISTORICO desse
 # commit, nunca foi um segredo real, nunca usado fora de um processo de teste efemero.
 316225efe80866ac1d2e4e15d20b335b1db59c8e:.github/workflows/ci.yml:generic-api-key:308
+
+# CMCRM-P7-001 (2026-08-29) — 2 falsos positivos do painel de findings (forge-infra/reports/
+# security-status.md). O job `scan` (.forgejo/workflows/gitleaks.yml) roda com `--no-git`
+# (filesystem, não histórico), então o fingerprint aqui NAO tem prefixo de commit — é só
+# `path:regra:linha`, formato diferente dos fingerprints acima (herdados do baseline de
+# histórico completo da Fase 5, `--log-opts='--all'`). Ver docs/engineering-control/00-matriz-
+# de-achados.md#cmcrm-p7-001 para a triagem completa.
+docs/evidence/fase12-keycloak/browser-flow-executions.json:generic-api-key:1
+production/infra/temporal/.env.example:generic-api-key:35

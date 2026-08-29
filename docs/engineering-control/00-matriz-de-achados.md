@@ -1295,3 +1295,79 @@ arquivos** de `apps/web`.
   Dockerfile de produção exige rodada de teste própria, não sob pressão de um hotfix de CI).
 - **Responsável:** implementador (correção aplicada, hotfix) · **Prazo:** — · **Status:**
   Corrigido, prova real vermelho→verde nas 3 imagens.
+
+### CMCRM-P7-001 — Painel de findings (forge-infra): 2 achados novos do gitleaks, 0 segredos reais
+
+- **Fase:** F1 (aba PreSales + simetria Aprovações/Recomendações, 29/08/2026) · **Categoria:** vulnerabilidade
+- **Severidade:** Baixa (higiene de ferramenta, não exposição real) · **Probabilidade:** — · **Impacto:** —
+- **Componente:** `.gitleaksignore` (raiz do repo)
+- **Descrição:** O painel `forge-infra/reports/security-status.md` (scan diário) reportava 2
+  achados pendentes do job `scan` (gitleaks) no CMCRM, nenhum relacionado a esta fase. Ambos
+  confirmados falso positivo por leitura direta do conteúdo tracked: (1)
+  `docs/evidence/fase12-keycloak/browser-flow-executions.json:1` — a regra `generic-api-key`
+  casou um UUID de `flowId`/`id` de um dump de export do Keycloak (evidência de auditoria da
+  Fase 12, não é credencial); (2) `production/infra/temporal/.env.example:35` — casou o valor
+  numérico de `CMSAAS_HEARTBEAT_INTERVAL_SECONDS=1800` num arquivo `.env.example` (placeholder
+  de documentação, `CMSAAS_INSTALLATION_API_KEY` na linha anterior está vazio). Mesma família
+  de falso positivo já triada em `CMCRM-P5-002`, só que numa linha diferente do mesmo arquivo
+  (o arquivo cresceu desde a Fase 5) e sem prefixo de commit no fingerprint — o job `scan` roda
+  `gitleaks detect --no-git` (filesystem, não histórico), formato de fingerprint diferente do
+  baseline antigo (`--log-opts='--all'`).
+- **Evidência:** reproduzido localmente com `git archive HEAD` + `gitleaks detect --source . --no-git
+  -v --exit-code 1` (binário 8.21.2, mesma versão do CI) — vermelho (2 leaks) antes do fix,
+  `no leaks found` depois, num checkout limpo (só arquivos tracked, sem contaminação de `.env`
+  reais do host de dev).
+- **Recomendação:** nenhuma ação futura necessária além de manter a nota no próprio
+  `.gitleaksignore` — path-based allowlist não se aplica aqui porque `docs/evidence/` e
+  `.env.example` também precisam continuar sendo escaneados normalmente (não são diretórios
+  100% seguros como `artifacts/`).
+- **Responsável:** implementador desta fase · **Prazo:** — · **Status:** Corrigido (`.gitleaksignore`
+  com os 2 fingerprints, validado localmente antes do commit)
+- **Commit:** ver fechamento da Fase F1 · **Teste de regressão:** job `scan` no CI (Forgejo)
+
+### CMCRM-P7-002 — Painel de findings (forge-infra): 65 achados do semgrep, grande demais para a Fase F1
+
+- **Fase:** F1 (aba PreSales + simetria Aprovações/Recomendações, 29/08/2026) · **Categoria:** vulnerabilidade/infraestrutura
+- **Severidade:** Mista (ERROR: 5, MEDIUM: 10, WARNING: 42, INFO: 8) · **Probabilidade:** —
+  · **Impacto:** — (não triado achado a achado nesta fase)
+- **Componente:** `.forgejo/workflows/*.yml`, `production/pnpm-workspace.yaml`,
+  `.github/dependabot.yml`, código de integrações (`calendar-sync`/`imap-sync`), uso de
+  `crypto` Node — heterogêneo, sem componente único
+- **Descrição:** O job `semgrep` (`.forgejo/workflows/security-scan.yml`) está com 65 findings
+  bloqueantes, nenhum relacionado a esta fase (painel de segurança é dívida contínua do
+  repositório inteiro). Não triado individualmente — decisão explícita de não forçar correção
+  às cegas numa fase pequena e não relacionada. Distribuição por regra (rodada de
+  29/08/2026, run `sakae/CMCRM#3` no Forgejo):
+  - `yaml.github-actions.security.github-actions-mutable-action-tag` — 41 (tags de action tipo
+    `@v4` em vez de SHA fixo; mecânico, mas exige resolver o SHA correto de cada
+    action/versão usada nos workflows `.forgejo/` — risco baixo, esforço não-trivial pelo
+    volume)
+  - `javascript.lang.security.audit.unsafe-formatstring` — 8 (candidatos: `console.error` com
+    template literal em `calendar-sync`/`imap-sync` — precisa checar se o valor interpolado é
+    controlável por terceiros antes de decidir se é achado real ou ruído do padrão de log)
+  - `package_managers.dependabot.dependabot-missing-cooldown` — 4 (config, `.github/dependabot.yml`)
+  - `typescript.react.security.react-insecure-request` — 3 (URL `http://` em vez de `https://` no código React)
+  - `package_managers.pnpm.pnpm-block-exotic-sub-dependencies` — 2
+  - `package_managers.pnpm.pnpm-missing-minimum-release-age` — 2
+  - `package_managers.pnpm.pnpm-trust-policy` — 2 (as 3 acima: hardening de supply-chain do pnpm,
+    `production/pnpm-workspace.yaml`)
+  - `yaml.github-actions.security.run-shell-injection` — 1 (ERROR — precisa de leitura direta do
+    step do workflow para confirmar se há injeção real via `${{ }}` não sanitizado)
+  - `javascript.lang.security.audit.detect-non-literal-regexp` — 1 (regex construída
+    dinamicamente — risco de ReDoS/injeção, precisa achar o call site)
+  - `javascript.node-crypto.security.gcm-no-tag-length` — 1 (ERROR — uso de AES-GCM sem tag
+    length explícito, hardening de criptografia)
+- **Evidência:** `forge-infra/reports/security-status.md` (painel), log arquivado do job
+  (`security-digest.timer`, run `sakae/CMCRM#3`, task id 109 em 2026-08-28T21:58Z).
+- **Recomendação:** abrir fase própria dedicada a este achado — não cabe com segurança dentro
+  de uma fase pequena e não relacionada (risco de "corrigir" às cegas um shell-injection ou um
+  format-string sem entender o call site real, ou pinar uma action na SHA errada). Sugestão de
+  quebra em 2 sub-frentes por perfil de risco: (a) mecânica/config — pin de 41 action tags +
+  4 dependabot cooldown + 6 pnpm hardening = 51/65, baixo risco, poucas decisões de
+  design; (b) revisão de código — os 8 `unsafe-formatstring` + 3 `react-insecure-request` + o
+  `run-shell-injection` (ERROR) + `detect-non-literal-regexp` + `gcm-no-tag-length` (ERROR) =
+  14/65, exige entender cada call site antes de tocar.
+- **Responsável:** a definir pelo dono do produto · **Prazo:** — · **Status:** Identificado,
+  não corrigido — sinalizado para o dono decidir se vira fase própria (ver prompt da próxima
+  fase, "CMCRM · F2")
+- **Commit:** — (achado registrado, sem correção nesta fase) · **Teste de regressão:** N/A
