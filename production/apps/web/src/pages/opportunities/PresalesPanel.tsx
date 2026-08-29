@@ -8,9 +8,12 @@ import {
   EmptyState,
   Field,
   Input,
+  SectionCard,
   Select,
   SkeletonStack,
   Textarea,
+  TimelineRail,
+  type TimelineItem,
 } from "design-system";
 import { ApiError } from "../../api/client.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
@@ -407,6 +410,19 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
  * detalhada logo abaixo. A `Timeline` já cobre o "detalhada" da decisão; esta cobre o "de
  * relance", que é o que o item 09 do catálogo do dono (F8) pediu: ver o estado de uma vez, sem
  * ler a lista inteira.
+ *
+ * F14 (feedback do dono sobre a F13, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):
+ * a versão da F12 era só uma fileira de `Badge` em `flex-wrap` — sem trilho visual, sem posição
+ * relativa entre etapas, e ignorava a orientação de usar o catálogo `~/projects/ui/components`
+ * (que já tem um componente de timeline). Trocado pelo `TimelineRail`, portado para o
+ * design-system nesta mesma fase (`packages/design-system/src/components/TimelineRail`).
+ *
+ * Todo `marco` já aconteceu — por definição, é um evento marcado como marco no passado da
+ * demanda — então todos os itens entram com `active: true`: o trilho inteiro acende até o mais
+ * recente, sem precisar decidir "até onde" caso a caso. O estado REMOTO atual
+ * (`demanda.remoteStatus`) continua como um `Badge` à parte, como já era: ele nem sempre
+ * corresponde a um marco (ex.: "returned" não tem marco próprio), então embuti-lo como item do
+ * trilho inventaria um marco que não existe.
  */
 function FaseBar({ demanda }: { demanda: DemandaDto }) {
   const marcos = demanda.eventos
@@ -414,15 +430,28 @@ function FaseBar({ demanda }: { demanda: DemandaDto }) {
     .slice()
     .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
   if (marcos.length === 0 && !demanda.remoteStatus) return null;
+
+  const itens: TimelineItem[] = marcos.map((e) => ({
+    caption: ROTULO_DO_EVENTO[e.event] ?? e.event,
+    active: true,
+  }));
+
   return (
-    <div className="flex flex-wrap items-center gap-1.5" data-testid="presales-barra-de-fase">
-      {marcos.map((e) => (
-        <Badge key={e.id} variant="inactive">
-          {ROTULO_DO_EVENTO[e.event] ?? e.event}
-        </Badge>
-      ))}
+    <div className="flex flex-col gap-2" data-testid="presales-barra-de-fase">
+      {itens.length > 0 ? (
+        // Legenda tem largura fixa (`w-24` no `TimelineRail`, ver a nota lá) e pode quebrar em 2
+        // linhas ("Análise técnica iniciada") — o `pb`/`min-w` aqui reservam espaço real (o
+        // trilho é `position: absolute`, não conta pro fluxo sozinho) e o `overflow-x-auto`
+        // evita que uma demanda com muitos marcos estoure a largura do cartão.
+        <div className="overflow-x-auto px-12 pb-14">
+          <TimelineRail items={itens} size="sm" gapClassName="gap-16" className="min-w-max" />
+        </div>
+      ) : null}
       {demanda.remoteStatus ? (
-        <Badge variant={demanda.remoteStatus === "returned" ? "warning" : "success"}>
+        <Badge
+          variant={demanda.remoteStatus === "returned" ? "warning" : "success"}
+          className="self-start"
+        >
           agora: {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
         </Badge>
       ) : null}
@@ -878,33 +907,56 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
  * O horário mostrado é o do FATO. Quando a entrega atrasou, a linha diz também quando a mensagem
  * chegou — sem isso, uma demanda assumida às 9h e contada às 11h pareceria assumida às 11h, e a
  * medição de tempo de resposta (D20) mediria a rede em vez do trabalho.
+ *
+ * F14 (feedback do dono sobre a F13): era uma `<ol>` crua (`border-l border-border-soft pl-3`,
+ * um token que nem existe em `tokens.css` — a borda não fazia nada) sem marcador, sem hierarquia
+ * visual entre "marco" e evento comum. Investigada a `ActivityTimeline`
+ * (`apps/web/src/pages/activities/ActivityTimeline.tsx`, aba Atividades) em busca de um padrão
+ * reaproveitável: ela desenha cada atividade como um CARTÃO independente (`rounded-ds border
+ * border-border bg-surface px-3 py-2`) — bom padrão para um log manual sem ordem causal entre os
+ * itens, mas errado aqui: esta `Timeline` é uma TRILHA de processo, onde "isto aconteceu depois
+ * daquilo" é a informação central, e cartões soltos perdem exatamente essa relação. Redesenhada
+ * como trilha com marcador (círculo preenchido = marco, vazado = evento comum) e linha conectando
+ * um evento ao próximo — só Tailwind + tokens já existentes, nenhuma dependência nova.
  */
 function Timeline({ eventos }: { eventos: DemandaEventoDto[] }) {
   if (eventos.length === 0) return null;
   return (
-    <ol className="flex flex-col gap-2 border-l border-border-soft pl-3">
-      {eventos.map((e) => {
+    <ol className="flex flex-col">
+      {eventos.map((e, indice) => {
         const atrasou =
           Math.abs(new Date(e.receivedAt).getTime() - new Date(e.occurredAt).getTime()) > 120_000;
+        const ultimo = indice === eventos.length - 1;
         return (
-          <li key={e.id} className="flex flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-sans text-sm text-text">
-                {ROTULO_DO_EVENTO[e.event] ?? e.event}
-              </span>
-              {e.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
-              <span className="font-sans text-xs text-text-soft">{formatarData(e.occurredAt)}</span>
-              {atrasou ? (
-                <span className="font-sans text-xs text-text-soft">
-                  (chegou em {formatarData(e.receivedAt)})
-                </span>
-              ) : null}
+          <li key={e.id} className="flex gap-3">
+            <div className="flex w-4 flex-shrink-0 flex-col items-center" aria-hidden>
+              <span
+                className={`mt-1 h-[11px] w-[11px] flex-shrink-0 rounded-full ring-2 ring-surface ${
+                  e.isMilestone ? "bg-accent" : "border border-neutral-400 bg-surface"
+                }`}
+              />
+              {/* `bg-border` (1px) era quase invisível contra `bg-surface` branco — medido na
+                  captura real, a linha "sumia" entre os marcadores. `neutral-300` + 2px lê como
+                  trilho de verdade sem competir com o marcador. */}
+              {!ultimo ? <span className="w-0.5 flex-1 bg-neutral-300" /> : null}
             </div>
-            {e.actorName ? (
-              <span className="font-sans text-xs text-text-soft">por {e.actorName}</span>
-            ) : null}
-            {e.reason ? <span className="font-sans text-xs text-warning">{e.reason}</span> : null}
-            {e.note ? <span className="font-sans text-xs text-text-soft">{e.note}</span> : null}
+            <div className={`flex min-w-0 flex-1 flex-col gap-0.5 ${ultimo ? "pb-0" : "pb-4"}`}>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-sans text-sm font-medium text-text">
+                  {ROTULO_DO_EVENTO[e.event] ?? e.event}
+                </span>
+                {e.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
+              </div>
+              <span className="font-sans text-xs text-text-soft">
+                {formatarData(e.occurredAt)}
+                {atrasou ? ` · chegou em ${formatarData(e.receivedAt)}` : ""}
+              </span>
+              {e.actorName ? (
+                <span className="font-sans text-xs text-text-soft">por {e.actorName}</span>
+              ) : null}
+              {e.reason ? <span className="font-sans text-xs text-warning">{e.reason}</span> : null}
+              {e.note ? <span className="font-sans text-xs text-text-soft">{e.note}</span> : null}
+            </div>
           </li>
         );
       })}
@@ -1013,179 +1065,209 @@ function FormularioDeEnvio({
             </p>
           ) : null}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Título" htmlFor="ficha-titulo" className="max-w-none">
-              <Input
-                id="ficha-titulo"
-                value={ficha.title ?? ""}
-                onChange={(e) => campo("title", e.target.value)}
+          {/*
+           * F14 (feedback do dono sobre a F13): os campos estavam todos numa coluna/grid só, sem
+           * agrupamento — uma parede de campos. `Field`/`Input`/`Select`/`Textarea` já eram os
+           * componentes certos (não trocados); o que faltava era a camada de cima. Reagrupado em
+           * 4 `SectionCard` por assunto, mesmo componente que o resto do produto já usa para essa
+           * função (doc 19 Fase 0). O desalinhamento apontado (Prazo/Validade com `help`,
+           * campos vizinhos sem) era Título/Vertical e Orientação/Modalidade sem `help` na MESMA
+           * grade que Prazo/Validade — cada card agora tem seu próprio ritmo de linha, então a
+           * altura maior da linha de datas lê como limite do card, não como grade quebrada.
+           */}
+          <SectionCard title="Dados do projeto" density="compacta">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Título" htmlFor="ficha-titulo" className="max-w-none">
+                <Input
+                  id="ficha-titulo"
+                  value={ficha.title ?? ""}
+                  onChange={(e) => campo("title", e.target.value)}
+                />
+              </Field>
+              <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none">
+                <Input
+                  id="ficha-vertical"
+                  value={ficha.vertical ?? ""}
+                  onChange={(e) => campo("vertical", e.target.value)}
+                />
+              </Field>
+            </div>
+            <Field label="Descrição" htmlFor="ficha-descricao" className="mt-3 max-w-none">
+              <Textarea
+                id="ficha-descricao"
+                rows={4}
+                value={ficha.description ?? ""}
+                onChange={(e) => campo("description", e.target.value)}
               />
             </Field>
-            <Field label="Vertical" htmlFor="ficha-vertical" className="max-w-none">
-              <Input
-                id="ficha-vertical"
-                value={ficha.vertical ?? ""}
-                onChange={(e) => campo("vertical", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Prazo de entrega"
-              htmlFor="ficha-prazo"
-              help="AAAA-MM-DD"
-              className="max-w-none"
-            >
-              <Input
-                id="ficha-prazo"
-                type="date"
-                value={ficha.deadline ?? ""}
-                onChange={(e) => campo("deadline", e.target.value)}
-              />
-            </Field>
-            <Field
-              label="Validade da proposta"
-              htmlFor="ficha-validade"
-              help="AAAA-MM-DD"
-              className="max-w-none"
-            >
-              <Input
-                id="ficha-validade"
-                type="date"
-                value={ficha.proposal_validity_date ?? ""}
-                onChange={(e) => campo("proposal_validity_date", e.target.value)}
-              />
-            </Field>
-            <Field label="Orientação de marca" htmlFor="ficha-orientacao" className="max-w-none">
-              <Select
-                id="ficha-orientacao"
-                value={ficha.ai_orientation_mode ?? ""}
-                onValueChange={(v) => campo("ai_orientation_mode", v as ModoDeOrientacao)}
-                options={MODOS_DE_ORIENTACAO.map((m) => ({
-                  value: m,
-                  label: ROTULO_DA_ORIENTACAO[m],
-                }))}
-                placeholder="Escolha"
-              />
-            </Field>
-            <Field label="Modalidade de compra" htmlFor="ficha-modalidade" className="max-w-none">
-              <Input
-                id="ficha-modalidade"
-                value={ficha.procurement_modality ?? ""}
-                onChange={(e) => campo("procurement_modality", e.target.value)}
-              />
-            </Field>
-            <Field label="Subtipo / critério" htmlFor="ficha-subtipo" className="max-w-none">
-              <Input
-                id="ficha-subtipo"
-                value={ficha.procurement_subtype ?? ""}
-                onChange={(e) => campo("procurement_subtype", e.target.value)}
-              />
-            </Field>
-            <Field label="Idioma da proposta" htmlFor="ficha-idioma" className="max-w-none">
-              <Select
-                id="ficha-idioma"
-                value={ficha.proposal_language ?? ""}
-                onValueChange={(v) => campo("proposal_language", v)}
-                options={IDIOMAS.map((i) => ({ value: i, label: i }))}
-                placeholder="Escolha"
-              />
-            </Field>
-          </div>
+          </SectionCard>
 
-          <Field label="Descrição" htmlFor="ficha-descricao" className="max-w-none">
-            <Textarea
-              id="ficha-descricao"
-              rows={4}
-              value={ficha.description ?? ""}
-              onChange={(e) => campo("description", e.target.value)}
-            />
-          </Field>
-          <Field
-            label="Trecho que sustenta a orientação de marca"
-            htmlFor="ficha-orientacao-texto"
-            className="max-w-none"
-          >
-            <Textarea
-              id="ficha-orientacao-texto"
-              rows={2}
-              value={ficha.ai_orientation_text ?? ""}
-              onChange={(e) => campo("ai_orientation_text", e.target.value)}
-            />
-          </Field>
-          <Field
-            label="O que você precisa da pré-venda"
-            htmlFor="ficha-objetivo"
-            className="max-w-none"
-          >
-            <Textarea
-              id="ficha-objetivo"
-              rows={2}
-              value={objetivo}
-              onChange={(e) => setObjetivo(e.target.value)}
-            />
-          </Field>
-          <Field
-            label="Margem (%)"
-            htmlFor="ficha-margem"
-            help="Opcional. Viaja no envelope para quem assumir a demanda (D33) e não é gravada na oportunidade."
-          >
-            <Input
-              id="ficha-margem"
-              type="number"
-              value={margem}
-              onChange={(e) => setMargem(e.target.value)}
-            />
-          </Field>
+          <SectionCard title="Prazo e modalidade" density="compacta">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field
+                label="Prazo de entrega"
+                htmlFor="ficha-prazo"
+                help="AAAA-MM-DD"
+                className="max-w-none"
+              >
+                <Input
+                  id="ficha-prazo"
+                  type="date"
+                  value={ficha.deadline ?? ""}
+                  onChange={(e) => campo("deadline", e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Validade da proposta"
+                htmlFor="ficha-validade"
+                help="AAAA-MM-DD"
+                className="max-w-none"
+              >
+                <Input
+                  id="ficha-validade"
+                  type="date"
+                  value={ficha.proposal_validity_date ?? ""}
+                  onChange={(e) => campo("proposal_validity_date", e.target.value)}
+                />
+              </Field>
+              <Field label="Orientação de marca" htmlFor="ficha-orientacao" className="max-w-none">
+                <Select
+                  id="ficha-orientacao"
+                  value={ficha.ai_orientation_mode ?? ""}
+                  onValueChange={(v) => campo("ai_orientation_mode", v as ModoDeOrientacao)}
+                  options={MODOS_DE_ORIENTACAO.map((m) => ({
+                    value: m,
+                    label: ROTULO_DA_ORIENTACAO[m],
+                  }))}
+                  placeholder="Escolha"
+                />
+              </Field>
+              <Field label="Modalidade de compra" htmlFor="ficha-modalidade" className="max-w-none">
+                <Input
+                  id="ficha-modalidade"
+                  value={ficha.procurement_modality ?? ""}
+                  onChange={(e) => campo("procurement_modality", e.target.value)}
+                />
+              </Field>
+              <Field label="Subtipo / critério" htmlFor="ficha-subtipo" className="max-w-none">
+                <Input
+                  id="ficha-subtipo"
+                  value={ficha.procurement_subtype ?? ""}
+                  onChange={(e) => campo("procurement_subtype", e.target.value)}
+                />
+              </Field>
+              <Field label="Idioma da proposta" htmlFor="ficha-idioma" className="max-w-none">
+                <Select
+                  id="ficha-idioma"
+                  value={ficha.proposal_language ?? ""}
+                  onValueChange={(v) => campo("proposal_language", v)}
+                  options={IDIOMAS.map((i) => ({ value: i, label: i }))}
+                  placeholder="Escolha"
+                />
+              </Field>
+            </div>
+          </SectionCard>
 
-          <div className="flex flex-col gap-2">
-            <h4 className="font-sans text-sm font-semibold text-text">Documentos que vão junto</h4>
+          <SectionCard title="Contexto para quem for atender" density="compacta">
+            <div className="flex flex-col gap-3">
+              <Field
+                label="O que você precisa da pré-venda"
+                htmlFor="ficha-objetivo"
+                className="max-w-none"
+              >
+                <Textarea
+                  id="ficha-objetivo"
+                  rows={2}
+                  value={objetivo}
+                  onChange={(e) => setObjetivo(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Trecho que sustenta a orientação de marca"
+                htmlFor="ficha-orientacao-texto"
+                className="max-w-none"
+              >
+                <Textarea
+                  id="ficha-orientacao-texto"
+                  rows={2}
+                  value={ficha.ai_orientation_text ?? ""}
+                  onChange={(e) => campo("ai_orientation_text", e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Margem (%)"
+                htmlFor="ficha-margem"
+                help="Opcional. Viaja no envelope para quem assumir a demanda (D33) e não é gravada na oportunidade."
+                className="max-w-[220px]"
+              >
+                <Input
+                  id="ficha-margem"
+                  type="number"
+                  value={margem}
+                  onChange={(e) => setMargem(e.target.value)}
+                />
+              </Field>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Documentos que vão junto"
+            description={
+              documentos.length === 0
+                ? undefined
+                : "Marcados enviam junto; desmarcados ficam de fora."
+            }
+            density="compacta"
+          >
             {documentos.length === 0 ? (
               <p className="font-sans text-xs text-text-soft">
                 Esta oportunidade não tem documentos anexados.
               </p>
             ) : (
-              documentos.map((doc) => (
-                <label
-                  key={doc.id}
-                  className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selecionados.includes(doc.id)}
-                    disabled={!doc.enviavel}
-                    onChange={(e) => alternarDocumento(doc.id, e.target.checked)}
-                  />
-                  <span className="text-text">{doc.fileName}</span>
-                  <span>{formatarTamanho(doc.sizeBytes)}</span>
-                  {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o
-                      reenvio duplicado (D11) — não é enfeite técnico. */}
-                  <span>
-                    sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}
-                  </span>
-                  <span>
-                    {doc.extractedChars > 0
-                      ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
-                      : "sem texto extraído"}
-                  </span>
-                  {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
-                </label>
-              ))
+              <div className="flex flex-col gap-2">
+                {documentos.map((doc) => (
+                  <label
+                    key={doc.id}
+                    className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selecionados.includes(doc.id)}
+                      disabled={!doc.enviavel}
+                      onChange={(e) => alternarDocumento(doc.id, e.target.checked)}
+                    />
+                    <span className="text-text">{doc.fileName}</span>
+                    <span>{formatarTamanho(doc.sizeBytes)}</span>
+                    {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o
+                        reenvio duplicado (D11) — não é enfeite técnico. */}
+                    <span>
+                      sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}
+                    </span>
+                    <span>
+                      {doc.extractedChars > 0
+                        ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
+                        : "sem texto extraído"}
+                    </span>
+                    {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
+                  </label>
+                ))}
+              </div>
             )}
-          </div>
+          </SectionCard>
 
-          <div className="rounded-md border border-border bg-surface-soft p-3">
-            <h4 className="font-sans text-xs font-semibold text-text">
-              O que viaja, e o que não viaja
-            </h4>
-            <p className="font-sans text-xs text-text-soft">
-              Vão: a empresa por referência (razão social, CNPJ e raiz, setor), o retrato da
-              oportunidade (valor, probabilidade, margem quando informada, prazo, riscos, origem e
-              etapa), esta ficha, os documentos marcados acima com o hash e o texto já extraído, e o
-              seu nome como quem enviou.
-            </p>
-            <p className="font-sans text-xs text-text-soft">
-              Não vai nenhum contato pessoal: nem pessoas da empresa, nem e-mail, nem telefone.
-            </p>
-          </div>
+          <SectionCard title="O que viaja, e o que não viaja" density="compacta">
+            <div className="flex flex-col gap-1.5">
+              <p className="font-sans text-xs text-text-soft">
+                Vão: a empresa por referência (razão social, CNPJ e raiz, setor), o retrato da
+                oportunidade (valor, probabilidade, margem quando informada, prazo, riscos, origem e
+                etapa), esta ficha, os documentos marcados acima com o hash e o texto já extraído, e
+                o seu nome como quem enviou.
+              </p>
+              <p className="font-sans text-xs font-medium text-text-soft">
+                Não vai nenhum contato pessoal: nem pessoas da empresa, nem e-mail, nem telefone.
+              </p>
+            </div>
+          </SectionCard>
         </div>
       )}
 

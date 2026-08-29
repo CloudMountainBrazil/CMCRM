@@ -7,7 +7,13 @@ export interface TabItem {
   value: string;
   label: string;
   content: ReactNode;
-  /** Ícone opcional — só usado quando `variant="dock"`. */
+  /**
+   * Ícone opcional, antes do rótulo. Fase 14 do plano `fleet-manager:docs/cdc/
+   * 16-integracao-cmcrm-presales.md`: até aqui só o variant `"dock"` renderizava `icon`
+   * (`DockTabTrigger` abaixo) — o `variant="underline"`, que é o único usado pela tira de abas
+   * da Oportunidade, ignorava a prop por completo. Corrigido para os dois variants: nenhuma aba
+   * hoje passa `icon` além da nova aba PreSales, então o visual das demais não muda.
+   */
   icon?: ReactNode;
 }
 
@@ -87,12 +93,14 @@ export function Tabs({
             key={item.value}
             value={item.value}
             className={cx(
-              "whitespace-nowrap border-b-2 border-transparent px-1 py-2.5 font-sans text-xs font-medium text-text-soft",
+              "flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 py-2.5 font-sans text-xs font-medium text-text-soft",
               "mr-5 last:mr-0 hover:text-text",
+              "[&_img]:flex-shrink-0",
               "data-[state=active]:border-accent data-[state=active]:font-semibold data-[state=active]:text-accent",
             )}
           >
-            {item.label}
+            {item.icon}
+            <span>{item.label}</span>
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>
