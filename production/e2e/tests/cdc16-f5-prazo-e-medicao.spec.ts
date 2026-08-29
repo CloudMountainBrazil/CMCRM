@@ -232,7 +232,10 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
   await expect(page.getByText("prazo vencido", { exact: true })).toBeVisible();
   // E na timeline, o evento com o rótulo em português e o instante do FATO (o vencimento), não o
   // da chegada — as duas datas são diferentes de propósito neste cenário.
-  await expect(page.getByText("Prazo vencido", { exact: true })).toBeVisible();
+  // `.first()` desde a F12: a FaseBar repete o rótulo do marco de relance, junto do badge que já
+  // existia na Timeline (mesmo motivo das outras `.first()` já usadas neste arquivo e em
+  // cdc16-f3-painel.spec.ts).
+  await expect(page.getByText("Prazo vencido", { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/chegou em/)).toBeVisible();
   await page.screenshot({ path: "capturas-cdc16-f5/prazo-vencido-1440.png", fullPage: true });
 

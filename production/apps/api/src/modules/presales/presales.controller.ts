@@ -1,11 +1,14 @@
-import { Body, Controller, Get, Inject, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, Param, Post, Query, Sse, UseGuards } from "@nestjs/common";
+import type { Observable } from "rxjs";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
+import { WorkerSecretGuard } from "../ai-autonomy/worker-secret.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
 import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.js";
 import { BusinessWriteGuard } from "../permissions/business-write.guard.js";
 import { CriarDemandaDto } from "./dto/criar-demanda.dto.js";
+import { NotificarMudancaInternaDto } from "./dto/notificar-mudanca-interna.dto.js";
 import { DecidirCancelamentoDto, PedirCancelamentoDto } from "./dto/cancelar-demanda.dto.js";
 import { PresalesService } from "./presales.service.js";
 
@@ -64,6 +67,45 @@ export class PresalesController {
   })
   listar(@TenantCtx() tenantContext: TenantContext, @Param("opportunityId") opportunityId: string) {
     return this.presales.listarDemandas(tenantContext, opportunityId);
+  }
+
+  /**
+   * F12 do doc 16 — o primeiro canal de push da API (doc 06 §6.5: SSE é o padrão do CMCRM para
+   * status e notificação). Só leitura, mesmo guard de `listar` acima; a autorização real (a
+   * oportunidade pertence a este tenant) é conferida dentro de `streamOportunidade`, antes de
+   * abrir o stream.
+   */
+  @Sse("opportunities/:opportunityId/stream")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Canal de push (SSE) da aba PreSales desta oportunidade: um sinal por mudança de demanda, mais heartbeat a cada 20s",
+  })
+  stream(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("opportunityId") opportunityId: string,
+  ): Promise<Observable<{ data: unknown }>> {
+    return this.presales.streamOportunidade(tenantContext, opportunityId);
+  }
+
+  /**
+   * F12 do doc 16 — o outro lado do canal de push. `presales-inbound.service.ts` roda dentro
+   * DESTE processo (API) e emite direto no `EventEmitter2` local; a mudança de
+   * `delivery_status` (pendente → entregando → entregue/falhou) acontece no WORKER do Temporal,
+   * um processo separado, sem acesso ao `EventEmitter2` da API. Este endpoint é a ponte —
+   * mesmo canal worker→API que a Fase 1 do doc 20 abriu para a autonomia de IA
+   * (`WorkerSecretGuard`, segredo compartilhado, comparação em tempo constante — reusado, não
+   * reimplementado).
+   */
+  @Post("internal/demand-updated")
+  @UseGuards(WorkerSecretGuard)
+  @ApiOperation({
+    summary: "Canal interno worker→API: emite o sinal de push quando a ENTREGA muda de estado",
+  })
+  notificarInterno(@Body() corpo: NotificarMudancaInternaDto): { ok: true } {
+    this.presales.notificarMudancaDaDemandaInterna(corpo);
+    return { ok: true };
   }
 
   @Post("opportunities/:opportunityId/demands")

@@ -178,6 +178,12 @@ export async function down(db: Kysely<unknown>): Promise<void> {
     delete from permission_profiles p
     where p.id not in (select distinct on (slug) id from permission_profiles order by slug, created_at)
   `.execute(db);
+
+  // O `up()` desta migration faz `alter column organization_id set not null` — sem desfazer
+  // essa constraint aqui, o `update` seguinte (que zera organization_id para voltar ao
+  // catálogo global) estoura violação NOT NULL. É o achado do §8 item 39 do doc 16: o down()
+  // nunca tinha sido exercitado de ponta a ponta antes do teste de round-trip existir.
+  await sql`alter table permission_profiles alter column organization_id drop not null`.execute(db);
   await sql`update permission_profiles set organization_id = null`.execute(db);
 
   await db.schema

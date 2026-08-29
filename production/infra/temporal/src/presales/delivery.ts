@@ -1,5 +1,6 @@
 import type { Kysely } from "kysely";
 import { withTenant, resolvePairKey, registrarVerificacao, type Database } from "db";
+import { notificarApiDaMudancaDeEntrega } from "./notify-api-of-delivery-change.js";
 import { readStoredObject } from "../storage/filesystem-storage.js";
 import {
   atualizarDemanda,
@@ -104,7 +105,15 @@ export async function entregarDemanda(
   const demanda = await withTenant(db, { organizationId: input.organizationId }, async (trx) =>
     trx
       .selectFrom("presales_demands")
-      .select(["id", "demand_ref", "idempotency_key", "envelope", "delivery_status", "delivery_attempts"])
+      .select([
+        "id",
+        "demand_ref",
+        "idempotency_key",
+        "envelope",
+        "delivery_status",
+        "delivery_attempts",
+        "opportunity_id",
+      ])
       .where("id", "=", input.demandId)
       .executeTakeFirst(),
   );
@@ -119,7 +128,11 @@ export async function entregarDemanda(
 
   const pairKey = await chaveOuNada(db);
   if (!pairKey) {
-    await marcarFalha(db, input, "sem chave do par — o CMSaaS não está entregando a chave desta instalação");
+    await marcarFalha(
+      db,
+      { ...input, opportunityId: demanda.opportunity_id },
+      "sem chave do par — o CMSaaS não está entregando a chave desta instalação",
+    );
     return { ok: false, status: 0, desfecho: "sem_par", demandRef: demanda.demand_ref, detalhe: "sem chave do par" };
   }
 
@@ -129,6 +142,14 @@ export async function entregarDemanda(
       .set({ delivery_status: "entregando", delivery_attempts: demanda.delivery_attempts + 1 })
       .where("id", "=", input.demandId)
       .execute();
+  });
+  // F12 do doc 16: a aba PreSales escuta este canal em vez de fazer polling — ver
+  // `notify-api-of-delivery-change.ts` para o porquê de ser HTTP e não uma emissão local.
+  notificarApiDaMudancaDeEntrega({
+    organizationId: input.organizationId,
+    opportunityId: demanda.opportunity_id,
+    demandId: input.demandId,
+    reason: "delivering",
   });
 
   // O envelope guardado, byte a byte. `JSON.stringify` do que veio do jsonb reproduz o mesmo
@@ -177,6 +198,12 @@ export async function entregarDemanda(
         .where("remote_state_at", "is", null)
         .execute();
     });
+    notificarApiDaMudancaDeEntrega({
+      organizationId: input.organizationId,
+      opportunityId: demanda.opportunity_id,
+      demandId: input.demandId,
+      reason: "delivered",
+    });
     return {
       ok: true,
       status: r.status,
@@ -190,7 +217,7 @@ export async function entregarDemanda(
   // incompleta continua incompleta, e uma chave revogada continua revogada.
   if (r.status === 401 || r.status === 404 || r.status === 409 || r.status === 422 || r.status === 400) {
     const detalhe = `${r.status}: ${motivo(r.corpo, r.bruto)}`;
-    await marcarFalha(db, input, detalhe);
+    await marcarFalha(db, { ...input, opportunityId: demanda.opportunity_id }, detalhe);
     return { ok: false, status: r.status, desfecho: "recusada", demandRef: demanda.demand_ref, detalhe };
   }
 
@@ -201,7 +228,7 @@ export async function entregarDemanda(
 
 async function marcarFalha(
   db: Kysely<Database>,
-  input: { organizationId: string; demandId: string },
+  input: { organizationId: string; demandId: string; opportunityId?: string },
   detalhe: string,
 ): Promise<void> {
   await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
@@ -211,6 +238,14 @@ async function marcarFalha(
       .where("id", "=", input.demandId)
       .execute();
   });
+  if (input.opportunityId) {
+    notificarApiDaMudancaDeEntrega({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunityId,
+      demandId: input.demandId,
+      reason: "failed",
+    });
+  }
 }
 
 export interface UploadResultado {

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { withScheduler, withTenant, type Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -129,7 +130,38 @@ export class PresalesInboundService {
     @Inject(PresalesInboundEmailService) private readonly email: PresalesInboundEmailService,
     @Inject(ValueTrailService) private readonly trilha: ValueTrailService,
     @Inject(CnpjEnrichmentService) private readonly enriquecimento: CnpjEnrichmentService,
+    @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
   ) {}
+
+  /**
+   * F12 do doc 16 (doc 06 §6.5 do CMCRM manda SSE como padrão para status/notificação) — o sinal
+   * que a aba PreSales da oportunidade escuta para atualizar ao vivo, sem polling.
+   *
+   * Fire-and-forget de propósito: um listener quebrado é um bug de UI, nunca pode derrubar uma
+   * resposta HTTP que já foi decidida (o registro em banco já aconteceu e comitou antes daqui).
+   * O payload carrega só os IDs — quem recebe refaz a leitura tenant-scoped de sempre, então este
+   * canal nunca é a fonte de verdade de dado sensível (margem, proposta), só um "algo mudou, vá
+   * conferir".
+   */
+  private notificarMudancaDaDemanda(
+    demanda: Pick<DemandaResolvida, "organizationId" | "opportunityId" | "id">,
+    motivo: "event" | "project" | "proposal" | "document",
+  ): void {
+    try {
+      this.eventos.emit("presales.demand.updated", {
+        organizationId: demanda.organizationId,
+        opportunityId: demanda.opportunityId,
+        demandId: demanda.id,
+        reason: motivo,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `cdc16 F12: falha ao emitir presales.demand.updated (${motivo}) para a demanda ${demanda.id}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+  }
 
   /**
    * A demanda, e com ela a organização — resolvidas antes de existir tenant.
@@ -379,6 +411,10 @@ export class PresalesInboundService {
       throw err;
     }
 
+    // F12: o sinal de push sai também fora da transação, pelo mesmo motivo do e-mail logo abaixo
+    // — a demanda já está gravada, e um canal de notificação não pode reabrir essa decisão.
+    this.notificarMudancaDaDemanda(demanda, "event");
+
     // O e-mail sai FORA da transação e sem prender a resposta: a porta responde 202 ("evento
     // registrado"), e o registro é o que foi prometido. Um SMTP lento não pode virar timeout do
     // outro lado, e uma falha de envio não pode desfazer um fato que já aconteceu.
@@ -496,7 +532,7 @@ export class PresalesInboundService {
     }
 
     try {
-      return await withTenant(this.db, tenant, async (trx) => {
+      const resposta = await withTenant(this.db, tenant, async (trx) => {
         const valores = {
           organization_id: demanda.organizationId,
           demand_id: demanda.id,
@@ -586,6 +622,8 @@ export class PresalesInboundService {
         );
         return { status: 200, corpo: corpoResposta };
       });
+      this.notificarMudancaDaDemanda(demanda, "project");
+      return resposta;
     } catch (err) {
       await withTenant(this.db, tenant, (trx) =>
         soltarIdempotencia(trx, demanda.organizationId, ESCOPO_PROJETO, chave),
@@ -932,6 +970,7 @@ export class PresalesInboundService {
     }
 
     if (resposta.status === 201) {
+      this.notificarMudancaDaDemanda(demanda, "proposal");
       void this.email
         .avisarMarcoForte({
           organizationId: demanda.organizationId,
@@ -1175,6 +1214,7 @@ export class PresalesInboundService {
         .execute(),
     );
 
+    this.notificarMudancaDaDemanda(demanda, "document");
     return {
       status: 201,
       corpo: { stored: true, sha256: sha, size_bytes: conteudo.length },
