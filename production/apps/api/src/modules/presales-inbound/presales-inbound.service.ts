@@ -33,6 +33,7 @@ import { buildStorageKey, putObject } from "../documents/storage/filesystem-stor
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
 import { resolverPipelineEEtapa } from "../opportunities/pipeline-routing.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
+import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import {
   concluirIdempotencia,
   hashDoCorpo,
@@ -78,6 +79,10 @@ const ESCOPO_PROPOSTA = "demand_proposal";
 // oportunidade.
 const ESCOPO_EMPRESA = "company_create";
 const ESCOPO_OPORTUNIDADE = "opportunity_create";
+// F5: mensagem PreSales→Comercial na thread de mensageria da oportunidade. Escopo próprio pela
+// mesma razão dos dois acima — a chave é do CHAMADOR, e nada garante que ele não reuse a mesma
+// para espécies de escrita diferentes.
+const ESCOPO_MENSAGEM = "demand_message";
 
 /**
  * Os estados de proposta em que o valor SOBRESCREVE o da oportunidade (D21).
@@ -131,6 +136,7 @@ export class PresalesInboundService {
     @Inject(ValueTrailService) private readonly trilha: ValueTrailService,
     @Inject(CnpjEnrichmentService) private readonly enriquecimento: CnpjEnrichmentService,
     @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
+    @Inject(OpportunityMessagingService) private readonly mensageria: OpportunityMessagingService,
   ) {}
 
   /**
@@ -989,6 +995,137 @@ export class PresalesInboundService {
             }`,
           ),
         );
+    }
+
+    return resposta;
+  }
+
+  // ─── POST /demands/{ref}/messages (F5) ───────────────────────────────────────────────────────
+
+  /**
+   * Corpo esperado: `{ body?: string, actor: { name: string } }`. Validação própria, deliberada
+   * e SEM state machine — mensagem não tem "estado atual da demanda" para caber ou não caber
+   * (isso é `validarEvento`, fora do escopo aqui). `body` pode vir ausente/vazio: o PreSales não
+   * envia anexo nesta direção nesta fase, então uma mensagem sem texto não teria conteúdo
+   * nenhum, e é por isso que ele é o único campo exigido de fato.
+   */
+  private validarMensagem(
+    corpo: unknown,
+  ):
+    { ok: true; valor: { body: string; actorName: string } } | { ok: false; erro: ErroDoContrato } {
+    const erros: string[] = [];
+    if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) {
+      return {
+        ok: false,
+        erro: { error: "invalid_payload", message: "O corpo deve ser um objeto JSON." },
+      };
+    }
+    const c = corpo as Record<string, unknown>;
+
+    let body = "";
+    if (c.body !== undefined && c.body !== null) {
+      if (typeof c.body !== "string") erros.push("body deve ser texto");
+      else body = c.body.trim();
+    }
+    if (!body) erros.push("body é obrigatório (o PreSales ainda não envia anexo nesta direção)");
+
+    let actorName = "";
+    if (typeof c.actor !== "object" || c.actor === null || Array.isArray(c.actor)) {
+      erros.push("actor é obrigatório");
+    } else {
+      const actor = c.actor as Record<string, unknown>;
+      if (typeof actor.name !== "string" || actor.name.trim().length === 0) {
+        erros.push("actor.name é obrigatório");
+      } else {
+        actorName = actor.name.trim();
+      }
+    }
+
+    if (erros.length > 0) {
+      return {
+        ok: false,
+        erro: { error: "invalid_payload", message: "Mensagem inválida.", details: erros },
+      };
+    }
+    return { ok: true, valor: { body, actorName } };
+  }
+
+  /**
+   * A mensagem PreSales→Comercial. Mesmo padrão de idempotência de `registrarProposta` —
+   * reserva, executa dentro de `withTenant`, conclui/solta — mas sem state machine nenhuma: é
+   * um insert na thread de mensageria da oportunidade ATUAL da demanda (`OpportunityMessaging
+   * Service.recordFromPresales`, chamado dentro desta MESMA transação para que a reserva de
+   * idempotência e a escrita da mensagem comitem juntas).
+   */
+  async registrarMensagem(
+    _par: VerifiedPair,
+    demandRef: string,
+    idempotencyKey: string | undefined,
+    corpo: unknown,
+  ): Promise<RespostaDaPorta> {
+    const chave = (idempotencyKey || "").trim();
+    if (chave.length < 8) return this.chaveAusente();
+
+    const demanda = await this.resolverDemanda(demandRef);
+    if (!demanda) return this.naoEncontrada();
+
+    const validado = this.validarMensagem(corpo);
+    if (!validado.ok) return erro(422, validado.erro);
+    const mensagem = validado.valor;
+
+    const tenant = { organizationId: demanda.organizationId };
+    const hash = hashDoCorpo(corpo);
+
+    const reserva = await withTenant(this.db, tenant, (trx) =>
+      reservarIdempotencia(trx, demanda.organizationId, ESCOPO_MENSAGEM, chave, hash),
+    );
+    if (reserva.tipo === "repetida") return { status: reserva.status, corpo: reserva.corpo };
+    if (reserva.tipo === "em_execucao") {
+      return erro(409, {
+        error: "idempotency_in_progress",
+        message: "A request with this Idempotency-Key is still being processed.",
+      });
+    }
+    if (reserva.tipo === "conflito") {
+      return erro(409, {
+        error: "idempotency_key_reused",
+        message: "This Idempotency-Key was already used with a different body.",
+      });
+    }
+
+    let resposta: RespostaDaPorta;
+    try {
+      resposta = await withTenant(this.db, tenant, async (trx) => {
+        const criada = await this.mensageria.recordFromPresales(trx, {
+          organizationId: demanda.organizationId,
+          opportunityId: demanda.opportunityId,
+          senderDisplayName: mensagem.actorName,
+          body: mensagem.body,
+        });
+
+        const corpoResposta = { crm_message_id: criada.id };
+        await concluirIdempotencia(
+          trx,
+          demanda.organizationId,
+          ESCOPO_MENSAGEM,
+          chave,
+          201,
+          corpoResposta,
+        );
+        return { status: 201, corpo: corpoResposta };
+      });
+    } catch (err) {
+      await withTenant(this.db, tenant, (trx) =>
+        soltarIdempotencia(trx, demanda.organizationId, ESCOPO_MENSAGEM, chave),
+      ).catch(() => undefined);
+      throw err;
+    }
+
+    if (resposta.status === 201) {
+      // Mesmo canal de push de `notificarMudancaDaDemanda`, mas o sinal PRÓPRIO da mensageria
+      // (`opportunity.message.created`) — a aba de mensagens escuta este, não
+      // `presales.demand.updated`.
+      this.mensageria.notifyMessageCreated(demanda.organizationId, demanda.opportunityId);
     }
 
     return resposta;

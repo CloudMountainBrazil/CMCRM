@@ -67,6 +67,7 @@ describe("TodayOverviewService — resiliência por bloco (doc 19 Fase 1)", () =
       communications: { list: vi.fn().mockResolvedValue([]) },
       leads: { list: vi.fn().mockResolvedValue([]) },
       analytics: { forecast: vi.fn().mockResolvedValue([]) },
+      opportunityMessaging: { listPendingForToday: vi.fn().mockResolvedValue([]) },
       ...overrides,
     };
     return new TodayOverviewService(
@@ -81,6 +82,7 @@ describe("TodayOverviewService — resiliência por bloco (doc 19 Fase 1)", () =
       stubs.communications as never,
       stubs.leads as never,
       stubs.analytics as never,
+      stubs.opportunityMessaging as never,
     );
   }
 

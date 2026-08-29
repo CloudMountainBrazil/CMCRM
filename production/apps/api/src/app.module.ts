@@ -36,6 +36,7 @@ import { MeetingsModule } from "./modules/meetings/meetings.module.js";
 import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
+import { OpportunityMessagingModule } from "./modules/opportunity-messaging/opportunity-messaging.module.js";
 import { OpportunityProductsModule } from "./modules/opportunity-products/opportunity-products.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
@@ -88,6 +89,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     TasksModule,
     CommunicationsModule,
     DocumentsModule,
+    OpportunityMessagingModule,
     MeetingsModule,
     IntegrationsModule,
     CalendarEventsModule,

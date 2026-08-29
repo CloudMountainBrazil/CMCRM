@@ -86,7 +86,7 @@ export class TodayController {
 
   /**
    * Fase 7 do doc 14 — digest proativo. `channelAvailability` vai junto na MESMA resposta
-   * (não um segundo endpoint) para a tela mostrar o aviso "e-mail/WhatsApp não configurado"
+   * (não um segundo endpoint) para a tela mostrar o aviso "e-mail não configurado"
    * já no primeiro paint, sem uma segunda requisição em cascata.
    */
   @Get("digest-preferences")
@@ -94,7 +94,7 @@ export class TodayController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Preferência de digest proativo do usuário autenticado + disponibilidade real de canal (e-mail/WhatsApp) da organização.",
+      "Preferência de digest proativo do usuário autenticado + disponibilidade real de canal (e-mail) da organização.",
   })
   async getDigestPreferences(
     @TenantCtx() tenantContext: TenantContext,
@@ -113,7 +113,7 @@ export class TodayController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Liga/desliga o digest proativo e escolhe o canal (e-mail ou WhatsApp) — recusa (400) ligar um canal que a organização não tem configurado.",
+      "Liga/desliga o digest proativo e escolhe o canal (e-mail) — recusa (400) ligar um canal que a organização não tem configurado.",
   })
   async saveDigestPreferences(
     @TenantCtx() tenantContext: TenantContext,

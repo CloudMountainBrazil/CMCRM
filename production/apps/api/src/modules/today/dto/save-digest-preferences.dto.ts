@@ -1,7 +1,7 @@
 import { IsBoolean, IsIn, IsOptional } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
-export const DIGEST_CHANNELS = ["email", "whatsapp"] as const;
+export const DIGEST_CHANNELS = ["email"] as const;
 export type DigestChannel = (typeof DIGEST_CHANNELS)[number];
 
 /**

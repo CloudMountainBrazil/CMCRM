@@ -6,6 +6,7 @@ import { listCommunications } from "../api/communications.js";
 import { listLeads } from "../api/leads.js";
 import { getMyOrganization } from "../api/organizations.js";
 import { getIntegrationCatalog } from "../api/integrations.js";
+import { listOpportunityMessageThreads } from "../api/opportunity-messaging.js";
 
 export interface ShellUser {
   id: string;
@@ -43,11 +44,12 @@ export interface ShellData {
   organization: ShellOrganization | null;
   user: ShellUser | null;
   navCounts: NavCounts;
-  /** Fase 11.4 Parte C: sinal real (não mock) de que a organização tem WhatsApp Cloud API wireado — `organization.whatsappPhoneNumberId` já existe no backend desde a Fase 5, só não estava exposto no frontend. Gate condicional do item de nav "Mensagens" (mesmo padrão de `requiresManageTeam` já usado para "Administração"). */
-  whatsappConfigured: boolean;
   /**
-   * Fase 3 do doc 14 (escopo 4, D21) — integração Pre-Sales habilitada. Gate de
-   * Propostas no menu e nas rotas, mesmo mecanismo de `whatsappConfigured`.
+   * Fase 3 do doc 14 (escopo 4, D21) — integração Pre-Sales habilitada. Gate de Propostas no
+   * menu e nas rotas — e, desde a remoção da integração WhatsApp Cloud API (F5), também de
+   * "Mensagens" (que usava `whatsappConfigured`, removido): as duas chaves do catálogo
+   * (`unlocked.messages`/`unlocked.proposals`) espelham o mesmo valor em
+   * `integration-catalog.service.ts`.
    */
   presalesConfigured: boolean;
   loading: boolean;
@@ -105,7 +107,6 @@ export function useShellData(): ShellData {
     organization: null,
     user: null,
     navCounts: EMPTY_COUNTS,
-    whatsappConfigured: false,
     presalesConfigured: false,
   });
   const [motivoDaIndisponibilidade, setMotivo] = useState<string | null>(null);
@@ -120,14 +121,18 @@ export function useShellData(): ShellData {
       listLeads(),
       /**
        * Fase 3 do doc 14 (escopo 3/4): o catálogo de integrações é a fonte única dos gates de
-       * navegação. `whatsappConfigured` passa a vir daqui em vez de ser deduzido de
-       * `organization.whatsappPhoneNumberId` no frontend — quem decide o que conta como
-       * "configurado" é o backend (para o WhatsApp, ter `phone_number_id`, sem o qual o webhook
-       * não resolve o tenant), e duplicar essa regra na tela é como ela sai de sincronia.
+       * navegação — `presalesConfigured` decide "Propostas" e, desde a remoção da integração
+       * WhatsApp Cloud API (F5), também "Mensagens" (`unlocked.messages`/`unlocked.proposals`
+       * espelhados no backend).
        */
       getIntegrationCatalog(),
+      // F5 (mensageria interna Comercial↔PreSales) — o contador do item de nav "Mensagens"
+      // passou a ser "quantas threads aguardam resposta do Comercial", mesmo recorte de
+      // visibilidade de `listPendingForToday` (Meu Dia), em vez de contar comunicações de
+      // canal "whatsapp" (integração descontinuada).
+      listOpportunityMessageThreads(),
     ])
-      .then(([session, organization, communications, approvals, leads, catalog]) => {
+      .then(([session, organization, communications, approvals, leads, catalog, threads]) => {
         if (cancelled) return;
         setData({
           organization: {
@@ -151,9 +156,8 @@ export function useShellData(): ShellData {
             communications: communications.length,
             approvals: approvals.filter((item) => item.status === "pendente").length,
             leads: leads.length,
-            messages: communications.filter((item) => item.channel === "whatsapp").length,
+            messages: threads.filter((thread) => thread.awaitingComercialResponse).length,
           },
-          whatsappConfigured: catalog.unlocked.messages,
           presalesConfigured: catalog.unlocked.proposals,
         });
       })

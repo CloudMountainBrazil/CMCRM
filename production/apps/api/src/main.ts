@@ -51,8 +51,9 @@ async function bootstrap() {
   // próprio `FastifyAdapter.registerParserMiddleware()` do Nest já registra o parser padrão
   // durante `app.init()`/`listen()`; um parser manual adicionado antes colide com ele — só
   // reproduzível rodando o servidor de verdade, não no `typecheck`). Necessário para validar
-  // a assinatura HMAC do webhook do WhatsApp (`X-Hub-Signature-256`, ADR 0007 §4.1) antes de
-  // qualquer parse — `request.rawBody` fica disponível no app inteiro.
+  // a assinatura HMAC de webhooks reais antes de qualquer parse (hoje o do Read.ai,
+  // `verify-readai-signature.ts` — o do WhatsApp, motivo original desta opção na Fase 5, foi
+  // removido junto com a integração) — `request.rawBody` fica disponível no app inteiro.
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({

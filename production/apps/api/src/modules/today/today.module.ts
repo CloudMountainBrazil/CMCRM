@@ -9,6 +9,7 @@ import { IdentityModule } from "../identity/identity.module.js";
 import { LeadsModule } from "../leads/leads.module.js";
 import { MeetingsModule } from "../meetings/meetings.module.js";
 import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
+import { OpportunityMessagingModule } from "../opportunity-messaging/opportunity-messaging.module.js";
 import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
 import { PipelinesModule } from "../pipelines/pipelines.module.js";
@@ -33,6 +34,7 @@ import { TodayService } from "./today.service.js";
     IdentityModule,
     PermissionsModule,
     OpportunitiesModule,
+    OpportunityMessagingModule,
     CommunicationsModule,
     ApprovalsModule,
     AiRunsModule,

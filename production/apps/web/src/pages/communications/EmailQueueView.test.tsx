@@ -41,7 +41,6 @@ vi.mock("../../shell/useSession.js", () => ({
       jobTitle: "Executiva de contas",
     },
     navCounts: { communications: 0, approvals: 0, leads: 0, messages: 0 },
-    whatsappConfigured: false,
     presalesConfigured: false,
     loading: false,
     indisponivel: false,

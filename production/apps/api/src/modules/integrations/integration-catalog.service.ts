@@ -54,15 +54,6 @@ export class IntegrationCatalogService {
 
   async getCatalog(tenantContext: TenantContext): Promise<IntegrationCatalogDto> {
     return withTenant(this.db, tenantContext, async (trx) => {
-      const org = await trx
-        .selectFrom("organizations")
-        .select([
-          "whatsapp_phone_number_id as whatsappPhoneNumberId",
-          "whatsapp_business_account_id as whatsappBusinessAccountId",
-        ])
-        .where("id", "=", tenantContext.organizationId)
-        .executeTakeFirstOrThrow();
-
       const genericRows = await trx
         .selectFrom("integration_settings")
         .select([
@@ -108,15 +99,11 @@ export class IntegrationCatalogService {
 
         switch (entry.storage) {
           case "organization_columns": {
-            // Hoje só o WhatsApp. `phone_number_id` é o dado MÍNIMO: sem ele o webhook não
-            // resolve o tenant e mensagem recebida é descartada, então "configurado" é
-            // exatamente "tem phone_number_id".
-            configured = Boolean(org.whatsappPhoneNumberId);
-            enabled = configured;
-            values = {
-              whatsappPhoneNumberId: org.whatsappPhoneNumberId,
-              whatsappBusinessAccountId: org.whatsappBusinessAccountId,
-            };
+            // Nenhuma entrada ativa do catálogo usa esta estratégia hoje (a integração
+            // WhatsApp Cloud API, que a motivou, foi descontinuada e removida do catálogo —
+            // ver `integration-catalog.ts`). Mantido como estratégia válida: uma futura
+            // integração com o mesmo formato (webhook que precisa resolver o tenant antes de
+            // existir contexto de organização) implementa a leitura das colunas aqui.
             break;
           }
           case "generic": {
@@ -179,11 +166,18 @@ export class IntegrationCatalogService {
       const unlockedBy = (feature: NonNullable<IntegrationDef["unlocks"]>) =>
         integrations.some((entry) => entry.unlocks === feature && entry.enabled);
 
+      // A integração WhatsApp Cloud API (única com `unlocks: "messages"`) foi descontinuada e
+      // removida do catálogo — `unlockedBy("messages")` sempre daria `false` agora. Mensagens
+      // (mensageria PreSales, Comercial↔Oportunidade) depende do mesmo gate comercial que
+      // Propostas: os dois espelham `unlockedBy("proposals")` deliberadamente, sem inventar um
+      // `unlocks` novo no catálogo para isso.
+      const proposalsUnlocked = unlockedBy("proposals");
+
       return {
         integrations,
         unlocked: {
-          messages: unlockedBy("messages"),
-          proposals: unlockedBy("proposals"),
+          messages: proposalsUnlocked,
+          proposals: proposalsUnlocked,
         },
       };
     });
@@ -193,9 +187,9 @@ export class IntegrationCatalogService {
    * Configura uma integração de armazenamento **genérico** (`integration_settings`).
    *
    * As de tabela dedicada (OAuth, IMAP) continuam com seus próprios fluxos — tentar configurá-las
-   * por aqui seria criar um segundo caminho para o mesmo dado. As de coluna de organização
-   * (WhatsApp) também não passam por aqui: `OrganizationsService.updateWhatsappConfig` é o dono, e
-   * é ele que o formulário chama.
+   * por aqui seria criar um segundo caminho para o mesmo dado. Uma futura integração de coluna de
+   * organização (`organization_columns`) também não passaria por aqui: o dono seria um service
+   * específico, como `OrganizationsService.updateWhatsappConfig` era para o WhatsApp (removido).
    *
    * Campos marcados como `secret` no catálogo **nunca** entram em `config`: vão para
    * `secret_ciphertext`, cifrado com a mesma chave AES-256-GCM de `integrations`/`ai_credentials`.
