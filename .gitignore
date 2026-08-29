@@ -32,3 +32,8 @@ production/e2e/capturas-cdc14-fase*/
 # de propósito: um padrão sem barra casaria também um ARQUIVO com esse nome.
 capturas-cdc16-f2/
 production/e2e/capturas-cdc16-f2/
+# F14 do doc 16: capturas antes/depois do redesenho visual da aba PreSales — mesma
+# razão das de cima. Padrão com asterisco cobre -antes/-depois/-manual (todas as pastas
+# que o spec de prova desta fase gera, nenhuma delas baseline versionado).
+capturas-cdc16-f14*/
+production/e2e/capturas-cdc16-f14*/
