@@ -598,4 +598,28 @@ export async function createSyntheticTask(
   return row.id;
 }
 
+/**
+ * F3 do programa CMCRM — produto real do catálogo, inserido direto (bypass de
+ * `ProductsService.create`). `referencePrice` como string (mesmo shape retornado pela API,
+ * ver nota de `ProductDto.referencePrice`) para os testes fazerem a mesma conversão que o
+ * frontend faz.
+ */
+export async function createSyntheticProduct(
+  org: SyntheticOrg,
+  name: string,
+  referencePrice: string,
+): Promise<string> {
+  const row = await getMigratorDb()
+    .insertInto("products")
+    .values({
+      organization_id: org.id,
+      code: `SKU-${randomUUID().slice(0, 8).toUpperCase()}`,
+      name,
+      reference_price: referencePrice,
+    })
+    .returning(["id"])
+    .executeTakeFirstOrThrow();
+  return row.id;
+}
+
 export { withTenant };

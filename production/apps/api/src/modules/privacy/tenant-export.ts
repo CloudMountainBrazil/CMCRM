@@ -255,6 +255,24 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "opportunity_stakeholders",
+  /**
+   * F3 do programa CMCRM (migration 0080) — vínculo produto↔oportunidade da aba Produtos,
+   * rascunho/pré-proposta informal. Dado de NEGÓCIO real do tenant (quantidade, preço estimado,
+   * observações e, quando promovido, qual Proposta real nasceu dali) — mesma classe de
+   * `opportunity_stakeholders`, já exportada. Por último entre as duas: referencia
+   * `opportunities`/`products`/`proposals`/`users`, todos já acima nesta lista.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "opportunity_products",
+  /**
+   * F3 do programa CMCRM (migration 0080) — vínculo produto↔empresa da aba Produtos da Empresa
+   * 360, puro registro/histórico de relacionamento (nunca promove a Proposta). Mesmo racional de
+   * `opportunity_products` acima; entra por último por ser a mais recente das duas.
+   */
+  "company_products",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

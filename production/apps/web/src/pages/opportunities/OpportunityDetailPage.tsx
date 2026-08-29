@@ -50,6 +50,7 @@ import {
   formatMeetingDateLabel,
 } from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
+import { OpportunityProductsPanel } from "./OpportunityProductsPanel.js";
 import { StakeholdersPanel } from "./StakeholdersPanel.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
@@ -77,22 +78,6 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
   em_atendimento: "success",
   resolvida: "inactive",
 };
-
-/** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (mesmo padrão de `CompanyDetailPage`). */
-function ModuleNotBuiltYet({
-  moduleLabel,
-  phaseLabel,
-}: {
-  moduleLabel: string;
-  phaseLabel: string;
-}) {
-  return (
-    <EmptyState
-      title={`${moduleLabel} ainda não existe`}
-      description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`}
-    />
-  );
-}
 
 interface PendingAdvance {
   targetStageId: string;
@@ -683,11 +668,12 @@ function HistoryTab({
  * Oportunidade 360 (Fase 3, doc 10 §3) — evolução real de `OpportunityDetailPage.tsx` do
  * protótipo: dado real via `GET /opportunities/:id` + `GET /pipelines` (para achar a
  * próxima etapa aberta e seus requisitos). "Visão geral"/"Detalhes" (Fase 3),
- * "Atividades" (Fase 4), "Documentos" (Fase 6) e, desde esta fase, "Propostas" (Fase 8,
- * `ProposalsPanel`) têm dado real — Stakeholders/Produtos (vínculo direto, fora de uma
- * proposta)/PreSales seguem dependendo de módulos/decisões que só existem em fases futuras
- * (mesmo raciocínio de `CompanyDetailPage`, doc 10 §2 item 9): mostram um vazio real, nunca
- * dado fabricado.
+ * "Atividades" (Fase 4), "Documentos" (Fase 6), "Propostas" (Fase 8, `ProposalsPanel`),
+ * "Stakeholders" (F2 do programa CMCRM, `StakeholdersPanel`) e, desde a F3 do mesmo programa,
+ * "Produtos" (`OpportunityProductsPanel` — vínculo direto produto↔oportunidade, fora de uma
+ * proposta, com "Promover a Proposta" migrando o rascunho para uma Proposta real) têm dado
+ * real — só "PreSales" segue dependendo de decisões que moram noutro módulo (mesmo raciocínio
+ * de `CompanyDetailPage`, doc 10 §2 item 9).
  *
  * doc 12 Fase 5 (auditoria de fidelidade): "Comunicações" e "Histórico" mostravam
  * `ModuleNotBuiltYet` apontando para fases do Gate F que já tinham fechado havia muito tempo
@@ -1025,10 +1011,17 @@ export function OpportunityDetailPage() {
           {
             value: "produtos",
             label: "Produtos",
+            // F3 do programa CMCRM: vínculo direto produto↔oportunidade, fora de uma proposta —
+            // rascunho/pré-proposta informal. "Promover a Proposta" migra os itens de rascunho
+            // para uma Proposta real (recalcula o preço pelo catálogo atual) — dispara o mesmo
+            // refresh de resumo da aba Propostas, já que a promoção também atualiza
+            // `latestProposalSummary`.
             content: (
-              <ModuleNotBuiltYet
-                moduleLabel="Produtos vinculados diretamente a esta oportunidade (fora de uma proposta)"
-                phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual — o catálogo real existe desde a Fase 8, mas só é consultado via a aba Propostas)"
+              <OpportunityProductsPanel
+                opportunityId={opportunityId}
+                onPromoted={() => {
+                  if (opportunityId) getOpportunity(opportunityId).then(setOpportunity);
+                }}
               />
             ),
           },

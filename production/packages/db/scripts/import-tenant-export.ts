@@ -137,6 +137,12 @@ const TABLE_ORDER = [
   // posição final: o vínculo pessoa↔oportunidade da aba Stakeholders. Acrescentá-la só no
   // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
   "opportunity_stakeholders",
+  // F3 do programa CMCRM (migration 0080) — cópia deliberada de `tenant-export.ts`, mesma
+  // posição final: os dois vínculos produto↔oportunidade/produto↔empresa da aba Produtos.
+  // Acrescentá-las só no exportador faria o importador serializar em outra ordem e RECUSAR o
+  // arquivo por checksum.
+  "opportunity_products",
+  "company_products",
 ] as const;
 
 /**
