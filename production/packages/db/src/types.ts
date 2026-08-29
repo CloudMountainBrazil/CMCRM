@@ -449,6 +449,45 @@ export interface OpportunityStakeholdersTable {
   updated_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Vínculo direto produto↔oportunidade, FORA de uma proposta (F3 do programa CMCRM, migration
+ * 0080) — rascunho/pré-proposta informal. `promoted_proposal_id`/`promoted_at`: quando promovido
+ * (`OpportunityProductsService.promote`), a linha vira histórico read-only — preço real passa a
+ * morar só na Proposta (`proposal_items`), nunca mais aqui. Dono: módulo `opportunity-products`.
+ */
+export interface OpportunityProductsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  product_id: string | null;
+  quantity: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  estimated_price: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  notes: string | null;
+  promoted_proposal_id: string | null;
+  promoted_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Vínculo direto produto↔empresa (F3 do programa CMCRM, migration 0080) — puro registro/
+ * histórico de relacionamento, nunca promove a Proposta diretamente (proposta sempre nasce de
+ * uma oportunidade). Dono: módulo `company-products`.
+ */
+export interface CompanyProductsTable {
+  id: Generated<string>;
+  organization_id: string;
+  company_id: string;
+  product_id: string | null;
+  quantity: ColumnType<string, ColumnNumeric | undefined, ColumnNumeric>;
+  estimated_price: ColumnType<string, ColumnNumeric, ColumnNumeric>;
+  notes: string | null;
+  created_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 /** Dono: módulo `pipelines` (doc 10 §2 item 3). Fase 3: 1 pipeline fixo seedado por organização. */
 export interface PipelinesTable {
   id: Generated<string>;
@@ -2216,6 +2255,8 @@ export interface Database {
   people: PeopleTable;
   company_people: CompanyPeopleTable;
   opportunity_stakeholders: OpportunityStakeholdersTable;
+  opportunity_products: OpportunityProductsTable;
+  company_products: CompanyProductsTable;
   economic_groups: EconomicGroupsTable;
   economic_group_key_people: EconomicGroupKeyPeopleTable;
   pipelines: PipelinesTable;

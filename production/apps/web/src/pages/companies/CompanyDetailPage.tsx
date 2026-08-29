@@ -44,6 +44,7 @@ import { AccountIntelligencePanel } from "./AccountIntelligencePanel.js";
 import { CompanyEnrichmentCard } from "./CompanyEnrichmentCard.js";
 import { CompanyHierarchyTab } from "./CompanyHierarchyTab.js";
 import { CompanyPeopleTable } from "./CompanyPeopleTable.js";
+import { CompanyProductsPanel } from "./CompanyProductsPanel.js";
 import { EditCompanyDialog } from "./EditCompanyDialog.js";
 import { companyStatusBadge, formatLastInteraction, segmentLabel } from "./format.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
@@ -61,22 +62,6 @@ const COMMUNICATION_STATUS_VARIANT: Record<CommunicationStatus, BadgeVariant> = 
   resolvida: "inactive",
 };
 
-/** Empty state real e honesto para abas cujo módulo ainda não existe nesta fase (doc 10 §2 item 9: nenhuma fase promete o que não construiu). */
-function ModuleNotBuiltYet({
-  moduleLabel,
-  phaseLabel,
-}: {
-  moduleLabel: string;
-  phaseLabel: string;
-}) {
-  return (
-    <EmptyState
-      title={`${moduleLabel} ainda não existe`}
-      description={`Este módulo entra no Gate F na ${phaseLabel} — nada é fabricado aqui até lá.`}
-    />
-  );
-}
-
 /**
  * Empresa 360 (Fase 2, doc 10 §3) — evolução real de `CompanyDetailPage.tsx` do protótipo:
  * mesmas 9 abas (`Tabs`), agora dado real via `GET /companies/:id` + `GET /people?
@@ -92,11 +77,12 @@ function ModuleNotBuiltYet({
  * de servidor) e `listAuditLog` (Fase 11 do Gate F, restrito a `org_admin` por decisão
  * original — perfis sem essa permissão veem um aviso, não um erro).
  *
- * "Produtos" continua com `ModuleNotBuiltYet`: não modela hoje um vínculo real por empresa
- * (nem no protótipo, que já disclaimava como fora de escopo) — gap real registrado, não uma
- * fabricação de dado. "Inteligência" religou para `AccountIntelligencePanel` real (doc 12 §3
- * Fase 16) — mapa de influência/SOW/poder de compra sintetizados por IA a partir de contato
- * real (Econodata) + histórico real do CRM.
+ * "Produtos" ganhou dado real na F3 do programa CMCRM (`CompanyProductsPanel`) — vínculo
+ * direto produto↔empresa, puro registro/histórico de relacionamento, nunca promove a Proposta
+ * (proposta sempre nasce de uma oportunidade, ver a aba "Produtos" da Oportunidade 360).
+ * "Inteligência" religou para `AccountIntelligencePanel` real (doc 12 §3 Fase 16) — mapa de
+ * influência/SOW/poder de compra sintetizados por IA a partir de contato real (Econodata) +
+ * histórico real do CRM.
  */
 export function CompanyDetailPage() {
   const params = useParams({ strict: false }) as { companyId?: string };
@@ -446,7 +432,7 @@ export function CompanyDetailPage() {
             value: "produtos",
             label: "Produtos",
             icon: <Package />,
-            content: <ModuleNotBuiltYet moduleLabel="Produtos" phaseLabel="Fase 8" />,
+            content: <CompanyProductsPanel companyId={company.id} />,
           },
           {
             /**

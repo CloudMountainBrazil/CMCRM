@@ -1,0 +1,254 @@
+import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import type { Kysely, Transaction } from "kysely";
+import { withTenant, type Database, type TenantContext } from "db";
+import { KYSELY_DB } from "../../db/db.module.js";
+import { OpportunitiesService } from "../opportunities/opportunities.service.js";
+import { ProductsService } from "../products/products.service.js";
+import { ProposalsService } from "../proposals/proposals.service.js";
+import type { CreateOpportunityProductDto } from "./dto/create-opportunity-product.dto.js";
+import type { UpdateOpportunityProductDto } from "./dto/update-opportunity-product.dto.js";
+
+const COLUMNS = [
+  "opportunity_products.id",
+  "opportunity_products.opportunity_id as opportunityId",
+  "opportunity_products.product_id as productId",
+  "products.code as productCode",
+  "products.name as productName",
+  "products.status as productStatus",
+  "opportunity_products.quantity",
+  "opportunity_products.estimated_price as estimatedPrice",
+  "opportunity_products.notes",
+  "opportunity_products.promoted_proposal_id as promotedProposalId",
+  "proposals.version as promotedProposalVersion",
+  "proposals.status as promotedProposalStatus",
+  "opportunity_products.promoted_at as promotedAt",
+  "opportunity_products.created_by_user_id as createdByUserId",
+  "creator.name as createdByUserName",
+  "opportunity_products.created_at as createdAt",
+  "opportunity_products.updated_at as updatedAt",
+] as const;
+
+function selectItems(trx: Transaction<Database>) {
+  return trx
+    .selectFrom("opportunity_products")
+    .leftJoin("products", "products.id", "opportunity_products.product_id")
+    .leftJoin("proposals", "proposals.id", "opportunity_products.promoted_proposal_id")
+    .leftJoin("users as creator", "creator.id", "opportunity_products.created_by_user_id")
+    .select(COLUMNS);
+}
+
+/**
+ * Dona de `opportunity_products` (F3 do programa CMCRM, migration 0080) — vínculo produto↔
+ * oportunidade FORA de uma Proposta, rascunho/pré-proposta informal. `opportunityId` é sempre
+ * validado chamando `OpportunitiesService.findById` (404 honesto, nunca confirma existência
+ * cross-tenant/fora de escopo — mesmo padrão de `StakeholdersService`).
+ *
+ * Regra de reconciliação com a aba Propostas (prompt da F3, mesmo princípio de fonte única de
+ * verdade já resolvido para o valor da oportunidade por `value-trail.ts` — evita duas fontes de
+ * verdade do mesmo preço): `promote()` migra os itens de rascunho AINDA NÃO promovidos para uma
+ * Proposta real, compondo `ProposalsService.create` (nunca duplicando o cálculo de preço/
+ * versão/total ali). Depois de promovido, o item vira histórico read-only aqui —
+ * `update()`/`remove()` recusam (`assertNaoPromovido`) — e o preço real passa a morar só na
+ * Proposta.
+ */
+@Injectable()
+export class OpportunityProductsService {
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(OpportunitiesService) private readonly opportunities: OpportunitiesService,
+    @Inject(ProductsService) private readonly products: ProductsService,
+    @Inject(ProposalsService) private readonly proposals: ProposalsService,
+  ) {}
+
+  private async assertOpportunityReadAccess(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string | undefined,
+  ): Promise<void> {
+    if (!opportunityId) throw new BadRequestException("opportunityId é obrigatório");
+    try {
+      await this.opportunities.findById(tenantContext, viewerEmail, opportunityId);
+    } catch {
+      throw new NotFoundException("oportunidade não encontrada");
+    }
+  }
+
+  async list(tenantContext: TenantContext, viewerEmail: string, opportunityId?: string) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+    return withTenant(this.db, tenantContext, (trx) =>
+      selectItems(trx)
+        .where("opportunity_products.opportunity_id", "=", opportunityId!)
+        .orderBy("opportunity_products.created_at", "asc")
+        .execute(),
+    );
+  }
+
+  async create(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string | undefined,
+    createdByUserId: string | null,
+    dto: CreateOpportunityProductDto,
+  ) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+    let product;
+    try {
+      product = await this.products.findById(tenantContext, dto.productId);
+    } catch {
+      throw new BadRequestException("produto inválido");
+    }
+    const estimatedPrice = dto.estimatedPrice ?? Number(product.referencePrice);
+
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const inserted = await trx
+        .insertInto("opportunity_products")
+        .values({
+          organization_id: tenantContext.organizationId,
+          opportunity_id: opportunityId!,
+          product_id: dto.productId,
+          quantity: dto.quantity ?? 1,
+          estimated_price: estimatedPrice,
+          notes: dto.notes ?? null,
+          created_by_user_id: createdByUserId,
+        })
+        .returning(["id"])
+        .executeTakeFirstOrThrow();
+
+      return selectItems(trx)
+        .where("opportunity_products.id", "=", inserted.id)
+        .executeTakeFirstOrThrow();
+    });
+  }
+
+  private async findOwnedRow(trx: Transaction<Database>, opportunityId: string, id: string) {
+    const existing = await trx
+      .selectFrom("opportunity_products")
+      .select(["id", "promoted_proposal_id as promotedProposalId"])
+      .where("id", "=", id)
+      .where("opportunity_id", "=", opportunityId)
+      .executeTakeFirst();
+    if (!existing) throw new NotFoundException("item não encontrado");
+    return existing;
+  }
+
+  /** Item já promovido é histórico read-only (regra de reconciliação da F3) — nunca editado/removido aqui. */
+  private assertNaoPromovido(item: { promotedProposalId: string | null }): void {
+    if (item.promotedProposalId) {
+      throw new BadRequestException(
+        "este item já foi promovido a uma Proposta e virou histórico read-only — para mudar preço ou quantidade, edite a Proposta real na aba Propostas.",
+      );
+    }
+  }
+
+  async update(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string | undefined,
+    id: string,
+    dto: UpdateOpportunityProductDto,
+  ) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await this.findOwnedRow(trx, opportunityId!, id);
+      this.assertNaoPromovido(existing);
+
+      await trx
+        .updateTable("opportunity_products")
+        .set({
+          ...(dto.quantity !== undefined ? { quantity: dto.quantity } : {}),
+          ...(dto.estimatedPrice !== undefined ? { estimated_price: dto.estimatedPrice } : {}),
+          ...(dto.notes !== undefined ? { notes: dto.notes } : {}),
+        })
+        .where("id", "=", id)
+        .execute();
+
+      return selectItems(trx).where("opportunity_products.id", "=", id).executeTakeFirstOrThrow();
+    });
+  }
+
+  /**
+   * Achado real da F2 (`StakeholdersService.remove`): todo `DELETE` deste repo devolve corpo
+   * JSON, nunca vazio/204 — o client do frontend chama `response.json()` fora do caso 204 e um
+   * 200 com corpo vazio quebra o parse, mascarando o sucesso real.
+   */
+  async remove(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string | undefined,
+    id: string,
+  ): Promise<{ removed: true }> {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+    return withTenant(this.db, tenantContext, async (trx) => {
+      const existing = await this.findOwnedRow(trx, opportunityId!, id);
+      this.assertNaoPromovido(existing);
+      await trx.deleteFrom("opportunity_products").where("id", "=", id).execute();
+      return { removed: true };
+    });
+  }
+
+  /**
+   * "Promover a Proposta" (botão só na aba de Oportunidade, prompt da F3): migra TODOS os itens
+   * de rascunho ainda não promovidos desta oportunidade para uma Proposta real de uma vez,
+   * compondo `ProposalsService.create` — que recalcula o preço de cada item pelo
+   * `referencePrice` ATUAL do catálogo, não pelo `estimatedPrice` congelado no rascunho (pode
+   * estar desatualizado). Mesma decisão de fonte única de verdade de `value-trail.ts`: o preço
+   * real de uma Proposta nasce do catálogo no momento da criação, nunca de uma estimativa
+   * antiga. Itens cujo produto foi removido do catálogo (`productId` nulo) ficam de fora —
+   * continuam como rascunho, sinalizando que precisam de um produto válido antes de promover.
+   *
+   * Duas escritas separadas (criação da Proposta, depois marcação dos itens como promovidos) —
+   * mesmo nível de atomicidade já aceito por `ProposalsService.create` (que também encadeia um
+   * `withTenant` seguido de uma chamada a `OpportunitiesService.update` fora da transação): uma
+   * falha entre as duas deixaria itens não marcados, e uma nova tentativa criaria uma Proposta
+   * duplicada — risco conhecido, não é um caminho novo neste código.
+   */
+  async promote(
+    tenantContext: TenantContext,
+    viewerEmail: string,
+    opportunityId: string | undefined,
+  ) {
+    await this.assertOpportunityReadAccess(tenantContext, viewerEmail, opportunityId);
+
+    const draftRows = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("opportunity_products")
+        .select(["id", "product_id as productId", "quantity"])
+        .where("opportunity_id", "=", opportunityId!)
+        .where("promoted_proposal_id", "is", null)
+        .execute(),
+    );
+    if (draftRows.length === 0) {
+      throw new BadRequestException("nenhum item de rascunho para promover");
+    }
+    const promotableRows = draftRows.filter(
+      (row): row is typeof row & { productId: string } => row.productId !== null,
+    );
+    if (promotableRows.length === 0) {
+      throw new BadRequestException(
+        "todos os itens de rascunho têm produto removido do catálogo — vincule um produto válido antes de promover",
+      );
+    }
+
+    const proposal = await this.proposals.create(tenantContext, viewerEmail, {
+      opportunityId: opportunityId!,
+      items: promotableRows.map((row) => ({
+        productId: row.productId,
+        quantity: Number(row.quantity),
+      })),
+    });
+
+    await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .updateTable("opportunity_products")
+        .set({ promoted_proposal_id: proposal.id, promoted_at: new Date().toISOString() })
+        .where(
+          "id",
+          "in",
+          promotableRows.map((row) => row.id),
+        )
+        .execute(),
+    );
+
+    return proposal;
+  }
+}

@@ -22,6 +22,7 @@ import { AuditModule } from "./modules/audit/audit.module.js";
 import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
+import { CompanyProductsModule } from "./modules/company-products/company-products.module.js";
 import { CnpjEnrichmentModule } from "./modules/cnpj-enrichment/cnpj-enrichment.module.js";
 import { EnrichmentModule } from "./modules/enrichment/enrichment.module.js";
 import { DocumentsModule } from "./modules/documents/documents.module.js";
@@ -35,6 +36,7 @@ import { MeetingsModule } from "./modules/meetings/meetings.module.js";
 import { PrivacyModule } from "./modules/privacy/privacy.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
+import { OpportunityProductsModule } from "./modules/opportunity-products/opportunity-products.module.js";
 import { OrganizationsModule } from "./modules/organizations/organizations.module.js";
 import { PeopleModule } from "./modules/people/people.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
@@ -92,6 +94,8 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     ProductsModule,
     ProposalsModule,
     StakeholdersModule,
+    OpportunityProductsModule,
+    CompanyProductsModule,
     ApprovalsModule,
     AiRunsModule,
     AiKnowledgeModule,
