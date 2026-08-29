@@ -149,25 +149,17 @@ describe("finalizeDigestForUserActivity — idempotência real de retry do Tempo
     expect(prefs.lastDigestSentAt).not.toBeNull();
   });
 
-  it("canal whatsapp (valor antigo, descontinuado): falha real e não-retentável, nunca silêncio nem sucesso fingido", async () => {
-    const { orgId, userId } = await seedOrgWithUser("fase3-digest-idem-whatsapp", "+5511999990000");
-    await seedTodayBriefing(orgId, userId);
-    await migratorDb
-      .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: true, digest_channel: "whatsapp" })
-      .execute();
-
-    const input = { runId: null, organizationId: orgId, userId };
-
-    // A integração WhatsApp Cloud API foi descontinuada — `DIGEST_CHANNELS` só aceita "email"
-    // desde então e a migration 0082 converte toda preferência antiga para "email". Uma linha
-    // que ainda assim chegue aqui com "whatsapp" (fixture direta no banco, como este teste)
-    // prova que a activity falha de forma real e visível, em vez de enviar por um canal morto
-    // ou fingir sucesso em silêncio.
-    await expect(finalizeDigestForUserActivity(input)).rejects.toThrow(
-      /whatsapp' foi descontinuado/,
-    );
-  });
+  // A integração WhatsApp Cloud API foi descontinuada (F5) — `DIGEST_CHANNELS` só aceita
+  // "email" desde então, a migration 0082 converteu toda preferência antiga para "email" E
+  // recriou `today_digest_preferences_channel_check` para não aceitar mais "whatsapp" — a
+  // constraint do PRÓPRIO BANCO agora torna esta linha impossível de existir (confirmado ao
+  // vivo: o insert de fixture abaixo, que este teste usava para simular uma linha legada,
+  // passou a violar `today_digest_preferences_channel_check` e falhar antes mesmo de a
+  // activity rodar). O teste original provava uma defesa em profundidade contra um estado que
+  // não é mais alcançável nem por fixture direta no banco — mantê-lo testando um estado
+  // inatingível seria testar código morto. A garantia real agora é a própria migration 0082
+  // (`packages/db/migrations/0082_remove_whatsapp_integration.ts`), cujo round-trip é validado
+  // em `packages/db/test/migrations-roundtrip.spec.ts`.
 
   it("já enviado hoje por uma execução anterior (marcador pré-existente no banco): nem tenta enviar", async () => {
     const { orgId, userId } = await seedOrgWithUser("fase3-digest-idem-preexisting");
