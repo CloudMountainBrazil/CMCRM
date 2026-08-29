@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Badge,
   Button,
-  CARD_PADDING,
-  CARD_SURFACE,
   Dialog,
   EmptyState,
   Field,
@@ -38,7 +36,6 @@ import {
   ROTULO_DA_DECISAO_DA_POC,
   ROTULO_DO_STATUS_DA_POC,
   ROTULO_DO_STATUS_DO_PROJETO,
-  verifyPresalesPair,
   type DemandaCancelamentoDto,
   type DemandaDto,
   type DemandaEventoDto,
@@ -167,7 +164,6 @@ function usePresalesData(opportunityId: string | undefined) {
   const [status, setStatus] = useState<PresalesStatusDto | null>(null);
   const [demandas, setDemandas] = useState<DemandaDto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [verificando, setVerificando] = useState(false);
   const [medias, setMedias] = useState<MediasDeRespostaDto | null>(null);
   const [propostas, setPropostas] = useState<ProposalListItemDto[] | null>(null);
 
@@ -220,101 +216,44 @@ function usePresalesData(opportunityId: string | undefined) {
   const recarregarDebounced = useDebounced(recarregar, 400);
   usePresalesLiveUpdates(opportunityId, recarregarDebounced, recarregarDebounced);
 
-  async function verificarAgora() {
-    setVerificando(true);
-    try {
-      setStatus(await verifyPresalesPair());
-      setErro(null);
-    } catch (e) {
-      setErro(mensagemDeErro(e));
-    } finally {
-      setVerificando(false);
-    }
-  }
-
-  return { status, demandas, erro, verificando, medias, propostas, recarregar, verificarAgora };
+  return { status, demandas, erro, medias, propostas, recarregar };
 }
 
 /**
- * F0 (D03) — extraído do corpo de `PresalesPanel` só para reduzir a complexidade cognitiva
- * daquele componente; o conteúdo é o mesmo de sempre.
+ * F14 (feedback do dono sobre a F13/F12, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):
+ * o card "Integração com o PreSales" (badge de estado, aviso de ambientes cruzados, chave do par,
+ * "Verificar agora") saiu daqui — é estado da INSTALAÇÃO (D01: declarado no CMSaaS, nunca por
+ * oportunidade), repetir isso em toda oportunidade era ruído, não informação. Mora agora em
+ * Administração → Integrações → aba PreSales (`AdminIntegrationsPage.tsx`).
  *
- * Item 09 do catálogo do dono (F8): compacta quando já integrado — o bloco é estado de
- * infraestrutura repetido em toda oportunidade, não o que o vendedor quer ver primeiro. Continua
- * completo quando NÃO integrado, porque aí ele é a informação mais importante da tela.
+ * O que fica NA oportunidade é só a ação (D07: o botão só existe no modo integrado) — sem card,
+ * sem badge, sem verificação: quem está aqui já sabe se o CRM está integrado pelo simples fato de
+ * o botão existir ou não.
  */
-function IntegracaoComPreSales({
+function BotaoEnviarParaPreVendas({
   status,
-  verificando,
-  onVerificar,
   onAbrirFormulario,
 }: {
   status: PresalesStatusDto;
-  verificando: boolean;
-  onVerificar: () => void;
   onAbrirFormulario: () => void;
 }) {
+  if (!status.integrado) {
+    return (
+      <p className="font-sans text-xs text-text-soft">
+        Este CRM ainda não está integrado com o PreSales — quem administra a instalação resolve isso
+        em Administração → Integrações → PreSales.
+      </p>
+    );
+  }
   return (
-    <section className={`${CARD_SURFACE} ${CARD_PADDING} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="font-sans text-sm font-semibold text-text">Integração com o PreSales</h3>
-          <Badge variant={status.integrado ? "success" : "inactive"}>
-            {status.integrado ? "Integrado" : "Não integrado"}
-          </Badge>
-          {/* D03: o par que cruza ambientes é marcado VISIVELMENTE nos dois lados — é o aviso que
-              impede dado de teste de entrar no CRM de produção sem ninguém perceber. */}
-          {status.crossEnvironment ? (
-            <Badge variant="warning">
-              Ambientes cruzados: este CRM em {status.environment}, o PreSales em{" "}
-              {status.presalesEnvironment}
-            </Badge>
-          ) : null}
-        </div>
-        <Button variant="secondary" onClick={onVerificar} disabled={verificando}>
-          {verificando ? "Verificando…" : "Verificar agora"}
-        </Button>
-      </div>
-
-      {!status.integrado && status.motivo ? (
-        <p className="font-sans text-xs text-text-soft">{status.motivo}</p>
-      ) : null}
-
-      {!status.integrado ? (
-        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <div>
-            <dt className="font-sans text-xs text-text-soft">Chave do par</dt>
-            <dd className="font-sans text-sm text-text">
-              {status.hasKey
-                ? `recebida do CMSaaS (final ${status.keyHint ?? "····"})`
-                : "não entregue"}
-            </dd>
-          </div>
-          <div>
-            <dt className="font-sans text-xs text-text-soft">Instalação do PreSales</dt>
-            <dd className="font-sans text-sm text-text">{status.presalesInstallationId ?? "—"}</dd>
-          </div>
-          <div>
-            <dt className="font-sans text-xs text-text-soft">Última verificação</dt>
-            <dd className="font-sans text-sm text-text">{formatarData(status.verifiedAt)}</dd>
-          </div>
-        </dl>
-      ) : null}
-
-      {/* D07: o botão só existe no modo integrado. Fora dele, o lugar do botão explica por quê —
-          e a explicação vem do estado real do par, não de um texto fixo. */}
-      {status.integrado ? (
-        <div>
-          <Button onClick={onAbrirFormulario}>Enviar para pré-vendas</Button>
-        </div>
-      ) : null}
-    </section>
+    <div>
+      <Button onClick={onAbrirFormulario}>Enviar para pré-vendas</Button>
+    </div>
   );
 }
 
 export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
-  const { status, demandas, erro, verificando, medias, propostas, recarregar, verificarAgora } =
-    usePresalesData(opportunityId);
+  const { status, demandas, erro, medias, propostas, recarregar } = usePresalesData(opportunityId);
   const [formularioAberto, setFormularioAberto] = useState(false);
 
   if (!opportunityId) return null;
@@ -326,10 +265,8 @@ export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
     <div className="flex flex-col gap-4">
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 
-      <IntegracaoComPreSales
+      <BotaoEnviarParaPreVendas
         status={status}
-        verificando={verificando}
-        onVerificar={() => void verificarAgora()}
         onAbrirFormulario={() => setFormularioAberto(true)}
       />
 
@@ -424,12 +361,18 @@ function ResumoDaProposta({ propostas }: { propostas: ProposalListItemDto[] | nu
  * corresponde a um marco (ex.: "returned" não tem marco próprio), então embuti-lo como item do
  * trilho inventaria um marco que não existe.
  */
+/**
+ * F14: o estado remoto atual (`demanda.remoteStatus`) NÃO entra aqui como badge — o cabeçalho do
+ * `AccountCard` (em `CartaoDaDemanda`, logo abaixo) já mostra o mesmo dado. Repeti-lo aqui era a
+ * duplicação que o dono apontou ("assumida, assumida??"): o mesmo estado, escrito duas vezes, em
+ * dois lugares da mesma tela. A barra de fase mostra só marcos que já aconteceram.
+ */
 function FaseBar({ demanda }: { demanda: DemandaDto }) {
   const marcos = demanda.eventos
     .filter((e) => e.isMilestone)
     .slice()
     .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
-  if (marcos.length === 0 && !demanda.remoteStatus) return null;
+  if (marcos.length === 0) return null;
 
   const itens: TimelineItem[] = marcos.map((e) => ({
     caption: ROTULO_DO_EVENTO[e.event] ?? e.event,
@@ -437,24 +380,12 @@ function FaseBar({ demanda }: { demanda: DemandaDto }) {
   }));
 
   return (
-    <div className="flex flex-col gap-2" data-testid="presales-barra-de-fase">
-      {itens.length > 0 ? (
-        // Legenda tem largura fixa (`w-24` no `TimelineRail`, ver a nota lá) e pode quebrar em 2
-        // linhas ("Análise técnica iniciada") — o `pb`/`min-w` aqui reservam espaço real (o
-        // trilho é `position: absolute`, não conta pro fluxo sozinho) e o `overflow-x-auto`
-        // evita que uma demanda com muitos marcos estoure a largura do cartão.
-        <div className="overflow-x-auto px-12 pb-14">
-          <TimelineRail items={itens} size="sm" gapClassName="gap-16" className="min-w-max" />
-        </div>
-      ) : null}
-      {demanda.remoteStatus ? (
-        <Badge
-          variant={demanda.remoteStatus === "returned" ? "warning" : "success"}
-          className="self-start"
-        >
-          agora: {ROTULO_DO_ESTADO_REMOTO[demanda.remoteStatus] ?? demanda.remoteStatus}
-        </Badge>
-      ) : null}
+    // Legenda tem largura fixa (`w-24` no `TimelineRail`, ver a nota lá) e pode quebrar em 2
+    // linhas ("Análise técnica iniciada") — o `pb`/`min-w` aqui reservam espaço real (o
+    // trilho é `position: absolute`, não conta pro fluxo sozinho) e o `overflow-x-auto`
+    // evita que uma demanda com muitos marcos estoure a largura do cartão.
+    <div className="overflow-x-auto px-12 pb-14" data-testid="presales-barra-de-fase">
+      <TimelineRail items={itens} size="sm" gapClassName="gap-16" className="min-w-max" />
     </div>
   );
 }
@@ -496,7 +427,7 @@ function CartaoDaDemanda({
     // F12 do doc 16 (item 09 do catálogo do dono, F8): o cartão compartilhado que o painel
     // vizinho (`ValueTrailPanel`, `CompanyDetailPage`) já usa — não mais uma casca própria.
     <AccountCard
-      title={`#${demanda.sequence} · ${demanda.sheet?.title ?? "(sem título)"}`}
+      title={`Demanda #${demanda.sequence} · ${demanda.sheet?.title ?? "(sem título)"}`}
       action={
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={entrega.variante}>{entrega.rotulo}</Badge>
@@ -919,28 +850,41 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
  * como trilha com marcador (círculo preenchido = marco, vazado = evento comum) e linha conectando
  * um evento ao próximo — só Tailwind + tokens já existentes, nenhuma dependência nova.
  */
+/**
+ * F14 (feedback do dono): era uma lista VERTICAL — nesta mesma tela, logo acima, a `FaseBar` já é
+ * um trilho horizontal. Duas orientações diferentes para a mesma sequência de eventos liam como
+ * dois componentes desencontrados, não um par "resumo + detalhe". Agora os dois correm na mesma
+ * direção: da esquerda (mais antigo) para a direita (mais recente), como a `FaseBar` acima.
+ *
+ * `demanda.eventos` chega do backend do mais novo para o mais antigo (é a ordem que a lista
+ * vertical antiga também usava, sem reordenar) — invertido aqui para a leitura da esquerda pra
+ * direita bater com a direção do tempo.
+ */
 function Timeline({ eventos }: { eventos: DemandaEventoDto[] }) {
   if (eventos.length === 0) return null;
+  const ordenados = [...eventos].sort(
+    (a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime(),
+  );
   return (
-    <ol className="flex flex-col">
-      {eventos.map((e, indice) => {
+    <ol className="flex flex-nowrap items-start gap-6 overflow-x-auto pb-1">
+      {ordenados.map((e, indice) => {
         const atrasou =
           Math.abs(new Date(e.receivedAt).getTime() - new Date(e.occurredAt).getTime()) > 120_000;
-        const ultimo = indice === eventos.length - 1;
+        const ultimo = indice === ordenados.length - 1;
         return (
-          <li key={e.id} className="flex gap-3">
-            <div className="flex w-4 flex-shrink-0 flex-col items-center" aria-hidden>
+          <li key={e.id} className="flex w-52 flex-shrink-0 flex-col gap-1.5">
+            <div className="flex items-center" aria-hidden>
               <span
-                className={`mt-1 h-[11px] w-[11px] flex-shrink-0 rounded-full ring-2 ring-surface ${
+                className={`h-[11px] w-[11px] flex-shrink-0 rounded-full ring-2 ring-surface ${
                   e.isMilestone ? "bg-accent" : "border border-neutral-400 bg-surface"
                 }`}
               />
               {/* `bg-border` (1px) era quase invisível contra `bg-surface` branco — medido na
                   captura real, a linha "sumia" entre os marcadores. `neutral-300` + 2px lê como
                   trilho de verdade sem competir com o marcador. */}
-              {!ultimo ? <span className="w-0.5 flex-1 bg-neutral-300" /> : null}
+              {!ultimo ? <span className="h-0.5 flex-1 bg-neutral-300" /> : null}
             </div>
-            <div className={`flex min-w-0 flex-1 flex-col gap-0.5 ${ultimo ? "pb-0" : "pb-4"}`}>
+            <div className="flex min-w-0 flex-col gap-0.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-sans text-sm font-medium text-text">
                   {ROTULO_DO_EVENTO[e.event] ?? e.event}

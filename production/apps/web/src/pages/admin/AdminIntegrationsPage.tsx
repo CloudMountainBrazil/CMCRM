@@ -29,6 +29,7 @@ import { GoogleCalendarConnectionCard } from "../integrations/GoogleCalendarConn
 import { useShellData } from "../../shell/useSession.js";
 import { AdminLayout } from "./AdminLayout.js";
 import { OtherIntegrationsTab } from "../integrations/OtherIntegrationsTab.js";
+import { PresalesIntegrationTab } from "../integrations/PresalesIntegrationTab.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 
 const PROVIDER_LABEL: Record<IntegrationProvider, string> = {
@@ -386,6 +387,19 @@ export function AdminIntegrationsPage() {
                 onConfigured={() => window.location.reload()}
               />
             ),
+          },
+          {
+            value: "presales",
+            label: "PreSales",
+            /*
+             * F14 (feedback do dono, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):
+             * o estado do par com o PreSales é da INSTALAÇÃO (D01 — declarado no CMSaaS, nunca
+             * por oportunidade), e vivia repetido na aba PreSales de toda oportunidade. Não é uma
+             * entrada do catálogo genérico de `OtherIntegrationsTab` (D04 é para integrações que
+             * o CMCRM configura — chave, credencial; o par com o PreSales o CMCRM só REFLETE, não
+             * configura nada aqui) — por isso ganha aba própria, não uma linha do catálogo.
+             */
+            content: <PresalesIntegrationTab />,
           },
         ]}
       />
