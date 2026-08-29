@@ -521,10 +521,18 @@ export async function createSyntheticPerson(
   org: SyntheticOrg,
   name: string,
   emails: string[] = [],
+  overrides: { influence?: string; decisionRole?: string; stance?: string } = {},
 ): Promise<string> {
   const row = await getMigratorDb()
     .insertInto("people")
-    .values({ organization_id: org.id, name, emails })
+    .values({
+      organization_id: org.id,
+      name,
+      emails,
+      ...(overrides.influence !== undefined ? { influence: overrides.influence } : {}),
+      ...(overrides.decisionRole !== undefined ? { decision_role: overrides.decisionRole } : {}),
+      ...(overrides.stance !== undefined ? { stance: overrides.stance } : {}),
+    })
     .returning(["id"])
     .executeTakeFirstOrThrow();
   return row.id;
@@ -539,6 +547,26 @@ export async function linkSyntheticCompanyPerson(
   await getMigratorDb()
     .insertInto("company_people")
     .values({ organization_id: org.id, company_id: companyId, person_id: personId })
+    .execute();
+}
+
+/**
+ * F2 do programa CMCRM — `createSyntheticOrg` NÃO semeia `taxonomy_terms` (só `approval_tiers`,
+ * ver a nota no corpo daquela função): `contact_stance`/`contact_influence` só existem para
+ * organizações reais, criadas via bootstrap. Specs de `StakeholdersService` que gravam
+ * influence/stance precisam semear o termo usado, ou `assertTaxonomyTerm` rejeita qualquer
+ * valor com 400 (achado real desta fase — não é bug do serviço, é o estado esperado de uma org
+ * sintética sem taxonomia).
+ */
+export async function seedSyntheticTaxonomyTerm(
+  org: SyntheticOrg,
+  kind: string,
+  slug: string,
+  label: string = slug,
+): Promise<void> {
+  await getMigratorDb()
+    .insertInto("taxonomy_terms")
+    .values({ organization_id: org.id, kind, slug, label, sort_order: 0, is_system: false })
     .execute();
 }
 

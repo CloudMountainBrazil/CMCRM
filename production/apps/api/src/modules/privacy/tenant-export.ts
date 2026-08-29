@@ -241,6 +241,20 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "presales_demand_cancellations",
+  /**
+   * F2 do programa CMCRM (migration 0079) — vínculo pessoa↔oportunidade da aba Stakeholders.
+   * Dado de NEGÓCIO real do tenant (quem é decisor/influenciador/patrocinador NESTE negócio,
+   * com quem confirmou e quando) — mesma classe de `company_people`/`opportunity_stage_history`,
+   * já exportadas. Um tenant restaurado sem ela perderia o mapeamento de stakeholders de toda
+   * oportunidade aberta, sem possibilidade de recalcular (confirmação é ação humana, não
+   * derivada). Por último: é a migration mais recente e referencia `opportunities`/`people`/
+   * `users` — todas já acima nesta lista.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "opportunity_stakeholders",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

@@ -45,6 +45,7 @@ import { PresalesInboundModule } from "./modules/presales-inbound/presales-inbou
 import { ValueTrailModule } from "./modules/value-trail/value-trail.module.js";
 import { ProductsModule } from "./modules/products/products.module.js";
 import { ProposalsModule } from "./modules/proposals/proposals.module.js";
+import { StakeholdersModule } from "./modules/stakeholders/stakeholders.module.js";
 import { ReportDefinitionsModule } from "./modules/report-definitions/report-definitions.module.js";
 import { AiAnalysisModule } from "./modules/ai-analysis/ai-analysis.module.js";
 import { CopilotModule } from "./modules/copilot/copilot.module.js";
@@ -90,6 +91,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     CalendarEventsModule,
     ProductsModule,
     ProposalsModule,
+    StakeholdersModule,
     ApprovalsModule,
     AiRunsModule,
     AiKnowledgeModule,
