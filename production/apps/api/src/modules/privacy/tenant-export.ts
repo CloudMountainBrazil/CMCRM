@@ -273,6 +273,22 @@ export const EXPORTED_TABLES = [
    * `opportunity_products` acima; entra por último por ser a mais recente das duas.
    */
   "company_products",
+  /**
+   * F5 (mensageria interna Comercial↔PreSales, migration 0081) — a thread por Oportunidade, as
+   * mensagens e os anexos. Dado de NEGÓCIO real do tenant (conteúdo trocado com o Pré-vendas
+   * sobre a oportunidade), mesma classe de `communications`/`communication_messages`/
+   * `communication_message_attachments` acima — um tenant restaurado sem eles perderia a
+   * conversa inteira. `opportunity_message_attachments` entra igual a `documents` (metadata +
+   * `storage_key`, não derivado): não é reprocessável a partir de outra tabela, diferente de
+   * `document_chunks` (excluído abaixo). Ordem de criação: threads → messages → attachments.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "opportunity_message_threads",
+  "opportunity_messages",
+  "opportunity_message_attachments",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
