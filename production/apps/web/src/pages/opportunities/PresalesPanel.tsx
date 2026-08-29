@@ -13,11 +13,18 @@ import {
   TimelineRail,
   type TimelineItem,
 } from "design-system";
-import { ApiError } from "../../api/client.js";
 import { listProposalsByOpportunity, type ProposalListItemDto } from "../../api/proposals.js";
 import { AccountCard } from "../../shared/DetailCard.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { usePresalesLiveUpdates } from "./usePresalesLiveUpdates.js";
+import { PresalesTimelineAnimada } from "./PresalesTimelineAnimada.js";
+import {
+  duracao,
+  estadoDoPrazo,
+  formatarData,
+  formatarTamanho,
+  mensagemDeErro,
+} from "./presalesFormatters.js";
 import {
   createPresalesDemand,
   draftPresalesSheet,
@@ -38,7 +45,6 @@ import {
   ROTULO_DO_STATUS_DO_PROJETO,
   type DemandaCancelamentoDto,
   type DemandaDto,
-  type DemandaEventoDto,
   type DemandaProjetoDto,
   type DocumentoElegivelDto,
   type MediasDeRespostaDto,
@@ -83,49 +89,6 @@ const ESTADOS_DE_UPLOAD: Record<string, string> = {
   ja_existia: "já existia lá",
   falhou: "falhou",
 };
-
-function formatarTamanho(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatarData(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
-
-/** F5: duração legível. Segundos crus na tela do vendedor não são resposta. */
-function duracao(segundos: number | null | undefined): string {
-  if (segundos === null || segundos === undefined) return "—";
-  const s = Math.max(0, segundos);
-  const dias = Math.floor(s / 86400);
-  const horas = Math.floor((s % 86400) / 3600);
-  const minutos = Math.floor((s % 3600) / 60);
-  if (dias > 0) return horas > 0 ? `${dias}d ${horas}h` : `${dias}d`;
-  if (horas > 0) return minutos > 0 ? `${horas}h ${minutos}min` : `${horas}h`;
-  return `${minutos}min`;
-}
-
-/**
- * F5 (D19): o prazo que o PreSales prometeu para a etapa que a demanda ainda deve.
- *
- * Vencido é `danger`, e não um texto cinza a mais: o vendedor precisa distinguir num relance a
- * demanda que está andando da que passou do prazo — é para isso que o prazo viaja.
- */
-function estadoDoPrazo(iso: string | null): { texto: string; vencido: boolean } | null {
-  if (!iso) return null;
-  const restante = new Date(iso).getTime() - Date.now();
-  if (Number.isNaN(restante)) return null;
-  return restante < 0
-    ? { texto: `vencido há ${duracao(Math.round(-restante / 1000))}`, vencido: true }
-    : { texto: `faltam ${duracao(Math.round(restante / 1000))}`, vencido: false };
-}
-
-function mensagemDeErro(erro: unknown): string {
-  if (erro instanceof ApiError) return erro.message;
-  return erro instanceof Error ? erro.message : String(erro);
-}
 
 /**
  * Junta chamadas próximas no tempo numa só, sempre a MAIS RECENTE — extraído do corpo de
@@ -255,27 +218,86 @@ function BotaoEnviarParaPreVendas({
 export function PresalesPanel({ opportunityId }: { opportunityId?: string }) {
   const { status, demandas, erro, medias, propostas, recarregar } = usePresalesData(opportunityId);
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const [demandaParaReabrir, setDemandaParaReabrir] = useState<DemandaDto | null>(null);
+  const demandasAnterioresRef = useRef<DemandaDto[] | null>(null);
+
+  /**
+   * Parte C (F4 do doc 16): quando o pré-vendas DEVOLVE a demanda mais recente, o formulário
+   * reabre sozinho para edição e reenvio — só na TRANSIÇÃO para "returned" (comparado com a
+   * leitura anterior), nunca em toda recarga: senão o vendedor veria o modal reabrir de novo só
+   * por revisitar a aba com uma devolução antiga. `!formularioAberto` evita interromper um envio
+   * já em andamento (uma nova demanda sendo composta) para trocar o formulário por baixo dele.
+   */
+  useEffect(() => {
+    if (!demandas) return;
+    const anteriores = demandasAnterioresRef.current;
+    if (anteriores && !formularioAberto) {
+      for (const d of demandas) {
+        const antes = anteriores.find((a) => a.id === d.id);
+        if (d.remoteStatus === "returned" && antes?.remoteStatus !== "returned") {
+          setDemandaParaReabrir(d);
+          setFormularioAberto(true);
+          break;
+        }
+      }
+    }
+    demandasAnterioresRef.current = demandas;
+  }, [demandas, formularioAberto]);
 
   if (!opportunityId) return null;
   if (!status || !demandas) {
     return erro ? <InlineError message={erro} variant="banner" /> : <SkeletonStack />;
   }
 
+  const demandaAtual =
+    demandas.length > 0 ? demandas.reduce((a, b) => (a.sequence > b.sequence ? a : b)) : null;
+  const devolvidaAgora = demandaAtual?.remoteStatus === "returned" ? demandaAtual : null;
+
   return (
     <div className="flex flex-col gap-4">
       {erro ? <InlineError message={erro} variant="banner" /> : null}
 
+      {devolvidaAgora && !formularioAberto ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 bg-warning/5 p-3"
+          data-testid="presales-devolvida-banner"
+        >
+          <p className="font-sans text-xs text-warning">
+            O pré-vendas devolveu a demanda #{devolvidaAgora.sequence}
+            {devolvidaAgora.remoteReturnedReason ? `: ${devolvidaAgora.remoteReturnedReason}` : "."}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setDemandaParaReabrir(devolvidaAgora);
+              setFormularioAberto(true);
+            }}
+          >
+            Revisar e reenviar
+          </Button>
+        </div>
+      ) : null}
+
       <BotaoEnviarParaPreVendas
         status={status}
-        onAbrirFormulario={() => setFormularioAberto(true)}
+        onAbrirFormulario={() => {
+          setDemandaParaReabrir(null);
+          setFormularioAberto(true);
+        }}
       />
 
       {formularioAberto ? (
         <FormularioDeEnvio
           opportunityId={opportunityId}
-          onFechar={() => setFormularioAberto(false)}
+          demandaParaReeditar={demandaParaReabrir}
+          demandasAnteriores={demandas}
+          onFechar={() => {
+            setFormularioAberto(false);
+            setDemandaParaReabrir(null);
+          }}
           onEnviado={() => {
             setFormularioAberto(false);
+            setDemandaParaReabrir(null);
             void recarregar();
           }}
         />
@@ -540,7 +562,7 @@ function CartaoDaDemanda({
         </ul>
       ) : null}
       <PainelDoProjeto projeto={demanda.projeto} />
-      <Timeline eventos={demanda.eventos} />
+      <PresalesTimelineAnimada demanda={demanda} />
     </AccountCard>
   );
 }
@@ -833,80 +855,12 @@ function PainelDoProjeto({ projeto }: { projeto: DemandaProjetoDto | null }) {
 }
 
 /**
- * F3 (D30): a timeline detalhada.
- *
- * O horário mostrado é o do FATO. Quando a entrega atrasou, a linha diz também quando a mensagem
- * chegou — sem isso, uma demanda assumida às 9h e contada às 11h pareceria assumida às 11h, e a
- * medição de tempo de resposta (D20) mediria a rede em vez do trabalho.
- *
- * F14 (feedback do dono sobre a F13): era uma `<ol>` crua (`border-l border-border-soft pl-3`,
- * um token que nem existe em `tokens.css` — a borda não fazia nada) sem marcador, sem hierarquia
- * visual entre "marco" e evento comum. Investigada a `ActivityTimeline`
- * (`apps/web/src/pages/activities/ActivityTimeline.tsx`, aba Atividades) em busca de um padrão
- * reaproveitável: ela desenha cada atividade como um CARTÃO independente (`rounded-ds border
- * border-border bg-surface px-3 py-2`) — bom padrão para um log manual sem ordem causal entre os
- * itens, mas errado aqui: esta `Timeline` é uma TRILHA de processo, onde "isto aconteceu depois
- * daquilo" é a informação central, e cartões soltos perdem exatamente essa relação. Redesenhada
- * como trilha com marcador (círculo preenchido = marco, vazado = evento comum) e linha conectando
- * um evento ao próximo — só Tailwind + tokens já existentes, nenhuma dependência nova.
+ * F3 (D30): a timeline detalhada — a partir da F4 (item 09 do catálogo do dono), redesenhada como
+ * trilho HORIZONTAL animado (`PresalesTimelineAnimada.tsx`, ponto animado percorrendo o caminho
+ * entre eventos + rodapé com rotação de detalhes reais). Extraída para arquivo próprio porque o
+ * componente cresceu bastante (layout calculado + tooltip por evento + rodapé rotativo) — mesmo
+ * motivo que já levou `usePresalesLiveUpdates` para fora deste arquivo.
  */
-/**
- * F14 (feedback do dono): era uma lista VERTICAL — nesta mesma tela, logo acima, a `FaseBar` já é
- * um trilho horizontal. Duas orientações diferentes para a mesma sequência de eventos liam como
- * dois componentes desencontrados, não um par "resumo + detalhe". Agora os dois correm na mesma
- * direção: da esquerda (mais antigo) para a direita (mais recente), como a `FaseBar` acima.
- *
- * `demanda.eventos` chega do backend do mais novo para o mais antigo (é a ordem que a lista
- * vertical antiga também usava, sem reordenar) — invertido aqui para a leitura da esquerda pra
- * direita bater com a direção do tempo.
- */
-function Timeline({ eventos }: { eventos: DemandaEventoDto[] }) {
-  if (eventos.length === 0) return null;
-  const ordenados = [...eventos].sort(
-    (a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime(),
-  );
-  return (
-    <ol className="flex flex-nowrap items-start gap-6 overflow-x-auto pb-1">
-      {ordenados.map((e, indice) => {
-        const atrasou =
-          Math.abs(new Date(e.receivedAt).getTime() - new Date(e.occurredAt).getTime()) > 120_000;
-        const ultimo = indice === ordenados.length - 1;
-        return (
-          <li key={e.id} className="flex w-52 flex-shrink-0 flex-col gap-1.5">
-            <div className="flex items-center" aria-hidden>
-              <span
-                className={`h-[11px] w-[11px] flex-shrink-0 rounded-full ring-2 ring-surface ${
-                  e.isMilestone ? "bg-accent" : "border border-neutral-400 bg-surface"
-                }`}
-              />
-              {/* `bg-border` (1px) era quase invisível contra `bg-surface` branco — medido na
-                  captura real, a linha "sumia" entre os marcadores. `neutral-300` + 2px lê como
-                  trilho de verdade sem competir com o marcador. */}
-              {!ultimo ? <span className="h-0.5 flex-1 bg-neutral-300" /> : null}
-            </div>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-sans text-sm font-medium text-text">
-                  {ROTULO_DO_EVENTO[e.event] ?? e.event}
-                </span>
-                {e.isMilestone ? <Badge variant="inactive">marco</Badge> : null}
-              </div>
-              <span className="font-sans text-xs text-text-soft">
-                {formatarData(e.occurredAt)}
-                {atrasou ? ` · chegou em ${formatarData(e.receivedAt)}` : ""}
-              </span>
-              {e.actorName ? (
-                <span className="font-sans text-xs text-text-soft">por {e.actorName}</span>
-              ) : null}
-              {e.reason ? <span className="font-sans text-xs text-warning">{e.reason}</span> : null}
-              {e.note ? <span className="font-sans text-xs text-text-soft">{e.note}</span> : null}
-            </div>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 function formatarDinheiro(valor: number, moeda: string): string {
   try {
@@ -917,12 +871,167 @@ function formatarDinheiro(valor: number, moeda: string): string {
   }
 }
 
+/**
+ * Parte A (F4 do doc 16): "nada fica opcional" — a lista dos campos da ficha que precisam estar
+ * preenchidos, mais o mínimo de 1 documento, checados fora do JSX para o botão e a mensagem de
+ * pendência lerem da MESMA fonte. `procurement_subtype`, `ai_orientation_text` e `margem`
+ * continuam opcionais — não estão nesta lista porque o pedido do dono não os incluiu.
+ */
+const CAMPOS_OBRIGATORIOS: { chave: keyof ProjectSheetDto; rotulo: string }[] = [
+  { chave: "title", rotulo: "Título" },
+  { chave: "vertical", rotulo: "Vertical" },
+  { chave: "description", rotulo: "Descrição" },
+  { chave: "deadline", rotulo: "Prazo de entrega" },
+  { chave: "proposal_validity_date", rotulo: "Validade da proposta" },
+  { chave: "output_language", rotulo: "Idioma de saída" },
+  { chave: "proposal_language", rotulo: "Idioma da proposta" },
+  { chave: "ai_orientation_mode", rotulo: "Orientação de marca" },
+  { chave: "procurement_modality", rotulo: "Modalidade de compra" },
+];
+
+function calcularPendencias(ficha: Partial<ProjectSheetDto>, selecionados: string[]): string[] {
+  const campos = CAMPOS_OBRIGATORIOS.filter((c) => !String(ficha[c.chave] ?? "").trim()).map(
+    (c) => c.rotulo,
+  );
+  if (selecionados.length === 0) campos.push("ao menos 1 documento");
+  return campos;
+}
+
+/**
+ * Parte C: a ficha inicial do formulário. Sem `reeditando`, é o rascunho novo da IA (comportamento
+ * de sempre). Com `reeditando` (reabertura por devolução), parte do que foi ENVIADO da vez
+ * anterior — os documentos elegíveis desta vez podem ter mudado, então a seleção anterior só é
+ * reaproveitada quando pelo menos um deles ainda está elegível; senão cai no padrão de sempre
+ * (todos os elegíveis marcados) em vez de deixar o formulário sem nenhum documento marcado.
+ */
+function fichaInicial(
+  r: RascunhoDaFichaDto,
+  reeditando: DemandaDto | null,
+): { ficha: Partial<ProjectSheetDto>; objetivo: string; selecionados: string[] } {
+  if (!reeditando) {
+    return {
+      ficha: r.sheet,
+      objetivo: "",
+      selecionados: r.documentos.filter((d) => d.enviavel).map((d) => d.id),
+    };
+  }
+  const idsAnteriores = new Set(reeditando.documentos.map((d) => d.documentRef));
+  const elegiveisAnteriores = r.documentos.filter((d) => d.enviavel && idsAnteriores.has(d.id));
+  const selecionados = (
+    elegiveisAnteriores.length > 0 ? elegiveisAnteriores : r.documentos.filter((d) => d.enviavel)
+  ).map((d) => d.id);
+  return { ficha: reeditando.sheet, objetivo: reeditando.objective ?? "", selecionados };
+}
+
+function DocumentosParaEnviar({
+  documentos,
+  selecionados,
+  onAlternar,
+}: {
+  documentos: DocumentoElegivelDto[];
+  selecionados: string[];
+  onAlternar: (id: string, marcado: boolean) => void;
+}) {
+  if (documentos.length === 0) {
+    return (
+      <p className="font-sans text-xs text-text-soft">
+        Esta oportunidade não tem documentos anexados.
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {documentos.map((doc) => (
+        <label
+          key={doc.id}
+          className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
+        >
+          <input
+            type="checkbox"
+            checked={selecionados.includes(doc.id)}
+            disabled={!doc.enviavel}
+            onChange={(e) => onAlternar(doc.id, e.target.checked)}
+          />
+          <span className="text-text">{doc.fileName}</span>
+          <span>{formatarTamanho(doc.sizeBytes)}</span>
+          {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o reenvio
+              duplicado (D11) — não é enfeite técnico. */}
+          <span>sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}</span>
+          <span>
+            {doc.extractedChars > 0
+              ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
+              : "sem texto extraído"}
+          </span>
+          {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function InfoDoRascunho({
+  erro,
+  rascunho,
+  documentosComTexto,
+}: {
+  erro: string | null;
+  rascunho: RascunhoDaFichaDto | null;
+  documentosComTexto: number;
+}) {
+  return (
+    <>
+      {erro ? <InlineError message={erro} variant="banner" /> : null}
+      {rascunho?.aviso ? <p className="font-sans text-xs text-warning">{rascunho.aviso}</p> : null}
+      {rascunho && rascunho.caracteresLidos > 0 ? (
+        <p className="font-sans text-xs text-text-soft">
+          A IA leu {rascunho.caracteresLidos.toLocaleString("pt-BR")} caracteres de{" "}
+          {documentosComTexto} documento(s).
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Parte C: o motivo da devolução e o histórico de tentativas anteriores desta oportunidade. */
+function HistoricoDeDevolucao({
+  reeditando,
+  tentativasAnteriores,
+}: {
+  reeditando: DemandaDto;
+  tentativasAnteriores: DemandaDto[];
+}) {
+  return (
+    <SectionCard title="Devolvida pelo pré-vendas — revise e reenvie" density="compacta">
+      <p className="font-sans text-xs text-warning">
+        {reeditando.remoteReturnedReason
+          ? `Motivo: ${reeditando.remoteReturnedReason}`
+          : "O pré-vendas devolveu esta demanda sem motivo registrado."}
+      </p>
+      {tentativasAnteriores.length > 0 ? (
+        <ul className="mt-2 flex flex-col gap-1" data-testid="presales-historico-tentativas">
+          {tentativasAnteriores.map((d) => (
+            <li key={d.id} className="font-sans text-xs text-text-soft">
+              Tentativa #{d.sequence} · enviada em {formatarData(d.sentAt)}
+              {d.remoteReturnedReason ? ` · devolvida: ${d.remoteReturnedReason}` : ""}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </SectionCard>
+  );
+}
+
 function FormularioDeEnvio({
   opportunityId,
+  demandaParaReeditar,
+  demandasAnteriores,
   onFechar,
   onEnviado,
 }: {
   opportunityId: string;
+  /** Parte C: presente quando este envio é uma resposta a uma devolução — pré-preenche a ficha. */
+  demandaParaReeditar?: DemandaDto | null;
+  demandasAnteriores?: DemandaDto[];
   onFechar: () => void;
   onEnviado: () => void;
 }) {
@@ -934,6 +1043,11 @@ function FormularioDeEnvio({
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  // Congelado no instante em que o formulário abriu (inicializador preguiçoso do `useState`, só
+  // roda na primeira renderização): o valor NÃO deve mudar por causa de um recarregamento de
+  // `demandas` vindo do SSE enquanto o vendedor ainda está editando — isso sobrescreveria a
+  // edição em andamento por baixo dele.
+  const [reeditando] = useState(() => demandaParaReeditar ?? null);
 
   useEffect(() => {
     let cancelado = false;
@@ -943,8 +1057,10 @@ function FormularioDeEnvio({
       .then((r) => {
         if (cancelado) return;
         setRascunho(r);
-        setFicha(r.sheet);
-        setSelecionados(r.documentos.filter((d) => d.enviavel).map((d) => d.id));
+        const inicial = fichaInicial(r, reeditando);
+        setFicha(inicial.ficha);
+        setObjetivo(inicial.objetivo);
+        setSelecionados(inicial.selecionados);
       })
       .catch((e) => {
         if (!cancelado) setErro(mensagemDeErro(e));
@@ -955,7 +1071,7 @@ function FormularioDeEnvio({
     return () => {
       cancelado = true;
     };
-  }, [opportunityId]);
+  }, [opportunityId, reeditando]);
 
   function alternarDocumento(id: string, marcado: boolean) {
     setSelecionados((atual) => (marcado ? [...atual, id] : atual.filter((outro) => outro !== id)));
@@ -983,6 +1099,14 @@ function FormularioDeEnvio({
   }
 
   const documentos: DocumentoElegivelDto[] = rascunho?.documentos ?? [];
+  const pendencias = calcularPendencias(ficha, selecionados);
+  const podeEnviar = pendencias.length === 0;
+  const tentativasAnteriores = (demandasAnteriores ?? [])
+    .slice()
+    .sort((a, b) => a.sequence - b.sequence);
+  let rotuloDoBotaoEnviar = "Enviar para pré-vendas";
+  if (enviando) rotuloDoBotaoEnviar = "Enviando…";
+  else if (reeditando) rotuloDoBotaoEnviar = "Reenviar para pré-vendas";
 
   return (
     <Dialog
@@ -990,24 +1114,29 @@ function FormularioDeEnvio({
       onOpenChange={(aberto) => {
         if (!aberto) onFechar();
       }}
-      title="Enviar para pré-vendas"
-      description="A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+      title={reeditando ? "Revisar e reenviar para pré-vendas" : "Enviar para pré-vendas"}
+      description={
+        reeditando
+          ? "O pré-vendas devolveu a demanda anterior. Revise a ficha abaixo e reenvie — o histórico de tentativas fica visível logo abaixo."
+          : "A IA leu o texto já extraído dos documentos e propôs esta ficha. Confira antes de enviar — o pré-vendas abre o projeto com o que estiver aqui."
+      }
       className="max-w-3xl"
     >
       {carregando ? (
         <SkeletonStack />
       ) : (
         <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
-          {erro ? <InlineError message={erro} variant="banner" /> : null}
-          {rascunho?.aviso ? (
-            <p className="font-sans text-xs text-warning">{rascunho.aviso}</p>
+          {reeditando ? (
+            <HistoricoDeDevolucao
+              reeditando={reeditando}
+              tentativasAnteriores={tentativasAnteriores}
+            />
           ) : null}
-          {rascunho && rascunho.caracteresLidos > 0 ? (
-            <p className="font-sans text-xs text-text-soft">
-              A IA leu {rascunho.caracteresLidos.toLocaleString("pt-BR")} caracteres de{" "}
-              {documentos.filter((d) => d.extractedChars > 0).length} documento(s).
-            </p>
-          ) : null}
+          <InfoDoRascunho
+            erro={erro}
+            rascunho={rascunho}
+            documentosComTexto={documentos.filter((d) => d.extractedChars > 0).length}
+          />
 
           {/*
            * F14 (feedback do dono sobre a F13): os campos estavam todos numa coluna/grid só, sem
@@ -1100,6 +1229,15 @@ function FormularioDeEnvio({
                   onChange={(e) => campo("procurement_subtype", e.target.value)}
                 />
               </Field>
+              <Field label="Idioma de saída" htmlFor="ficha-idioma-saida" className="max-w-none">
+                <Select
+                  id="ficha-idioma-saida"
+                  value={ficha.output_language ?? ""}
+                  onValueChange={(v) => campo("output_language", v)}
+                  options={IDIOMAS.map((i) => ({ value: i, label: i }))}
+                  placeholder="Escolha"
+                />
+              </Field>
               <Field label="Idioma da proposta" htmlFor="ficha-idioma" className="max-w-none">
                 <Select
                   id="ficha-idioma"
@@ -1163,40 +1301,11 @@ function FormularioDeEnvio({
             }
             density="compacta"
           >
-            {documentos.length === 0 ? (
-              <p className="font-sans text-xs text-text-soft">
-                Esta oportunidade não tem documentos anexados.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {documentos.map((doc) => (
-                  <label
-                    key={doc.id}
-                    className="flex flex-wrap items-center gap-2 font-sans text-xs text-text-soft"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selecionados.includes(doc.id)}
-                      disabled={!doc.enviavel}
-                      onChange={(e) => alternarDocumento(doc.id, e.target.checked)}
-                    />
-                    <span className="text-text">{doc.fileName}</span>
-                    <span>{formatarTamanho(doc.sizeBytes)}</span>
-                    {/* O hash aparece porque é ele que o outro lado confere, e é ele que evita o
-                        reenvio duplicado (D11) — não é enfeite técnico. */}
-                    <span>
-                      sha256 {doc.sha256 ? `${doc.sha256.slice(0, 12)}…` : "ainda não calculado"}
-                    </span>
-                    <span>
-                      {doc.extractedChars > 0
-                        ? `${doc.extractedChars.toLocaleString("pt-BR")} caracteres de texto`
-                        : "sem texto extraído"}
-                    </span>
-                    {doc.motivo ? <span className="text-danger">— {doc.motivo}</span> : null}
-                  </label>
-                ))}
-              </div>
-            )}
+            <DocumentosParaEnviar
+              documentos={documentos}
+              selecionados={selecionados}
+              onAlternar={alternarDocumento}
+            />
           </SectionCard>
 
           <SectionCard title="O que viaja, e o que não viaja" density="compacta">
@@ -1215,12 +1324,20 @@ function FormularioDeEnvio({
         </div>
       )}
 
-      <div className="mt-4 flex justify-end gap-2">
+      {!carregando && pendencias.length > 0 ? (
+        <p
+          className="mt-2 font-sans text-xs text-text-soft"
+          data-testid="presales-pendencias-envio"
+        >
+          Faltam: {pendencias.join(", ")}.
+        </p>
+      ) : null}
+      <div className="mt-2 flex justify-end gap-2">
         <Button variant="secondary" onClick={onFechar} disabled={enviando}>
           Cancelar
         </Button>
-        <Button onClick={() => void enviar()} disabled={enviando || carregando}>
-          {enviando ? "Enviando…" : "Enviar para pré-vendas"}
+        <Button onClick={() => void enviar()} disabled={enviando || carregando || !podeEnviar}>
+          {rotuloDoBotaoEnviar}
         </Button>
       </div>
     </Dialog>
