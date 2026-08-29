@@ -50,6 +50,7 @@ import {
   formatMeetingDateLabel,
 } from "../meetings/format.js";
 import { ProposalsPanel } from "../proposals/ProposalsPanel.js";
+import { StakeholdersPanel } from "./StakeholdersPanel.js";
 import { formatEventTimestamp } from "../../shared/datetime.js";
 import {
   OPPORTUNITY_RISK_BADGE_VARIANT,
@@ -983,12 +984,9 @@ export function OpportunityDetailPage() {
           {
             value: "stakeholders",
             label: "Stakeholders",
-            content: (
-              <ModuleNotBuiltYet
-                moduleLabel="Stakeholders"
-                phaseLabel="uma fase futura (não atribuída no doc 10 §3 atual)"
-              />
-            ),
+            // F2 do programa CMCRM: candidatos automáticos (todo contato da empresa) +
+            // confirmação explícita por clique — nunca inclusão silenciosa.
+            content: <StakeholdersPanel opportunityId={opportunityId} />,
           },
           {
             value: "atividades",

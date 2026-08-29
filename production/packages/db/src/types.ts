@@ -424,6 +424,31 @@ export interface CompanyPeopleTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Vínculo N:N Oportunidade↔Pessoa (F2 do programa CMCRM, migration 0079) — distinto de
+ * `CompanyPeopleTable`: aqui `influence`/`role`/`stance`/`interest` são ESPECÍFICOS desta
+ * oportunidade, nunca copiados de volta para `people`. Dono: módulo `stakeholders`.
+ */
+export interface OpportunityStakeholdersTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  person_id: string;
+  /** `PERSON_DECISION_ROLES` (enum fixo, mesmo de `people.decision_role`). */
+  role: string | null;
+  /** Taxonomia `contact_influence` (mesma de `people.influence`), validada em `StakeholdersService`. */
+  influence: string | null;
+  /** Enum fixo `alto` | `medio` | `baixo` — conceito novo, sem equivalente em `people`. */
+  interest: string | null;
+  /** Taxonomia `contact_stance` (mesma de `people.stance`), validada em `StakeholdersService`. */
+  stance: string | null;
+  /** Self-referência a `people.id` (não a outra linha desta tabela) — mesma nota de `people.reports_to_person_id`. */
+  reports_to_person_id: string | null;
+  confirmed_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
 /** Dono: módulo `pipelines` (doc 10 §2 item 3). Fase 3: 1 pipeline fixo seedado por organização. */
 export interface PipelinesTable {
   id: Generated<string>;
@@ -2190,6 +2215,7 @@ export interface Database {
   companies: CompaniesTable;
   people: PeopleTable;
   company_people: CompanyPeopleTable;
+  opportunity_stakeholders: OpportunityStakeholdersTable;
   economic_groups: EconomicGroupsTable;
   economic_group_key_people: EconomicGroupKeyPeopleTable;
   pipelines: PipelinesTable;

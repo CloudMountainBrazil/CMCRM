@@ -133,6 +133,10 @@ const TABLE_ORDER = [
   // posição: o pedido de cancelamento com o líder direto que decidiu. Acrescentá-la só no
   // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
   "presales_demand_cancellations",
+  // F2 do programa CMCRM (migration 0079) — cópia deliberada de `tenant-export.ts`, mesma
+  // posição final: o vínculo pessoa↔oportunidade da aba Stakeholders. Acrescentá-la só no
+  // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
+  "opportunity_stakeholders",
 ] as const;
 
 /**
