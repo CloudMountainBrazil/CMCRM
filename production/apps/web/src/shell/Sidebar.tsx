@@ -12,12 +12,11 @@ export interface SidebarProps {
   organization: ShellOrganization | null;
   user: ShellUser | null;
   navCounts: NavCounts;
-  /** Fase 11.4 Parte C: gate real de `NavItem.requiresWhatsapp` ("Mensagens"), mesmo padrão de `requiresManageTeam`. */
-  whatsappConfigured: boolean;
   /**
    * Fase 3 do doc 14 (escopo 4, D21), reduzido pela F4 do doc 16 (D37): gate de
-   * `NavItem.requiresPresales` — hoje só Propostas —, alimentado por `unlocked.proposals` do
-   * catálogo de integrações.
+   * `NavItem.requiresPresales` — Propostas e, desde a remoção da integração WhatsApp Cloud
+   * API (F5), também Mensagens (que usava `requiresWhatsapp`, removido) —, alimentado por
+   * `unlocked.proposals`/`unlocked.messages` do catálogo de integrações (espelhados).
    */
   presalesConfigured: boolean;
 }
@@ -232,7 +231,6 @@ export function Sidebar({
   organization,
   user,
   navCounts,
-  whatsappConfigured,
   presalesConfigured,
 }: SidebarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -272,12 +270,8 @@ export function Sidebar({
    * integração se o filtro não fosse generalizado aqui.
    */
   const isNavItemVisible = useCallback(
-    (item: NavItem) => {
-      if (item.requiresWhatsapp && !whatsappConfigured) return false;
-      if (item.requiresPresales && !presalesConfigured) return false;
-      return true;
-    },
-    [whatsappConfigured, presalesConfigured],
+    (item: NavItem) => !item.requiresPresales || presalesConfigured,
+    [presalesConfigured],
   );
 
   const visibleNavTop = useMemo(() => NAV_TOP.filter(isNavItemVisible), [isNavItemVisible]);

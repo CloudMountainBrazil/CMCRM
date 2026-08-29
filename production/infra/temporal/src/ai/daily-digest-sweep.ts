@@ -13,7 +13,7 @@ import { withScheduler, withTenant, type Database } from "db";
  * Mesmo desenho de duas fases de `analysis-schedule-sweep.ts`: este arquivo é só a fase
  * "preparar" (decide due/pular, reserva a linha de `daily_briefings`/`ai_runs` quando precisa
  * gerar) — quem efetivamente chama `aiAgentRunWorkflow` como child workflow e depois envia o
- * e-mail/WhatsApp é o workflow (`dailyDigestSweepWorkflow`, `workflows.ts`), porque só um
+ * e-mail é o workflow (`dailyDigestSweepWorkflow`, `workflows.ts`), porque só um
  * WORKFLOW pode iniciar child workflow (uma Activity não pode).
  *
  * O prompt é IDÊNTICO ao de `TodayBriefingService.generate` (`apps/api/src/modules/today/
@@ -109,9 +109,11 @@ export async function runDailyDigestSweep(
           }
 
           // Canal ausente (usuário nunca escolheu um, estado inconsistente improvável mas
-          // possível se a preferência foi ligada por outro caminho) — pula honesto, nunca
-          // adivinha um canal.
-          if (user.digestChannel !== "email" && user.digestChannel !== "whatsapp") {
+          // possível se a preferência foi ligada por outro caminho) ou um valor antigo que não
+          // existe mais (o canal WhatsApp foi descontinuado e a migration 0082 já converteu
+          // toda preferência `whatsapp` para `email` — esta checagem é defesa extra, não o
+          // caminho esperado) — pula honesto, nunca adivinha um canal.
+          if (user.digestChannel !== "email") {
             result.skipped.push({
               organizationId: organization.id,
               userId: user.userId,

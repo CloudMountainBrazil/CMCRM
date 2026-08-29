@@ -10,6 +10,7 @@ import { CalendarEventsService } from "../calendar-events/calendar-events.servic
 import { CommunicationsService } from "../communications/communications.service.js";
 import { LeadsService } from "../leads/leads.service.js";
 import { MeetingsService } from "../meetings/meetings.service.js";
+import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import { TasksService } from "../tasks/tasks.service.js";
 import { TodayBriefingService, type DailyBriefingDto } from "./today-briefing.service.js";
 import { TodayPreferencesService, type MyDayPreferences } from "./today-preferences.service.js";
@@ -119,6 +120,18 @@ export interface TodayOverviewDto {
       channel: string;
       contactName: string | null;
       lastMessageAt: string | null;
+    }>;
+    /**
+     * F5 (mensageria interna Comercial↔PreSales): threads onde a última mensagem foi do
+     * PreSales e ninguém do lado Comercial respondeu ainda (`opportunity_message_threads.
+     * awaiting_comercial_response`). Mesma granularidade de `waitingCommunications`.
+     */
+    pendingOpportunityMessages: Array<{
+      id: string;
+      opportunityId: string;
+      opportunityName: string;
+      lastMessageAt: string | null;
+      lastMessagePreview: string | null;
     }>;
     ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
   };
@@ -242,6 +255,8 @@ export class TodayOverviewService {
     @Inject(CommunicationsService) private readonly communications: CommunicationsService,
     @Inject(LeadsService) private readonly leads: LeadsService,
     @Inject(AnalyticsService) private readonly analytics: AnalyticsService,
+    @Inject(OpportunityMessagingService)
+    private readonly opportunityMessaging: OpportunityMessagingService,
   ) {}
 
   async getOverview(tenantContext: TenantContext, viewerEmail: string): Promise<TodayOverviewDto> {
@@ -355,6 +370,7 @@ export class TodayOverviewService {
       meetingsToday,
       calendarEvents,
       waitingCommunications,
+      pendingOpportunityMessages,
       leads,
       forecast,
     ] = await Promise.all([
@@ -435,6 +451,12 @@ export class TodayOverviewService {
         "as conversas aguardando resposta",
         () => this.communications.list(tenantContext, viewerEmail, { status: "aguardando_humano" }),
         [] as Awaited<ReturnType<CommunicationsService["list"]>>,
+      ),
+      guard(
+        ["pendencias"],
+        "as mensagens do PreSales aguardando resposta",
+        () => this.opportunityMessaging.listPendingForToday(tenantContext, viewerEmail),
+        [] as Awaited<ReturnType<OpportunityMessagingService["listPendingForToday"]>>,
       ),
       guard(
         ["pendencias"],
@@ -626,6 +648,13 @@ export class TodayOverviewService {
           lastMessageAt: communication.lastMessageAt
             ? new Date(communication.lastMessageAt).toISOString()
             : null,
+        })),
+        pendingOpportunityMessages: pendingOpportunityMessages.slice(0, 10).map((thread) => ({
+          id: thread.id,
+          opportunityId: thread.opportunityId,
+          opportunityName: thread.opportunityName,
+          lastMessageAt: thread.lastMessageAt,
+          lastMessagePreview: thread.lastMessagePreview,
         })),
         ambiguousLeads: leads
           .filter((lead) => ambiguousCount(lead) > 0)

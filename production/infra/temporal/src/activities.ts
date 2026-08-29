@@ -28,6 +28,7 @@ import {
   type CancelamentoResultado,
   type ExpurgoResultado,
 } from "./presales/delivery.js";
+import { notificarApiDeAnexoEscaneado } from "./opportunity-messaging/notify-api-of-message-event.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
 export type { EntregaResultado, UploadResultado };
@@ -48,8 +49,9 @@ import {
 
 /**
  * Fase 7 do doc 14 - digest proativo do Meu Dia (ver comentario completo em
- * daily-digest-sweep.ts). sendDigestEmail/sendDigestWhatsapp sao os envios reais,
- * chamados so por finalizeDigestForUserActivity abaixo.
+ * daily-digest-sweep.ts). sendDigestEmail e o envio real, chamado so por
+ * finalizeDigestForUserActivity abaixo. O canal WhatsApp (sendDigestWhatsapp) foi
+ * descontinuado junto com a integracao WhatsApp Cloud API.
  */
 import {
   runDailyDigestSweep,
@@ -59,7 +61,6 @@ import {
 export type { DailyDigestSweepResult };
 export { DAILY_BRIEFING_PROMPT };
 import { sendDigestEmail } from "./integrations/digest-email.js";
-import { sendDigestWhatsapp } from "./integrations/digest-whatsapp.js";
 
 // Reexportados para os workflows tiparem o retorno das activities (mesmo padrão das demais).
 export type { AccountHealthSnapshotResult, AnalysisScheduleSweepResult };
@@ -97,7 +98,7 @@ import { syncGoogleCalendarSource, syncMicrosoftCalendarSource, type CalendarSyn
 import { ModelCallError, resolveActor, runAgentDryRun, runAgentToolLoop, type AiProvider, type RunAiAgentInput, type RunAiAgentOutcome } from "./ai/agent-runtime.js";
 import { SYSTEM_TRIGGER_EMAIL } from "./ai/ai-agent-trigger.js";
 import { type ModelOverrides } from "./ai/model-catalog.js";
-import { triggerCommunicationAgentRun, triggerInboundTriageAgentRun, triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
+import { triggerMeetingAgentRun } from "./ai/ai-agent-trigger.js";
 import { resolveAutomaticExecution } from "./ai/autonomy-api-client.js";
 import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow } from "./sla/business-days.js";
 
@@ -356,23 +357,17 @@ export async function finalizeDigestForUserActivity(
         };
       }
     } else if (channel === "whatsapp") {
-      if (!user.phone) {
-        await notifyUser(trx, input.organizationId, input.userId, {
-          kind: "digest_canal_indisponivel",
-          title: "Digest nao pode ser entregue por WhatsApp",
-          body: "Cadastre seu telefone em Minha Conta para receber o digest por WhatsApp.",
-          route: "/app/account",
-        });
-        return { sent: false, reason: "pulado_usuario_sem_telefone" };
-      }
-      try {
-        await sendDigestWhatsapp({ to: user.phone, toName: user.name, lines });
-      } catch (err) {
-        return {
-          sent: false,
-          reason: `erro_envio_whatsapp: ${err instanceof Error ? err.message : String(err)}`,
-        };
-      }
+      // O canal WhatsApp do digest foi descontinuado (mesma decisão do produto que removeu a
+      // integração WhatsApp Cloud API) — `DIGEST_CHANNELS` só aceita "email" desde então e a
+      // migration 0082 já converteu toda preferência antiga `digest_channel = 'whatsapp'` para
+      // `'email'`. Este ramo não deveria ser alcançável; se ainda assim uma linha chegar aqui
+      // com o valor antigo, é um erro real e visível (falha não-retentável da activity), nunca
+      // silêncio nem sucesso fingido.
+      throw ApplicationFailure.create({
+        message:
+          "canal de digest 'whatsapp' foi descontinuado — preferência deveria ter sido migrada para 'email' (migration 0082).",
+        nonRetryable: true,
+      });
     } else {
       return { sent: false, reason: "pulado_canal_ausente" };
     }
@@ -811,189 +806,6 @@ export async function runSlaSweep(): Promise<SlaSweepResult> {
   return { organizationsScanned: organizations.length, reassignments, alerts, closingOverdueTasks };
 }
 
-export interface IngestWhatsappMessageInput {
-  organizationId: string;
-  waId: string;
-  contactName: string | null;
-  waMessageId: string;
-  body: string;
-  occurredAt: string;
-}
-
-export interface IngestWhatsappMessageResult {
-  communicationId: string;
-  deduplicated: boolean;
-}
-
-/**
- * Fase 5 (doc 10 §3): única activity de `communications` — webhook responde rápido ao Meta
- * (verificação de assinatura + resolução de tenant por `phone_number_id`, síncrono no
- * controller Nest) e delega o trabalho pesado (upsert de thread + inserção de mensagem) a
- * esta activity, mesmo padrão backend-first de `runSlaSweep` (doc 09 §1: nenhuma execução
- * longa pode depender do request HTTP continuar aberto). Idempotência real contra reentrega
- * do webhook da Meta (ADR 0007 §4.4, retry): checa `wa_message_id` antes de inserir — não
- * usa `onConflict` porque o índice único de `wa_message_id` é parcial (`where wa_message_id
- * is not null`), e `ON CONFLICT` do Postgres não casa automaticamente com índice parcial sem
- * repetir o predicado — checagem explícita evita esse detalhe sutil.
- */
-/**
- * doc 12 §3 Fase 13 — check mínimo, duplicado de propósito de `loadWhatsappGraphConfig()`
- * (`apps/api/src/modules/communications/whatsapp/graph-client.ts`, mesmas 2 env vars): este
- * processo (`infra/temporal`) não importa código de `apps/api` (2 deployáveis independentes,
- * mesmo motivo de `agent-catalog.ts`/`token-crypto.ts`) — usado só para decidir se dispara o
- * agente de IA a partir de uma mensagem de WhatsApp, NUNCA para enviar nada (envio real
- * continua morando só em `apps/api`). Sem credencial real configurada, o gatilho é pulado em
- * silêncio (regra não-negociável da Fase 13: WhatsApp fica desabilitado sem quebrar a
- * ingestão da mensagem em si).
- */
-function isWhatsappConfiguredForAgentTrigger(): boolean {
-  return Boolean(process.env.META_ACCESS_TOKEN && process.env.META_PHONE_NUMBER_ID);
-}
-
-export async function ingestWhatsappMessage(input: IngestWhatsappMessageInput): Promise<IngestWhatsappMessageResult> {
-  const db = getDb();
-  const result = await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
-    const existingMessage = await trx
-      .selectFrom("communication_messages")
-      .select(["id", "communication_id as communicationId"])
-      .where("wa_message_id", "=", input.waMessageId)
-      .executeTakeFirst();
-    if (existingMessage) {
-      return { communicationId: existingMessage.communicationId, deduplicated: true, newThreadCompanyId: null as string | null, triageLeadId: null as string | null };
-    }
-
-    const occurredAtIso = new Date(Number(input.occurredAt) * 1000).toISOString();
-    const preview = input.body.length > 140 ? `${input.body.slice(0, 140)}…` : input.body;
-
-    const existingThread = await trx
-      .selectFrom("communications")
-      .select(["id", "status", "assignee_user_id as assigneeUserId"])
-      .where("channel", "=", "whatsapp")
-      .where("contact_phone", "=", input.waId)
-      .orderBy("created_at", "desc")
-      .limit(1)
-      .executeTakeFirst();
-
-    let communicationId: string;
-    let newThreadCompanyId: string | null = null;
-    if (existingThread) {
-      communicationId = existingThread.id;
-      await trx
-        .updateTable("communications")
-        .set({
-          // Mensagem inbound nova reabre uma thread resolvida — nunca deixa mensagem real
-          // "perdida" numa conversa marcada como encerrada.
-          status: existingThread.status === "resolvida" ? "aguardando_humano" : existingThread.status,
-          last_message_at: occurredAtIso,
-          last_message_preview: preview,
-          contact_name: input.contactName ?? undefined,
-        })
-        .where("id", "=", communicationId)
-        .execute();
-    } else {
-      communicationId = randomUUID();
-      // doc 12 §3 Fase 13 — decisão 1 é uma heurística de DOMÍNIO DE E-MAIL (Fase 14 Tema 3);
-      // não existe equivalente real para telefone (WhatsApp), então uma thread nova de
-      // WhatsApp nunca resolve empresa sozinha aqui — só herda um vínculo real se já existir
-      // um `company_id` de uma triagem manual anterior para o mesmo `contact_phone` (achado
-      // real registrado, não uma heurística nova inventada).
-      const priorLink = await trx.selectFrom("communications").select(["company_id as companyId"]).where("contact_phone", "=", input.waId).where("company_id", "is not", null).orderBy("created_at", "desc").limit(1).executeTakeFirst();
-      newThreadCompanyId = priorLink?.companyId ?? null;
-      await trx
-        .insertInto("communications")
-        .values({
-          id: communicationId,
-          organization_id: input.organizationId,
-          channel: "whatsapp",
-          contact_phone: input.waId,
-          contact_name: input.contactName,
-          company_id: newThreadCompanyId,
-          status: "aguardando_humano",
-          last_message_at: occurredAtIso,
-          last_message_preview: preview,
-        })
-        .execute();
-    }
-
-    await trx
-      .insertInto("communication_messages")
-      .values({
-        organization_id: input.organizationId,
-        communication_id: communicationId,
-        direction: "inbound",
-        kind: "text",
-        body: input.body,
-        wa_message_id: input.waMessageId,
-        delivery_status: null,
-        sent_at: occurredAtIso,
-      })
-      .execute();
-
-    // Fase 21 (doc 12 §3, Tema 8 Parte B) — "comunicação inbound nova" real. Rota aponta para
-    // `/app/messages` (WhatsApp, mesmo raciocínio de `nav.ts`), nunca `/app/communications`
-    // (exclusivo de e-mail desde a Fase 12 ampliada).
-    const notificationBody = { kind: "comunicacao_inbound", title: `Nova mensagem de ${input.contactName ?? input.waId}`, body: preview, route: `/app/messages?communicationId=${communicationId}`, sourceTable: "communications", sourceId: communicationId };
-    if (existingThread?.assigneeUserId) {
-      await notifyUser(trx, input.organizationId, existingThread.assigneeUserId, notificationBody);
-    } else {
-      await notifyOrgAdmins(trx, input.organizationId, notificationBody);
-    }
-
-    // Fase 2 do doc 20 — thread NOVA que não resolveu empresa nenhuma é, por definição, um
-    // contato desconhecido: vira lead real aqui, na ingestão. Isso não é decisão de IA e não
-    // passa pelo contrato de ação automática de propósito — não há julgamento em "uma mensagem
-    // de um número que ninguém conhece é um lead". O que exige julgamento (qualificar, rotear,
-    // redigir) é o que o agente de triagem propõe, com desfazer.
-    // Dedup real: se já existe lead aberto para o mesmo telefone, a mensagem nova entra na
-    // conversa existente e nenhum lead novo nasce.
-    let triageLeadId: string | null = null;
-    if (!existingThread && !newThreadCompanyId) {
-      const leadExistente = await trx
-        .selectFrom("leads")
-        .select(["id"])
-        .where("channel_handle", "=", input.waId)
-        .where("status", "in", ["novo", "em-qualificacao"])
-        .orderBy("created_at", "desc")
-        .limit(1)
-        .executeTakeFirst();
-      if (!leadExistente) {
-        const lead = await trx
-          .insertInto("leads")
-          .values({
-            organization_id: input.organizationId,
-            contact_name: input.contactName ?? null,
-            origin: "whatsapp",
-            status: "novo",
-            channel_handle: input.waId,
-            message: input.body,
-          })
-          .returning(["id"])
-          .executeTakeFirstOrThrow();
-        triageLeadId = lead.id;
-      }
-    }
-
-    return { communicationId, deduplicated: false, newThreadCompanyId, triageLeadId };
-  });
-
-  // Disparo real DEPOIS do commit, melhor esforço (ver `ai/ai-agent-trigger.ts`) — só quando
-  // (a) não é reentrega deduplicada, (b) é a 1ª mensagem real de uma thread nova (decisão 2 da
-  // Fase 13: sem debounce adicional além disso) e (c) o WhatsApp Cloud API tem credencial real
-  // configurada (regra não-negociável: WhatsApp fica desabilitado sem credencial real, sem
-  // quebrar a ingestão em si, que já terminou normalmente acima).
-  if (!result.deduplicated && result.newThreadCompanyId && isWhatsappConfiguredForAgentTrigger()) {
-    await triggerCommunicationAgentRun(db, input.organizationId, "company", result.newThreadCompanyId, result.communicationId);
-  }
-
-  // Fase 2 do doc 20 — triagem de lead inbound. Mesma disciplina do gatilho acima: depois do
-  // commit, melhor esforço, e só com credencial real do WhatsApp configurada.
-  if (!result.deduplicated && result.triageLeadId && isWhatsappConfiguredForAgentTrigger()) {
-    await triggerInboundTriageAgentRun(db, input.organizationId, result.triageLeadId, result.communicationId);
-  }
-
-  return { communicationId: result.communicationId, deduplicated: result.deduplicated };
-}
-
 // =============================================================================================
 // Fase 6 (doc 10 §3): módulos `documents`/`meetings`, cada um dono das próprias tabelas (doc 10
 // §2 item 3). Pipeline real de processamento de documento (storage → scan ClamAV real →
@@ -1267,7 +1079,12 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
       .set({
         status: input.status,
         scan_verdict: input.scanVerdict,
-        checksum_sha256: input.checksumSha256 ?? null,
+        // Bug real achado na F4 (validação ponta a ponta): sobrescrever sempre com `?? null`
+        // zerava o hash gravado no upload sempre que este passo específico do pipeline não
+        // recebia checksumSha256 de novo (nenhuma chamada do workflow o repassa). Documento
+        // ficava permanentemente `enviavel: false` sem erro visível. Só grava a coluna quando
+        // o valor realmente veio nesta chamada.
+        ...(input.checksumSha256 !== undefined ? { checksum_sha256: input.checksumSha256 } : {}),
         detected_mime_type: input.detectedMimeType ?? null,
         num_pages: input.numPages ?? null,
         num_chunks: input.chunks?.length ?? 0,
@@ -1300,6 +1117,46 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
           .execute();
       }
     }
+  });
+}
+
+export interface PersistMessageAttachmentScanResultInput {
+  organizationId: string;
+  opportunityId: string;
+  attachmentId: string;
+  status: "limpo" | "infectado" | "falha";
+  scanVerdict: ScanResult["verdict"];
+  errorMessage?: string;
+}
+
+/**
+ * F5 (mensageria interna Comercial↔PreSales) — persiste o veredito do scan do anexo de
+ * mensagem. Só atualiza `status`/`scan_verdict`/`error_message`: `checksum_sha256` é gravado
+ * uma única vez no INSERT (via `putObject`, no `OpportunityMessagingService`) e esta activity
+ * NUNCA o toca — mesma lição do bug real corrigido em `persistDocumentResultActivity` acima
+ * (sobrescrever com `?? null` numa chamada que nunca recebe o valor de novo zerava o hash
+ * gravado no upload). Aqui a classe inteira do bug é evitada por desenho: a coluna não aparece
+ * no `.set()`.
+ */
+export async function persistMessageAttachmentScanResultActivity(
+  input: PersistMessageAttachmentScanResultInput,
+): Promise<void> {
+  const db = getDb();
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    await trx
+      .updateTable("opportunity_message_attachments")
+      .set({
+        status: input.status,
+        scan_verdict: input.scanVerdict,
+        error_message: input.errorMessage ?? null,
+      })
+      .where("id", "=", input.attachmentId)
+      .execute();
+  });
+  notificarApiDeAnexoEscaneado({
+    organizationId: input.organizationId,
+    opportunityId: input.opportunityId,
+    attachmentId: input.attachmentId,
   });
 }
 

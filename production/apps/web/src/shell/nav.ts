@@ -28,12 +28,13 @@ export interface NavItem {
   countKey?: "communications" | "approvals" | "leads" | "messages";
   /** Item requer `session.permissions.canManageTeam` (decisão 17 do doc 08). */
   requiresManageTeam?: boolean;
-  /** Fase 11.4 Parte C: item só aparece com WhatsApp Cloud API real configurado na organização (`whatsappConfigured`, `useSession.ts`) — mesmo padrão de gate condicional de `requiresManageTeam`. */
-  requiresWhatsapp?: boolean;
   /**
    * Fase 3 do doc 14 (escopo 4, decisão D21): item só aparece com a integração Pre-Sales
-   * habilitada em Administração > Integrações. Mesmo mecanismo de `requiresWhatsapp`, alimentado
-   * por `unlocked.proposals` do catálogo de integrações.
+   * habilitada em Administração > Integrações — mesmo mecanismo de gate condicional de
+   * `requiresManageTeam`, alimentado por `unlocked.proposals`/`unlocked.messages` do catálogo
+   * de integrações (os dois espelham o mesmo gate desde a remoção do WhatsApp Cloud API, ver
+   * `integration-catalog.service.ts`). Usado por "Propostas" e, desde a mensageria PreSales
+   * (Comercial↔Oportunidade), também por "Mensagens" — que antes usava `requiresWhatsapp`.
    */
   requiresPresales?: boolean;
   /**
@@ -73,15 +74,17 @@ export const NAV_TOP: NavItem[] = [
   // renomeado para "E-Mail" e filtrado a channel==="email" (CommunicationsPage.tsx) — decisão
   // consciente de UX rápida, NÃO a tela Outlook completa da Fase 12 ampliada (ainda bloqueada:
   // sem assunto persistido/threading real/CC-BCC/anexo no envio/busca). A visualização
-  // continua em formato de bolha de chat por enquanto (reaproveita CommunicationsQueueView,
-  // mesmo componente de "Mensagens") — gap explícito registrado na seção 6, não resolve
-  // sozinho a expectativa de "parecer um cliente de e-mail".
+  // continua em formato de bolha de chat por enquanto (reaproveita CommunicationsQueueView) —
+  // gap explícito registrado na seção 6, não resolve sozinho a expectativa de "parecer um
+  // cliente de e-mail". "Mensagens" (abaixo) deixou de reaproveitar este mesmo componente: a
+  // integração WhatsApp Cloud API foi descontinuada e "Mensagens" virou a inbox agregada da
+  // mensageria PreSales (Comercial↔Oportunidade, `MessagesPage.tsx`).
   {
     label: "Mensagens",
     path: "/app/messages",
     icon: CommunicationsIcon,
     countKey: "messages",
-    requiresWhatsapp: true,
+    requiresPresales: true,
   },
 ];
 

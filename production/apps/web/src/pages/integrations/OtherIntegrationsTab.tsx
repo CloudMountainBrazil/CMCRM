@@ -8,7 +8,6 @@ import {
   getIntegrationCatalog,
   type IntegrationStatusDto,
 } from "../../api/integrations.js";
-import { updateWhatsappConfig } from "../../api/organizations.js";
 
 /**
  * Fase 3 do plano de produção (doc 14 §2, escopos 2/3/4 — decisões D04, D10, D21) — a aba
@@ -19,11 +18,12 @@ import { updateWhatsappConfig } from "../../api/organizations.js";
  * integração é uma entrada, não uma tela"). Adicionar Read.ai ou a credencial Econodata por
  * organização não passa por aqui.
  *
- * A exceção deliberada é **para onde o formulário grava**: o WhatsApp mora em colunas de
- * `organizations` (o webhook precisa resolver o tenant por `phone_number_id` antes de existir
- * contexto de organização, então o dado não pode viver atrás de RLS), e por isso usa o endpoint
- * dono daquelas colunas. As de armazenamento genérico usam o endpoint do catálogo. A escolha é
- * feita por `storage`, não por um `if (key === "whatsapp")`.
+ * A integração WhatsApp Cloud API (única entrada que já usou `storage: "organization_columns"`
+ * — o webhook precisava resolver o tenant por `phone_number_id` antes de existir contexto de
+ * organização, então o dado não podia viver atrás de RLS, e por isso gravava por um endpoint
+ * dono daquelas colunas em vez do endpoint genérico do catálogo) foi descontinuada e removida
+ * do catálogo. Nenhuma entrada ativa usa mais `organization_columns` hoje — só `generic`, que
+ * grava pelo endpoint do catálogo (`configureIntegration`).
  */
 
 export interface OtherIntegrationsTabProps {
@@ -109,19 +109,16 @@ function IntegrationCard({
     setSaved(false);
     try {
       if (entry.storage === "organization_columns") {
-        /**
-         * Fase 3 (escopo 3, D10): **este é o chamador que faltava.** O endpoint
-         * `PATCH /organizations/me/whatsapp-config` existe desde a Fase 5 e nenhuma UI o chamava,
-         * então `whatsappConfigured` nunca virava true pela interface e o item de menu "Mensagens"
-         * era inalcançável — recurso construído e trancado por fora.
-         */
-        await updateWhatsappConfig({
-          whatsappPhoneNumberId: values.whatsappPhoneNumberId?.trim() || undefined,
-          whatsappBusinessAccountId: values.whatsappBusinessAccountId?.trim() || undefined,
-        });
-      } else {
-        await configureIntegration(entry.key, enabled, values);
+        // Nenhuma entrada ativa do catálogo usa esta estratégia hoje (a integração WhatsApp
+        // Cloud API, que a motivou, foi descontinuada e removida do catálogo — ver
+        // `integration-catalog.ts`/`integration-catalog.service.ts`). Uma futura integração
+        // com o mesmo formato precisaria do seu próprio endpoint de gravação aqui, como
+        // `updateWhatsappConfig` era para o WhatsApp (removido).
+        throw new Error(
+          `integração "${entry.key}" declara storage "organization_columns" mas não há endpoint de gravação implementado para ela.`,
+        );
       }
+      await configureIntegration(entry.key, enabled, values);
       await onSaved();
       setSaved(true);
     } catch (err) {

@@ -111,6 +111,13 @@ export interface TodayOverviewDto {
       contactName: string | null;
       lastMessageAt: string | null;
     }>;
+    pendingOpportunityMessages: Array<{
+      id: string;
+      opportunityId: string;
+      opportunityName: string;
+      lastMessageAt: string | null;
+      lastMessagePreview: string | null;
+    }>;
     ambiguousLeads: Array<{ id: string; contactName: string | null; matches: number }>;
   };
   commercial: TodayMetricsDto & {
@@ -210,7 +217,7 @@ export function generateDailyBriefing(): Promise<TodayOverviewDto["briefing"]> {
 // para quem optar, nunca uma segunda análise (índice único de `daily_briefings` garante isso).
 // ═══════════════════════════════════════════════════════════════════════════════════════════
 
-export type DigestChannel = "email" | "whatsapp";
+export type DigestChannel = "email";
 
 export interface DigestPreferencesDto {
   digestEnabled: boolean;

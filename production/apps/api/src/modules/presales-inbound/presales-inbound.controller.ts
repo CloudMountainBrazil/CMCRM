@@ -205,6 +205,27 @@ export class PresalesInboundController {
   }
 
   /**
+   * F5 — mensagem PreSales→Comercial na thread de mensageria da oportunidade (por OPORTUNIDADE,
+   * não por demanda: `registrarMensagem` resolve a demanda para achar a oportunidade ATUAL,
+   * mas a thread sobrevive a demandas futuras da mesma oportunidade). Mesmo padrão de
+   * idempotência de `receberEvento`/`receberProposta`, sem state machine nenhuma — só reserva +
+   * insert.
+   */
+  @Post("demands/:demandRef/messages")
+  async receberMensagem(
+    @Param("demandRef") demandRef: string,
+    @Headers("idempotency-key") idempotencyKey: string | undefined,
+    @Body() corpo: unknown,
+    @Req() request: FastifyRequest,
+    @Res() reply: FastifyReply,
+  ) {
+    const par = await this.autenticar(request, reply);
+    if (!par) return;
+    const resposta = await this.inbound.registrarMensagem(par, demandRef, idempotencyKey, corpo);
+    reply.status(resposta.status).type("application/json").send(resposta.corpo);
+  }
+
+  /**
    * O binário da proposta.
    *
    * Sem `Idempotency-Key` — e a ausência é do contrato, não um esquecimento: aqui a identidade da

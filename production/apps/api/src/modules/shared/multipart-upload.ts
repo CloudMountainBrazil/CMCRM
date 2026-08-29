@@ -173,6 +173,12 @@ export interface ReadUploadsOptions {
   profile: UploadProfile;
   /** Teto de arquivos por requisição — evita um lote de 500 itens virar um problema de memória. */
   maxFiles?: number;
+  /**
+   * F5 (mensageria Comercial↔PreSales): permite 0 arquivos sem lançar — o anexo da mensagem é
+   * OPCIONAL (o corpo de texto sozinho já é uma mensagem válida). Default `false` preserva o
+   * comportamento de todo chamador existente (upload é sempre obrigatório neles).
+   */
+  allowEmpty?: boolean;
 }
 
 /**
@@ -235,7 +241,7 @@ export async function readUploads(
     });
   }
 
-  if (uploads.length === 0) {
+  if (uploads.length === 0 && !options.allowEmpty) {
     throw new BadRequestException("nenhum arquivo enviado");
   }
   return uploads;

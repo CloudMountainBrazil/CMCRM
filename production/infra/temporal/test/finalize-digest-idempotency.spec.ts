@@ -20,9 +20,11 @@ import type { Kysely } from "kysely";
  * `runAiAgentActivity` já tem, sem mecanismo novo.
  *
  * Mesmo padrão de banco real de `daily-digest-sweep.spec.ts` (porta 5546, org/user sintéticos
- * por teste). `sendDigestEmail`/`sendDigestWhatsapp` são mockados porque são os envios REAIS
- * (SMTP/WhatsApp Cloud API) -- o que este teste prova é que a activity não os CHAMA de novo,
- * não o comportamento interno deles.
+ * por teste). `sendDigestEmail` é mockado porque é o envio REAL (SMTP) -- o que este teste
+ * prova é que a activity não o CHAMA de novo, não o comportamento interno dele. O canal
+ * WhatsApp foi descontinuado (integração WhatsApp Cloud API removida) -- o antigo teste
+ * "canal whatsapp" foi removido daqui, não deixado apontando para um mock de arquivo
+ * inexistente.
  */
 const here = path.dirname(fileURLToPath(import.meta.url));
 config({ path: path.resolve(here, "../../../packages/db/.env.test"), quiet: true });
@@ -34,13 +36,9 @@ if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
 }
 
 const sendDigestEmailMock = vi.fn(async () => ({ messageId: "fake-email-message-id" }));
-const sendDigestWhatsappMock = vi.fn(async () => ({ messageId: "fake-whatsapp-message-id" }));
 
 vi.mock("../src/integrations/digest-email.js", () => ({
   sendDigestEmail: (...args: unknown[]) => sendDigestEmailMock(...args),
-}));
-vi.mock("../src/integrations/digest-whatsapp.js", () => ({
-  sendDigestWhatsapp: (...args: unknown[]) => sendDigestWhatsappMock(...args),
 }));
 
 const { finalizeDigestForUserActivity } = await import("../src/activities.js");
@@ -54,7 +52,6 @@ beforeAll(() => {
 
 afterEach(async () => {
   sendDigestEmailMock.mockClear();
-  sendDigestWhatsappMock.mockClear();
   while (createdOrgIds.length > 0) {
     const id = createdOrgIds.pop()!;
     await migratorDb.deleteFrom("organizations").where("id", "=", id).execute();
@@ -152,24 +149,17 @@ describe("finalizeDigestForUserActivity — idempotência real de retry do Tempo
     expect(prefs.lastDigestSentAt).not.toBeNull();
   });
 
-  it("canal whatsapp: mesmo padrão de idempotência do e-mail", async () => {
-    const { orgId, userId } = await seedOrgWithUser("fase3-digest-idem-whatsapp", "+5511999990000");
-    await seedTodayBriefing(orgId, userId);
-    await migratorDb
-      .insertInto("today_digest_preferences")
-      .values({ organization_id: orgId, user_id: userId, digest_enabled: true, digest_channel: "whatsapp" })
-      .execute();
-
-    const input = { runId: null, organizationId: orgId, userId };
-
-    const first = await finalizeDigestForUserActivity(input);
-    expect(first).toEqual({ sent: true, reason: "enviado" });
-    expect(sendDigestWhatsappMock).toHaveBeenCalledTimes(1);
-
-    const retry = await finalizeDigestForUserActivity(input);
-    expect(retry).toEqual({ sent: true, reason: "ja_enviado_hoje" });
-    expect(sendDigestWhatsappMock).toHaveBeenCalledTimes(1);
-  });
+  // A integração WhatsApp Cloud API foi descontinuada (F5) — `DIGEST_CHANNELS` só aceita
+  // "email" desde então, a migration 0082 converteu toda preferência antiga para "email" E
+  // recriou `today_digest_preferences_channel_check` para não aceitar mais "whatsapp" — a
+  // constraint do PRÓPRIO BANCO agora torna esta linha impossível de existir (confirmado ao
+  // vivo: o insert de fixture abaixo, que este teste usava para simular uma linha legada,
+  // passou a violar `today_digest_preferences_channel_check` e falhar antes mesmo de a
+  // activity rodar). O teste original provava uma defesa em profundidade contra um estado que
+  // não é mais alcançável nem por fixture direta no banco — mantê-lo testando um estado
+  // inatingível seria testar código morto. A garantia real agora é a própria migration 0082
+  // (`packages/db/migrations/0082_remove_whatsapp_integration.ts`), cujo round-trip é validado
+  // em `packages/db/test/migrations-roundtrip.spec.ts`.
 
   it("já enviado hoje por uma execução anterior (marcador pré-existente no banco): nem tenta enviar", async () => {
     const { orgId, userId } = await seedOrgWithUser("fase3-digest-idem-preexisting");

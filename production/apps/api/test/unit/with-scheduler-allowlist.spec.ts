@@ -28,7 +28,6 @@ const ALLOWLISTED_CALL_SITES = new Set([
   "apps/api/src/modules/integrations/integrations-webhook.controller.ts",
   "apps/api/src/modules/integrations/calendar-connections/calendar-connections.service.ts",
   "apps/api/src/modules/integrations/integrations.service.ts",
-  "apps/api/src/modules/communications/communications-webhook.controller.ts",
   "infra/temporal/src/activities.ts",
   // Fase 1 do doc 14 (LGPD): a varredura de retenção precisa descobrir QUAIS organizações
   // ligaram alguma política antes de saber em quais entrar — mesmo motivo de `runSlaSweep`.

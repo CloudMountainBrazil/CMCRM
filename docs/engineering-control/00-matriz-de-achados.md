@@ -1371,3 +1371,67 @@ arquivos** de `apps/web`.
   não corrigido — sinalizado para o dono decidir se vira fase própria (ver prompt da próxima
   fase, "CMCRM · F2")
 - **Commit:** — (achado registrado, sem correção nesta fase) · **Teste de regressão:** N/A
+
+
+### CMCRM-P7-003 — `checksum_sha256` de documento zerado após o pipeline Temporal (achado da F4, corrigido na F5)
+
+- **Fase:** F5 (mensageria interna Comercial↔PreSales + remoção do WhatsApp, 29/08/2026) · **Categoria:** qualidade/vulnerabilidade
+- **Severidade:** Alta (documento fica permanentemente `enviavel: false` sem erro visível) · **Probabilidade:** Alta (acontecia em TODO documento processado) · **Impacto:** Médio (indisponibilidade funcional, não vazamento)
+- **Componente:** `infra/temporal/src/activities.ts`, função `persistDocumentResultActivity`
+- **Arquivo:** `production/infra/temporal/src/activities.ts` · **Linha:** 1266-1279 (antes do fix)
+- **Descrição:** A F4 (redesenho da timeline PreSales) achou, validando o fluxo real, que
+  `persistDocumentResultActivity` gravava `checksum_sha256: input.checksumSha256 ?? null` —
+  como nenhuma das 3 chamadas de `documentProcessingWorkflow` (`workflows.ts`) repassa
+  `checksumSha256` de volta (só o upload inicial o calcula, via `putObject`), TODO documento
+  processado por este pipeline tinha o hash zerado ao final, mesmo em sucesso. A aba PreSales
+  (`DocumentoElegivelDto.enviavel`, `presales.service.ts`) checa `sha256 !== null` — o
+  documento ficava permanentemente não-elegível para envio, sem log óbvio, dado aparentando
+  nunca ter sido processado. A F5 corrigiu ANTES de construir o anexo de mensagem em cima do
+  mesmo mecanismo de upload/scan (que teria herdado o mesmo defeito).
+- **Recomendação (aplicada):** trocar a atribuição incondicional por um spread condicional —
+  `...(input.checksumSha256 !== undefined ? { checksum_sha256: input.checksumSha256 } : {})`
+  — a coluna só entra no `UPDATE` quando o valor realmente veio nesta chamada, nunca
+  sobrescrevendo com `null` um hash já bom. As tabelas novas desta fase
+  (`opportunity_message_attachments`) evitam a classe inteira do bug por desenho: o checksum é
+  gravado uma única vez no INSERT e a activity de scan do anexo nunca toca essa coluna.
+- **Evidência:** `pnpm --filter infra-temporal exec tsc --noEmit` limpo; validação e2e real
+  (login + Playwright) confirmou que o anexo de mensagem (mesmo mecanismo) preserva o hash
+  corretamente após o scan.
+- **Responsável:** implementador da F5 · **Prazo:** — · **Status:** Corrigido
+- **Commit:** ver fechamento da Fase F5 · **Teste de regressão:** nenhum teste unitário novo
+  cobrindo "campo omitido → coluna intocada" foi adicionado nesta fase (achado de
+  revisão de segurança da própria F5) — pendência registrada abaixo como sub-item de
+  `CMCRM-P7-004`.
+- **Resultado do reteste:** Passou (e2e real) · **Risco residual:** ausência de teste
+  automatizado de regressão para este caminho específico — risco baixo dado que o desenho novo
+  evita a classe do bug, mas o `persistDocumentResultActivity` original continua sem cobertura
+  unitária direta.
+
+### CMCRM-P7-004 — Agente de IA `atendimento-inicial-whatsapp` ficou órfão após a remoção do pipeline WhatsApp (F5)
+
+- **Fase:** F5 (mensageria interna Comercial↔PreSales + remoção do WhatsApp, 29/08/2026) · **Categoria:** qualidade/observabilidade
+- **Severidade:** Baixa (código morto, não um risco de segurança) · **Probabilidade:** — · **Impacto:** —
+- **Componente:** `infra/temporal/src/ai/ai-agent-trigger.ts` (`triggerInboundTriageAgentRun`),
+  `apps/api/src/modules/ai-agents/agent-catalog.ts` (`atendimento-inicial-whatsapp`),
+  `apps/api/src/modules/ai-autonomy/autonomy-catalog.ts` (`triage_inbound_lead`)
+- **Descrição:** A F5 removeu por completo o pipeline WhatsApp Cloud API (decisão do dono do
+  produto, confirmada explicitamente), incluindo `ingestWhatsappMessage`/
+  `ingestWhatsappMessageWorkflow`. `triggerInboundTriageAgentRun` — a função que disparava o
+  agente de IA "Atendimento Inicial WhatsApp" (triagem de lead inbound, `agent-catalog.ts`,
+  política de autonomia `triage_inbound_lead` em `autonomy-catalog.ts`, com lógica de undo
+  própria) — era chamada A PARTIR do fluxo de ingestão WhatsApp removido, e ficou sem NENHUM
+  chamador como efeito colateral direto. O subsistema de IA autônoma inteiro (catálogo,
+  política de autonomia, undo) permanece no código, mas inalcançável em produção.
+- **Recomendação:** decisão explícita do dono do produto sobre o destino deste subsistema —
+  (a) aposentar por completo (remover `atendimento-inicial-whatsapp` do catálogo de agentes,
+  `triage_inbound_lead` do catálogo de autonomia, e `triggerInboundTriageAgentRun`), ou (b)
+  rewire para disparar a partir de outra origem de lead inbound que ainda exista (ex. captura
+  manual/formulário), se a triagem automática de lead ainda fizer sentido sem o canal WhatsApp
+  como gatilho. Nenhuma das duas opções foi executada nesta fase — estava fora do escopo
+  explícito do prompt da F5 (mensageria + remoção WhatsApp), e mexer num subsistema de IA
+  autônoma com lógica de undo própria sem entender o impacto completo seria decisão às cegas.
+- **Evidência:** `grep -rn triggerInboundTriageAgentRun` no repo, nenhum resultado fora da
+  própria definição, após a remoção de `ingestWhatsappMessage`.
+- **Responsável:** a definir pelo dono do produto · **Prazo:** — · **Status:** Identificado,
+  não corrigido — sinalizado para decisão numa fase própria
+- **Commit:** — (achado registrado, sem correção nesta fase) · **Teste de regressão:** N/A

@@ -53,9 +53,6 @@ export interface OrganizationsTable {
   country: ColumnType<string, string | undefined, string>;
   timezone: ColumnType<string, string | undefined, string>;
   currency: ColumnType<string, string | undefined, string>;
-  /** Fase 5 (doc 10 §3): wiring técnico BYO do WhatsApp Cloud API (ADR 0007 §10.3, Opção A) — único mecanismo real de resolução de tenant a partir do payload do webhook. */
-  whatsapp_phone_number_id: string | null;
-  whatsapp_business_account_id: string | null;
   /**
    * Fase 3 (doc 14 §2, migration 0041) — idioma da organização. `timezone`/`currency` já
    * existiam desde a migration 0003 e nunca tiveram tela nem endpoint; os três passam a ser
@@ -743,9 +740,11 @@ export interface NotificationTemplatesTable {
  *
  * Não absorve `integration_connections`/`integration_custom_email_connections`/
  * `integration_calendar_connections` — dados de fato incompatíveis, já com tipagem e índice.
- * E o WhatsApp continua em `organizations.whatsapp_phone_number_id` por motivo técnico duro: o
- * webhook resolve o tenant a partir do payload ANTES de haver contexto de organização, e toda
- * tabela desta fase tem RLS `force` filtrando por `current_org_id()`.
+ * A integração WhatsApp Cloud API (que motivou a estratégia `organization_columns`, vivendo em
+ * colunas de `organizations` em vez desta tabela — o webhook resolvia o tenant a partir do
+ * payload ANTES de haver contexto de organização, e toda tabela desta fase tem RLS `force`
+ * filtrando por `current_org_id()`) foi descontinuada e removida (migration 0082). Nenhuma
+ * entrada ativa do catálogo usa `organization_columns` hoje.
  */
 export interface IntegrationSettingsTable {
   id: Generated<string>;
@@ -2086,7 +2085,7 @@ export interface TodayDigestPreferencesTable {
   organization_id: string;
   user_id: string;
   digest_enabled: ColumnType<boolean, boolean | undefined, boolean>;
-  /** 'email' | 'whatsapp' | null (desligado ou canal ainda não escolhido). */
+  /** 'email' | null (desligado ou canal ainda não escolhido) — 'whatsapp' foi descontinuado e migrado para 'email' (migration 0082). */
   digest_channel: string | null;
   last_digest_sent_at: ColumnType<Date | null, string | undefined | null, string | null>;
   created_at: ColumnType<Date, string | undefined, never>;
@@ -2246,6 +2245,57 @@ export interface EntityMergesTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: módulo `opportunity-messaging` (F5 mensageria interna Comercial↔PreSales). Uma linha
+ * por oportunidade (`opportunity_id` UNIQUE) — sobrevive a várias demandas sucessivas da mesma
+ * oportunidade. `awaiting_comercial_response` alimenta o item novo do Meu Dia.
+ */
+export interface OpportunityMessageThreadsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  last_message_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  last_message_preview: string | null;
+  awaiting_comercial_response: ColumnType<boolean, boolean | undefined, boolean>;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, never>;
+}
+
+/** Dono: módulo `opportunity-messaging`. `sender_side`: 'comercial' | 'presales'. */
+export interface OpportunityMessagesTable {
+  id: Generated<string>;
+  organization_id: string;
+  thread_id: string;
+  opportunity_id: string;
+  sender_side: string;
+  sender_user_id: string | null;
+  sender_display_name: string;
+  body: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Dono: módulo `opportunity-messaging`. `checksum_sha256` gravado uma vez no insert (via
+ * `putObject`) e NUNCA reescrito depois — a activity de scan só atualiza
+ * `status`/`scan_verdict`/`error_message`. `status`: 'processando' | 'limpo' | 'infectado' |
+ * 'falha'. `scan_verdict`: 'clean' | 'infected' | 'error' | null.
+ */
+export interface OpportunityMessageAttachmentsTable {
+  id: Generated<string>;
+  organization_id: string;
+  message_id: string;
+  file_name: string;
+  storage_key: string;
+  declared_mime_type: string;
+  detected_mime_type: string | null;
+  size_bytes: ColumnType<string, ColumnNumeric, never>;
+  checksum_sha256: string | null;
+  status: ColumnType<string, string | undefined, string>;
+  scan_verdict: string | null;
+  error_message: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -2338,4 +2388,7 @@ export interface Database {
   readai_meetings: ReadaiMeetingsTable;
   entity_merges: EntityMergesTable;
   ai_autonomy_promotions: AiAutonomyPromotionsTable;
+  opportunity_message_threads: OpportunityMessageThreadsTable;
+  opportunity_messages: OpportunityMessagesTable;
+  opportunity_message_attachments: OpportunityMessageAttachmentsTable;
 }

@@ -21,9 +21,6 @@ export interface OrganizationDto {
   businessHours: Record<string, { start: string; end: string }>;
   businessDaysOnly: boolean;
   uploadMaxBytes: number;
-  /** Fase 5 (doc 10 §3): wiring real BYO do WhatsApp Cloud API — presença (não null/vazio) é o sinal real já existente de "organização configurou WhatsApp", reaproveitado pela Fase 11.4 Parte C para o gate do item de nav "Mensagens" (o backend já retornava este campo em `GET /organizations/me`, só não estava tipado no frontend). */
-  whatsappPhoneNumberId: string | null;
-  whatsappBusinessAccountId: string | null;
   /** Fase 12 ampliada (11/08/2026): modelo HTML de assinatura de e-mail padrão (migration 0034) — placeholders `{{nome}}`/`{{cargo}}`/`{{telefone}}`/`{{email}}`/`{{empresa}}` substituídos no frontend ao montar o compose. Já sanitizado pelo servidor. */
   emailSignatureTemplate: string | null;
   /** Fase 8 (doc 14 §8.2, migration 0063) — se aprovação de desconto acima do teto é permitida nesta organização. Desligado, a fila só permite rejeitar, mesmo para o Administrador da Organização. */
@@ -100,24 +97,4 @@ export function replaceApprovalTiers(
   tiers: Array<Omit<ApprovalTierDto, "level">>,
 ): Promise<ApprovalTierDto[]> {
   return apiPut("/approval-tiers", { tiers });
-}
-
-/**
- * Fase 3 (doc 14 §2, escopo 3 / decisão D10) — **o chamador que faltava.** Este endpoint existe no
- * backend desde a Fase 5 (`PATCH /organizations/me/whatsapp-config`) e nenhuma tela o chamava, por
- * isso `whatsappConfigured` nunca virava true pela interface e o item de menu "Mensagens" — que já
- * tinha gate — era inalcançável na prática.
- *
- * `phone_number_id` é o dado mínimo: é por ele que o webhook de entrada descobre a qual
- * organização pertence uma mensagem recebida. Sem ele, mensagem que chega é descartada.
- */
-export function updateWhatsappConfig(payload: {
-  whatsappPhoneNumberId?: string;
-  whatsappBusinessAccountId?: string;
-}): Promise<{
-  id: string;
-  whatsappPhoneNumberId: string | null;
-  whatsappBusinessAccountId: string | null;
-}> {
-  return apiPatch("/organizations/me/whatsapp-config", payload);
 }

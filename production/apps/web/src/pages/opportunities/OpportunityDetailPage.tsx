@@ -1,4 +1,5 @@
 import { InlineError } from "../../shared/InlineError.js";
+import { OpportunityMessagingPanel } from "./OpportunityMessagingPanel.js";
 import { PresalesPanel } from "./PresalesPanel.js";
 import { ValueTrailPanel } from "./ValueTrailPanel.js";
 import { useEffect, useRef, useState } from "react";
@@ -1069,6 +1070,13 @@ export function OpportunityDetailPage() {
               </>
             ),
             content: <PresalesPanel opportunityId={opportunityId} />,
+          },
+          {
+            value: "mensagens",
+            label: "Mensagens",
+            // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
+            // separada das conversas com contato externo da aba "Comunicações" acima.
+            content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
           },
           {
             value: "historico",

@@ -121,9 +121,8 @@ export class TodayPreferencesService {
    * `status = 'conectado'` (mesma que `CustomEmailIntegrationService.resolveSendableConnection`
    * usaria como fallback quando não há conexão pessoal — o digest é sempre enviado pelo
    * remetente da ORGANIZAÇÃO, nunca por uma conexão pessoal de um usuário diferente do
-   * destinatário). WhatsApp: `META_ACCESS_TOKEN`/`META_PHONE_NUMBER_ID` — configuração de
-   * DEPLOYMENT (env var), não por organização (mesmo mecanismo já usado por
-   * `communications.service.ts` para responder threads reais).
+   * destinatário). O canal WhatsApp foi descontinuado junto com a integração WhatsApp Cloud
+   * API — `DIGEST_CHANNELS` só oferece "email" desde então.
    */
   async getChannelAvailability(
     tenantContext: TenantContext,
@@ -136,10 +135,7 @@ export class TodayPreferencesService {
         .where("status", "=", "conectado")
         .executeTakeFirst(),
     );
-    const whatsappConfigured = Boolean(
-      process.env.META_ACCESS_TOKEN && process.env.META_PHONE_NUMBER_ID,
-    );
-    return { email: Boolean(emailConnection), whatsapp: whatsappConfigured };
+    return { email: Boolean(emailConnection) };
   }
 
   async getDigestPreferences(
@@ -173,16 +169,12 @@ export class TodayPreferencesService {
   ): Promise<{ digestEnabled: boolean; digestChannel: DigestChannel | null }> {
     if (digestEnabled) {
       if (!digestChannel) {
-        throw new BadRequestException(
-          "escolha um canal (e-mail ou WhatsApp) para ligar o digest proativo",
-        );
+        throw new BadRequestException("escolha um canal (e-mail) para ligar o digest proativo");
       }
       const availability = await this.getChannelAvailability(tenantContext);
       if (!availability[digestChannel]) {
         throw new BadRequestException(
-          digestChannel === "email"
-            ? "nenhuma conexão de e-mail configurada para a organização — configure em Administração > Integrações antes de ligar o digest por e-mail"
-            : "WhatsApp não está configurado neste ambiente — fale com o time responsável antes de ligar o digest por WhatsApp",
+          "nenhuma conexão de e-mail configurada para a organização — configure em Administração > Integrações antes de ligar o digest por e-mail",
         );
       }
     }

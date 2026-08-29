@@ -155,7 +155,7 @@ export class CommunicationsController {
   @Post(":id/messages")
   @UseGuards(JwtAuthGuard, BusinessWriteGuard)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Envia mensagem real (WhatsApp Cloud API) ou registra nota interna" })
+  @ApiOperation({ summary: "Envia mensagem real (e-mail) ou registra nota interna" })
   sendMessage(
     @TenantCtx() tenantContext: TenantContext,
     @ViewerEmail() viewerEmail: string,

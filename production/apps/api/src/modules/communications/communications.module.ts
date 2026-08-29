@@ -5,10 +5,8 @@ import { IntegrationsModule } from "../integrations/integrations.module.js";
 import { OpportunitiesModule } from "../opportunities/opportunities.module.js";
 import { PeopleModule } from "../people/people.module.js";
 import { PermissionsModule } from "../permissions/permissions.module.js";
-import { CommunicationsWebhookController } from "./communications-webhook.controller.js";
 import { CommunicationsController } from "./communications.controller.js";
 import { CommunicationsService } from "./communications.service.js";
-import { WhatsappTemporalClientService } from "./whatsapp/temporal-client.service.js";
 
 @Module({
   imports: [
@@ -19,8 +17,8 @@ import { WhatsappTemporalClientService } from "./whatsapp/temporal-client.servic
     PeopleModule,
     IntegrationsModule,
   ],
-  controllers: [CommunicationsController, CommunicationsWebhookController],
-  providers: [CommunicationsService, WhatsappTemporalClientService],
+  controllers: [CommunicationsController],
+  providers: [CommunicationsService],
   exports: [CommunicationsService],
 })
 export class CommunicationsModule {}

@@ -26,7 +26,7 @@ const { runRetentionSweepActivity,
 
 /**
  * Fase 7 do doc 14 -- digest proativo. Timeout curto e poucas tentativas de proposito: e um
- * envio de e-mail/WhatsApp por usuario, uma falha real (SMTP fora do ar, Graph API rejeitando)
+ * envio de e-mail por usuario, uma falha real (SMTP fora do ar, Graph API rejeitando)
  * nao deve travar o resto do sweep esperando -- o proximo ciclo (amanha) tenta de novo.
  */
 const { finalizeDigestForUserActivity } = proxyActivities<typeof activities>({
@@ -37,11 +37,6 @@ const { finalizeDigestForUserActivity } = proxyActivities<typeof activities>({
 const { purgeSubjectAuditActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "2 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
-});
-
-const { ingestWhatsappMessage } = proxyActivities<typeof activities>({
-  startToCloseTimeout: "30 seconds",
-  retry: { initialInterval: "2 seconds", backoffCoefficient: 2, maximumAttempts: 5 },
 });
 
 /**
@@ -168,7 +163,7 @@ const DIGEST_BRIEFING_PROMPT =
  * Fase 7 do doc 14 -- digest proativo do Meu Dia. `sweepDailyDigestActivity` (fase "preparar")
  * decide quem precisa de geracao nova vs. quem ja esta pronto para envio; este workflow e quem
  * PODE chamar child workflow (uma Activity nao pode) -- `executeChild` (nao `startChild`)
- * porque precisamos do RESULTADO da geracao antes de decidir o que enviar por e-mail/WhatsApp,
+ * porque precisamos do RESULTADO da geracao antes de decidir o que enviar por e-mail,
  * diferente do sweep de Analise de IA (que so dispara e nao espera). Uma falha isolada de
  * geracao ou envio de UM usuario nunca derruba o resto do ciclo (catch por item).
  */
@@ -232,20 +227,6 @@ export async function purgeSubjectAuditWorkflow(
   return purgeSubjectAuditActivity(input);
 }
 
-/**
- * Fase 5 (doc 10 §3): alvo de execução ASSÍNCRONA disparada pelo webhook real do WhatsApp
- * (`CommunicationsWebhookController`, `client.start`, não `client.execute` — o controller
- * responde 200 ao Meta sem esperar o workflow terminar, doc 10 §3 "webhook deve responder
- * rápido"). Retry via `proxyActivities` cobre o caso real de o Postgres estar
- * momentaneamente indisponível quando uma mensagem chega — mesma garantia de durabilidade já
- * provada em `slaSweepWorkflow` (ADR 0003).
- */
-export async function ingestWhatsappMessageWorkflow(
-  input: activities.IngestWhatsappMessageInput,
-): Promise<activities.IngestWhatsappMessageResult> {
-  return ingestWhatsappMessage(input);
-}
-
 // =============================================================================================
 // Fase 6 (doc 10 §3): pipelines reais de documento e reunião — critério backend-first (doc 09
 // §1) validado explicitamente aqui, mesma exigência literal do ADR 0003 §3.3 já provada no
@@ -259,6 +240,7 @@ const {
   extractAndChunkDocumentActivity,
   embedDocumentChunksActivity,
   persistDocumentResultActivity,
+  persistMessageAttachmentScanResultActivity,
 } = proxyActivities<typeof activities>({
   startToCloseTimeout: "3 minutes",
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
@@ -334,6 +316,60 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
       documentId: input.documentId,
+      status: "falha",
+      scanVerdict: "error",
+      errorMessage: err instanceof Error ? err.message : String(err),
+    });
+    throw err;
+  }
+}
+
+// =============================================================================================
+// F5 (mensageria interna Comercial↔PreSales) — anexo de mensagem do chat, não documento.
+// Deliberadamente leve: só scan ClamAV, nunca extração/chunking/embeddings — um anexo de chat
+// não é conteúdo a indexar para busca semântica, é o mesmo scan de segurança que qualquer
+// arquivo gravado em disco por upload de usuário precisa (mesmo raciocínio já usado para
+// `meetingProcessingWorkflow` reaproveitar `scanDocumentActivity`, agnóstica a tipo de arquivo).
+// =============================================================================================
+
+export interface MessageAttachmentScanWorkflowInput {
+  organizationId: string;
+  opportunityId: string;
+  attachmentId: string;
+  storageKey: string;
+}
+
+/**
+ * Pipeline mínima do anexo de mensagem: scan ClamAV real → persistência do veredito. Falha do
+ * próprio scan (não "infectado", mas erro de execução) também grava `falha` em vez de deixar o
+ * anexo preso para sempre em `processando` — mesma disciplina de `documentProcessingWorkflow`.
+ */
+export async function messageAttachmentScanWorkflow(
+  input: MessageAttachmentScanWorkflowInput,
+): Promise<void> {
+  try {
+    const scan = await scanDocumentActivity({
+      organizationId: input.organizationId,
+      storageKey: input.storageKey,
+    });
+    await persistMessageAttachmentScanResultActivity({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunityId,
+      attachmentId: input.attachmentId,
+      status: scan.verdict === "clean" ? "limpo" : scan.verdict === "infected" ? "infectado" : "falha",
+      scanVerdict: scan.verdict,
+      errorMessage:
+        scan.verdict === "infected"
+          ? `arquivo infectado (${scan.signature ?? "assinatura desconhecida"})`
+          : scan.verdict === "error"
+            ? (scan.raw ?? "falha no scan")
+            : undefined,
+    });
+  } catch (err) {
+    await persistMessageAttachmentScanResultActivity({
+      organizationId: input.organizationId,
+      opportunityId: input.opportunityId,
+      attachmentId: input.attachmentId,
       status: "falha",
       scanVerdict: "error",
       errorMessage: err instanceof Error ? err.message : String(err),
@@ -522,8 +558,9 @@ export async function ingestMicrosoftNotificationWorkflow(input: activities.Inge
 }
 
 // =============================================================================================
-// Fase 10 (doc 10 §3): `ai-agents` — execução real de agente. Workflow fino (mesmo padrão de
-// `ingestWhatsappMessageWorkflow`) — toda a lógica real (controles de budget/provedor, loop de
+// Fase 10 (doc 10 §3): `ai-agents` — execução real de agente. Workflow fino (mesmo padrão dos
+// demais workflows disparados por webhook, ex. `ingestMicrosoftNotificationWorkflow` acima) —
+// toda a lógica real (controles de budget/provedor, loop de
 // tool-calling, persistência de `ai_runs`/`approvals`) mora na Activity (`runAiAgentActivity`,
 // `activities.ts`) porque a chamada ao provider de IA só pode acontecer numa Activity (ADR
 // 0005 §4 item 6). O que este workflow garante de real (doc 10 §6, decisão registrada no
@@ -648,9 +685,10 @@ export async function calendarPollWorkflow(): Promise<activities.CalendarPollRes
  * Fase 7 do doc 14 — alvo de execução ASSÍNCRONA disparada pelo webhook real do Read.ai
  * (`ReadAiWebhookController`, `apps/api`, `client.start` — não `client.execute`: o controller
  * responde 200 ao Read.ai sem esperar o matching/disparo do agente `reunioes` terminar, mesma
- * disciplina "webhook deve responder rápido" já aplicada ao WhatsApp). Retry via
- * `proxyActivities` cobre o caso real de o Postgres estar momentaneamente indisponível quando o
- * webhook chega — mesma garantia de durabilidade já provada em `ingestWhatsappMessageWorkflow`.
+ * disciplina "webhook deve responder rápido" já aplicada aos demais workflows disparados por
+ * webhook). Retry via `proxyActivities` cobre o caso real de o Postgres estar momentaneamente
+ * indisponível quando o webhook chega — mesma garantia de durabilidade já provada em
+ * `ingestMicrosoftNotificationWorkflow`.
  */
 const { processReadAiMeetingActivity } = proxyActivities<typeof activities>({
   startToCloseTimeout: "30 seconds",

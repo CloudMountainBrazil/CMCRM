@@ -47,7 +47,7 @@ async function tableExists(db: ReturnType<typeof createDb>, tableName: string): 
 }
 
 /** Sobe a cada migration nova. Vive aqui e em `migrate-lifecycle.spec.ts` — os dois precisam subir juntos. */
-const TOTAL_DE_MIGRATIONS = 80;
+const TOTAL_DE_MIGRATIONS = 82;
 
 describe("migrations de packages/db são reversíveis de verdade (doc 18 Fase 3, item 10)", () => {
   let ctx: ReturnType<typeof buildMigrator>;

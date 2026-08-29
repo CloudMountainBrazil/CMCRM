@@ -23,7 +23,7 @@ vi.mock("../../api/today.js", () => ({
   getDigestPreferences: vi.fn().mockResolvedValue({
     digestEnabled: false,
     digestChannel: null,
-    channelAvailability: { email: true, whatsapp: false },
+    channelAvailability: { email: true },
   }),
   saveDigestPreferences: vi.fn(),
   saveMyDayPreferences: saveMyDayPreferencesMock,
@@ -107,6 +107,7 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
           lastMessageAt: "2026-08-13T12:00:00.000Z",
         },
       ],
+      pendingOpportunityMessages: [],
       ambiguousLeads: [{ id: "lead-2", contactName: "Lead sem nome", matches: 2 }],
     },
     commercial: {

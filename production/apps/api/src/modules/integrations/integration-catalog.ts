@@ -7,20 +7,20 @@
  * sem fundir dados que não são fundíveis: as três tabelas de conexão que já existem
  * (`integration_connections` OAuth, `integration_custom_email_connections` IMAP/SMTP,
  * `integration_calendar_connections`) têm forma própria porque os dados são de fato
- * incompatíveis, e o WhatsApp precisa de uma coluna indexada em `organizations` por um motivo
- * técnico duro (ver abaixo). O registry delega em vez de absorver.
+ * incompatíveis. O registry delega em vez de absorver.
  *
  * ### As três estratégias de armazenamento
  *
  * - `connection_table` — a integração já tem tabela dedicada e serviço próprio
  *   (Google/Microsoft OAuth, e-mail IMAP). O catálogo só descreve e aponta; quem configura
  *   continua sendo o fluxo existente (OAuth redirect, formulário de IMAP).
- * - `organization_columns` — o estado vive em colunas de `organizations`. Hoje só o WhatsApp, e
- *   por uma razão que **não é preferência**: o webhook de entrada resolve o tenant a partir do
- *   `phone_number_id` do payload **antes de existir contexto de organização**
- *   (`communications-webhook.controller.ts`). Toda tabela nova desta fase tem RLS `force`
- *   filtrando por `current_org_id()` — uma consulta que precisa DESCOBRIR a organização não pode
- *   viver atrás dessa policy, é um impasse circular. A coluna indexada é o índice de resolução.
+ * - `organization_columns` — o estado vive em colunas de `organizations`, para uma integração
+ *   cujo webhook de entrada precisa resolver o tenant **antes de existir contexto de
+ *   organização** (RLS `force` filtrando por `current_org_id()` não serve para essa consulta —
+ *   é um impasse circular; a coluna indexada é o índice de resolução). Nenhuma entrada ativa usa
+ *   esta estratégia hoje (a integração WhatsApp Cloud API, que a motivou, foi descontinuada e
+ *   removida do catálogo) — mantida como opção válida para uma futura integração com o mesmo
+ *   formato de webhook.
  * - `generic` — `integration_settings` (migration 0044): jsonb de configuração + blob cifrado de
  *   segredos. É a estratégia para integrações de configuração simples sem tabela dedicada. Hoje
  *   o gate do Pre-Sales; amanhã Read.ai (§4.3 item 4) ou a credencial Econodata por organização
@@ -56,8 +56,10 @@ export interface IntegrationDef {
   fields?: IntegrationFieldDef[];
   /**
    * Recurso do produto que esta integração destrava. É o que liga o catálogo ao gate de menu e de
-   * rota do FRONTEND: `whatsappConfigured` libera "Mensagens", `presalesConfigured` libera
-   * Propostas. Null = a integração não destrava navegação (só enriquece dado).
+   * rota do FRONTEND: `presalesConfigured` libera Propostas e (mensageria PreSales) também
+   * Mensagens — a integração WhatsApp Cloud API, que antes destravava Mensagens via
+   * `unlocks: "messages"`, foi descontinuada e não existe mais nenhuma entrada com esse valor.
+   * Null = a integração não destrava navegação (só enriquece dado).
    *
    * F4 do doc 16 (D37): **Produtos saiu**. O gate existia porque o catálogo de produtos viria do
    * Pre-Sales; quando se decidiu que catálogo NÃO é sincronizado (D23), esconder o catálogo do CRM
@@ -124,38 +126,6 @@ export const INTEGRATION_CATALOG: readonly IntegrationDef[] = [
   },
 
   // --- aba Outras integrações --------------------------------------------------------------
-  {
-    /**
-     * Fase 3 (doc 14 §2, escopo 3 / decisão D10) — **o formulário que faltava**. O endpoint
-     * `PATCH /organizations/me/whatsapp-config` existia desde a Fase 5 e **nenhuma UI o
-     * chamava**, então `whatsappConfigured` nunca virava true pela interface e o item de menu
-     * "Mensagens" (que já tinha o gate `requiresWhatsapp`) era inalcançável na prática. O
-     * recurso estava construído e trancado por fora.
-     */
-    key: "whatsapp",
-    name: "WhatsApp Cloud API",
-    tab: "outras",
-    description:
-      "Recebe e responde mensagens de WhatsApp dentro do CRM. Configuração BYO (ADR 0007 §10.3): a conta é do cliente, direto na API oficial da Meta, sem BSP intermediário. Configurar isto libera o item de menu Mensagens.",
-    storage: "organization_columns",
-    unlocks: "messages",
-    fields: [
-      {
-        key: "whatsappPhoneNumberId",
-        label: "Phone Number ID",
-        required: true,
-        placeholder: "123456789012345",
-        help: "Identificador do número no WhatsApp Business. É por ele que o webhook descobre a qual organização a mensagem pertence — sem ele, mensagem recebida é descartada.",
-      },
-      {
-        key: "whatsappBusinessAccountId",
-        label: "WhatsApp Business Account ID",
-        required: false,
-        placeholder: "098765432109876",
-        help: "Opcional. Usado para consultar templates e limites da conta.",
-      },
-    ],
-  },
   {
     /**
      * Fase 4 do plano de produção (doc 14 §2, escopo 1 / decisão **D05**) — a credencial da

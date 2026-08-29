@@ -374,8 +374,67 @@ function PendingSection({
           }))}
           onOpen={() => navigate({ to: "/app/leads" })}
         />
+        <PendingOpportunityMessagesList
+          items={pending.pendingOpportunityMessages}
+          navigate={navigate}
+        />
       </div>
     </SectionCard>
+  );
+}
+
+/**
+ * F5 (mensageria interna Comercial↔PreSales) — quinto tipo de pendência da central de
+ * pendências, mesmo estilo visual das colunas de `PendingList` acima. Não reaproveita
+ * `PendingList` porque aqui cada ITEM precisa levar a uma oportunidade DIFERENTE (a
+ * Oportunidade 360 correspondente) — `PendingList` só tem um "Ver todos" único, apontando
+ * para uma fila genérica (mesmo padrão de "Aguardando resposta" → `/app/communications`), o
+ * que não serve aqui: não existe fila própria de mensageria, quem mostra a conversa é a
+ * própria Oportunidade 360. Sem deep-link para a aba "Mensagens" — não há precedente de
+ * seleção de aba por URL nas abas da Oportunidade 360 hoje (`Tabs` do design-system não é
+ * controlada por querystring/hash em nenhuma tela deste app); abrir a oportunidade já cobre o
+ * pedido ("senão, link pra página da oportunidade basta").
+ */
+function PendingOpportunityMessagesList({
+  items,
+  navigate,
+}: {
+  items: TodayOverviewDto["pending"]["pendingOpportunityMessages"];
+  navigate: NavigateFn;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-ds border border-border bg-page-bg px-3 py-3">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="font-sans text-[11px] font-medium text-text-muted">
+          Mensagens do Pré-vendas
+        </h3>
+        <span className="font-sans text-[11px] font-semibold text-text tabular-nums">
+          {items.length}
+        </span>
+      </div>
+      {items.length === 0 ? (
+        <p className="font-sans text-[11px] text-text-muted">Nada pendente.</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {items.slice(0, 4).map((item) => (
+            <li key={item.id} className="flex min-w-0 flex-col">
+              <button
+                type="button"
+                onClick={() => void navigate({ to: `/app/opportunities/${item.opportunityId}` })}
+                className="flex min-w-0 flex-col text-left hover:text-accent"
+              >
+                <span className="truncate font-sans text-[12px] text-text">
+                  {item.opportunityName}
+                </span>
+                <span className="truncate font-sans text-[10px] text-text-muted">
+                  {item.lastMessagePreview ?? "sem prévia"} · {formatDayMonth(item.lastMessageAt)}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -1021,7 +1080,7 @@ function PersonalizationPanel({
         ))}
       </div>
 
-      {/* Fase 7 do doc 14 — digest proativo: entrega o briefing por e-mail/WhatsApp de manhã, sem esperar o usuário abrir a tela. */}
+      {/* Fase 7 do doc 14 — digest proativo: entrega o briefing por e-mail de manhã, sem esperar o usuário abrir a tela. */}
       <div className="flex flex-col gap-2 border-t border-border pt-3">
         <label
           htmlFor="digest-toggle"
@@ -1033,9 +1092,7 @@ function PersonalizationPanel({
             disabled={
               !digestPrefs ||
               digestBusy ||
-              (!digestPrefs.digestEnabled &&
-                !digestPrefs.channelAvailability.email &&
-                !digestPrefs.channelAvailability.whatsapp)
+              (!digestPrefs.digestEnabled && !digestPrefs.channelAvailability.email)
             }
             onChange={(event) => onDigestToggle(event.target.checked)}
           />
@@ -1054,18 +1111,13 @@ function PersonalizationPanel({
               <option value="email" disabled={!digestPrefs.channelAvailability.email}>
                 E-mail{digestPrefs.channelAvailability.email ? "" : " (não configurado)"}
               </option>
-              <option value="whatsapp" disabled={!digestPrefs.channelAvailability.whatsapp}>
-                WhatsApp{digestPrefs.channelAvailability.whatsapp ? "" : " (não configurado)"}
-              </option>
             </select>
           </div>
         ) : null}
-        {digestPrefs &&
-        !digestPrefs.channelAvailability.email &&
-        !digestPrefs.channelAvailability.whatsapp ? (
+        {digestPrefs && !digestPrefs.channelAvailability.email ? (
           <p className="ml-6 font-sans text-[11px] text-text-muted">
             Nenhum canal configurado nesta organização ainda — fale com o Administrador para
-            configurar e-mail (Administração &gt; Integrações) ou WhatsApp antes de ligar o digest.
+            configurar e-mail (Administração &gt; Integrações) antes de ligar o digest.
           </p>
         ) : null}
         {digestError ? <InlineError message={digestError} className="ml-6 text-[11px]" /> : null}
@@ -1141,12 +1193,9 @@ export function TodayPage() {
   async function handleDigestToggle(enabled: boolean) {
     if (!digestPrefs) return;
     setDigestError(null);
-    // Ligar sem canal ainda escolhido: usa e-mail se disponível, senão WhatsApp — o usuário
-    // pode trocar depois; nunca manda o back-end adivinhar (sempre um valor real enviado).
-    const channel: DigestChannel | null = enabled
-      ? (digestPrefs.digestChannel ??
-        (digestPrefs.channelAvailability.email ? "email" : "whatsapp"))
-      : null;
+    // Ligar sem canal ainda escolhido: usa e-mail (único canal disponível) — o usuário pode
+    // trocar depois; nunca manda o back-end adivinhar (sempre um valor real enviado).
+    const channel: DigestChannel | null = enabled ? (digestPrefs.digestChannel ?? "email") : null;
     setDigestBusy(true);
     try {
       const saved = await saveDigestPreferences(enabled, channel);
@@ -1245,6 +1294,7 @@ export function TodayPage() {
     pending.overdueTasks.length +
     pending.overdueClosings.length +
     pending.waitingCommunications.length +
+    pending.pendingOpportunityMessages.length +
     pending.ambiguousLeads.length;
 
   return (

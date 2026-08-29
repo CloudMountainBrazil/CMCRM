@@ -28,9 +28,9 @@ const COPY: Record<
   { title: string; body: string; integrationName: string }
 > = {
   messages: {
-    title: "Mensagens exige a integração de WhatsApp",
-    integrationName: "WhatsApp Cloud API",
-    body: "Para receber e responder mensagens de WhatsApp dentro do CRM é preciso informar o Phone Number ID da conta do WhatsApp Business. Sem ele, o CRM não consegue descobrir a qual organização pertence uma mensagem recebida — e mensagens que chegam são descartadas.",
+    title: "Mensagens exige a integração Pre-Sales",
+    integrationName: "Pre-Sales Compliance Platform",
+    body: "As mensagens trocadas com o Pré-vendas chegam aqui pela mesma integração que traz as propostas prontas. Habilite a integração em Administração > Integrações para liberar esta tela.",
   },
   proposals: {
     title: "Propostas exige a integração Pre-Sales",
@@ -40,8 +40,7 @@ const COPY: Record<
 };
 
 export function IntegrationGate({ requires, children }: IntegrationGateProps) {
-  const { whatsappConfigured, presalesConfigured, user, loading, motivoDaIndisponibilidade } =
-    useShellData();
+  const { presalesConfigured, user, loading, motivoDaIndisponibilidade } = useShellData();
 
   /*
    * Fase 8 do doc 19: este gate é a razão pela qual `/app/products` e `/app/messages` ficavam
@@ -55,8 +54,11 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
 
   if (loading) return <SkeletonStack />;
 
-  const unlocked = requires === "messages" ? whatsappConfigured : presalesConfigured;
-  if (unlocked) return <>{children}</>;
+  // "messages" e "proposals" espelham o MESMO gate desde que a integração WhatsApp Cloud API
+  // foi descontinuada (`unlocked.messages`/`unlocked.proposals`, ambos derivados de
+  // `unlockedBy("proposals")` em `integration-catalog.service.ts`) — sem integração própria
+  // para "Mensagens" destravar, ela passou a depender da mesma integração Pre-Sales.
+  if (presalesConfigured) return <>{children}</>;
 
   const copy = COPY[requires];
   // `org_admin` é o papel estrutural que edita integrações (`OrgAdminGuard` no backend). Para

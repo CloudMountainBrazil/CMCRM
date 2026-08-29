@@ -23,7 +23,6 @@ import { resolvePublicHost } from "integrations-security";
 import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { SendMessageDto } from "./dto/send-message.dto.js";
 import type { UpdateCommunicationDto } from "./dto/update-communication.dto.js";
-import { loadWhatsappGraphConfig, sendWhatsappTextMessage } from "./whatsapp/graph-client.js";
 import { sanitizeOutboundEmailHtml } from "./outbound-email-sanitize.js";
 
 function getStorageRoot(): string {
@@ -671,12 +670,12 @@ export class CommunicationsService {
   }
 
   /**
-   * Envio real (`kind: "text"`) ou nota interna (`kind: "note"`, nunca sai pro WhatsApp).
-   * Chamada real à Graph API (doc 00 §5 regra 7: nenhuma integração externa conta como
-   * concluída só por mock) — sem `META_ACCESS_TOKEN`/`META_PHONE_NUMBER_ID` reais em env,
-   * falha com erro real e visível (`WhatsappNotConfiguredError` -> 400), NUNCA finge
-   * sucesso. Nenhuma linha é persistida se o envio real falhar — a mensagem nunca saiu do
-   * CMCRM, então não existe registro dela ter saído.
+   * Envio real (`kind: "text"`) ou nota interna (`kind: "note"`, nunca sai por e-mail).
+   * A integração WhatsApp Cloud API foi descontinuada (decisão do dono do produto): uma
+   * thread histórica com `channel === "whatsapp"` continua legível (histórico preservado),
+   * mas tentar enviar texto por ela devolve 400 com um motivo claro, nunca crasha e nunca
+   * finge sucesso. Nenhuma linha é persistida se o envio real falhar — a mensagem nunca saiu
+   * do CMCRM, então não existe registro dela ter saído.
    */
   async sendMessage(
     tenantContext: TenantContext,
@@ -686,7 +685,10 @@ export class CommunicationsService {
   ) {
     const communication = await this.findById(tenantContext, viewerEmail, id);
 
-    let waMessageId: string | null = null;
+    // A integração WhatsApp Cloud API foi descontinuada — nenhum caminho real ainda seta este
+    // valor (o ramo `channel === "whatsapp"` abaixo sempre lança antes de chegar aqui), mas a
+    // coluna `wa_message_id` continua existindo para o histórico de mensagens antigas.
+    const waMessageId: string | null = null;
     let externalMessageId: string | null = null;
     let deliveryStatus: string | null = null;
     // Fase 12 ampliada (09/08/2026): calculado uma única vez no ramo de e-mail (se houver
@@ -712,33 +714,13 @@ export class CommunicationsService {
      */
     let assuntoEscritoPorAlguem: string | null = null;
     if (dto.kind === "text" && communication.channel === "whatsapp") {
-      // Achado real desta fase: `WhatsappNotConfiguredError`/erro da Graph API não são
-      // `HttpException` — sem este catch, o filtro global do Nest os transformaria em 500
-      // genérico ("Internal server error"), escondendo do frontend o motivo real (env var
-      // ausente) e violando o critério de "erro real e visível, nunca finge sucesso" (doc 00
-      // §5 regra 7) — só reproduzível chamando o endpoint de verdade, não no typecheck.
-      // `contact_phone` ficou nullable na Fase 7 (canal 'email' não tem telefone) — envio de
-      // texto via WhatsApp Cloud API continua exigindo um telefone real.
-      if (!communication.contactPhone) {
-        throw new BadRequestException(
-          "comunicação sem telefone de contato — envio de texto via WhatsApp exige `contact_phone`.",
-        );
-      }
-      try {
-        const config = loadWhatsappGraphConfig();
-        const sent = await sendWhatsappTextMessage(config, {
-          to: communication.contactPhone,
-          body: dto.body,
-        });
-        waMessageId = sent.waMessageId;
-        deliveryStatus = "sent";
-      } catch (err) {
-        throw new BadRequestException(
-          err instanceof Error
-            ? err.message
-            : "Não foi possível enviar a mensagem via WhatsApp Cloud API.",
-        );
-      }
+      // A integração WhatsApp Cloud API foi descontinuada (decisão do dono do produto,
+      // Fase 5/mensageria PreSales): o histórico da thread continua preservado e legível,
+      // mas não existe mais nenhum caminho real de envio por este canal — erro claro e
+      // visível (400), nunca 500 genérico e nunca sucesso fingido.
+      throw new BadRequestException(
+        "canal WhatsApp foi descontinuado — histórico preservado, mas não é mais possível enviar por aqui.",
+      );
     } else if (dto.kind === "text" && communication.channel === "email") {
       // Fase 12 (doc 12): envio real via SMTP (IMAP/SMTP genérico) — sem OAuth (Google/
       // Microsoft), o caminho real hoje é a conexão custom. Prioriza a conexão PESSOAL de

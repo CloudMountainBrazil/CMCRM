@@ -143,6 +143,12 @@ const TABLE_ORDER = [
   // arquivo por checksum.
   "opportunity_products",
   "company_products",
+  // F5 (migration 0081) — cópia deliberada de `tenant-export.ts`, mesma posição final e mesma
+  // ordem (threads → messages → attachments). Acrescentá-las só no exportador faria o
+  // importador serializar em outra ordem e RECUSAR o arquivo por checksum.
+  "opportunity_message_threads",
+  "opportunity_messages",
+  "opportunity_message_attachments",
 ] as const;
 
 /**

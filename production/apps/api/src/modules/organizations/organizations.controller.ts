@@ -8,7 +8,6 @@ import { BootstrapOrganizationDto } from "./dto/bootstrap-organization.dto.js";
 import { UpdateApprovalSettingsDto } from "./dto/update-approval-settings.dto.js";
 import { UpdateEmailSignatureTemplateDto } from "./dto/update-email-signature-template.dto.js";
 import { UpdateOperationalSettingsDto } from "./dto/update-operational-settings.dto.js";
-import { UpdateWhatsappConfigDto } from "./dto/update-whatsapp-config.dto.js";
 import { OrganizationsService } from "./organizations.service.js";
 
 /** doc 10 §6 item 1 (achado da Fase 0): esbuild/tsx não emite design:paramtypes — todo construtor Nest precisa de @Inject() explícito, nunca inferência implícita por tipo. */
@@ -41,20 +40,6 @@ export class OrganizationsController {
   })
   bootstrap(@Body() dto: BootstrapOrganizationDto) {
     return this.organizations.bootstrap(dto);
-  }
-
-  @Patch("me/whatsapp-config")
-  @UseGuards(JwtAuthGuard, OrgAdminGuard)
-  @ApiBearerAuth()
-  @ApiOperation({
-    summary:
-      "Fase 5 (doc 10 §3): wiring técnico real BYO do WhatsApp Cloud API (phone_number_id/waba_id) — não persiste credencial (App Secret/Access Token seguem em env global, achado registrado na migration 0007).",
-  })
-  updateWhatsappConfig(
-    @TenantCtx() tenantContext: TenantContext,
-    @Body() dto: UpdateWhatsappConfigDto,
-  ) {
-    return this.organizations.updateWhatsappConfig(tenantContext, dto);
   }
 
   /**
