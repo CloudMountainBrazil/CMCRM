@@ -15,6 +15,13 @@ export interface TabItem {
    * hoje passa `icon` além da nova aba PreSales, então o visual das demais não muda.
    */
   icon?: ReactNode;
+  /**
+   * F14: quando `icon` já carrega o nome (ex.: um wordmark de marca), o rótulo de texto ao lado
+   * vira repetição visual — o dono pediu para tirá-lo. O `label` continua obrigatório e é
+   * renderizado como `sr-only`: leitor de tela ainda anuncia o nome da aba, só não aparece na
+   * tela para quem enxerga.
+   */
+  hideLabelVisually?: boolean;
 }
 
 export type TabsVariant = "underline" | "dock";
@@ -100,7 +107,7 @@ export function Tabs({
             )}
           >
             {item.icon}
-            <span>{item.label}</span>
+            <span className={item.hideLabelVisually ? "sr-only" : undefined}>{item.label}</span>
           </RadixTabs.Trigger>
         ))}
       </RadixTabs.List>

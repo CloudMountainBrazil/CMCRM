@@ -109,7 +109,12 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   // CAPTURA 02 — formulário "Enviar para pré-vendas"
   // =================================================================================================
   await page.getByRole("tab", { name: "PreSales" }).click();
-  await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 20_000 });
+  // F14 (2ª rodada do feedback do dono): o card "Integração com o PreSales" saiu da oportunidade —
+  // mora agora em Administração → Integrações → PreSales (captura 04, abaixo). Aqui só resta o
+  // botão, que só aparece no modo integrado (D07) — é a prova indireta de que o par está ativo.
+  await expect(page.getByRole("button", { name: "Enviar para pré-vendas" })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.getByRole("button", { name: "Enviar para pré-vendas" }).click();
   const dialogo = page.getByRole("dialog", { name: "Enviar para pré-vendas" });
   await expect(dialogo).toBeVisible({ timeout: 15_000 });
@@ -202,5 +207,16 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
   await page.screenshot({
     path: `${PASTA_DE_CAPTURAS}/03-oportunidade-aba-presales-pareado.png`,
     fullPage: true,
+  });
+
+  // =================================================================================================
+  // CAPTURA 04 — Administração → Integrações → PreSales: o card relocado (2ª rodada do feedback)
+  // =================================================================================================
+  await page.goto("/app/admin/integrations");
+  await page.getByRole("tab", { name: "PreSales" }).click();
+  await expect(page.getByText("Integrado", { exact: true })).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({
+    path: `${PASTA_DE_CAPTURAS}/04-admin-integracoes-presales.png`,
+    fullPage: false,
   });
 });

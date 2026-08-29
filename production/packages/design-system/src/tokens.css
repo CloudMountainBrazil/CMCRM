@@ -306,3 +306,19 @@
 :root[data-theme="dark"] .brand-lockup-dark {
   display: block;
 }
+
+/*
+ * F14 (feedback do dono, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`): a aba
+ * PreSales da oportunidade troca o rótulo de texto pelo wordmark oficial do produto — mesmo
+ * mecanismo de troca por tema do lockup do CloudMountain acima, porque o SVG do PreSales também
+ * tem cor de texto fixa (não usa `currentColor`).
+ */
+.presales-tab-wordmark-dark {
+  display: none;
+}
+:root[data-theme="dark"] .presales-tab-wordmark-light {
+  display: none;
+}
+:root[data-theme="dark"] .presales-tab-wordmark-dark {
+  display: inline-block;
+}
