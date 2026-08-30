@@ -26,7 +26,7 @@ jobs:
   lint:
     runs-on: pilot-node24
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm run lint
@@ -35,7 +35,7 @@ jobs:
   typecheck:
     runs-on: pilot-node24
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - name: build de pacotes com dist/ (tipos)
@@ -50,7 +50,7 @@ jobs:
     env:
       NODE_OPTIONS: --max-old-space-size=2560
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
@@ -58,7 +58,7 @@ jobs:
   test-web:
     runs-on: pilot-node24
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter web run test:cov
@@ -81,7 +81,7 @@ jobs:
           --health-retries 10
         cmd: ["-p", "5546"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
@@ -109,7 +109,7 @@ jobs:
           --health-retries 10
         cmd: ["-p", "5546"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: |
@@ -146,7 +146,7 @@ jobs:
           - 13025:13025
           - 13143:13143
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build

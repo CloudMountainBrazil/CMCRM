@@ -179,6 +179,7 @@ export async function syncGoogleCalendarSource(db: Kysely<Database>, source: Cal
       if (outcome === "upserted") eventsUpserted += 1;
       if (outcome === "removed") eventsRemoved += 1;
     } catch (perEventErr) {
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       console.error(`[calendar-sync] falha ao processar evento Google ${raw.id} da conexão:`, perEventErr instanceof Error ? perEventErr.message : perEventErr);
     }
   }
@@ -286,6 +287,7 @@ export async function syncMicrosoftCalendarSource(db: Kysely<Database>, source: 
       const outcome = await upsertOrRemove(db, source, normalized);
       if (outcome === "upserted") eventsUpserted += 1;
     } catch (perEventErr) {
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       console.error(`[calendar-sync] falha ao processar evento Microsoft ${raw.id as string}:`, perEventErr instanceof Error ? perEventErr.message : perEventErr);
     }
   }

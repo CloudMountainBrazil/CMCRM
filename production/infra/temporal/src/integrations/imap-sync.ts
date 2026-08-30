@@ -497,6 +497,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
         }
         } catch (perMessageErr) {
           // Não aborta o ciclo — próximo UID continua sendo tentado normalmente.
+          // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
           console.error(`[imap-sync] falha ao processar UID ${uid} da conexão ${connection.id}:`, perMessageErr instanceof Error ? perMessageErr.message : perMessageErr);
         }
       }

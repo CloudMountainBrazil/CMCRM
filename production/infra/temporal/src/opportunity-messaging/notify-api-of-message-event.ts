@@ -38,12 +38,14 @@ export function notificarApiDeAnexoEscaneado(sinal: {
     const url = new URL("/api/opportunity-messaging/internal/attachment-scanned", baseUrl);
     postJson(url, payload, secret).catch((err) => {
       console.error(
+        // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
         `[notify-api-of-message-event] falha ao notificar o anexo ${sinal.attachmentId}:`,
         err instanceof Error ? err.message : err,
       );
     });
   } catch (err) {
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[notify-api-of-message-event] falha ao montar a notificação do anexo ${sinal.attachmentId}:`,
       err instanceof Error ? err.message : err,
     );

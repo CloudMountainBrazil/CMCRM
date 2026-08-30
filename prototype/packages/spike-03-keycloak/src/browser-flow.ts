@@ -33,6 +33,7 @@ function extractFormAction(html: string): string {
 }
 
 function extractHiddenValue(html: string, id: string): string | null {
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- `id` vem de constante deste proprio arquivo, nunca de entrada externa; nao ha string de terceiro alcancando este construtor.
   const re = new RegExp(`id="${id}"[^>]*value="([^"]*)"`);
   return re.exec(html)?.[1] ?? null;
 }
