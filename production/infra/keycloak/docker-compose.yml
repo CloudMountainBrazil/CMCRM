@@ -73,6 +73,24 @@ services:
       # are still in use"). No v2 quem decide se o HTTP simples e aceito e
       # `KC_HTTP_ENABLED`, logo abaixo, que ja esta ligado e continua sendo a unica coisa
       # que essa linha fazia aqui.
+      # F14b: o navegador guardava o tema por 30 DIAS.
+      #
+      # O Keycloak serve os recursos do tema sob um caminho versionado
+      # (`/resources/<hash>/login/<tema>/`) com `cache-control: max-age=2592000`, e esse hash NAO
+      # muda quando o tema muda — ele vem da versao do servidor. Resultado: quem ja tinha aberto a
+      # tela de login continuava vendo a versao ANTIGA por um mes, enquanto quem chegava pela
+      # primeira vez via a nova. Foi exatamente o que o dono relatou em 30/08/2026: a tela do CMCRM
+      # "ainda antiga, sem o video", e as dos outros dois ja novas.
+      #
+      # `-1` faz o Keycloak mandar `no-cache`: o navegador revalida a cada carregamento e uma troca
+      # de tema aparece na hora. O custo e uma requisicao condicional por arquivo por
+      # carregamento de tela de login — barato, e a alternativa e uma identidade visual que leva um
+      # mes para chegar em quem ja usa o produto.
+      #
+      # Isso NAO substitui o `--force-recreate` depois de editar o tema: aquele resolve o cache do
+      # SERVIDOR (o Keycloak roda em `start`, que guarda o tema em memoria); este resolve o cache
+      # do CLIENTE. Sao dois caches diferentes, e ate esta linha so um dos dois estava tratado.
+      KC_SPI_THEME_STATIC_MAX_AGE: "-1"
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/dev-certs/dev-cert.pem
