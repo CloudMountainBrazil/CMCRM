@@ -1,5 +1,6 @@
 import { apiGet, apiPost, ApiError } from "./client.js";
 import { getActiveUser } from "../auth/oidc.js";
+import { API_BASE_URL } from "./base-url.js";
 
 export type MeetingKind = "interna" | "externa";
 export type MeetingStatus = "agendada" | "processando" | "processada" | "falha";
@@ -78,7 +79,7 @@ export function createMeeting(payload: CreateMeetingPayload): Promise<MeetingDto
 
 /** Upload real da gravação — dispara transcrição + briefing reais via Temporal (doc 10 §3 Fase 6). */
 export async function uploadMeetingRecording(meetingId: string, file: File): Promise<MeetingDto> {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const apiBaseUrl = API_BASE_URL;
   const user = await getActiveUser();
   const headers = new Headers();
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);
@@ -109,7 +110,7 @@ export async function uploadOpportunityVoiceNote(
   file: Blob,
   fileName: string,
 ): Promise<MeetingDto> {
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const apiBaseUrl = API_BASE_URL;
   const user = await getActiveUser();
   const headers = new Headers();
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);

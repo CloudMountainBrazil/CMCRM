@@ -1,5 +1,6 @@
 import { apiDownload, apiGet, apiUploadWithProgress, ApiError } from "./client.js";
 import { getActiveUser } from "../auth/oidc.js";
+import { API_BASE_URL } from "./base-url.js";
 
 /**
  * F5 — mensageria interna Comercial↔PreSales, thread por oportunidade (`OpportunityMessaging`
@@ -101,7 +102,7 @@ export async function sendOpportunityMessage(
     return apiUploadWithProgress<OpportunityMessageDto>(path, payload.file, onProgress);
   }
 
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const apiBaseUrl = API_BASE_URL;
   const user = await getActiveUser();
   const headers = new Headers();
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);

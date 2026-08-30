@@ -26,7 +26,23 @@ export interface CmcrmTokenClaims extends JWTPayload {
 @Injectable()
 export class KeycloakJwtService {
   private readonly jwks: JWTVerifyGetKey;
-  private readonly issuer: string;
+  /**
+   * Fase 13 — allowlist de emissores aceitos, e não mais um valor único.
+   *
+   * O Keycloak passou a rodar com `hostname-strict=false` (infra/keycloak/docker-compose.yml),
+   * porque ele precisa atender pelo IP da rede, pelo IP do Tailscale e pelo nome do Tailscale —
+   * pedido do dono em 30/08/2026, "isso não pode ser um limitador". Nesse modo ele monta o
+   * `iss` a partir do endereço por onde a requisição chegou, então quem entra pela LAN e quem
+   * entra pelo Tailscale recebem tokens com emissores diferentes, ambos legítimos.
+   *
+   * Por que aceitar mais de um emissor NÃO enfraquece a verificação: o que prova que um token é
+   * legítimo é a assinatura RS256 conferida contra o JWKS do realm, buscado de um endereço que
+   * a API escolhe (`KEYCLOAK_BASE_URL`, interno) e que o token não influencia. O `iss` é um
+   * campo a mais, e a lista é ESCRITA À MÃO no .env, fechada, sem curinga — um token forjado com
+   * `iss` arbitrário continua sendo rejeitado, agora por não estar na lista e, antes disso, por
+   * não ter assinatura válida.
+   */
+  private readonly issuers: string[];
   private readonly audience: string;
 
   constructor(@Inject(ConfigService) private readonly config: ConfigService) {
@@ -45,10 +61,31 @@ export class KeycloakJwtService {
     // é opcional e cai para `KEYCLOAK_BASE_URL` quando ausente — não muda nada no ambiente de
     // dev nem no `.env.example` existente, só precisa ser setada em `infra/dedicated/api.env`.
     const baseUrl = requireEnv(this.config, "KEYCLOAK_BASE_URL");
-    const issuerBaseUrl = this.config.get<string>("KEYCLOAK_ISSUER_URL") ?? baseUrl;
     const realm = requireEnv(this.config, "KEYCLOAK_REALM");
     this.audience = requireEnv(this.config, "KEYCLOAK_AUDIENCE");
-    this.issuer = `${issuerBaseUrl}/realms/${realm}`;
+
+    /**
+     * `KEYCLOAK_ISSUER_URLS` (plural) é uma lista separada por vírgula com TODAS as rotas por
+     * onde o Keycloak responde. `KEYCLOAK_ISSUER_URL` (singular) continua sendo lido como
+     * fallback para não quebrar instalações que ainda tenham só ele — a dedicada, por exemplo,
+     * serve o Keycloak por um endereço só e não precisa de lista.
+     *
+     * A ordem não importa: `jose` aceita `issuer` como array e trata a lista como "qualquer um
+     * destes", cada um comparado por igualdade exata. O que não pode acontecer é a lista vir
+     * vazia — aí a verificação passaria a aceitar qualquer emissor, que é exatamente o
+     * contrário do que ela existe para fazer.
+     */
+    const listaBruta =
+      this.config.get<string>("KEYCLOAK_ISSUER_URLS") ??
+      this.config.get<string>("KEYCLOAK_ISSUER_URL") ??
+      baseUrl;
+    this.issuers = montarEmissoresAceitos(listaBruta, realm);
+
+    /**
+     * O JWKS continua vindo de UM endereço só, e deliberadamente do interno: as chaves são do
+     * realm, não da rota, e deixar a busca de chave depender do que o token diz seria trocar a
+     * âncora de confiança por um dado que o atacante controla.
+     */
     this.jwks = createRemoteJWKSet(
       new URL(`${baseUrl}/realms/${realm}/protocol/openid-connect/certs`),
     );
@@ -60,7 +97,7 @@ export class KeycloakJwtService {
     // algoritmo aceito é barato e protege contra rotação de configuração futura no
     // Keycloak que introduza um algoritmo simétrico no mesmo realm.
     const { payload } = await jwtVerify(accessToken, this.jwks, {
-      issuer: this.issuer,
+      issuer: this.issuers,
       audience: this.audience,
       algorithms: ["RS256"],
     });
@@ -85,4 +122,44 @@ export class KeycloakJwtService {
     }
     return values[0]!;
   }
+}
+
+/**
+ * Remove barras do fim sem usar expressão regular.
+ *
+ * O `/\/+$/` que estava aqui foi barrado pelo lint (`sonarjs/super-linear-regex`): um
+ * quantificador guloso ancorado no fim faz o motor de regex voltar atrás caractere a caractere
+ * numa entrada com muitas barras, e o custo cresce mais que linearmente. É uma variável de
+ * ambiente, não entrada de usuário, mas a correção é de uma linha e o gate estava certo.
+ */
+function semBarraFinal(valor: string): string {
+  let fim = valor.length;
+  while (fim > 0 && valor.charAt(fim - 1) === "/") fim -= 1;
+  return valor.slice(0, fim);
+}
+
+/**
+ * Fase 13 — transforma a lista configurada de rotas do Keycloak na allowlist de emissores que a
+ * verificação de token aceita.
+ *
+ * Está fora da classe, exportada e pura, porque é a regra de segurança nova desta fase e
+ * precisa ser testável sem instanciar o serviço (cujo construtor abre um JWKS remoto).
+ *
+ * A lista vazia é ERRO, e não uma lista vazia silenciosa: `jose` trata `issuer` ausente como
+ * "não verifique o emissor", então uma variável mal preenchida transformaria a proteção em
+ * nada — exatamente o tipo de falha que não aparece em teste feliz nenhum.
+ */
+export function montarEmissoresAceitos(listaBruta: string, realm: string): string[] {
+  const bases = listaBruta
+    .split(",")
+    .map((u) => semBarraFinal(u.trim()))
+    .filter((u) => u.length > 0);
+  if (bases.length === 0) {
+    throw new Error(
+      "KEYCLOAK_ISSUER_URLS está vazia — sem pelo menos um emissor a verificação de token aceitaria qualquer origem",
+    );
+  }
+  const emissores = bases.map((u) => `${u}/realms/${realm}`);
+  // Duplicatas não quebram nada, mas escondem erro de digitação numa lista escrita à mão.
+  return emissores.filter((e, i) => emissores.indexOf(e) === i);
 }

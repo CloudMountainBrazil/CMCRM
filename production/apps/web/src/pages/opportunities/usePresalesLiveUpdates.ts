@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { getActiveUser } from "../../auth/oidc.js";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+import { API_BASE_URL } from "../../api/base-url.js";
 
 /**
  * F12 do doc 16 — o cliente do canal de push da aba PreSales (doc 06 §6.5 do CMCRM: SSE é o

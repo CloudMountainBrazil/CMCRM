@@ -26,10 +26,51 @@ function originOf(url: string | undefined): string | null {
   }
 }
 
+/**
+ * Fase 13 — os hostnames por onde este produto é alcançado: IP da rede, IP do Tailscale e nome
+ * do Tailscale ("isso não pode ser um limitador", pedido do dono em 30/08/2026).
+ *
+ * Ficam numa variável de ambiente, e não escritos aqui, porque mudam por instalação — o mesmo
+ * motivo pelo qual `connectSrc` já lia as origens do `.env` em vez de embuti-las.
+ */
+function hostsAlternativos(env: Record<string, string>): string[] {
+  return (env.VITE_HOSTS_ALTERNATIVOS ?? "")
+    .split(",")
+    .map((h) => h.trim())
+    .filter((h) => h.length > 0);
+}
+
+/**
+ * Uma origem por rota: o front deriva o endereço da API e do Keycloak trocando o hostname pelo
+ * da rota atual (`src/api/base-url.ts` e `src/auth/oidc.ts`), então a CSP precisa autorizar
+ * TODAS as combinações — senão o produto carrega pela rota nova e o navegador barra a primeira
+ * chamada, com a CSP dizendo não em silêncio no console.
+ */
+function origensPorRota(base: string | undefined, hosts: string[]): string[] {
+  const origem = originOf(base);
+  if (!origem) return [];
+  const todas = [origem];
+  for (const h of hosts) {
+    try {
+      const u = new URL(origem);
+      u.hostname = h;
+      todas.push(u.origin);
+    } catch {
+      // hostname inválido na lista: ignorado de propósito, a origem base continua valendo
+    }
+  }
+  return todas;
+}
+
 function buildSecurityHeaders(mode: string): Record<string, string> {
   const env = loadEnv(mode, process.cwd(), "");
-  const connectSrc = ["'self'", originOf(env.VITE_API_BASE_URL), originOf(env.VITE_KEYCLOAK_URL)]
-    .filter((origin): origin is string => Boolean(origin))
+  const hosts = hostsAlternativos(env);
+  const connectSrc = [
+    "'self'",
+    ...origensPorRota(env.VITE_API_BASE_URL, hosts),
+    ...origensPorRota(env.VITE_KEYCLOAK_URL, hosts),
+  ]
+    .filter((origin, i, todas) => Boolean(origin) && todas.indexOf(origin) === i)
     .join(" ");
   const csp = [
     "default-src 'self'",
@@ -77,6 +118,17 @@ export default defineConfig(({ mode }) => ({
   server: {
     port: 5173,
     ...(devHttps ? { https: devHttps, host: true } : {}),
+    /**
+     * Fase 13 — sem isto o Vite recusa qualquer Host que não seja localhost, como proteção
+     * contra DNS rebinding. Achado real ao abrir o CMCRM pelo nome do Tailscale: a página
+     * carregava e o login funcionava, mas o WebSocket do hot-reload levava 400 no handshake e
+     * o console enchia de "[vite] failed to connect to websocket" — quem desenvolvesse por
+     * essa rota perdia o recarregamento automático, sem entender por quê.
+     *
+     * A lista é explícita, nunca `true`: liberar qualquer host devolveria exatamente a
+     * proteção que o Vite existe para dar.
+     */
+    allowedHosts: hostsAlternativos(loadEnv(mode, process.cwd(), "")),
   },
   // Só no `preview` (o que `infra/dedicated` roda de verdade) — o `server` (dev/HMR) usa
   // WebSocket/eval do próprio Vite para hot-reload, que exigiria relaxar a CSP a ponto de

@@ -25,32 +25,49 @@ services:
     container_name: cmcrm-prod-keycloak
     restart: unless-stopped
     mem_limit: 1536m
-    # start-dev por enquanto (host de desenvolvimento, cmcrm-dev-01) — troca para `start`
-    # com TLS/hostname real fica para a Fase 14 (hardening e release), não bloqueia a
-    # Fase 0. Instância nova e nomeada como produção desde já (não cmcrm-spike03-*), para
-    # nunca reaproveitar o realm efêmero do Spike 3.
-    command: ["start-dev", "--import-realm", "--features=organization"]
+    # Fase 13 — `start` (modo de produção) no lugar de `start-dev`, decisão do dono em
+    # 30/08/2026. O realm passou a ser compartilhado pelos três produtos, então esta
+    # instância deixou de ser "o Keycloak do CMCRM" e virou a autenticação da casa inteira;
+    # rodar isso em modo de desenvolvimento não se sustentava mais.
+    #
+    # Diferença que se sente no dia a dia: `start` LIGA o cache de tema. Uma edição em
+    # `themes/` não aparece mais num refresh — exige recriar o container. É o preço de sair
+    # do modo de desenvolvimento, e está registrado aqui para não virar um "o tema não
+    # atualiza" sem explicação daqui a três meses.
+    #
+    # `--features` continua na linha de comando (e não em KC_FEATURES) porque é assim que a
+    # feature `organization` já estava ligada e provada; trocar as duas coisas de uma vez
+    # misturaria as causas se algo falhasse na subida.
+    command: ["start", "--import-realm", "--features=organization"]
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?defina KEYCLOAK_DB_PASSWORD no .env local, nunca no compose}
-      # Precisa bater exatamente com KEYCLOAK_BASE_URL (apps/api/.env) e VITE_KEYCLOAK_URL
-      # (apps/web/.env) — achado real da Fase 0: com KC_HOSTNAME=localhost, o claim `iss`
-      # do token vinha como "http://localhost:8280/...", mas a API validava contra
-      # "http://127.0.0.1:8280/..." (KEYCLOAK_BASE_URL), causando 401 em toda requisição
-      # real ("unexpected iss claim value", jose só aceita issuer com igualdade exata).
-      # HTTPS local opcional para acesso via IP da rede local, não localhost (pedido do
-      # usuário, achado real: Web Crypto/PKCE do login só roda em contexto seguro — HTTPS,
-      # ou http://localhost/127.0.0.1 exatos — nunca IP puro em HTTP; e uma vez que a página
-      # já precisa ser HTTPS por isso, toda chamada dela, inclusive ao Keycloak, teria que
-      # ser HTTPS também ou o navegador bloqueia como mixed content). KC_HOSTNAME em forma de
-      # URL completa (com scheme+porta) força esse valor exato no `iss`/endpoints
-      # anunciados, independente da porta real da requisição recebida — precisa bater com
-      # KEYCLOAK_ISSUER_URL (apps/api/.env) e VITE_KEYCLOAK_URL (apps/web/.env). HTTP na
-      # 8280 continua ligado só para a API buscar JWKS internamente (server-to-server,
-      # mesmo host, não passa por navegador nem mixed content).
-      KC_HOSTNAME: https://192.168.3.197:8443
+      # Fase 13 — hostname DINÂMICO. Pedido explícito do dono em 30/08/2026: o Keycloak
+      # "deve atender pelo IP da rede e pelo IP do tailscale, além de ir pelo nome do
+      # tailscale também. isso não pode ser um limitador".
+      #
+      # O que havia antes: `KC_HOSTNAME: https://192.168.3.197:8443`, um endereço fixo. Esse
+      # valor entra no claim `iss` de TODO token emitido, e a verificação do lado da API
+      # compara `iss` por igualdade exata (jose não aceita outra coisa). Quem chegasse pelo
+      # Tailscale recebia um token cujo emissor não batia, e o login falhava — foi
+      # exatamente esse o erro relatado em agosto.
+      #
+      # Com `hostname-strict=false` e sem `KC_HOSTNAME`, o Keycloak monta as URLs que anuncia
+      # (e o `iss`) a partir do endereço por onde a requisição chegou. Cada rota emite tokens
+      # com o seu próprio emissor, e nenhuma delas é privilegiada.
+      #
+      # A contrapartida fica do lado de quem valida: a API passa a aceitar uma ALLOWLIST
+      # FECHADA de emissores (`KEYCLOAK_ISSUER_URLS` em apps/api/.env), com os três endereços
+      # e nada além disso — nunca curinga. A garantia real de que um token é legítimo continua
+      # sendo a assinatura conferida contra o JWKS do realm; o `iss` é um campo a mais, e
+      # aceitar três valores conhecidos e escritos à mão não abre porta nenhuma.
+      #
+      # O certificado servido nas duas portas já cobre as três rotas
+      # (SAN: 192.168.3.197, 100.106.236.106, cmcrm-dev-01.tail7af88b.ts.net), válido até
+      # 2028-11-28 — conferido com openssl antes desta mudança, não presumido.
+      KC_HOSTNAME_STRICT: "false"
       KC_HOSTNAME_STRICT_HTTPS: "false"
       KC_HTTP_ENABLED: "true"
       KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/dev-certs/dev-cert.pem
@@ -59,10 +76,12 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
     volumes:
       - ../../apps/web/.certs:/opt/keycloak/dev-certs:ro
-      # Tema CMCRM (Fase 11.4 Parte B, doc12) — rebrandeia o tema padrão keycloak.v2 sem
-      # tocar no fluxo OIDC. start-dev já desliga cache de tema por padrão, então edições
-      # em themes/cmcrm/ aparecem num refresh, sem precisar recriar o container.
-      - ./themes/cmcrm:/opt/keycloak/themes/cmcrm:ro
+      # Fase 13 — o diretório de temas INTEIRO, e não mais um tema por linha. São dois agora
+      # (`cmcrm`, que atende o realm antigo enquanto ele existir, e `cloudmountain`, a tela
+      # compartilhada pelos três produtos), e montar um por um significa lembrar de editar
+      # este arquivo a cada tema novo — que é o tipo de passo que se esquece e só aparece
+      # como "o tema sumiu" depois de recriar o container.
+      - ./themes:/opt/keycloak/themes:ro
     ports:
       - "0.0.0.0:8280:8080"
       - "0.0.0.0:8443:8443"
