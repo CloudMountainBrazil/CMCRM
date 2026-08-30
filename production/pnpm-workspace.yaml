@@ -83,19 +83,27 @@ overrides:
 # um alvo que pode mudar de conteudo sem mudar de versao nao deveria entrar de carona por uma
 # dependencia de dependencia.
 #
-# A TERCEIRA regra da familia, `trustPolicy: no-downgrade`, fica DE FORA, e nao por esquecimento:
-# ligada, ela recusa o lockfile que este repositorio tem hoje.
+# `trustPolicy: no-downgrade` recusa um install que troque um pacote por uma versao com garantia
+# de origem MENOR do que a ja registrada — o caminho classico para reintroduzir codigo removido.
 #
-#   [ERR_PNPM_TRUST_DOWNGRADE] 1 lockfile entries failed verification:
-#     semver@6.3.1 High-risk trust downgrade for "semver@6.3.1" (possible package takeover)
+# `trustPolicyExclude` tem UMA entrada, e ela e o motivo de a regra quase nao ter sido ligada:
+# com a politica ativa e sem excecao, o pnpm RECUSA o lockfile que este repositorio tem hoje.
 #
-# Medido nos DOIS workspaces, com `pnpm install --lockfile-only`. `semver@6.3.1` e transitivo e
-# entra por varios caminhos; subi-lo exigiria um override para a serie 7.x, que e mudanca de major
-# numa dependencia que meio ecossistema usa — decisao de manutencao, com teste proprio, e nao
-# efeito colateral de uma fase de identidade visual. Ligar a regra agora deixaria TODO install
-# vermelho, o que e estrago maior do que o aviso que ela evita.
+#   [ERR_PNPM_TRUST_DOWNGRADE] semver@6.3.1 High-risk trust downgrade
 #
-# Fica como pendencia declarada: resolver `semver@6.3.1` e so entao acrescentar
-# `trustPolicy: no-downgrade` aqui.
+# Medido nos DOIS workspaces. `semver@6.3.1` e transitivo e entra por varios caminhos; troca-lo
+# exigiria um override para a serie 7.x, que e mudanca de major numa dependencia que meio
+# ecossistema usa — decisao de manutencao, com teste proprio, e nao efeito colateral de uma fase
+# de identidade visual.
+#
+# A escolha aqui e entre desligar a protecao inteira por causa de um pacote e ligar a protecao
+# com esse pacote nomeado. A segunda e melhor: as outras 1397 entradas passam a ser verificadas, e
+# a excecao fica ESCRITA, com nome e versao, em vez de virar um `trustPolicy` ausente que ninguem
+# sabe por que nunca foi ligado.
+#
+# Pendencia declarada: subir `semver` para 7.x e apagar esta excecao.
 blockExoticSubdeps: true
 minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+trustPolicyExclude:
+  - semver@6.3.1
