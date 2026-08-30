@@ -67,8 +67,13 @@ services:
       # O certificado servido nas duas portas já cobre as três rotas
       # (SAN: 192.168.3.197, 100.106.236.106, cmcrm-dev-01.tail7af88b.ts.net), válido até
       # 2028-11-28 — conferido com openssl antes desta mudança, não presumido.
+      #
+      # F14: `KC_HOSTNAME_STRICT_HTTPS` saiu. E opcao do hostname v1, depreciada, e o
+      # Keycloak reclamava dela em todo boot ("Hostname v1 options [hostname-strict-https]
+      # are still in use"). No v2 quem decide se o HTTP simples e aceito e
+      # `KC_HTTP_ENABLED`, logo abaixo, que ja esta ligado e continua sendo a unica coisa
+      # que essa linha fazia aqui.
       KC_HOSTNAME_STRICT: "false"
-      KC_HOSTNAME_STRICT_HTTPS: "false"
       KC_HTTP_ENABLED: "true"
       KC_HTTPS_CERTIFICATE_FILE: /opt/keycloak/dev-certs/dev-cert.pem
       KC_HTTPS_CERTIFICATE_KEY_FILE: /opt/keycloak/dev-certs/dev-key.pem
