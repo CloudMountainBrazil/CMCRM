@@ -1,7 +1,6 @@
 import { getActiveUser } from "../auth/oidc.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
-
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL as string;
+import { API_BASE_URL } from "./base-url.js";
 
 /**
  * Fase 6, item 1/2/4 (doc 10 §3): todo request real ao backend leva `x-request-id`

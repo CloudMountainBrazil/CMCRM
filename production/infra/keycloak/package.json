@@ -15,7 +15,9 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "papel-de-operador": "tsx scripts/papel-de-operador.ts"
+    "papel-de-operador": "tsx scripts/papel-de-operador.ts",
+    "bootstrap-sso": "tsx scripts/bootstrap-sso-realm.ts",
+    "migra-organizacao-sso": "tsx scripts/migra-organizacao-para-sso.ts"
   },
   "devDependencies": {
     "@types/node": "^24.13.2",

@@ -1,6 +1,7 @@
 import { apiGet, ApiError } from "./client.js";
 import { apiUploadWithProgress } from "./client.js";
 import { getActiveUser } from "../auth/oidc.js";
+import { API_BASE_URL } from "./base-url.js";
 
 export type DocumentStatus = "enviado" | "processando" | "infectado" | "processado" | "falha";
 
@@ -57,7 +58,7 @@ export async function uploadDocument(
   if (filter.companyId) params.set("companyId", filter.companyId);
   if (filter.opportunityId) params.set("opportunityId", filter.opportunityId);
   const query = params.toString();
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL as string;
+  const apiBaseUrl = API_BASE_URL;
   const user = await getActiveUser();
   const headers = new Headers();
   if (user) headers.set("Authorization", `Bearer ${user.access_token}`);

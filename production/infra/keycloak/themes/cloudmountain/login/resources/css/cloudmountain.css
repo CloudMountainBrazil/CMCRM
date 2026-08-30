@@ -1,0 +1,426 @@
+/* Tema CloudMountain — a tela de login compartilhada pelos TRÊS produtos (Fase 13).
+ *
+ * Derivado do tema `cmcrm` (Fase 11.4 Parte B + doc 19 Fase 2), preservando as correções que
+ * aquele arquivo acumulou a partir de medição real — o cartão que esticava a tela inteira, o
+ * título deslocado 57px do centro, a régua azul do PatternFly, o cartão colado nas bordas em
+ * 360px. Nada disso foi reescrito aqui; só o que muda por servir três produtos, e não um.
+ *
+ * O que é novo nesta fase:
+ *
+ * 1. O FUNDO deixa de ser o campo de partículas em canvas e passa a ser o vídeo da montanha de
+ *    www.cloudmountain.com.br, servido pelo próprio tema (`cloudmountain-fundo.js`). Decisão do
+ *    dono em 30/08/2026: "aplique em todos" — o que inclui o CMCRM, e portanto aposenta as
+ *    partículas.
+ *
+ * 2. A PALETA e a LOGO passam a depender de qual produto pediu o login. O
+ *    `cloudmountain-fundo.js` lê o `client_id` da URL de autorização e escreve
+ *    `data-produto` no <html>; daqui para baixo é só cascata.
+ *
+ * Por que os blocos de produto usam `html:not(.pf-v5-theme-dark)[data-produto=...]` em vez do
+ * `html[data-produto=...]` mais curto: `html.pf-v5-theme-dark` e `html[data-produto=x]` têm a
+ * MESMA especificidade (0,1,1), então quem viesse por último venceria — e o bloco do produto,
+ * escrito depois, sobrescreveria o tema escuro com cores claras. Escrever as duas metades de
+ * forma explícita (0,2,1 cada) elimina o empate em vez de depender da ordem do arquivo.
+ *
+ * A pilha de fonte continua sendo a do sistema, sem @font-face e sem Google Fonts, espelhando
+ * `--font-ui` de packages/design-system/src/tokens.css — os três produtos desenham com ela, e
+ * uma tela de login que troca de fonte no meio do carregamento é o defeito que motivou a
+ * padronização.
+ */
+:root {
+  --cmcrm-font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; /* espelha `--font-ui` de packages/design-system/src/tokens.css — mudam juntos */
+  --cmcrm-bg: #ffffff;
+  --cmcrm-accent: #1D5FC2; /* --accent tema claro, tokens.css */
+  --cmcrm-accent-hover: #164a99;
+  --cmcrm-particle-rgb: 29, 95, 194;
+  --cmcrm-particle-highlight-rgb: 22, 50, 79; /* --ink tema claro -- destaque mais escuro que o fundo claro */
+  --cmcrm-card-bg-rgb: 255, 255, 255;
+  --cmcrm-ink: #16324F;
+  --cmcrm-ink-soft: #3E5872;
+  --cmcrm-border: #D7DEE5;
+  --keycloak-bg-logo-url: none;
+  /* Véu claro sobre o vídeo: o cartão branco translúcido precisa de um fundo mais calmo
+   * atrás para não competir com o céu e a rocha em movimento. */
+  --cmcrm-veu: rgba(244, 247, 250, 0.62);
+}
+
+html.pf-v5-theme-dark {
+  --cmcrm-bg: #000000;
+  --cmcrm-accent: #5B96EE; /* --accent tema escuro, tokens.css */
+  --cmcrm-accent-hover: #7CACF2;
+  --cmcrm-particle-rgb: 91, 150, 238;
+  --cmcrm-particle-highlight-rgb: 255, 255, 255;
+  --cmcrm-card-bg-rgb: 20, 22, 27;
+  --cmcrm-ink: #E7EEF5;
+  --cmcrm-ink-soft: #A9BBCB;
+  --cmcrm-border: #2C333B;
+  --cmcrm-veu: rgba(4, 8, 14, 0.66);
+}
+
+/* ---------------------------------------------------------------------------------------
+ * Paletas por produto. Os valores NÃO foram escolhidos aqui: foram lidos do design system de
+ * cada produto em 30/08/2026 — CMCRM em packages/design-system/src/tokens.css, PreSales no
+ * `@theme static` de src/index.css, CMSaaS nos tokens de web/src/index.css.
+ * ------------------------------------------------------------------------------------- */
+
+/* PreSales — brand-600 #236CC7 é a cor de ação declarada do produto (contraste 5.20:1 com
+ * branco, AA); brand-950 #03102C é o fundo oficial escuro; brand-900 #061A3D é o wordmark. */
+html:not(.pf-v5-theme-dark)[data-produto="presales"] {
+  --cmcrm-accent: #236CC7;
+  --cmcrm-accent-hover: #1B559E;
+  --cmcrm-particle-rgb: 35, 108, 199;
+  --cmcrm-ink: #061A3D;
+  --cmcrm-ink-soft: #33496E;
+  --cmcrm-border: #CBD9EC;
+}
+
+html.pf-v5-theme-dark[data-produto="presales"] {
+  --cmcrm-accent: #3189F1;
+  --cmcrm-accent-hover: #55AAFA;
+  --cmcrm-particle-rgb: 49, 137, 241;
+  --cmcrm-card-bg-rgb: 6, 26, 61;
+  --cmcrm-ink: #E6EEFA;
+  --cmcrm-ink-soft: #A9C0E0;
+  --cmcrm-border: #1B3157;
+}
+
+/* CMSaaS — navy #0F2A4A e steel #2E6F9E são os tokens de marca do produto; no escuro ele
+ * clareia os dois para #7FA8CE/#6FAEDB, que é o par já usado nas telas. */
+html:not(.pf-v5-theme-dark)[data-produto="cmsaas"] {
+  --cmcrm-accent: #2E6F9E;
+  --cmcrm-accent-hover: #235876;
+  --cmcrm-particle-rgb: 46, 111, 158;
+  --cmcrm-ink: #16233A;
+  --cmcrm-ink-soft: #3D5170;
+  --cmcrm-border: #D2DEE8;
+}
+
+html.pf-v5-theme-dark[data-produto="cmsaas"] {
+  --cmcrm-accent: #6FAEDB;
+  --cmcrm-accent-hover: #8CC0E8;
+  --cmcrm-particle-rgb: 111, 174, 219;
+  --cmcrm-card-bg-rgb: 15, 42, 74;
+  --cmcrm-ink: #E7EFF7;
+  --cmcrm-ink-soft: #AEC3D6;
+  --cmcrm-border: #1B2F44;
+}
+
+.login-pf body,
+body#keycloak-bg {
+  background-color: var(--cmcrm-bg) !important;
+  font-family: var(--cmcrm-font) !important;
+}
+
+/* Achado real 09/08/2026 (feedback do proprietario do produto: "sem padrao"): font-family no
+ * body NAO e herdada por input/button/select/textarea/label -- e o comportamento padrao do
+ * stylesheet nativo do navegador (form controls usam a fonte do sistema/UI, nao a do body),
+ * entao PatternFly tambem define a propria fonte nesses elementos por baixo. Forcar
+ * explicitamente nos proprios elementos de formulario, nao so no body. */
+input,
+button,
+select,
+textarea,
+label,
+.pf-v5-c-form-control,
+.pf-v5-c-button,
+.pf-v5-c-title,
+.pf-v5-c-form__label-text,
+.pf-v5-c-form__helper-text {
+  font-family: var(--cmcrm-font) !important;
+}
+
+/* O vídeo cobre a janela inteira sem distorcer: `object-fit: cover` recorta o excesso em vez
+ * de esticar a montanha. `pointer-events: none` nos dois para que nem o vídeo nem o véu
+ * roubem o clique do formulário que está por cima. */
+#cloudmountain-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* O véu é o que mantém o formulário legível enquanto a imagem se mexe atrás — sem ele o
+ * contraste do texto muda conforme o quadro. Mesma função do `hero__veil` do site, e por isso
+ * a receita foi portada de lá em vez de reinventada. A cor acompanha o tema: clareia o vídeo
+ * no claro, escurece no escuro, para o cartão translúcido ter sempre o mesmo destaque. */
+#cloudmountain-veu {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  pointer-events: none;
+  background: var(--cmcrm-veu);
+}
+
+/* Quem pediu menos movimento recebe o quadro parado: o JS não baixa o vídeo (`preload="none"`)
+ * e o poster é o que fica na tela. A regra abaixo garante que o poster preencha a janela do
+ * mesmo jeito que o vídeo preencheria. */
+@media (prefers-reduced-motion: reduce) {
+  #cloudmountain-fundo {
+    object-fit: cover;
+  }
+}
+
+.pf-v5-c-login {
+  position: relative;
+  z-index: 1;
+  /* Doc 19 Fase 2 — em 360px o cartao encostava nas duas bordas da tela (medido no "antes"
+   * desta fase): as pontas arredondadas e a sombra ficavam cortadas pela propria janela, e o
+   * cartao deixava de parecer um cartao. O tema base so afasta o conteudo das bordas a partir
+   * de um breakpoint maior. */
+  padding-inline: 1rem;
+}
+
+/* Card único (achado real 09/08/2026, feedback do proprietario do produto: a logo deve
+ * ficar DENTRO do card, não solta acima dele) — o card translúcido/com blur agora envolve
+ * `.pf-v5-c-login__container` inteiro (header com a logo + main com o formulário), não só
+ * o `.pf-v5-c-login__main`. O header perde seu próprio espaçamento de topo/bottom (herdado
+ * do tema base, pensado para logo solta) para virar só mais uma linha dentro do card. */
+/* Achado real 09/08/2026 (medido via computed style, nao adivinhado -- getBoundingClientRect
+ * + getComputedStyle via Playwright, nao so olhando print): `.pf-v5-c-login__container` do
+ * tema base e display:GRID com `grid-template-columns: 34rem minmax(auto,34rem)` (layout de
+ * DUAS colunas lado a lado, pensado para logo+form nao empilhados) -- e por isso
+ * `.pf-v5-c-login__header`/`.pf-v5-c-login__main` vinham FIXOS em 544px cada,
+ * independente da largura real do card, vazando pros dois lados e sendo cortados pelo
+ * overflow:hidden. Forcar display:flex (coluna) no container joga fora o grid-template-columns
+ * de uma vez, sem precisar zerar variavel por variavel. */
+.pf-v5-c-login__container {
+  display: flex !important;
+  flex-direction: column !important;
+  background-color: rgba(var(--cmcrm-card-bg-rgb), 0.86) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-radius: 12px;
+  border: 1px solid var(--cmcrm-border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  padding: 2rem 2rem 1.5rem;
+  max-width: 28rem; /* container herda largura total do .pf-v5-c-login (flex) por padrão do
+                        tema base -- sem isso o card translúcido esticava a tela inteira */
+  margin-inline: auto;
+  /* Doc 19 Fase 2 — o mesmo esticamento acontecia na VERTICAL, so que apenas em telas
+   * estreitas: `.pf-v5-c-login` e flex e o tema base so aplica `align-items: center` a partir
+   * de um breakpoint. Medido em 360x740: o cartao ia a 692px de altura para 177px de
+   * conteudo, e a tela de erro — a mais curta de todas — virava uma moldura quase vazia.
+   *
+   * Margem automatica no eixo do bloco em vez de `align-self: center`: as duas centralizam,
+   * mas a margem automatica so distribui espaco livre POSITIVO. Com conteudo mais alto que a
+   * janela (a tela de configuracao de TOTP em 360, por exemplo) o centramento por alinhamento
+   * corta o topo e o deixa inalcancavel pela rolagem; a margem automatica simplesmente nao
+   * age. */
+  margin-block: auto;
+  width: 100%;
+  overflow: hidden;
+}
+
+.pf-v5-c-login__header,
+.pf-v5-c-login__main {
+  width: 100% !important;
+  max-width: 100% !important;
+  flex: none !important;
+}
+
+.pf-v5-c-login__header {
+  margin: 0 0 1.25rem !important;
+  padding: 0 !important;
+}
+
+.pf-v5-c-login__main {
+  background-color: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Removido a pedido do proprietario do produto (09/08/2026): o titulo "Entrar na sua conta"
+ * duplicava a intencao ja clara pelo logo/formulario logo abaixo.
+ *
+ * Doc 19 Fase 2 — a regra valia para TODA pagina do tema, e o titulo mora no mesmo container
+ * em todas elas. Nas telas de erro e de sessao expirada o titulo nao duplica nada: ele e a
+ * unica frase que diz o que aconteceu, e sumia junto. Escopado pelo `data-page-id` que o
+ * proprio `template.ftl` do keycloak.v2 ja escreve no `<body>` (`data-page-id="login-${pageId}"`),
+ * a regra passou a valer so onde a duplicacao existe — a tela de login. Fora dela (erro,
+ * sessao expirada, configuracao de TOTP, troca de senha obrigatoria) o titulo volta a
+ * aparecer. */
+body[data-page-id="login-login"] .pf-v5-c-login__main-header {
+  display: none !important;
+}
+
+/* Tres defeitos que so apareceram DEPOIS de o titulo voltar a ser exibido — nenhum deles
+ * existia enquanto o container inteiro estava escondido, e nenhum apareceria sem medir:
+ *
+ * 1. `border-top: 4px solid #0066CC` — regua do PatternFly, e no azul do PatternFly
+ *    (#0066CC), que nem e o acento do CMCRM (#1D5FC2). Estava escondida junto com o header.
+ * 2. `display: grid` com trilha propria para o seletor de idioma: o `<h1>` ficava com 267px
+ *    dentro de um cartao de 382px, entao `text-align: center` o centrava em relacao a si
+ *    mesmo e ele saia 57px a esquerda do centro do cartao. Medido via getBoundingClientRect,
+ *    nao olhando o print — a olho nu passava por "quase centralizado".
+ * 3. `padding-top: 48px` abria um vao entre a logo e o titulo maior que o cartao inteiro de
+ *    conteudo. O respiro que separa logo de conteudo ja e dado pela margem do header. */
+.pf-v5-c-login__main-header {
+  border-top: none !important;
+  display: block !important;
+  padding-top: 0.5rem !important;
+}
+
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  color: var(--cmcrm-ink);
+  font-size: 1.25rem;
+  font-weight: 650;
+  line-height: 1.3;
+  text-align: center;
+}
+
+/* Esconde o seletor de idioma -- realm tem só pt-BR (decisão: CRM interno, sem necessidade
+ * de troca de idioma no login), evita um dropdown solto com estilo default do PatternFly. */
+#kc-locale {
+  display: none !important;
+}
+
+.pf-v5-c-form__label-text {
+  color: var(--cmcrm-ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.pf-v5-c-form-control,
+.pf-v5-c-form-control input,
+input#username,
+input#password {
+  border-radius: 6px !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  background-color: transparent !important;
+  color: var(--cmcrm-ink) !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pf-v5-c-form-control:focus-within,
+input#username:focus,
+input#password:focus {
+  border-color: var(--cmcrm-accent) !important;
+  box-shadow: 0 0 0 3px rgba(var(--cmcrm-particle-rgb), 0.22) !important;
+  outline: none !important;
+}
+
+#kc-login {
+  background-color: var(--cmcrm-accent) !important;
+  border-color: var(--cmcrm-accent) !important;
+  border-radius: 6px !important;
+  font-weight: 600;
+  transition: background-color 0.15s ease;
+}
+
+#kc-login:hover {
+  background-color: var(--cmcrm-accent-hover) !important;
+  border-color: var(--cmcrm-accent-hover) !important;
+}
+
+#password-show-password {
+  border-radius: 0 6px 6px 0 !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  color: var(--cmcrm-ink-soft) !important;
+}
+
+/* A logo é a da CASA por padrão, e a do produto quando se sabe qual produto pediu o login.
+ * Telas que não nascem de uma authorization request (erro, sessão expirada) chegam sem
+ * `client_id`, e nelas mostrar a marca CloudMountain é correto — mostrar a de um produto
+ * escolhido a esmo não seria. */
+#kc-header-wrapper {
+  background-image: url('../img/logo-cmcrm.png');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  width: 220px;
+  height: 64px;
+  margin: 0 auto;
+  text-indent: -9999px;
+  overflow: hidden;
+}
+
+html.pf-v5-theme-dark #kc-header-wrapper {
+  background-image: url('../img/logo-cmcrm-dark.png');
+}
+
+html:not(.pf-v5-theme-dark)[data-produto="presales"] #kc-header-wrapper {
+  background-image: url('../img/logo-presales.svg');
+}
+
+html.pf-v5-theme-dark[data-produto="presales"] #kc-header-wrapper {
+  background-image: url('../img/logo-presales-dark.svg');
+}
+
+html:not(.pf-v5-theme-dark)[data-produto="cmsaas"] #kc-header-wrapper {
+  background-image: url('../img/logo-cmsaas.png');
+}
+
+html.pf-v5-theme-dark[data-produto="cmsaas"] #kc-header-wrapper {
+  background-image: url('../img/logo-cmsaas-dark.png');
+}
+
+/* --- Telas de erro e de sessao expirada (doc 19 Fase 2) --------------------------------
+ * Ate aqui as duas herdavam o `base` cru: paragrafo com a fonte e a cor do PatternFly, e a
+ * saida como um link de texto solto — quando havia saida. Sao as telas que a pessoa ve no
+ * pior momento, e as unicas do fluxo em que ela nao tem o que digitar: o unico trabalho da
+ * tela e explicar e oferecer o proximo passo. */
+#kc-error-message .instruction,
+body[data-page-id="login-page-expired"] .instruction {
+  color: var(--cmcrm-ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  margin: 0 0 1rem;
+  text-align: center;
+}
+
+/* O botao de saida ocupa a largura do cartao, como o "Entrar" da tela de login — mesma
+ * anatomia, mesmo peso, para a tela de erro nao parecer outro produto. */
+#backToApplication,
+#loginRestartLink,
+#loginContinueLink {
+  display: block;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 6px !important;
+  font-weight: 600;
+}
+
+#backToApplication,
+#loginRestartLink {
+  background-color: var(--cmcrm-accent) !important;
+  border-color: var(--cmcrm-accent) !important;
+  color: #ffffff !important;
+}
+
+#backToApplication:hover,
+#loginRestartLink:hover {
+  background-color: var(--cmcrm-accent-hover) !important;
+  border-color: var(--cmcrm-accent-hover) !important;
+}
+
+/* Continuar de onde parou depende de a outra aba ainda existir; comecar de novo sempre
+ * funciona. A hierarquia visual diz qual das duas e a aposta segura. */
+#loginContinueLink {
+  background-color: transparent !important;
+  border: 1px solid var(--cmcrm-border) !important;
+  color: var(--cmcrm-ink) !important;
+}
+
+#loginContinueLink:hover {
+  border-color: var(--cmcrm-accent) !important;
+  color: var(--cmcrm-accent) !important;
+}
+
+body[data-page-id="login-page-expired"] #instruction2 {
+  margin-top: 1.5rem;
+}
