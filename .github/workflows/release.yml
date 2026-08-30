@@ -33,27 +33,37 @@ jobs:
       matrix:
         image: [api, web, worker]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Build imagem ${{ matrix.image }}
         # Contexto de build = raiz do repo (R8: dependência real em
         # prototype/packages/design-system) — mesmo racional do job container-scan em
         # ci.yml.
+        #
+        # Os dois valores entram por `env`, e não interpolados no script. `${{ }}` é
+        # substituído ANTES de o shell existir: o texto vira parte do comando, e um nome de
+        # tag como `v1;curl algo|sh` deixa de ser um nome para virar mais um comando. Como
+        # `github.ref_name` é escolhido por quem cria a tag ou o branch, o único jeito de o
+        # valor não poder virar sintaxe é ele nunca ser lido como sintaxe — que é o que uma
+        # variável de ambiente entre aspas garante.
+        env:
+          IMAGEM: ${{ matrix.image }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           docker build \
-            -f production/infra/dedicated/Dockerfile.${{ matrix.image }} \
-            -t cmcrm-${{ matrix.image }}:${{ github.ref_name }} \
+            -f "production/infra/dedicated/Dockerfile.$IMAGEM" \
+            -t "cmcrm-$IMAGEM:$REF_NAME" \
             .
 
       - name: Gerar SBOM (CycloneDX) via Syft
-        uses: anchore/sbom-action@v0.24.0
+        uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610 # v0.24.0
         with:
           image: cmcrm-${{ matrix.image }}:${{ github.ref_name }}
           format: cyclonedx-json
           output-file: cmcrm-${{ matrix.image }}.cdx.json
 
       - name: Publicar SBOM como artifact do run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sbom-${{ matrix.image }}-${{ github.ref_name }}
           path: cmcrm-${{ matrix.image }}.cdx.json
@@ -64,7 +74,7 @@ jobs:
       # arquivo para o racional completo e a limitação conhecida (escopo por nome+tipo de
       # pacote, não por path, mais frágil que o equivalente do Trivy).
       - name: Correlacionar SBOM com Grype
-        uses: anchore/scan-action@v7
+        uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2 # v7
         id: grype
         with:
           sbom: cmcrm-${{ matrix.image }}.cdx.json
@@ -79,7 +89,7 @@ jobs:
       # não Security tab nativo — ver D9 corrigido em `00-registro-de-decisoes.md`.
       - name: Publicar SARIF do Grype como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: grype-${{ matrix.image }}-sarif
           path: ${{ steps.grype.outputs.sarif }}

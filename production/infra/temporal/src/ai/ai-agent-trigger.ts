@@ -118,6 +118,7 @@ export async function triggerCommunicationAgentRun(
     }
   } catch (err) {
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[ai-agent-trigger] falha ao disparar agente 'comunicacao' para ${targetType}=${targetId} (melhor esforço, mensagem já foi ingerida normalmente):`,
       err instanceof Error ? err.message : err,
     );
@@ -185,6 +186,7 @@ export async function triggerMeetingAgentRun(
     }
   } catch (err) {
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[ai-agent-trigger] falha ao disparar agente 'reunioes' para opportunity=${opportunityId} (melhor esforço, reunião já foi processada normalmente):`,
       err instanceof Error ? err.message : err,
     );

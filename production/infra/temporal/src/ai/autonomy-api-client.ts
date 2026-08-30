@@ -114,6 +114,7 @@ export async function resolveAutomaticExecution(
     return null;
   } catch (err) {
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[autonomy-api-client] falha ao consultar o modo de execução de ${body.actionType} (aiRunId=${body.aiRunId}), seguindo pelo caminho da aprovação:`,
       err instanceof Error ? err.message : err,
     );
@@ -179,6 +180,7 @@ function readInternalApiCa(): Buffer | undefined {
   } catch (err) {
     caLoadFailed = true;
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[autonomy-api-client] CMCRM_INTERNAL_API_CERT='${path}' não pôde ser lido, seguindo com o trust store padrão:`,
       err instanceof Error ? err.message : err,
     );

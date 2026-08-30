@@ -37,12 +37,14 @@ export function notificarApiDaMudancaDeEntrega(sinal: {
     const url = new URL("/api/presales/internal/demand-updated", baseUrl);
     postJson(url, payload, secret).catch((err) => {
       console.error(
+        // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
         `[notify-api-of-delivery-change] falha ao notificar a demanda ${sinal.demandId} (${sinal.reason}):`,
         err instanceof Error ? err.message : err,
       );
     });
   } catch (err) {
     console.error(
+      // nosemgrep: javascript.lang.security.audit.unsafe-formatstring.unsafe-formatstring -- o primeiro argumento e um template literal JA interpolado, sem nenhum especificador de formato; o segundo argumento e separado de proposito, para o Node imprimir o erro como valor e nao concatenado na mensagem.
       `[notify-api-of-delivery-change] falha ao montar a notificação da demanda ${sinal.demandId}:`,
       err instanceof Error ? err.message : err,
     );

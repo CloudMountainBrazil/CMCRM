@@ -92,8 +92,8 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
           # package.json na raiz do repo — mas o package.json real fica em production/, não
@@ -102,7 +102,7 @@ jobs:
           # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
           # dentro de production/, nunca via um checkout limpo simulando o Actions).
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -118,8 +118,8 @@ jobs:
     name: typecheck
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
           # package.json na raiz do repo — mas o package.json real fica em production/, não
@@ -128,7 +128,7 @@ jobs:
           # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
           # dentro de production/, nunca via um checkout limpo simulando o Actions).
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -181,11 +181,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -214,7 +214,7 @@ jobs:
         run: pnpm --filter api run test:cov
       - name: Publicar coverage como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-api
           path: artifacts/test-results/fase-02/coverage/api
@@ -229,11 +229,11 @@ jobs:
     # (jsdom + @testing-library/react) sem Postgres/service container -- diferente do job
     # "test" (api), não precisa de banco.
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -244,7 +244,7 @@ jobs:
         run: pnpm --filter web run test:cov
       - name: Publicar coverage como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: coverage-web
           path: artifacts/test-results/fase-02-frontend/coverage/web
@@ -287,11 +287,11 @@ jobs:
           - 13025:3025
           - 13143:3143
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -344,11 +344,11 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -368,8 +368,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [lint, typecheck]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           # Sem isto, o action tenta auto-detectar a versão lendo "packageManager" de um
           # package.json na raiz do repo — mas o package.json real fica em production/, não
@@ -378,7 +378,7 @@ jobs:
           # da Fase 1, nunca detectado localmente porque os comandos foram sempre validados
           # dentro de production/, nunca via um checkout limpo simulando o Actions).
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -401,7 +401,7 @@ jobs:
     container:
       image: semgrep/semgrep:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Mesmas 4 regras já validadas na Fase 3 (artifacts/security/fase-03/semgrep-depois.stderr.txt:
       # "Rules run: 132", 0 achados após os fixes daquela fase) — baseline conhecido, não
       # regra nova. Escopo = production/ (D1: prototype/ fora do escopo formal).
@@ -422,7 +422,7 @@ jobs:
       # Achados + artifact de CI (não Security tab nativo, que não existe aqui hoje).
       - name: Publicar SARIF como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: semgrep-sarif
           path: semgrep.sarif
@@ -445,11 +445,11 @@ jobs:
     name: sca (pnpm audit)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.17.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "24"
           cache: "pnpm"
@@ -460,7 +460,7 @@ jobs:
         run: pnpm audit --json > ../artifacts-sca-report.json || true
       - name: Publicar relatório SCA como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: sca-report
           path: artifacts-sca-report.json
@@ -477,7 +477,7 @@ jobs:
     name: secrets (gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       # Achado real do teste ponta a ponta (PR #5): gitleaks/gitleaks-action@v2 passou a
@@ -501,7 +501,7 @@ jobs:
       # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
       - name: Publicar SARIF como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gitleaks-sarif
           path: gitleaks.sarif
@@ -511,7 +511,7 @@ jobs:
     name: iac-scan (trivy config)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Scan de configuração (Dockerfile + docker-compose.yml) — não builda imagem, então
       # roda em todo PR sem custo de build. Complementa o container-scan abaixo (que builda
       # e escaneia as imagens reais, só em push).
@@ -527,7 +527,7 @@ jobs:
       # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
       - name: Publicar SARIF como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: trivy-iac-sarif
           path: trivy-iac.sarif
@@ -549,7 +549,7 @@ jobs:
       matrix:
         image: [api, web, worker]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build imagem ${{ matrix.image }}
         # working-directory: . (raiz do repo) — Dockerfiles fazem COPY do repo inteiro (R8:
         # dependência real em prototype/packages/design-system), contexto de build tem que
@@ -580,7 +580,7 @@ jobs:
       # GHAS não habilitado neste repo (ver comentário do job sast) — artifact, não Security tab.
       - name: Publicar SARIF como artifact do run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: trivy-${{ matrix.image }}-sarif
           path: trivy-${{ matrix.image }}.sarif

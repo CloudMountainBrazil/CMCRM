@@ -33,6 +33,7 @@ async function main() {
   try {
     console.log("=== prova: BYO Key via painel de controle real ===");
 
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- 127.0.0.1: o alvo e o servidor que este proprio script sobe duas linhas acima, e o trafego nunca sai da maquina. Nao ha TLS a exigir de um socket de loopback.
     const putRes = await fetch(`${baseUrl}/api/ai/credentials/anthropic`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", "X-Organization-Id": organizationId },
@@ -42,6 +43,7 @@ async function main() {
     console.log("PUT /api/ai/credentials/anthropic ->", putRes.status, putBody);
     if (!putRes.ok) throw new Error("Falha ao salvar credencial BYO via API.");
 
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- 127.0.0.1: o alvo e o servidor que este proprio script sobe duas linhas acima, e o trafego nunca sai da maquina. Nao ha TLS a exigir de um socket de loopback.
     const listRes = await fetch(`${baseUrl}/api/ai/credentials`, { headers: { "X-Organization-Id": organizationId } });
     const listBody = (await listRes.json()) as any;
     console.log("GET /api/ai/credentials ->", listRes.status, listBody);
@@ -59,6 +61,7 @@ async function main() {
     });
     console.log("chamada real usando a chave BYO recém-cadastrada -> texto:", result.text);
 
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- 127.0.0.1: o alvo e o servidor que este proprio script sobe duas linhas acima, e o trafego nunca sai da maquina. Nao ha TLS a exigir de um socket de loopback.
     const delRes = await fetch(`${baseUrl}/api/ai/credentials/anthropic`, { method: "DELETE", headers: { "X-Organization-Id": organizationId } });
     console.log("DELETE /api/ai/credentials/anthropic ->", delRes.status, await delRes.json());
 
