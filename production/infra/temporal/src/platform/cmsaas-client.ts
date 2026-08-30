@@ -202,6 +202,8 @@ export interface HeartbeatRequest {
     cpu_load_percent?: number;
     total_memory_mb?: number;
     memory_used_mb?: number;
+    disk_total_mb?: number;
+    disk_used_mb?: number;
     node_version?: string;
     app_version?: string;
     app_git_sha?: string;

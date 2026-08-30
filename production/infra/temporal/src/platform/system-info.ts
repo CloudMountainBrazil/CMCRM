@@ -1,4 +1,5 @@
 import os from "node:os";
+import { statfsSync } from "node:fs";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { sql } from "kysely";
@@ -19,9 +20,50 @@ export interface SystemInfoCompleto {
   cpu_load_percent: number;
   total_memory_mb: number;
   memory_used_mb: number;
+  // F12 — opcionais, ao contrário dos de memória, porque a coleta pode não ter resposta: um
+  // sistema de arquivos que recuse `statfs` devolve heartbeat sem estes dois campos, e o CMSaaS
+  // grava a leitura assim mesmo, com nulo no disco. Um heartbeat que falhasse por causa do disco
+  // trocaria uma métrica ausente por uma instalação que some do painel.
+  disk_total_mb?: number;
+  disk_used_mb?: number;
   node_version: string;
   app_version: string;
   app_git_sha?: string;
+}
+
+/**
+ * O disco do sistema de arquivos onde esta instalação roda.
+ *
+ * QUAL sistema de arquivos: o de `process.cwd()`, e não o de `/`. É onde a aplicação está
+ * instalada e escreve, que é o disco cujo enchimento derruba a instalação — em implantação
+ * containerizada, `/` pode ser um overlay somente-leitura da imagem, que nunca enche e cujo
+ * número não diria nada. O PreSales mede pelo mesmo critério, e isso é requisito, não
+ * coincidência: os dois números caem nos mesmos medidores da tela do CMSaaS, e critérios
+ * diferentes fariam duas frotas incomparáveis parecerem comparáveis.
+ *
+ * "Usado" é `blocks - bfree`, o mesmo que o `df` chama de Used — inclui os blocos reservados ao
+ * root, que `bavail` desconta. A alternativa (`blocks - bavail`) daria um número maior que o do
+ * `df` e ninguém conseguiria conferir a tela contra o terminal.
+ *
+ * `statfsSync` é nativo desde o Node 18.15 e não traz dependência nenhuma. Falhar aqui é
+ * silencioso de propósito: sem disco, o heartbeat sai completo em tudo o mais.
+ */
+function coletarDisco(): { disk_total_mb?: number; disk_used_mb?: number } {
+  try {
+    const fs = statfsSync(process.cwd());
+    const tamanhoDoBloco = Number(fs.bsize);
+    const totalBytes = Number(fs.blocks) * tamanhoDoBloco;
+    const usadoBytes = (Number(fs.blocks) - Number(fs.bfree)) * tamanhoDoBloco;
+    if (!Number.isFinite(totalBytes) || totalBytes <= 0) return {};
+    return {
+      disk_total_mb: Math.round(totalBytes / (1024 * 1024)),
+      // O teto em zero cobre o caso de `bfree` maior que `blocks`, que sistemas de arquivos de
+      // rede chegam a reportar: um "usado" negativo viraria barra invertida na tela.
+      disk_used_mb: Math.max(0, Math.round(usadoBytes / (1024 * 1024))),
+    };
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -47,6 +89,7 @@ export function coletarSystemInfo(): SystemInfoCompleto {
     cpu_load_percent: cpuLoadPercent,
     total_memory_mb: totalMemoryMb,
     memory_used_mb: memoryUsedMb,
+    ...coletarDisco(),
     node_version: process.version,
     app_version: versao.version,
     app_git_sha: process.env.APP_GIT_SHA ?? versao.gitSha ?? undefined,
