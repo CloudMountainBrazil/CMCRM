@@ -10,7 +10,7 @@
  * --radius, --border) para o formulario nao parecer um tema Keycloak sem trabalho.
  */
 :root {
-  --cmcrm-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; /* --font-ui real, tokens.css */
+  --cmcrm-font: ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"; /* espelha `--font-ui` de packages/design-system/src/tokens.css — mudam juntos */
   --cmcrm-bg: #ffffff;
   --cmcrm-accent: #1D5FC2; /* --accent tema claro, tokens.css */
   --cmcrm-accent-hover: #164a99;
