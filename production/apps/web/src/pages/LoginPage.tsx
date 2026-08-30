@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "design-system";
 import { signIn } from "../auth/oidc.js";
-import logoLockup from "../assets/logo-lockup.png";
-import logoLockupDark from "../assets/logo-lockup-dark.png";
+import { TelaDeEntrada } from "./TelaDeEntrada";
 
 /**
  * `/login` — passagem, não tela. A coleta de credencial acontece na tela hospedada do
@@ -37,34 +36,29 @@ export function LoginPage() {
   }, []);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-      <div className="flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
-        <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-auto w-40" />
-        <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
-
-        {falhou ? (
-          <>
-            {/* Sem esta saída, uma falha ao iniciar o fluxo (Keycloak fora do ar, rede caindo
+    <TelaDeEntrada>
+      {falhou ? (
+        <>
+          {/* Sem esta saída, uma falha ao iniciar o fluxo (Keycloak fora do ar, rede caindo
                 no meio) deixaria a pessoa numa tela que diz "aguarde" para sempre. */}
-            <div className="text-center">
-              <p className="font-sans text-sm font-semibold text-text">
-                Não foi possível abrir a tela de entrada
-              </p>
-              <p className="mt-1 font-sans text-[13px] text-text-soft">
-                Verifique sua conexão e tente de novo. Se continuar assim, procure quem administra o
-                CMCRM.
-              </p>
-            </div>
-            <Button type="button" className="w-full justify-center" onClick={entrar}>
-              Tentar de novo
-            </Button>
-          </>
-        ) : (
-          <p className="font-sans text-[13px] text-text-soft" role="status">
-            Levando você para a tela de entrada…
-          </p>
-        )}
-      </div>
-    </div>
+          <div className="text-center">
+            <p className="font-sans text-sm font-semibold text-text">
+              Não foi possível abrir a tela de entrada
+            </p>
+            <p className="mt-1 font-sans text-[13px] text-text-soft">
+              Verifique sua conexão e tente de novo. Se continuar assim, procure quem administra o
+              CMCRM.
+            </p>
+          </div>
+          <Button type="button" className="w-full justify-center" onClick={entrar}>
+            Tentar de novo
+          </Button>
+        </>
+      ) : (
+        <p className="font-sans text-[13px] text-text-soft" role="status">
+          Levando você para a tela de entrada…
+        </p>
+      )}
+    </TelaDeEntrada>
   );
 }
