@@ -424,3 +424,123 @@ body[data-page-id="login-page-expired"] .instruction {
 body[data-page-id="login-page-expired"] #instruction2 {
   margin-top: 1.5rem;
 }
+
+/* --- Rodapé de marca: "Powered by" + "Licensed to" (Fase 14) --------------------------
+ * Até a F13 essa marca vivia no rodapé do formulário de login do PreSales. Aquele formulário
+ * não existe mais: os três produtos entram por esta tela, e é aqui que a marca passa a morar.
+ *
+ * `position: fixed` e um elemento próprio, em vez de encaixar dentro do cartão: este tema não
+ * carrega template nenhum (é o que o faz sobreviver a upgrade do Keycloak sem reconciliar
+ * FreeMarker), então pendurar o rodapé numa classe interna do PatternFly seria amarrar a marca
+ * da casa a um nome de classe que a próxima versão pode renomear em silêncio. Preso ao body,
+ * ele não depende de nada que o Keycloak possa mudar.
+ *
+ * `z-index: 2` porque o vídeo de fundo e o véu ocupam 0 e 1. */
+#cloudmountain-rodape {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 0.6rem 1.15rem;
+  max-width: calc(100% - 2rem);
+  pointer-events: none;
+
+  /* O fundo desta tela e um video em movimento: um quadro claro apaga texto claro, um escuro
+   * apaga texto escuro, e a assinatura fica ilegivel em metade dos quadros. O veu geral
+   * (`#cloudmountain-veu`) resolve isso para o cartao de login, que fica no centro; aqui embaixo
+   * ele ja perdeu forca. Este scrim proprio e o que garante que os dois rotulos sejam legiveis
+   * em QUALQUER quadro, e nao so no que aparece na captura.
+   *
+   * `backdrop-filter` com cor de reserva na mesma declaracao: onde ele nao existe, o fundo
+   * translucido sozinho ja cumpre o papel. */
+  border-radius: 14px;
+  background: rgba(10, 18, 32, 0.42);
+  backdrop-filter: blur(10px) saturate(120%);
+  -webkit-backdrop-filter: blur(10px) saturate(120%);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+/* Sobre o scrim escuro, os dois rotulos leem melhor em claro nos DOIS temas — o scrim e escuro
+ * em ambos, porque o video por tras dele tambem e. */
+#cloudmountain-rodape .cloudmountain-marca__rotulo {
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 1;
+}
+
+.cloudmountain-marca {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+/* Mesma anatomia do rodapé que a F13 apagou: rótulo minúsculo em versalete, monoespaçado, sobre
+ * a logo. Ele nomeia a relação ("quem fez" x "para quem"), e é justamente por ser discreto que
+ * as duas logos podem ficar lado a lado sem competir com o formulário. */
+.cloudmountain-marca__rotulo {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cmcrm-ink-soft);
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.cloudmountain-marca__img {
+  display: block;
+  height: 32px;
+  width: auto;
+  max-width: 190px;
+  object-fit: contain;
+  opacity: 0.85;
+}
+
+/* A logo do cliente vem do cadastro dele, em proporção que ninguém controla daqui: `max-width`
+ * junto de `height` é o que impede um lockup muito largo de empurrar o rodapé para fora da tela
+ * numa janela estreita. */
+/* A logo do cliente chega do cadastro dele: proporcao livre e, quase sempre, fundo branco
+ * chapado. Sem moldura ela vira um retangulo branco grudado no video. O chip claro com canto
+ * arredondado acolhe tanto um PNG transparente quanto um com fundo branco, e nos dois casos o
+ * resultado parece escolhido em vez de colado. */
+.cloudmountain-marca--licenca .cloudmountain-marca__img {
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 4px 6px;
+  box-sizing: content-box;
+  opacity: 1;
+}
+
+.cloudmountain-rodape__separador {
+  width: 1px;
+  align-self: stretch;
+  margin-bottom: 4px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Telas baixas: o rodapé fixo brigaria com o cartão de login em vez de acompanhá-lo. Abaixo
+ * desta altura ele sai do fluxo fixo e some — a tela de entrada precisa do formulário, não da
+ * assinatura. */
+@media (max-height: 560px) {
+  #cloudmountain-rodape {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  #cloudmountain-rodape {
+    gap: 1rem;
+  }
+
+  .cloudmountain-marca__img {
+    height: 26px;
+    max-width: 130px;
+  }
+}
