@@ -443,7 +443,7 @@ body[data-page-id="login-page-expired"] #instruction2 {
   transform: translateX(-50%);
   z-index: 2;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
   gap: 1.5rem;
   padding: 0.6rem 1.15rem;
@@ -494,9 +494,16 @@ body[data-page-id="login-page-expired"] #instruction2 {
   white-space: nowrap;
 }
 
+/* As DUAS marcas usam a mesma caixa: 40px de altura, `border-box`, com 4px/6px de folga interna.
+ * A da casa nao desenha essa folga (fundo transparente); a do cliente pinta o chip nela. Igualar a
+ * CAIXA, e nao so a imagem, e o que mantem os dois rotulos na mesma linha — foi exatamente isso
+ * que faltava: o chip era `content-box`, entao somava 8px ao proprio bloco (54px contra 46px) e
+ * empurrava o rotulo "Licensed to" para cima do "Powered by". Medido, nao estimado. */
 .cloudmountain-marca__img {
   display: block;
-  height: 32px;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 4px 6px;
   width: auto;
   max-width: 190px;
   object-fit: contain;
@@ -513,8 +520,6 @@ body[data-page-id="login-page-expired"] #instruction2 {
 .cloudmountain-marca--licenca .cloudmountain-marca__img {
   background: rgba(255, 255, 255, 0.92);
   border-radius: 6px;
-  padding: 4px 6px;
-  box-sizing: content-box;
   opacity: 1;
 }
 

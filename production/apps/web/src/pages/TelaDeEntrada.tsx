@@ -21,13 +21,25 @@ import logoLockupDark from "../assets/logo-lockup-dark.png";
  */
 export function TelaDeEntrada({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+    <div
+      className="relative flex min-h-screen items-center justify-center overflow-hidden bg-cover bg-center px-4"
+      style={{ backgroundImage: "url(/hero-poster.webp)" }}
+    >
       {/*
         `aria-hidden` porque é decoração: um leitor de tela anunciando "vídeo" antes da mensagem
         só atrapalha quem já está numa tela que não deu certo. `muted` mais um arquivo sem trilha
         de áudio é o que faz o navegador permitir o autoplay sem interação; `playsInline` impede o
         iOS de abrir em tela cheia. Mesmos atributos, pelos mesmos motivos, que o tema do Keycloak
         usa em `cloudmountain-fundo.js`.
+      */}
+      {/*
+        O poster tambem entra como FUNDO do contentor, e nao so como atributo do <video>.
+        Medido: quando o navegador nao consegue decodificar o arquivo, o elemento vai para
+        MEDIA_ERR_SRC_NOT_SUPPORTED e para de desenhar o proprio poster — a tela fica BRANCA, sem
+        erro visivel. Foi assim que esta tela apareceu vazia numa captura, com o arquivo integro
+        (md5 conferido), servido com `video/mp4` e com Range (206) funcionando.
+        Com o quadro no fundo, o pior caso vira a imagem parada em vez de nada, que e exatamente o
+        que `prefers-reduced-motion` ja entrega de proposito.
       */}
       <video
         aria-hidden="true"
@@ -36,10 +48,21 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
         loop
         playsInline
         poster="/hero-poster.webp"
+        /*
+         * `src` DIRETO no <video>, e nao um <source> filho.
+         *
+         * Medido: com `<source>`, o React monta o <video> primeiro e anexa o filho depois — a
+         * essa altura o navegador ja rodou o algoritmo de selecao de recurso e desistiu.
+         * Resultado: `networkState === 3` (NETWORK_NO_SOURCE), `readyState === 0`, o arquivo
+         * nunca chega a ser pedido na rede, e a tela fica branca sem nenhum erro. O poster
+         * carrega (200) e mesmo assim nao pinta, porque o elemento esta em estado de "sem fonte".
+         *
+         * O tema do Keycloak nao tem esse problema porque monta o <video> por JS, com
+         * appendChild — o filho ja esta la quando o elemento entra no documento.
+         */
+        src="/hero-loop.mp4"
         className="absolute inset-0 h-full w-full object-cover"
-      >
-        <source src="/hero-loop.mp4" type="video/mp4" />
-      </video>
+      />
 
       {/* O véu entra entre o vídeo e o cartão: sem ele o texto perde contraste conforme o quadro
           muda, e o cartão flutua sobre imagem em movimento. */}
