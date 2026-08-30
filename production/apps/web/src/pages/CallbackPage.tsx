@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "design-system";
 import { userManager } from "../auth/oidc.js";
-import logoLockup from "../assets/logo-lockup.png";
-import logoLockupDark from "../assets/logo-lockup-dark.png";
+import { TelaDeEntrada } from "./TelaDeEntrada";
 
 /**
  * Alvo real do `redirect_uri` do Keycloak — troca o `code` da URL pelo token via PKCE
@@ -69,33 +68,29 @@ export function CallbackPage() {
   if (error) {
     const { titulo, detalhe } = explicar(error);
     return (
-      <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-        <div className="flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
-          <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-auto w-40" />
-          <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
-          <div className="text-center">
-            <p className="font-sans text-sm font-semibold text-text">{titulo}</p>
-            <p className="mt-1 font-sans text-[13px] text-text-soft">{detalhe}</p>
-          </div>
-          <Button
-            type="button"
-            className="w-full justify-center"
-            onClick={() => {
-              void navigate({ to: "/login" });
-            }}
-          >
-            Entrar de novo
-          </Button>
+      <TelaDeEntrada>
+        <div className="text-center">
+          <p className="font-sans text-sm font-semibold text-text">{titulo}</p>
+          <p className="mt-1 font-sans text-[13px] text-text-soft">{detalhe}</p>
         </div>
-      </div>
+        <Button
+          type="button"
+          className="w-full justify-center"
+          onClick={() => {
+            void navigate({ to: "/login" });
+          }}
+        >
+          Entrar de novo
+        </Button>
+      </TelaDeEntrada>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <TelaDeEntrada>
       <p className="font-sans text-[13px] text-text-soft" role="status">
         Concluindo login…
       </p>
-    </div>
+    </TelaDeEntrada>
   );
 }
