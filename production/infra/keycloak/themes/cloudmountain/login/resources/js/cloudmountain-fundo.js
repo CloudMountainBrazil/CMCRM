@@ -37,8 +37,57 @@
     }
   }
 
+  /*
+   * A ABA DO NAVEGADOR também é a tela de entrada.
+   *
+   * O `<title>` que o Keycloak escreve vem do realm — e o realm é UM só para os três produtos,
+   * então as três abas diziam "CloudMountain". O favicon era pior: o template aponta para
+   * `img/favicon.ico`, que este tema não tem, e quem respondia era o ícone padrão herdado do
+   * Keycloak. Ou seja, a aba não dizia em qual produto a pessoa está entrando, e o ícone não
+   * era de ninguém.
+   *
+   * Os títulos são os MESMOS que cada aplicação usa no próprio `index.html` — a aba do login
+   * tem de parecer a aba do produto, não uma variação dela. Sem `client_id` (erro, sessão
+   * expirada) fica a marca da casa, que é a resposta certa quando não se sabe de onde a pessoa
+   * veio — a mesma regra que já vale para a logo e para a paleta.
+   */
+  var IDENTIDADE = {
+    cmcrm: { titulo: "CMCRM", icone: "favicon-cmcrm.png" },
+    presales: { titulo: "Pre-Sales Compliance Platform", icone: "favicon-presales.png" },
+    cmsaas: { titulo: "CMSaaS Manager", icone: "favicon-cmsaas.png" },
+    cloudmountain: { titulo: "CloudMountain", icone: "favicon-cloudmountain.png" },
+  };
+
+  function aplicarIdentidadeDaAba(produto) {
+    var id = IDENTIDADE[produto] || IDENTIDADE.cloudmountain;
+    try {
+      document.title = id.titulo;
+    } catch (e) {
+      /* título é acessório: se falhar, a tela continua funcionando */
+    }
+    try {
+      /*
+       * Remove TODOS os `rel~=icon` antes de inserir o próprio: o template do keycloak.v2 já
+       * escreveu o dele, e navegador que encontra dois costuma ficar com o primeiro. Trocar o
+       * `href` do existente resolveria o caso de um; apagar e reinserir resolve o de qualquer
+       * quantidade, inclusive a que uma versão futura do Keycloak resolver escrever.
+       */
+      var antigos = document.querySelectorAll('link[rel~="icon"], link[rel="shortcut icon"]');
+      for (var i = 0; i < antigos.length; i++) antigos[i].parentNode.removeChild(antigos[i]);
+      var link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/png";
+      link.href = assetUrl(id.icone);
+      document.head.appendChild(link);
+    } catch (e) {
+      /* idem: sem ícone a pessoa entra do mesmo jeito */
+    }
+  }
+
   function init() {
-    document.documentElement.setAttribute("data-produto", produtoAtual());
+    var produto = produtoAtual();
+    document.documentElement.setAttribute("data-produto", produto);
+    aplicarIdentidadeDaAba(produto);
 
     /*
      * `prefers-reduced-motion` não é preferência estética: quem liga isso costuma ter motivo
