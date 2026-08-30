@@ -8,18 +8,32 @@ import logoLockup from "../assets/logo-lockup.png";
 import logoLockupDark from "../assets/logo-lockup-dark.png";
 
 const loginSchema = z.object({
-  email: z.string().min(1, "Informe o e-mail.").email("Informe um e-mail válido."),
-  senha: z.string().min(1, "Informe a senha."),
+  usuario: z.string().min(1, "Informe o nome de usuário ou e-mail."),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 /**
- * `/login` — formulário real (Fase 5, doc 08). O protótipo não tem backend
- * de autenticação: qualquer combinação válida (e-mail bem formado + senha
- * não vazia) é aceita, já que o objetivo aqui é validar o fluxo de formulário
- * (React Hook Form + Zod) e o guard de rota herdado da Fase 4, não credenciais
- * reais.
+ * `/login` — a mesma tela de entrada dos três produtos, encenada.
+ *
+ * Até a F14 esta tela era um formulário próprio, com E-mail e Senha, cartão branco e nada mais.
+ * Isso deixou de ser aceitável quando a F13 unificou a entrada dos três produtos num Keycloak só:
+ * o protótipo é onde as telas são AVALIADAS, e uma tela de entrada que não se parece com a tela
+ * de entrada de verdade faz a avaliação julgar outra coisa. A queixa que originou esta mudança
+ * foi exatamente essa — "as telas estão diferentes".
+ *
+ * O que ela reproduz da tela real (`production/infra/keycloak/themes/cloudmountain/`):
+ * o vídeo da montanha ao fundo com o véu por cima, o cartão centralizado com a logo do produto,
+ * UM campo de identificação (a tela real pergunta a senha só no passo seguinte, por causa do
+ * scope `organization` do realm) e o rodapé "Powered by CloudMountain".
+ *
+ * O que ela NÃO reproduz, de propósito: o "Licensed to" com a logo do cliente. Aquilo vem de uma
+ * consulta real ao CMSaaS sobre uma instalação real — aqui não há instalação nenhuma, e desenhar
+ * a marca de um cliente inventado seria fabricar dado numa tela feita para avaliar dado.
+ *
+ * O protótipo continua sem backend de autenticação: qualquer identificação não vazia entra. O
+ * campo de senha saiu porque a tela real também não o mostra aqui, não porque a senha deixou de
+ * importar.
  */
 export function LoginPage() {
   const navigate = useNavigate();
@@ -35,36 +49,53 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-neutral-50 px-4">
-      <div className="flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-4">
+      {/*
+        `aria-hidden` porque é decoração: um leitor de tela anunciando "vídeo" antes do campo de
+        entrada só atrapalha quem precisa entrar. `muted` + arquivo sem trilha de áudio é o que
+        faz o navegador permitir o autoplay sem interação; `playsInline` impede o iOS de abrir em
+        tela cheia. Mesmos atributos, pelos mesmos motivos, que `cloudmountain-fundo.js` usa na
+        tela real.
+      */}
+      <video
+        aria-hidden="true"
+        autoPlay
+        muted
+        loop
+        playsInline
+        poster="/hero-poster.webp"
+        className="absolute inset-0 h-full w-full object-cover"
+      >
+        <source src="/hero-loop.mp4" type="video/mp4" />
+      </video>
+
+      {/* O véu vem entre o vídeo e o cartão: sem ele o texto perde contraste conforme o quadro
+          muda, e o cartão flutua sobre imagem em movimento. */}
+      <div aria-hidden="true" className="absolute inset-0 bg-white/45 dark:bg-black/55" />
+
+      <div className="relative z-10 flex w-full max-w-[380px] flex-col items-center gap-5 rounded-lg border border-border bg-surface p-8 shadow-ds-card">
         <img src={logoLockup} alt="CMCRM" className="brand-lockup-light h-auto w-40" />
         <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
         <div className="text-center">
-          <h1 className="font-sans text-lg font-semibold text-text">CMCRM</h1>
+          <h1 className="font-sans text-lg font-semibold text-text">Entrar na sua conta</h1>
           <p className="mt-1 font-sans text-[13px] text-text-soft">Protótipo navegável — Gate D</p>
         </div>
 
         <form className="flex w-full flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <Field label="E-mail" htmlFor="login-email" error={Boolean(errors.email)} help={errors.email?.message}>
+          <Field
+            label="Nome de usuário ou e-mail"
+            htmlFor="login-usuario"
+            error={Boolean(errors.usuario)}
+            help={errors.usuario?.message}
+          >
             <Input
-              id="login-email"
-              type="email"
+              id="login-usuario"
+              type="text"
               autoComplete="username"
               placeholder="voce@empresa.com"
-              error={Boolean(errors.email)}
-              aria-invalid={Boolean(errors.email)}
-              {...register("email")}
-            />
-          </Field>
-          <Field label="Senha" htmlFor="login-senha" error={Boolean(errors.senha)} help={errors.senha?.message}>
-            <Input
-              id="login-senha"
-              type="password"
-              autoComplete="current-password"
-              placeholder="••••••••"
-              error={Boolean(errors.senha)}
-              aria-invalid={Boolean(errors.senha)}
-              {...register("senha")}
+              error={Boolean(errors.usuario)}
+              aria-invalid={Boolean(errors.usuario)}
+              {...register("usuario")}
             />
           </Field>
           <Button type="submit" className="w-full justify-center">
@@ -75,6 +106,16 @@ export function LoginPage() {
         <Link to="/setup/welcome" className="font-sans text-[12px] font-medium text-accent hover:underline">
           Ainda não tem uma organização? Iniciar configuração
         </Link>
+      </div>
+
+      {/* Rodapé de marca, na mesma anatomia da tela real: rótulo minúsculo em versalete sobre a
+          marca da casa. A versão de assinatura branca, porque o scrim atrás dela é escuro nos
+          dois temas — igual ao tema do Keycloak. */}
+      <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
+        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
+          Powered by
+        </span>
+        <img src="/logo-cloudmountain.png" alt="CloudMountain" className="block h-8 w-auto opacity-85" />
       </div>
     </div>
   );
