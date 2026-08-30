@@ -143,7 +143,8 @@
      que o espelha a mao em `--cmcrm-font` porque roda noutro processo e nao importa este arquivo.
      Os dois precisam mudar juntos, ou a tela de login volta a destoar do app que ela autentica. */
   --font-ui:
-    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
   --radius: 6px;
   --shadow-card: 0 1px 2px rgba(22, 50, 79, 0.06), 0 1px 8px rgba(22, 50, 79, 0.05);
   --shadow-panel: -4px 0 24px rgba(22, 50, 79, 0.12);
