@@ -262,6 +262,38 @@ describe("system_info", () => {
     expect(info.memory_used_mb).toBeLessThanOrEqual(info.total_memory_mb);
     expect(info.node_version).toBe(process.version);
   });
+
+  // F12 — o disco. Escrito pela ótica do que NÃO pode sair, porque o defeito plausível aqui é
+  // silencioso: uma conta errada de blocos não quebra o heartbeat, só enche o medidor da tela do
+  // CMSaaS com um número que ninguém confere contra o `df`.
+  it("não reporta disco impossível", () => {
+    const info = coletarSystemInfo();
+
+    // Ausente é resposta legítima (um filesystem que recuse `statfs`), mas AUSENTE é diferente de
+    // ZERO: um total zerado viraria divisão por zero do outro lado.
+    if (info.disk_total_mb === undefined) {
+      expect(info.disk_used_mb).toBeUndefined();
+      return;
+    }
+
+    expect(info.disk_total_mb).toBeGreaterThan(0);
+    expect(info.disk_used_mb).toBeDefined();
+    // Um "usado" negativo (bfree > blocks, que filesystem de rede chega a reportar) desenharia
+    // barra invertida.
+    expect(info.disk_used_mb!).toBeGreaterThanOrEqual(0);
+    expect(info.disk_used_mb!).toBeLessThanOrEqual(info.disk_total_mb!);
+    // Se a unidade escapar (bytes no lugar de MB), o número fura qualquer disco real que exista.
+    expect(info.disk_total_mb!).toBeLessThan(1024 * 1024 * 100);
+  });
+
+  it("não deixa o disco derrubar o resto do heartbeat", () => {
+    // A coleta inteira precisa continuar respondendo mesmo que a de disco não tenha resposta: o
+    // que não pode acontecer é uma instalação sumir do painel por causa de uma métrica opcional.
+    expect(() => coletarSystemInfo()).not.toThrow();
+    const info = coletarSystemInfo();
+    expect(info.total_memory_mb).toBeGreaterThan(0);
+    expect(info.node_version).toBe(process.version);
+  });
 });
 
 describe("o nível do pino chega como número, e isso trocava o sinal na tela", () => {
