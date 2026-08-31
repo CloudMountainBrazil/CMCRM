@@ -39,6 +39,17 @@ export const EVENTOS = [
   "proposal_sent",
   "proposal_accepted",
   "proposal_rejected",
+  // Item 18 do catalogo: a resposta do CLIENTE depois que a proposta foi liberada.
+  //
+  // Evento PROPRIO, e nao reuso de `proposal_rejected`, por decisao explicita do dono
+  // (31/08/2026). `proposal_rejected` ja significa "a aprovacao INTERNA recusou" — os dois casos
+  // sao lidos por pessoas diferentes e levam a acoes opostas: um pede correcao e reenvio, o
+  // outro encerra o negocio. Reusar o nome faria a timeline pintar os dois com a mesma cor e o
+  // mesmo rotulo, e nao haveria como distinguir depois nem no historico.
+  //
+  // O par positivo NAO precisou de nome novo: `proposal_accepted` ja existia no vocabulario
+  // desde a F3 e nunca tinha sido emitido por ninguem.
+  "proposal_declined",
   "completed",
   "sla_breached",
 ] as const;
@@ -64,6 +75,11 @@ export const MARCO_POR_PADRAO: Record<NomeDeEvento, boolean> = {
   proposal_sent: false,
   proposal_accepted: false,
   proposal_rejected: false,
+  // Simetrico ao `proposal_accepted` de proposito: os dois sao o MESMO fato visto dos dois lados
+  // (o cliente respondeu), e tratar um como marco e o outro como atividade faria a timeline dar
+  // pesos diferentes a ganhar e a perder. Se o dono quiser aviso ao vendedor, os dois mudam
+  // juntos — nao so o negativo.
+  proposal_declined: false,
   completed: true,
   sla_breached: true,
 };
@@ -111,6 +127,11 @@ export const TRANSICAO: Record<NomeDeEvento, EstadoRemoto | null> = {
   proposal_sent: null,
   proposal_accepted: null,
   proposal_rejected: null,
+  // `null`: a resposta do cliente nao mexe no estado da DEMANDA de pre-vendas, que ja se
+  // encerrou quando a proposta foi liberada. Quem passa a ganha/perdida e a OPORTUNIDADE, no
+  // CRM, por caminho proprio (`opportunities.status`) — este evento so torna a resposta visivel
+  // na timeline de quem acompanha.
+  proposal_declined: null,
   sla_breached: null,
 };
 
@@ -504,6 +525,8 @@ export function tituloDoMarco(evento: NomeDeEvento, oportunidade: string): strin
       return `A proposta de ${oportunidade} foi aceita`;
     case "proposal_rejected":
       return `A proposta de ${oportunidade} foi recusada`;
+    case "proposal_declined":
+      return `O cliente recusou a proposta de ${oportunidade}`;
     default:
       return `Novidade na demanda de ${oportunidade}`;
   }

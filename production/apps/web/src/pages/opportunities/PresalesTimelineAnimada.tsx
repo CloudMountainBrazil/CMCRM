@@ -50,6 +50,14 @@ const COR_DO_EVENTO: Record<string, CorEvento> = {
   proposal_sent: "azul",
   returned: "amarelo",
   sla_breached: "vermelho",
+  // Vermelho, e nao cinza como o `proposal_rejected` logo abaixo: perder o negocio e o unico
+  // desfecho NEGATIVO e FINAL desta trilha, e precisa ser tao visivel quanto o verde do
+  // `proposal_accepted`, que e o desfecho positivo. O `proposal_rejected` continua cinza porque
+  // e um passo lateral interno — a proposta volta para correcao, o negocio segue vivo.
+  //
+  // Isso amplia a leitura do vermelho de "atrasada" para "atrasada ou perdida". A alternativa
+  // seria uma sexta cor, que quebraria as 5 pedidas no desenho da F4.
+  proposal_declined: "vermelho",
   reassigned: "cinza",
   cancellation_ack: "cinza",
   proposal_rejected: "cinza",

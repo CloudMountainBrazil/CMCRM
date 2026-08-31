@@ -253,3 +253,54 @@ describe("cdc16 F5 — o prazo que viaja no evento (D19)", () => {
     expect(MARCOS_FORTES.has("sla_breached")).toBe(false);
   });
 });
+
+/**
+ * Item 18 do catálogo Reforma CloudMountain — a resposta do CLIENTE.
+ *
+ * O que estes testes travam é a DISTINÇÃO entre os dois "recusou". Um teste que só afirmasse que
+ * `proposal_declined` é aceito continuaria verde se alguém, um dia, decidisse fazer os dois nomes
+ * apontarem para o mesmo rótulo ou a mesma cor — que é exatamente o erro que o dono pediu para
+ * evitar. Por isso cada caso abaixo compara o par, em vez de olhar o novo sozinho.
+ */
+describe("item 18 — a resposta do cliente é um evento próprio", () => {
+  const agora = new Date().toISOString();
+
+  it("aceita `proposal_declined` como evento do contrato", () => {
+    const r = validarEvento({ event: "proposal_declined", occurred_at: agora });
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.valor.event).toBe("proposal_declined");
+  });
+
+  it("NÃO é o mesmo evento que `proposal_rejected` — os dois existem, separados", () => {
+    expect(EVENTOS).toContain("proposal_declined");
+    expect(EVENTOS).toContain("proposal_rejected");
+    expect(EVENTOS.filter((e) => e === "proposal_declined")).toHaveLength(1);
+  });
+
+  it("o par positivo já existia e continua existindo", () => {
+    expect(EVENTOS).toContain("proposal_accepted");
+    const r = validarEvento({ event: "proposal_accepted", occurred_at: agora });
+    expect(r.ok).toBe(true);
+  });
+
+  it("não mexe no estado da demanda: a de pré-vendas já acabou quando a proposta saiu", () => {
+    expect(TRANSICAO.proposal_declined).toBeNull();
+    expect(TRANSICAO.proposal_accepted).toBeNull();
+  });
+
+  it("ganhar e perder pesam igual: os dois são atividade, nunca um marco e o outro não", () => {
+    expect(MARCO_POR_PADRAO.proposal_declined).toBe(MARCO_POR_PADRAO.proposal_accepted);
+  });
+
+  it("não vira e-mail: `MARCOS_FORTES` continua sendo só os três do §2.8", () => {
+    expect(MARCOS_FORTES.has("proposal_declined")).toBe(false);
+    expect(MARCOS_FORTES.has("proposal_accepted")).toBe(false);
+  });
+
+  it("o aviso diz QUEM recusou — senão não haveria como distinguir do outro", () => {
+    const doCliente = tituloDoMarco("proposal_declined", "Oportunidade X");
+    const interno = tituloDoMarco("proposal_rejected", "Oportunidade X");
+    expect(doCliente).not.toBe(interno);
+    expect(doCliente.toLowerCase()).toContain("cliente");
+  });
+});

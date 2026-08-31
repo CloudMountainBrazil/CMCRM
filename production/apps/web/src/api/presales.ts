@@ -154,6 +154,8 @@ export const ROTULO_DO_EVENTO: Record<string, string> = {
   proposal_sent: "Proposta enviada ao cliente",
   proposal_accepted: "Proposta aceita",
   proposal_rejected: "Proposta recusada",
+  // O rotulo diz QUEM recusou, porque e a unica coisa que separa este evento do de cima.
+  proposal_declined: "Recusada pelo cliente",
   sla_breached: "Prazo vencido",
 };
 
