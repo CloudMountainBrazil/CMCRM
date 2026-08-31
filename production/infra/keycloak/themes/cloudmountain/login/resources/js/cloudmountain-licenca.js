@@ -30,7 +30,25 @@
    * Um `client_id` fora do mapa não desenha "Licensed to" — o que é a resposta certa: preferir
    * não afirmar a afirmar o cliente errado.
    * ---------------------------------------------------------------------------------- */
-  var CMSAAS = "https://192.168.3.182";
+  /*
+   * O endereco do CMSaaS acompanha a ROTA por onde a pessoa chegou, em vez de ser um IP fixo.
+   *
+   * Achado real de 31/08/2026: com o IP escrito a mao, quem entrava pelo nome do Tailscale via
+   * o "Licensed to" SUMIR dos tres produtos. O certificado do Tailscale (Let's Encrypt) cobre o
+   * nome, nao o endereco IP, entao a chamada abaixo morria em ERR_CERT_AUTHORITY_INVALID -- e
+   * como o `.catch` desta funcao engole a falha de proposito (o rodape nao pode derrubar a tela
+   * de login), o bloco simplesmente nao era desenhado, sem erro nenhum a vista.
+   *
+   * A regra e a mesma que `apps/web/src/api/base-url.ts` e `auth/oidc.ts` ja usam do lado do
+   * produto: a rota decide o host. Aqui nao da para trocar so o hostname, porque o CMSaaS mora
+   * em OUTRA maquina -- entao o mapa e explicito.
+   */
+  var CMSAAS = (function () {
+    var h = window.location.hostname;
+    if (/\.ts\.net$/.test(h)) return "https://saasmanager-01.tail7af88b.ts.net";
+    if (/^100\./.test(h)) return "https://100.123.127.33";
+    return "https://192.168.3.182";
+  })();
 
   var INSTALACAO_POR_CLIENTE = {
     "cmcrm-web": "inst_bed57121b7635e0c",
