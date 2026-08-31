@@ -69,7 +69,7 @@ export function LeadDetailPage() {
             / Lead — WhatsApp
           </p>
           <h1 className="mt-1 text-xl font-semibold text-text">{lead.contactName ?? "Contato não identificado"}</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {lead.channelHandle} · Origem: {lead.origin}
           </p>
         </div>
@@ -77,16 +77,16 @@ export function LeadDetailPage() {
       </div>
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Mensagem original</h4>
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Mensagem original</h4>
         <p className="font-sans text-xs text-text">{lead.message}</p>
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Recebida em {new Date(lead.createdAt).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
         </p>
       </div>
 
       {lead.ambiguousMatches && lead.ambiguousMatches.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-ds border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-warning">Possíveis empresas correspondentes</h4>
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-warning">Possíveis empresas correspondentes</h4>
           <p className="font-sans text-xs text-text">
             {lead.ambiguousMatches.length} correspondência(s) ambígua(s) — resolva a associação na fila de Comunicações.
           </p>

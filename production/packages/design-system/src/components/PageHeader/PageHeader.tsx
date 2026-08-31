@@ -7,7 +7,7 @@ import { cx } from "../../utils/cx";
  * O inventário achou **18 cabeçalhos montados à mão** em `apps/web`, todos repetindo
  * `<div className="flex flex-wrap items-start justify-between gap-4">` + `<h1 className="text-xl
  * font-semibold text-text">` + um parágrafo de subtítulo com sua própria escala. Como cada tela
- * escolhia a sua, o mesmo papel aparecia em `text-[13px]`, `text-sm` e `text-xs` conforme a
+ * escolhia a sua, o mesmo papel aparecia em `text-xs`, `text-sm` e `text-xs` conforme a
  * página, e algumas telas empilhavam a ação abaixo do título enquanto outras a alinhavam à
  * direita.
  *
@@ -40,13 +40,13 @@ export function PageHeader({ title, subtitle, eyebrow, actions, className }: Pag
     <header className={cx("flex flex-wrap items-start justify-between gap-4", className)}>
       <div className="min-w-0">
         {eyebrow ? (
-          <div className="font-sans text-[11px] font-medium tracking-wide text-text-muted uppercase">
+          <div className="font-sans text-denso font-medium tracking-wide text-text-muted uppercase">
             {eyebrow}
           </div>
         ) : null}
         <h1 className="text-xl font-semibold text-text">{title}</h1>
         {subtitle ? (
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">{subtitle}</p>
+          <p className="mt-0.5 font-sans text-xs text-text-soft">{subtitle}</p>
         ) : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}

@@ -257,7 +257,7 @@ export function CompaniesPage() {
       accessorFn: (row) => row.name,
       cell: ({ row }) => (
         <span className="flex items-center gap-2 font-semibold text-text">
-          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist text-[8.5px] font-bold text-accent">
+          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist text-micro font-bold text-accent">
             {row.original.name
               .split(/\s+/)
               .slice(0, 2)
@@ -335,7 +335,7 @@ export function CompaniesPage() {
               : null;
         if (!range && !company.businessSize) return <span className="text-text-muted">—</span>;
         return (
-          <div className="flex flex-col text-[11px]">
+          <div className="flex flex-col text-denso">
             {company.businessSize ? (
               <span className="text-text">{company.businessSize}</span>
             ) : null}
@@ -457,7 +457,7 @@ export function CompaniesPage() {
             desta fase.
           */}
           {carteira.note ? (
-            <p className="mt-3 font-sans text-[11px] text-text-muted">{carteira.note}</p>
+            <p className="mt-3 font-sans text-denso text-text-muted">{carteira.note}</p>
           ) : null}
         </SectionCard>
       )}
@@ -535,7 +535,7 @@ export function CompaniesPage() {
           <Button
             type="button"
             variant="secondary"
-            className="h-7 px-2.5 text-[12px]"
+            className="h-7 px-2.5 text-xs"
             onClick={handleBulkAssignOwner}
             disabled={assigning || !bulkOwnerId}
           >

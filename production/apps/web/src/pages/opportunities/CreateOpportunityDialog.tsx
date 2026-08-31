@@ -152,7 +152,7 @@ export function CreateOpportunityDialog({
             }}
           />
           {companyName ? (
-            <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p>
+            <p className="mt-1 font-sans text-denso text-text-muted">Selecionada: {companyName}</p>
           ) : null}
         </Field>
         <Field label="Valor (opcional)" htmlFor="opportunity-value">

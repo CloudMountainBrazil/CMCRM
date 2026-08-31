@@ -78,7 +78,7 @@ export function AssociationDialog({
     >
       <div className="flex max-h-[55vh] flex-col gap-3.5 overflow-y-auto">
         <div>
-          <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Empresa</div>
+          <div className="mb-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Empresa</div>
           {hasAmbiguousMatches ? (
             <div className="flex flex-col gap-1.5">
               {lead!.ambiguousMatches!.map((match) => {
@@ -95,7 +95,7 @@ export function AssociationDialog({
                     />
                     <span>
                       <span className="block font-semibold text-text">{company.name}</span>
-                      <span className="text-[11px] text-text-muted">Confiança: {Math.round(match.confidence * 100)}%</span>
+                      <span className="text-denso text-text-muted">Confiança: {Math.round(match.confidence * 100)}%</span>
                     </span>
                   </label>
                 );
@@ -130,7 +130,7 @@ export function AssociationDialog({
 
         {resolvedCompanyId ? (
           <div>
-            <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Oportunidade</div>
+            <div className="mb-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Oportunidade</div>
             <select
               aria-label="Oportunidade"
               value={opportunityChoice}

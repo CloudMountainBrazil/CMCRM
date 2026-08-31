@@ -57,7 +57,7 @@ export function GroupDetailPage() {
             / {group.name}
           </p>
           <h1 className="mt-1 text-xl font-semibold text-text">{group.name}</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {group.sector} · {group.classification} · Responsável: {ownerName}
           </p>
         </div>
@@ -66,14 +66,14 @@ export function GroupDetailPage() {
 
       {group.summary ? (
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Resumo</h4>
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Resumo</h4>
           <p className="font-sans text-xs text-text">{group.summary}</p>
         </div>
       ) : null}
 
       {group.risks && group.risks.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-ds border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-warning">Riscos</h4>
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-warning">Riscos</h4>
           <ul className="list-inside list-disc font-sans text-xs text-text">
             {group.risks.map((risk) => (
               <li key={risk}>{risk}</li>
@@ -83,7 +83,7 @@ export function GroupDetailPage() {
       ) : null}
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Empresas do grupo ({companies.length})</h4>
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Empresas do grupo ({companies.length})</h4>
         <div className="flex flex-col divide-y divide-border">
           {companies.map((company) => {
             const openValue = data.opportunities

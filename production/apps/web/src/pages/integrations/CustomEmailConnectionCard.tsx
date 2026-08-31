@@ -127,14 +127,14 @@ export function CustomEmailConnectionCard({
     <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="font-sans text-xs font-semibold text-text">{title}</span>
           <span className="font-sans text-xs text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
 
       {connection.username ? (
-        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-[11px] text-text-muted">
+        <div className="flex flex-col gap-1 border-t border-border pt-2 font-sans text-denso text-text-muted">
           <span>Usuário: {connection.username}</span>
           <span>
             IMAP: {connection.imapHost} · SMTP: {connection.smtpHost}
@@ -145,13 +145,13 @@ export function CustomEmailConnectionCard({
 
       {banner ? (
         <p
-          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans text-denso ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
+        <InlineError message={connection.errorMessage} className="break-words text-denso" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">
@@ -252,7 +252,7 @@ function CustomEmailConnectionDialog({
     >
       <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(onSubmit)}>
         <div className="flex flex-col gap-2.5">
-          <span className="font-sans text-[13px] font-semibold text-text">IMAP (recebimento)</span>
+          <span className="font-sans text-xs font-semibold text-text">IMAP (recebimento)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -285,7 +285,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-2.5 border-t border-border pt-3">
-          <span className="font-sans text-[13px] font-semibold text-text">SMTP (envio)</span>
+          <span className="font-sans text-xs font-semibold text-text">SMTP (envio)</span>
           <div className="grid grid-cols-2 gap-3">
             <Field
               label="Host"
@@ -318,7 +318,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border pt-3">
-          <span className="font-sans text-[13px] font-semibold text-text">Credenciais</span>
+          <span className="font-sans text-xs font-semibold text-text">Credenciais</span>
           <Field
             label="Usuário"
             htmlFor="ce-username"
@@ -348,7 +348,7 @@ function CustomEmailConnectionDialog({
         </div>
 
         {submitError ? (
-          <InlineError message={submitError} className="break-words text-[11px]" />
+          <InlineError message={submitError} className="break-words text-denso" />
         ) : null}
 
         <Button type="submit" disabled={submitting}>

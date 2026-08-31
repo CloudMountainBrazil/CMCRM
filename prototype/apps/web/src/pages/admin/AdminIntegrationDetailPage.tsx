@@ -111,7 +111,7 @@ export function AdminIntegrationDetailPage({ provider }: { provider: Integration
       <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
           <Badge variant={badge.variant}>{badge.label}</Badge>
-          <span className="font-sans text-[11px] text-text-muted">{formatSyncLabel(integration.lastSyncAt)}</span>
+          <span className="font-sans text-denso text-text-muted">{formatSyncLabel(integration.lastSyncAt)}</span>
         </div>
 
         {status === "erro" ? (
@@ -161,7 +161,7 @@ function WhatsappNumbersTable({ numbers, users }: { numbers: WhatsappNumber[]; u
       <div className="overflow-x-auto rounded-ds border border-border">
         <table className="w-full border-collapse font-sans text-xs">
           <thead>
-            <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+            <tr className="border-b border-border text-left text-denso uppercase text-text-muted">
               <th className="px-3 py-2">Número</th>
               <th className="px-3 py-2">Tipo</th>
               <th className="px-3 py-2">Responsável</th>
@@ -257,7 +257,7 @@ function WhatsappTechnicalConfigForm() {
   return (
     <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-sans text-[13px] font-semibold text-text">Configuração técnica (Meta App)</span>
+        <span className="font-sans text-xs font-semibold text-text">Configuração técnica (Meta App)</span>
         {saved ? <Badge variant="success">Configurado</Badge> : <Badge variant="inactive">Não configurado</Badge>}
       </div>
       <p className="font-sans text-xs text-text-muted">

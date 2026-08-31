@@ -48,8 +48,8 @@ function IntegrationChoiceStep({
           className="flex items-center justify-between gap-3 rounded-ds border border-border p-3.5 text-left hover:bg-neutral-50 data-[selected=true]:border-accent data-[selected=true]:bg-mist"
         >
           <span className="flex flex-col gap-0.5">
-            <span className="font-sans text-[12.5px] font-semibold text-text">Conectar agora</span>
-            <span className="font-sans text-[11.5px] text-text-muted">{accountLabel}</span>
+            <span className="font-sans text-xs font-semibold text-text">Conectar agora</span>
+            <span className="font-sans text-denso text-text-muted">{accountLabel}</span>
           </span>
           {status === "conectado" ? <Badge variant="success">Selecionado</Badge> : null}
         </button>
@@ -60,12 +60,12 @@ function IntegrationChoiceStep({
           className="flex items-center justify-between gap-3 rounded-ds border border-border p-3.5 text-left hover:bg-neutral-50 data-[selected=true]:border-accent data-[selected=true]:bg-mist"
         >
           <span className="flex flex-col gap-0.5">
-            <span className="font-sans text-[12.5px] font-semibold text-text">Pular por enquanto</span>
-            <span className="font-sans text-[11.5px] text-text-muted">Conecte depois em Administração › Integrações.</span>
+            <span className="font-sans text-xs font-semibold text-text">Pular por enquanto</span>
+            <span className="font-sans text-denso text-text-muted">Conecte depois em Administração › Integrações.</span>
           </span>
           {status === "pulado" ? <Badge variant="inactive">Selecionado</Badge> : null}
         </button>
-        {errors.status ? <p className="font-sans text-[11px] text-danger">{errors.status.message}</p> : null}
+        {errors.status ? <p className="font-sans text-denso text-danger">{errors.status.message}</p> : null}
       </form>
     </SetupStepCard>
   );

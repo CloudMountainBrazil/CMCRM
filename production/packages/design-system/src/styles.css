@@ -29,6 +29,9 @@
  * — o valor real de cada tema continua vivendo só em tokens.css.
  */
 @theme {
+  /* Degraus densos abaixo de text-xs (12px) -- escala unica, doc de tipografia. */
+  --text-micro: 0.5625rem;  /* 9px  -- rotulo minusculo, versalete */
+  --text-denso: 0.625rem;   /* 10px -- texto secundario denso */
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-accent-contrast: var(--accent-contrast);
@@ -152,7 +155,6 @@
     font-family: var(--font-ui);
     background: var(--page-bg);
     color: var(--text);
-    font-size: 13px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }

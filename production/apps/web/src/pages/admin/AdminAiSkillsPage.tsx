@@ -56,7 +56,7 @@ export function AdminAiSkillsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-sans text-[13px] font-semibold text-text">{agent.name}</div>
+                <div className="font-sans text-xs font-semibold text-text">{agent.name}</div>
                 <p className="font-sans text-xs text-text-soft">{agent.description}</p>
               </div>
               <div className="flex flex-col items-end gap-1">
@@ -72,13 +72,13 @@ export function AdminAiSkillsPage() {
               {agent.skills.map((skill) => (
                 <span
                   key={skill}
-                  className="rounded-full bg-mist px-2 py-0.5 font-sans text-[11px] text-text-soft"
+                  className="rounded-full bg-mist px-2 py-0.5 font-sans text-denso text-text-soft"
                 >
                   {skill}
                 </span>
               ))}
             </div>
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-denso text-text-muted">
               Ferramentas: {agent.tools.join(", ")} · Autonomia baseline: {agent.autonomyLevel} (
               {agent.baselineActionLabel})
             </p>
@@ -90,7 +90,7 @@ export function AdminAiSkillsPage() {
                     : `/app/admin/ai/runs?agentKey=${agent.key}`
                 }
               >
-                <Button variant="secondary" className="h-7 px-2.5 text-[11px]">
+                <Button variant="secondary" className="h-7 px-2.5 text-denso">
                   Testar
                 </Button>
               </a>

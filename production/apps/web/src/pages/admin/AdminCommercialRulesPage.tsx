@@ -137,7 +137,7 @@ export function AdminCommercialRulesPage() {
         </label>
 
         {error ? <InlineError message={error} /> : null}
-        {saved ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
+        {saved ? <p className="font-sans text-xs text-success">Salvo.</p> : null}
         <Button
           variant="primary"
           className="self-start"
@@ -200,7 +200,7 @@ export function AdminCommercialRulesPage() {
             </tbody>
           </table>
         </div>
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Desconto acima de{" "}
           <span className="font-mono">
             {tiers.length > 0 ? `${Math.max(...tiers.map((tier) => tier.maxPercent))}%` : "—"}
@@ -208,7 +208,7 @@ export function AdminCommercialRulesPage() {
           não é coberto por nenhuma alçada: o envio da proposta é recusado, em vez de criar uma fila
           que ninguém poderia aprovar.
         </p>
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Quem decide uma faixa manual é sempre o gestor direto do vendedor que criou a proposta
           (equipe em Administração &gt; Equipes) — nunca qualquer usuário com a capacidade da faixa.
           Se o gestor direto não tiver a alçada exigida, não há hoje um "gestor do gestor" para

@@ -120,7 +120,7 @@ export function AdminPipelinesPage() {
     >
       <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface p-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-sans text-[13px] font-semibold text-text">{pipeline.name}</span>
+          <span className="font-sans text-xs font-semibold text-text">{pipeline.name}</span>
           {pipeline.isDefault ? <Badge variant="success">Padrão</Badge> : null}
         </div>
         <p className="font-sans text-xs text-text-muted">{stages.length} etapas: {stages.map((stage) => stage.name).join(" → ")}</p>
@@ -138,7 +138,7 @@ export function AdminPipelinesPage() {
                   <span className="font-sans text-xs font-medium text-text">
                     {stage.order}. {stage.name}
                   </span>
-                  <span className="font-sans text-[11px] text-text-muted">Entrada: {stage.entryCriteria}</span>
+                  <span className="font-sans text-denso text-text-muted">Entrada: {stage.entryCriteria}</span>
                 </div>
                 <Button variant="ghost" className="h-7 px-2.5 text-xs" onClick={() => openEdit(stage)}>
                   Editar

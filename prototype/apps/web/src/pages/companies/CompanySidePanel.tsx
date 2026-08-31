@@ -54,7 +54,7 @@ export function CompanySidePanel({
             </SidePanel.AIInsight>
           </SidePanel.Section>
           <SidePanel.Section>
-            <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
               Oportunidades
             </span>
             {companyOpportunities.length === 0 ? (
@@ -68,7 +68,7 @@ export function CompanySidePanel({
                   onClick={() => onOpenOpportunity(opportunity.id)}
                 >
                   <span className="font-sans text-xs font-semibold text-text">{opportunity.name}</span>
-                  <span className="font-sans text-[11px] text-text-muted">{formatCurrencyBRL(opportunity.value)}</span>
+                  <span className="font-sans text-denso text-text-muted">{formatCurrencyBRL(opportunity.value)}</span>
                 </button>
               ))
             )}

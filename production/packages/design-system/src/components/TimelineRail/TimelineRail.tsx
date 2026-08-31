@@ -168,7 +168,7 @@ export function TimelineRail({
               {item.label ? (
                 <span
                   className={cx(
-                    "absolute left-1/2 -top-3 whitespace-nowrap select-none text-[11px] text-text-muted",
+                    "absolute left-1/2 -top-3 whitespace-nowrap select-none text-denso text-text-muted",
                     labelClassName,
                   )}
                   style={{

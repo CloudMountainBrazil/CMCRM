@@ -155,7 +155,7 @@ function DockTabTrigger({ item, mouseX }: { item: TabItem; mouseX: MotionValue<n
         type="button"
         style={{ scale }}
         className={cx(
-          "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 font-sans text-[11px] font-medium text-text-soft",
+          "flex flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1.5 font-sans text-denso font-medium text-text-soft",
           "[&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:flex-shrink-0",
           "hover:bg-mist hover:text-text",
           "data-[state=active]:bg-mist data-[state=active]:font-semibold data-[state=active]:text-accent",

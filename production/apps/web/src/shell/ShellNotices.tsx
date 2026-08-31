@@ -77,17 +77,17 @@ export function ShellNotices() {
           className="flex items-start gap-3 border-b border-warning/30 bg-warning/10 px-4 py-2 lg:px-6"
         >
           <div className="min-w-0 flex-1">
-            <p className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+            <p className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
               Aviso do CMSaaS
               {aviso.audience === "admin_only" ? " — administradores" : ""}
             </p>
-            <p className="whitespace-pre-wrap font-sans text-[12.5px] text-text">{aviso.body}</p>
+            <p className="whitespace-pre-wrap font-sans text-xs text-text">{aviso.body}</p>
           </div>
           <div className="flex flex-shrink-0 items-center gap-1">
             <button
               type="button"
               onClick={() => navigate({ to: "/app/admin/subscription" })}
-              className="rounded-md px-2 py-1 font-sans text-[11.5px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
+              className="rounded-md px-2 py-1 font-sans text-denso text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
             >
               Ver na Subscrição
             </button>
@@ -95,7 +95,7 @@ export function ShellNotices() {
               type="button"
               aria-label="Dispensar este aviso"
               onClick={() => dispensar(aviso.id)}
-              className="rounded-md px-2 py-1 font-sans text-[11.5px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
+              className="rounded-md px-2 py-1 font-sans text-denso text-text-soft transition-colors hover:bg-neutral-100 hover:text-text"
             >
               Dispensar
             </button>

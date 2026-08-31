@@ -107,7 +107,7 @@ export function MeetingDetailPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-xl font-semibold text-text">{meeting.title}</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {formatMeetingDateLabel(meeting.scheduledAt)} · {meeting.companyName ?? "Interna"}
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}
           </p>
@@ -118,7 +118,7 @@ export function MeetingDetailPage() {
       </div>
 
       <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Participantes
         </h4>
         <p className="mt-1 font-sans text-xs text-text">
@@ -130,7 +130,7 @@ export function MeetingDetailPage() {
 
       {!meeting.recordingStorageKey ? (
         <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Gravação
           </h4>
           <p className="mt-1 font-sans text-xs text-text-soft">
@@ -178,7 +178,7 @@ export function MeetingDetailPage() {
       {meeting.status === "processada" ? (
         <div className="flex flex-col gap-3">
           <div className="rounded-ds border border-border bg-surface px-3.5 py-3">
-            <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
               Briefing real
             </h4>
             <p className="mt-1 font-sans text-xs text-text">{meeting.briefingSummary}</p>
@@ -189,7 +189,7 @@ export function MeetingDetailPage() {
                 ))}
               </ul>
             ) : null}
-            <p className="mt-2 font-sans text-[11px] text-text-muted">
+            <p className="mt-2 font-sans text-denso text-text-muted">
               Transcrição real via {meeting.transcriptProvider ?? "provider desconhecido"} (não é o
               provider default Deepgram Nova-3, sem diarização).
             </p>
@@ -198,12 +198,12 @@ export function MeetingDetailPage() {
           {/* Fase 7 do doc 14 — dupla análise: só aparece quando o Read.ai TAMBÉM mandou a dele para a mesma reunião (has_dual_analysis). */}
           {comparison ? (
             <div className="rounded-ds border border-accent bg-mist px-3.5 py-3">
-              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                 Dupla análise — CMCRM × Read.ai
               </h4>
               <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
-                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                     Gerado por IA · CMCRM
                   </span>
                   <p className="mt-1 font-sans text-xs text-text">
@@ -218,7 +218,7 @@ export function MeetingDetailPage() {
                   ) : null}
                 </div>
                 <div className="rounded-ds border border-border bg-surface px-3 py-2.5">
-                  <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+                  <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                     Gerado por IA · Read.ai
                   </span>
                   <p className="mt-1 font-sans text-xs text-text">
@@ -232,13 +232,13 @@ export function MeetingDetailPage() {
                     </ul>
                   ) : null}
                   {comparison.readai.topics.length > 0 ? (
-                    <p className="mt-2 font-sans text-[11px] text-text-muted">
+                    <p className="mt-2 font-sans text-denso text-text-muted">
                       Tópicos: {comparison.readai.topics.join(", ")}
                     </p>
                   ) : null}
                 </div>
               </div>
-              <p className="mt-2 font-sans text-[11px] text-text-muted">
+              <p className="mt-2 font-sans text-denso text-text-muted">
                 Recebido do Read.ai em {formatEventTimestamp(comparison.readai.receivedAt)}
               </p>
             </div>
@@ -246,7 +246,7 @@ export function MeetingDetailPage() {
 
           {meeting.transcriptText ? (
             <details className="rounded-ds border border-border bg-surface px-3.5 py-3">
-              <summary className="cursor-pointer font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <summary className="cursor-pointer font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                 Transcrição completa
               </summary>
               <p className="mt-2 whitespace-pre-wrap font-sans text-xs text-text">

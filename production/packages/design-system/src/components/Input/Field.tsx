@@ -18,7 +18,7 @@ export function Field({ label, htmlFor, help, error, className, children }: Fiel
       </label>
       {children}
       {help ? (
-        <span className={cx("font-sans text-[11px]", error ? "text-danger" : "text-text-muted")}>
+        <span className={cx("font-sans text-denso", error ? "text-danger" : "text-text-muted")}>
           {help}
         </span>
       ) : null}

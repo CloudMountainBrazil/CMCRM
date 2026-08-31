@@ -82,7 +82,7 @@ function MergeBanner({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-ds border border-accent bg-mist px-3.5 py-2.5">
-      <p className="font-sans text-[12.5px] text-text">
+      <p className="font-sans text-xs text-text">
         {undoDone ? (
           <>
             Merge desfeito: <strong>{lastMerge.loserTitle}</strong> foi recriada.
@@ -123,7 +123,7 @@ function CandidateList({
   onCompare: (candidate: DedupCandidateDto) => void;
 }) {
   if (loading) return <SkeletonStack widths={["40%", "80%", "60%"]} />;
-  if (loadError) return <InlineError message={loadError} className="text-[12.5px]" />;
+  if (loadError) return <InlineError message={loadError} className="text-xs" />;
   if (candidates.length === 0) {
     return (
       <EmptyState
@@ -140,11 +140,11 @@ function CandidateList({
           className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-3.5 py-3"
         >
           <div className="flex flex-col gap-0.5">
-            <span className="font-sans text-[13px] text-text">
+            <span className="font-sans text-xs text-text">
               <strong>{displayName(candidate.a)}</strong> ↔{" "}
               <strong>{displayName(candidate.b)}</strong>
             </span>
-            <span className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted">
+            <span className="flex items-center gap-1.5 font-sans text-denso text-text-muted">
               <Badge variant={candidate.reason === "nome_similar" ? "warning" : "inactive"}>
                 {REASON_LABEL[candidate.reason]}
               </Badge>
@@ -187,26 +187,26 @@ function ComparePreview({
   onConfirm: () => void;
 }) {
   if (previewLoading) return <SkeletonStack widths={["70%", "50%"]} />;
-  if (previewError) return <InlineError message={previewError} className="text-[12.5px]" />;
+  if (previewError) return <InlineError message={previewError} className="text-xs" />;
   if (!preview) return null;
   return (
     <div className="flex flex-col gap-2.5">
-      <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-[11.5px] text-text-soft">
+      <p className="rounded-ds border border-border bg-mist px-3 py-2 font-sans text-denso text-text-soft">
         {preview.rule}
       </p>
 
       <div>
-        <h3 className="mb-1 font-sans text-[11.5px] font-semibold uppercase tracking-wide text-text-muted">
+        <h3 className="mb-1 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Campos que vão mudar no vencedor
         </h3>
         {willChangeFields.length === 0 ? (
-          <p className="font-sans text-[12.5px] text-text-soft">
+          <p className="font-sans text-xs text-text-soft">
             Nenhum — o vencedor já tem todos os campos preenchidos.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
             {willChangeFields.map((change) => (
-              <li key={change.field} className="font-sans text-[12.5px] text-text">
+              <li key={change.field} className="font-sans text-xs text-text">
                 <strong>{change.field}</strong>: {displayValue(change.winnerValue)} →{" "}
                 {displayValue(change.loserValue)}
               </li>
@@ -216,17 +216,17 @@ function ComparePreview({
       </div>
 
       <div>
-        <h3 className="mb-1 font-sans text-[11.5px] font-semibold uppercase tracking-wide text-text-muted">
+        <h3 className="mb-1 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Vínculos que serão reatribuídos
         </h3>
         {preview.refCounts.length === 0 ? (
-          <p className="font-sans text-[12.5px] text-text-soft">
+          <p className="font-sans text-xs text-text-soft">
             Nenhum — a perdedora não tem nenhum vínculo hoje.
           </p>
         ) : (
           <ul className="flex flex-col gap-1">
             {preview.refCounts.map((ref) => (
-              <li key={`${ref.table}.${ref.column}`} className="font-sans text-[12.5px] text-text">
+              <li key={`${ref.table}.${ref.column}`} className="font-sans text-xs text-text">
                 <strong>{ref.count}</strong> em{" "}
                 <code>
                   {ref.table}.{ref.column}
@@ -374,7 +374,7 @@ export function DedupSection({ entityTable, noun }: DedupSectionProps) {
       ) : null}
 
       {actionError ? (
-        <InlineError message={actionError} variant="banner" className="text-[12px]" />
+        <InlineError message={actionError} variant="banner" className="text-xs" />
       ) : null}
 
       <CandidateList
@@ -447,17 +447,17 @@ function CompareCard({
       }
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+        <span className="font-sans text-xs font-semibold text-text">{title}</span>
         {onChoose ? (
-          <Button variant="ghost" className="h-6 px-2 text-[11px]" onClick={onChoose}>
+          <Button variant="ghost" className="h-6 px-2 text-denso" onClick={onChoose}>
             Usar esta como vencedora
           </Button>
         ) : null}
       </div>
-      <span className="font-sans text-[13px] font-semibold text-text">{displayName(record)}</span>
+      <span className="font-sans text-xs font-semibold text-text">{displayName(record)}</span>
       <dl className="flex flex-col gap-0.5">
         {recordEntries(record).map(([key, value]) => (
-          <div key={key} className="flex justify-between gap-2 font-sans text-[11.5px]">
+          <div key={key} className="flex justify-between gap-2 font-sans text-denso">
             <dt className="text-text-muted">{key}</dt>
             <dd className="truncate text-right text-text-soft">{displayValue(value)}</dd>
           </div>

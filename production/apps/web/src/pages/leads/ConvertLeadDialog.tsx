@@ -90,7 +90,7 @@ export function ConvertLeadDialog({ lead, onConverted }: ConvertLeadDialogProps)
             }}
           />
           {companyName ? (
-            <p className="mt-1 font-sans text-[11px] text-text-muted">Selecionada: {companyName}</p>
+            <p className="mt-1 font-sans text-denso text-text-muted">Selecionada: {companyName}</p>
           ) : null}
         </Field>
         <Field label="Nome da oportunidade" htmlFor="convert-lead-opportunity-name">

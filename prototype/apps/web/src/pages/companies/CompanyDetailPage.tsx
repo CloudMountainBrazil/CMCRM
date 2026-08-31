@@ -20,7 +20,7 @@ import { useCompaniesData } from "./useCompaniesData";
 function AccountCard({ title, aiMark, children }: { title: string; aiMark?: boolean; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+      <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
         {aiMark ? <span className="mr-1 font-bold text-accent">◆</span> : null}
         {title}
       </h4>
@@ -33,7 +33,7 @@ function ListRow({ name, meta }: { name: string; meta?: string }) {
   return (
     <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
       <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
+      {meta ? <span className="text-denso text-text-muted">{meta}</span> : null}
     </div>
   );
 }
@@ -42,7 +42,7 @@ function ClickableRow({ name, meta, onClick }: { name: string; meta?: string; on
   return (
     <button type="button" onClick={onClick} className="flex w-full items-center gap-2 py-0.5 text-left font-sans text-xs hover:text-accent">
       <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
+      {meta ? <span className="text-denso text-text-muted">{meta}</span> : null}
     </button>
   );
 }
@@ -143,7 +143,7 @@ export function CompanyDetailPage() {
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[19px] font-semibold text-text">{company.name}</h1>
+            <h1 className="text-lg font-semibold text-text">{company.name}</h1>
             <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>
           </div>
           <div className="flex gap-2">
@@ -278,7 +278,7 @@ export function CompanyDetailPage() {
                   <div className="flex flex-col">
                     {activityItems.map((item, index) => (
                       <div key={index} className="ml-1 flex gap-3 border-l-2 border-border py-1.5 pl-3.5 last:border-transparent">
-                        <span className="font-sans text-[10.5px] text-text-muted">{formatLastInteraction(item.date)}</span>
+                        <span className="font-sans text-denso text-text-muted">{formatLastInteraction(item.date)}</span>
                         <span className="font-sans text-xs text-text">{item.text}</span>
                       </div>
                     ))}

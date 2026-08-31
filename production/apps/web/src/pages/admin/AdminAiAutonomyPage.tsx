@@ -130,10 +130,10 @@ export function AdminAiAutonomyPage() {
       <SectionCard bodyClassName="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <div>
-            <h4 className="font-sans text-[13px] font-semibold text-text">
+            <h4 className="font-sans text-xs font-semibold text-text">
               IA habilitada para esta organização (N0)
             </h4>
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-denso text-text-muted">
               Desligando, nenhum agente chama nenhum provedor de IA — o produto continua funcional
               normalmente (doc 00 §5 regra 9).
             </p>
@@ -159,7 +159,7 @@ export function AdminAiAutonomyPage() {
       */}
       <AutonomyMeasurement />
 
-      <h3 className="mt-2 font-sans text-[13px] font-semibold text-text">Nível base por agente</h3>
+      <h3 className="mt-2 font-sans text-xs font-semibold text-text">Nível base por agente</h3>
 
       <div className="flex flex-col gap-2">
         {agents.map((agent) => (
@@ -169,8 +169,8 @@ export function AdminAiAutonomyPage() {
           >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="font-sans text-[13px] font-semibold text-text">{agent.name}</div>
-                <p className="font-sans text-[11px] text-text-muted">{agent.baselineActionLabel}</p>
+                <div className="font-sans text-xs font-semibold text-text">{agent.name}</div>
+                <p className="font-sans text-denso text-text-muted">{agent.baselineActionLabel}</p>
               </div>
               <Badge variant={agent.enabled ? "success" : "inactive"}>
                 {agent.enabled ? "Habilitado" : "Desabilitado"}
@@ -192,7 +192,7 @@ export function AdminAiAutonomyPage() {
               </select>
               <Button
                 variant="secondary"
-                className="h-8 px-2.5 text-[11px]"
+                className="h-8 px-2.5 text-denso"
                 disabled={savingKey === agent.key}
                 onClick={() => void handleAgentToggle(agent)}
               >

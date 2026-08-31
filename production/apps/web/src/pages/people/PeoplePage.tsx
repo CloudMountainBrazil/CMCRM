@@ -109,7 +109,7 @@ function FaixaDeCompletude({ summary }: { summary: PeopleSummaryDto | null }) {
         coisa, e a diferença entre "não mudou" e "ninguém mediu" é o assunto desta fase.
       */}
       {summary.note ? (
-        <p className="mt-3 font-sans text-[11px] text-text-muted">{summary.note}</p>
+        <p className="mt-3 font-sans text-denso text-text-muted">{summary.note}</p>
       ) : null}
     </SectionCard>
   );

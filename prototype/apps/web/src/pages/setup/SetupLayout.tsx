@@ -8,13 +8,13 @@ function SetupShell() {
   return (
     <div className="flex min-h-screen flex-col items-center bg-neutral-50 px-4 py-6 sm:py-10">
       <div className="flex w-full max-w-[620px] flex-col gap-4">
-        <h1 className="flex items-center gap-2 font-sans text-[13px] font-semibold text-text-soft">
+        <h1 className="flex items-center gap-2 font-sans text-xs font-semibold text-text-soft">
           <OrgMark />
           CMCRM · Configuração inicial
         </h1>
         <SetupStepper current={stepIndex} />
         <Outlet />
-        <p className="text-center font-sans text-[11px] text-text-muted">O progresso é salvo automaticamente.</p>
+        <p className="text-center font-sans text-denso text-text-muted">O progresso é salvo automaticamente.</p>
       </div>
     </div>
   );

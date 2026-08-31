@@ -81,7 +81,7 @@ export function OpportunitySidePanel({
 
           <SidePanel.Section>
             <div className="flex items-center justify-between">
-              <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Riscos</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Riscos</span>
               <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>{OPPORTUNITY_RISK_LABEL[riskLevel]}</Badge>
             </div>
             {opportunity.risks && opportunity.risks.length > 0 ? (

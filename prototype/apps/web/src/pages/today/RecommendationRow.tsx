@@ -46,7 +46,7 @@ export function RecommendationRow({ recommendation, recordLabel, onOpen, onDismi
           className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left sm:flex-row sm:items-baseline sm:gap-2"
         >
           <span className="font-sans text-xs font-semibold text-text sm:whitespace-nowrap">{recommendation.title}</span>
-          <span className="truncate font-sans text-[11px] text-text-muted">
+          <span className="truncate font-sans text-denso text-text-muted">
             <span className="font-bold text-accent" aria-hidden="true">
               ◆
             </span>{" "}
@@ -55,19 +55,19 @@ export function RecommendationRow({ recommendation, recordLabel, onOpen, onDismi
         </button>
       </div>
       <div className="flex items-center justify-between gap-2 pl-[52px] sm:contents sm:pl-0">
-        <span className="truncate font-sans text-[11px] text-text-soft sm:w-[100px] sm:flex-shrink-0 sm:text-right">{recordLabel}</span>
+        <span className="truncate font-sans text-denso text-text-soft sm:w-[100px] sm:flex-shrink-0 sm:text-right">{recordLabel}</span>
         <div className="flex flex-shrink-0 gap-1.5">
           <button
             type="button"
             onClick={onDismiss}
-            className="rounded border border-border px-2 py-1 font-sans text-[11px] font-medium text-text-soft hover:bg-neutral-100"
+            className="rounded border border-border px-2 py-1 font-sans text-denso font-medium text-text-soft hover:bg-neutral-100"
           >
             {dismissLabel}
           </button>
           <button
             type="button"
             onClick={onExecute}
-            className="rounded bg-accent px-2 py-1 font-sans text-[11px] font-semibold text-accent-contrast hover:bg-accent-hover"
+            className="rounded bg-accent px-2 py-1 font-sans text-denso font-semibold text-accent-contrast hover:bg-accent-hover"
           >
             {recommendation.actionLabel}
           </button>

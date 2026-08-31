@@ -72,8 +72,8 @@ export function AiStepPage() {
             onClick={() => setValue("modo", choice.value, { shouldValidate: true })}
             className="flex flex-col gap-1 rounded-ds border border-border p-3.5 text-left hover:bg-neutral-50 data-[selected=true]:border-accent data-[selected=true]:bg-mist"
           >
-            <span className="font-sans text-[12.5px] font-semibold text-text">{choice.title}</span>
-            <span className="font-sans text-[11.5px] text-text-muted">{choice.description}</span>
+            <span className="font-sans text-xs font-semibold text-text">{choice.title}</span>
+            <span className="font-sans text-denso text-text-muted">{choice.description}</span>
           </button>
         ))}
         {modo === "byo" ? (

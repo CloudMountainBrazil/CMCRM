@@ -36,7 +36,7 @@ export function Button({
     <Componente
       type={asChild ? undefined : type}
       className={cx(
-        "inline-flex h-[34px] items-center gap-1.5 rounded-ds border px-3.5 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45",
+        "inline-flex h-[34px] items-center gap-1.5 rounded-ds border px-3.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-45",
         variantClasses[variant],
         className,
       )}

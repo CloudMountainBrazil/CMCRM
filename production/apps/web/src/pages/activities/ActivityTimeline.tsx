@@ -100,7 +100,7 @@ export function ActivityTimeline({ companyId, opportunityId, personId }: Activit
                 <Badge variant="inactive">{KIND_LABEL[activity.kind]}</Badge>
                 <span className="text-xs font-semibold text-text">{activity.subject}</span>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-denso text-text-muted">
                 {new Date(activity.occurredAt).toLocaleString("pt-BR", {
                   day: "2-digit",
                   month: "2-digit",

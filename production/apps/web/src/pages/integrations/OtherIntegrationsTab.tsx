@@ -137,7 +137,7 @@ function IntegrationCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex max-w-2xl flex-col gap-1">
-          <span className="font-sans text-[13px] font-semibold text-text">{entry.name}</span>
+          <span className="font-sans text-xs font-semibold text-text">{entry.name}</span>
           <span className="font-sans text-xs text-text-soft">{entry.description}</span>
         </div>
         <Badge variant={entry.configured ? "success" : "inactive"}>
@@ -152,7 +152,7 @@ function IntegrationCard({
         produtos.
       */}
       {entry.unavailableReason ? (
-        <p className="rounded-ds border border-warning/50 bg-warning/5 p-3 font-sans text-[11px] text-text-soft">
+        <p className="rounded-ds border border-warning/50 bg-warning/5 p-3 font-sans text-denso text-text-soft">
           {entry.unavailableReason}
         </p>
       ) : null}
@@ -176,7 +176,7 @@ function IntegrationCard({
                 className="h-9 rounded-ds border border-border bg-surface px-3 font-sans text-sm text-text disabled:opacity-60"
               />
               {field.help ? (
-                <span className="font-sans text-[11px] text-text-muted">{field.help}</span>
+                <span className="font-sans text-denso text-text-muted">{field.help}</span>
               ) : null}
             </label>
           ))
@@ -205,7 +205,7 @@ function IntegrationCard({
       ) : null}
 
       {error ? <InlineError message={error} /> : null}
-      {saved && !error ? <p className="font-sans text-[12px] text-success">Salvo.</p> : null}
+      {saved && !error ? <p className="font-sans text-xs text-success">Salvo.</p> : null}
 
       {canConfigure ? (
         <Button
@@ -217,7 +217,7 @@ function IntegrationCard({
           {saving ? "Salvando…" : "Salvar"}
         </Button>
       ) : (
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Só o Administrador da Organização pode alterar integrações.
         </p>
       )}

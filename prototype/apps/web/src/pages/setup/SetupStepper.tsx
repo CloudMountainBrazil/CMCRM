@@ -14,7 +14,7 @@ export function SetupStepper({ current }: SetupStepperProps) {
         return (
           <li
             key={step.key}
-            className="flex items-center gap-1.5 font-sans text-[10.5px]"
+            className="flex items-center gap-1.5 font-sans text-denso"
             aria-current={isCurrent ? "step" : undefined}
           >
             <span

@@ -74,7 +74,7 @@ export function KpiCard({
       className={cx(CARD_SURFACE, "flex flex-col gap-1", CARD_PADDING[density], className)}
       data-slot="kpi-card"
     >
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans text-denso font-medium text-text-muted">{label}</span>
       {/*
         A variação fica COLADA ao valor, não empurrada para a borda oposta do cartão. A
         primeira versão usava `justify-between` (herdado de `StatTile`, desenhado para um
@@ -86,18 +86,18 @@ export function KpiCard({
         <span className="font-sans text-lg font-semibold text-text tabular-nums">
           {value}
           {scale ? (
-            <span className="ml-1 font-sans text-[11px] font-medium text-text-muted">{scale}</span>
+            <span className="ml-1 font-sans text-denso font-medium text-text-muted">{scale}</span>
           ) : null}
         </span>
         {delta ? (
           <span
-            className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}
+            className={cx("font-sans text-denso font-semibold", deltaTrendClasses[delta.trend])}
           >
             {delta.text}
           </span>
         ) : null}
       </div>
-      {caption ? <span className="font-sans text-[10px] text-text-muted">{caption}</span> : null}
+      {caption ? <span className="font-sans text-denso text-text-muted">{caption}</span> : null}
       {sparklinePoints ? <Sparkline points={sparklinePoints} className="mt-0.5" /> : null}
     </div>
   );

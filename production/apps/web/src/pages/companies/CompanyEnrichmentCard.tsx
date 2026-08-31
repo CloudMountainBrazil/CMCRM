@@ -234,7 +234,7 @@ function FieldRow({
           <Pencil aria-hidden className="h-3 w-3" />
         </button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 font-sans text-[10px] text-text-muted sm:pl-40">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans text-denso text-text-muted sm:pl-40">
         {field.isManual ? (
           <Badge variant="success">Editado por você</Badge>
         ) : (
@@ -255,7 +255,7 @@ function FieldRow({
         ) : null}
       </div>
       {field.isManual && field.suggestedValue !== null && field.suggestedValue !== undefined ? (
-        <p className="font-sans text-[10px] text-warning sm:pl-40">
+        <p className="font-sans text-denso text-warning sm:pl-40">
           {ENRICHMENT_SOURCE_LABELS[field.suggestedSource ?? ""] ?? "A fonte"} indica{" "}
           <strong>{formatValue(field.fieldKey, field.suggestedValue)}</strong>
           {formatDate(field.suggestedAt) ? ` em ${formatDate(field.suggestedAt)}` : ""} — seu valor
@@ -269,7 +269,7 @@ function FieldRow({
 function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
   if (!quota.econodataConfigured) {
     return (
-      <p className="font-sans text-[11px] text-text-muted">
+      <p className="font-sans text-denso text-text-muted">
         Econodata não configurada nesta organização — o enriquecimento usa apenas os dados públicos
         da Receita Federal. Cadastre a chave em Administração › Integrações.
       </p>
@@ -282,7 +282,7 @@ function QuotaLine({ quota }: { quota: CompanyEnrichmentDto["quota"] }) {
   const exhausted = quota.remaining !== null && quota.remaining <= 0;
   return (
     <p
-      className={`font-sans text-[11px] ${exhausted ? "font-semibold text-danger" : "text-text-muted"}`}
+      className={`font-sans text-denso ${exhausted ? "font-semibold text-danger" : "text-text-muted"}`}
     >
       Consumo: {capLabel}
       {quota.providerBalance !== null
@@ -305,7 +305,7 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
   };
   return (
     <div className="flex flex-col gap-0.5">
-      <div className="flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-text-muted">
+      <div className="flex flex-wrap items-center gap-1.5 font-sans text-denso text-text-muted">
         <Badge variant={status.variant}>{status.label}</Badge>
         <span>{formatDate(run.startedAt)}</span>
         <span>· {run.triggerType === "agendado" ? "agendado" : "manual"}</span>
@@ -318,7 +318,7 @@ function RunLine({ run, showError }: { run: EnrichmentRunDto; showError: boolean
         ) : null}
       </div>
       {run.errorMessage && showError ? (
-        <p className="font-sans text-[10px] text-warning">{run.errorMessage}</p>
+        <p className="font-sans text-denso text-warning">{run.errorMessage}</p>
       ) : null}
     </div>
   );
@@ -441,7 +441,7 @@ export function CompanyEnrichmentCard({
               Situação cadastral irregular na Receita Federal:{" "}
               {formatValue("registrationStatus", registration?.value ?? company.registrationStatus)}
             </p>
-            <p className="text-[11px] text-text-muted">
+            <p className="text-denso text-text-muted">
               Risco comercial: faturamento, emissão de nota e contratação podem estar comprometidos.
               Confirme antes de avançar a negociação.
             </p>
@@ -470,7 +470,7 @@ export function CompanyEnrichmentCard({
             <p className="font-semibold text-danger">
               Enriquecimento bloqueado: teto de cota atingido
             </p>
-            <p className="text-[11px] text-text-muted">
+            <p className="text-denso text-text-muted">
               {data.latestRun.errorMessage ??
                 "A consulta paga não foi executada e nada foi cobrado."}{" "}
               Um administrador pode ajustar o teto mensal em Administração.
@@ -507,7 +507,7 @@ export function CompanyEnrichmentCard({
           {fields.length > 10 ? (
             <button
               type="button"
-              className="-mb-1 self-start pb-1 pt-1.5 font-sans text-[11px] text-accent hover:underline"
+              className="-mb-1 self-start pb-1 pt-1.5 font-sans text-denso text-accent hover:underline"
               onClick={() => setShowAll((current) => !current)}
             >
               {showAll ? "Mostrar menos" : `Mostrar todos os ${fields.length} campos`}

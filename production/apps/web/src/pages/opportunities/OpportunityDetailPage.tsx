@@ -443,7 +443,7 @@ function OverviewTab({
       <ValueTrailPanel opportunityId={opportunity.id} />
       <AccountCard title="Riscos">
         <div className="flex items-center justify-between">
-          <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Nível
           </span>
           <Badge variant={OPPORTUNITY_RISK_BADGE_VARIANT[riskLevel]}>
@@ -536,7 +536,7 @@ function MeetingsTab({
     <div className="flex flex-col gap-3">
       {/* Fase 7 do doc 14 — nota de voz vira reunião real, mesmo pipeline de gravação. */}
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Nota de voz
         </h4>
         <div className="flex flex-wrap items-center gap-2">
@@ -554,7 +554,7 @@ function MeetingsTab({
                   : "Gravar nota de voz"}
             </Button>
           ) : null}
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             {canRecordAudio ? "ou" : "Gravação indisponível neste navegador —"} envie um arquivo de
             áudio:
           </span>
@@ -568,19 +568,19 @@ function MeetingsTab({
           />
         </div>
         {voiceNoteRecording ? (
-          <p className="font-sans text-[11px] text-warning">
+          <p className="font-sans text-denso text-warning">
             Gravando… clique em "Parar gravação" quando terminar.
           </p>
         ) : null}
-        {voiceNoteError ? <InlineError message={voiceNoteError} className="text-[11px]" /> : null}
+        {voiceNoteError ? <InlineError message={voiceNoteError} className="text-denso" /> : null}
         {voiceNoteResult ? (
           <div className="flex items-center gap-2">
-            <span className="font-sans text-[11px] text-text-muted">{voiceNoteResult.title}:</span>
+            <span className="font-sans text-denso text-text-muted">{voiceNoteResult.title}:</span>
             <Badge variant={MEETING_STATUS_VARIANT[voiceNoteResult.status]}>
               {MEETING_STATUS_LABEL[voiceNoteResult.status]}
             </Badge>
             {voiceNoteResult.status === "processando" ? (
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-denso text-text-muted">
                 processando de verdade no Temporal — esta aba pode ser fechada.
               </span>
             ) : null}
@@ -650,7 +650,7 @@ function HistoryTab({
             className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
             title={title}
           >
-            <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+            <div className="flex items-center gap-2 font-sans text-denso text-text-muted">
               <span>{formatEventTimestamp(entry.createdAt)}</span>
               <span>·</span>
               <span>{entry.actorUserName ?? "Sistema"}</span>

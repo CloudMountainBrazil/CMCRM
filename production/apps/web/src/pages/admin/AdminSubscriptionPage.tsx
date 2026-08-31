@@ -145,7 +145,7 @@ function CartaoContrato({ platform }: { platform: PlatformInstallationStatusDto 
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="font-sans text-[13px] font-semibold text-text">Contrato e licença</h4>
+        <h4 className="font-sans text-xs font-semibold text-text">Contrato e licença</h4>
         <div className="flex flex-wrap gap-1.5">
           <VencimentoBadge contractEndDate={platform.contract_end_date} />
           <Badge variant={platform.license_verified ? "success" : "danger"}>
@@ -190,7 +190,7 @@ function CartaoCliente({ platform }: { platform: PlatformInstallationStatusDto }
     .join(" / ");
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
-      <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+      <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
         Cliente
         <Badge variant="inactive">CMSaaS</Badge>
       </h4>
@@ -228,17 +228,17 @@ function ItemDeMensagem({ mensagem }: { mensagem: PlatformMessageDto }) {
         ) : (
           <Badge variant="danger">Assinatura NÃO verificada — não exibida aos usuários</Badge>
         )}
-        <span className="font-sans text-[11px] text-text-muted">
+        <span className="font-sans text-denso text-text-muted">
           recebida em {formatDateTimeBR(mensagem.receivedAt)}
         </span>
         {mensagem.expiresAt ? (
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             • expira em {formatDateTimeBR(mensagem.expiresAt)}
           </span>
         ) : null}
       </div>
       {/* Texto puro, nunca `dangerouslySetInnerHTML`: o corpo vem de fora desta instalação. */}
-      <p className="whitespace-pre-wrap font-sans text-[12.5px] text-text">{mensagem.body}</p>
+      <p className="whitespace-pre-wrap font-sans text-xs text-text">{mensagem.body}</p>
     </li>
   );
 }
@@ -257,14 +257,14 @@ function ItemDeComando({ comando }: { comando: PlatformCommandDto }) {
   return (
     <li className="rounded-ds border border-border bg-surface p-3">
       <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        <span className="font-mono text-[11.5px] font-semibold text-accent">{comando.type}</span>
+        <span className="font-mono text-denso font-semibold text-accent">{comando.type}</span>
         <Badge variant={ack.variant}>{ack.texto}</Badge>
-        <span className="font-sans text-[11px] text-text-muted">
+        <span className="font-sans text-denso text-text-muted">
           recebido em {formatDateTimeBR(comando.receivedAt)}
         </span>
       </div>
       {comando.outcomeDetail ? (
-        <p className="font-sans text-[12px] text-text-soft">{comando.outcomeDetail}</p>
+        <p className="font-sans text-xs text-text-soft">{comando.outcomeDetail}</p>
       ) : null}
       {comando.ackError ? <InlineError message={comando.ackError} /> : null}
     </li>
@@ -333,7 +333,7 @@ function CartaoConexao({
 
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
-      <h4 className="font-sans text-[13px] font-semibold text-text">Conexão com o CMSaaS</h4>
+      <h4 className="font-sans text-xs font-semibold text-text">Conexão com o CMSaaS</h4>
       <InfoRow
         name="Último heartbeat"
         value={formatDateTimeBR(platform?.last_heartbeat_at ?? null)}
@@ -368,7 +368,7 @@ function CartaoConexao({
       {erroTeste ? <InlineError message={erroTeste} /> : null}
       {resultadoTeste ? (
         <p
-          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-xs text-text"
           data-testid="resultado-teste-conexao"
         >
           {resultadoTeste}
@@ -377,7 +377,7 @@ function CartaoConexao({
       {erroHeartbeat ? <InlineError message={erroHeartbeat} /> : null}
       {resultadoHeartbeat ? (
         <p
-          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text"
+          className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-xs text-text"
           data-testid="resultado-heartbeat"
         >
           {resultadoHeartbeat}
@@ -460,8 +460,8 @@ function CartaoChave({
 
   return (
     <SectionCard bodyClassName="flex flex-col gap-3">
-      <h4 className="font-sans text-[13px] font-semibold text-text">Chave da API do CMSaaS</h4>
-      <p className="font-sans text-[12px] text-text-soft">
+      <h4 className="font-sans text-xs font-semibold text-text">Chave da API do CMSaaS</h4>
+      <p className="font-sans text-xs text-text-soft">
         Gravada cifrada no banco desta instalação e lida pelos dois processos que falam com o CMSaaS
         — o worker do Temporal (heartbeat e IA governada) e a API (consumo de IA). O worker relê a
         cada execução: trocar aqui vale imediatamente, sem reiniciar nada.
@@ -501,7 +501,7 @@ function CartaoChave({
           {salvando ? "Gravando…" : "Gravar chave"}
         </Button>
         {erro ? <InlineError message={erro} /> : null}
-        {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+        {feedback ? <p className="font-sans text-xs text-text-soft">{feedback}</p> : null}
       </div>
     </SectionCard>
   );
@@ -578,11 +578,9 @@ export function AdminSubscriptionPage() {
       />
 
       <SectionCard bodyClassName="flex flex-col gap-3">
-        <h4 className="font-sans text-[13px] font-semibold text-text">
-          Mensagens recebidas do CMSaaS
-        </h4>
+        <h4 className="font-sans text-xs font-semibold text-text">Mensagens recebidas do CMSaaS</h4>
         {!dados || dados.messages.length === 0 ? (
-          <p className="font-sans text-[12px] text-text-muted">
+          <p className="font-sans text-xs text-text-muted">
             Nenhuma mensagem recebida até agora. Mensagens são entregues uma única vez pelo CMSaaS,
             no heartbeat, e ficam guardadas aqui a partir do momento em que chegam.
           </p>
@@ -596,13 +594,9 @@ export function AdminSubscriptionPage() {
       </SectionCard>
 
       <SectionCard bodyClassName="flex flex-col gap-3">
-        <h4 className="font-sans text-[13px] font-semibold text-text">
-          Comandos recebidos do CMSaaS
-        </h4>
+        <h4 className="font-sans text-xs font-semibold text-text">Comandos recebidos do CMSaaS</h4>
         {!dados || dados.commands.length === 0 ? (
-          <p className="font-sans text-[12px] text-text-muted">
-            Nenhum comando recebido até agora.
-          </p>
+          <p className="font-sans text-xs text-text-muted">Nenhum comando recebido até agora.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {dados.commands.map((comando) => (

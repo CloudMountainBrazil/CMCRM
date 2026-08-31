@@ -146,8 +146,8 @@ function ApprovalCard({ approval, resolvedItemStatus, setItemStatus, cardStatus,
     <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
       <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="font-sans text-[13px] font-semibold text-text">{approval.subject}</div>
-          <div className="font-sans text-[11px] text-text-muted">
+          <div className="font-sans text-xs font-semibold text-text">{approval.subject}</div>
+          <div className="font-sans text-denso text-text-muted">
             {requesterLabel(approval, undefined)} · {formatRelativeLong(approval.createdAt, APPROVALS_REFERENCE_NOW)}
           </div>
         </div>
@@ -158,7 +158,7 @@ function ApprovalCard({ approval, resolvedItemStatus, setItemStatus, cardStatus,
         <div className="overflow-x-auto rounded-ds border border-border">
           <table className="w-full border-collapse font-sans text-xs">
             <thead>
-              <tr className="border-b border-border text-[11px] uppercase text-text-muted">
+              <tr className="border-b border-border text-denso uppercase text-text-muted">
                 <th className="px-2.5 py-1.5 text-left">Campo</th>
                 <th className="px-2.5 py-1.5 text-left">Atual</th>
                 <th className="px-2.5 py-1.5 text-left">Proposto</th>
@@ -186,10 +186,10 @@ function ApprovalCard({ approval, resolvedItemStatus, setItemStatus, cardStatus,
                 <span className="font-sans text-xs text-text">{item.label}</span>
                 {status === "pendente" ? (
                   <div className="flex gap-1.5">
-                    <Button variant="danger" className="h-6 px-2 text-[11px]" onClick={() => setItemStatus(approval, item.id, "rejeitado")}>
+                    <Button variant="danger" className="h-6 px-2 text-denso" onClick={() => setItemStatus(approval, item.id, "rejeitado")}>
                       Rejeitar
                     </Button>
-                    <Button variant="primary" className="h-6 px-2 text-[11px]" onClick={() => setItemStatus(approval, item.id, "aprovado")}>
+                    <Button variant="primary" className="h-6 px-2 text-denso" onClick={() => setItemStatus(approval, item.id, "aprovado")}>
                       Aprovar
                     </Button>
                   </div>

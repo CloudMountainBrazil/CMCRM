@@ -45,7 +45,7 @@ export function LoginPage() {
             <p className="font-sans text-sm font-semibold text-text">
               Não foi possível abrir a tela de entrada
             </p>
-            <p className="mt-1 font-sans text-[13px] text-text-soft">
+            <p className="mt-1 font-sans text-xs text-text-soft">
               Verifique sua conexão e tente de novo. Se continuar assim, procure quem administra o
               CMCRM.
             </p>
@@ -55,7 +55,7 @@ export function LoginPage() {
           </Button>
         </>
       ) : (
-        <p className="font-sans text-[13px] text-text-soft" role="status">
+        <p className="font-sans text-xs text-text-soft" role="status">
           Levando você para a tela de entrada…
         </p>
       )}

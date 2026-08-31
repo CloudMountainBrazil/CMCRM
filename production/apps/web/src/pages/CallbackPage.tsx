@@ -71,7 +71,7 @@ export function CallbackPage() {
       <TelaDeEntrada>
         <div className="text-center">
           <p className="font-sans text-sm font-semibold text-text">{titulo}</p>
-          <p className="mt-1 font-sans text-[13px] text-text-soft">{detalhe}</p>
+          <p className="mt-1 font-sans text-xs text-text-soft">{detalhe}</p>
         </div>
         <Button
           type="button"
@@ -88,7 +88,7 @@ export function CallbackPage() {
 
   return (
     <TelaDeEntrada>
-      <p className="font-sans text-[13px] text-text-soft" role="status">
+      <p className="font-sans text-xs text-text-soft" role="status">
         Concluindo login…
       </p>
     </TelaDeEntrada>

@@ -208,7 +208,7 @@ export function AdminAiRunsPage() {
           className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[13px] font-semibold text-text">
+            <span className="font-sans text-xs font-semibold text-text">
               Trace da execução {selected.id.slice(0, 8)}
             </span>
             <Badge variant={statusBadge(selected.status).variant}>
@@ -224,14 +224,14 @@ export function AdminAiRunsPage() {
             </p>
           ) : null}
           {selected.confidence ? (
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-denso text-text-muted">
               Confiança: {formatPercentFromRatio(Number(selected.confidence))}
             </p>
           ) : null}
           {selected.errorMessage ? (
-            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-[11px]" />
+            <InlineError message={`Erro: ${selected.errorMessage}`} className="text-denso" />
           ) : null}
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-denso text-text-muted">
             Tokens: {selected.tokensInput ?? "-"} in / {selected.tokensOutput ?? "-"} out · Custo
             real: US$ {selected.costUsd ? Number(selected.costUsd).toFixed(6) : "0"} · Modo:{" "}
             {selected.mode}
@@ -257,7 +257,7 @@ export function AdminAiRunsPage() {
                 {run.agentKey} · {run.mode} {run.targetType ? `· ${run.targetType}` : ""}
               </span>
               <span className="flex items-center gap-2">
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   {formatEventTimestamp(run.createdAt)}
                 </span>
                 <Badge variant={statusBadge(run.status).variant}>

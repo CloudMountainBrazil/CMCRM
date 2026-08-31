@@ -67,8 +67,8 @@ export function ReviewStepPage() {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-border py-1.5 last:border-none">
-      <dt className="font-sans text-[12.5px] font-medium text-text">{label}</dt>
-      <dd className="text-right font-sans text-[11.5px] text-text-muted">{value}</dd>
+      <dt className="font-sans text-xs font-medium text-text">{label}</dt>
+      <dd className="text-right font-sans text-denso text-text-muted">{value}</dd>
     </div>
   );
 }

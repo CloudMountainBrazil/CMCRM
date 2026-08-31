@@ -358,9 +358,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-[11px] text-text-muted">
-            {row.original.opportunity.companyName}
-          </span>
+          <span className="text-denso text-text-muted">{row.original.opportunity.companyName}</span>
         </span>
       ),
     },
@@ -652,7 +650,7 @@ export function OpportunitiesPage() {
                            * mexer no desenho — o `relative` é o que faz o pseudo-elemento se
                            * ancorar neste botão, e não no cabeçalho da coluna.
                            */
-                          className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
+                          className="relative flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-micro font-bold text-accent before:absolute before:-inset-[5px] before:content-['']"
                         >
                           i
                         </button>

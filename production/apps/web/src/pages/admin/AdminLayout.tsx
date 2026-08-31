@@ -110,7 +110,7 @@ export function AdminLayout({ active, title, description, actions, children }: A
       </nav>
       <aside className="hidden w-[220px] flex-shrink-0 border-r border-border bg-surface px-2 py-4 lg:block">
         <div className="mb-3 flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+          <span className="px-2.5 pb-1 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Organização
           </span>
           {NAV_ITEMS.map((item) => (
@@ -123,7 +123,7 @@ export function AdminLayout({ active, title, description, actions, children }: A
           ))}
         </div>
         <div className="flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+          <span className="px-2.5 pb-1 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Inteligência Artificial
           </span>
           {AI_NAV_ITEMS.map((item) => (
@@ -162,7 +162,7 @@ function AdminNavLink({
         event.preventDefault();
         onNavigate();
       }}
-      className="flex h-8 items-center rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      className="flex h-8 items-center rounded-md px-2.5 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
       {item.label}
     </a>
@@ -187,7 +187,7 @@ function AdminNavPill({
         event.preventDefault();
         onNavigate();
       }}
-      className="flex h-8 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 font-sans text-[12.5px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:border-accent aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      className="flex h-8 flex-shrink-0 items-center whitespace-nowrap rounded-full border border-border px-3 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:border-accent aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
       {item.label}
     </a>

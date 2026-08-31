@@ -703,7 +703,7 @@ export function EventManager({
                     type="button"
                     onClick={() => toggleTag(tag, isCreating)}
                     className={cx(
-                      "rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors",
+                      "rounded-full border px-2.5 py-1 font-sans text-denso font-semibold transition-colors",
                       isSelected
                         ? "border-transparent bg-accent text-accent-contrast"
                         : "border-border bg-surface text-text-soft hover:bg-neutral-100",
@@ -766,7 +766,7 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
           align="start"
           className="z-50 min-w-[200px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
         >
-          <DropdownMenu.Label className="px-2.5 py-1.5 font-sans text-[11px] font-semibold uppercase text-text-muted">
+          <DropdownMenu.Label className="px-2.5 py-1.5 font-sans text-denso font-semibold uppercase text-text-muted">
             Filtrar por {label.toLowerCase()}
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
@@ -779,7 +779,7 @@ function FilterDropdown({ label, count, items, selected, onChange }: FilterDropd
                   checked ? [...selected, item.value] : selected.filter((v) => v !== item.value),
                 )
               }
-              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
+              className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[state=checked]:font-semibold"
             >
               {item.dot && <span className={cx("h-2.5 w-2.5 rounded-full", item.dot)} />}
               {item.label}
@@ -813,7 +813,7 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
 
   const sizeClasses =
     variant === "compact"
-      ? "px-1.5 py-0.5 text-[11px]"
+      ? "px-1.5 py-0.5 text-denso"
       : variant === "detailed"
         ? "px-2.5 py-2 text-xs"
         : "px-2 py-1 text-xs";
@@ -840,7 +840,7 @@ function EventChip({ event, onEventClick, getColor, variant = "default" }: Event
       <span className={cx("mr-1.5 inline-block h-1.5 w-1.5 rounded-full", color.dot)} />
       {event.title}
       {variant === "detailed" && (
-        <div className="mt-1 flex items-center gap-1 text-[11px] text-text-muted">
+        <div className="mt-1 flex items-center gap-1 text-denso text-text-muted">
           <ClockIcon />
           {formatTime(event.startTime)} - {formatTime(event.endTime)}
         </div>
@@ -932,7 +932,7 @@ function MonthView({ currentDate, events, onEventClick, getColor }: ViewProps) {
                   />
                 ))}
                 {dayEvents.length > 3 && (
-                  <div className="font-sans text-[11px] text-text-muted">
+                  <div className="font-sans text-denso text-text-muted">
                     +{dayEvents.length - 3} mais
                   </div>
                 )}
@@ -970,7 +970,7 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
             className="border-r border-border p-2 text-center font-sans text-xs font-medium text-text last:border-r-0"
           >
             <div>{day.toLocaleDateString("pt-BR", { weekday: "short" })}</div>
-            <div className="font-sans text-[11px] text-text-muted">
+            <div className="font-sans text-denso text-text-muted">
               {day.toLocaleDateString("pt-BR", { day: "numeric", month: "short" })}
             </div>
           </div>
@@ -979,7 +979,7 @@ function WeekView({ currentDate, events, onEventClick, getColor }: ViewProps) {
       <div className="grid grid-cols-8">
         {hours.map((hour) => (
           <div key={hour} className="contents">
-            <div className="border-b border-r border-border p-1 font-sans text-[11px] text-text-muted">
+            <div className="border-b border-r border-border p-1 font-sans text-denso text-text-muted">
               {hour.toString().padStart(2, "0")}:00
             </div>
             {weekDays.map((day) => (
@@ -1106,7 +1106,7 @@ function ListView({ events, onEventClick, getColor }: Omit<ViewProps, "currentDa
                         </div>
                         {event.category && <Badge variant="inactive">{event.category}</Badge>}
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-sans text-[11px] text-text-muted">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 font-sans text-denso text-text-muted">
                         <span className="flex items-center gap-1">
                           <ClockIcon />
                           {formatTime(event.startTime)} - {formatTime(event.endTime)}

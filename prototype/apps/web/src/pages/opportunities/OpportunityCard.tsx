@@ -23,14 +23,14 @@ export function OpportunityCardContent({ opportunity, companyName, owner, team, 
       <div className="flex items-start justify-between gap-2">
         <span className="font-sans text-xs font-semibold text-text">{opportunity.name}</span>
       </div>
-      <span className="font-sans text-[11px] text-text-muted">{companyName}</span>
+      <span className="font-sans text-denso text-text-muted">{companyName}</span>
       <span className="font-sans text-xs font-semibold text-text">{formatCurrencyBRL(opportunity.value)}</span>
       <StatusLine opportunity={opportunity} riskLevel={riskLevel} />
       <div className="mt-1 flex items-center gap-1.5 border-t border-border pt-1.5">
-        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-mist text-micro font-bold text-accent">
           {owner?.avatarInitials ?? "—"}
         </span>
-        <span className="font-sans text-[10.5px] text-text-muted">{team?.name ?? owner?.name ?? "—"}</span>
+        <span className="font-sans text-denso text-text-muted">{team?.name ?? owner?.name ?? "—"}</span>
       </div>
     </div>
   );
@@ -39,24 +39,24 @@ export function OpportunityCardContent({ opportunity, companyName, owner, team, 
 function StatusLine({ opportunity, riskLevel }: { opportunity: Opportunity; riskLevel: OpportunityRiskLevel }) {
   if (opportunity.status === "ganha") {
     return (
-      <span className="font-sans text-[11px] font-medium text-success">
+      <span className="font-sans text-denso font-medium text-success">
         ✓ {opportunity.outcomeReason ?? "Fechada"}
       </span>
     );
   }
   if (opportunity.status === "perdida") {
     return (
-      <span className="font-sans text-[11px] font-medium text-danger">
+      <span className="font-sans text-denso font-medium text-danger">
         ✕ {opportunity.outcomeReason ?? "Perdida"}
       </span>
     );
   }
   if (riskLevel === "alto" || riskLevel === "atencao") {
     return (
-      <span className={`font-sans text-[11px] font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}>
+      <span className={`font-sans text-denso font-medium ${riskLevel === "alto" ? "text-danger" : "text-warning"}`}>
         ⚠ {opportunity.risks?.join(" · ") ?? "Risco identificado"}
       </span>
     );
   }
-  return <span className="font-sans text-[11px] text-text-muted">{opportunity.nextAction ?? "Sem próxima ação registrada"}</span>;
+  return <span className="font-sans text-denso text-text-muted">{opportunity.nextAction ?? "Sem próxima ação registrada"}</span>;
 }

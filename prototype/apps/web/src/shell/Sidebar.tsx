@@ -73,12 +73,12 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
         event.preventDefault();
         void navigate({ to: item.path });
       }}
-      className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
+      className="flex h-9 items-center gap-2.5 rounded-md px-2.5 font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=page]:bg-mist aria-[current=page]:font-semibold aria-[current=page]:text-accent"
     >
       <Icon />
       <span className="flex-1 truncate">{item.label}</span>
       {count ? (
-        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-[11px] font-semibold text-text-muted">
+        <span className="rounded-full bg-neutral-100 px-1.5 py-0.5 text-denso font-semibold text-text-muted">
           {count}
         </span>
       ) : null}
@@ -125,7 +125,7 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
               <OrgMark />
               {!effectiveCollapsed ? (
                 <>
-                  <span className="flex-1 truncate font-sans text-[13px] font-semibold text-text">
+                  <span className="flex-1 truncate font-sans text-xs font-semibold text-text">
                     {orgSwitch.active}
                   </span>
                   <ChevronDownIcon className="text-text-muted" />
@@ -142,7 +142,7 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
                 <DropdownMenu.Item
                   key={name}
                   onSelect={() => orgSwitch.setActive(name)}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                 >
                   {name}
                 </DropdownMenu.Item>
@@ -185,7 +185,7 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="mb-1">
             {!effectiveCollapsed && group.title ? (
-              <div className="px-2.5 pb-1 pt-2.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+              <div className="px-2.5 pb-1 pt-2.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                 {group.title}
               </div>
             ) : null}
@@ -205,15 +205,15 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
       ) : null}
 
       <div className="flex flex-shrink-0 items-center gap-2 border-t border-border p-2.5">
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
+        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-xs font-semibold text-accent">
           {currentUser ? initials(currentUser.name) : "…"}
         </div>
         {!effectiveCollapsed ? (
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-sans text-[13px] font-semibold text-text">
+            <span className="truncate font-sans text-xs font-semibold text-text">
               {currentUser?.name ?? "Carregando…"}
             </span>
-            <span className="truncate font-sans text-[11.5px] text-text-muted">{currentUser?.jobRole ?? ""}</span>
+            <span className="truncate font-sans text-denso text-text-muted">{currentUser?.jobRole ?? ""}</span>
           </div>
         ) : null}
         {!effectiveCollapsed ? (
@@ -232,13 +232,13 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
                 align="end"
                 className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
               >
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Preferências pessoais
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Conectar e-mail e calendário
                 </DropdownMenu.Item>
-                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
                   Ajuda
                 </DropdownMenu.Item>
                 <DropdownMenu.Separator className="my-1 h-px bg-border" />
@@ -247,7 +247,7 @@ export function Sidebar({ collapsed, onToggleCollapse, organization, session, cu
                     signOut();
                     window.location.assign("/login");
                   }}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-danger outline-none data-[highlighted]:bg-danger-bg"
                 >
                   Sair
                 </DropdownMenu.Item>

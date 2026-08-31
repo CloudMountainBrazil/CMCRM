@@ -140,9 +140,9 @@ function Card({
     <SectionCard headingLevel={3} bodyClassName="flex flex-col gap-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <h3 className="font-sans text-[13px] font-semibold text-text">{title}</h3>
+          <h3 className="font-sans text-xs font-semibold text-text">{title}</h3>
           <span
-            className={`whitespace-nowrap rounded-full px-2 py-0.5 font-sans text-[10px] font-medium ${
+            className={`whitespace-nowrap rounded-full px-2 py-0.5 font-sans text-denso font-medium ${
               origin === "banco" ? "bg-mist text-text-soft" : "bg-accent/10 text-accent"
             }`}
           >
@@ -160,11 +160,9 @@ function ExecutiveSummaryCard({ sections }: { sections?: AccountGeneratedSection
   return (
     <Card title="Sumário executivo" origin="ia">
       {sections?.executiveSummary ? (
-        <p className="font-sans text-[13px] leading-relaxed text-text">
-          {sections.executiveSummary}
-        </p>
+        <p className="font-sans text-xs leading-relaxed text-text">{sections.executiveSummary}</p>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Nenhuma análise gerada ainda para esta conta.
         </p>
       )}
@@ -181,7 +179,7 @@ function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSections }
             <span className="font-sans text-2xl font-semibold text-text">
               {Math.round(sections.sowEstimate.percent)}%
             </span>
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="font-sans text-denso text-text-muted">
               {currency.format(sections.sowEstimate.currentAnnual)} de{" "}
               {currency.format(sections.sowEstimate.potentialAnnual)}
             </span>
@@ -192,13 +190,13 @@ function ShareOfWalletCard({ sections }: { sections?: AccountGeneratedSections }
               style={{ width: `${Math.max(0, Math.min(100, sections.sowEstimate.percent))}%` }}
             />
           </div>
-          <p className="font-sans text-[12px] text-text-soft">
+          <p className="font-sans text-xs text-text-soft">
             Gap estimado: <strong>{currency.format(sections.sowEstimate.gap)}</strong>
           </p>
-          <p className="font-sans text-[11px] text-text-muted">{sections.sowEstimate.rationale}</p>
+          <p className="font-sans text-denso text-text-muted">{sections.sowEstimate.rationale}</p>
         </div>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Depende da análise de IA.</p>
+        <p className="font-sans text-xs text-text-muted">Depende da análise de IA.</p>
       )}
     </Card>
   );
@@ -233,15 +231,13 @@ function PurchasingPowerCard({ sections }: { sections?: AccountGeneratedSections
           <Badge variant={purchasingPowerBadge(sections.purchasingPower.level)}>
             {purchasingPowerLabel(sections.purchasingPower.level)}
           </Badge>
-          <p className="font-sans text-[12px] text-text-soft">
-            {sections.purchasingPower.rationale}
-          </p>
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-xs text-text-soft">{sections.purchasingPower.rationale}</p>
+          <p className="font-sans text-denso text-text-muted">
             Base: {sections.purchasingPower.basedOn}
           </p>
         </div>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Depende da análise de IA.</p>
+        <p className="font-sans text-xs text-text-muted">Depende da análise de IA.</p>
       )}
     </Card>
   );
@@ -258,25 +254,25 @@ function InfluenceMapCard({ sections }: { sections?: AccountGeneratedSections })
               className="flex flex-col gap-1 border-b border-border pb-2 last:border-0 last:pb-0"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-sans text-[13px] font-medium text-text">{person.name}</span>
+                <span className="font-sans text-xs font-medium text-text">{person.name}</span>
                 {person.role ? (
-                  <span className="font-sans text-[11px] text-text-muted">{person.role}</span>
+                  <span className="font-sans text-denso text-text-muted">{person.role}</span>
                 ) : null}
                 <Badge variant={purchasingPowerBadge(person.influenceLevel)}>
                   Influência {person.influenceLevel}
                 </Badge>
                 {person.stance ? (
-                  <span className="rounded-full bg-mist px-2 py-0.5 font-sans text-[10px] text-text-soft">
+                  <span className="rounded-full bg-mist px-2 py-0.5 font-sans text-denso text-text-soft">
                     {person.stance}
                   </span>
                 ) : null}
               </div>
-              <p className="font-sans text-[11px] text-text-muted">{person.evidence}</p>
+              <p className="font-sans text-denso text-text-muted">{person.evidence}</p>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           {sections
             ? "Nenhum contato mapeado nesta conta — a análise não inventa decisor."
             : "Depende da análise de IA."}
@@ -298,7 +294,7 @@ function HealthScoreCard({
       <div className="flex items-center gap-4">
         <div className="flex flex-col items-center">
           <span className="font-sans text-3xl font-semibold text-text">{facts.health.score}</span>
-          <span className="font-sans text-[11px] text-text-muted">de 100</span>
+          <span className="font-sans text-denso text-text-muted">de 100</span>
         </div>
         <div className="flex flex-1 flex-col gap-2">
           <Badge variant={tone.badge}>{tone.label}</Badge>
@@ -314,15 +310,15 @@ function HealthScoreCard({
         <ul className="flex flex-col gap-1.5">
           {facts.health.factors.map((factor) => (
             <li key={factor.key} className="flex items-start justify-between gap-3">
-              <span className="font-sans text-[12px] text-text-soft">{factor.label}</span>
-              <span className="shrink-0 font-sans text-[12px] font-medium text-danger">
+              <span className="font-sans text-xs text-text-soft">{factor.label}</span>
+              <span className="shrink-0 font-sans text-xs font-medium text-danger">
                 −{factor.impact}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Nenhum fator negativo encontrado. Isso não é um elogio à conta — é ausência de sinal ruim.
         </p>
       )}
@@ -342,14 +338,14 @@ function RisksCard({ facts }: { facts: AccountFacts }) {
             >
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={RISK_TONE[risk.severity]}>{RISK_LABEL[risk.severity]}</Badge>
-                <span className="font-sans text-[13px] font-medium text-text">{risk.label}</span>
+                <span className="font-sans text-xs font-medium text-text">{risk.label}</span>
               </div>
-              <p className="font-sans text-[11px] text-text-muted">{risk.detail}</p>
+              <p className="font-sans text-denso text-text-muted">{risk.detail}</p>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Nenhum risco detectado nesta conta.</p>
+        <p className="font-sans text-xs text-text-muted">Nenhum risco detectado nesta conta.</p>
       )}
     </Card>
   );
@@ -371,8 +367,8 @@ function NextBestActionsCard({
               key={action.title}
               className="flex flex-col gap-1.5 border-b border-border pb-3 last:border-0 last:pb-0"
             >
-              <span className="font-sans text-[13px] font-medium text-text">{action.title}</span>
-              <p className="font-sans text-[11px] text-text-muted">{action.why}</p>
+              <span className="font-sans text-xs font-medium text-text">{action.title}</span>
+              <p className="font-sans text-denso text-text-muted">{action.why}</p>
               <Button
                 variant="secondary"
                 onClick={() => onCreateTask(action.title, action.why, action.suggestedDueInDays)}
@@ -383,7 +379,7 @@ function NextBestActionsCard({
           ))}
         </ul>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Nenhuma ação sugerida.</p>
+        <p className="font-sans text-xs text-text-muted">Nenhuma ação sugerida.</p>
       )}
     </Card>
   );
@@ -393,22 +389,22 @@ function DigestCard({ facts }: { facts: AccountFacts }) {
   return (
     <Card title="O que mudou desde sua última visita" origin="banco">
       {facts.digest.isFirstVisit ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Primeira visita registrada nesta conta — não há marco anterior para comparar.
         </p>
       ) : facts.digest.entries.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
           {facts.digest.entries.map((entry, index) => (
             <li key={`${entry.kind}-${entry.entityId ?? index}`} className="flex flex-col">
-              <span className="font-sans text-[12px] text-text">{entry.label}</span>
-              <span className="font-sans text-[10px] text-text-muted">
+              <span className="font-sans text-xs text-text">{entry.label}</span>
+              <span className="font-sans text-denso text-text-muted">
                 {formatDateTime(entry.occurredAt)}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Nada mudou desde {formatDateTime(facts.digest.since)}.
         </p>
       )}
@@ -426,7 +422,7 @@ function MeetingBriefingCard({ sections }: { sections: AccountGeneratedSections 
           <BriefingList label="Atenção" items={sections.meetingBriefing.watchOuts} />
         </div>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Sem briefing nesta análise.</p>
+        <p className="font-sans text-xs text-text-muted">Sem briefing nesta análise.</p>
       )}
     </Card>
   );
@@ -448,12 +444,12 @@ function ConversationCard({ sections }: { sections: AccountGeneratedSections }) 
           </Badge>
           <BriefingList label="Temas" items={sections.conversation.topics} />
           <BriefingList label="Objeções" items={sections.conversation.objections} />
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-denso text-text-muted">
             {sections.conversation.sentimentEvidence}
           </p>
         </div>
       ) : (
-        <p className="font-sans text-[12px] text-text-muted">Sem conversa registrada.</p>
+        <p className="font-sans text-xs text-text-muted">Sem conversa registrada.</p>
       )}
     </Card>
   );
@@ -472,9 +468,9 @@ function ObjectionsCard({
 }) {
   return (
     <Card title="Objeções reais" origin="banco">
-      {objectionsError ? <InlineError message={objectionsError} className="text-[11px]" /> : null}
+      {objectionsError ? <InlineError message={objectionsError} className="text-denso" /> : null}
       {objections.length === 0 ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Nenhuma objeção registrada ainda — aparecem aqui quando uma reunião, e-mail ou pessoa
           registra uma de verdade.
         </p>
@@ -486,13 +482,13 @@ function ObjectionsCard({
               className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2"
             >
               <div className="flex items-start justify-between gap-2">
-                <p className="font-sans text-[12px] text-text">{objection.text}</p>
+                <p className="font-sans text-xs text-text">{objection.text}</p>
                 <Badge variant={OBJECTION_STATUS_TONE[objection.status] ?? "inactive"}>
                   {OBJECTION_STATUS_LABEL[objection.status] ?? objection.status}
                 </Badge>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-sans text-[10px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   {OBJECTION_SOURCE_LABEL[objection.sourceType] ?? objection.sourceType} ·{" "}
                   {formatDateTime(objection.createdAt)}
                 </span>
@@ -500,7 +496,7 @@ function ObjectionsCard({
                   <div className="flex gap-1.5">
                     <Button
                       variant="secondary"
-                      className="h-6 px-2 text-[10px]"
+                      className="h-6 px-2 text-denso"
                       disabled={objectionBusyId === objection.id}
                       onClick={() => onStatusChange(objection.id, "resolvida")}
                     >
@@ -508,7 +504,7 @@ function ObjectionsCard({
                     </Button>
                     <Button
                       variant="secondary"
-                      className="h-6 px-2 text-[10px]"
+                      className="h-6 px-2 text-denso"
                       disabled={objectionBusyId === objection.id}
                       onClick={() => onStatusChange(objection.id, "descartada")}
                     >
@@ -552,14 +548,14 @@ function AskCard({
           {asking ? "Consultando…" : "Perguntar"}
         </Button>
       </form>
-      <p className="font-sans text-[11px] text-text-muted">
+      <p className="font-sans text-denso text-text-muted">
         O escopo é travado nesta conta: o agente só consegue ler dados desta empresa.
       </p>
       {answer ? (
         <div className="flex flex-col gap-1 rounded-ds border border-border bg-page-bg px-3 py-2.5">
-          <p className="font-sans text-[13px] text-text">{answer.text}</p>
+          <p className="font-sans text-xs text-text">{answer.text}</p>
           {answer.evidence ? (
-            <p className="font-sans text-[11px] text-text-muted">Evidência: {answer.evidence}</p>
+            <p className="font-sans text-denso text-text-muted">Evidência: {answer.evidence}</p>
           ) : null}
         </div>
       ) : null}
@@ -571,12 +567,10 @@ function WhitespaceCard({ facts }: { facts: AccountFacts }) {
   return (
     <Card title="Whitespace de cross-sell" origin="banco">
       {!facts.whitespace.available ? (
-        <p className="font-sans text-[12px] text-text-muted">
-          {facts.whitespace.unavailableReason}
-        </p>
+        <p className="font-sans text-xs text-text-muted">{facts.whitespace.unavailableReason}</p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-denso text-text-muted">
             Já compra:{" "}
             {facts.whitespace.purchased.map((item) => item.name).join(", ") || "nada registrado"}
           </p>
@@ -584,15 +578,15 @@ function WhitespaceCard({ facts }: { facts: AccountFacts }) {
             <ul className="flex flex-col gap-1.5">
               {facts.whitespace.whitespace.slice(0, 6).map((product) => (
                 <li key={product.id} className="flex items-center justify-between gap-2">
-                  <span className="font-sans text-[12px] text-text">{product.name}</span>
-                  <span className="font-sans text-[11px] text-text-muted">
+                  <span className="font-sans text-xs text-text">{product.name}</span>
+                  <span className="font-sans text-denso text-text-muted">
                     {product.adoptedByAccounts} outra(s) conta(s)
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="font-sans text-[12px] text-text-muted">
+            <p className="font-sans text-xs text-text-muted">
               Esta conta já tem (ou já recebeu proposta de) todo o catálogo ativo.
             </p>
           )}
@@ -606,20 +600,20 @@ function BenchmarkCard({ facts }: { facts: AccountFacts }) {
   return (
     <Card title="Comparação com contas similares" origin="banco">
       {facts.benchmark.peerCount < 3 ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           Apenas {facts.benchmark.peerCount} conta(s) comparável(is) em {facts.benchmark.criteria} —
           amostra insuficiente para comparar.
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-denso text-text-muted">
             {facts.benchmark.peerCount} contas em {facts.benchmark.criteria}
           </p>
           <ul className="flex flex-col gap-1.5">
             {facts.benchmark.metrics.map((metric) => (
               <li key={metric.key} className="flex items-center justify-between gap-3">
-                <span className="font-sans text-[12px] text-text-soft">{metric.label}</span>
-                <span className="font-sans text-[12px] text-text">
+                <span className="font-sans text-xs text-text-soft">{metric.label}</span>
+                <span className="font-sans text-xs text-text">
                   {metric.accountValue ?? "—"}{" "}
                   <span className="text-text-muted">(mediana {metric.peerMedian ?? "—"})</span>
                 </span>
@@ -836,16 +830,16 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       {/* ─────────────────────────── cabeçalho: estado do cache e o botão que custa ───────── */}
       <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
-          <span className="font-sans text-[13px] font-semibold text-text">
+          <span className="font-sans text-xs font-semibold text-text">
             {cacheStatusLabel(Boolean(generated))}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             {generated
               ? describeGeneration(generated)
               : "Os números abaixo são calculados no banco e não dependem de IA."}
           </span>
           {cache.isStale && cache.staleLabel ? (
-            <span className="font-sans text-[11px] text-warning">{cache.staleLabel}</span>
+            <span className="font-sans text-denso text-warning">{cache.staleLabel}</span>
           ) : null}
         </div>
         <Button onClick={handleGenerate} disabled={running}>
@@ -854,11 +848,11 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       </SectionCard>
 
       {notice ? (
-        <p className="rounded-ds border border-border bg-warning-bg px-4 py-2.5 font-sans text-[12px] text-text">
+        <p className="rounded-ds border border-border bg-warning-bg px-4 py-2.5 font-sans text-xs text-text">
           {notice}
         </p>
       ) : null}
-      {error ? <InlineError message={error} variant="banner" className="text-[12px]" /> : null}
+      {error ? <InlineError message={error} variant="banner" className="text-xs" /> : null}
 
       {/*
         Sem análise gerada, os cartões de IA viravam seis caixas repetindo "Depende da análise
@@ -872,12 +866,12 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
           className="border-dashed"
           bodyClassName="flex flex-col gap-2"
         >
-          <p className="font-sans text-[13px] text-text-soft">
+          <p className="font-sans text-xs text-text-soft">
             Sumário executivo, Share of Wallet estruturado, poder de compra justificado, mapa de
             influência, próximas melhores ações executáveis, briefing pré-reunião e temas, objeções
             e sentimento das conversas reais desta conta.
           </p>
-          <p className="font-sans text-[11px] text-text-muted">
+          <p className="font-sans text-denso text-text-muted">
             Gerar custa uma chamada ao provedor de IA. Os blocos abaixo são calculados no banco e
             continuam disponíveis sem custo nenhum.
           </p>
@@ -928,7 +922,7 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
       </div>
 
       {generated?.evidence ? (
-        <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-[11px] text-text-muted">
+        <p className="rounded-ds border border-border bg-page-bg px-4 py-2.5 font-sans text-denso text-text-muted">
           Evidência da análise: {generated.evidence}
         </p>
       ) : null}
@@ -952,12 +946,12 @@ function BriefingList({ label, items }: { label: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-sans text-[10px] font-semibold uppercase tracking-wide text-text-muted">
+      <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
         {label}
       </span>
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => (
-          <li key={item} className="font-sans text-[12px] text-text-soft">
+          <li key={item} className="font-sans text-xs text-text-soft">
             • {item}
           </li>
         ))}

@@ -208,7 +208,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
             value={conditions}
             onChange={(event) => setConditions(event.target.value)}
             placeholder="Ex.: pagamento em 3 parcelas; instalação em até 60 dias após aceite."
-            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
           />
         </Field>
         <Field label="Válida até (opcional)" htmlFor="proposal-valid-until">
@@ -217,7 +217,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
             type="date"
             value={validUntil}
             onChange={(event) => setValidUntil(event.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
           />
         </Field>
         <Field label="Responsável (opcional)" htmlFor="proposal-responsible">
@@ -232,7 +232,7 @@ export function CreateProposalDialog({ opportunityId, onCreated }: CreateProposa
           />
         </Field>
 
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Estimativa: {formatCurrencyBRL(estimatedTotal)} (o valor real é calculado pelo backend ao
           salvar)
         </p>

@@ -41,7 +41,7 @@ export function CompanyPeopleTable({
         return (
           <div className="flex flex-col">
             <span className="font-semibold text-text">{person.name}</span>
-            <span className="text-[11px] text-text-muted">
+            <span className="text-denso text-text-muted">
               {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
             </span>
           </div>
@@ -56,10 +56,10 @@ export function CompanyPeopleTable({
         const email = person.emails[0] ?? null;
         const phone = person.phones[0] ?? null;
         if (!email && !phone && !person.linkedinUrl) {
-          return <span className="text-[11px] text-text-muted">—</span>;
+          return <span className="text-denso text-text-muted">—</span>;
         }
         return (
-          <div className="flex flex-col gap-0.5 text-[11px]">
+          <div className="flex flex-col gap-0.5 text-denso">
             {email ? (
               <a
                 href={`mailto:${email}`}
@@ -96,7 +96,7 @@ export function CompanyPeopleTable({
       id: "papel",
       header: "Papel na decisão",
       cell: ({ row }) => (
-        <div className="flex flex-col text-[11px]">
+        <div className="flex flex-col text-denso">
           {/**
            * Um "—" logo acima do nível de decisão real (o caso mais comum: a fonte trouxe
            * `nivelDecisao` e ninguém classificou o papel ainda) só polui — visto na captura.
@@ -134,7 +134,7 @@ export function CompanyPeopleTable({
       id: "relacao",
       header: "Relação",
       cell: ({ row }) => (
-        <span className="text-[11px] text-text-muted">
+        <span className="text-denso text-text-muted">
           {relationshipStrengthLabel(row.original.relationshipStrength, { short: true }) ?? "—"}
         </span>
       ),
@@ -145,13 +145,13 @@ export function CompanyPeopleTable({
       cell: ({ row }) => {
         const person = row.original;
         if (!person.enrichmentSource) {
-          return <span className="text-[11px] text-text-muted">Cadastro manual</span>;
+          return <span className="text-denso text-text-muted">Cadastro manual</span>;
         }
         const observed = person.enrichmentObservedAt
           ? new Date(person.enrichmentObservedAt).toLocaleDateString("pt-BR")
           : null;
         return (
-          <span className="text-[11px] text-text-muted">
+          <span className="text-denso text-text-muted">
             {person.enrichmentSource === "econodata" ? "Econodata" : person.enrichmentSource}
             {/* Data em que a FONTE observou, não a da nossa consulta — o contrato traz `dataDado`. */}
             {observed ? ` · ${observed}` : ""}

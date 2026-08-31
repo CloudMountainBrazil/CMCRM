@@ -207,7 +207,7 @@ export function AdminAuditTrailPage() {
             </table>
           </div>
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[11px] text-text-muted">
+            <span className="font-sans text-denso text-text-muted">
               Página {page} de {totalPages} — {total} registro(s)
             </span>
             <div className="flex gap-1.5">

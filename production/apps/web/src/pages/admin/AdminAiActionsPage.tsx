@@ -128,19 +128,19 @@ export function AdminAiActionsPage() {
                 </div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-3 text-[11px]"
+                  className="h-7 px-3 text-denso"
                   disabled={undoingId === entry.id}
                   onClick={() => void handleUndo(entry.id)}
                 >
                   {undoingId === entry.id ? "Desfazendo…" : "Desfazer"}
                 </Button>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-denso text-text-muted">
                 {entry.performedByUserName ? `Aprovado por ${entry.performedByUserName} · ` : ""}
                 {formatEventTimestamp(entry.createdAt)}
               </span>
               {rowError[entry.id] ? (
-                <InlineError message={rowError[entry.id]!} className="text-[11px]" />
+                <InlineError message={rowError[entry.id]!} className="text-denso" />
               ) : null}
             </div>
           ))}

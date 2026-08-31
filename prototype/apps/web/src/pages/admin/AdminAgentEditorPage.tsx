@@ -182,7 +182,7 @@ export function AdminAgentEditorPage() {
                   {detail.tools.map((tool) => (
                     <div key={tool.name} className="flex items-center justify-between gap-3 border-b border-border pb-2.5 last:border-b-0 last:pb-0">
                       <span className="font-sans text-xs font-medium text-text">{tool.name}</span>
-                      <span className={`flex-1 font-sans text-[11px] ${tool.riskLabel.includes("Alto risco") ? "text-danger" : "text-text-muted"}`}>
+                      <span className={`flex-1 font-sans text-denso ${tool.riskLabel.includes("Alto risco") ? "text-danger" : "text-text-muted"}`}>
                         {tool.riskLabel}
                       </span>
                       <Checkbox
@@ -242,7 +242,7 @@ export function AdminAgentEditorPage() {
                     <KeyValueRow label="Canal" value="E-mail" />
                     <KeyValueRow label="Registro" value="Atlas Engenharia" />
                     <label className="flex flex-col gap-1">
-                      <span className="font-sans text-[11px] font-medium text-text-muted">Mensagem</span>
+                      <span className="font-sans text-denso font-medium text-text-muted">Mensagem</span>
                       <input
                         type="text"
                         value={testMessage}
@@ -258,7 +258,7 @@ export function AdminAgentEditorPage() {
                     </div>
                   </div>
                   <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-                    <h4 className="font-sans text-[11px] font-semibold uppercase text-text-muted">Trace</h4>
+                    <h4 className="font-sans text-denso font-semibold uppercase text-text-muted">Trace</h4>
                     {dryRunning ? <SkeletonStack /> : null}
                     {dryRunResult ? (
                       <>
@@ -290,7 +290,7 @@ export function AdminAgentEditorPage() {
                 <div className="overflow-x-auto rounded-ds border border-border">
                   <table className="w-full border-collapse font-sans text-xs">
                     <thead>
-                      <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                      <tr className="border-b border-border text-left text-denso uppercase text-text-muted">
                         <th className="px-3 py-2">Versão</th>
                         <th className="px-3 py-2">Status</th>
                         <th className="px-3 py-2">Publicado por</th>
@@ -345,7 +345,7 @@ export function AdminAgentEditorPage() {
 function KeyValueRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="font-sans text-[11px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans text-denso font-medium text-text-muted">{label}</span>
       <span className="font-sans text-xs text-text">{value}</span>
     </div>
   );

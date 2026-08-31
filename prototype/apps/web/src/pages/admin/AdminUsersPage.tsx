@@ -65,7 +65,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
               <div className="overflow-x-auto rounded-ds border border-border">
                 <table className="w-full border-collapse font-sans text-xs">
                   <thead>
-                    <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+                    <tr className="border-b border-border text-left text-denso uppercase text-text-muted">
                       <th className="px-3 py-2">Nome</th>
                       <th className="px-3 py-2">Perfil</th>
                       <th className="px-3 py-2">Equipe</th>
@@ -103,7 +103,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                       type="button"
                       aria-current={activeProfile?.id === profile.id ? "true" : undefined}
                       onClick={() => setSelectedProfileId(profile.id)}
-                      className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
+                      className="flex h-8 items-center rounded-md px-2.5 text-left font-sans text-xs text-text-soft transition-colors hover:bg-neutral-100 hover:text-text aria-[current=true]:bg-mist aria-[current=true]:font-semibold aria-[current=true]:text-accent"
                     >
                       {profile.name}
                     </button>
@@ -111,14 +111,14 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   <button
                     type="button"
                     onClick={() => showToast("Criação de novo perfil fora do escopo deste protótipo.")}
-                    className="mt-1 flex h-8 items-center rounded-md px-2.5 text-left font-sans text-[13px] text-accent hover:bg-mist"
+                    className="mt-1 flex h-8 items-center rounded-md px-2.5 text-left font-sans text-xs text-accent hover:bg-mist"
                   >
                     + Novo perfil
                   </button>
                 </div>
                 {activeProfile ? (
                   <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-                    <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+                    <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
                       {activeProfile.name}
                       <Badge variant="inactive">
                         {users.filter((user) => user.jobRole === activeProfile.jobRole).length} usuários
@@ -151,7 +151,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                   const manager = users.find((user) => user.id === team.managerUserId);
                   return (
                     <div key={team.id} className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface p-4">
-                      <span className="font-sans text-[13px] font-semibold text-text">{team.name}</span>
+                      <span className="font-sans text-xs font-semibold text-text">{team.name}</span>
                       <span className="font-sans text-xs text-text-muted">{teamMemberCount(team, users)} membros</span>
                       <span className="font-sans text-xs text-text-muted">Gestor: {manager?.name ?? "—"}</span>
                     </div>

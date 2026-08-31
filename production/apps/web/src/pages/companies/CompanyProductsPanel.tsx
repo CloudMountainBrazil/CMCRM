@@ -140,7 +140,7 @@ function ItemRow({
             {item.productName ?? "Produto removido do catálogo"}
             {item.productCode ? ` (${item.productCode})` : ""}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             Qtd. {item.quantity} · {formatCurrencyBRL(Number(item.estimatedPrice))}
             {item.notes ? ` · ${item.notes}` : ""}
           </span>
@@ -150,7 +150,7 @@ function ItemRow({
             companyId={companyId}
             item={item}
             trigger={
-              <Button type="button" variant="secondary" className="h-7 px-2 text-[11px]">
+              <Button type="button" variant="secondary" className="h-7 px-2 text-denso">
                 Editar
               </Button>
             }
@@ -159,7 +159,7 @@ function ItemRow({
           <Button
             type="button"
             variant="ghost"
-            className="h-7 px-2 text-[11px]"
+            className="h-7 px-2 text-denso"
             disabled={removing}
             onClick={() => void onRemove()}
           >
@@ -167,7 +167,7 @@ function ItemRow({
           </Button>
         </div>
       </div>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-denso" /> : null}
     </div>
   );
 }
@@ -302,7 +302,7 @@ function ItemDialog({
             id="company-product-notes"
             value={form.notes}
             onChange={(event) => setForm({ ...form, notes: event.target.value })}
-            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text outline-none focus:border-accent"
+            className="min-h-[56px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text outline-none focus:border-accent"
           />
         </Field>
         {error ? <InlineError message={error} /> : null}

@@ -164,7 +164,7 @@ export function CompaniesPage() {
       accessorFn: (row) => row.company.name,
       cell: ({ row }) => (
         <span className="flex items-center gap-2 font-semibold text-text">
-          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist text-[8.5px] font-bold text-accent">
+          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded bg-mist text-micro font-bold text-accent">
             {row.original.company.name
               .split(/\s+/)
               .slice(0, 2)
@@ -231,7 +231,7 @@ export function CompaniesPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-text">Empresas</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {data.loading ? "Carregando…" : `${data.companies.length} ${data.companies.length === 1 ? "registro" : "registros"}`}
           </p>
         </div>

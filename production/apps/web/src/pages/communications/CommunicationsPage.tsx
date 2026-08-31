@@ -47,7 +47,7 @@ export function CommunicationsPage() {
               role="tab"
               aria-selected={ativa}
               onClick={() => setVisao(item.id)}
-              className={`rounded-[var(--radius)] px-2.5 py-1 font-sans text-[12px] font-medium transition-colors ${
+              className={`rounded-[var(--radius)] px-2.5 py-1 font-sans text-xs font-medium transition-colors ${
                 ativa
                   ? "bg-mist text-accent"
                   : "text-text-muted hover:bg-neutral-100 hover:text-text"

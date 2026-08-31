@@ -298,7 +298,7 @@ export function CommunicationsPage({ preselectedCommunicationId }: Communication
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0 border-b border-border bg-surface px-4 py-1.5">
-        <h1 className="font-sans text-[13px] font-semibold text-text">Comunicações</h1>
+        <h1 className="font-sans text-xs font-semibold text-text">Comunicações</h1>
       </div>
       {data.loading ? (
         <div className="flex flex-col gap-3 p-6" aria-live="polite" aria-busy="true">

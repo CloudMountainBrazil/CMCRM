@@ -68,7 +68,7 @@ export function ImportCompaniesDialog({ onImported }: ImportCompaniesDialogProps
               {result.imported} empresa(s) importada(s) de verdade.
             </p>
             {result.skipped.length > 0 ? (
-              <p className="font-sans text-[11px] text-warning">
+              <p className="font-sans text-denso text-warning">
                 {result.skipped.length} linha(s) ignorada(s):{" "}
                 {result.skipped.map((s) => `linha ${s.row} (${s.reason})`).join("; ")}
               </p>

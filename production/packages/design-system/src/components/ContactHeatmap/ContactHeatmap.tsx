@@ -108,7 +108,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
                 <th
                   key={hour}
                   scope="col"
-                  className="p-0 pb-1 text-center font-mono text-[10px] font-medium tabular-nums text-text-muted"
+                  className="p-0 pb-1 text-center font-mono text-denso font-medium tabular-nums text-text-muted"
                 >
                   {/* Uma etiqueta a cada três horas: 24 números seguidos viram uma faixa cinza
                       ilegível, e a coluna continua nomeada para o leitor de tela pelo scope. */}
@@ -123,7 +123,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
               <tr key={dia}>
                 <th
                   scope="row"
-                  className="p-0 pr-1.5 text-right font-sans text-[11px] font-medium text-text-muted"
+                  className="p-0 pr-1.5 text-right font-sans text-denso font-medium text-text-muted"
                 >
                   {DIAS_CURTOS[weekday]}
                 </th>
@@ -156,7 +156,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           {total === 0 ? (
             "Nenhuma resposta recebida ainda — a grade se preenche conforme os contatos respondem."
           ) : (
@@ -177,7 +177,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
             {escalaDeUmValorSo ? (
               /* Um degrau só: a rampa inteira insinuaria uma variação que a base não tem. */
               <>
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   Todas as horas com {maior}
                 </span>
                 <span
@@ -188,7 +188,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
               </>
             ) : (
               <>
-                <span className="font-sans text-[11px] text-text-muted">menos</span>
+                <span className="font-sans text-denso text-text-muted">menos</span>
                 {Array.from({ length: DEGRAUS }, (_, i) => i + 1).map((degrau) => (
                   <span
                     key={degrau}
@@ -197,7 +197,7 @@ export function ContactHeatmap({ cells, timezone, className }: ContactHeatmapPro
                     style={{ backgroundColor: corDoDegrau(degrau) }}
                   />
                 ))}
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   mais <span className="font-mono tabular-nums">({maior})</span>
                 </span>
               </>

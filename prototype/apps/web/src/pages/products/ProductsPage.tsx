@@ -42,7 +42,7 @@ export function ProductsPage() {
   }
 
   const columns: ColumnDef<Product>[] = [
-    { id: "codigo", header: "Código", accessorFn: (product) => product.code, cell: ({ getValue }) => <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span> },
+    { id: "codigo", header: "Código", accessorFn: (product) => product.code, cell: ({ getValue }) => <span className="font-mono text-denso text-text-muted">{getValue<string>()}</span> },
     {
       id: "nome",
       header: "Produto",
@@ -50,7 +50,7 @@ export function ProductsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
-          {row.original.description ? <span className="text-[11px] text-text-muted">{row.original.description}</span> : null}
+          {row.original.description ? <span className="text-denso text-text-muted">{row.original.description}</span> : null}
         </div>
       ),
     },
@@ -75,7 +75,7 @@ export function ProductsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Produtos</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {data.loading ? "Carregando…" : `${data.products.length} ${data.products.length === 1 ? "produto" : "produtos"}`}
         </p>
       </div>

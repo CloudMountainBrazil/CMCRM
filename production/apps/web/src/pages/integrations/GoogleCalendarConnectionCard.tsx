@@ -137,7 +137,7 @@ export function GoogleCalendarConnectionCard({
     <SectionCard bodyClassName="flex flex-col gap-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="flex flex-col gap-0.5">
-          <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+          <span className="font-sans text-xs font-semibold text-text">{title}</span>
           <span className="font-sans text-xs text-text-muted">{description}</span>
         </div>
         <Badge variant={badge.variant}>{badge.label}</Badge>
@@ -149,14 +149,14 @@ export function GoogleCalendarConnectionCard({
 
       {banner ? (
         <p
-          className={`break-words font-sans text-[11px] ${banner.tone === "success" ? "text-success" : "text-danger"}`}
+          className={`break-words font-sans text-denso ${banner.tone === "success" ? "text-success" : "text-danger"}`}
         >
           {banner.text}
         </p>
       ) : null}
-      {error ? <InlineError message={error} className="break-words text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="break-words text-denso" /> : null}
       {connection.errorMessage ? (
-        <InlineError message={connection.errorMessage} className="break-words text-[11px]" />
+        <InlineError message={connection.errorMessage} className="break-words text-denso" />
       ) : null}
 
       <div className="flex justify-end gap-2 pt-1">

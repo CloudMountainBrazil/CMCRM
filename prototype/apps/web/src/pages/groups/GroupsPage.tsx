@@ -74,7 +74,7 @@ export function GroupsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Grupos econômicos</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {data.loading ? "Carregando…" : `${rows.length} ${rows.length === 1 ? "grupo" : "grupos"}`}
         </p>
       </div>

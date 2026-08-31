@@ -39,7 +39,7 @@ export function InlineError({ message, variant = "text", className }: InlineErro
   return (
     <p
       role="alert"
-      className={["font-sans text-[12px] text-danger", className].filter(Boolean).join(" ")}
+      className={["font-sans text-xs text-danger", className].filter(Boolean).join(" ")}
     >
       {message}
     </p>

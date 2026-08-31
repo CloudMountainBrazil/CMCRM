@@ -246,7 +246,7 @@ export function CompanyDetailPage() {
                       <span className="flex-1 font-semibold text-text">Grupo econômico</span>
                       <button
                         type="button"
-                        className="-my-1 inline-block py-1 text-[11px] text-accent hover:underline"
+                        className="-my-1 inline-block py-1 text-denso text-accent hover:underline"
                         onClick={() => navigate({ to: `/app/groups/${company.economicGroupId}` })}
                       >
                         {company.economicGroupName}
@@ -476,7 +476,7 @@ export function CompanyDetailPage() {
                       className="flex flex-col gap-0.5 border-b border-border py-1.5 last:border-0"
                       title={title}
                     >
-                      <div className="flex items-center gap-2 font-sans text-[11px] text-text-muted">
+                      <div className="flex items-center gap-2 font-sans text-denso text-text-muted">
                         <span>{formatEventTimestamp(entry.createdAt)}</span>
                         <span>·</span>
                         <span>{entry.actorUserName ?? "Sistema"}</span>

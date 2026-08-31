@@ -150,13 +150,13 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
                   {STATUS_LABEL[document.status]}
                 </Badge>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-denso text-text-muted">
                 {formatBytes(document.sizeBytes)}
                 {document.detectedMimeType ? ` · ${document.detectedMimeType}` : ""}
                 {document.uploadedByUserName ? ` · enviado por ${document.uploadedByUserName}` : ""}
               </span>
               {document.status === "processado" ? (
-                <span className="font-sans text-[11px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   {document.numPages ?? 0} página(s) · {document.numChunks ?? 0} trecho(s) ·{" "}
                   {document.embeddedChunks ?? 0} embedding(s) real(is) persistido(s)
                 </span>
@@ -164,7 +164,7 @@ export function DocumentsPanel({ companyId, opportunityId }: DocumentsPanelProps
               {document.status === "infectado" || document.status === "falha" ? (
                 <InlineError
                   message={document.errorMessage ?? "Falha no processamento."}
-                  className="text-[11px]"
+                  className="text-denso"
                 />
               ) : null}
             </div>

@@ -32,8 +32,8 @@ function initialsOf(label: string): string {
 function HeaderRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex gap-1.5">
-      <span className="w-9 flex-shrink-0 font-sans text-[11px] text-text-muted">{label}</span>
-      <span className="min-w-0 flex-1 break-words font-sans text-[11px] text-text-soft">
+      <span className="w-9 flex-shrink-0 font-sans text-denso text-text-muted">{label}</span>
+      <span className="min-w-0 flex-1 break-words font-sans text-denso text-text-soft">
         {value}
       </span>
     </div>
@@ -92,7 +92,7 @@ function RecipientsBlock({
       <button
         type="button"
         onClick={() => setDetailsOpen((open) => !open)}
-        className="-my-1 self-start py-1 font-sans text-[11px] text-accent hover:underline"
+        className="-my-1 self-start py-1 font-sans text-denso text-accent hover:underline"
         data-testid="email-header-details-toggle"
         aria-expanded={detailsOpen}
       >
@@ -131,18 +131,18 @@ export function EmailMessageHeader({
     <div className="mb-2 flex flex-col gap-1.5" data-testid="email-message-header">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[10px] font-bold text-accent">
+          <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-denso font-bold text-accent">
             {initialsOf(sender)}
           </span>
           <span
-            className="min-w-0 truncate font-sans text-[12px] font-semibold text-text"
+            className="min-w-0 truncate font-sans text-xs font-semibold text-text"
             data-testid="email-message-from"
             title={sender}
           >
             {sender}
           </span>
         </div>
-        <span className="flex-shrink-0 font-sans text-[11px] text-text-muted">
+        <span className="flex-shrink-0 font-sans text-denso text-text-muted">
           {formatEventDateTimeLong(message.sentAt)}
           {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
         </span>
@@ -150,7 +150,7 @@ export function EmailMessageHeader({
 
       {semCabecalho ? (
         <p
-          className="rounded bg-neutral-50 px-2 py-1 font-sans text-[11px] text-text-muted"
+          className="rounded bg-neutral-50 px-2 py-1 font-sans text-denso text-text-muted"
           data-testid="email-header-unavailable"
         >
           Remetente e destinatários não foram registrados nesta mensagem — ela entrou antes de o

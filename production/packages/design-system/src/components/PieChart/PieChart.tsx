@@ -162,7 +162,7 @@ export function PieChart({
           {data.map((d) => (
             <span
               key={d.key}
-              className="flex items-center gap-1.5 font-sans text-[11px] text-text-muted"
+              className="flex items-center gap-1.5 font-sans text-denso text-text-muted"
             >
               <span
                 className="h-2 w-2 shrink-0 rounded-[2px]"

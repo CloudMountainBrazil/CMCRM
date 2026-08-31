@@ -17,7 +17,7 @@ const REFERENCE_NOW = new Date("2026-07-28T00:00:00.000Z");
 function IssueGroup({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+      <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
         {title} ({count})
       </h4>
       {count === 0 ? <p className="font-sans text-xs text-success">Nenhum problema encontrado.</p> : children}
@@ -254,7 +254,7 @@ export function ReportsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Relatórios</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">Visão consolidada de pipeline e qualidade de dados, calculada a partir dos registros reais.</p>
+        <p className="mt-0.5 font-sans text-xs text-text-soft">Visão consolidada de pipeline e qualidade de dados, calculada a partir dos registros reais.</p>
       </div>
       <Tabs
         ariaLabel="Seções de Relatórios"

@@ -100,7 +100,7 @@ function IntegrationCard({
   return (
     <div data-testid={integration.id} className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="font-sans text-[13px] font-semibold text-text">{integration.name}</span>
+        <span className="font-sans text-xs font-semibold text-text">{integration.name}</span>
         <Badge variant={badge.variant}>{badge.label}</Badge>
       </div>
       <p className="font-sans text-xs text-text-muted">{integration.meta}</p>

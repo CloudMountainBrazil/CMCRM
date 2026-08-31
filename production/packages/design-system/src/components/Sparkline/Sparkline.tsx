@@ -110,12 +110,12 @@ export function StatTile({ label, value, delta, sparklinePoints, className }: St
         className,
       )}
     >
-      <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
+      <span className="font-sans text-denso font-medium text-text-muted">{label}</span>
       <div className="flex items-end justify-between gap-2">
         <span className="font-sans text-lg font-semibold text-text">{value}</span>
         {delta ? (
           <span
-            className={cx("font-sans text-[10.5px] font-semibold", deltaTrendClasses[delta.trend])}
+            className={cx("font-sans text-denso font-semibold", deltaTrendClasses[delta.trend])}
           >
             {delta.text}
           </span>
@@ -144,8 +144,8 @@ export function MeterTile({ label, valueLabel, pct, caption, className }: MeterT
       )}
     >
       <div className="flex items-baseline justify-between">
-        <span className="font-sans text-[10.5px] font-medium text-text-muted">{label}</span>
-        <span className="font-sans text-[15px] font-semibold text-text">{valueLabel}</span>
+        <span className="font-sans text-denso font-medium text-text-muted">{label}</span>
+        <span className="font-sans text-base font-semibold text-text">{valueLabel}</span>
       </div>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-mist"
@@ -157,7 +157,7 @@ export function MeterTile({ label, valueLabel, pct, caption, className }: MeterT
       >
         <div className="h-full rounded-full bg-accent" style={{ width: `${clampedPct}%` }} />
       </div>
-      <span className="font-sans text-[10px] text-text-muted">{caption}</span>
+      <span className="font-sans text-denso text-text-muted">{caption}</span>
     </div>
   );
 }

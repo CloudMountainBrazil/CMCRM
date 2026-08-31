@@ -266,7 +266,7 @@ export function OpportunitiesPage() {
       cell: ({ row }) => (
         <span className="flex flex-col">
           <span className="font-semibold text-text">{row.original.opportunity.name}</span>
-          <span className="text-[11px] text-text-muted">{row.original.company}</span>
+          <span className="text-denso text-text-muted">{row.original.company}</span>
         </span>
       ),
     },
@@ -465,7 +465,7 @@ export function OpportunitiesPage() {
                     <span>{column.title}</span>
                     <InfoPopover
                       trigger={
-                        <button type="button" className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-[9px] font-bold text-accent">
+                        <button type="button" className="flex h-3.5 w-3.5 items-center justify-center rounded-full bg-mist text-micro font-bold text-accent">
                           i
                         </button>
                       }

@@ -153,7 +153,7 @@ export function DataTable<TData>({
                             : "none"
                       }
                       className={cx(
-                        "h-9 whitespace-nowrap border-b border-border px-2.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted",
+                        "h-9 whitespace-nowrap border-b border-border px-2.5 text-denso font-semibold uppercase tracking-wide text-text-muted",
                         align === "right" ? "text-right" : "text-left",
                       )}
                     >
@@ -244,7 +244,7 @@ export function DataTable<TData>({
         </table>
       </div>
       {total > currentPageSize ? (
-        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+        <div className="flex items-center justify-between font-sans text-denso text-text-muted">
           <span>
             {firstRow}–{lastRow} de {total}
           </span>

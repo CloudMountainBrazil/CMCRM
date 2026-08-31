@@ -35,7 +35,7 @@ export function QueueList({ activeQueueId, onSelect, countFor }: QueueListProps)
             <span className="lg:flex-1 lg:text-left">{queue.label}</span>
             {queue.showCount ? (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold ${
+                className={`rounded-full px-1.5 py-0.5 text-denso font-semibold ${
                   active ? "bg-surface text-accent" : "bg-neutral-100 text-text-muted"
                 }`}
               >

@@ -7,7 +7,7 @@ import { useAdminData } from "./useAdminData";
 function ReadOnlyField({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="font-sans text-[11px] font-medium text-text-muted">{label}</label>
+      <label className="font-sans text-denso font-medium text-text-muted">{label}</label>
       <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">{value}</div>
     </div>
   );
@@ -71,7 +71,7 @@ export function AdminOrganizationPage() {
       </div>
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface p-4">
-        <h4 className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <h4 className="flex items-center gap-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Assinatura e contrato
           <Badge variant="inactive">CMSaaS</Badge>
         </h4>

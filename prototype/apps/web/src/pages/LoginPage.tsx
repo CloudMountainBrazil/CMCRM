@@ -101,7 +101,7 @@ export function LoginPage() {
         <img src={logoLockupDark} alt="CMCRM" className="brand-lockup-dark h-auto w-40" />
         <div className="text-center">
           <h1 className="font-sans text-lg font-semibold text-text">Entrar na sua conta</h1>
-          <p className="mt-1 font-sans text-[13px] text-text-soft">Protótipo navegável — Gate D</p>
+          <p className="mt-1 font-sans text-xs text-text-soft">Protótipo navegável — Gate D</p>
         </div>
 
         <form className="flex w-full flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -126,7 +126,7 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <Link to="/setup/welcome" className="font-sans text-[12px] font-medium text-accent hover:underline">
+        <Link to="/setup/welcome" className="font-sans text-xs font-medium text-accent hover:underline">
           Ainda não tem uma organização? Iniciar configuração
         </Link>
       </div>
@@ -135,7 +135,7 @@ export function LoginPage() {
           marca da casa. A versão de assinatura branca, porque o scrim atrás dela é escuro nos
           dois temas — igual ao tema do Keycloak. */}
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
-        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
+        <span className="font-mono text-micro uppercase leading-none tracking-[0.12em] text-white/80">
           Powered by
         </span>
         <img src="/logo-cloudmountain.png" alt="CloudMountain" className="block h-8 w-auto opacity-85" />

@@ -27,7 +27,7 @@ export function Badge({ variant, children, className }: BadgeProps) {
   return (
     <span
       className={cx(
-        "inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold",
+        "inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-denso font-semibold",
         variantClasses[variant],
         className,
       )}

@@ -12,7 +12,7 @@ function Card({ title, aiMark, action, children }: { title: string; aiMark?: boo
   return (
     <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-sans text-[13px] font-semibold text-text">
+        <h4 className="font-sans text-xs font-semibold text-text">
           {aiMark ? <span className="mr-1 font-bold text-accent">◆</span> : null}
           {title}
         </h4>
@@ -61,7 +61,7 @@ export function MeetingBeforePage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
         <div>
-          <h1 className="font-sans text-[15px] font-semibold text-text">Reunião com Atlas · {formatMeetingTime(meeting.scheduledAt)}</h1>
+          <h1 className="font-sans text-base font-semibold text-text">Reunião com Atlas · {formatMeetingTime(meeting.scheduledAt)}</h1>
           <div className="font-sans text-xs text-text-muted">
             {meeting.attendeeNames.length} participantes · {opportunityName ?? "—"}
           </div>

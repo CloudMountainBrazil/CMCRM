@@ -270,7 +270,7 @@ export function TodayPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-text">Meu Dia</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">Terça, 28 de julho · O que precisa da sua atenção agora</p>
+          <p className="mt-0.5 font-sans text-xs text-text-soft">Terça, 28 de julho · O que precisa da sua atenção agora</p>
         </div>
         {!data.loading && totalDueTodayCount > 0 ? (
           <span className="flex h-7 items-center rounded-full bg-mist px-3 font-sans text-xs font-semibold text-accent">
@@ -281,7 +281,7 @@ export function TodayPage() {
 
       {data.loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <p className="font-sans text-[13px] text-text-soft">Carregando sua fila de trabalho…</p>
+          <p className="font-sans text-xs text-text-soft">Carregando sua fila de trabalho…</p>
           <div className="rounded-ds border border-border bg-surface px-4 py-3.5">
             <SkeletonStack widths={["40%", "70%"]} />
           </div>
@@ -292,7 +292,7 @@ export function TodayPage() {
       ) : allIntegrationsDisconnected ? (
         <>
           <div className="rounded-ds border border-mist-strong bg-mist px-5 py-4">
-            <h3 className="font-sans text-[13.5px] font-semibold text-text">Conecte suas ferramentas de trabalho</h3>
+            <h3 className="font-sans text-sm font-semibold text-text">Conecte suas ferramentas de trabalho</h3>
             <p className="mt-1 max-w-[62ch] font-sans text-xs text-text-soft">
               O Meu Dia fica mais útil quando conectado ao seu e-mail, calendário ou WhatsApp comercial — assim o CMCRM entende o que já
               está acontecendo, sem retrabalho manual.
@@ -348,7 +348,7 @@ export function TodayPage() {
 
           {!aiUnavailable && nextMeeting ? (
             <div>
-              <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Agora</div>
+              <div className="mb-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Agora</div>
               <NowCard
                 time={nextMeeting.scheduledAt}
                 title={nextMeeting.title}
@@ -367,7 +367,7 @@ export function TodayPage() {
 
           {aiUnavailable ? (
             <div className="rounded-ds border border-warning bg-warning-bg px-5 py-4">
-              <h3 className="font-sans text-[13.5px] font-semibold text-warning">Assistência de IA indisponível</h3>
+              <h3 className="font-sans text-sm font-semibold text-warning">Assistência de IA indisponível</h3>
               <p className="mt-1 max-w-[62ch] font-sans text-xs text-text-soft">
                 {data.aiAvailability.reason ??
                   "Você ainda pode responder comunicações, criar tarefas e atualizar oportunidades normalmente. As recomendações automáticas voltam assim que a conexão com o provedor for restabelecida."}
@@ -380,7 +380,7 @@ export function TodayPage() {
             />
           ) : (
             <div>
-              <div className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+              <div className="mb-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
                 Recomendações · {recommendations.length} {recommendations.length === 1 ? "item" : "itens"}
               </div>
               <div className="flex flex-col overflow-hidden rounded-ds border border-border bg-surface">

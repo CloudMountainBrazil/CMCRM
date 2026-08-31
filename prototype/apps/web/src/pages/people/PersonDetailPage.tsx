@@ -66,7 +66,7 @@ export function PersonDetailPage() {
             / {person.name}
           </p>
           <h1 className="mt-1 text-xl font-semibold text-text">{person.name}</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {person.title}
             {company ? (
               <>
@@ -83,12 +83,12 @@ export function PersonDetailPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Contato</h4>
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Contato</h4>
           <p className="font-sans text-xs text-text">{person.emails.join(", ")}</p>
           {person.phones && person.phones.length > 0 ? <p className="font-sans text-xs text-text-muted">{person.phones.join(", ")}</p> : null}
         </div>
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Perfil de decisão</h4>
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Perfil de decisão</h4>
           <p className="font-sans text-xs text-text">{STAKEHOLDER_ROLE_LABEL[person.decisionRole]}</p>
           <p className="font-sans text-xs text-text-muted">
             Relacionamento: {person.relationshipStrength ? RELATIONSHIP_LABEL[person.relationshipStrength] : "—"}
@@ -98,7 +98,7 @@ export function PersonDetailPage() {
       </div>
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Oportunidades com este stakeholder ({linkedOpportunities.length})</h4>
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Oportunidades com este stakeholder ({linkedOpportunities.length})</h4>
         {linkedOpportunities.length === 0 ? (
           <p className="font-sans text-xs text-text-muted">Nenhuma oportunidade aberta tem este contato mapeado como stakeholder.</p>
         ) : (

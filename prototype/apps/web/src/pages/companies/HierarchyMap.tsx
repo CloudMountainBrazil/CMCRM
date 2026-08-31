@@ -49,11 +49,11 @@ function HierarchyNodeCard({ node, people }: { node: HierarchyNode; people: Pers
       >
         <div className="flex items-center justify-between gap-1.5">
           <span className="font-sans text-xs font-semibold text-text">{person?.name ?? node.stakeholder.personId}</span>
-          <span className={`font-sans text-[9.5px] font-bold uppercase tracking-wide ${STANCE_TEXT_CLASS[node.stakeholder.stance]}`}>
+          <span className={`font-sans text-denso font-bold uppercase tracking-wide ${STANCE_TEXT_CLASS[node.stakeholder.stance]}`}>
             {STANCE_LABEL[node.stakeholder.stance]}
           </span>
         </div>
-        <span className="font-sans text-[10.5px] text-text-muted">
+        <span className="font-sans text-denso text-text-muted">
           {person?.title ?? link?.title ?? "—"}
         </span>
         <InfluenceBars influence={node.stakeholder.influence} />
@@ -83,7 +83,7 @@ export function HierarchyMap({ stakeholders, people }: HierarchyMapProps) {
   const chains = buildHierarchyChains(stakeholders);
   return (
     <div>
-      <span className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+      <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
         Hierarquia e mapa de influência
       </span>
       <div className="flex flex-wrap justify-center gap-7 px-1 pb-1 pt-2.5">
@@ -91,7 +91,7 @@ export function HierarchyMap({ stakeholders, people }: HierarchyMapProps) {
           <HierarchyNodeCard key={chain.stakeholder.personId} node={chain} people={people} />
         ))}
       </div>
-      <div className="flex flex-wrap gap-3.5 border-t border-border pt-2 font-sans text-[10.5px] text-text-muted">
+      <div className="flex flex-wrap gap-3.5 border-t border-border pt-2 font-sans text-denso text-text-muted">
         <span className="flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-sm bg-success" />
           Favorável

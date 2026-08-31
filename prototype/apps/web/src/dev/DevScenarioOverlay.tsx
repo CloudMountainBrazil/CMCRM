@@ -26,7 +26,7 @@ export function DevScenarioOverlay() {
   }, []);
 
   return (
-    <div data-dev-overlay="root" className="fixed bottom-3 right-3 z-[999] text-[12px]">
+    <div data-dev-overlay="root" className="fixed bottom-3 right-3 z-[999] text-xs">
       <button
         type="button"
         data-dev-overlay="toggle"
@@ -40,7 +40,7 @@ export function DevScenarioOverlay() {
           data-dev-overlay="panel"
           className="mt-2 max-h-[70vh] w-[340px] overflow-y-auto rounded-lg border border-neutral-300 bg-white p-2 shadow-lg"
         >
-          <p className="mb-2 px-1 text-[11px] font-semibold tracking-wide text-neutral-500 uppercase">
+          <p className="mb-2 px-1 text-denso font-semibold tracking-wide text-neutral-500 uppercase">
             Cenários de dados (doc 05 §7) — Alt+Shift+C alterna este painel
           </p>
           <ul className="flex flex-col gap-1">
@@ -57,7 +57,7 @@ export function DevScenarioOverlay() {
                   <span className="font-semibold">
                     {scenario.number}. {scenario.label}
                   </span>
-                  <span className="block text-[11px] text-neutral-500">{scenario.description}</span>
+                  <span className="block text-denso text-neutral-500">{scenario.description}</span>
                 </button>
               </li>
             ))}

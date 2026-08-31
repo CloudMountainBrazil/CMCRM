@@ -137,12 +137,12 @@ export function AutonomyMeasurement() {
           fase; não depender de rolagem horizontal é.
         */}
         <div className="hidden min-w-0 overflow-x-auto md:block">
-          <table className="w-full border-collapse font-sans text-[12px]">
+          <table className="w-full border-collapse font-sans text-xs">
             <caption className="sr-only">
               Taxa de aceite, decisões humanas e pendências por tipo de ação da IA
             </caption>
             <thead>
-              <tr className="border-b border-border text-left text-[11px] text-text-muted">
+              <tr className="border-b border-border text-left text-denso text-text-muted">
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Tipo de ação
                 </th>
@@ -170,7 +170,7 @@ export function AutonomyMeasurement() {
                   <tr key={item.actionType} className="border-b border-border/60 align-top">
                     <th scope="row" className="py-2 pr-3 text-left font-semibold text-text">
                       {item.label}
-                      <span className="block font-normal text-[11px] text-text-muted">
+                      <span className="block font-normal text-denso text-text-muted">
                         {item.actionType}
                       </span>
                     </th>
@@ -179,12 +179,12 @@ export function AutonomyMeasurement() {
                         {formatRate(item.acceptance.acceptanceRate)}
                       </span>
                       {note ? (
-                        <span className="block text-[11px] text-text-muted">{note}</span>
+                        <span className="block text-denso text-text-muted">{note}</span>
                       ) : null}
                     </td>
                     <td className="py-2 pr-3 text-text">
                       {item.acceptance.approved} aprovadas · {item.acceptance.rejected} rejeitadas
-                      <span className="block text-[11px] text-text-muted">
+                      <span className="block text-denso text-text-muted">
                         {item.acceptance.humanDecisions === 0
                           ? "nenhuma decisão humana na janela"
                           : `última em ${formatEventDate(item.acceptance.lastDecisionAt)}`}
@@ -194,7 +194,7 @@ export function AutonomyMeasurement() {
                     <td className="py-2 pr-3 text-text">
                       {item.acceptance.pending}
                       {item.acceptance.oldestPendingAt ? (
-                        <span className="block text-[11px] text-text-muted">
+                        <span className="block text-denso text-text-muted">
                           mais antiga de {formatEventDate(item.acceptance.oldestPendingAt)}
                         </span>
                       ) : null}
@@ -224,15 +224,13 @@ export function AutonomyMeasurement() {
                 className="min-w-0 rounded-ds border border-border px-3 py-2"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-sans text-[13px] font-semibold text-text">
-                    {item.label}
-                  </span>
-                  <span className="font-sans text-[13px] font-semibold text-text">
+                  <span className="font-sans text-xs font-semibold text-text">{item.label}</span>
+                  <span className="font-sans text-xs font-semibold text-text">
                     {formatRate(item.acceptance.acceptanceRate)}
                   </span>
                 </div>
-                <p className="font-sans text-[11px] text-text-muted">{item.actionType}</p>
-                <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-denso text-text-muted">{item.actionType}</p>
+                <dl className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 font-sans text-denso text-text-muted">
                   <div className="flex gap-1">
                     <dt>Decisões:</dt>
                     <dd className="text-text">
@@ -248,7 +246,7 @@ export function AutonomyMeasurement() {
                     <dd className="text-text">{item.acceptance.pending}</dd>
                   </div>
                 </dl>
-                {note ? <p className="mt-1 font-sans text-[11px] text-text-muted">{note}</p> : null}
+                {note ? <p className="mt-1 font-sans text-denso text-text-muted">{note}</p> : null}
                 <div className="mt-1.5">
                   <div className="flex flex-wrap items-center gap-1">
                     <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
@@ -262,7 +260,7 @@ export function AutonomyMeasurement() {
           })}
         </ul>
         {podeAfirmarVazio(query.error) && proposals.length === 0 ? (
-          <p className="pt-2 font-sans text-[12px] text-text-muted">
+          <p className="pt-2 font-sans text-xs text-text-muted">
             Nenhuma ação de IA proposta nesta organização ainda.
           </p>
         ) : null}
@@ -285,8 +283,8 @@ export function AutonomyMeasurement() {
                 className="flex flex-wrap items-center justify-between gap-2 rounded-ds border border-border bg-surface px-3 py-2"
               >
                 <div className="min-w-0">
-                  <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
-                  <p className="font-sans text-[11px] text-text-muted">
+                  <div className="font-sans text-xs font-semibold text-text">{item.label}</div>
+                  <p className="font-sans text-denso text-text-muted">
                     Executando automaticamente. Toda ação continua gravando origem, agente, execução
                     e entrada de desfazer.
                   </p>
@@ -294,7 +292,7 @@ export function AutonomyMeasurement() {
                 <Button
                   id={`promotion-revoke-${item.actionType}`}
                   variant="secondary"
-                  className="h-8 px-2.5 text-[11px]"
+                  className="h-8 px-2.5 text-denso"
                   disabled={decidingType === item.actionType}
                   onClick={() => void handleDecide(item.actionType, "recusada")}
                 >
@@ -306,7 +304,7 @@ export function AutonomyMeasurement() {
         ) : null}
 
         {ready.length === 0 && automatic.length === 0 ? (
-          <p id="promotion-empty" className="font-sans text-[12px] text-text-muted">
+          <p id="promotion-empty" className="font-sans text-xs text-text-muted">
             Nenhum tipo de ação atingiu o limiar ainda. Isso é o resultado esperado enquanto as
             decisões vierem de execução de suíte e não de uso humano — a medição é por organização,
             e o número que promove é o desta aqui.
@@ -320,8 +318,8 @@ export function AutonomyMeasurement() {
             className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3 py-3"
           >
             <div>
-              <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
-              <p className="font-sans text-[12px] text-text">
+              <div className="font-sans text-xs font-semibold text-text">{item.label}</div>
+              <p className="font-sans text-xs text-text">
                 Aceito {item.acceptance.approved} de {item.acceptance.humanDecisions} vezes por{" "}
                 {item.acceptance.distinctDeciders} pessoas diferentes — promover para automático?
               </p>
@@ -355,8 +353,8 @@ export function AutonomyMeasurement() {
               key={item.actionType}
               className="rounded-ds border border-border bg-surface px-3 py-2"
             >
-              <div className="font-sans text-[12px] font-semibold text-text">{item.label}</div>
-              <ul className="mt-1 list-disc pl-4 font-sans text-[11px] text-text-muted">
+              <div className="font-sans text-xs font-semibold text-text">{item.label}</div>
+              <ul className="mt-1 list-disc pl-4 font-sans text-denso text-text-muted">
                 {item.blockers.map((blocker) => (
                   <li key={blocker}>{blocker}</li>
                 ))}
@@ -377,13 +375,13 @@ export function AutonomyMeasurement() {
             className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-3 py-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-sans text-[13px] font-semibold text-text">{item.label}</div>
+              <div className="font-sans text-xs font-semibold text-text">{item.label}</div>
               <Badge variant={VERDICT_VARIANT[item.undoVerdict]}>
                 {VERDICT_LABEL[item.undoVerdict]}
               </Badge>
             </div>
-            <p className="font-sans text-[11px] text-text-muted">{item.undoReason}</p>
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-denso text-text-muted">{item.undoReason}</p>
+            <p className="font-sans text-denso text-text-muted">
               {item.undoEntries} {item.undoEntries === 1 ? "entrada" : "entradas"} de desfazer nesta
               organização · {item.undoneEntries} já{" "}
               {item.undoneEntries === 1 ? "desfeita" : "desfeitas"}

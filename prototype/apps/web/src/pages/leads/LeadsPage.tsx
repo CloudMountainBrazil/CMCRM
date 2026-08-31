@@ -53,7 +53,7 @@ export function LeadsPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.contactName ?? "Contato não identificado"}</span>
-          <span className="text-[11px] text-text-muted">{row.original.channelHandle}</span>
+          <span className="text-denso text-text-muted">{row.original.channelHandle}</span>
         </div>
       ),
     },
@@ -97,7 +97,7 @@ export function LeadsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Leads</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {data.loading ? "Carregando…" : `${data.leads.length} ${data.leads.length === 1 ? "lead" : "leads"}`}
         </p>
       </div>

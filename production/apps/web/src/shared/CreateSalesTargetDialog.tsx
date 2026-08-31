@@ -220,7 +220,7 @@ export function CreateSalesTargetDialog({
     >
       <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit(onSubmit)}>
         {!personalOnly ? (
-          <label className="flex items-center gap-2 font-sans text-[13px] text-text">
+          <label className="flex items-center gap-2 font-sans text-xs text-text">
             <input
               type="checkbox"
               checked={personal}

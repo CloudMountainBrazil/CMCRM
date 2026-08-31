@@ -167,7 +167,7 @@ export function LeadDetailPage() {
           <h1 className="mt-1 text-xl font-semibold text-text">
             {lead.contactName ?? "Contato não identificado"}
           </h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {lead.channelHandle} · Origem: {lead.origin}
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}
           </p>
@@ -202,20 +202,20 @@ export function LeadDetailPage() {
           id="ai-analysis-result"
           className="flex flex-col gap-1.5 rounded-ds border border-accent bg-mist px-3.5 py-3"
         >
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Análise real de IA (Qualidade do CRM)
           </h4>
           {aiRun.output?.summary ? (
             <p className="font-sans text-xs text-text">{String(aiRun.output.summary)}</p>
           ) : null}
           {aiRun.status === "aguardando_aprovacao" ? (
-            <p className="font-sans text-[11px] text-warning">
+            <p className="font-sans text-denso text-warning">
               Sugestão enviada para a fila real de Aprovações — aguardando decisão de um Gestor
               Comercial/Administrador.
             </p>
           ) : null}
           {aiRun.status === "sem_provedor" ? (
-            <p className="font-sans text-[11px] text-text-muted">
+            <p className="font-sans text-denso text-text-muted">
               Nenhum provedor de IA configurado para esta organização.
             </p>
           ) : null}
@@ -223,11 +223,11 @@ export function LeadDetailPage() {
       ) : null}
 
       <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-        <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+        <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
           Mensagem original
         </h4>
         <p className="font-sans text-xs text-text">{lead.message ?? "Sem mensagem registrada."}</p>
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Recebido em{" "}
           {new Date(lead.createdAt).toLocaleString("pt-BR", {
             day: "2-digit",
@@ -241,7 +241,7 @@ export function LeadDetailPage() {
 
       {isConverted ? (
         <div className="flex flex-col gap-2 rounded-ds border border-success bg-success-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-success">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-success">
             Convertido
           </h4>
           <p className="font-sans text-xs text-text">
@@ -282,7 +282,7 @@ export function LeadDetailPage() {
         </div>
       ) : lead.ambiguousMatches && lead.ambiguousMatches.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-ds border border-warning bg-warning-bg px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-warning">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-warning">
             Possíveis empresas correspondentes
           </h4>
           <p className="font-sans text-xs text-text">

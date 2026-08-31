@@ -38,7 +38,7 @@ function SidePanelHeader({ title, subtitle, action }: SidePanelHeaderProps) {
   return (
     <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
       <div className="flex items-center justify-between">
-        <span className="font-sans text-[13px] font-semibold text-text">{title}</span>
+        <span className="font-sans text-xs font-semibold text-text">{title}</span>
         {action}
       </div>
       {subtitle ? <span className="font-sans text-xs text-text-soft">{subtitle}</span> : null}
@@ -117,7 +117,7 @@ function SidePanelOverlay({
           >
             <div className="flex flex-col gap-0.5 border-b border-border px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
-                <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">
+                <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                   {title}
                 </RadixDialog.Title>
                 <RadixDialog.Close asChild>

@@ -81,7 +81,7 @@ export function Topbar({
 
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
-      <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">
+      <span className="min-w-0 flex-shrink truncate font-sans text-xs font-semibold text-text">
         {pageTitle}
       </span>
 
@@ -89,13 +89,13 @@ export function Topbar({
         type="button"
         onClick={onOpenSearch}
         aria-label="Buscar ou executar um comando"
-        className="flex h-8 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-neutral-50 px-3 font-sans text-[13px] text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
+        className="flex h-8 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-md border border-border bg-neutral-50 px-3 font-sans text-xs text-text-muted hover:bg-neutral-100 md:max-w-[360px] md:justify-start"
       >
         <SearchIcon className="flex-shrink-0" />
         <span className="hidden flex-1 truncate whitespace-nowrap text-left md:inline">
           Buscar ou executar um comando…
         </span>
-        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] md:inline">
+        <span className="hidden flex-shrink-0 rounded border border-border px-1.5 py-0.5 text-denso md:inline">
           ⌘K
         </span>
       </button>
@@ -112,7 +112,7 @@ export function Topbar({
                * é a violação mais repetida do produto, e ela só existe em telefone.
                */
               aria-label="Criar"
-              className="flex h-[34px] items-center gap-1.5 rounded-ds border border-transparent bg-accent px-2.5 font-sans text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover md:px-3.5"
+              className="flex h-[34px] items-center gap-1.5 rounded-ds border border-transparent bg-accent px-2.5 font-sans text-xs font-semibold text-accent-contrast hover:bg-accent-hover md:px-3.5"
             >
               <PlusIcon style={{ stroke: "var(--accent-contrast)" }} />
               <span className="hidden md:inline">Criar</span>
@@ -126,7 +126,7 @@ export function Topbar({
               {CREATE_ITEMS.map((label) => (
                 <DropdownMenu.Item
                   key={label}
-                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-xs text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
                 >
                   {label}
                 </DropdownMenu.Item>
@@ -186,13 +186,11 @@ export function Topbar({
               align="end"
               className="z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
             >
-              <div className="px-2.5 py-1.5 font-sans text-[12px] font-semibold text-text">
+              <div className="px-2.5 py-1.5 font-sans text-xs font-semibold text-text">
                 Notificações
               </div>
               {notifications.length === 0 ? (
-                <p className="px-2.5 py-3 font-sans text-[12.5px] text-text-soft">
-                  Nenhuma notificação.
-                </p>
+                <p className="px-2.5 py-3 font-sans text-xs text-text-soft">Nenhuma notificação.</p>
               ) : (
                 notifications.map((notification) => (
                   <DropdownMenu.Item
@@ -206,16 +204,16 @@ export function Topbar({
                     />
                     <div className="flex min-w-0 flex-col">
                       <span
-                        className={`font-sans text-[12.5px] ${notification.readAt ? "text-text-muted" : "text-text"}`}
+                        className={`font-sans text-xs ${notification.readAt ? "text-text-muted" : "text-text"}`}
                       >
                         {notification.title}
                       </span>
                       {notification.body ? (
-                        <span className="truncate font-sans text-[11.5px] text-text-muted">
+                        <span className="truncate font-sans text-denso text-text-muted">
                           {notification.body}
                         </span>
                       ) : null}
-                      <span className="font-sans text-[11px] text-text-muted">
+                      <span className="font-sans text-denso text-text-muted">
                         {timeAgo(notification.createdAt)}
                       </span>
                     </div>

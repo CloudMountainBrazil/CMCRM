@@ -68,7 +68,7 @@ function formatarBytes(bytes: number | null): string {
  * arquivo ainda" é um estado legítimo, não uma falha.
  */
 function Linha({ children }: { children: ReactNode }) {
-  return <span className="font-sans text-[11px] text-text-muted">{children}</span>;
+  return <span className="font-sans text-denso text-text-muted">{children}</span>;
 }
 
 /** O carimbo da aprovação já feita do outro lado — ou a ausência dele, dita em voz alta. */
@@ -109,7 +109,7 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       data-testid="proposta-origem-presales"
       className="flex flex-col gap-1 rounded-ds border border-border bg-neutral-50 px-3 py-2.5"
     >
-      <span className="font-sans text-[11px] font-semibold text-text">
+      <span className="font-sans text-denso font-semibold text-text">
         Veio do Pre-Sales · versão {origem.presalesVersion} ·{" "}
         {STATUS_NO_PRESALES[origem.presalesStatus] ?? origem.presalesStatus}
         {demanda}
@@ -121,7 +121,7 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       <Linha>{fraseDoDocumento(origem)}</Linha>
       {origem.link ? (
         <a
-          className="font-sans text-[11px] text-brand-600 underline underline-offset-2"
+          className="font-sans text-denso text-brand-600 underline underline-offset-2"
           href={origem.link}
           target="_blank"
           rel="noreferrer noopener"
@@ -287,7 +287,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
         />
       </div>
       {error ? <InlineError message={error} /> : null}
-      {info ? <p className="font-sans text-[12px] text-warning">{info}</p> : null}
+      {info ? <p className="font-sans text-xs text-warning">{info}</p> : null}
       {loading ? (
         <p className="font-sans text-xs text-text-muted">Carregando…</p>
       ) : proposals.length === 0 ? (
@@ -316,7 +316,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   </Badge>
                 </span>
               </div>
-              <span className="font-sans text-[11px] text-text-muted">
+              <span className="font-sans text-denso text-text-muted">
                 {proposal.itemCount} {proposal.itemCount === 1 ? "item" : "itens"} ·{" "}
                 {formatValidUntil(proposal.validUntil)}
                 {proposal.responsibleUserName
@@ -324,10 +324,10 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                   : ""}
               </span>
               {proposal.conditions ? (
-                <span className="font-sans text-[11px] text-text-muted">{proposal.conditions}</span>
+                <span className="font-sans text-denso text-text-muted">{proposal.conditions}</span>
               ) : null}
               {proposal.status === "aguardando_aprovacao" ? (
-                <p className="font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-denso text-text-muted">
                   Desconto acima do limite da organização — acompanhe a decisão real na fila de
                   Aprovações.
                 </p>
@@ -379,7 +379,7 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                 </div>
               ) : null}
               {proposal.origin === "presales" ? (
-                <p className="font-sans text-[11px] text-text-muted">
+                <p className="font-sans text-denso text-text-muted">
                   Esta proposta é mantida no Pre-Sales: o CRM a registra e não a edita nem a
                   reaprova. Uma mudança de preço ou de escopo vira uma versão nova lá, que chega
                   aqui como registro novo.

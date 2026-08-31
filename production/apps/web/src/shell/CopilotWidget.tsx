@@ -302,8 +302,8 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
         data-testid="copilot-message-bubble"
         className={
           message.role === "user"
-            ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-[13px] text-accent-contrast"
-            : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text"
+            ? "max-w-[85%] self-end rounded-lg bg-accent px-3 py-2 font-sans text-xs text-accent-contrast"
+            : "max-w-[85%] self-start rounded-lg bg-mist px-3 py-2 font-sans text-xs text-text"
         }
       >
         <p className="whitespace-pre-wrap break-words">{renderMessageContent(message.content)}</p>
@@ -326,7 +326,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
         <RadixDialog.Content className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-surface/75 text-text outline-none backdrop-blur-xl backdrop-saturate-150 sm:inset-auto sm:right-4 sm:top-16 sm:h-[min(620px,calc(100vh-88px))] sm:w-[400px] sm:rounded-xl sm:border sm:border-border/50 sm:shadow-ds-panel">
           <div className="flex flex-shrink-0 flex-col gap-0.5 border-b border-border/50 px-4 py-3.5">
             <div className="flex items-center justify-between gap-2">
-              <RadixDialog.Title className="font-sans text-[13px] font-semibold text-text">
+              <RadixDialog.Title className="font-sans text-xs font-semibold text-text">
                 Copiloto
               </RadixDialog.Title>
               <RadixDialog.Close asChild>
@@ -358,7 +358,7 @@ export function CopilotWidget({ user, open, onOpenChange, onPendingChange }: Cop
           >
             {conversationBody}
             {pollingRunId ? (
-              <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-[13px] text-text-muted">
+              <div className="self-start rounded-lg bg-mist px-3 py-2 font-sans text-xs text-text-muted">
                 Digitando…
               </div>
             ) : null}

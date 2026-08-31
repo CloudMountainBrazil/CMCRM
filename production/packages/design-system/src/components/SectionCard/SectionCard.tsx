@@ -63,10 +63,10 @@ export function SectionCard({
         <div className={cx("flex flex-wrap items-start justify-between gap-3", padding, "pb-0")}>
           <div className="min-w-0">
             {title ? (
-              <Heading className="font-sans text-[13px] font-semibold text-text">{title}</Heading>
+              <Heading className="font-sans text-xs font-semibold text-text">{title}</Heading>
             ) : null}
             {description ? (
-              <p className="mt-0.5 max-w-[68ch] font-sans text-[12px] text-text-soft">
+              <p className="mt-0.5 max-w-[68ch] font-sans text-xs text-text-soft">
                 {description}
               </p>
             ) : null}

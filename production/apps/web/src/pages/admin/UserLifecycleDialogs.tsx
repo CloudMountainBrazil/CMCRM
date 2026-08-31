@@ -151,7 +151,7 @@ export function MasterEmailButton({ user, onDone }: { user: UserDto; onDone: () 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Definindo…" : "Definir como e-mail mestre"}
       </Button>
-      {error ? <span className="font-sans text-[11px] text-danger">{error}</span> : null}
+      {error ? <span className="font-sans text-denso text-danger">{error}</span> : null}
     </div>
   );
 }
@@ -178,7 +178,7 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Reativando…" : "Reativar"}
       </Button>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-denso" /> : null}
     </div>
   );
 }
@@ -238,7 +238,7 @@ export function RemoveUserDialog({
     >
       {result ? (
         <div className="flex flex-col gap-3">
-          <p className="font-sans text-[13px] text-text">Usuário removido. {result}</p>
+          <p className="font-sans text-xs text-text">Usuário removido. {result}</p>
           <Button type="button" onClick={() => setOpen(false)}>
             Fechar
           </Button>

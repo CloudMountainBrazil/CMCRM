@@ -165,7 +165,7 @@ function KanbanColumnView<TCard extends KanbanCardData>({
         )}
       >
         <span className="font-sans text-xs font-semibold text-text">{column.title}</span>
-        <span className="font-sans text-[11px] text-text-muted">{column.meta ?? cards.length}</span>
+        <span className="font-sans text-denso text-text-muted">{column.meta ?? cards.length}</span>
       </div>
       <div
         ref={setNodeRef}

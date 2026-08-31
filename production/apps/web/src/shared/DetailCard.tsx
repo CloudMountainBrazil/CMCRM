@@ -59,11 +59,11 @@ export function ListRow({
   return (
     <div className="flex items-center gap-2 py-0.5 font-sans text-xs">
       <span className="flex-1 font-semibold text-text">{name}</span>
-      {meta ? <span className="text-[11px] text-text-muted">{meta}</span> : null}
+      {meta ? <span className="text-denso text-text-muted">{meta}</span> : null}
       {onRemove ? (
         <button
           type="button"
-          className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
+          className="-my-1 inline-flex min-h-6 items-center py-1 text-denso text-danger hover:underline"
           onClick={onRemove}
         >
           Remover

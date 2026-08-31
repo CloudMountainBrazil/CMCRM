@@ -80,7 +80,7 @@ export function ProductsPage() {
       header: "Código",
       accessorFn: (product) => product.code,
       cell: ({ getValue }) => (
-        <span className="font-mono text-[11px] text-text-muted">{getValue<string>()}</span>
+        <span className="font-mono text-denso text-text-muted">{getValue<string>()}</span>
       ),
     },
     {
@@ -91,7 +91,7 @@ export function ProductsPage() {
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
           {row.original.description ? (
-            <span className="text-[11px] text-text-muted">{row.original.description}</span>
+            <span className="text-denso text-text-muted">{row.original.description}</span>
           ) : null}
         </div>
       ),
@@ -131,7 +131,7 @@ export function ProductsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-text">Produtos</h1>
-          <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+          <p className="mt-0.5 font-sans text-xs text-text-soft">
             {loading
               ? "Carregando…"
               : `${products.length} ${products.length === 1 ? "produto" : "produtos"}`}

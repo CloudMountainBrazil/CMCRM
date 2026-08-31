@@ -44,7 +44,7 @@ function PreviaDoCnpj({ id, preview }: { id: string; preview: CnpjEnrichmentDto 
       className="flex flex-col gap-1.5 rounded-md border border-border-subtle bg-surface-muted p-3"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-sans text-[13px] font-semibold text-text">
+        <p className="font-sans text-xs font-semibold text-text">
           {preview.legalName ?? "Razão social não informada"}
         </p>
         {preview.registrationStatus ? (
@@ -59,22 +59,22 @@ function PreviaDoCnpj({ id, preview }: { id: string; preview: CnpjEnrichmentDto 
         edifício-sede.
       */}
       {preview.tradeName ? (
-        <p className="font-sans text-[12px] text-text-muted">Apelido: {preview.tradeName}</p>
+        <p className="font-sans text-xs text-text-muted">Apelido: {preview.tradeName}</p>
       ) : null}
       {preview.branchType ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           {preview.branchType === "matriz"
             ? "Matriz"
             : "Filial — o cadastro da matriz é outro CNPJ"}
         </p>
       ) : null}
       {preview.cnaeDescription ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           CNAE {preview.cnaeCode}: {preview.cnaeDescription}
         </p>
       ) : null}
       {preview.address ? (
-        <p className="font-sans text-[12px] text-text-muted">
+        <p className="font-sans text-xs text-text-muted">
           {[
             preview.address.street,
             preview.address.number,
@@ -208,8 +208,8 @@ export function CnpjEnrichmentField({
         upload={(file) => enviarCartao(file)}
       />
 
-      {loading ? <p className="font-sans text-[12px] text-text-muted">Consultando CNPJ…</p> : null}
-      {lookupError ? <p className="font-sans text-[12px] text-danger">{lookupError}</p> : null}
+      {loading ? <p className="font-sans text-xs text-text-muted">Consultando CNPJ…</p> : null}
+      {lookupError ? <p className="font-sans text-xs text-danger">{lookupError}</p> : null}
 
       {preview ? <PreviaDoCnpj id={id} preview={preview} /> : null}
     </div>

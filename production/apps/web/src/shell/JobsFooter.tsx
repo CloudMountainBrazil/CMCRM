@@ -147,7 +147,7 @@ export function JobsFooter() {
     <div className="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
       {batchGroups.map((group) => (
         <div key={group.kind} className="flex items-center gap-2">
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             {group.label}
             {statusSuffix(group)}
           </span>
@@ -158,7 +158,7 @@ export function JobsFooter() {
             />
           </div>
           {group.totalSteps > 0 ? (
-            <span className="font-sans text-[11px] text-text-muted tabular-nums">
+            <span className="font-sans text-denso text-text-muted tabular-nums">
               {group.completedSteps}/{group.totalSteps} ({group.percent}%)
             </span>
           ) : null}
@@ -167,7 +167,7 @@ export function JobsFooter() {
       {aiGroups.map((group) => (
         <div key={group.agentKey} className="flex items-center gap-1.5">
           <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             IA ({AI_AGENT_LABEL[group.agentKey] ?? group.agentKey}) rodando
             {group.count > 1 ? ` · ${group.count} chamadas` : ""}…
           </span>

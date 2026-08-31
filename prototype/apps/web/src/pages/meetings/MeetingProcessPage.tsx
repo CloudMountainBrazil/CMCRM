@@ -14,7 +14,7 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
   return (
     <div className="flex flex-col gap-2.5 rounded-ds border border-border bg-surface px-4 py-3.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="font-sans text-[13px] font-semibold text-text">{title}</h4>
+        <h4 className="font-sans text-xs font-semibold text-text">{title}</h4>
         {action}
       </div>
       {children}
@@ -99,7 +99,7 @@ export function MeetingProcessPage() {
   return (
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <h1 className="font-sans text-[15px] font-semibold text-text">Processar reunião com Atlas</h1>
+        <h1 className="font-sans text-base font-semibold text-text">Processar reunião com Atlas</h1>
         {phase === "pacote-pronto" ? (
           <Button variant="secondary" onClick={() => showToast("Rascunho salvo.")}>
             Salvar rascunho
@@ -258,7 +258,7 @@ function ActionRow({
       {action.evidence ? (
         <Button
           variant="ghost"
-          className="h-6 px-2 text-[11px]"
+          className="h-6 px-2 text-denso"
           onClick={(event) => {
             event.preventDefault();
             event.stopPropagation();

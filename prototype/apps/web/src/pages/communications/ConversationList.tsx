@@ -87,28 +87,28 @@ export function ConversationList({
                     <span className="truncate font-sans text-xs font-semibold text-text">
                       {conversationName(communication, companies, people)}
                     </span>
-                    <span className="flex-shrink-0 font-sans text-[10.5px] text-text-muted">
+                    <span className="flex-shrink-0 font-sans text-denso text-text-muted">
                       {formatRelativeShort(communication.receivedAt)}
                     </span>
                   </div>
-                  <div className="mt-0.5 truncate font-sans text-[11.5px] text-text-soft">
+                  <div className="mt-0.5 truncate font-sans text-denso text-text-soft">
                     {communication.subject ?? communication.preview}
                   </div>
                   <div className="mt-1 flex flex-wrap gap-1">
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide ${
+                      className={`rounded-full px-1.5 py-0.5 text-denso font-semibold uppercase tracking-wide ${
                         communication.channel === "email" ? "bg-mist text-accent" : "bg-success-bg text-success"
                       }`}
                     >
                       {communication.channel === "email" ? "E-mail" : "WhatsApp"}
                     </span>
                     {isUnassociated(communication) ? (
-                      <span className="rounded-full bg-warning-bg px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-warning">
+                      <span className="rounded-full bg-warning-bg px-1.5 py-0.5 text-denso font-semibold uppercase tracking-wide text-warning">
                         Não associado
                       </span>
                     ) : null}
                     {showHandoffTag ? (
-                      <span className="rounded-full bg-danger-bg px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-danger">
+                      <span className="rounded-full bg-danger-bg px-1.5 py-0.5 text-denso font-semibold uppercase tracking-wide text-danger">
                         Handoff
                       </span>
                     ) : null}

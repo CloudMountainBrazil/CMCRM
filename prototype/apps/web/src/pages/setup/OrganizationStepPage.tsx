@@ -216,7 +216,7 @@ function TeamsSubStep({
           </div>
         ))}
         {errors.equipes?.root ? (
-          <p className="font-sans text-[11px] text-danger">{errors.equipes.root.message}</p>
+          <p className="font-sans text-denso text-danger">{errors.equipes.root.message}</p>
         ) : null}
         <Button type="button" variant="ghost" className="self-start" onClick={() => append({ nome: "" })}>
           + Adicionar equipe

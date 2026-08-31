@@ -202,7 +202,7 @@ export function TasksPage() {
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.title}</span>
           {row.original.description ? (
-            <span className="text-[11px] text-text-muted">{row.original.description}</span>
+            <span className="text-denso text-text-muted">{row.original.description}</span>
           ) : null}
         </div>
       ),
@@ -348,7 +348,7 @@ export function TasksPage() {
         }
       />
 
-      {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
+      {feedback ? <p className="font-sans text-xs text-text-soft">{feedback}</p> : null}
 
       {loading ? null : (
         <KpiRow columns={4}>
@@ -413,7 +413,7 @@ export function TasksPage() {
 
       {selectedTasks.length > 0 ? (
         <div className="flex flex-wrap items-center gap-2.5 rounded-ds border border-accent bg-mist px-3.5 py-2.5">
-          <span className="font-sans text-[12.5px] font-semibold text-text">
+          <span className="font-sans text-xs font-semibold text-text">
             {selectedTasks.length} {selectedTasks.length === 1 ? "selecionada" : "selecionadas"}
           </span>
           <Button

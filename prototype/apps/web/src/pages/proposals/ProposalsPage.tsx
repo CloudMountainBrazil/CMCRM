@@ -79,7 +79,7 @@ export function ProposalsPage() {
     <div className="flex flex-col gap-3.5 px-6 py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Propostas</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {data.loading ? "Carregando…" : `${data.proposals.length} ${data.proposals.length === 1 ? "proposta registrada" : "propostas registradas"}`}
         </p>
       </div>
@@ -120,10 +120,10 @@ export function ProposalsPage() {
               ))}
             </div>
             {openProposal.documentName ? (
-              <p className="font-sans text-[11px] text-text-muted">Documento: {openProposal.documentName}</p>
+              <p className="font-sans text-denso text-text-muted">Documento: {openProposal.documentName}</p>
             ) : null}
             <div className="flex flex-col gap-1">
-              <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Histórico</h4>
+              <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Histórico</h4>
               {openProposal.history.map((entry) => (
                 <p key={entry.at} className="font-sans text-xs text-text-muted">
                   {formatDate(entry.at)} — {entry.label}

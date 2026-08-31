@@ -232,15 +232,15 @@ export function PresalesTimelineAnimada({ demanda }: { demanda: DemandaDto }) {
                     className="flex w-full flex-col gap-0.5 rounded-md border border-border-soft bg-surface px-2 py-1.5 text-left transition-colors hover:border-border"
                     style={{ height: CARD_H }}
                   >
-                    <span className="font-sans text-[9px] uppercase tracking-wide text-text-soft">
+                    <span className="font-sans text-micro uppercase tracking-wide text-text-soft">
                       {evento.isMilestone ? "marco" : "evento"}
                     </span>
                     <span
-                      className={`line-clamp-2 font-sans text-[12px] font-medium leading-tight ${estilo.texto}`}
+                      className={`line-clamp-2 font-sans text-xs font-medium leading-tight ${estilo.texto}`}
                     >
                       {ROTULO_DO_EVENTO[evento.event] ?? evento.event}
                     </span>
-                    <span className="font-mono text-[10px] text-text-soft">
+                    <span className="font-mono text-denso text-text-soft">
                       {horaCurta(evento.occurredAt)}
                     </span>
                   </button>
@@ -342,7 +342,7 @@ function RodapeRotativo({
         ›
       </span>
       <div className="flex min-w-0 flex-col">
-        <span className="font-sans text-[10px] uppercase tracking-wide text-text-soft">
+        <span className="font-sans text-denso uppercase tracking-wide text-text-soft">
           {atual.rotulo}
         </span>
         <span className="truncate font-sans text-xs text-text">{atual.valor}</span>

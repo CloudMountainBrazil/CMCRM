@@ -79,7 +79,7 @@ export function PersonDetailPage() {
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex flex-col gap-1 rounded-ds border border-border bg-surface px-4 py-3.5">
-        <h1 className="text-[19px] font-semibold text-text">{person.name}</h1>
+        <h1 className="text-lg font-semibold text-text">{person.name}</h1>
         <span className="font-sans text-xs text-text-soft">
           {[person.title, person.department].filter(Boolean).join(" · ") || "—"}
         </span>
@@ -87,7 +87,7 @@ export function PersonDetailPage() {
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Contato
           </h4>
           <p className="font-sans text-xs text-text">E-mail: {person.emails[0] ?? "—"}</p>
@@ -96,7 +96,7 @@ export function PersonDetailPage() {
           <p className="font-sans text-xs text-text">Status: {person.status}</p>
         </div>
         <div className="flex flex-col gap-2 rounded-ds border border-border bg-surface px-3.5 py-3">
-          <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+          <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Empresas vinculadas
           </h4>
           {person.companyLinks.length === 0 ? (
@@ -110,7 +110,7 @@ export function PersonDetailPage() {
                 onClick={() => void navigate({ to: `/app/companies/${link.companyId}` })}
               >
                 <span className="font-semibold text-text">{link.companyName}</span>
-                <span className="text-[11px] text-text-muted">{link.title ?? link.linkType}</span>
+                <span className="text-denso text-text-muted">{link.title ?? link.linkType}</span>
               </button>
             ))
           )}

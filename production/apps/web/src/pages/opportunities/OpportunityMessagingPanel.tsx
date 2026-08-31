@@ -77,7 +77,7 @@ function MessageAttachmentsList({
             type="button"
             disabled={!downloadable}
             onClick={() => void handleDownloadAttachment(messageId, attachment)}
-            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-[11.5px] ${
+            className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left font-sans text-denso ${
               downloadable ? "cursor-pointer hover:bg-black/5" : "cursor-not-allowed opacity-60"
             }`}
             title={downloadable ? "Baixar anexo" : ATTACHMENT_STATUS_LABEL[attachment.status]}
@@ -106,16 +106,14 @@ function MessageBubble({ message }: { message: OpportunityMessageDto }) {
   return (
     <div
       data-testid="opportunity-message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${messageBubbleClassName(message.senderSide)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-xs ${messageBubbleClassName(message.senderSide)}`}
     >
-      <span className="mb-0.5 block font-sans text-[11px] font-semibold">
+      <span className="mb-0.5 block font-sans text-denso font-semibold">
         {message.senderDisplayName}
       </span>
       {message.body ? <p className="whitespace-pre-wrap break-words">{message.body}</p> : null}
       <MessageAttachmentsList messageId={message.id} attachments={message.attachments} />
-      <span className="mt-1 block font-sans text-[10.5px]">
-        {formatTimestamp(message.createdAt)}
-      </span>
+      <span className="mt-1 block font-sans text-denso">{formatTimestamp(message.createdAt)}</span>
     </div>
   );
 }
@@ -176,7 +174,7 @@ function MessageComposer({
         onChange={(event) => onDraftChange(event.target.value)}
         placeholder="Escreva uma mensagem para o Pré-vendas…"
         disabled={sending}
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <input

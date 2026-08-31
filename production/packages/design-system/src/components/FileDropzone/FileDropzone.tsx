@@ -273,9 +273,9 @@ export function FileDropzone({
         } disabled:cursor-not-allowed disabled:opacity-60`}
       >
         <span className="font-medium text-text">{label}</span>
-        {accept ? <span className="text-[11px] text-text-muted">{accept.join(", ")}</span> : null}
+        {accept ? <span className="text-denso text-text-muted">{accept.join(", ")}</span> : null}
         {maxBytes ? (
-          <span className="text-[11px] text-text-muted">
+          <span className="text-denso text-text-muted">
             até {formatBytes(maxBytes)} por arquivo
           </span>
         ) : null}
@@ -299,7 +299,7 @@ export function FileDropzone({
       />
 
       {hint ? (
-        <p id={`${inputId}-hint`} className="font-sans text-[11px] text-text-muted">
+        <p id={`${inputId}-hint`} className="font-sans text-denso text-text-muted">
           {hint}
         </p>
       ) : null}
@@ -307,7 +307,7 @@ export function FileDropzone({
       {rejections.length > 0 ? (
         <ul className="flex flex-col gap-0.5 rounded-ds border border-danger/40 bg-danger/5 p-2.5">
           {rejections.map((message) => (
-            <li key={message} className="font-sans text-[11px] text-danger">
+            <li key={message} className="font-sans text-denso text-danger">
               {message}
             </li>
           ))}
@@ -347,14 +347,14 @@ export function FileDropzone({
                     {item.file.name}
                   </span>
                   {/* Metadados pedidos por D09: tamanho e tipo do que foi enviado. */}
-                  <span className="font-sans text-[11px] text-text-muted">
+                  <span className="font-sans text-denso text-text-muted">
                     {formatBytes(item.file.size)}
                     {item.file.type ? ` · ${item.file.type}` : ""}
                   </span>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span
-                    className={`font-sans text-[11px] ${
+                    className={`font-sans text-denso ${
                       item.status === "erro"
                         ? "text-danger"
                         : item.status === "concluido"
@@ -376,7 +376,7 @@ export function FileDropzone({
                     <button
                       type="button"
                       onClick={() => void runUpload(item)}
-                      className="rounded-ds border border-border px-2 py-0.5 font-sans text-[11px] text-text hover:border-primary"
+                      className="rounded-ds border border-border px-2 py-0.5 font-sans text-denso text-text hover:border-primary"
                     >
                       Tentar novamente
                     </button>
@@ -408,7 +408,7 @@ export function FileDropzone({
               ) : null}
 
               {item.error ? (
-                <p className="font-sans text-[11px] text-danger">{item.error}</p>
+                <p className="font-sans text-denso text-danger">{item.error}</p>
               ) : null}
             </li>
           ))}

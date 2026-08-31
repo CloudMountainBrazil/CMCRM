@@ -79,7 +79,7 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
           dele também é. O "Licensed to" NÃO entra aqui: ele depende de uma consulta ao CMSaaS
           sobre a instalação, e esta tela pode estar justamente no meio de uma falha de rede. */}
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
-        <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
+        <span className="font-mono text-micro uppercase leading-none tracking-[0.12em] text-white/80">
           Powered by
         </span>
         <img

@@ -16,7 +16,7 @@ export interface PanelProps {
 export function Panel({ title, count, children }: PanelProps) {
   return (
     <div className="flex flex-col overflow-hidden rounded-ds border border-border bg-surface">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2 font-sans text-[11px] font-semibold text-text-soft">
+      <div className="flex items-center justify-between border-b border-border px-3 py-2 font-sans text-denso font-semibold text-text-soft">
         <span>{title}</span>
         <span>{count}</span>
       </div>
@@ -36,12 +36,12 @@ export interface PanelRowProps {
 
 export function PanelRow({ avatarLabel, avatarTone = "default", name, meta, actionLabel, onAction }: PanelRowProps) {
   return (
-    <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-sans text-[11.5px] last:border-b-0">
+    <div className="flex items-center gap-2 border-b border-border px-3 py-1.5 font-sans text-denso last:border-b-0">
       <span
         className={
           avatarTone === "danger"
-            ? "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-danger-bg text-[10px] font-semibold text-danger"
-            : "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist text-[10px] font-semibold text-accent"
+            ? "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-danger-bg text-denso font-semibold text-danger"
+            : "flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-mist text-denso font-semibold text-accent"
         }
         aria-hidden="true"
       >
@@ -49,9 +49,9 @@ export function PanelRow({ avatarLabel, avatarTone = "default", name, meta, acti
       </span>
       <div className="min-w-0 flex-1">
         <div className="truncate font-semibold text-text">{name}</div>
-        <div className="truncate text-[10.5px] text-text-muted">{meta}</div>
+        <div className="truncate text-denso text-text-muted">{meta}</div>
       </div>
-      <button type="button" onClick={onAction} className="flex-shrink-0 font-sans text-[10.5px] font-semibold text-accent hover:underline">
+      <button type="button" onClick={onAction} className="flex-shrink-0 font-sans text-denso font-semibold text-accent hover:underline">
         {actionLabel}
       </button>
     </div>
@@ -59,5 +59,5 @@ export function PanelRow({ avatarLabel, avatarTone = "default", name, meta, acti
 }
 
 export function PanelEmpty({ children }: { children: ReactNode }) {
-  return <div className="px-3 py-3.5 font-sans text-[11.5px] text-text-muted">{children}</div>;
+  return <div className="px-3 py-3.5 font-sans text-denso text-text-muted">{children}</div>;
 }

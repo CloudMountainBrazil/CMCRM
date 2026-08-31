@@ -80,7 +80,7 @@ export function UnassignedOpportunitiesPage() {
       cell: ({ row }) => (
         <div className="flex flex-col">
           <span className="font-semibold text-text">{row.original.name}</span>
-          <span className="text-[11px] text-text-muted">{row.original.companyName}</span>
+          <span className="text-denso text-text-muted">{row.original.companyName}</span>
         </div>
       ),
     },
@@ -151,7 +151,7 @@ export function UnassignedOpportunitiesPage() {
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
       <div>
         <h1 className="text-xl font-semibold text-text">Oportunidades sem dono</h1>
-        <p className="mt-0.5 font-sans text-[13px] text-text-soft">
+        <p className="mt-0.5 font-sans text-xs text-text-soft">
           {fila.loading
             ? "Carregando…"
             : `${oportunidades.length} ${

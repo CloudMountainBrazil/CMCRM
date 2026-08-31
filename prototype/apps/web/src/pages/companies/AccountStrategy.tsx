@@ -36,7 +36,7 @@ export function AccountStrategy({ company, stakeholders, people }: AccountStrate
 
   return (
     <div className="flex flex-col gap-3 rounded-ds border border-border bg-surface px-3.5 py-3">
-      <h4 className="font-sans text-[11px] font-semibold uppercase tracking-wide text-text-muted">Painel de estratégia</h4>
+      <h4 className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Painel de estratégia</h4>
 
       {hasAccountTiles ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -51,13 +51,13 @@ export function AccountStrategy({ company, stakeholders, people }: AccountStrate
           {company.purchasingPower ? (
             <div className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-3 py-2.5">
               <div className="flex items-baseline justify-between">
-                <span className="font-sans text-[10.5px] font-medium text-text-muted">Poder de compra</span>
-                <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 font-sans text-[11px] font-bold ${POWER_BADGE_CLASS[company.purchasingPower.classification]}`}>
+                <span className="font-sans text-denso font-medium text-text-muted">Poder de compra</span>
+                <span className={`inline-flex w-fit items-center rounded-full px-2.5 py-0.5 font-sans text-denso font-bold ${POWER_BADGE_CLASS[company.purchasingPower.classification]}`}>
                   {POWER_LABEL[company.purchasingPower.classification]}
                 </span>
               </div>
               {company.purchasingPower.estimatedAnnualBudget ? (
-                <span className="font-sans text-[10px] text-text-muted">
+                <span className="font-sans text-denso text-text-muted">
                   Orçamento anual estimado: {company.purchasingPower.estimatedAnnualBudget}
                 </span>
               ) : null}

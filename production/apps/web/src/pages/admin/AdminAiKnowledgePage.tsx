@@ -133,19 +133,19 @@ export function AdminAiKnowledgePage() {
               className="flex flex-col gap-1.5 rounded-ds border border-border bg-surface px-4 py-3"
             >
               <div className="flex items-start justify-between gap-2">
-                <div className="font-sans text-[13px] font-semibold text-text">{entry.title}</div>
+                <div className="font-sans text-xs font-semibold text-text">{entry.title}</div>
                 <Badge variant={entry.archivedAt ? "inactive" : "success"}>
                   {entry.archivedAt ? "Arquivada" : "Ativa"}
                 </Badge>
               </div>
               <p className="font-sans text-xs text-text-soft">{entry.content}</p>
               {entry.source ? (
-                <p className="font-sans text-[11px] text-text-muted">Fonte: {entry.source}</p>
+                <p className="font-sans text-denso text-text-muted">Fonte: {entry.source}</p>
               ) : null}
               <div>
                 <Button
                   variant="secondary"
-                  className="h-7 px-2.5 text-[11px]"
+                  className="h-7 px-2.5 text-denso"
                   onClick={() => void handleArchiveToggle(entry)}
                 >
                   {entry.archivedAt ? "Reativar" : "Arquivar"}

@@ -106,7 +106,7 @@ export function AdminAIOverviewPage() {
             ≈ {formatCurrencyBRLPrecise(aiBudget.projected)}
           </span>
         </div>
-        <p className="font-sans text-[11px] text-text-muted">
+        <p className="font-sans text-denso text-text-muted">
           Franquia do plano {subscription?.plan ?? "atual"}: {formatCurrencyBRLPrecise(aiBudget.limit)}/mês — projeção{" "}
           {withinBudget ? "dentro da franquia, sem excedente previsto." : "acima da franquia — excedente previsto até o fim do mês."}
         </p>
@@ -114,7 +114,7 @@ export function AdminAIOverviewPage() {
         <div className="overflow-x-auto rounded-ds border border-border">
           <table className="w-full border-collapse font-sans text-xs">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase text-text-muted">
+              <tr className="border-b border-border text-left text-denso uppercase text-text-muted">
                 <th className="px-3 py-2">Agente</th>
                 <th className="px-3 py-2">Execuções (mês)</th>
                 <th className="px-3 py-2">Custo (mês)</th>

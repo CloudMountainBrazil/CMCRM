@@ -182,11 +182,11 @@ export function AdminOrganizationPage() {
         explicação.
       */}
       <SectionCard bodyClassName="flex flex-col gap-2">
-        <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+        <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
           Dados do cliente, plano e contrato
           <Badge variant="inactive">movido</Badge>
         </h4>
-        <p className="font-sans text-[12px] text-text-soft">
+        <p className="font-sans text-xs text-text-soft">
           Nome de exibição, cidade, logo, plano, módulos, vigência do contrato, status da licença e
           o último heartbeat agora vivem em <strong>Administração → Subscrição</strong>, junto com a
           chave da API e o histórico de mensagens recebidas. São dados que o CMSaaS mantém sobre
@@ -215,7 +215,7 @@ export function AdminOrganizationPage() {
 
       {governance ? (
         <SectionCard bodyClassName="flex flex-col gap-3">
-          <h4 className="flex items-center gap-1.5 font-sans text-[13px] font-semibold text-text">
+          <h4 className="flex items-center gap-1.5 font-sans text-xs font-semibold text-text">
             Governança de IA (CMSaaS)
             <Badge variant={governance.ia_kb_enabled ? "success" : "inactive"}>
               {governance.ia_kb_enabled ? "Add-on ia_kb habilitado" : "Add-on ia_kb não habilitado"}
@@ -239,7 +239,7 @@ export function AdminOrganizationPage() {
               />
             </>
           ) : (
-            <p className="font-sans text-[12px] text-text-muted">
+            <p className="font-sans text-xs text-text-muted">
               Nenhum ciclo de billing real ainda — nenhuma chamada de IA governada foi feita.
             </p>
           )}
@@ -266,7 +266,7 @@ export function AdminOrganizationPage() {
             </Button>
             {testError ? <InlineError message={testError} /> : null}
             {testResult ? (
-              <p className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-[12px] text-text">
+              <p className="rounded-ds border border-border bg-neutral-50 p-2 font-sans text-xs text-text">
                 {testResult}
               </p>
             ) : null}
@@ -276,10 +276,8 @@ export function AdminOrganizationPage() {
 
       <SectionCard bodyClassName="flex flex-col gap-3">
         <div>
-          <h4 className="font-sans text-[13px] font-semibold text-text">
-            Assinatura de e-mail padrão
-          </h4>
-          <p className="mt-1 font-sans text-[12px] text-text-soft">
+          <h4 className="font-sans text-xs font-semibold text-text">Assinatura de e-mail padrão</h4>
+          <p className="mt-1 font-sans text-xs text-text-soft">
             Aplicada automaticamente a todo e-mail novo, resposta e encaminhamento enviado pelo
             CMCRM — cada usuário recebe a própria versão, com os dados do próprio cadastro.
           </p>
@@ -289,7 +287,7 @@ export function AdminOrganizationPage() {
           {SIGNATURE_PLACEHOLDERS.map((token) => (
             <span
               key={token}
-              className="rounded-ds bg-mist px-2 py-0.5 font-mono text-[11px] font-semibold text-accent"
+              className="rounded-ds bg-mist px-2 py-0.5 font-mono text-denso font-semibold text-accent"
             >
               {token}
             </span>
@@ -304,14 +302,14 @@ export function AdminOrganizationPage() {
         />
 
         <div className="rounded-ds border border-dashed border-border bg-neutral-50 p-3">
-          <p className="mb-1.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+          <p className="mb-1.5 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
             Pré-visualização — como {shellUser?.name ?? "você"} veria
           </p>
           {/* Fase 2 (doc 18 §2 item 7): nivelado ao padrão de `communications-shared.tsx` —
               todo HTML bruto passa por DOMPurify client-side antes de `dangerouslySetInnerHTML`,
               mesmo já sanitizado no servidor ao salvar (defesa em profundidade, não redundância). */}
           <div
-            className="font-sans text-[12px] text-text-soft [&_a]:text-accent [&_a]:underline"
+            className="font-sans text-xs text-text-soft [&_a]:text-accent [&_a]:underline"
             dangerouslySetInnerHTML={{
               __html: sanitizeHtml(
                 signaturePreview || '<span class="text-text-muted">(modelo vazio)</span>',
@@ -330,7 +328,7 @@ export function AdminOrganizationPage() {
             {signatureSaving ? "Salvando…" : "Salvar modelo"}
           </Button>
           {signatureFeedback ? (
-            <span className="font-sans text-[12px] text-text-soft">{signatureFeedback}</span>
+            <span className="font-sans text-xs text-text-soft">{signatureFeedback}</span>
           ) : null}
         </div>
       </SectionCard>

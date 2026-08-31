@@ -295,7 +295,7 @@ export function EconomicGroupDetailPage() {
               >
                 {company.name}
               </button>
-              <span className="text-[11px] text-text-muted">
+              <span className="text-denso text-text-muted">
                 {company.segment ?? company.sector}
               </span>
               <span>
@@ -303,7 +303,7 @@ export function EconomicGroupDetailPage() {
               </span>
               <button
                 type="button"
-                className="-my-1 inline-flex min-h-6 items-center py-1 text-[11px] text-danger hover:underline"
+                className="-my-1 inline-flex min-h-6 items-center py-1 text-denso text-danger hover:underline"
                 onClick={() => void handleUnlinkCompany(company.id)}
               >
                 Remover
@@ -357,7 +357,7 @@ export function EconomicGroupDetailPage() {
           group.opportunities.map((opportunity) => (
             <div key={opportunity.id} className="flex items-center gap-2 py-0.5 font-sans text-xs">
               <span className="flex-1 font-semibold text-text">{opportunity.name}</span>
-              <span className="text-[11px] text-text-muted">{opportunity.companyName}</span>
+              <span className="text-denso text-text-muted">{opportunity.companyName}</span>
               <Badge
                 variant={
                   opportunity.status === "ganha"

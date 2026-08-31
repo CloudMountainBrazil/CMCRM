@@ -100,19 +100,19 @@ export function MyAccountPage() {
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <div className="flex flex-col gap-1">
-            <label className="font-sans text-[11px] font-medium text-text-muted">Nome</label>
+            <label className="font-sans text-denso font-medium text-text-muted">Nome</label>
             <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">
               {sessionLoading ? "…" : (user?.name ?? "—")}
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="font-sans text-[11px] font-medium text-text-muted">E-mail</label>
+            <label className="font-sans text-denso font-medium text-text-muted">E-mail</label>
             <div className="rounded-ds border border-border bg-neutral-50 px-3 py-2 font-sans text-xs text-text-soft">
               {sessionLoading ? "…" : (user?.email ?? "—")}
             </div>
           </div>
           <div className="flex flex-col gap-1">
-            <label className="font-sans text-[11px] font-medium text-text-muted">Telefone</label>
+            <label className="font-sans text-denso font-medium text-text-muted">Telefone</label>
             <Input
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
@@ -121,7 +121,7 @@ export function MyAccountPage() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="font-sans text-[11px] font-medium text-text-muted">Cargo</label>
+            <label className="font-sans text-denso font-medium text-text-muted">Cargo</label>
             <Input
               value={jobTitle}
               onChange={(event) => setJobTitle(event.target.value)}
@@ -140,7 +140,7 @@ export function MyAccountPage() {
             {profileSaving ? "Salvando…" : "Salvar"}
           </Button>
           {profileFeedback ? (
-            <span className="font-sans text-[12px] text-text-soft">{profileFeedback}</span>
+            <span className="font-sans text-xs text-text-soft">{profileFeedback}</span>
           ) : null}
         </div>
       </SectionCard>

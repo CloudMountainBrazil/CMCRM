@@ -85,7 +85,7 @@ export function MeetingsPage() {
         return (
           <Button
             variant="ghost"
-            className="h-6 px-2 text-[11px]"
+            className="h-6 px-2 text-denso"
             onClick={(event) => {
               event.stopPropagation();
               setDraftOpenMeetingId(meeting.id);

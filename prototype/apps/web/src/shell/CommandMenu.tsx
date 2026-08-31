@@ -81,18 +81,18 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
               }}
               onKeyDown={onKeyDown}
               placeholder="Buscar ou executar um comando…"
-              className="h-6 flex-1 bg-transparent font-sans text-[13px] text-text outline-none placeholder:text-text-muted"
+              className="h-6 flex-1 bg-transparent font-sans text-xs text-text outline-none placeholder:text-text-muted"
             />
-            <span className="rounded border border-border px-1.5 py-0.5 font-sans text-[11px] text-text-muted">
+            <span className="rounded border border-border px-1.5 py-0.5 font-sans text-denso text-text-muted">
               Esc
             </span>
           </div>
           <div className="max-h-[320px] overflow-y-auto p-1.5">
-            <div className="px-2.5 py-1 font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">
+            <div className="px-2.5 py-1 font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">
               Navegar
             </div>
             {results.length === 0 ? (
-              <p className="px-2.5 py-3 font-sans text-[13px] text-text-soft">Nenhum resultado.</p>
+              <p className="px-2.5 py-3 font-sans text-xs text-text-soft">Nenhum resultado.</p>
             ) : (
               results.map((item, index) => {
                 const Icon = item.icon;
@@ -103,7 +103,7 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
                     data-active={index === activeIndex}
                     onMouseEnter={() => setActiveIndex(index)}
                     onClick={() => runCommand(item.path)}
-                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left font-sans text-[13px] text-text data-[active=true]:bg-mist data-[active=true]:text-accent"
+                    className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left font-sans text-xs text-text data-[active=true]:bg-mist data-[active=true]:text-accent"
                   >
                     <Icon />
                     {item.label}

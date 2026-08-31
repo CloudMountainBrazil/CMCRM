@@ -45,8 +45,8 @@ function CapabilityMatrix({
             onChange={(event) => onToggle(capability.key, event.target.checked)}
           />
           <span className="flex flex-col gap-0.5">
-            <span className="font-sans text-[13px] font-medium text-text">{capability.label}</span>
-            <span className="font-sans text-[11px] uppercase tracking-wide text-text-muted">
+            <span className="font-sans text-xs font-medium text-text">{capability.label}</span>
+            <span className="font-sans text-denso uppercase tracking-wide text-text-muted">
               {capability.category}
             </span>
             <span className="font-sans text-xs text-text-soft">{capability.description}</span>
@@ -258,7 +258,7 @@ export function DeleteProfileButton({
       <Button type="button" variant="secondary" disabled={submitting} onClick={handleClick}>
         {submitting ? "Excluindo…" : "Remover perfil"}
       </Button>
-      {error ? <InlineError message={error} className="text-[11px]" /> : null}
+      {error ? <InlineError message={error} className="text-denso" /> : null}
     </div>
   );
 }

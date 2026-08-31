@@ -43,7 +43,7 @@ export function ContextPanel({
         <>
           {company ? (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Empresa</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Empresa</span>
               <SidePanel.KeyValue label="Nome" value={company.name} />
               <SidePanel.KeyValue label="Situação" value={company.relationshipStatus ?? "—"} />
               {company.potential ? <SidePanel.KeyValue label="Potencial" value={company.potential} /> : null}
@@ -53,7 +53,7 @@ export function ContextPanel({
             </SidePanel.Section>
           ) : (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Empresa</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Empresa</span>
               <p className="font-sans text-xs text-text-soft">Conversa ainda não associada a uma empresa.</p>
               <button type="button" onClick={onCorrectAssociation} className="text-left font-sans text-xs font-semibold text-accent">
                 Associar conversa
@@ -63,7 +63,7 @@ export function ContextPanel({
 
           {opportunity ? (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Oportunidade</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Oportunidade</span>
               <SidePanel.KeyValue label="Nome" value={opportunity.name} />
               <SidePanel.KeyValue label="Valor" value={formatCurrencyBRL(opportunity.value)} />
               <SidePanel.KeyValue label="Etapa" value={STAGE_LABELS[opportunity.stageId] ?? opportunity.stageId} />
@@ -75,21 +75,21 @@ export function ContextPanel({
 
           {company?.executiveSummary ? (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Resumo</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Resumo</span>
               <SidePanel.AIInsight>{company.executiveSummary}</SidePanel.AIInsight>
             </SidePanel.Section>
           ) : null}
 
           {company?.nextAction ? (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Compromissos</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Compromissos</span>
               <SidePanel.KeyValue label="Próxima ação" value={company.nextAction} />
             </SidePanel.Section>
           ) : null}
 
           {lead ? (
             <SidePanel.Section>
-              <span className="font-sans text-[10.5px] font-semibold uppercase tracking-wide text-text-muted">Lead</span>
+              <span className="font-sans text-denso font-semibold uppercase tracking-wide text-text-muted">Lead</span>
               <SidePanel.KeyValue label="Status" value={lead.status} />
               {lead.convertedOpportunityId ? (
                 <p className="font-sans text-xs text-success">Já convertido em oportunidade.</p>

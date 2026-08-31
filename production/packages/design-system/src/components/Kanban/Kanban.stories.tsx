@@ -136,26 +136,26 @@ function initials(name: string): string {
 function OpportunityCardContent({ card }: { card: OpportunityCard }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="font-sans text-[12.5px] font-semibold text-text">{card.company}</span>
-      <span className="font-sans text-[13px] font-bold tabular-nums text-accent">{card.value}</span>
+      <span className="font-sans text-xs font-semibold text-text">{card.company}</span>
+      <span className="font-sans text-xs font-bold tabular-nums text-accent">{card.value}</span>
       {card.risk ? (
-        <span className="flex items-center gap-1 font-sans text-[10.5px] text-warning">
+        <span className="flex items-center gap-1 font-sans text-denso text-warning">
           ⚠ {card.risk}
         </span>
       ) : null}
       {card.outcome === "won" ? (
-        <span className="font-sans text-[10.5px] font-semibold text-success">
+        <span className="font-sans text-denso font-semibold text-success">
           ✓ {card.outcomeNote}
         </span>
       ) : null}
       {card.outcome === "lost" ? (
-        <span className="font-sans text-[10.5px] text-danger">✕ {card.outcomeNote}</span>
+        <span className="font-sans text-denso text-danger">✕ {card.outcomeNote}</span>
       ) : null}
       {!card.risk && !card.outcome && card.next ? (
-        <span className="font-sans text-[11px] text-text-soft">{card.next}</span>
+        <span className="font-sans text-denso text-text-soft">{card.next}</span>
       ) : null}
-      <div className="mt-0.5 flex items-center justify-between font-sans text-[10.5px] text-text-muted">
-        <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-mist text-[8px] font-bold text-accent">
+      <div className="mt-0.5 flex items-center justify-between font-sans text-denso text-text-muted">
+        <span className="flex h-[18px] w-[18px] items-center justify-center rounded-full bg-mist text-micro font-bold text-accent">
           {initials(card.owner)}
         </span>
         <span>{card.owner}</span>

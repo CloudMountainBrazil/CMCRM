@@ -48,8 +48,8 @@ function PipelineSubStep({
           onClick={() => setValue("modo", "padrao", { shouldValidate: true })}
           className="flex flex-col gap-1 rounded-ds border border-border p-3.5 text-left hover:bg-neutral-50 data-[selected=true]:border-accent data-[selected=true]:bg-mist"
         >
-          <span className="font-sans text-[12.5px] font-semibold text-text">{pipeline.name} (padrão)</span>
-          <span className="font-sans text-[11.5px] text-text-muted">
+          <span className="font-sans text-xs font-semibold text-text">{pipeline.name} (padrão)</span>
+          <span className="font-sans text-denso text-text-muted">
             {pipeline.stages.map((stage) => stage.name).join(" → ")}
           </span>
         </button>
@@ -59,8 +59,8 @@ function PipelineSubStep({
           onClick={() => setValue("modo", "personalizado", { shouldValidate: true })}
           className="flex flex-col gap-1 rounded-ds border border-border p-3.5 text-left hover:bg-neutral-50 data-[selected=true]:border-accent data-[selected=true]:bg-mist"
         >
-          <span className="font-sans text-[12.5px] font-semibold text-text">Pipeline personalizado</span>
-          <span className="font-sans text-[11.5px] text-text-muted">Defina seu próprio nome; as etapas podem ser ajustadas depois em Administração.</span>
+          <span className="font-sans text-xs font-semibold text-text">Pipeline personalizado</span>
+          <span className="font-sans text-denso text-text-muted">Defina seu próprio nome; as etapas podem ser ajustadas depois em Administração.</span>
         </button>
         {modo === "personalizado" ? (
           <Field

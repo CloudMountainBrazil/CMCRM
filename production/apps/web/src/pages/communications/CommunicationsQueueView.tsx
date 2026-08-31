@@ -68,17 +68,17 @@ function ThreadList({
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-sans text-[13px] font-semibold text-text">
+            <span className="font-sans text-xs font-semibold text-text">
               {communication.contactName ?? communication.contactPhone}
             </span>
             <Badge variant={STATUS_VARIANT[communication.status]}>
               {STATUS_LABEL[communication.status]}
             </Badge>
           </div>
-          <span className="truncate font-sans text-[12px] text-text-muted">
+          <span className="truncate font-sans text-xs text-text-muted">
             {communication.lastMessagePreview ?? "—"}
           </span>
-          <span className="font-sans text-[11px] text-text-muted">
+          <span className="font-sans text-denso text-text-muted">
             {formatTimestamp(communication.lastMessageAt)}
           </span>
         </button>
@@ -92,10 +92,10 @@ function ThreadHeader({ selected, onClaim }: { selected: CommunicationDto; onCla
   return (
     <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-4 py-2.5">
       <div className="flex flex-col">
-        <span className="font-sans text-[13px] font-semibold text-text">
+        <span className="font-sans text-xs font-semibold text-text">
           {selected.contactName ?? selected.contactPhone}
         </span>
-        <span className="font-sans text-[11px] text-text-muted">{selected.contactPhone}</span>
+        <span className="font-sans text-denso text-text-muted">{selected.contactPhone}</span>
       </div>
       <div className="flex items-center gap-2">
         <Badge variant={STATUS_VARIANT[selected.status]}>{STATUS_LABEL[selected.status]}</Badge>
@@ -120,7 +120,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
   return (
     <div
       data-testid="message-bubble"
-      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-[13px] ${messageBubbleClassName(message)}`}
+      className={`max-w-[70%] rounded-lg px-3 py-2 font-sans text-xs ${messageBubbleClassName(message)}`}
     >
       {message.bodyHtml ? (
         <EmailBodyHtml
@@ -139,7 +139,7 @@ function MessageBubble({ message }: { message: CommunicationMessageDto }) {
         fase. Opacidade sobre cor de token desfaz a medição que o token carrega: quem escolhe a
         ênfase é a cor, não a transparência.
       */}
-      <span className="mt-1 block font-sans text-[10.5px]">
+      <span className="mt-1 block font-sans text-denso">
         {formatTimestamp(message.sentAt)}
         {message.deliveryStatus ? ` · ${message.deliveryStatus}` : ""}
       </span>
@@ -158,7 +158,7 @@ function MessageThread({
   if (messagesLoading) return <SkeletonStack widths={["40%", "60%", "30%"]} />;
   if (messages.length === 0) {
     return (
-      <span className="font-sans text-[12px] text-text-muted">
+      <span className="font-sans text-xs text-text-muted">
         Nenhuma mensagem nesta conversa ainda.
       </span>
     );
@@ -194,14 +194,14 @@ function Composer({
         <button
           type="button"
           onClick={() => onComposerModeChange("reply")}
-          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-denso ${composerMode === "reply" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Responder
         </button>
         <button
           type="button"
           onClick={() => onComposerModeChange("note")}
-          className={`inline-flex min-h-6 items-center font-sans text-[11px] ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
+          className={`inline-flex min-h-6 items-center font-sans text-denso ${composerMode === "note" ? "font-semibold text-accent" : "text-text-muted"}`}
         >
           Nota interna
         </button>
@@ -212,7 +212,7 @@ function Composer({
         placeholder={
           composerMode === "note" ? "Escreva uma nota interna…" : "Escreva uma resposta…"
         }
-        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-[13px] text-text focus:border-accent"
+        className="min-h-[64px] w-full rounded-md border border-border bg-surface px-3 py-2 font-sans text-xs text-text focus:border-accent"
       />
       <div className="flex justify-end">
         <Button variant="primary" disabled={sending || !draft.trim()} onClick={onSend}>
@@ -360,7 +360,7 @@ export function CommunicationsQueueView({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0 border-b border-border bg-surface px-4 py-1.5">
-        <h1 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
+        <h1 className="font-sans text-xs font-semibold text-text">{pageTitle}</h1>
       </div>
 
       {estadoDeCargaDaFila({
@@ -392,7 +392,7 @@ export function CommunicationsQueueView({
                 </div>
 
                 {feedback ? (
-                  <p className="px-4 font-sans text-[12px] text-text-soft">{feedback}</p>
+                  <p className="px-4 font-sans text-xs text-text-soft">{feedback}</p>
                 ) : null}
 
                 {/*
@@ -416,7 +416,7 @@ export function CommunicationsQueueView({
                 />
               </>
             ) : (
-              <div className="flex flex-1 items-center justify-center text-[12px] text-text-muted">
+              <div className="flex flex-1 items-center justify-center text-xs text-text-muted">
                 Selecione uma conversa.
               </div>
             )}

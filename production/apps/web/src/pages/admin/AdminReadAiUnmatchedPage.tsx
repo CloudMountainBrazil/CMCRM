@@ -166,15 +166,15 @@ export function AdminReadAiUnmatchedPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-sans text-[12px] font-semibold text-text">
+                  <span className="font-sans text-xs font-semibold text-text">
                     {meeting.summary?.slice(0, 140) || "Sem resumo — ver participantes/tópicos"}
                   </span>
-                  <span className="font-sans text-[11px] text-text-muted">
+                  <span className="font-sans text-denso text-text-muted">
                     Recebida em {formatEventTimestamp(meeting.receivedAt)}
                     {meeting.participants.length > 0 ? ` · ${meeting.participants.join(", ")}` : ""}
                   </span>
                   {meeting.topics.length > 0 ? (
-                    <span className="font-sans text-[11px] text-text-muted">
+                    <span className="font-sans text-denso text-text-muted">
                       Tópicos: {meeting.topics.join(", ")}
                     </span>
                   ) : null}
@@ -182,14 +182,14 @@ export function AdminReadAiUnmatchedPage() {
                 <div className="flex gap-1.5">
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-denso"
                     onClick={() => startResolving(meeting.id)}
                   >
                     Associar
                   </Button>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-denso"
                     disabled={discardingId === meeting.id}
                     onClick={() => void handleDiscard(meeting.id)}
                   >
@@ -226,7 +226,7 @@ export function AdminReadAiUnmatchedPage() {
                           <button
                             type="button"
                             onClick={() => void selectCompany(company)}
-                            className={`w-full rounded-ds border px-2 py-1.5 text-left font-sans text-[12px] ${
+                            className={`w-full rounded-ds border px-2 py-1.5 text-left font-sans text-xs ${
                               resolving.selectedCompanyId === company.id
                                 ? "border-accent bg-accent/10 text-text"
                                 : "border-border bg-surface text-text hover:bg-mist"
@@ -259,7 +259,7 @@ export function AdminReadAiUnmatchedPage() {
                     </select>
                   ) : null}
                   {resolving.error ? (
-                    <InlineError message={resolving.error} className="text-[11px]" />
+                    <InlineError message={resolving.error} className="text-denso" />
                   ) : null}
                   <div className="flex gap-2">
                     <Button

@@ -112,7 +112,7 @@ export function AdminAiAgentCommunicationTestPage() {
           className="flex flex-col gap-2 rounded-ds border border-accent bg-mist px-4 py-3"
         >
           <div className="flex items-center justify-between">
-            <span className="font-sans text-[13px] font-semibold text-text">Resultado real</span>
+            <span className="font-sans text-xs font-semibold text-text">Resultado real</span>
             <Badge variant={STATUS_BADGE[run.status]?.variant ?? "inactive"}>
               {STATUS_BADGE[run.status]?.label ?? run.status}
             </Badge>
@@ -121,7 +121,7 @@ export function AdminAiAgentCommunicationTestPage() {
             <p className="font-sans text-xs text-text">{String(run.output.summary)}</p>
           ) : null}
           {run.errorMessage ? (
-            <InlineError message={run.errorMessage} className="text-[11px]" />
+            <InlineError message={run.errorMessage} className="text-denso" />
           ) : null}
         </div>
       ) : null}

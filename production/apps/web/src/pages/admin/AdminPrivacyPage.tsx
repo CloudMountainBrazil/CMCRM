@@ -102,10 +102,10 @@ export function AdminPrivacyPage() {
             >
               <div className="flex items-center justify-between gap-2">
                 <Badge variant="inactive">{SCOPE_LABEL[entry.scopeType] ?? entry.scopeType}</Badge>
-                <span className="font-sans text-[11px] text-text-muted">v{entry.version}</span>
+                <span className="font-sans text-denso text-text-muted">v{entry.version}</span>
               </div>
               <p className="font-sans text-xs text-text">{entry.content}</p>
-              <p className="font-sans text-[11px] text-text-muted">
+              <p className="font-sans text-denso text-text-muted">
                 Fonte: {entry.source}
                 {entry.confidence
                   ? ` · Confiança: ${formatPercentFromRatio(Number(entry.confidence))}`
@@ -115,7 +115,7 @@ export function AdminPrivacyPage() {
                 <div>
                   <Button
                     variant="secondary"
-                    className="h-7 px-2.5 text-[11px]"
+                    className="h-7 px-2.5 text-denso"
                     onClick={() => void handleArchive(entry.id)}
                   >
                     Arquivar
