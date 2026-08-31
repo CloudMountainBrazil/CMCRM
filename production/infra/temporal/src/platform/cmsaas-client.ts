@@ -234,6 +234,24 @@ export interface HeartbeatRequest {
       fix_is_breaking?: boolean;
     }[];
   };
+  /**
+   * Status dos serviços essenciais desta instalação. O CMSaaS aceita desde 31/08/2026 e mostra
+   * num cartão no detalhe da instalação, ao lado de CPU, memória e disco.
+   *
+   * Lista aberta e não objeto com campo por serviço: o conjunto varia por produto — o CMSaaS tem
+   * banco e cache, o PreSales soma storage, este aqui soma orquestração — e o lado de lá guarda
+   * como JSONB justamente para não precisar migrar quando um produto gerido muda de arquitetura.
+   *
+   * `status` é fechado em quatro valores lá (Zod enum) e o heartbeat INTEIRO é recusado com outro
+   * valor. `unknown` existe para "não consegui verificar", que não é o mesmo que "está fora".
+   */
+  services?: {
+    key: string;
+    label: string;
+    status: "operational" | "degraded" | "down" | "unknown";
+    latency_ms?: number;
+    detail?: string;
+  }[];
   config_snapshot?: Record<string, unknown>;
   /**
    * Fase 4 (ADR 0013 §2.6, D11 item 1) — o CATÁLOGO de tarefas de IA que este produto executa,

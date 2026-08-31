@@ -9,6 +9,7 @@ import { rodarScanDeVulnerabilidade, type LaudoDeVulnerabilidade } from "./vulne
 import { coletarConfigSnapshot, coletarSystemInfo } from "./system-info.js";
 import type { HeartbeatRequest } from "./cmsaas-client.js";
 import { catalogoDeTarefasDeIa } from "./catalogo-de-tarefas.js";
+import { coletarStatusDosServicos } from "./services-check.js";
 
 /**
  * Fase 3 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1 — a montagem do corpo do
@@ -155,6 +156,19 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
     );
   }
 
+  // Os checks não podem derrubar o heartbeat: o Temporal fora do ar não pode fazer a instalação
+  // SUMIR do painel, que é justamente quando se quer olhar para ela. `coletarStatusDosServicos`
+  // já converte cada falha em status, e este catch cobre um erro fora dele.
+  let servicos: HeartbeatRequest["services"];
+  try {
+    servicos = await coletarStatusDosServicos(db);
+  } catch (erro) {
+    logger.warn(
+      { erro: erro instanceof Error ? erro.message : String(erro) },
+      "heartbeat: checagem de servicos falhou inteira; o heartbeat segue sem ela",
+    );
+  }
+
   const body: HeartbeatRequest = {
     system_info: coletarSystemInfo(),
     logs: coleta.logs as unknown as Record<string, unknown>[],
@@ -165,6 +179,9 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
   };
   if (scan.laudo) body.vulnerabilities = scan.laudo;
   if (configSnapshot) body.config_snapshot = configSnapshot;
+  // Só entra quando a coleta produziu algo: mandar `undefined` a cada batida apagaria, do lado
+  // do CMSaaS, o último estado conhecido desta instalação.
+  if (servicos) body.services = servicos;
 
   return {
     body,
