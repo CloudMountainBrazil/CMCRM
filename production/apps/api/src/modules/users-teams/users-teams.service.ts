@@ -7,12 +7,18 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 // doc 10 §6 item 1 (achado da Fase 0): @Inject() explícito em todo construtor Nest.
-import { randomUUID } from "node:crypto";
+import { randomInt } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
+import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
+import {
+  violacoesDaPolitica,
+  mensagemDeViolacao,
+  type PoliticaDeSenha,
+} from "../password-policy/password-policy.core.js";
 import type { CreateTeamDto } from "./dto/create-team.dto.js";
 import type { InviteUserDto } from "./dto/invite-user.dto.js";
 import type { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
@@ -33,7 +39,62 @@ export class UsersTeamsService {
     @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
     @Inject(PermissionProfilesService)
     private readonly permissionProfiles: PermissionProfilesService,
+    // F3 do doc 17: a senha temporária do convite passa a ser montada segundo a política da
+    // organização — é a única senha que este produto gera hoje.
+    @Inject(PasswordPolicyService)
+    private readonly passwordPolicy: PasswordPolicyService,
   ) {}
+
+  /**
+   * F3 do doc 17 (01/09/2026) — a senha temporária do convite, montada PARA CABER NA POLÍTICA.
+   *
+   * O que havia aqui era `randomUUID()`: 36 caracteres, mas hexadecimal minúsculo com hifens —
+   * nenhuma letra maiúscula, nunca. Numa organização cuja política exige maiúscula, o Keycloak
+   * recusaria a criação da credencial (ou aceitaria e recusaria a troca depois), e o convite
+   * falharia por um motivo que ninguém leria na tela.
+   *
+   * Uma classe de cada e o resto do alfabeto inteiro, embaralhados por CHAVE aleatória
+   * (decorate-sort-undecorate com `randomInt`) — não `Math.random`, e não `sort` com comparador
+   * aleatório, que não é uma permutação uniforme e ainda depende da implementação do sort. A
+   * senha passa por `violacoesDaPolitica` no fim: construir certo e conferir depois custa nada.
+   *
+   * Ela é `temporary: true` no realm — vale para o primeiro acesso e nada mais.
+   */
+  private senhaTemporaria(politica: PoliticaDeSenha): string {
+    const MAIUSCULAS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const MINUSCULAS = "abcdefghijkmnpqrstuvwxyz";
+    const NUMEROS = "23456789";
+    const ESPECIAIS = "!@#$%&*+-=?";
+    const alfabeto = MAIUSCULAS + MINUSCULAS + NUMEROS + ESPECIAIS;
+
+    // `randomInt` tem teto exclusivo e distribuição uniforme — `randomBytes(1) % n` enviesa
+    // para os primeiros caracteres sempre que 256 não é múltiplo de `n`. `charAt` em vez de
+    // índice porque este pacote roda com `noUncheckedIndexedAccess`: indexar devolveria
+    // `string | undefined` para um acesso que nunca pode falhar.
+    const sortear = (conjunto: string): string => conjunto.charAt(randomInt(conjunto.length));
+
+    const comprimento = Math.max(24, politica.comprimento_minimo);
+    const caracteres = [
+      sortear(MAIUSCULAS),
+      sortear(MINUSCULAS),
+      sortear(NUMEROS),
+      sortear(ESPECIAIS),
+    ];
+    while (caracteres.length < comprimento) caracteres.push(sortear(alfabeto));
+
+    const senha = caracteres
+      .map((caractere) => ({ caractere, chave: randomInt(2 ** 31) }))
+      .sort((a, b) => a.chave - b.chave)
+      .map((item) => item.caractere)
+      .join("");
+    const violacoes = violacoesDaPolitica(senha, politica);
+    if (violacoes.length > 0) {
+      throw new BadRequestException(
+        `a senha temporária sorteada não cumpriu a política desta organização. ${mensagemDeViolacao(violacoes)}`,
+      );
+    }
+    return senha;
+  }
 
   /**
    * Sem `.returning()` de propósito: `cmcrm_bootstrap` (migration 0003) só tem GRANT
@@ -192,7 +253,9 @@ export class UsersTeamsService {
       );
     }
 
-    const temporaryPassword = randomUUID();
+    const temporaryPassword = this.senhaTemporaria(
+      await this.passwordPolicy.lerPolitica(tenantContext),
+    );
     const keycloakUserId = await this.keycloakAdmin.ensureUser({
       username: dto.email,
       email: dto.email,

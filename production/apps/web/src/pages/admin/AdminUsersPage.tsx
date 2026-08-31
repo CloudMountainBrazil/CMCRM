@@ -22,6 +22,7 @@ import {
   EditProfileDialog,
 } from "./PermissionProfileDialogs.js";
 import { EditTeamDialog, TeamStateActions } from "./TeamDialogs.js";
+import { PasswordPolicyPanel } from "./PasswordPolicyPanel.js";
 import {
   DeactivateUserDialog,
   MasterEmailButton,
@@ -35,7 +36,7 @@ function plural(count: number, singular: string, pluralForm: string): string {
 }
 
 export interface AdminUsersPageProps {
-  initialTab?: "lista" | "perfis" | "equipes";
+  initialTab?: "lista" | "perfis" | "equipes" | "senha";
 }
 
 interface AdminUsersData {
@@ -331,6 +332,18 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                 </div>
               </div>
             ),
+          },
+          {
+            value: "senha",
+            label: "Política de senha",
+            /**
+             * F3 do doc 17 (01/09/2026) — a política de senha da organização.
+             *
+             * Aba, e não um cartão no topo da lista: é a mesma alçada (org_admin) e a mesma tela
+             * conceitual, mas uma frequência de uso completamente diferente da de convidar e
+             * desligar gente. Fica por último pela mesma razão.
+             */
+            content: <PasswordPolicyPanel />,
           },
         ]}
       />
