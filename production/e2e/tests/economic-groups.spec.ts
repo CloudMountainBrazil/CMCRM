@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLoginDoKeycloak, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { esperarTelaDeLogin, irParaLogin } from "./helpers/login.js";
 
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 1: "Grupos econômicos" — módulo de
@@ -18,7 +18,7 @@ const companyBName = `Atlas Logistica E2E ${stamp}`;
 const groupName = `Atlas Holding E2E ${stamp}`;
 
 async function loginAsAdmin(page: import("@playwright/test").Page, email: string, password: string) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
@@ -139,7 +139,7 @@ test("perfil Visualizador recebe 403 real ao tentar criar grupo econômico — l
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await esperarTelaDeLoginDoKeycloak(page);
+  await esperarTelaDeLogin(page);
   await page.locator("#username").fill(invitedEmail);
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant, type Db } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 2 do doc 20 ("Triagem de lead inbound") — validação real contra API e banco.
@@ -52,7 +52,7 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 }
 
 async function login(page: Page, email: string) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(E2E_TEST_PASSWORD);
   await page.locator("#kc-login").click();

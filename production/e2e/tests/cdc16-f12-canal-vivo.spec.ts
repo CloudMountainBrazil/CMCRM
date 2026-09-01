@@ -2,7 +2,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F12 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o CANAL DE PUSH da aba
@@ -66,7 +66,7 @@ test("a aba PreSales atualiza sozinha quando um evento chega depois da entrega, 
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   const token = await tokenDeAcesso(page);

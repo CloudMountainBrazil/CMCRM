@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F7 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o CANCELAMENTO PELA TELA
@@ -60,7 +60,7 @@ test("o vendedor pede o cancelamento na tela, e o líder direto decide ali mesmo
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   const token = await tokenDeAcesso(page);

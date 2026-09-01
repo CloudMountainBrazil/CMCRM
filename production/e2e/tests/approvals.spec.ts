@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -38,7 +38,7 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
@@ -187,7 +187,7 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();
@@ -227,7 +227,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail2);
   await page.locator("#password").fill(adminPassword2);
   await page.locator("#kc-login").click();

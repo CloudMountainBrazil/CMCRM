@@ -20,6 +20,18 @@ import { UpdatesService } from "./updates.service.js";
  * vindo do CMSaaS via heartbeat cacheado. Sem guard extra além de `JwtAuthGuard` (leitura,
  * não sensível — nome/cidade/estado/logo/plano já era o que a tela sempre mostrou, mesmo
  * padrão de `AnalyticsController`).
+ *
+ * ## A exceção pública, e por que ela é uma rota separada (F6 do doc 17)
+ *
+ * `GET /platform-operations/marca-publica` NÃO tem guard nenhum, de propósito: quem consulta é a
+ * tela de entrada, antes de existir sessão. Rota pública neste repo é isto e só isto — a ausência
+ * de `@UseGuards(JwtAuthGuard)` —, porque não há decorator `@Public()` nem allowlist para
+ * consultar (ver a nota do próprio `jwt-auth.guard.ts`); o `HealthController` é o precedente.
+ *
+ * Ela devolve OUTRO recorte, montado por outra consulta (`getMarcaPublica`), e não o `status`
+ * filtrado: só nome e logo do cliente. Plano, módulos, estado da licença, modo de bloqueio e
+ * saúde do heartbeat continuam exigindo sessão — juntos são o mapa da instalação, e uma tela de
+ * login não é lugar de publicá-lo.
  */
 @ApiTags("platform-operations")
 @Controller("platform-operations")
@@ -42,6 +54,20 @@ export class PlatformOperationsController {
   })
   getStatus() {
     return this.platformOperations.getStatus();
+  }
+
+  /**
+   * PÚBLICA — sem `@UseGuards`, sem `@ApiBearerAuth`. A ausência do guard É a decisão; ver o
+   * cabeçalho desta classe. Nunca lança: a tela de entrada trata "sem marca" e "não deu para
+   * saber" como a mesma coisa, que é não mostrar nada.
+   */
+  @Get("marca-publica")
+  @ApiOperation({
+    summary:
+      'Nome e logo do cliente desta instalação, para o "Licensed to" da tela de entrada. Sem autenticação e sem o resto do snapshot. `{ temMarca: false, nome: null, logoBase64: null }` quando não há marca.',
+  })
+  getMarcaPublica() {
+    return this.platformOperations.getMarcaPublica();
   }
 
   // -------------------------------------------------------------------------------------------

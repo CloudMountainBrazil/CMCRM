@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 4 e 5) — os dois critérios de aceite de LGPD:
@@ -61,7 +61,7 @@ test("retenção expurga dado real, registra em audit_log, e a exportação sai 
   expect(bootstrapResponse.ok()).toBeTruthy();
   const { organizationId } = (await bootstrapResponse.json()) as { organizationId: string };
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
@@ -272,7 +272,7 @@ test("esquecimento anonimiza o titular e remove o dado pessoal também da trilha
     expect(trilhaAntes.length).toBeGreaterThan(0);
     expect(JSON.stringify(trilhaAntes)).toContain(nomeTitular);
 
-    await irParaLoginDoKeycloak(page);
+    await irParaLogin(page);
     await page.locator("#username").fill(forgetAdmin);
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F5 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o PRAZO e a MÉDIA DA EQUIPE na
@@ -73,7 +73,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   const token = await tokenDeAcesso(page);

@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * **Fase 4 do doc 19 — "Empresa por CNPJ"**, provada contra a Receita Federal de verdade
@@ -136,7 +136,7 @@ test("empresa nasce completa a partir do CNPJ, e o grupo econômico só nasce qu
   await page.waitForURL(/\/login$/);
 
   // Login com UMA submissão (doc 19 §5.2.10): os dois campos ficam no mesmo formulário.
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app$/);
 

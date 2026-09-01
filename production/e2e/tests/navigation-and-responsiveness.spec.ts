@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLoginDoKeycloak, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { esperarTelaDeLogin, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
@@ -83,7 +83,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     // "Entrar" escondia atrás de um clique.
     await page.unroute("**/.well-known/openid-configuration");
     await page.goto("/app/today", { waitUntil: "commit" });
-    await esperarTelaDeLoginDoKeycloak(page);
+    await esperarTelaDeLogin(page);
     await expect(page.locator("#username")).toBeVisible();
   });
 
@@ -125,7 +125,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await irParaLoginDoKeycloak(page);
+    await irParaLogin(page);
     await page.locator("#username").fill(email);
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
@@ -216,7 +216,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     });
     expect(bootstrapResponse.ok()).toBeTruthy();
 
-    await irParaLoginDoKeycloak(page);
+    await irParaLogin(page);
     await page.locator("#username").fill(adminEmail2);
     await page.locator("#password").fill(adminPassword);
     await page.locator("#kc-login").click();
@@ -237,7 +237,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
-    await esperarTelaDeLoginDoKeycloak(page);
+    await esperarTelaDeLogin(page);
     await page.locator("#username").fill(invitedEmail);
     await page.locator("#password").fill(temporaryPassword!);
     await page.locator("#kc-login").click();

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * **Fase 0 do doc 19 (Reinventário) — prova da fundação de interface.**
@@ -40,7 +40,7 @@ const BREAKPOINTS = [
 ] as const;
 
 async function loginAsAdmin(page: Page) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();

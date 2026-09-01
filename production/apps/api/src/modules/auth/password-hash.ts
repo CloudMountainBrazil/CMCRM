@@ -29,6 +29,22 @@ const ALGORITMO = "scrypt";
 const TAMANHO_DA_DERIVADA = 64;
 const TAMANHO_DO_SAL = 16;
 
+/**
+ * O alvo descartável, de um hash que ninguém consegue produzir, usado quando NÃO HÁ hash para
+ * comparar — e-mail que não existe, conta sem credencial local, valor gravado em formato
+ * desconhecido.
+ *
+ * Existe por causa do relógio, não do resultado. Sem ele, "não há hash" responde em ~0ms e "senha
+ * errada" responde em ~100ms (o custo do scrypt), e essa diferença é medível pela rede: transforma
+ * o login num verificador de quais e-mails existem e de quais contas ainda não têm senha. Com ele,
+ * os três caminhos pagam o MESMO scrypt e devolvem a MESMA recusa.
+ *
+ * Mora aqui, e não em quem chama, para que nenhum call site futuro possa esquecer de pagar o
+ * custo — `comparePasswords` passou a ser total: nunca lança, e nunca retorna cedo.
+ */
+const SAL_FALSO = "0".repeat(TAMANHO_DO_SAL * 2);
+const DERIVADA_FALSA = "0".repeat(TAMANHO_DA_DERIVADA * 2);
+
 export async function hashPassword(senha: string): Promise<string> {
   const sal = randomBytes(TAMANHO_DO_SAL).toString("hex");
   const derivada = (await scrypt(senha, sal, TAMANHO_DA_DERIVADA)).toString("hex");
@@ -40,25 +56,46 @@ export async function hashPassword(senha: string): Promise<string> {
  * no primeiro caractere diferente, e a diferença de tempo entre "errou no primeiro" e "errou no
  * último" é medível pela rede.
  *
- * `hashed` nulo/vazio (conta sem credencial local) devolve `false` sem lançar — é o mesmo "não"
- * que uma senha errada recebe, de propósito: um 500 aqui contaria a um estranho quais e-mails
- * ainda não têm senha.
+ * ## Total de propósito (F6, defeito medido em 01/09/2026)
+ *
+ * `senhaInformada` é `unknown`, e não `string`, porque em runtime ela pode não ser uma: um corpo
+ * de requisição sem o campo (ou com o nome errado) chegava aqui como `undefined` e fazia o
+ * `scrypt` do Node lançar `ERR_INVALID_ARG_TYPE` — que virava **500** enquanto a mesma tentativa
+ * com e-mail existente virava 401. A diferença de status ENUMERA usuários, que é exatamente o que
+ * o resto deste arquivo existe para impedir. O tipo declarado não protege ninguém quando o corpo
+ * vem de fora; a checagem em runtime protege.
+ *
+ * `hashed` nulo/vazio/em formato desconhecido (conta sem credencial local) devolve `false` — o
+ * mesmo "não" que uma senha errada recebe —, mas só DEPOIS de pagar o mesmo scrypt, contra o alvo
+ * falso. Retornar cedo consertaria o status e manteria o relógio contando quais contas não têm
+ * senha.
  */
 export async function comparePasswords(
-  senhaInformada: string,
+  senhaInformada: unknown,
   hashed: string | null | undefined,
 ): Promise<boolean> {
-  if (!hashed) return false;
-  if (!hashed.startsWith(`${ALGORITMO}$`)) return false;
+  const senha = typeof senhaInformada === "string" ? senhaInformada : "";
+  const alvo = partesDoHash(hashed);
+  const sal = alvo?.sal ?? SAL_FALSO;
+  const guardada = alvo?.guardada ?? DERIVADA_FALSA;
 
+  const derivada = (await scrypt(senha, sal, TAMANHO_DA_DERIVADA)).toString("hex");
+  const bate = comparacaoSegura(derivada, guardada);
+
+  // `alvo === null` é a recusa por não haver hash. O `&&` vem depois da comparação, e não antes,
+  // porque o objetivo é o custo, não o desvio.
+  return alvo !== null && bate;
+}
+
+/** `null` quando o valor guardado não é um hash desta casa — inclusive nulo, vazio ou truncado. */
+function partesDoHash(hashed: string | null | undefined): { sal: string; guardada: string } | null {
+  if (typeof hashed !== "string" || !hashed.startsWith(`${ALGORITMO}$`)) return null;
   const partes = hashed.split("$");
-  if (partes.length !== 3) return false;
+  if (partes.length !== 3) return null;
   const sal = partes[1];
   const guardada = partes[2];
-  if (!sal || !guardada) return false;
-
-  const derivada = (await scrypt(senhaInformada, sal, TAMANHO_DA_DERIVADA)).toString("hex");
-  return comparacaoSegura(derivada, guardada);
+  if (!sal || !guardada) return null;
+  return { sal, guardada };
 }
 
 function comparacaoSegura(esquerdaHex: string, direitaHex: string): boolean {

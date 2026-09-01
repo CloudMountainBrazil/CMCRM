@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
@@ -23,6 +23,39 @@ export interface PlatformInstallationStatusDto {
 }
 
 /**
+ * O recorte que a tela de ENTRADA pode ver, e mais nada (F6 do doc 17).
+ *
+ * `temMarca: false` é uma resposta legítima e comum: instalação nova, heartbeat que ainda não
+ * rodou, licença sem nome de cliente. A tela some com o bloco inteiro nesse caso — não existe
+ * estado "carregando marca" nem placeholder, porque a tela de login não pode depender disto para
+ * montar.
+ */
+export interface MarcaPublicaDto {
+  temMarca: boolean;
+  nome: string | null;
+  logoBase64: string | null;
+}
+
+const SEM_MARCA: MarcaPublicaDto = Object.freeze({
+  temMarca: false,
+  nome: null,
+  logoBase64: null,
+});
+
+/**
+ * O logo só sai daqui como `data:` URI de imagem, e com teto de tamanho.
+ *
+ * Duas razões, as duas por esta rota ser PÚBLICA. (1) O valor vem do CMSaaS e vai direto para o
+ * `src` de um `<img>` na tela de login: uma URL `http(s)` ali transformaria cada visita à tela de
+ * entrada num pedido a um servidor de terceiro (a CSP do front — `img-src 'self' data:` — já
+ * barraria, mas em silêncio, e o produto não deve depender de o navegador salvar a decisão).
+ * (2) Sem teto, um valor absurdo no snapshot viraria uma resposta absurda servida sem
+ * autenticação. Fora do formato ou acima do teto: o nome continua, o logo não.
+ */
+const TETO_DO_LOGO_EM_BYTES = 700_000;
+const LOGO_ACEITO = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/;
+
+/**
  * Dono de `platform_installation_status` (migration 0014, doc 10 §3 Fase 12) — só LEITURA
  * aqui (a escrita real é feita pela Activity `runCmsaasHeartbeat` do worker Temporal,
  * processo separado, mesmo padrão de `runSlaSweep`/`sla_events`, Fase 3). Sem `withTenant()`
@@ -32,6 +65,8 @@ export interface PlatformInstallationStatusDto {
  */
 @Injectable()
 export class PlatformOperationsService {
+  private readonly logger = new Logger(PlatformOperationsService.name);
+
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async getStatus(): Promise<PlatformInstallationStatusDto | null> {
@@ -68,6 +103,56 @@ export class PlatformOperationsService {
       last_heartbeat_ok: row.last_heartbeat_ok,
       last_heartbeat_error: row.last_heartbeat_error,
     };
+  }
+
+  /**
+   * "Licensed to" na tela de entrada (F6 do doc 17, decisão do dono de 01/09/2026) — o ÚNICO
+   * recorte deste snapshot que sai sem autenticação nenhuma.
+   *
+   * ## Por que é um método próprio, e não `getStatus()` com um filtro no controller
+   *
+   * `getStatus()` devolve `installation_id`, `license_status`, `block_mode`, `modules`,
+   * `plan_name`, datas de contrato e o estado do heartbeat. Nada disso pode ser dito a quem ainda
+   * não entrou: junto, é o mapa da instalação (qual cliente, qual plano, quais módulos, se a
+   * licença está suspensa e há quanto tempo o elo com o CMSaaS está quebrado). O recorte é feito
+   * AQUI, na consulta — a rota pública nunca chega a ter em mãos o resto para poder vazá-lo por
+   * descuido de um `...spread` futuro.
+   *
+   * ## Por que ela nunca lança
+   *
+   * Quem chama é a tela de login, e a tela de login tem de montar mesmo com o banco tossindo. Uma
+   * exceção aqui viraria 500 numa rota que a tela consulta antes de qualquer sessão existir —
+   * ruído no console de quem só quer digitar a senha, e nenhum ganho: "não sei qual é a marca" e
+   * "não há marca" levam à MESMA tela. O erro fica no log do servidor, que é onde alguém pode
+   * agir sobre ele.
+   *
+   * O logo só acompanha um nome: um logo solto, sem o "Licensed to <cliente>" ao lado, seria uma
+   * imagem sem legenda na tela de entrada.
+   */
+  async getMarcaPublica(): Promise<MarcaPublicaDto> {
+    try {
+      const row = await this.db
+        .selectFrom("platform_installation_status")
+        .select(["customer_name", "customer_logo_base64"])
+        .where("id", "=", "singleton")
+        .executeTakeFirst();
+
+      const nome = row?.customer_name?.trim();
+      if (!nome) return SEM_MARCA;
+
+      const logo = row?.customer_logo_base64 ?? null;
+      const logoAceito =
+        logo !== null && logo.length <= TETO_DO_LOGO_EM_BYTES && LOGO_ACEITO.test(logo);
+
+      return { temMarca: true, nome, logoBase64: logoAceito ? logo : null };
+    } catch (falha) {
+      this.logger.warn(
+        `marca da instalação indisponível para a tela de entrada: ${
+          falha instanceof Error ? falha.message : String(falha)
+        }`,
+      );
+      return SEM_MARCA;
+    }
   }
 
   /**
