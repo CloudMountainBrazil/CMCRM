@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * **Fase 4 do doc 19 — "Empresa por CNPJ"**, provada contra a Receita Federal de verdade
@@ -90,16 +91,7 @@ async function analisar(request: APIRequestContext, token: string, cnpj: string)
 }
 
 async function tokenDaSessao(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (key?.startsWith("oidc.user:")) {
-        const raw = sessionStorage.getItem(key);
-        if (raw) return (JSON.parse(raw) as { access_token: string }).access_token;
-      }
-    }
-    return null;
-  });
+  const token = await obterAccessToken(page);
   expect(token, "sessão real precisa ter token no sessionStorage").toBeTruthy();
   return token!;
 }
@@ -138,7 +130,7 @@ test("empresa nasce completa a partir do CNPJ, e o grupo econômico só nasce qu
   // Login com UMA submissão (doc 19 §5.2.10): os dois campos ficam no mesmo formulário.
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   const token = await tokenDaSessao(page);
 

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * **Fase 0 do doc 19 (Reinventário) — prova da fundação de interface.**
@@ -41,10 +41,8 @@ const BREAKPOINTS = [
 
 async function loginAsAdmin(page: Page) {
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 test("catálogo de padrões: cabeçalho, cartão, KPI e estado vazio renderizados pelo build real, com as classes do design system geradas", async ({

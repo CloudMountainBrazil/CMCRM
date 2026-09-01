@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLogin } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
@@ -52,10 +53,8 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
 
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
   await esperarTelaDeLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // Critério 1: persistiu no Postgres — lido de volta pela API real, sob RLS do novo tenant.
   await expect(page.locator("aside").getByText(orgDisplayName)).toBeVisible();
@@ -83,26 +82,19 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
   await esperarTelaDeLogin(page);
-  await page.locator("#username").fill(invitedEmail);
-  await page.locator("#password").fill(temporaryPassword!);
-  await page.locator("#kc-login").click();
+  await entrarComCredencial(page, invitedEmail, temporaryPassword!);
 
-  // Senha temporária -> Keycloak exige troca antes de liberar o login.
-  await page.waitForLoadState("networkidle");
-  if (!page.url().endsWith("/app")) {
-    const passwordInputs = page.locator('input[type="password"]');
-    await passwordInputs.nth(0).fill(newPasswordAfterForce);
-    await passwordInputs.nth(1).fill(newPasswordAfterForce);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click();
-  }
-  await page.waitForURL(/\/app$/);
+  /**
+   * F6 do doc 17 — a troca obrigatória é do PRODUTO agora, na rota `/senha`, e ela pede a senha
+   * ATUAL além da nova: são TRÊS campos de senha, não dois. O `input[type="password"]` por
+   * índice servia à tela do Keycloak e aqui preencheria "senha atual" com a senha NOVA. O
+   * `if (!page.url().endsWith("/app"))` também saiu: o convidado sempre chega com
+   * `must_change_password`, então a tela de troca não é um talvez — é o caminho.
+   */
+  await trocarSenhaObrigatoria(page, temporaryPassword!, newPasswordAfterForce);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
 
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";

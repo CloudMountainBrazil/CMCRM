@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 7 (doc 10 §3) — Google Workspace/Microsoft 365 real (ADR 0008/0009). Credencial real
@@ -41,10 +41,8 @@ test("Integrações mostra status real desconectado e erro real ao tentar conect
   const { adminEmail, adminPassword } = await bootstrapOrg(request, "fase7-integrations-e2e");
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   await page.goto("/app/admin/integrations");
 

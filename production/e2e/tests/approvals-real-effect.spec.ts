@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 17 (doc 12 §3, catálogo de `actionType` expandido): critério central de validação —
@@ -34,19 +35,12 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 
 async function loginAsAdmin(page: import("@playwright/test").Page, adminEmail: string, adminPassword: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 async function getAccessToken(page: import("@playwright/test").Page): Promise<string> {
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
   return accessToken as string;
 }

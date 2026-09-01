@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 5 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md` (ADR 0013 §2.8) — Administração →
@@ -47,12 +48,7 @@ function papelDeOperador(acao: "--conceder" | "--revogar", usuario: string): voi
 }
 
 async function tokenDeAcesso(page: Page): Promise<string> {
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken, "token de acesso ausente no sessionStorage após o login").toBeTruthy();
   return accessToken as string;
 }
@@ -84,7 +80,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // ---- 1. A tela, com a versão real dos dois lados -------------------------------------------
   await page.goto("/app/admin/updates");
@@ -154,7 +150,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     await page.context().clearCookies();
     await irParaLogin(page);
     await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-    await page.waitForURL(/\/app$/);
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
     await page.goto("/app/admin/updates");
     await expect(page.getByTestId("aviso-somente-leitura")).toHaveCount(0);

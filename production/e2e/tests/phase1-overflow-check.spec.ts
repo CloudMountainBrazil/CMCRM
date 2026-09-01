@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 1 do doc 14 — mesma verificação de estouro horizontal que
@@ -37,10 +37,8 @@ test("telas novas da Fase 1 não estouram horizontalmente em 1366px e 390px", as
   expect(bootstrap.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   for (const width of [1366, 390]) {
     await page.setViewportSize({ width, height: 900 });

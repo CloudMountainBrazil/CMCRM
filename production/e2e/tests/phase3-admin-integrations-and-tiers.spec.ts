@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 3 do plano de produção (doc 14 §2) — critérios de aceite exercitados de ponta a ponta,
@@ -46,38 +47,24 @@ async function bootstrapOrg(request: APIRequestContext, label: string) {
 /**
  * Token da sessão, lido do storage do browser depois do login real.
  *
- * Não usa `password` grant direto no Keycloak porque o realm do CMCRM usa fluxo de duas etapas
- * (usuário e senha em telas separadas, ver `login()` abaixo) e o cliente público `cmcrm-web` não
- * habilita Direct Access Grants — tentar o grant devolve erro, como este spec constatou.
+ * Continua vindo do navegador, e não de uma chamada de credencial direta à API, porque o que este
+ * spec exercita é a sessão QUE O PRODUTO EMITIU ao entrar pela tela — um token obtido por fora
+ * provaria outra coisa.
  *
- * A chave é procurada por prefixo (`oidc.user:`) em vez de montada à mão: o `oidc-client-ts`
- * compõe o nome com authority e client_id, e depender desse formato acoplaria o teste a um detalhe
- * interno da biblioteca.
+ * Onde ele mora é assunto de `helpers/sessao.ts`, e de mais nenhum lugar: a F6 do doc 17 tirou a
+ * varredura por prefixo `oidc.user:` (chave do `oidc-client-ts`, que saiu com o Keycloak) daqui e
+ * das outras 43 specs que a repetiam.
  */
 async function tokenFromBrowser(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    for (const store of [window.localStorage, window.sessionStorage]) {
-      for (let index = 0; index < store.length; index += 1) {
-        const key = store.key(index);
-        if (!key?.startsWith("oidc.user:")) continue;
-        const raw = store.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as { access_token?: string };
-        if (parsed.access_token) return parsed.access_token;
-      }
-    }
-    return null;
-  });
+  const token = await obterAccessToken(page);
   expect(token, "token de sessão não encontrado no storage do browser").toBeTruthy();
   return token as string;
 }
 
 async function login(page: Page, email: string, password: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, email, password);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 test("WhatsApp: rota bloqueada antes, configurável pela UI, item de menu aparece depois (escopo 3, D10)", async ({

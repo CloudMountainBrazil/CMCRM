@@ -68,7 +68,7 @@ test("Análise de IA: campo proporcional ao cartão, colunas que cabem na altura
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // ─────────────────── 1. o campo de pergunta é proporcional ao cartão ────────────────────
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * F3 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — o PAINEL e a TIMELINE na aba
@@ -31,12 +32,7 @@ function chaveDoPar(): string {
 }
 
 async function tokenDeAcesso(page: Page): Promise<string> {
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken, "token de acesso ausente no sessionStorage após o login").toBeTruthy();
   return accessToken as string;
 }
@@ -67,7 +63,7 @@ test("o painel do projeto e a timeline aparecem na oportunidade conforme os even
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

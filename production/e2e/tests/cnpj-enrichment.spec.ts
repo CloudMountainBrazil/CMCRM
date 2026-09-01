@@ -1,7 +1,8 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLogin } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
@@ -45,10 +46,8 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
 
   // 4. Login real.
   await esperarTelaDeLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // 5. Empresa do CRM — CNPJ real digitado (Petrobras, distinto do da organização), mesma prova.
   await page.goto("/app/companies");
@@ -64,18 +63,9 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
 
   // 6. Agente de IA real ("Comunicação") usando o dado de CNAE no contexto (doc 12 Fase 15,
   // critério "teste real de um agente de IA usando o dado de CNAE no contexto") — token real
-  // extraído da sessão do browser (oidc-client-ts guarda em sessionStorage), chamada direta
+  // extraído da sessão do browser (ver `helpers/sessao.ts`), chamada direta
   // ao backend real (mesmo endpoint que a UI de administração de IA usaria).
-  const accessToken = await page.evaluate(() => {
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (key?.startsWith("oidc.user:")) {
-        const raw = sessionStorage.getItem(key);
-        if (raw) return (JSON.parse(raw) as { access_token: string }).access_token;
-      }
-    }
-    return null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
 
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "https://192.168.3.197:3000/api";

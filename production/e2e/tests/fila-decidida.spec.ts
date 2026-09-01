@@ -2,7 +2,8 @@ import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant, type Db } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 4 do doc 20 ("Fila de trabalho decidida") — a pauta do dia contra dado real.
@@ -46,19 +47,12 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 
 async function login(page: Page, email: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(E2E_TEST_PASSWORD);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 async function accessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const token = await obterAccessToken(page);
   expect(token).toBeTruthy();
   return token as string;
 }

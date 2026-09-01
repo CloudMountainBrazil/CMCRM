@@ -150,7 +150,7 @@ test("e-mail com anatomia de cliente: De/Para/Cc por mensagem, citação recolhi
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   await page.goto("/app/communications");
 
   const lista = page.getByTestId("email-thread-list");

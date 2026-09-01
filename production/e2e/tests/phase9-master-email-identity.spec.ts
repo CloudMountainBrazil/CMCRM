@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 9 do plano de produção (doc 14 §8.2, decisão D32) — e-mail mestre por tenant.
@@ -36,11 +37,11 @@ const memberEmail = `membro+${stamp}@fase9-doc14.test`;
 /**
  * Etapa 2 da integração do doc 14 — passou a usar os helpers compartilhados.
  *
- * A versão anterior era o padrão identity-first: preencher `#username`, clicar, preencher
- * `#password`, clicar. O realm não serve mais duas telas — `login.ftl` traz os dois campos no
- * MESMO formulário, então o primeiro clique **submetia com a senha vazia** e colhia uma falha de
- * autenticação real antes de a segunda tentativa passar. Funcionava, e custava uma falha de login
- * por execução num realm com `bruteForceProtected: true` e `failureFactor: 30`.
+ * A versão anterior era o padrão identity-first: preencher o e-mail, clicar, preencher a senha,
+ * clicar. Não há duas telas — e-mail e senha vêm no MESMO formulário, então o primeiro clique
+ * **submetia com a senha vazia** e colhia uma falha de autenticação real antes de a segunda
+ * tentativa passar. Funcionava, e custava uma falha de login por execução — hoje contra o
+ * `LoginRateLimitGuard` do produto, que conta 10 tentativas por e-mail por minuto.
  *
  * Estes dois specs chegaram com esse padrão na etapa 1 porque a fase que os escreveu é anterior à
  * correção. `entrarComCredencial` submete uma vez só.
@@ -48,16 +49,11 @@ const memberEmail = `membro+${stamp}@fase9-doc14.test`;
 async function loginReal(page: Page, email: string, password: string) {
   await irParaLogin(page);
   await entrarComCredencial(page, email, password);
-  await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 async function readAccessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const token = await obterAccessToken(page);
   expect(token).toBeTruthy();
   return token as string;
 }

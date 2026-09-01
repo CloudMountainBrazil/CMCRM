@@ -70,7 +70,7 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // ---- 2. O aviso no shell, antes mesmo de abrir a Subscrição --------------------------------
   // A mensagem só vira aviso porque o envelope Ed25519 dela conferiu. Sem `messages_signature`

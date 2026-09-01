@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a aba PreSales da oportunidade,
@@ -21,12 +22,7 @@ const adminEmail = `admin@cdc16-f2-e2e-${stamp}.test`;
 const orgDisplayName = `CDC16 F2 E2E ${stamp}`;
 
 async function tokenDeAcesso(page: Page): Promise<string> {
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken, "token de acesso ausente no sessionStorage após o login").toBeTruthy();
   return accessToken as string;
 }
@@ -52,7 +48,7 @@ test("a aba PreSales mostra o estado do par, envia a oportunidade e acompanha a 
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 
