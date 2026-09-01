@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 4 (doc 10 §3): critério de validação real de ponta a ponta — "completar uma tarefa
@@ -85,12 +86,7 @@ test("tarefa real: criar vinculada a empresa, aparecer em Meu Dia e refletir con
   // 5. Conclusão "em outro lugar" — via `page.request` direto no endpoint real
   // (`PATCH /tasks/:id/complete`), SEM navegar/recarregar a página `/app/today` que já está
   // aberta. O token vem do mesmo mecanismo já usado nos e2e de permissão das Fases 1-2.
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
 
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";

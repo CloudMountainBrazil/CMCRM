@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -228,12 +229,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   await entrarComCredencial(page, adminEmail2, adminPassword2);
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-  const adminToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const adminToken = await obterAccessToken(page);
   expect(adminToken).toBeTruthy();
   const adminHeaders = { Authorization: `Bearer ${adminToken}` };
 
@@ -309,12 +305,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
     vendedorUser.temporaryPassword,
     "NovaSenhaVendedor789!",
   );
-  const vendedorToken = await vendedorPage.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const vendedorToken = await obterAccessToken(vendedorPage);
   expect(vendedorToken).toBeTruthy();
   const vendedorHeaders = { Authorization: `Bearer ${vendedorToken}` };
 
@@ -380,12 +371,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
     outroGestorInviteJson.temporaryPassword,
     "NovaSenhaOutroGestor789!",
   );
-  const outroGestorToken = await outroGestorPage.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const outroGestorToken = await obterAccessToken(outroGestorPage);
   const outroGestorReject = await request.patch(
     `${apiBase}/approvals/${approvalId}/items/${itemId}`,
     {
@@ -408,12 +394,7 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
     gestorTempPassword,
     "NovaSenhaGestor789!",
   );
-  const gestorToken = await gestorPage.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const gestorToken = await obterAccessToken(gestorPage);
   const gestorApprove = await request.patch(`${apiBase}/approvals/${approvalId}/items/${itemId}`, {
     headers: { Authorization: `Bearer ${gestorToken}` },
     data: { decision: "aprovado" },

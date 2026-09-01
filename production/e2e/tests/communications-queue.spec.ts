@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 5 (doc 10 §3): critério de validação real — "mensagem real aparece na fila real da
@@ -81,12 +82,7 @@ test("comunicação real: webhook assinado insere mensagem inbound real, aparece
   // configurado — sem reordenar, este teste caía no texto do gate ("Mensagens exige a
   // integração de WhatsApp"), nunca no "Nenhuma mensagem ainda". O teste está desatualizado
   // em relação a essa decisão posterior, não o produto: o gate é comportamento intencional.
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
 
   const configResponse = await page.request.patch(`${apiBase}/organizations/me/whatsapp-config`, {

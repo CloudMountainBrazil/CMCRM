@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 6 (doc 10 §3): critérios de validação da fase — "subir um PDF real, ver o resultado da
@@ -76,12 +77,7 @@ test("documento real: upload real na aba Documentos da Empresa 360, extração/c
 
   // Mesmo padrão de `sla-reassignment.spec.ts` (Fase 3): extrai o access token real da sessão
   // ANTES de fechar a aba — o resto do teste usa só `request` (independente da aba).
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
   const authHeaders = { Authorization: `Bearer ${accessToken}` };
 
@@ -150,12 +146,7 @@ test("reunião real: upload de gravação real, cliente morto no meio, Temporal 
   await page.setInputFiles('input[type="file"]', wavFixturePath);
   await expect(page.getByText(/Enviando e iniciando|Processando de verdade/)).toBeVisible({ timeout: 15_000 });
 
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
   const authHeaders = { Authorization: `Bearer ${accessToken}` };
 

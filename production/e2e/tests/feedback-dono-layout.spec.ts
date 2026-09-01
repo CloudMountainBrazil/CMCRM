@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Feedback do dono, 21/08 (docs/CMCRM_21_FEEDBACK_DONO.md) — os quatro itens que ele relatou
@@ -26,17 +27,7 @@ function authed(token: string) {
 }
 
 async function tokenDoNavegador(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    for (const store of [window.localStorage, window.sessionStorage]) {
-      for (let i = 0; i < store.length; i += 1) {
-        const key = store.key(i);
-        if (!key?.startsWith("oidc.user:")) continue;
-        const parsed = JSON.parse(store.getItem(key) ?? "{}") as { access_token?: string };
-        if (parsed.access_token) return parsed.access_token;
-      }
-    }
-    return null;
-  });
+  const token = await obterAccessToken(page);
   expect(token, "token de sessão não encontrado no storage do browser").toBeTruthy();
   return token as string;
 }

@@ -4,6 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 4 e 5) — os dois critérios de aceite de LGPD:
@@ -28,12 +29,7 @@ const orgDisplayName = `Fase1 LGPD ${stamp}`;
 const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";
 
 async function readAccessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const token = await obterAccessToken(page);
   expect(token).toBeTruthy();
   return token as string;
 }

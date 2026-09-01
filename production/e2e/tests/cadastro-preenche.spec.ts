@@ -3,6 +3,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import { createDb, createPool, withTenant, type Db } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 3 do doc 20 ("Cadastro que se preenche") — os dois entregáveis provados contra banco real.
@@ -54,12 +55,7 @@ async function login(page: Page, email: string) {
 }
 
 async function accessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const token = await obterAccessToken(page);
   expect(token).toBeTruthy();
   return token as string;
 }

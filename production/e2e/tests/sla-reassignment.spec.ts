@@ -5,6 +5,7 @@ import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 3 (doc 10 §3): critério de validação mais crítico da fase — "regra determinística de
@@ -45,12 +46,7 @@ test("SLA/reatribuição real via Temporal: dispara com o browser fechado, nunca
   await entrarComCredencial(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
   const authHeaders = { Authorization: `Bearer ${accessToken}` };
 

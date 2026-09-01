@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, esperarTelaDeLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
@@ -93,12 +94,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await trocarSenhaObrigatoria(page, temporaryPassword!, newPasswordAfterForce);
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
 
   const apiBase = process.env.CMCRM_API_URL_BASE ?? "http://localhost:3000/api";

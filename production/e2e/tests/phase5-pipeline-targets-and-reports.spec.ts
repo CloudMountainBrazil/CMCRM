@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 5 do plano de produção (doc 14 §2) — os **cinco critérios de aceite**, de ponta a ponta,
@@ -46,19 +47,7 @@ async function bootstrapOrg(request: APIRequestContext, label: string) {
 }
 
 async function tokenFromBrowser(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    for (const store of [window.localStorage, window.sessionStorage]) {
-      for (let index = 0; index < store.length; index += 1) {
-        const key = store.key(index);
-        if (!key?.startsWith("oidc.user:")) continue;
-        const raw = store.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as { access_token?: string };
-        if (parsed.access_token) return parsed.access_token;
-      }
-    }
-    return null;
-  });
+  const token = await obterAccessToken(page);
   expect(token, "token de sessão não encontrado no storage do browser").toBeTruthy();
   return token as string;
 }

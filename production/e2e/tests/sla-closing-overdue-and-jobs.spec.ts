@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 21 (doc 12 §3, Tema 8) — 3 partes independentes validadas no MESMO teste (mesmo
@@ -36,12 +37,7 @@ test("Fase 21: fechamento atrasado cria tarefa real, notificação real e job_ru
   await entrarComCredencial(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
-  const accessToken = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const accessToken = await obterAccessToken(page);
   expect(accessToken).toBeTruthy();
   const authHeaders = { Authorization: `Bearer ${accessToken}` };
 

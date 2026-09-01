@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 9 do plano de produção (doc 14 §8.2, decisão D32) — e-mail mestre por tenant.
@@ -52,12 +53,7 @@ async function loginReal(page: Page, email: string, password: string) {
 }
 
 async function readAccessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
+  const token = await obterAccessToken(page);
   expect(token).toBeTruthy();
   return token as string;
 }

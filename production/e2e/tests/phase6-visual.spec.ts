@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from "@playwright/tes
 import { mkdirSync } from "node:fs";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Capturas da Fase 6 para a crítica visual do §6.2 passo 1 — três telas, três larguras.
@@ -31,19 +32,7 @@ const BREAKPOINTS = [
 ];
 
 async function tokenFromBrowser(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    for (const store of [window.localStorage, window.sessionStorage]) {
-      for (let index = 0; index < store.length; index += 1) {
-        const key = store.key(index);
-        if (!key?.startsWith("oidc.user:")) continue;
-        const raw = store.getItem(key);
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as { access_token?: string };
-        if (parsed.access_token) return parsed.access_token;
-      }
-    }
-    return null;
-  });
+  const token = await obterAccessToken(page);
   return token as string;
 }
 

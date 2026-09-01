@@ -2,6 +2,7 @@ import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
 import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
+import { obterAccessToken } from "./helpers/sessao.js";
 
 /**
  * Fase 20 (doc 12 §3) — copiloto flutuante: os 4 critérios reais de validação da fase, num
@@ -54,13 +55,8 @@ async function loginWithForcedPasswordChange(page: Page, email: string, temporar
 }
 
 async function extractAccessToken(page: Page): Promise<string> {
-  const token = await page.evaluate(() => {
-    const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));
-    if (!key) return null;
-    const raw = sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as { access_token: string }).access_token : null;
-  });
-  expect(token, "access_token real do Keycloak não encontrado em sessionStorage").toBeTruthy();
+  const token = await obterAccessToken(page);
+  expect(token, "access_token real da sessão do produto não encontrado em sessionStorage").toBeTruthy();
   return token as string;
 }
 
