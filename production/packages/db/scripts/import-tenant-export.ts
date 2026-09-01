@@ -149,6 +149,10 @@ const TABLE_ORDER = [
   "opportunity_message_threads",
   "opportunity_messages",
   "opportunity_message_attachments",
+  // F3 do doc 17 (migration 0083) — cópia deliberada de `tenant-export.ts`, mesma posição final.
+  // A política de senha é configuração da organização: restaurar um tenant sem ela o devolveria ao
+  // padrão de fábrica, afrouxando em silêncio a regra que o cliente escolheu.
+  "password_policies",
 ] as const;
 
 /**

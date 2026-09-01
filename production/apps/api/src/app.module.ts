@@ -34,6 +34,7 @@ import { JobsModule } from "./modules/jobs/jobs.module.js";
 import { LeadsModule } from "./modules/leads/leads.module.js";
 import { MeetingsModule } from "./modules/meetings/meetings.module.js";
 import { PrivacyModule } from "./modules/privacy/privacy.module.js";
+import { PasswordPolicyModule } from "./modules/password-policy/password-policy.module.js";
 import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { OpportunitiesModule } from "./modules/opportunities/opportunities.module.js";
 import { OpportunityMessagingModule } from "./modules/opportunity-messaging/opportunity-messaging.module.js";
@@ -125,6 +126,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     NotificationsModule,
     JobsModule,
     PrivacyModule,
+    PasswordPolicyModule,
   ],
   providers: [
     // Fase 6 (doc 10 §3): toda exceção não tratada por um handler passa a gerar uma linha

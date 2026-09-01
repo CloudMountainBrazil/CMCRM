@@ -214,6 +214,30 @@ export interface DataRetentionPoliciesTable {
   updated_at: ColumnType<Date, string | undefined, string>;
 }
 
+/**
+ * Migration 0083 (F3 do doc 17) — a política de senha da organização. UMA LINHA por organização;
+ * ausência significa padrão de fábrica (12, número, especial, histórico 5, sem validade), e não
+ * "não configurado com erro".
+ *
+ * `historico_de_reuso` e `validade_em_dias` já existem aqui embora o CMCRM ainda não os APLIQUE:
+ * a autenticação deste produto é do Keycloak até a F4. Guardá-los agora é o que faz a decisão do
+ * administrador sobreviver àquela fase sem ele reconfigurar tudo.
+ */
+export interface PasswordPoliciesTable {
+  id: Generated<string>;
+  organization_id: string;
+  comprimento_minimo: ColumnType<number, number | undefined, number>;
+  exigir_maiuscula: ColumnType<boolean, boolean | undefined, boolean>;
+  exigir_minuscula: ColumnType<boolean, boolean | undefined, boolean>;
+  exigir_numero: ColumnType<boolean, boolean | undefined, boolean>;
+  exigir_especial: ColumnType<boolean, boolean | undefined, boolean>;
+  historico_de_reuso: ColumnType<number, number | undefined, number>;
+  validade_em_dias: ColumnType<number, number | undefined, number>;
+  updated_by_user_id: string | null;
+  created_at: ColumnType<Date, string | undefined, never>;
+  updated_at: ColumnType<Date, string | undefined, string>;
+}
+
 /** Migration 0038 — pedido formal do titular (art. 18 LGPD) e o que foi executado. */
 export interface DataSubjectRequestsTable {
   id: Generated<string>;
@@ -2301,6 +2325,7 @@ export interface Database {
   users: UsersTable;
   teams: TeamsTable;
   permission_profiles: PermissionProfilesTable;
+  password_policies: PasswordPoliciesTable;
   companies: CompaniesTable;
   people: PeopleTable;
   company_people: CompanyPeopleTable;

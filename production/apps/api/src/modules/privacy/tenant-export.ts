@@ -289,6 +289,25 @@ export const EXPORTED_TABLES = [
   "opportunity_message_threads",
   "opportunity_messages",
   "opportunity_message_attachments",
+  /**
+   * F3 do doc 17 (migration 0083) — a política de senha da organização. ENTRA na exportação, e a
+   * razão é o que aconteceria se não entrasse: um tenant restaurado sem esta linha volta ao padrão
+   * de fábrica (12, número, especial), e uma organização que tinha escolhido 20 caracteres com
+   * maiúscula obrigatória seria AFROUXADA em silêncio — ninguém recebe aviso de que a regra
+   * mudou, e a primeira senha fraca aceita é a prova.
+   *
+   * É CONFIGURAÇÃO decidida por uma pessoa da organização, mesma classe de `ai_agent_settings` e
+   * `ai_autonomy_promotions`, já nesta lista — e não carrega credencial nenhuma: são sete
+   * booleanos e inteiros. O histórico de senhas antigas, esse sim material de senha, não existe
+   * neste produto e, quando existir (F4), fica de FORA por escrito.
+   *
+   * Por último, respeitando a ordem de criação; referencia `organizations` e `users`, ambas acima.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "password_policies",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];
