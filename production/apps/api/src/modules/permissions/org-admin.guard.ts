@@ -9,7 +9,7 @@ import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 
 /**
  * Fronteira de permissão REAL do backend (doc 10 §3, critério de validação da Fase 1:

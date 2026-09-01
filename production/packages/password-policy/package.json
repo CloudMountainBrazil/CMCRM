@@ -1,0 +1,17 @@
+{
+  "name": "password-policy",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "F4 do doc 17 — as regras da politica de senha em funcoes puras, num lugar so alcancavel pelos DOIS lados: a rota que recusa (apps/api) e o formulario que acende os requisitos enquanto se digita (apps/web). Zero dependencia externa de proposito.",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

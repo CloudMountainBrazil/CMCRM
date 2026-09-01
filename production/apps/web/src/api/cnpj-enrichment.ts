@@ -1,4 +1,4 @@
-import { getActiveUser } from "../auth/oidc.js";
+import { getActiveUser } from "../auth/sessao.js";
 import { ApiError } from "./client.js";
 import { API_BASE_URL } from "./base-url.js";
 

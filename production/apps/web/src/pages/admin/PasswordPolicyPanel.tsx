@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Badge, Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "design-system";
+import { Button, Checkbox, Field, Input, SectionCard, SkeletonStack } from "design-system";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import {
@@ -10,13 +10,18 @@ import {
 } from "../../api/password-policy.js";
 
 /**
- * F3 do doc 17 (01/09/2026) — a política de senha da organização, na aba de Usuários e equipes.
+ * A política de senha da organização, na aba de Usuários e equipes.
  *
- * O QUE ESTA TELA JÁ FAZ E O QUE AINDA NÃO: a autenticação deste produto é do Keycloak até a F4.
- * Composição (comprimento e classes de caractere) já vale para a única senha que o CMCRM gera
- * hoje — a temporária do convite. Histórico de reuso e validade são gravados e passam a valer na
- * F4, quando a troca de senha voltar para dentro do produto. Isso está dito NA TELA, no aviso
- * abaixo: um campo editável que não faz nada e não avisa é pior do que um campo ausente.
+ * **F4 TIROU O SELO "Em vigor parcialmente", e é isso que esta fase mudou aqui.** A F3 entregou os
+ * sete campos com metade deles ainda sem efeito — histórico de reuso e validade eram gravados e
+ * não aplicados, porque quem trocava senha neste produto ainda era o Keycloak. O aviso existia
+ * porque um campo editável que não faz nada e não avisa é pior do que um campo ausente.
+ *
+ * Agora os sete valem, nos mesmos lugares: composição em toda senha gravada
+ * (`AuthService.definirSenha`), histórico em `password_history` (podado a cada troca), validade no
+ * gate `precisaTrocarSenha()`, que é o mesmo que responde pela troca definida por um
+ * administrador. Um aviso que ficou verdadeiro pela metade é pior do que nenhum — por isso ele
+ * saiu inteiro, e não virou "em vigor quase todo".
  *
  * Os limites vêm do servidor junto com a política, em vez de escritos aqui: o chão de 8 no
  * comprimento é uma decisão do produto (não desfazer a saída dos 8 caracteres de antes da Fase
@@ -92,7 +97,7 @@ export function PasswordPolicyPanel() {
   return (
     <SectionCard
       title="Política de senha"
-      description="Vale para toda senha definida nesta organização. Quem aplica é o servidor — a tela apenas mostra a regra."
+      description="Vale para toda senha definida nesta organização. Quem aplica é o servidor — a tela mostra a mesma regra que ele usa para recusar."
       bodyClassName="flex flex-col gap-4"
       actions={
         <div className="flex items-center gap-2">
@@ -181,11 +186,12 @@ export function PasswordPolicyPanel() {
         </span>
       </fieldset>
 
-      <p className="flex flex-wrap items-center gap-1.5 font-sans text-[11px] text-text-muted">
-        <Badge variant="inactive">Em vigor parcialmente</Badge>
-        Comprimento e classes de caractere já valem para a senha temporária dos convites. Histórico
-        de reuso e validade ficam guardados e passam a valer quando a autenticação sair do Keycloak
-        e voltar para dentro do CMCRM.
+      {/* F4: onde ficava o selo "Em vigor parcialmente". Agora a frase diz o que cada campo faz
+          quando vale — não que ele vale. Um selo "Em vigor" seria ruído: é o estado esperado. */}
+      <p className="font-sans text-[11px] text-text-muted">
+        Vale para toda senha definida aqui: a que a pessoa escolhe, a temporária do convite e a que
+        um administrador redefine. A validade em dias faz a troca virar obrigatória no acesso
+        seguinte, na mesma tela da troca definida por um administrador.
       </p>
     </SectionCard>
   );

@@ -2,21 +2,36 @@ import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate } from "@tanstack/react-router";
-import { useFieldArray, useForm } from "react-hook-form";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button, Field, Input, Select } from "design-system";
+import { POLITICA_PADRAO, senhaCumprePolitica } from "password-policy";
 import { bootstrapOrganization } from "../../api/organizations.js";
 import { ApiError } from "../../api/client.js";
 import { CnpjEnrichmentField } from "../../shared/CnpjEnrichmentField.js";
 import { useSetupStepGroup } from "./SetupWizardContext.js";
 import { SetupStepCard } from "./SetupStepCard.js";
+import { RequisitosDeSenha } from "../RequisitosDeSenha.js";
 import type { SetupAdminData, SetupOrganizationData, SetupTeamsData } from "./steps.js";
 
 const adminSchema = z
   .object({
     nomeCompleto: z.string().min(2, "Informe o nome completo."),
     email: z.string().min(1, "Informe o e-mail.").email("Informe um e-mail válido."),
-    senha: z.string().min(8, "A senha precisa de pelo menos 8 caracteres."),
+    /**
+     * F4 do doc 17: era `min(8)`, e o número estava ERRADO desde a F3 — o servidor passou a
+     * recusar a senha do administrador contra `POLITICA_PADRAO` (12 caracteres, número e
+     * caractere especial), que é o que vale numa organização que ainda não existe e portanto não
+     * tem linha em `password_policies`. Uma senha de 8 passava aqui e era recusada lá, na única
+     * tela em que ninguém tem a quem recorrer.
+     *
+     * `senhaCumprePolitica` é a MESMA função que `violacoesDaPolitica` usa no servidor, do pacote
+     * `password-policy`. A mensagem é curta de propósito: quem diz o que falta é a lista de
+     * requisitos abaixo do campo, acendendo enquanto se digita.
+     */
+    senha: z.string().refine((valor) => senhaCumprePolitica(valor, POLITICA_PADRAO), {
+      message: "A senha não cumpre a política.",
+    }),
     confirmarSenha: z.string().min(1, "Confirme a senha."),
   })
   .refine((values) => values.senha === values.confirmarSenha, {
@@ -36,11 +51,19 @@ function AdminSubStep({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<z.infer<typeof adminSchema>>({
     resolver: zodResolver(adminSchema),
     defaultValues: { nomeCompleto: "", email: "", senha: "", confirmarSenha: "", ...defaultValues },
   });
+  /**
+   * `useWatch` e não `watch()`: a lista de requisitos precisa reagir a cada tecla (`getValues` não
+   * dispara re-render), mas `watch()` desliga o React Compiler no componente inteiro — o lint diz
+   * literalmente "returns a `watch()` function which cannot be memoized safely". `useWatch` faz a
+   * mesma coisa por assinatura, e é um hook que o compilador entende.
+   */
+  const senhaDigitada = useWatch({ control, name: "senha" }) ?? "";
 
   return (
     <SetupStepCard
@@ -93,10 +116,17 @@ function AdminSubStep({
             id="admin-senha"
             type="password"
             placeholder="••••••••"
+            autoComplete="new-password"
             error={Boolean(errors.senha)}
             {...register("senha")}
           />
         </Field>
+        {/*
+          F4: os requisitos acendem enquanto se digita, com a MESMA função que o servidor usa para
+          recusar. A organização ainda não existe, então vale `POLITICA_PADRAO` — o mesmo padrão de
+          fábrica que `OrganizationsService.bootstrap` aplica do outro lado.
+        */}
+        <RequisitosDeSenha senha={senhaDigitada} politica={POLITICA_PADRAO} />
         <Field
           label="Confirmar"
           htmlFor="admin-confirmar"

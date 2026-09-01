@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable } from "@nestjs/common";
+import { BadRequestException, ConflictException, Inject, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
@@ -6,7 +6,13 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_BOOTSTRAP_DB, KYSELY_DB } from "../../db/db.module.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { sanitizeOutboundEmailHtml } from "../communications/outbound-email-sanitize.js";
-import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { AuthService } from "../auth/auth.service.js";
+import { hashPassword } from "../auth/password-hash.js";
+import {
+  POLITICA_PADRAO,
+  mensagemDeViolacao,
+  violacoesDaPolitica,
+} from "../password-policy/password-policy.core.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { insertApprovalTierSeeds } from "../permissions/approval-tiers.seed.js";
 import { PipelinesService } from "../pipelines/pipelines.service.js";
@@ -36,10 +42,12 @@ function slugify(value: string): string {
  */
 @Injectable()
 export class OrganizationsService {
+  private readonly logger = new Logger(OrganizationsService.name);
+
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(KYSELY_BOOTSTRAP_DB) private readonly bootstrapDb: Kysely<Database>,
-    @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
+    @Inject(AuthService) private readonly auth: AuthService,
     @Inject(UsersTeamsService) private readonly usersTeams: UsersTeamsService,
     @Inject(PipelinesService) private readonly pipelines: PipelinesService,
     @Inject(CnpjEnrichmentService) private readonly cnpjEnrichment: CnpjEnrichmentService,
@@ -325,11 +333,21 @@ export class OrganizationsService {
 
   /**
    * "Um tenant novo criado do zero pela UI de Setup real persiste no Postgres" (doc 10 §3,
-   * critério de validação da Fase 1). Ordem deliberada (doc 10 §6): Keycloak primeiro
-   * (`ensure*` idempotente — reexecutar em caso de falha parcial reaproveita o que já
-   * existe), Postgres depois, numa única transação no pool `cmcrm_bootstrap`. Sem Temporal:
-   * é uma requisição síncrona de instalação única, não um job longo (doc 10 §2 item 6 só
-   * exige Temporal para execução longa).
+   * critério de validação da Fase 1). Uma transação só, no pool `cmcrm_bootstrap`. Sem
+   * Temporal: é uma requisição síncrona de instalação única, não um job longo (doc 10 §2 item 6
+   * só exige Temporal para execução longa).
+   *
+   * **F4: o passo "Keycloak primeiro" acabou, e com ele um modo de falha inteiro.** A instalação
+   * criava organization e usuário no realm ANTES do Postgres, porque `ensure*` é idempotente e um
+   * retry reaproveitava o que já existia. Agora não há dois sistemas para manter em acordo: a
+   * organização, o administrador e a senha dele nascem na MESMA transação, e um erro no meio não
+   * deixa metade de um tenant de pé em lugar nenhum.
+   *
+   * A senha do administrador é validada contra a política ANTES de qualquer escrita. A
+   * organização ainda não tem linha em `password_policies`, então vale `POLITICA_PADRAO` — é
+   * exatamente o que a F3 combinou ("linha ausente = padrão de fábrica"), e é o que faz o wizard
+   * recusar uma senha fraca na hora, em vez de criar a instalação e trancar o dono na primeira
+   * troca obrigatória.
    *
    * Achado CRÍTICO da revisão de segurança independente da Fase 14 (doc 10 §6): este
    * endpoint nunca teve `@UseGuards` (não podia — não existe sessão antes do primeiro
@@ -340,10 +358,17 @@ export class OrganizationsService {
    * (idempotente por design, para o cenário legítimo de retry após falha parcial) devolvia
    * o id existente e o vinculava à organização nova forjada, sem consentimento nem troca
    * de senha. A checagem abaixo fecha os dois: com `hasAnyOrganization()` true, nenhum
-   * bootstrap novo passa — logo, depois da primeira organização real da instalação, não
-   * sobra nenhuma janela para o sequestro de usuário Keycloak existente (só é possível
-   * durante o retry legítimo do PRIMEIRO bootstrap, quando ainda não existe organização
-   * nenhuma para sequestrar). `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE` existe só para o
+   * bootstrap novo passa.
+   *
+   * **F4: a metade "sequestro de conta existente" desse achado deixou de ser possível por
+   * construção.** Não há mais nada de idempotente a reaproveitar: um bootstrap cria uma linha
+   * NOVA em `users`, com senha nova, e a unicidade é `organization_id + email`. O e-mail de
+   * alguém que já trabalha noutra organização desta instalação continua sendo recusado — mas
+   * agora na hora do CONVITE (`AuthService.emailJaUsadoEmOutraOrganizacao`), e por outro motivo:
+   * duas contas com o mesmo e-mail deixariam o login ambíguo. A checagem de singleton continua
+   * aqui, e continua sendo o que impede a criação em massa de organizações.
+   *
+   * `ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE` existe só para o
    * ambiente de desenvolvimento/e2e (`apps/api/.env` em `cmcrm-dev-01`, nunca em
    * `infra/dedicated/api.env` nem em qualquer env de SaaS real) — a suíte e2e depende de
    * criar dezenas de organizações na mesma base de dados compartilhada de longa duração;
@@ -360,46 +385,40 @@ export class OrganizationsService {
       );
     }
 
+    /**
+     * Antes de criar coisa nenhuma: a senha do administrador cumpre a política? Um `BadRequest`
+     * aqui é uma mensagem no wizard; a mesma recusa depois do INSERT seria uma organização
+     * criada com um administrador que não consegue entrar.
+     */
+    const violacoes = violacoesDaPolitica(dto.admin.senha, POLITICA_PADRAO);
+    if (violacoes.length > 0) throw new BadRequestException(mensagemDeViolacao(violacoes));
+
     const organizationId = randomUUID();
     const slug = `${slugify(dto.organization.nomeExibicao)}-${organizationId.slice(0, 8)}`;
-    const emailDomain = dto.admin.email.split("@")[1];
-    if (!emailDomain) throw new ConflictException("e-mail do administrador inválido");
+    // O domínio do e-mail alimentava `domains` da organization no Keycloak, que sumiu. A
+    // validação fica: um e-mail sem domínio nunca poderia entrar depois, e recusar aqui é
+    // recusar na única tela em que alguém ainda pode corrigi-lo.
+    if (!dto.admin.email.includes("@")) {
+      throw new ConflictException("e-mail do administrador inválido");
+    }
 
-    // Fase 15 (doc 12 §3): enriquecimento real por CNPJ, em paralelo com o Keycloak (chamada
-    // externa independente) — "melhor esforço" (`tryEnrich` nunca lança), nunca bloqueia a
-    // instalação do tenant se a fonte externa estiver indisponível.
-    const [keycloakInternalOrgId, enrichment] = await Promise.all([
-      this.keycloakAdmin.ensureOrganization({
-        name: dto.organization.nomeExibicao,
-        alias: organizationId,
-        domains: [{ name: emailDomain, verified: false }],
-      }),
+    /**
+     * Fase 15 (doc 12 §3): enriquecimento real por CNPJ — "melhor esforço" (`tryEnrich` nunca
+     * lança), nunca bloqueia a instalação do tenant se a fonte externa estiver indisponível.
+     *
+     * F4: rodava em `Promise.all` com a criação da organization no Keycloak, que era a outra
+     * chamada externa desta função. Sobrou uma só, e o paralelismo com ela.
+     */
+    const [enrichment, passwordHash] = await Promise.all([
       this.cnpjEnrichment.tryEnrich(dto.organization.cnpj),
+      // ~100ms de scrypt fora da transação, e não dentro: uma transação aberta segurando uma
+      // conexão do pool privilegiado enquanto o CPU deriva uma chave é desperdício puro.
+      hashPassword(dto.admin.senha),
     ]);
-
-    // Achado real desta fase (doc 10 §6): o perfil de usuário deste realm exige `lastName`
-    // — mandar só `firstName` com o nome completo inteiro faz o Keycloak disparar o
-    // required action "Update Account Information" no primeiro login (campo obrigatório
-    // ausente), interrompendo o fluxo OIDC antes de chegar no app. `nomeCompleto` é um
-    // único campo no wizard (doc 08); split ingênuo no primeiro espaço é suficiente aqui —
-    // não há formulário de nome/sobrenome separado para religar.
-    const [firstName, ...rest] = dto.admin.nomeCompleto.trim().split(/\s+/);
-    const lastName = rest.length > 0 ? rest.join(" ") : firstName;
-
-    const keycloakUserId = await this.keycloakAdmin.ensureUser({
-      username: dto.admin.email,
-      email: dto.admin.email,
-      enabled: true,
-      emailVerified: true,
-      firstName,
-      lastName,
-      credentials: [{ type: "password", value: dto.admin.senha, temporary: false }],
-    });
-    await this.keycloakAdmin.addOrganizationMember(keycloakInternalOrgId, keycloakUserId);
 
     const teamNames = dto.teams.map((t) => t.nome);
 
-    return withTenant(this.bootstrapDb, { organizationId }, async (trx) => {
+    const resultado = await withTenant(this.bootstrapDb, { organizationId }, async (trx) => {
       // Achado MÉDIO da revisão de segurança independente da Fase 14: a checagem de
       // `hasAnyOrganization()` acima roda ANTES desta transação — sob concorrência real
       // (N requisições `POST /organizations/bootstrap` em paralelo, único endpoint público
@@ -452,10 +471,17 @@ export class OrganizationsService {
       // Antes do usuário admin de propósito: `insertAdminUser` não referencia perfil, mas a
       // ordem deixa explícito que o catálogo da organização existe desde o primeiro INSERT.
       await this.permissionProfiles.insertSystemProfiles(trx, organizationId);
+      /**
+       * F4: o administrador fundador nasce COM a senha que ele mesmo escolheu no wizard, e
+       * `must_change_password` fica `false` — ao contrário do convidado, que recebe uma
+       * temporária. Obrigar quem acabou de digitar a própria senha a trocá-la em seguida seria
+       * exigir a mesma decisão duas vezes seguidas.
+       */
       await this.usersTeams.insertAdminUser(trx, {
         organizationId,
         email: dto.admin.email,
         name: dto.admin.nomeCompleto,
+        passwordHash,
       });
       await this.usersTeams.insertTeams(trx, organizationId, teamNames);
       // Fase 3 (doc 10 §6): todo tenant novo já nasce com o funil de vendas pronto — sem
@@ -473,5 +499,30 @@ export class OrganizationsService {
 
       return { organizationId, slug };
     });
+
+    /**
+     * A primeira senha entra no histórico de reuso, DEPOIS do commit e fora do pool de bootstrap
+     * — `cmcrm_bootstrap` só tem GRANT INSERT em `users` (migration 0003), de propósito, e dar a
+     * ele acesso a `password_history` ampliaria uma role cuja única razão de existir é criar o
+     * primeiro tenant.
+     *
+     * **Best-effort, e a escolha é consciente.** Se esta gravação falhar, o efeito é que o
+     * fundador poderá reusar a primeira senha uma vez. Derrubar por isso uma instalação já
+     * commitada — que `hasAnyOrganization()` impede de refazer — trocaria um incômodo por um
+     * bloqueio. O erro vai para o log, não para a resposta.
+     */
+    try {
+      await this.auth.registrarSenhaNoHistoricoPorEmail(
+        { organizationId: resultado.organizationId },
+        dto.admin.email,
+        passwordHash,
+      );
+    } catch (erro) {
+      this.logger.error(
+        `organização ${resultado.organizationId} criada, mas a primeira senha não entrou no histórico de reuso: ${erro instanceof Error ? erro.message : String(erro)}`,
+      );
+    }
+
+    return resultado;
   }
 }

@@ -22,19 +22,16 @@ if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
   );
 }
 
-// Dummy — só para KeycloakJwtService/KeycloakAdminService não lançarem no construtor
-// (`requireEnv`) ao montar um TestingModule que importa IdentityModule transitivamente.
-// Nenhuma chamada de rede real acontece: os testes de integração sempre sobrescrevem
-// JwtAuthGuard (nunca exercitam KeycloakJwtService.verify/KeycloakAdminService de verdade).
-process.env.KEYCLOAK_BASE_URL ??= "https://keycloak.invalid";
-process.env.KEYCLOAK_REALM ??= "cmcrm-test";
-process.env.KEYCLOAK_AUDIENCE ??= "cmcrm-test-audience";
-process.env.KEYCLOAK_ADMIN_USER ??= "test-admin";
-// Dummy nunca usado de verdade (ver comentário acima: KeycloakAdminService nunca é chamado
-// nos testes de integração).
-// eslint-disable-next-line sonarjs/no-hardcoded-passwords
-process.env.KEYCLOAK_ADMIN_PASSWORD ??= "test-admin-password";
-// Fase 14 (item 58): mesmo motivo — dummy para o service account novo, nunca chamado de verdade.
-process.env.KEYCLOAK_SERVICE_CLIENT_ID ??= "test-service-client";
-
-process.env.KEYCLOAK_SERVICE_CLIENT_SECRET ??= "test-service-secret";
+/**
+ * F4 do doc 17: as sete variáveis `KEYCLOAK_*` que ficavam aqui sumiram junto com os dois
+ * serviços que as liam. No lugar entra a única que a autenticação própria exige para o processo
+ * subir: o segredo de assinatura do access token.
+ *
+ * Valor fixo e obviamente de teste, com o piso de 32 caracteres que `SessionTokenService` cobra.
+ * Ao contrário dos dummies anteriores — que existiam só para um construtor não lançar —, este é
+ * USADO de verdade: um token assinado com ele é conferido com ele, e é assim que um teste de
+ * integração pode exercitar o `JwtAuthGuard` de ponta a ponta em vez de sobrescrevê-lo.
+ */
+process.env.AUTH_JWT_SECRET ??= "segredo-de-teste-que-nao-vale-em-lugar-nenhum-0123456789";
+process.env.AUTH_TOKEN_ISSUER ??= "cmcrm";
+process.env.AUTH_TOKEN_AUDIENCE ??= "cmcrm-web";

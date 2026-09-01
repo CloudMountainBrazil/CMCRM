@@ -1,95 +1,102 @@
 import type { Page } from "@playwright/test";
 
 /**
- * Como a suíte chega à tela hospedada de login do Keycloak (doc 19 Fase 2).
+ * Como a suíte chega à tela de entrada e entra — F4 do doc 17: a tela agora é do PRODUTO.
  *
- * Antes desta fase cada spec descrevia o caminho por conta própria, e sempre da mesma forma:
- * `goto("/login")`, clicar no botão "Entrar", esperar a URL do Keycloak. Trinta e poucos
- * arquivos repetindo as mesmas três linhas — e, por consequência, trinta e poucos arquivos
- * dependendo de que existisse um botão ali. Foi o que fez o redirecionamento automático ser
- * revertido na Fase 11.4 Parte B do doc 12: a tela não podia mudar sem quebrar a suíte.
+ * Antes desta fase o caminho terminava numa página servida pelo Keycloak
+ * (`/realms/cmcrm/protocol/openid-connect/auth`, campos `#username`/`#password`/`#kc-login`).
+ * A autenticação voltou para dentro do CMCRM, e `/login` deixou de ser passagem: é a tela.
  *
- * Com o caminho descrito num lugar só, o app pode chegar ao Keycloak como quiser — hoje
- * redirecionando sozinho — que os specs continuam falando de intenção ("leve-me ao login")
- * em vez de mecanismo ("clique naquele botão"). Mesmo motivo, mesma forma e mesmo lugar de
- * `helpers/test-credentials.ts`, criado na Fase 3 do doc 18 pela senha duplicada em 33
- * arquivos.
+ * **Os nomes antigos continuam exportados, e de propósito.** Trinta e seis arquivos de spec
+ * importam `irParaLoginDoKeycloak` e `entrarComCredencial`; trocar os nomes agora seria uma
+ * mudança em 36 arquivos no meio de uma fase que já mexe em 48. Os nomes novos são os corretos
+ * (`irParaLogin`, `esperarTelaDeLogin`) e os antigos ficam como apelido, para a F6 migrar
+ * enquanto roda a suíte — que é quando dá para verificar que nada quebrou.
  *
- * Import relativo (nunca alias de path — o pacote `e2e` não configura nenhum): specs na raiz
- * de `tests/` usam `./helpers/login.js`.
+ * O motivo de o helper existir não mudou (doc 19 Fase 2): com o caminho descrito num lugar só,
+ * o app pode mudar como quiser que os specs continuam falando de intenção ("leve-me ao login")
+ * em vez de mecanismo ("clique naquele botão"). Foi justamente essa concentração que permitiu
+ * trocar o provedor de identidade inteiro mexendo em um arquivo.
  */
-const TELA_DE_LOGIN_DO_KEYCLOAK = /\/realms\/cmcrm\/protocol\/openid-connect\/auth/;
+const TELA_DE_LOGIN = /\/login(\?|$)/;
+
+/** A tela de senha nova — para onde vai quem tem senha temporária ou senha vencida. */
+export const TELA_DE_SENHA = /\/senha(\?|$)/;
 
 /**
- * Sai de onde estiver, passa por `/login` e para na tela de usuário do Keycloak.
+ * Sai de onde estiver e para na tela de entrada do CMCRM.
  *
- * `waitUntil: "commit"` não é detalhe: o padrão do Playwright é esperar o evento `load` da
- * página de destino, e `/login` agora sai de lá sozinha. Quando o redirecionamento acontece
- * antes do `load`, o próprio `goto` falha com "Navigation to … is interrupted by another
- * navigation" — o que é uma descrição correta do que aconteceu e um erro errado, porque sair
- * dali é exatamente o que se quer. Com `commit`, basta que a navegação para `/login` comece;
- * quem confirma a chegada é a espera da linha seguinte.
+ * `waitUntil: "commit"` e o `catch` continuam aqui, pelos mesmos motivos medidos na fase que os
+ * introduziu: `/login` podia estar em meio a uma navegação quando esta função é chamada (logo
+ * depois de um logout real), e o `goto` concorrente falha com "interrupted by another
+ * navigation" por chegar tarde ao lugar certo. Engolir isso não esconde defeito — quem decide se
+ * deu certo é a espera da linha seguinte, e o erro dela traz a URL em que a página ficou parada.
  *
- * Isso apareceu como falha intermitente: 35 das 36 chamadas passaram na primeira execução
- * completa da suíte, e uma caiu — a corrida depende de quando o React monta e dispara o
- * redirecionamento.
+ * Uma coisa MUDOU e vale registrar: `/login` não redireciona mais para lugar nenhum, então a
+ * corrida que tornava isto intermitente (35 de 36 chamadas passavam, uma caía) deixou de existir.
+ * O cuidado fica porque o logout ainda navega, e custa nada.
  */
-export async function irParaLoginDoKeycloak(page: Page): Promise<void> {
-  /**
-   * O `catch` cobre o caso em que a navegação já está em curso quando esta função é chamada —
-   * tipicamente logo depois de um logout real, quando o produto acabou de pousar em `/login` e
-   * essa página já está saindo dali sozinha. Nessa janela o `goto` concorre com uma navegação
-   * que faz exatamente o que se quer, e falha ("interrupted by another navigation",
-   * `net::ERR_ABORTED`) por chegar tarde ao lugar certo.
-   *
-   * Engolir o erro aqui não esconde defeito: quem decide se deu certo é a espera da linha
-   * seguinte. Se a chegada ao Keycloak não acontecer — por qualquer motivo, inclusive um
-   * `goto` que falhou de verdade — o erro que aparece é o dela, com a URL em que a página
-   * ficou parada, que é a informação útil.
-   */
+export async function irParaLogin(page: Page): Promise<void> {
   await page.goto("/login", { waitUntil: "commit" }).catch(() => undefined);
-  await esperarTelaDeLoginDoKeycloak(page);
+  await esperarTelaDeLogin(page);
 }
 
 /**
- * Espera a tela do Keycloak quando quem levou até `/login` foi o próprio produto — depois de
- * um logout real, ou ao terminar a instalação inicial. Não navega: só reconhece a chegada.
+ * Espera a tela de entrada quando quem levou até lá foi o próprio produto — depois de um logout
+ * real, ao terminar a instalação inicial, ou quando a sessão foi recusada. Não navega: só
+ * reconhece a chegada, e confirma que o formulário está montado (a URL sozinha diria apenas que
+ * a rota casou).
  */
-export async function esperarTelaDeLoginDoKeycloak(page: Page): Promise<void> {
-  await page.waitForURL(TELA_DE_LOGIN_DO_KEYCLOAK, { timeout: 30_000 });
+export async function esperarTelaDeLogin(page: Page): Promise<void> {
+  await page.waitForURL(TELA_DE_LOGIN, { timeout: 30_000 });
+  await page.locator("#login-email").waitFor({ state: "visible", timeout: 30_000 });
 }
 
 /**
- * Preenche credencial e entra — **numa submissão só**.
+ * Preenche credencial e entra — numa submissão só.
  *
- * Esta função existe por causa de uma pendência medida na Fase 2 (doc 19 §5.2.10) e corrigida
- * na Fase 4. Usuário e senha ficam no MESMO formulário do Keycloak (`login.ftl`,
- * `data-page-id=login-login`), mas 36 arquivos de spec faziam:
+ * A regra que originou esta função continua valendo, por outro motivo. No Keycloak, submeter com
+ * a senha vazia rendia um `LOGIN_ERROR` para cada login bem-sucedido (78 e 78 numa execução
+ * completa) e esbarrava na proteção de força bruta do realm. Agora o teto de tentativas é do
+ * próprio produto (`LoginRateLimitGuard`: 20 por IP e **10 por e-mail** por minuto), e uma suíte
+ * que gastasse duas tentativas por login chegaria ao limite na metade do caminho — com 429 em vez
+ * de falha de credencial, que é ainda mais confuso de diagnosticar.
  *
- * ```ts
- * await page.locator("#username").fill(email);
- * await page.locator("#kc-login").click();   // <- submete com a senha VAZIA
- * await page.locator("#password").fill(senha);
- * await page.locator("#kc-login").click();
- * ```
- *
- * O primeiro clique submetia o formulário **sem senha**, colhia "Nome de usuário ou senha
- * inválida" e só o segundo entrava. Resultado medido nos eventos do próprio Keycloak, numa
- * execução completa da suíte: **78 `LOGIN` e 78 `LOGIN_ERROR / invalid_user_credentials`** —
- * uma falha de autenticação para cada login bem-sucedido, exatamente 1:1.
- *
- * Não era cosmético: o realm tem `bruteForceProtected: true` com
- * `quickLoginCheckMilliSeconds: 1000` e `minimumQuickLoginWaitSeconds: 60`, ou seja, duas
- * falhas do mesmo usuário a menos de um segundo rendem 60 segundos de espera imposta.
- *
- * Quem escrever spec nova usa esta função e não pensa mais no assunto.
+ * Preencher os dois campos e submeter uma vez: uma tentativa por login.
  */
 export async function entrarComCredencial(
   page: Page,
   email: string,
   senha: string,
 ): Promise<void> {
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(senha);
-  await page.locator("#kc-login").click();
+  await page.locator("#login-email").fill(email);
+  await page.locator("#login-senha").fill(senha);
+  await page.getByRole("button", { name: "Entrar" }).click();
 }
+
+/**
+ * Troca a senha na tela `/senha`. Existe para a F6 exercitar o caminho do convite e o da senha
+ * vencida, que antes eram do Keycloak (required action "Update Password") e agora são do produto.
+ */
+export async function trocarSenhaObrigatoria(
+  page: Page,
+  senhaAtual: string,
+  senhaNova: string,
+): Promise<void> {
+  await page.waitForURL(TELA_DE_SENHA, { timeout: 30_000 });
+  await page.locator("#senha-atual").fill(senhaAtual);
+  await page.locator("#senha-nova").fill(senhaNova);
+  await page.locator("#senha-confirmacao").fill(senhaNova);
+  await page.getByRole("button", { name: "Salvar senha" }).click();
+}
+
+/**
+ * @deprecated F4: a tela de login é do produto, não do Keycloak. Use `irParaLogin`. Mantido
+ * porque 36 specs importam este nome; a migração é da F6, que roda a suíte e vê o efeito.
+ */
+export const irParaLoginDoKeycloak = irParaLogin;
+
+/**
+ * @deprecated F4: use `esperarTelaDeLogin`. Ver a nota acima.
+ */
+export const esperarTelaDeLoginDoKeycloak = esperarTelaDeLogin;

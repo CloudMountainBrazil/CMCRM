@@ -7,7 +7,7 @@ import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.j
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { PlatformOperatorGuard } from "../permissions/platform-operator.guard.js";
 import { AuthClaims } from "../identity/infrastructure/auth-claims.decorator.js";
-import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { PlatformOperationsService } from "./platform-operations.service.js";
 import { SubscriptionService } from "./subscription.service.js";
 import { UpdateCmsaasApiKeyDto } from "./dto/update-cmsaas-api-key.dto.js";

@@ -1,6 +1,8 @@
 import {
   CanActivate,
   ExecutionContext,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -11,19 +13,54 @@ import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../../db/db.module.js";
 import { getCurrentTraceId } from "../../../observability/trace-propagation.js";
-import { KeycloakJwtService, type CmcrmTokenClaims } from "./keycloak-jwt.service.js";
+import { AuthService } from "../../auth/auth.service.js";
+import { SessionTokenService } from "../../auth/session-token.service.js";
+import type { CmcrmTokenClaims } from "../../auth/token-claims.js";
 
 /**
  * Fronteira de tenant só a partir de um token verificado (ADR 0004 §4 item 2) — nunca de
  * parâmetro de URL, header não assinado ou corpo de requisição. Anexa `tenantContext` na
  * request para os controllers lerem via `@TenantCtx()` (ver tenant-context.decorator.ts).
+ *
+ * ## O que a F4 mudou aqui, e o que ela deliberadamente não mudou
+ *
+ * MUDOU a origem: `KeycloakJwtService` (JWKS do realm, RS256) deu lugar a `SessionTokenService`
+ * (segredo da instalação, HS256), e `claims.sub` passou a ser o `users.id` real em vez de um id do
+ * realm sem FK para lugar nenhum. Tudo o mais nesta cadeia — a verificação de assinatura antes de
+ * qualquer coisa, o `org_id` extraído do token e nunca da requisição, o `withTenant()` que grava
+ * as GUCs, a RLS do Postgres — está exatamente onde estava.
+ *
+ * NÃO MUDOU nenhuma das três decisões que fases anteriores registraram aqui, porque nenhuma delas
+ * dependia do Keycloak:
+ *
+ *   1. **A resolução do usuário fica FORA do try/catch da verificação** (achado Médio da revisão
+ *      pós-Fase-11): um `catch` único fazia erro de banco virar 401 com mensagem crua do driver
+ *      vazada ao cliente, derrubando login em massa por instabilidade pontual.
+ *   2. **Falha ao resolver nunca derruba a autenticação** — só deixa `actorUserId` indefinido.
+ *   3. **Estado terminal barra o token JÁ EMITIDO** (Fase 1 do doc 14). Antes isso existia porque
+ *      desabilitar a conta no realm não invalidava um JWT em circulação; agora existe porque
+ *      revogar a sessão também não invalida — um access token é auto-contido dos dois jeitos, e
+ *      esta continua sendo a única checagem que age no mesmo instante.
+ *
+ * ## O gate de senha, que é novo
+ *
+ * `precisaTrocarSenha()` responde por troca definida pelo administrador E por senha vencida pela
+ * validade da política, numa pergunta só (ver `AuthService`). Ele fica AQUI, e não em cada
+ * controller, porque "toda requisição autenticada" é exatamente o escopo dele — e porque o jeito
+ * de esquecer um gate é ter dois lugares que decidem autenticação.
+ *
+ * As duas rotas que precisam funcionar com a senha pendente (`POST /auth/change-password` e
+ * `GET /auth/password-policy`) não passam por este guard: usam `SessaoPendenteGuard`, que é este
+ * mesmo caminho sem a última pergunta. Um decorator de exceção lido por `Reflector` teria sido o
+ * outro desenho, e é o que se esquece ligado.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   private readonly logger = new Logger(JwtAuthGuard.name);
 
   constructor(
-    @Inject(KeycloakJwtService) private readonly keycloakJwt: KeycloakJwtService,
+    @Inject(SessionTokenService) private readonly sessionTokens: SessionTokenService,
+    @Inject(AuthService) private readonly auth: AuthService,
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
   ) {}
 
@@ -42,89 +79,96 @@ export class JwtAuthGuard implements CanActivate {
     let claims: CmcrmTokenClaims;
     let organizationId: string;
     try {
-      claims = await this.keycloakJwt.verify(accessToken);
-      organizationId = this.keycloakJwt.extractOrganizationId(claims);
+      claims = await this.sessionTokens.verify(accessToken);
+      organizationId = this.sessionTokens.extractOrganizationId(claims);
     } catch (error) {
       // Log real do motivo (nunca o token em si) — sem isso, todo 401 é indistinguível na
-      // borda (expirado? assinatura inválida? issuer errado? sem org_id?), o que dificulta
-      // diagnosticar problemas de configuração Keycloak↔API em produção.
+      // borda (expirado? assinatura inválida? issuer errado? sem org_id?).
       this.logger.warn(
         `token rejeitado: ${error instanceof Error ? error.message : String(error)}`,
       );
-      // CMCRM-P3-006 (Fase 3, segurança — Médio): a mensagem real de `jose`/JWKS (antes
-      // repassada ao cliente) funciona como oráculo de configuração para um chamador
-      // anônimo (distingue issuer/audience/algoritmo/assinatura esperados) e, quando o
-      // JWKS remoto falha, pode carregar a URL interna do Keycloak — nunca sai na
-      // resposta, só no log acima (mesmo padrão já usado por `OrgAdminGuard`).
+      // CMCRM-P3-006 (Fase 3, segurança — Médio): a mensagem real de `jose` funciona como
+      // oráculo de configuração para um chamador anônimo (distingue issuer/audience/algoritmo/
+      // assinatura esperados) — nunca sai na resposta, só no log acima.
       throw new UnauthorizedException("token inválido");
     }
 
-    // Fase 11 (doc 10 §3): resolve o `users.id` real (Postgres) por e-mail, mesmo padrão já
-    // usado por `OrgAdminGuard`/`*.Service.resolveViewer()` — `claims.sub` (guardado em
-    // `userId` abaixo, sem mudar seu significado existente) é um espaço de UUID diferente,
-    // nunca uma FK válida para `users.id`. Roda sob `withTenant()` com o único campo que já se
-    // tem (`organizationId`); RLS de `users` já filtra por tenant. Deliberadamente FORA do
-    // try/catch de verificação de token acima (achado Médio da revisão de segurança pós-Fase-
-    // 11: um `catch` único fazia qualquer erro de banco nesta resolução virar 401 com a
-    // mensagem crua do driver Postgres vazada ao cliente e logada como "token rejeitado",
-    // confundindo diagnóstico e derrubando login em massa por instabilidade pontual de banco).
-    // Falha aqui (usuário não encontrado OU erro de infraestrutura) nunca derruba autenticação
-    // — só deixa `actorUserId` indefinido (audit_log grava `actor_user_id` nulo nesse caso);
-    // endpoints que exigem um usuário real continuam sendo o lugar certo de rejeitar isso.
-    const email = claims.email ?? claims.preferred_username;
-    let actorUserId: string | undefined;
-    if (email) {
-      let resolved: { id: string; status: string } | undefined;
+    /**
+     * F4: a resolução é por `claims.sub`, que agora É o `users.id` — o mesmo espaço de UUID, sem
+     * a tradução por e-mail que existia porque o `sub` do Keycloak vinha de outro espaço. O
+     * e-mail continua no token e continua sendo o que `OrgAdminGuard`, `assertCapability` e
+     * `ViewerEmail` usam; nada disso mudou, e é por isso que aqueles arquivos não foram tocados.
+     *
+     * Deliberadamente FORA do try/catch acima: erro de banco aqui não é token inválido.
+     */
+    let resolvido:
+      | {
+          id: string;
+          status: string;
+          must_change_password: boolean;
+          password_changed_at: Date | null;
+        }
+      | undefined;
+    const sub = typeof claims.sub === "string" ? claims.sub : undefined;
+    if (sub) {
       try {
-        resolved = await withTenant(this.db, { organizationId }, async (trx) =>
+        resolvido = (await withTenant(this.db, { organizationId }, async (trx) =>
           trx
             .selectFrom("users")
-            .select(["id", "status"])
-            .where("email", "=", email)
+            .select(["id", "status", "must_change_password", "password_changed_at"])
+            .where("id", "=", sub)
             .executeTakeFirst(),
-        );
+        )) as typeof resolvido;
       } catch (error) {
         this.logger.error(
           `falha ao resolver actorUserId (organizationId=${organizationId}): ${error instanceof Error ? error.message : String(error)}`,
         );
-        resolved = undefined;
+        resolvido = undefined;
       }
-
-      // Fase 1 do doc 14 — bloqueio de login de usuário desligado. Desabilitar a conta no
-      // Keycloak e derrubar as sessões (`disableAndLogoutUser`) impede LOGIN novo, mas um
-      // access token JWT já emitido é auto-contido: continuaria sendo aceito aqui até
-      // expirar. Esta checagem é a única que age no mesmo instante sobre um token já em
-      // circulação — sem ela, "desativar usuário" seria uma promessa com minutos de atraso.
-      //
-      // Escopo deliberado: só nega quando a linha EXISTE e está em estado terminal. Token
-      // sem linha correspondente em `users` e falha de infraestrutura continuam com o
-      // comportamento estabelecido na Fase 11 (segue autenticado, `actorUserId` indefinido)
-      // — mudar isso derrubaria autenticação em massa por instabilidade pontual de banco,
-      // exatamente o achado Médio que motivou aquele desenho. O risco residual é coberto
-      // pelos guards de capacidade, que são fail-closed (`permissions/capability.ts`).
-      if (resolved && (resolved.status === "inativo" || resolved.status === "removido")) {
-        this.logger.warn(
-          `acesso negado a usuário ${resolved.status} (organizationId=${organizationId})`,
-        );
-        throw new UnauthorizedException(
-          "acesso desativado — procure o administrador da organização",
-        );
-      }
-      actorUserId = resolved?.id;
     }
 
-    // Fase 6, item 4 (doc 10 §3): `request.id` já foi gerado pelo pino (`genReqId`,
-    // `observability/logger.module.ts`) antes de o Fastify sequer invocar o pipeline do
-    // Nest, e o span HTTP ativo do OTel (`observability/tracing.ts`) já existe antes de
-    // Guards rodarem — os dois já estão disponíveis aqui, sem precisar de nenhum mecanismo
-    // adicional de propagação. Propagados via `TenantContext` para toda a pilha que já
-    // recebe esse objeto (`withTenant()` grava as GUCs correspondentes, migration 0014
-    // correlaciona com `audit_log`; os `*-temporal-client.service.ts` anexam ao input do
-    // workflow).
+    // Escopo deliberado, herdado da Fase 1 do doc 14: só nega quando a linha EXISTE e está em
+    // estado terminal. Token sem linha correspondente e falha de infraestrutura seguem
+    // autenticados com `actorUserId` indefinido — mudar isso derrubaria autenticação em massa
+    // por instabilidade pontual de banco. O risco residual é coberto pelos guards de
+    // capacidade, que são fail-closed (`permissions/capability.ts`).
+    if (resolvido && (resolvido.status === "inativo" || resolvido.status === "removido")) {
+      this.logger.warn(
+        `acesso negado a usuário ${resolvido.status} (organizationId=${organizationId})`,
+      );
+      throw new UnauthorizedException("acesso desativado — procure o administrador da organização");
+    }
+
+    if (resolvido && (await this.auth.precisaTrocarSenha({ organizationId }, resolvido))) {
+      /**
+       * 403 com um CÓDIGO, e não uma frase: é o front que decide para onde mandar a pessoa, e ele
+       * não pode depender do texto da mensagem para isso. O mesmo código responde pelos dois
+       * motivos (troca definida por administrador e senha vencida) porque os dois levam à mesma
+       * tela — não há tela nova de "sua senha expirou", como não há nos outros dois produtos.
+       */
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.FORBIDDEN,
+          code: "PASSWORD_CHANGE_REQUIRED",
+          message: "é preciso definir uma senha nova antes de continuar",
+        },
+        HttpStatus.FORBIDDEN,
+      );
+    }
+
+    // Fase 6, item 4 (doc 10 §3): `request.id` já foi gerado pelo pino (`genReqId`) antes de o
+    // Fastify invocar o pipeline do Nest, e o span HTTP ativo do OTel já existe antes de Guards
+    // rodarem. Propagados via `TenantContext` para toda a pilha (`withTenant()` grava as GUCs
+    // correspondentes; migration 0014 correlaciona com `audit_log`).
     request.tenantContext = {
       organizationId,
-      userId: claims.sub,
-      actorUserId,
+      // F4: `userId` e `actorUserId` passaram a ser o MESMO valor, porque os dois espaços de
+      // UUID viraram um só. Os dois campos continuam existindo (e `withTenant` continua
+      // gravando GUCs separadas) porque `actorUserId` é o que `audit_log_capture()` lê e é
+      // nulo em job de sistema — a distinção continua real, só deixou de ser entre dois
+      // sistemas de identidade.
+      userId: resolvido?.id ?? sub,
+      actorUserId: resolvido?.id,
       requestId: request.id,
       traceId: getCurrentTraceId(),
     };

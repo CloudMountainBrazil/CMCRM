@@ -1,5 +1,5 @@
 import { apiGet, apiPost, ApiError } from "./client.js";
-import { getActiveUser } from "../auth/oidc.js";
+import { getActiveUser } from "../auth/sessao.js";
 import { API_BASE_URL } from "./base-url.js";
 
 export type MeetingKind = "interna" | "externa";

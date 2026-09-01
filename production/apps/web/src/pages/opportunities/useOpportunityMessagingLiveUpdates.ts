@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getActiveUser } from "../../auth/oidc.js";
+import { getActiveUser } from "../../auth/sessao.js";
 import { API_BASE_URL } from "../../api/base-url.js";
 
 /**

@@ -118,3 +118,43 @@ export async function withScheduler<T>(
     return fn(trx);
   });
 }
+
+/**
+ * F4 do doc 17 (01/09/2026) — a janela em que ainda NÃO se sabe qual é o tenant, porque
+ * descobri-lo é o trabalho.
+ *
+ * O login recebe um e-mail e uma senha. `users` tem RLS forçada por `organization_id =
+ * current_org_id()`, e a organização é justamente o que a consulta precisa DESCOBRIR: sem uma
+ * janela como esta, `withTenant()` teria de receber a organização vinda do cliente, que é deixar
+ * o chamador escolher o próprio recorte — o contrário do que a fronteira existe para fazer.
+ *
+ * Reusa o mesmo idioma de `withScheduler()` acima (GUC transaction-local + policy permissiva),
+ * em vez de um role Postgres com BYPASSRLS: privilégio que dura uma transação, e não para sempre.
+ * A policy correspondente é `users_select_auth` (migration 0084) e é **só de SELECT** — dentro
+ * desta janela nada pode ser escrito em `users` fora do tenant.
+ *
+ * ## O que ela abre, e o que segura
+ *
+ * Dentro deste bloco, `cmcrm_app` pode LER qualquer coluna de qualquer organização em `users` —
+ * o mesmo risco, com o mesmo nome, das 5 policies `*_select_scheduler` documentadas acima
+ * (CMCRM-P3-005). O controle é o mesmo, e é por isso que o call site é UM:
+ *
+ *   `apps/api/src/modules/auth/auth.service.ts` — `candidatosPorEmail()`, que seleciona as
+ *   colunas nominalmente e devolve só o que o login precisa comparar.
+ *
+ * `apps/api/test/unit/with-auth-allowlist.spec.ts` quebra a CI se qualquer outro arquivo passar
+ * a chamar esta função. Se um uso novo for legítimo, ele entra na allowlist DO TESTE — não só
+ * neste comentário, que ninguém executa.
+ *
+ * Depois do login, nada mais precisa disto: o refresh resolve o tenant pela linha da sessão
+ * (`user_sessions.organization_id`), e daí em diante tudo volta a passar por `withTenant()`.
+ */
+export async function withAuth<T>(
+  db: Kysely<Database>,
+  fn: (trx: Transaction<Database>) => Promise<T>,
+): Promise<T> {
+  return db.transaction().execute(async (trx) => {
+    await sql`select set_config('app.is_authenticating', 'true', true)`.execute(trx);
+    return fn(trx);
+  });
+}

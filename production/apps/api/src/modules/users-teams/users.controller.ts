@@ -66,7 +66,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Convida um usuário real (cria no Keycloak com senha temporária + linha em users). Restrito a org_admin — 403 real caso contrário.",
+      "Convida um usuário real: cria a linha em `users` com senha temporária e troca obrigatória no primeiro acesso. A senha volta no RETORNO — não há entrega por e-mail neste produto (ver `redefinirSenha`). Restrito a org_admin — 403 real caso contrário.",
   })
   invite(@TenantCtx() tenantContext: TenantContext, @Body() dto: InviteUserDto) {
     return this.usersTeams.inviteUser(tenantContext, dto);
@@ -106,7 +106,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Desativa um usuário: revoga a sessão e desabilita a conta no Keycloak, bloqueia o token já emitido, opcionalmente reatribui a carteira. Reversível. Restrito a org_admin.",
+      "Desativa um usuário: derruba as sessões abertas, bloqueia o token já emitido, opcionalmente reatribui a carteira. Reversível — a senha continua sendo a mesma quando ele voltar. Restrito a org_admin.",
   })
   deactivate(
     @TenantCtx() tenantContext: TenantContext,
@@ -120,7 +120,7 @@ export class UsersController {
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: "Reativa um usuário desativado (reabilita a conta no Keycloak). Restrito a org_admin.",
+    summary: "Reativa um usuário desativado. Restrito a org_admin.",
   })
   reactivate(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
     return this.usersTeams.reactivateUser(tenantContext, id);
@@ -133,7 +133,7 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Remove um usuário em definitivo: apaga a conta no Keycloak e anonimiza os dados pessoais, preservando o histórico de quem fez o quê. Irreversível. Restrito a org_admin.",
+      "Remove um usuário em definitivo: apaga a credencial (senha e histórico de reuso) e anonimiza os dados pessoais, preservando o histórico de quem fez o quê. Irreversível. Restrito a org_admin.",
   })
   remove(
     @TenantCtx() tenantContext: TenantContext,
@@ -141,5 +141,27 @@ export class UsersController {
     @Body() dto: RemoveUserDto,
   ) {
     return this.usersTeams.removeUser(tenantContext, id, dto);
+  }
+
+  /**
+   * F4 do doc 17 — a recuperação de senha deste produto.
+   *
+   * Não é auto-serviço, e o motivo está em `UsersTeamsService.redefinirSenha`: o CMCRM não tem
+   * remetente de e-mail de sistema (toda saída usa a caixa pessoal de um usuário), então um
+   * "esqueci minha senha" por link só teria finais ruins. Quem perdeu a senha fala com quem
+   * administra, e sai daqui uma temporária com troca obrigatória — o mesmo caminho do convite.
+   *
+   * `POST` sem corpo: é uma ação, não a edição de um campo. Restrito a org_admin, como convidar
+   * e desligar — é a mesma alçada.
+   */
+  @Post(":id/redefinir-senha")
+  @UseGuards(JwtAuthGuard, OrgAdminGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Gera uma senha temporária para o usuário e derruba as sessões dele. A senha volta no retorno, para quem administra repassar — não há entrega por e-mail. Restrito a org_admin.",
+  })
+  redefinirSenha(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
+    return this.usersTeams.redefinirSenha(tenantContext, id);
   }
 }

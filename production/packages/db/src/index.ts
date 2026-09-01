@@ -1,5 +1,5 @@
 export { createDb, createPool } from "./db.js";
-export { withTenant, withScheduler } from "./tenant-context.js";
+export { withTenant, withScheduler, withAuth } from "./tenant-context.js";
 export type { TenantContext } from "./tenant-context.js";
 export { RETENTION_DATA_TYPES, findRetentionDataType } from "./retention-catalog.js";
 export { resolveCmsaasApiKey, maskedHintOf } from "./cmsaas-credential.js";
@@ -53,4 +53,8 @@ export type {
   PresalesDemandEventsTable,
   PresalesDemandProjectStateTable,
   PresalesInboundIdempotencyTable,
+  PasswordPoliciesTable,
+  PasswordHistoryTable,
+  UserSessionsTable,
+  PlatformOperatorsTable,
 } from "./types.js";

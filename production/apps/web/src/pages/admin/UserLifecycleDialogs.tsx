@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client.js";
 import {
   deactivateUser,
   reactivateUser,
+  redefinirSenha,
   removeUser,
   setMasterEmail,
   type UserDto,
@@ -179,6 +180,111 @@ export function ReactivateUserButton({ user, onDone }: { user: UserDto; onDone: 
         {submitting ? "Reativando…" : "Reativar"}
       </Button>
       {error ? <InlineError message={error} className="text-[11px]" /> : null}
+    </div>
+  );
+}
+
+/**
+ * F4 do doc 17 — "Redefinir senha", a recuperação de senha deste produto.
+ *
+ * Quem perde a senha fala com quem administra, e sai daqui uma temporária com troca obrigatória.
+ * Não é a escolha mais confortável possível: a confortável seria um "esqueci minha senha" por
+ * e-mail, e ela não existe porque este produto não tem remetente de sistema — toda saída de
+ * e-mail usa a caixa PESSOAL de um usuário. Ver a pendência registrada no doc 22.
+ *
+ * ## A senha aparece na tela, e é por isso que a tela avisa
+ *
+ * Ela existe uma vez só, no retorno da chamada: não é guardada em texto claro em lugar nenhum e
+ * não há como pedi-la de novo. Mostrá-la é o único jeito de entregá-la, e o aviso ao lado é o que
+ * transforma isso numa decisão consciente de quem administra em vez de um valor solto na tela.
+ *
+ * Confirmação antes de gerar porque a ação NÃO é neutra: ela derruba todas as sessões abertas da
+ * pessoa e invalida a senha que ela talvez ainda tivesse. Um clique errado tira alguém do sistema
+ * no meio do trabalho.
+ */
+export function ResetPasswordButton({ user, onDone }: { user: UserDto; onDone: () => void }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [senha, setSenha] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function gerar() {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const resultado = await redefinirSenha(user.id);
+      setSenha(resultado.temporaryPassword);
+      setConfirmando(false);
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Não foi possível redefinir a senha.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Button type="button" variant="secondary" onClick={() => setConfirmando(true)}>
+        Redefinir senha
+      </Button>
+
+      <Dialog
+        open={confirmando}
+        onOpenChange={setConfirmando}
+        title={`Redefinir a senha de ${user.name}?`}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-xs text-text-soft">
+            Uma senha temporária é gerada agora e {user.name} terá de escolher uma nova no próximo
+            acesso. Todas as sessões abertas dessa conta são encerradas, e a senha anterior deixa de
+            valer.
+          </p>
+          <p className="font-sans text-xs text-text-soft">
+            A senha aparece uma única vez, aqui, para você repassar por um canal seguro — não há
+            envio por e-mail e não é possível consultá-la depois.
+          </p>
+          {error ? <InlineError message={error} /> : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setConfirmando(false)}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={submitting} onClick={gerar}>
+              {submitting ? "Gerando…" : "Gerar senha temporária"}
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={senha !== null}
+        onOpenChange={(aberto) => {
+          if (!aberto) setSenha(null);
+        }}
+        title="Senha temporária gerada"
+      >
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-xs text-text-soft">
+            Repasse esta senha a {user.name} ({user.email}) por um canal seguro. Ela vale para o
+            próximo acesso e será trocada na entrada.
+          </p>
+          {/* `select-all` para a senha ser copiada com um clique e um Ctrl+C, sem seleção parcial
+              — uma senha copiada pela metade é um chamado de suporte. */}
+          <code className="select-all break-all rounded-ds border border-border bg-surface-muted px-3 py-2 font-mono text-sm text-text">
+            {senha}
+          </code>
+          <p className="font-sans text-[11px] text-text-muted">
+            Ao fechar esta janela, a senha não pode mais ser consultada.
+          </p>
+          <div className="flex justify-end">
+            <Button type="button" onClick={() => setSenha(null)}>
+              Fechar
+            </Button>
+          </div>
+        </div>
+      </Dialog>
+
+      {error && !confirmando ? <InlineError message={error} className="text-[11px]" /> : null}
     </div>
   );
 }

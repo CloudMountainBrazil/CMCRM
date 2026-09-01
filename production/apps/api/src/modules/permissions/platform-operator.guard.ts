@@ -1,6 +1,6 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 
 /**
  * Fase 5 do doc 14 (D6, ADR 0013 §2.8) — quem pode **agir** sobre o Sistema de Atualização de

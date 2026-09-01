@@ -163,6 +163,29 @@ export interface UsersTable {
    * quebraria o typecheck sem ganhar nada.
    */
   is_master_email: ColumnType<boolean, boolean | undefined, boolean>;
+  /**
+   * F4 do doc 17 (migration 0084) — a credencial local, `scrypt$salt$derivada`. NULO é o estado
+   * real de "conta sem senha neste produto" (toda conta que nasceu no Keycloak), e não "senha em
+   * branco": `comparePasswords` recusa os dois, e o login responde a MESMA coisa nos dois casos
+   * de propósito — distinguir contaria a um estranho quais e-mails ainda não têm credencial.
+   *
+   * NENHUMA rota devolve esta coluna. Todo `select` de `users` neste sistema é nominal (nunca
+   * `selectAll()` numa resposta), e é isso que a mantém dentro do servidor.
+   */
+  password_hash: string | null;
+  /**
+   * Quando esta senha passou a valer. É o que a VALIDADE da política mede (`senhaExpirada`).
+   * Nulo conta como VENCIDA quando há validade configurada — o contrário daria vida eterna
+   * justamente às contas mais antigas, que são as que a validade existe para alcançar.
+   */
+  password_changed_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /**
+   * Troca obrigatória definida por um administrador (convite, redefinição). É METADE do gate:
+   * a outra é a senha vencida pela validade, e as duas são a MESMA pergunta —
+   * `AuthService.precisaTrocarSenha()`. Dois caminhos que barram por motivos diferentes é como
+   * um deles ser esquecido numa rota.
+   */
+  must_change_password: ColumnType<boolean, boolean | undefined, boolean>;
 }
 
 export interface TeamsTable {
@@ -236,6 +259,72 @@ export interface PasswordPoliciesTable {
   updated_by_user_id: string | null;
   created_at: ColumnType<Date, string | undefined, never>;
   updated_at: ColumnType<Date, string | undefined, string>;
+}
+
+/**
+ * Migration 0084 (F4) — uma linha por senha que JÁ VALEU, para a verificação de reuso.
+ *
+ * Duas regras que o schema não impõe sozinho e o código impõe (`AuthService`):
+ *   1. guarda a senha NOVA — "as últimas 5" incluem a que acabou de valer; guardar a antiga em
+ *      vez dela faria uma política de 5 barrar 6 senhas na prática;
+ *   2. a tabela é PODADA a cada gravação para exatamente `historico_de_reuso` entradas. Um hash
+ *      antigo continua sendo material de senha, e material que não será consultado é risco sem
+ *      uso. Desligar o histórico (0) apaga o que havia.
+ *
+ * NENHUMA rota devolve `password_hash`: ele só é lido dentro de `senhaJaFoiUsada`.
+ */
+export interface PasswordHistoryTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  password_hash: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
+/**
+ * Migration 0084 (F4) — a sessão de refresh. `refresh_token_hash` é SHA-256 do segredo, nunca o
+ * segredo: quem lesse esta tabela teria a sessão de todo mundo.
+ *
+ * **Sem RLS, e isso é decisão.** É a linha da sessão que ESTABELECE o tenant do refresh — uma
+ * policy por `current_org_id()` devolveria zero linhas em toda renovação, e fazer o cliente
+ * informar a organização junto do token deixaria o chamador escolher o próprio recorte. O que
+ * substitui a policy: a consulta é sempre pelo hash do token (que só quem o tem produz), e
+ * `organization_id`/`user_id` da linha são a FONTE do contexto daí em diante, nunca um parâmetro
+ * da requisição. A migration 0084 explica isso por extenso.
+ *
+ * A linha não é apagada no logout: fica com `revoked_at` e `revoked_reason`, para "esta sessão
+ * foi encerrada" ser distinguível de "esta sessão nunca existiu".
+ */
+export interface UserSessionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  user_id: string;
+  refresh_token_hash: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+  expires_at: ColumnType<Date, string, string>;
+  last_used_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  revoked_at: ColumnType<Date, string | null | undefined, string | null> | null;
+  /** 'logout' | 'rotacao' | 'troca-de-senha' | 'desativacao' | 'reuso-detectado'. */
+  revoked_reason: string | null;
+  user_agent: string | null;
+  ip: string | null;
+}
+
+/**
+ * Migration 0084 (F4) — quem pode agir sobre o Sistema de Atualização de Produção: o papel que
+ * era `realm_access.roles` no token do Keycloak (`cmcrm-platform-operator`) e que continua sendo
+ * exatamente isso no token, depois desta fase. O que mudou é de onde ele vem.
+ *
+ * GLOBAL de propósito, e por isso fora de `users`: `users` é por organização (RLS), e um direito
+ * que vale para a instalação inteira morando numa tabela recortada por tenant é mentira de
+ * escopo — haveria uma linha por organização dizendo a mesma coisa, livres para divergir. É a
+ * mesma propriedade que o `PlatformOperatorGuard` já exigia: "a única credencial deste sistema
+ * que não pertence a organização nenhuma".
+ */
+export interface PlatformOperatorsTable {
+  email: string;
+  created_at: ColumnType<Date, string | undefined, never>;
+  note: string | null;
 }
 
 /** Migration 0038 — pedido formal do titular (art. 18 LGPD) e o que foi executado. */
@@ -2326,6 +2415,9 @@ export interface Database {
   teams: TeamsTable;
   permission_profiles: PermissionProfilesTable;
   password_policies: PasswordPoliciesTable;
+  password_history: PasswordHistoryTable;
+  user_sessions: UserSessionsTable;
+  platform_operators: PlatformOperatorsTable;
   companies: CompaniesTable;
   people: PeopleTable;
   company_people: CompanyPeopleTable;

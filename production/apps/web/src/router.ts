@@ -53,16 +53,19 @@ import { pipelineRoute } from "./routes/app/pipeline/index.js";
 import { appRoute } from "./routes/app/shell.js";
 import { tasksListRoute } from "./routes/app/tasks/index.js";
 import { todayRoute } from "./routes/app/today/index.js";
-import { callbackRoute } from "./routes/callback.js";
 import { indexRoute } from "./routes/index.js";
 import { loginRoute } from "./routes/login.js";
+import { senhaRoute } from "./routes/senha.js";
 import { rootRoute } from "./routes/root.js";
 import { setupRouteTree } from "./routes/setup.js";
 
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
-  callbackRoute,
+  // F4 do doc 17: `/callback` saiu junto com o OIDC — não há mais redirecionamento de volta de
+  // servidor nenhum. `/senha` entrou no lugar, e fica FORA de `/app` porque quem chega nela por
+  // troca obrigatória ainda não pode entrar no app.
+  senhaRoute,
   setupRouteTree,
   appRoute.addChildren([
     appIndexRoute,
