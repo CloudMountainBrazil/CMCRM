@@ -5,6 +5,8 @@ import { submitHeartbeat, verifyLicenseSignature, callAiProxyGenerateText, ackCo
 import { processarEntradaDoHeartbeat, registrarDesfechoDoForcamento } from "./platform/heartbeat-inbox.js";
 import { dispararAgendamentoVencido, executarApplyUpdate, registrarReleaseOferecida } from "./platform/update-state.js";
 import { getAppVersion } from "./platform/appVersion.js";
+import { coletarSystemInfo } from "./platform/system-info.js";
+import { coletarStatusDosServicos } from "./platform/services-check.js";
 import { logger } from "./observability/logger.js";
 import {
   confirmarJanelaDeLogs,
@@ -2460,6 +2462,156 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
       reenviadoPorComando,
     },
   };
+}
+
+// =============================================================================================
+// F11 (01/09/2026) - historico de hardware/servicos deste processo. Mesmo programa ja implantado
+// no Presales e no CMSaaS (fleet-manager PR #79); aqui reaproveita coletarSystemInfo()/
+// coletarStatusDosServicos() (infra/temporal/src/platform/), as MESMAS funcoes que ja montam o
+// heartbeat para o CMSaaS - as duas leituras nunca divergem.
+// =============================================================================================
+
+export interface HardwareSampleResult {
+  amostrado: boolean;
+}
+
+export async function runHardwareSample(): Promise<HardwareSampleResult> {
+  const db = getDb();
+  const info = coletarSystemInfo();
+  const servicos = await coletarStatusDosServicos(db).catch(() => []);
+
+  await db
+    .insertInto("hardware_samples")
+    .values({
+      id: randomUUID(),
+      cpu_load_percent: info.cpu_load_percent,
+      memory_used_mb: info.memory_used_mb,
+      total_memory_mb: info.total_memory_mb,
+      disk_used_mb: info.disk_used_mb ?? null,
+      disk_total_mb: info.disk_total_mb ?? null,
+      services: JSON.stringify(servicos),
+    })
+    .execute();
+
+  return { amostrado: true };
+}
+
+export interface HardwareRollupResult {
+  buckets: number;
+  amostrasApagadas: number;
+}
+
+const RETENCAO_BRUTA_HARDWARE_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface ServicoDeHardware {
+  key: string;
+  label: string;
+  status: "operational" | "degraded" | "down" | "unknown";
+  latency_ms?: number;
+  detail?: string;
+}
+
+const GRAVIDADE_DO_SERVICO: Record<ServicoDeHardware["status"], number> = {
+  down: 3,
+  degraded: 2,
+  unknown: 1,
+  operational: 0,
+};
+
+function piorServicoDeHardwarePorChave(listas: ServicoDeHardware[][]): ServicoDeHardware[] {
+  const porChave = new Map<string, ServicoDeHardware>();
+  for (const lista of listas) {
+    for (const s of lista) {
+      const atual = porChave.get(s.key);
+      if (!atual || GRAVIDADE_DO_SERVICO[s.status] > GRAVIDADE_DO_SERVICO[atual.status]) {
+        porChave.set(s.key, s);
+      }
+    }
+  }
+  return [...porChave.values()];
+}
+
+function mediaDeHardware(valores: (number | null)[]): number | null {
+  const validos = valores.filter((v): v is number => v !== null && Number.isFinite(v));
+  if (validos.length === 0) return null;
+  return Math.round((validos.reduce((a, b) => a + b, 0) / validos.length) * 100) / 100;
+}
+
+function chaveDaHoraDeHardware(d: Date): string {
+  return `${d.getUTCFullYear()}-${d.getUTCMonth()}-${d.getUTCDate()}-${d.getUTCHours()}`;
+}
+function inicioDaHoraDeHardware(d: Date): Date {
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours()));
+}
+
+/**
+ * Uma vez por hora: agrega hardware_samples com mais de 7 dias em hardware_samples_hourly (media
+ * dos numericos, pior status por servico) e apaga a bruta agregada. Cada bucket numa transacao
+ * propria - uma queda no meio deixa a bruta intacta pro proximo disparo reprocessar do zero, nunca
+ * duplica nem perde amostra.
+ *
+ * Sem a ressalva de "manter a leitura mais recente" que o rollup do CMSaaS tem: o CMCRM e uma
+ * unica instalacao por deploy, nao uma frota - nao ha lista de instalacoes que dependa de achar
+ * "a ultima leitura" desta serie especificamente.
+ */
+export async function runHardwareRollup(): Promise<HardwareRollupResult> {
+  const db = getDb();
+  const corte = new Date(Date.now() - RETENCAO_BRUTA_HARDWARE_MS);
+
+  const antigas = await db
+    .selectFrom("hardware_samples")
+    .selectAll()
+    .where("measured_at", "<", corte)
+    .orderBy("measured_at", "asc")
+    .execute();
+
+  if (antigas.length === 0) return { buckets: 0, amostrasApagadas: 0 };
+
+  const porHora = new Map<string, typeof antigas>();
+  for (const amostra of antigas) {
+    const chave = chaveDaHoraDeHardware(amostra.measured_at);
+    const lista = porHora.get(chave) ?? [];
+    lista.push(amostra);
+    porHora.set(chave, lista);
+  }
+
+  let amostrasApagadas = 0;
+  for (const [, amostrasDaHora] of porHora) {
+    const inicio = inicioDaHoraDeHardware(amostrasDaHora[0]!.measured_at);
+    const ids = amostrasDaHora.map((a) => a.id);
+
+    await db.transaction().execute(async (tx) => {
+      const jaExiste = await tx
+        .selectFrom("hardware_samples_hourly")
+        .select("id")
+        .where("bucket_start", "=", inicio)
+        .executeTakeFirst();
+
+      if (!jaExiste) {
+        const servicosDaHora = amostrasDaHora.map((a) => a.services as unknown as ServicoDeHardware[]);
+        await tx
+          .insertInto("hardware_samples_hourly")
+          .values({
+            id: randomUUID(),
+            bucket_start: inicio.toISOString(),
+            cpu_load_percent: mediaDeHardware(amostrasDaHora.map((a) => a.cpu_load_percent)),
+            memory_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.memory_used_mb)),
+            total_memory_mb: mediaDeHardware(amostrasDaHora.map((a) => a.total_memory_mb)),
+            disk_used_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_used_mb)),
+            disk_total_mb: mediaDeHardware(amostrasDaHora.map((a) => a.disk_total_mb)),
+            services_summary: JSON.stringify(piorServicoDeHardwarePorChave(servicosDaHora)),
+            sample_count: amostrasDaHora.length,
+          })
+          .execute();
+      }
+
+      await tx.deleteFrom("hardware_samples").where("id", "in", ids).execute();
+    });
+
+    amostrasApagadas += ids.length;
+  }
+
+  return { buckets: porHora.size, amostrasApagadas };
 }
 
 interface PlatformInstallationStatusPatch {

@@ -1554,6 +1554,35 @@ export interface AuditLogTable {
   trace_id: string | null;
 }
 
+/** F11 - uma amostra de hardware/servicos deste processo, uma linha por minuto, retida 7 dias
+ * (server/rollup a agrega em hardware_samples_hourly e apaga a bruta). Sem organization_id/RLS,
+ * mesmo motivo de PlatformInstallationStatusTable: dado da instalacao, nao de um tenant. */
+export interface HardwareSamplesTable {
+  id: string;
+  measured_at: ColumnType<Date, string | undefined, never>;
+  cpu_load_percent: number | null;
+  memory_used_mb: number | null;
+  total_memory_mb: number | null;
+  disk_used_mb: number | null;
+  disk_total_mb: number | null;
+  services: ColumnType<unknown, string, string>;
+}
+
+/** F11 - agregado por hora de HardwareSamplesTable, criado pelo rollup quando uma amostra bruta
+ * passa dos 7 dias. `services_summary` guarda o PIOR status de cada servico visto na hora
+ * (categorico nao tira media). */
+export interface HardwareSamplesHourlyTable {
+  id: string;
+  bucket_start: ColumnType<Date, string, never>;
+  cpu_load_percent: number | null;
+  memory_used_mb: number | null;
+  total_memory_mb: number | null;
+  disk_used_mb: number | null;
+  disk_total_mb: number | null;
+  services_summary: ColumnType<unknown, string, string>;
+  sample_count: number;
+}
+
 /** Dono: módulo `platform-operations` (doc 10 §3 Fase 12) — snapshot cacheado do heartbeat real contra o CMSaaS (ADR 0011 §6), sempre 1 única linha (`id = 'singleton'`). Sem `organization_id`/RLS de propósito (migration 0014: dado da instalação, não de um tenant). */
 export interface PlatformInstallationStatusTable {
   id: Generated<string>;
@@ -2457,6 +2486,8 @@ export interface Database {
   ai_memory_entries: AiMemoryEntriesTable;
   audit_log: AuditLogTable;
   platform_installation_status: PlatformInstallationStatusTable;
+  hardware_samples: HardwareSamplesTable;
+  hardware_samples_hourly: HardwareSamplesHourlyTable;
   platform_messages: PlatformMessagesTable;
   platform_commands: PlatformCommandsTable;
   platform_cmsaas_credential: PlatformCmsaasCredentialTable;

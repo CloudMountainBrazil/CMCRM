@@ -11,6 +11,8 @@
     "ensure-schedule": "tsx scripts/ensure-schedule.ts",
     "trigger-sweep-now": "tsx scripts/trigger-sweep-now.ts",
     "ensure-heartbeat-schedule": "tsx scripts/ensure-heartbeat-schedule.ts",
+    "ensure-hardware-sample-schedule": "tsx scripts/ensure-hardware-sample-schedule.ts",
+    "ensure-hardware-rollup-schedule": "tsx scripts/ensure-hardware-rollup-schedule.ts",
     "trigger-heartbeat-now": "tsx scripts/trigger-heartbeat-now.ts",
     "ensure-imap-poll-schedule": "tsx scripts/ensure-imap-poll-schedule.ts",
     "trigger-imap-poll-now": "tsx scripts/trigger-imap-poll-now.ts",

@@ -4,6 +4,7 @@ import { PageHeader } from "design-system";
 
 export type AdminSection =
   | "organizacao"
+  | "saude-do-sistema"
   | "subscricao"
   | "atualizacoes"
   | "usuarios"
@@ -42,6 +43,10 @@ interface AdminNavItem {
  */
 const NAV_ITEMS: AdminNavItem[] = [
   { section: "organizacao", label: "Dados e branding", path: "/app/admin/organization" },
+  // F11 (01/09/2026): CPU/memória/disco/serviços DESTE processo - dado próprio da instalação
+  // (não vem do CMSaaS, ao contrário de Subscrição/Atualizações logo abaixo), mas vizinho por
+  // ser a mesma pergunta ("como esta instalação está indo?").
+  { section: "saude-do-sistema", label: "Saúde do Sistema", path: "/app/admin/system-health" },
   // Fase 2 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.3): área nova, separada por DONO DO DADO —
   // tudo o que vem do CMSaaS (contrato, licença, módulos, credencial, mensagens) sai de "Dados e
   // branding" e vem para cá. Logo abaixo dela de propósito: quem procurar plano/contrato onde
