@@ -39,7 +39,7 @@ jobs:
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
       - name: build de pacotes com dist/ (tipos)
-        run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
+        run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - name: typecheck
         env:
           NODE_OPTIONS: --max-old-space-size=2560
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter db --filter infra-keycloak --filter integrations-security --filter ai-gateway --filter update-plan run build
+      - run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
       - run: |
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up

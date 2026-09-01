@@ -2,7 +2,7 @@
 # (`tsc -b && vite build`), servido por `vite preview` (suficiente para o footprint de uma
 # instalação dedicada pequena, doc 06 §17.1 — sem Nginx/proxy dedicado nesta fase, decisão
 # registrada, não fabricada: a Fase 14 (hardening/release) é onde TLS/hostname real de
-# produção são endereçados, mesmo racional já usado para o `start-dev` do Keycloak).
+# produção são endereçados).
 FROM node:24-slim
 
 # Achado real (reproduzido testando o boot desta imagem após o fix de USER non-root abaixo,
@@ -16,14 +16,8 @@ RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
 # Vite embute `import.meta.env.VITE_*` no bundle estático NO MOMENTO DO BUILD (não em
 # runtime) — precisam ser ARG/ENV antes de `vite build` rodar, um `.env` git-ignorado não
 # existe dentro da imagem.
-ARG VITE_KEYCLOAK_URL
-ARG VITE_KEYCLOAK_REALM
-ARG VITE_KEYCLOAK_CLIENT_ID
 ARG VITE_API_BASE_URL
-ENV VITE_KEYCLOAK_URL=${VITE_KEYCLOAK_URL} \
-    VITE_KEYCLOAK_REALM=${VITE_KEYCLOAK_REALM} \
-    VITE_KEYCLOAK_CLIENT_ID=${VITE_KEYCLOAK_CLIENT_ID} \
-    VITE_API_BASE_URL=${VITE_API_BASE_URL}
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
 WORKDIR /workspace
 COPY . .

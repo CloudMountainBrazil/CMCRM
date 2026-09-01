@@ -66,47 +66,6 @@ describe("plano de atualização por peça (D7)", () => {
     expect(peca(plano.pecas, "temporal").verbo).toBe("drenar");
   });
 
-  it("o Keycloak fica FORA quando a atualização não o toca", async () => {
-    const plano = await montarPlanoDeAtualizacao({
-      repoDir: "/irrelevante",
-      refAtual: "v0.4.0",
-      refAlvo: "v0.5.0",
-      aplicacaoHabilitada: true,
-      executarGit: git({
-        ...REV_PARSE_OK,
-        diff: "production/apps/api/src/main.ts\n",
-        "rev-list": "1\n",
-      }),
-    });
-
-    const keycloak = peca(plano.pecas, "keycloak");
-    expect(plano.tocaKeycloak).toBe(false);
-    expect(keycloak.verbo).toBe("nao_tocar");
-    expect(keycloak.afetadaPelaAtualizacao).toBe(false);
-    expect(keycloak.passos.join(" ")).toContain(
-      "Em nenhuma hipótese restaurar o banco do Keycloak",
-    );
-  });
-
-  it("o Keycloak entra como REAPLICAR quando a atualização o toca — e nunca como restaurar", async () => {
-    const plano = await montarPlanoDeAtualizacao({
-      repoDir: "/irrelevante",
-      refAtual: "v0.4.0",
-      refAlvo: "v0.5.0",
-      aplicacaoHabilitada: true,
-      executarGit: git({
-        ...REV_PARSE_OK,
-        diff: "production/infra/keycloak/scripts/bootstrap-realm.ts\n",
-        "rev-list": "2\n",
-      }),
-    });
-
-    const keycloak = peca(plano.pecas, "keycloak");
-    expect(plano.tocaKeycloak).toBe(true);
-    expect(keycloak.verbo).toBe("reaplicar");
-    expect(keycloak.motivo).toContain("TOTP");
-  });
-
   it("migration nova acende o backup do banco da aplicação, e a lista sai do diff real", async () => {
     const plano = await montarPlanoDeAtualizacao({
       repoDir: "/irrelevante",
@@ -166,8 +125,9 @@ describe("plano de atualização por peça (D7)", () => {
     expect(plano.refAlvoExiste).toBe(false);
     expect(plano.arquivosAlterados).toBe(0);
     expect(plano.impedimentos.join(" ")).toContain("não existe neste checkout");
-    // Com o diff não confiável, as peças assumem o PIOR caso — o Keycloak volta a entrar.
-    expect(peca(plano.pecas, "keycloak").verbo).toBe("reaplicar");
+    // Com o diff não confiável, as peças assumem o PIOR caso — o banco da aplicação entra com
+    // backup, mesmo sem lista de migrations para mostrar.
+    expect(peca(plano.pecas, "banco_da_aplicacao").afetadaPelaAtualizacao).toBe(true);
   });
 
   it("sem executor de aplicação (D5), o impedimento é explícito e diz que a solicitação é registrada, não aplicada", async () => {
@@ -196,7 +156,7 @@ describe("plano de atualização por peça (D7)", () => {
     });
 
     expect(plano.pecas.map((p) => p.chave).sort()).toEqual(
-      ["banco_da_aplicacao", "banco_de_teste", "codigo", "keycloak", "temporal"].sort(),
+      ["banco_da_aplicacao", "banco_de_teste", "codigo", "temporal"].sort(),
     );
   });
 });

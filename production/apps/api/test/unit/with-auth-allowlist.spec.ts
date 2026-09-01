@@ -41,6 +41,21 @@ const CALL_SITES_REVISADOS = new Set([
    * ao host, não uma sessão. Recusa e-mail com mais de uma conta em vez de escolher uma.
    */
   "apps/api/scripts/f4-senha-do-master.ts",
+  /**
+   * `services-check.ts` — o check `auth` do heartbeat (F5 do doc 17). Pergunta se a INSTALAÇÃO
+   * tem administrador com credencial local, e essa pergunta não tem organização corrente: é
+   * sobre todas elas. Lê uma coluna (`id`) com `limit 1` e devolve um booleano — nada sobre
+   * nenhum tenant sai da janela. Usar `withTenant()` aqui exigiria escolher uma organização
+   * arbitrária e reportaria a saúde dela como se fosse a do produto.
+   */
+  "infra/temporal/src/platform/services-check.ts",
+  /**
+   * `scripts/papel-de-operador.ts` — concede/revoga o papel de operador de plataforma (F5 do doc
+   * 17, portado de `infra/keycloak/scripts/`). Antes de gravar em `platform_operators` confere que
+   * o e-mail existe em `users`, e essa pergunta não tem organização: é sobre a instalação. Lê uma
+   * coluna (`id`) com `limit 1`; a credencial que autoriza o script é o acesso ao servidor.
+   */
+  "apps/api/scripts/papel-de-operador.ts",
 ]);
 
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".turbo"]);

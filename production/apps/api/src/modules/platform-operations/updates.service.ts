@@ -379,7 +379,7 @@ export class UpdatesService {
         : "Solicitação registrada, mas a atualização NÃO foi aplicada: não existe servidor de produção do CMCRM (decisão D5 do plano de integração) e esta instalação não tem executor de aplicação habilitado.",
       `Alvo: ${entrada.codeRef}${versaoEntreParenteses}. Versão em execução: ${entrada.versaoAnterior ?? "desconhecida"}.`,
       entrada.plano
-        ? `Plano por peça calculado a partir do diff real: ${entrada.plano.arquivosAlterados} arquivo(s), ${entrada.plano.migrationsNovas.length} migration(s) nova(s), Keycloak ${entrada.plano.tocaKeycloak ? "TOCADO" : "não tocado"}.`
+        ? `Plano por peça calculado a partir do diff real: ${entrada.plano.arquivosAlterados} arquivo(s), ${entrada.plano.migrationsNovas.length} migration(s) nova(s), Temporal ${entrada.plano.tocaTemporal ? "TOCADO" : "não tocado"}.`
         : "Não foi possível calcular o plano por peça a partir do repositório.",
       entrada.detalheExtra,
     ].join(" ");

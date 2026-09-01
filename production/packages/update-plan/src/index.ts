@@ -8,19 +8,27 @@ const execFileAsync = promisify(execFile);
  * **o verbo certo para cada peça**.
  *
  * A decisão D7 é curta de enunciar e fácil de errar na hora: *restaurar* código e banco da
- * aplicação; *drenar* o Temporal, nunca restaurar o histórico dele; *tocar* o Keycloak só se a
- * atualização o tiver tocado, e nunca restaurar o banco dele; deixar o banco de teste **fora**.
- * Escrita como texto num documento, ela vale enquanto alguém a lê antes de agir. Este módulo a
- * transforma em algo que a máquina produz sozinha, **derivada do diff git real** entre a versão
- * que está instalada e a release alvo — e que a tela mostra ANTES de o administrador decidir.
+ * aplicação; *drenar* o Temporal, nunca restaurar o histórico dele; deixar o banco de teste
+ * **fora**. Escrita como texto num documento, ela vale enquanto alguém a lê antes de agir. Este
+ * módulo a transforma em algo que a máquina produz sozinha, **derivada do diff git real** entre a
+ * versão que está instalada e a release alvo — e que a tela mostra ANTES de o administrador
+ * decidir.
+ *
+ * ## A quinta peça saiu, e o diff continua decidindo
+ *
+ * A D7 tinha um quinto verbo: *tocar* o Keycloak só se a atualização o tivesse tocado. A F5 do
+ * doc 17 (01/09/2026) desmontou o Keycloak — os três produtos autenticam com credencial própria
+ * desde as F1-F4, `production/infra/keycloak/` não existe mais, e um plano que continuasse
+ * perguntando "esta atualização tocou o realm?" responderia "não" para sempre: uma linha na tela
+ * que nunca muda, sobre um serviço que não está mais na pilha, e um passo de rollback que manda
+ * rodar um bootstrap que ninguém mais tem.
  *
  * ## Por que o diff decide, e não uma lista fixa
  *
- * "Tocar o Keycloak só se ele foi tocado" é uma condição sobre o conteúdo da atualização, não
- * sobre a instalação. A única fonte que sabe responder é o conjunto de arquivos que mudaram entre
- * as duas refs. Uma lista fixa de passos ou (a) reaplica o Keycloak sempre — e um `bootstrap`
- * desnecessário num realm de produção é risco gratuito — ou (b) nunca o reaplica, e a atualização
- * que muda um client OIDC quebra o login sem que nada no plano tivesse avisado.
+ * As migrations continuam sendo uma condição sobre o CONTEÚDO da atualização, não sobre a
+ * instalação. A única fonte que sabe responder é o conjunto de arquivos que mudaram entre as duas
+ * refs. Uma lista fixa de passos ou faz backup do banco sempre — custo e janela sem motivo — ou
+ * nunca o faz, e a atualização que muda o schema chega ao rollback sem para onde voltar.
  *
  * ## Duas peças NUNCA dependem do diff, de propósito
  *
@@ -55,7 +63,7 @@ export type VerboDaPeca =
 
 export interface PecaDoPlano {
   /** Identificador estável da peça — a tela e o histórico casam por ele, não pelo rótulo. */
-  chave: "codigo" | "banco_da_aplicacao" | "temporal" | "keycloak" | "banco_de_teste";
+  chave: "codigo" | "banco_da_aplicacao" | "temporal" | "banco_de_teste";
   rotulo: string;
   verbo: VerboDaPeca;
   /** O que fazer, em português, na ordem em que se faz. */
@@ -78,10 +86,9 @@ export interface PlanoDeAtualizacao {
   arquivosAlterados: number;
   /** Migrations que a atualização acrescenta — o gatilho do backup do banco da aplicação. */
   migrationsNovas: string[];
-  tocaKeycloak: boolean;
   tocaTemporal: boolean;
   tocaPacotes: boolean;
-  /** As cinco peças, sempre as cinco: uma peça omitida é uma peça esquecida. */
+  /** As quatro peças, sempre as quatro: uma peça omitida é uma peça esquecida. */
   pecas: PecaDoPlano[];
   /** O que impede este plano de ser aplicado hoje, se algo impedir. Vazio não é promessa. */
   impedimentos: string[];
@@ -94,7 +101,7 @@ export interface OpcoesDoPlano {
   refAlvo: string;
   /**
    * Injetável para o teste exercitar planos que o repositório real não produz hoje (uma
-   * atualização que toca o Keycloak, por exemplo) sem fabricar commits.
+   * atualização que toca o Temporal, por exemplo) sem fabricar commits.
    */
   executarGit?: (args: string[], repoDir: string) => Promise<string>;
   /**
@@ -110,7 +117,6 @@ async function gitPadrao(args: string[], repoDir: string): Promise<string> {
 }
 
 /** Prefixos dentro de `production/` que identificam cada peça no diff. */
-const PREFIXO_KEYCLOAK = "production/infra/keycloak/";
 const PREFIXO_TEMPORAL = "production/infra/temporal/";
 const PREFIXO_MIGRATIONS = "production/packages/db/migrations/";
 const PREFIXO_PACOTES = "production/packages/";
@@ -161,7 +167,6 @@ export async function montarPlanoDeAtualizacao(opcoes: OpcoesDoPlano): Promise<P
   const migrationsNovas = arquivos
     .filter((a) => a.startsWith(PREFIXO_MIGRATIONS))
     .map((a) => a.slice(PREFIXO_MIGRATIONS.length));
-  const tocaKeycloak = arquivos.some((a) => a.startsWith(PREFIXO_KEYCLOAK));
   const tocaTemporal = arquivos.some((a) => a.startsWith(PREFIXO_TEMPORAL));
   const tocaPacotes = arquivos.some((a) => a.startsWith(PREFIXO_PACOTES));
 
@@ -225,25 +230,6 @@ export async function montarPlanoDeAtualizacao(opcoes: OpcoesDoPlano): Promise<P
         "NUNCA restaurar o histórico do Temporal. O banco dele é um log de execução, não um estado: rebobiná-lo reexecuta efeito que já aconteceu no mundo real — e-mail reenviado ao cliente, mensagem de WhatsApp reenviada, chamada de IA cobrada de novo. Drenar preserva o que está em voo sem reexecutar o que já saiu.",
     },
     {
-      chave: "keycloak",
-      rotulo: "Keycloak (realm, clients, papéis)",
-      verbo: tocaKeycloak || semDiffConfiavel ? "reaplicar" : "nao_tocar",
-      afetadaPelaAtualizacao: tocaKeycloak || semDiffConfiavel,
-      passos:
-        tocaKeycloak || semDiffConfiavel
-          ? [
-              "A atualização mexe em `infra/keycloak/` — rodar o bootstrap idempotente do realm depois de trocar o código.",
-              "Rollback: rodar o bootstrap da referência ANTERIOR, que é idempotente e reescreve a configuração de volta.",
-              "Em nenhuma hipótese restaurar o banco do Keycloak.",
-            ]
-          : [
-              "A atualização não toca em `infra/keycloak/`: não fazer nada aqui, nem no rollback.",
-              "Em nenhuma hipótese restaurar o banco do Keycloak.",
-            ],
-      motivo:
-        "Restaurar o banco do Keycloak apagaria as credenciais TOTP que os usuários registraram — e já está provado (doc 14, Fases 12-14) que credencial TOTP só nasce do fluxo real do navegador: o que for apagado exige que cada usuário reconfigure o segundo fator. A configuração do realm é reaplicável de forma idempotente; a credencial dos usuários não é reconstruível de lado nenhum.",
-    },
-    {
       chave: "banco_de_teste",
       rotulo: "Banco de dados de teste",
       verbo: "nao_tocar",
@@ -264,7 +250,6 @@ export async function montarPlanoDeAtualizacao(opcoes: OpcoesDoPlano): Promise<P
     commitsDeDiferenca,
     arquivosAlterados: arquivos.length,
     migrationsNovas,
-    tocaKeycloak,
     tocaTemporal,
     tocaPacotes,
     pecas,

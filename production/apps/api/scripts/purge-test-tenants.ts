@@ -1,10 +1,14 @@
 import "dotenv/config";
 import { Client } from "pg";
-import { AdminClient, getAdminToken } from "infra-keycloak";
 
 /**
- * Purga dos tenants efêmeros que a suíte e2e deixa para trás — nos DOIS lados, Postgres e
- * Keycloak.
+ * Purga dos tenants efêmeros que a suíte e2e deixa para trás.
+ *
+ * F5 do doc 17 (01/09/2026): eram dois lados, Postgres e Keycloak. Sobrou um. O CMCRM guarda a
+ * própria credencial desde a F4, o realm saiu do caminho nesta fase, e a metade do script que
+ * varria usuários e organizações do Keycloak foi removida junto — não desligada, removida: um
+ * caminho que fala com um servidor que ninguém mais mantém volta a rodar no dia em que alguém
+ * o chamar sem ler.
  *
  * ## Por que este script existe
  *
@@ -225,150 +229,6 @@ async function assertPreservadosVivos(client: Client, preserve: string[]): Promi
   }
 }
 
-async function purgarKeycloak(
-  preserve: string[],
-  emailsPreservados: string[],
-  apply: boolean,
-): Promise<void> {
-  const baseUrl = requireEnv("KEYCLOAK_BASE_URL");
-  const realm = requireEnv("KEYCLOAK_REALM");
-
-  /**
-   * O token de admin é renovado a cada `RENOVAR_A_CADA` operações.
-   *
-   * A primeira versão pegava UM token e o usava até o fim. Funciona para as dezenas de chamadas
-   * de um bootstrap; não funciona aqui: a purga de 22/08 fez 6.749 chamadas, o token do realm
-   * `master` expirou no meio (padrão: 60s de vida) e a Admin API passou a responder `401` —
-   * depois de já ter removido os 3.723 usuários. Como `AdminClient.request()` devolve o status
-   * em vez de lançar, um 401 não interrompe nada: o laço seguiria até o fim "removendo" tudo
-   * sem remover nada, e o relatório final diria 3.026 organizações apagadas. A renovação
-   * periódica evita a expiração, e `assertOk` abaixo garante que um 401 que passe assim mesmo
-   * pare o script em vez de virar sucesso silencioso.
-   */
-  const RENOVAR_A_CADA = 200;
-  let operacoes = 0;
-  let admin = new AdminClient(baseUrl, await novoToken(baseUrl));
-  const cliente = async (): Promise<AdminClient> => {
-    if (operacoes > 0 && operacoes % RENOVAR_A_CADA === 0) {
-      admin = new AdminClient(baseUrl, await novoToken(baseUrl));
-    }
-    operacoes += 1;
-    return admin;
-  };
-
-  const { json: usuarios } = await (
-    await cliente()
-  ).request<Array<{ id: string; username: string; serviceAccountClientId?: string }>>(
-    "GET",
-    `/admin/realms/${realm}/users?max=100000&briefRepresentation=true`,
-  );
-  const { json: organizacoes } = await (
-    await cliente()
-  ).request<Array<{ id: string; name: string; alias: string }>>(
-    "GET",
-    `/admin/realms/${realm}/organizations?max=100000&briefRepresentation=true`,
-  );
-  if (!usuarios || !organizacoes)
-    throw new Error("ABORTADO: Admin API não devolveu o inventário do realm");
-
-  /**
-   * A lista de preservação do realm é DERIVADA do Postgres: preserva quem tem conta num tenant
-   * preservado. Manter uma segunda lista à mão seria uma segunda chance de errar.
-   *
-   * Contas de serviço nunca entram no escopo. Na prática a Admin API não as devolve em
-   * `/users`, mas a exclusão é explícita porque depender de um comportamento não documentado
-   * para não apagar a credencial da própria aplicação seria uma aposta ruim.
-   */
-  const preservarUsuario = new Set(emailsPreservados.map((e) => e.toLowerCase()));
-  const alvosUsuario = usuarios.filter(
-    (u) => !u.serviceAccountClientId && !preservarUsuario.has((u.username ?? "").toLowerCase()),
-  );
-  const preservarOrg = new Set(preserve);
-  const alvosOrg = organizacoes.filter((o) => !preservarOrg.has(o.alias));
-
-  console.log(
-    `[keycloak] realm ${realm}: ${usuarios.length} usuário(s), ${organizacoes.length} organização(ões)`,
-  );
-  console.log(
-    `[keycloak] preservar: ${usuarios.length - alvosUsuario.length} usuário(s), ${organizacoes.length - alvosOrg.length} organização(ões)`,
-  );
-  console.log(
-    `[keycloak] remover:   ${alvosUsuario.length} usuário(s), ${alvosOrg.length} organização(ões)`,
-  );
-
-  /**
-   * TRAVA 3: se nenhum usuário preservado for encontrado no realm, a derivação falhou (e-mail
-   * divergente entre Postgres e Keycloak, realm errado) e o complemento seria o realm inteiro —
-   * incluindo a conta que a suíte usa para logar.
-   */
-  const encontrados = usuarios.length - alvosUsuario.length;
-  if (encontrados === 0) {
-    throw new Error(
-      `ABORTADO: nenhum dos ${emailsPreservados.length} usuário(s) preservado(s) foi encontrado no ` +
-        `realm ${realm} — a lista não bate com este realm e o complemento seria o realm inteiro.`,
-    );
-  }
-  if (!apply) return;
-
-  let removidos = 0;
-  for (const u of alvosUsuario) {
-    const { status } = await (
-      await cliente()
-    ).request("DELETE", `/admin/realms/${realm}/users/${u.id}`);
-    assertOk(status, `usuário ${u.username}`);
-    removidos += 1;
-    if (removidos % 250 === 0)
-      console.log(`[keycloak] ${removidos}/${alvosUsuario.length} usuários`);
-  }
-  console.log(`[keycloak] ${removidos} usuário(s) removido(s)`);
-
-  let removidasOrgs = 0;
-  for (const o of alvosOrg) {
-    const { status } = await (
-      await cliente()
-    ).request("DELETE", `/admin/realms/${realm}/organizations/${o.id}`);
-    assertOk(status, `organização ${o.name}`);
-    removidasOrgs += 1;
-    if (removidasOrgs % 250 === 0)
-      console.log(`[keycloak] ${removidasOrgs}/${alvosOrg.length} organizações`);
-  }
-  console.log(`[keycloak] ${removidasOrgs} organização(ões) removida(s)`);
-
-  const conferencia = await cliente();
-  const { json: usuariosDepois } = await conferencia.request<Array<{ id: string }>>(
-    "GET",
-    `/admin/realms/${realm}/users?max=100000&briefRepresentation=true`,
-  );
-  const { json: orgsDepois } = await conferencia.request<Array<{ id: string }>>(
-    "GET",
-    `/admin/realms/${realm}/organizations?max=100000&briefRepresentation=true`,
-  );
-  console.log(
-    `[keycloak] restante no realm: ${usuariosDepois?.length ?? "?"} usuário(s), ${orgsDepois?.length ?? "?"} organização(ões)`,
-  );
-}
-
-async function novoToken(baseUrl: string): Promise<string> {
-  return getAdminToken({
-    baseUrl,
-    adminUsername: requireEnv("KEYCLOAK_ADMIN_USER"),
-    adminPassword: requireEnv("KEYCLOAK_ADMIN_PASSWORD"),
-  });
-}
-
-/**
- * `AdminClient.request()` devolve `{ status }` em vez de lançar — deliberado, porque vários
- * chamadores tratam 404 como "não existe". Numa remoção em massa esse contrato é perigoso:
- * sem esta verificação, uma resposta de erro conta como sucesso e o relatório final mente.
- */
-function assertOk(status: number, o: string): void {
-  if (status >= 400 && status !== 404) {
-    throw new Error(
-      `ABORTADO: Admin API respondeu ${status} ao remover ${o} — nada mais será removido`,
-    );
-  }
-}
-
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`ABORTADO: ${name} ausente no ambiente`);
@@ -384,13 +244,11 @@ async function main(): Promise<void> {
   const connectionString = requireEnv("MIGRATOR_DATABASE_URL");
   const client = new Client({ connectionString });
   await client.connect();
-  let emailsPreservados: string[];
   try {
-    ({ emailsPreservados } = await purgarPostgres(client, preserve, apply));
+    await purgarPostgres(client, preserve, apply);
   } finally {
     await client.end();
   }
-  await purgarKeycloak(preserve, emailsPreservados, apply);
 }
 
 main().catch((error: unknown) => {

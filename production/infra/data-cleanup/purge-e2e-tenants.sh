@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
-# Purga dos tenants efêmeros da suíte e2e, nos dois lados (Postgres e Keycloak).
+# Purga dos tenants efêmeros que a suíte e2e deixa no Postgres.
 #
 # Envelope fino sobre `apps/api/scripts/purge-test-tenants.ts`: lê a lista de preservação de
-# `preserve-tenants.txt`, junta as variáveis de ambiente que vivem em dois `.env` diferentes
-# (o banco em `packages/db/.env`, o Keycloak em `apps/api/.env`) e chama o script.
+# `preserve-tenants.txt`, exporta o `.env` de onde sai `MIGRATOR_DATABASE_URL` e chama o script.
+#
+# F5 do doc 17 (01/09/2026): eram dois lados. O Keycloak saiu da pilha e a metade dele saiu do
+# script; o `.env` da API, que só entrava aqui pelas credenciais do realm, saiu junto.
 #
 # Uso:
 #   ./purge-e2e-tenants.sh           # ensaio: mostra o que sairia, não altera nada
@@ -29,14 +31,10 @@ if [ -z "$PRESERVE" ]; then
 fi
 echo "lista de preservação: $(echo "$PRESERVE" | tr ',' '\n' | wc -l) organização(ões)"
 
-# `set -a` exporta o que vier dos arquivos; o `.env` do banco entra primeiro porque é dele que
-# sai `MIGRATOR_DATABASE_URL`, e o da API depois porque é dele que saem as credenciais do
-# Keycloak. Nenhum dos dois é impresso.
+# `set -a` exporta o que vier do arquivo; é dele que sai `MIGRATOR_DATABASE_URL`. Não é impresso.
 set -a
 # shellcheck disable=SC1091
 [ -r "$RAIZ/packages/db/.env" ] && . "$RAIZ/packages/db/.env"
-# shellcheck disable=SC1091
-[ -r "$RAIZ/apps/api/.env" ] && . "$RAIZ/apps/api/.env"
 set +a
 
 cd "$RAIZ/apps/api"

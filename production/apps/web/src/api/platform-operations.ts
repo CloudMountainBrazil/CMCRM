@@ -157,7 +157,6 @@ export interface PlanoDeAtualizacaoDto {
   commitsDeDiferenca: number | null;
   arquivosAlterados: number;
   migrationsNovas: string[];
-  tocaKeycloak: boolean;
   tocaTemporal: boolean;
   tocaPacotes: boolean;
   pecas: PecaDoPlanoDto[];

@@ -1,7 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
-import { base32ToBytes, codigoTotpInedito } from "./helpers/totp.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 4 do doc 21 — prova de que a purga não levou nada de que a interface precisa.
@@ -18,7 +17,6 @@ import { base32ToBytes, codigoTotpInedito } from "./helpers/totp.js";
  */
 const email = process.env.DEV_USER_EMAIL;
 const password = process.env.DEV_USER_PASSWORD;
-const otpSecret = process.env.DEV_USER_OTP_SECRET;
 const OUT = "capturas-doc21-fase4";
 
 /**
@@ -46,21 +44,10 @@ test("as telas dos painéis abrem com o tenant preservado, depois da purga", asy
     if (res.status() >= 500) respostasComErro.push(`${res.status()} ${res.url()}`);
   });
 
-  await irParaLoginDoKeycloak(page);
+  // F5 do doc 17: a entrada é pela tela do produto, e sem segundo fator — ele era do realm,
+  // e o MFA da autenticação própria é pendência do doc 22.
+  await irParaLogin(page);
   await entrarComCredencial(page, email!, password!);
-  const exigeSegundoFator = await page
-    .locator("#otp")
-    .waitFor({ state: "visible", timeout: 15_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (exigeSegundoFator) {
-    expect(
-      otpSecret,
-      "a conta de referência exige TOTP e DEV_USER_OTP_SECRET não está no ambiente",
-    ).toBeTruthy();
-    await page.locator("#otp").fill(await codigoTotpInedito(base32ToBytes(otpSecret!)));
-    await page.locator("#kc-login").click();
-  }
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   /**

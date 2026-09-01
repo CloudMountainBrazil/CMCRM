@@ -1,5 +1,5 @@
 import { sql, type Kysely } from "kysely";
-import type { Database } from "db";
+import { withAuth, type Database } from "db";
 import { logger } from "../observability/logger.js";
 
 /**
@@ -64,37 +64,77 @@ async function medir(key: string, label: string, check: () => Promise<boolean>):
 }
 
 /**
- * Autenticação. Bate no JWKS — o mesmo documento que a API busca para validar cada token — e não
- * na página de login: é o que a aplicação precisa alcançar, responde sem sessão, e um Keycloak de
- * pé com o realm errado devolve 404 ali, que é justamente a falha que se quer ver.
+ * Autenticação. F5 do doc 17 (01/09/2026) — o ALVO mudou junto com o produto, e o check
+ * continua existindo por isso mesmo. Ele batia no JWKS do Keycloak; o CMCRM autentica sozinho
+ * desde a F4, e medir a saúde de um serviço do qual este produto já não depende erra nas duas
+ * direções: vermelho à toa, ou verde com o login quebrado. É a mesma troca que a F2 fez no
+ * CMSaaS, e de propósito com a mesma forma — os três caem no mesmo cartão da tela de frota.
  *
- * O worker não recebe as variáveis do Keycloak hoje (só a API as tem). Sem elas o serviço é
- * reportado como `unknown` com o motivo, e NUNCA como `down`: dizer "a autenticação caiu" porque
- * o worker não foi configurado seria acusar o Keycloak de um defeito que é do próprio agente.
+ * São DUAS metades, porque cada uma sozinha mente:
+ *
+ *  1. **`AUTH_JWT_SECRET` configurada.** É o que assina e verifica todo access token
+ *     (`SessionTokenService`, que confere os mesmos 32 caracteres mínimos no boot da API).
+ *     Sem ela ninguém entra, por mais conta com senha que exista no banco.
+ *  2. **Existe `org_admin` ativo com `password_hash`.** O contrário — segredo no lugar e
+ *     nenhuma conta com credencial local — é exatamente o estado em que uma instalação fica se
+ *     a migração de senha não rodar: o produto sobe, o login responde, e ninguém consegue
+ *     entrar. Foi a falta deste check que deixou uma atualização quebrada passar por sucesso em
+ *     31/08/2026.
+ *
+ * Segredo AUSENTE é `unknown`, não `down`: dizer "a autenticação caiu" porque o worker não foi
+ * configurado seria acusar o produto de um defeito que é do próprio agente. Segredo PRESENTE e
+ * curto demais é `down` de verdade — a API recusa subir com ele, e essa instalação não loga.
  */
-function urlDoJwks(): string | null {
-  const direta = process.env.KEYCLOAK_JWKS_URL;
-  if (direta) return direta;
-  const base = process.env.KEYCLOAK_BASE_URL;
-  const realm = process.env.KEYCLOAK_REALM;
-  if (!base || !realm) return null;
-  return `${base.replace(/\/+$/, "")}/realms/${encodeURIComponent(realm)}/protocol/openid-connect/certs`;
+const TAMANHO_MINIMO_DO_SEGREDO = 32;
+
+/**
+ * O ÚNICO uso de `withAuth()` fora do login (ver `packages/db/src/tenant-context.ts` e
+ * `apps/api/test/unit/with-auth-allowlist.spec.ts`, onde este arquivo está na allowlist).
+ * `users` tem RLS forçada por `current_org_id()` e o heartbeat não tem — nem deve ter — uma
+ * organização corrente: a pergunta é sobre a INSTALAÇÃO inteira. Lê uma coluna só (`id`), com
+ * `limit 1`, e devolve um booleano: nada sobre nenhum tenant sai desta janela.
+ */
+async function existeAdministradorComSenha(db: Kysely<Database>): Promise<boolean> {
+  const linha = await withAuth(db, (trx) =>
+    trx
+      .selectFrom("users")
+      .select("id")
+      .where("role", "=", "org_admin")
+      .where("status", "=", "ativo")
+      .where("password_hash", "is not", null)
+      .limit(1)
+      .executeTakeFirst(),
+  );
+  return Boolean(linha);
 }
 
-async function checarAutenticacao(): Promise<ServicoReportado> {
-  const jwksUrl = urlDoJwks();
-  if (!jwksUrl) {
+async function checarAutenticacao(db: Kysely<Database>): Promise<ServicoReportado> {
+  const segredo = process.env.AUTH_JWT_SECRET;
+  if (!segredo) {
     return {
       key: "auth",
       label: "Autenticacao",
       status: "unknown",
-      detail: "KEYCLOAK_JWKS_URL (ou KEYCLOAK_BASE_URL + KEYCLOAK_REALM) ausente no ambiente do worker",
+      detail: "AUTH_JWT_SECRET ausente no ambiente do worker (infra/temporal/.env)",
     };
   }
-  return medir("auth", "Autenticacao", async () => {
-    const resposta = await fetch(jwksUrl, { method: "GET" });
-    return resposta.ok;
-  });
+  if (segredo.length < TAMANHO_MINIMO_DO_SEGREDO) {
+    return {
+      key: "auth",
+      label: "Autenticacao",
+      status: "down",
+      detail: `AUTH_JWT_SECRET tem ${segredo.length} caracteres; a API exige ${TAMANHO_MINIMO_DO_SEGREDO} e recusa subir`,
+    };
+  }
+  const medido = await medir("auth", "Autenticacao", () => existeAdministradorComSenha(db));
+  if (medido.status === "down") {
+    return {
+      ...medido,
+      detail:
+        "nenhum org_admin ativo com senha definida — rode apps/api/scripts/f4-senha-do-master.ts",
+    };
+  }
+  return medido;
 }
 
 /**
@@ -126,7 +166,7 @@ export async function coletarStatusDosServicos(db: Kysely<Database>): Promise<Se
       return true;
     }),
     checarTemporal(),
-    checarAutenticacao(),
+    checarAutenticacao(db),
   ]);
   const servicos = [banco, orquestracao, autenticacao];
   const foraDoAr = servicos.filter((s) => s.status === "down");
