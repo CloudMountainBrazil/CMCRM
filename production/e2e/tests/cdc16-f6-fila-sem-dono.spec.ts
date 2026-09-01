@@ -67,7 +67,7 @@ test("o comercial vê a oportunidade que o pré-vendas criou sem dono, e a adota
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

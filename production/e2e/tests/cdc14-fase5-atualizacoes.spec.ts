@@ -84,7 +84,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // ---- 1. A tela, com a versão real dos dois lados -------------------------------------------
   await page.goto("/app/admin/updates");
@@ -154,7 +154,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     await page.context().clearCookies();
     await irParaLogin(page);
     await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-    await page.waitForURL(/\/app$/);
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
     await page.goto("/app/admin/updates");
     await expect(page.getByTestId("aviso-somente-leitura")).toHaveCount(0);

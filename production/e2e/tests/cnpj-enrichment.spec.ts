@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLogin } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin } from "./helpers/login.js";
 
 /**
  * doc 12 Fase 15: critério de validação real — "cadastro real de organização com CNPJ real
@@ -45,10 +45,8 @@ test("enriquecimento real por CNPJ: organização (Setup) e Empresa do CRM preen
 
   // 4. Login real.
   await esperarTelaDeLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // 5. Empresa do CRM — CNPJ real digitado (Petrobras, distinto do da organização), mesma prova.
   await page.goto("/app/companies");

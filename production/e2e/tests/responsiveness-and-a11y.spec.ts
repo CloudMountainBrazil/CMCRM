@@ -390,7 +390,7 @@ test.describe("Fase 7 — responsividade e acessibilidade das rotas do App Shell
   async function entrar(page: Page) {
     await irParaLogin(page);
     await entrarComCredencial(page, adminEmail, adminPassword);
-    await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   }
 
   async function garantirRegistros(page: Page) {

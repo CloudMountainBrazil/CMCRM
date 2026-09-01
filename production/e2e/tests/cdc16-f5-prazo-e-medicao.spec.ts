@@ -75,7 +75,7 @@ test("o vendedor lê o prazo do pré-vendas, o prazo vencido e o tempo desta dem
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

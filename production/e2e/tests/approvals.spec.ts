@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
 
 /**
  * Fase 9 (doc 10 §3), critério de validação central: "uma aprovação real muda o estado real
@@ -39,10 +39,8 @@ test("aprovação automática abaixo do limite, escalonamento acima com decisão
   expect(bootstrapResponse.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // Limite real de desconto: **15%** numa organização nova. Fase 3 do doc 14 substituiu o
   // percentual único (`organizations.discount_approval_threshold_percent`, default 10%) pela escada
@@ -188,17 +186,16 @@ async function loginWithForcedPasswordChange(
   newPassword: string,
 ) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(temporaryPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForLoadState("networkidle");
-  if (!page.url().endsWith("/app")) {
-    const passwordInputs = page.locator('input[type="password"]');
-    await passwordInputs.nth(0).fill(newPassword);
-    await passwordInputs.nth(1).fill(newPassword);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click();
-    await page.waitForURL(/\/app$/);
-  }
+  await entrarComCredencial(page, email, temporaryPassword);
+  /**
+   * F6 do doc 17 — a troca obrigatória é do PRODUTO agora, na rota `/senha`, e ela pede a senha
+   * ATUAL além da nova: são TRÊS campos de senha, não dois. O `input[type="password"]` por
+   * índice servia à tela do Keycloak e aqui preencheria "senha atual" com a senha NOVA. O
+   * `if (!page.url().endsWith("/app"))` também saiu: o convidado sempre chega com
+   * `must_change_password`, então a tela de troca não é um talvez — é o caminho.
+   */
+  await trocarSenhaObrigatoria(page, temporaryPassword, newPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gestor com a mesma capacidade é recusado", async ({
@@ -228,10 +225,8 @@ test("Fase 8: gestor real do vendedor aprova desconto acima do teto; outro gesto
   expect(bootstrapResponse.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail2);
-  await page.locator("#password").fill(adminPassword2);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail2, adminPassword2);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   const adminToken = await page.evaluate(() => {
     const key = Object.keys(sessionStorage).find((k) => k.startsWith("oidc.user:"));

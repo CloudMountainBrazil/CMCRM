@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F3 do programa CMCRM — as duas abas "Produtos" (Oportunidade 360 e Empresa 360), rascunho/
@@ -44,10 +44,8 @@ test("Produtos da Oportunidade 360: vincula rascunho e promove a uma Proposta re
   expect(bootstrapResponse.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // Produto real no catálogo — preço redondo para a asserção do total da Proposta ficar exata.
   await page.goto("/app/products");

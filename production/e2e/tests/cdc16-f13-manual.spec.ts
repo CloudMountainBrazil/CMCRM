@@ -99,7 +99,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

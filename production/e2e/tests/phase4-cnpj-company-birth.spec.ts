@@ -138,7 +138,7 @@ test("empresa nasce completa a partir do CNPJ, e o grupo econômico só nasce qu
   // Login com UMA submissão (doc 19 §5.2.10): os dois campos ficam no mesmo formulário.
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, adminPassword);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   const token = await tokenDaSessao(page);
 

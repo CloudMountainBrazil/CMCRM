@@ -68,7 +68,7 @@ test("a aba PreSales atualiza sozinha quando um evento chega depois da entrega, 
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

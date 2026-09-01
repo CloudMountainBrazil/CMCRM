@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLogin, irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
@@ -84,7 +84,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     await page.unroute("**/.well-known/openid-configuration");
     await page.goto("/app/today", { waitUntil: "commit" });
     await esperarTelaDeLogin(page);
-    await expect(page.locator("#username")).toBeVisible();
+    await expect(page.locator("#login-email")).toBeVisible();
   });
 
   test("rotas de Setup carregam sem crash (sem sessão — bootstrap ainda não rodou)", async ({ page }) => {
@@ -126,10 +126,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     expect(bootstrapResponse.ok()).toBeTruthy();
 
     await irParaLogin(page);
-    await page.locator("#username").fill(email);
-    await page.locator("#password").fill(adminPassword);
-    await page.locator("#kc-login").click();
-    await page.waitForURL(/\/app$/);
+    await entrarComCredencial(page, email, adminPassword);
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   }
 
   test("todas as rotas reais do App Shell e de Administração carregam sem crash", async ({ page, request }) => {
@@ -217,10 +215,8 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     expect(bootstrapResponse.ok()).toBeTruthy();
 
     await irParaLogin(page);
-    await page.locator("#username").fill(adminEmail2);
-    await page.locator("#password").fill(adminPassword);
-    await page.locator("#kc-login").click();
-    await page.waitForURL(/\/app$/);
+    await entrarComCredencial(page, adminEmail2, adminPassword);
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
     await page.goto("/app/admin/users");
     await page.getByRole("button", { name: "Convidar usuário" }).click();
@@ -238,18 +234,14 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
   await page.getByRole("menuitem", { name: "Sair" }).click();
     await page.waitForURL(/\/login$/);
     await esperarTelaDeLogin(page);
-    await page.locator("#username").fill(invitedEmail);
-    await page.locator("#password").fill(temporaryPassword!);
-    await page.locator("#kc-login").click();
-    await page.waitForLoadState("networkidle");
-    if (!page.url().endsWith("/app")) {
-      const newPassword = "NovaSenhaNav789!";
-      const passwordInputs = page.locator('input[type="password"]');
-      await passwordInputs.nth(0).fill(newPassword);
-      await passwordInputs.nth(1).fill(newPassword);
-      await page.locator('input[type="submit"], button[type="submit"]').first().click();
-    }
-    await page.waitForURL(/\/app$/);
+    await entrarComCredencial(page, invitedEmail, temporaryPassword!);
+    /**
+     * F6 do doc 17 — a troca obrigatória é do PRODUTO, na rota `/senha`, e pede a senha ATUAL
+     * além da nova: três campos de senha, não dois. O convidado sempre chega com
+     * `must_change_password`, então a tela de troca é o caminho, não um talvez.
+     */
+    await trocarSenhaObrigatoria(page, temporaryPassword!, "NovaSenhaNav789!");
+    await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
     await expect(page.getByRole("link", { name: "Administração" })).toBeVisible();
     await page.goto("/app/admin/organization");

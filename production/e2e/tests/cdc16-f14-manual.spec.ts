@@ -63,7 +63,7 @@ test("capturas F14: aba PreSales redesenhada (barra de fase, timeline, formulár
 
   await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
-  await page.waitForURL(/\/app$/);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDeAcesso(page);
   const auth = { Authorization: `Bearer ${token}` };
 

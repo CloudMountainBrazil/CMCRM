@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 12 (doc 10 §3), critérios de validação: "heartbeat real aceito pelo CMSaaS (200, não
@@ -47,10 +47,8 @@ test("heartbeat real do CMSaaS aparece em Dados e branding/Assinatura e contrato
   expect(bootstrapResponse.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   await page.goto("/app/admin/organization");
 

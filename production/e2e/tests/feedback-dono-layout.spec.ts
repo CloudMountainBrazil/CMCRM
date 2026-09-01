@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Feedback do dono, 21/08 (docs/CMCRM_21_FEEDBACK_DONO.md) — os quatro itens que ele relatou
@@ -66,10 +66,8 @@ async function carteiraComoADoDono(page: Page, request: APIRequestContext, rotul
   expect(boot.ok(), await boot.text()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(E2E_TEST_PASSWORD);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
   const token = await tokenDoNavegador(page);
 
   const usuarios = (await (

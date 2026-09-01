@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin, trocarSenhaObrigatoria } from "./helpers/login.js";
 
 /**
  * Fase 6 do plano de produção (doc 14 §2) — os **cinco critérios de aceite funcionais**, de
@@ -58,10 +58,8 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 
 async function login(page: Page, email: string, password: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, email, password);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 async function tokenFromBrowser(page: Page): Promise<string> {
@@ -82,7 +80,7 @@ async function tokenFromBrowser(page: Page): Promise<string> {
   return token as string;
 }
 
-/** Convite real cria o usuário com senha temporária e o Keycloak força a troca no 1º acesso. */
+/** Convite real cria o usuário com senha temporária e o produto força a troca no 1º acesso. */
 async function loginWithForcedPasswordChange(
   page: Page,
   email: string,
@@ -90,17 +88,16 @@ async function loginWithForcedPasswordChange(
   newPassword: string,
 ) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(temporaryPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForLoadState("networkidle");
-  if (!page.url().endsWith("/app")) {
-    const passwordInputs = page.locator('input[type="password"]');
-    await passwordInputs.nth(0).fill(newPassword);
-    await passwordInputs.nth(1).fill(newPassword);
-    await page.locator('input[type="submit"], button[type="submit"]').first().click();
-    await page.waitForURL(/\/app$/);
-  }
+  await entrarComCredencial(page, email, temporaryPassword);
+  /**
+   * F6 do doc 17 — a troca obrigatória é do PRODUTO agora, na rota `/senha`, e ela pede a senha
+   * ATUAL além da nova: são TRÊS campos de senha, não dois. O `input[type="password"]` por
+   * índice servia à tela do Keycloak e aqui preencheria "senha atual" com a senha NOVA. O
+   * `if (!page.url().endsWith("/app"))` também saiu: o convidado sempre chega com
+   * `must_change_password`, então a tela de troca não é um talvez — é o caminho.
+   */
+  await trocarSenhaObrigatoria(page, temporaryPassword, newPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 function authed(token: string) {

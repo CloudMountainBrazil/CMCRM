@@ -1,6 +1,6 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 4 do plano de produção (doc 14 §2) — os quatro critérios de aceite, de ponta a ponta,
@@ -76,10 +76,8 @@ async function tokenFromBrowser(page: Page): Promise<string> {
 
 async function login(page: Page, email: string, password: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(password);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, email, password);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 function authed(token: string) {
@@ -390,11 +388,11 @@ test("organograma monta a partir dos decisores reais, sugere gestor por nível e
   // --- guarda de TENANT: pessoa de outra organização não pode entrar no organograma ----------
   const other = await bootstrapOrg(request, "fase4-hier-outra");
   /**
-   * Contexto de browser NOVO, não uma aba nova. O Keycloak mantém sessão SSO por cookie de
-   * contexto: reaproveitar o contexto faria o segundo login pular a tela de usuário e voltar
-   * autenticado como o PRIMEIRO admin — o teste passaria a comparar o tenant consigo mesmo, que
-   * é exatamente o contrário do que ele existe para provar. (Falha real observada ao escrever
-   * este spec: `waiting for locator('#username')` estourando o timeout.)
+   * Contexto de browser NOVO, não uma aba nova. A sessão vive no armazenamento do contexto:
+   * reaproveitar o contexto faria o segundo login voltar autenticado como o PRIMEIRO admin — o
+   * teste passaria a comparar o tenant consigo mesmo, que é exatamente o contrário do que ele
+   * existe para provar. (Falha real observada ao escrever este spec: a tela de entrada nunca
+   * chegava a aparecer, e a espera por ela estourava o timeout.)
    */
   const otherContext = await page.context().browser()!.newContext({ ignoreHTTPSErrors: true });
   const otherPage = await otherContext.newPage();

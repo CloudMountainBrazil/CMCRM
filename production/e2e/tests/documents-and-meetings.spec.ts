@@ -2,7 +2,7 @@ import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 6 (doc 10 §3): critérios de validação da fase — "subir um PDF real, ver o resultado da
@@ -31,10 +31,8 @@ const wavFixturePath = fileURLToPath(new URL("../fixtures/fixture.wav", import.m
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
   await irParaLogin(page);
-  await page.locator("#username").fill(adminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, adminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 test("documento real: upload real na aba Documentos da Empresa 360, extração/chunking/embeddings reais persistidos", async ({ page, request }) => {
@@ -133,10 +131,8 @@ test("reunião real: upload de gravação real, cliente morto no meio, Temporal 
   expect(bootstrapResponse.ok()).toBeTruthy();
 
   await irParaLogin(page);
-  await page.locator("#username").fill(meetingsAdminEmail);
-  await page.locator("#password").fill(adminPassword);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, meetingsAdminEmail, adminPassword);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 
   // Reunião real via UI ("+ Reunião").
   await page.goto("/app/meetings");

@@ -2,7 +2,7 @@ import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant, type Db } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLogin } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 1 do doc 20 ("Registro automático do que aconteceu") — validação real dos entregáveis,
@@ -57,10 +57,8 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 
 async function login(page: Page, email: string) {
   await irParaLogin(page);
-  await page.locator("#username").fill(email);
-  await page.locator("#password").fill(E2E_TEST_PASSWORD);
-  await page.locator("#kc-login").click();
-  await page.waitForURL(/\/app$/);
+  await entrarComCredencial(page, email, E2E_TEST_PASSWORD);
+  await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
 async function accessToken(page: Page): Promise<string> {
