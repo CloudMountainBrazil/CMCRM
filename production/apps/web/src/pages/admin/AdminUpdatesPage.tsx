@@ -162,7 +162,7 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
 
       <p className="font-sans text-xs text-text-muted">
         Derivado do diff real entre a versão em execução e a versão oferecida — não de uma lista
-        fixa de passos. É o que decide, por exemplo, se o Keycloak precisa ser tocado.
+        fixa de passos. É o que decide, por exemplo, se o banco precisa de backup antes.
       </p>
 
       <div className="flex flex-wrap gap-1.5" data-testid="plano-resumo">
@@ -173,8 +173,8 @@ function PlanoPorPeca({ plano }: { plano: PlanoDeAtualizacaoDto }) {
         <Badge variant={plano.migrationsNovas.length > 0 ? "warning" : "inactive"}>
           {plano.migrationsNovas.length} migration(s) nova(s)
         </Badge>
-        <Badge variant={plano.tocaKeycloak ? "warning" : "inactive"}>
-          Keycloak {plano.tocaKeycloak ? "tocado" : "não tocado"}
+        <Badge variant={plano.tocaTemporal ? "warning" : "inactive"}>
+          Temporal {plano.tocaTemporal ? "tocado" : "não tocado"}
         </Badge>
       </div>
 

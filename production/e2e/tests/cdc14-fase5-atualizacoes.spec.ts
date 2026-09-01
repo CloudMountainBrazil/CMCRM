@@ -7,7 +7,7 @@ import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
 
 /**
  * Fase 5 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md` (ADR 0013 §2.8) — Administração →
- * Atualizações, pela tela real, com login real no Keycloak.
+ * Atualizações, pela tela real, com login real.
  *
  * O que este arquivo prova, e que nenhum teste unitário poderia:
  *
@@ -29,15 +29,19 @@ import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
  */
 
 const temporalDir = fileURLToPath(new URL("../../infra/temporal", import.meta.url));
-const keycloakDir = fileURLToPath(new URL("../../infra/keycloak", import.meta.url));
+const apiDir = fileURLToPath(new URL("../../apps/api", import.meta.url));
 
 const stamp = Date.now();
 const adminEmail = `admin@cdc14-fase5-e2e-${stamp}.test`;
 const orgDisplayName = `CDC14 Fase5 E2E ${stamp}`;
 
+/**
+ * F5 do doc 17: o script de papel de operador saiu de `infra/keycloak/scripts/` e passou a viver
+ * em `apps/api/scripts/`, gravando em `platform_operators` — a tabela que manda desde a F4.
+ */
 function papelDeOperador(acao: "--conceder" | "--revogar", usuario: string): void {
   execFileSync("npx", ["tsx", "scripts/papel-de-operador.ts", acao, usuario], {
-    cwd: keycloakDir,
+    cwd: apiDir,
     stdio: "inherit",
   });
 }
@@ -114,7 +118,6 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
   await expect(page.getByTestId("peca-temporal")).toContainText("Drenar");
   await expect(page.getByTestId("peca-temporal")).toContainText("NUNCA restaurar o histórico");
   await expect(page.getByTestId("peca-banco_de_teste")).toContainText("Não tocar");
-  await expect(page.getByTestId("peca-keycloak")).toContainText("restaurar o banco do Keycloak");
   await expect(page.getByTestId("peca-codigo")).toBeVisible();
   await expect(page.getByTestId("peca-banco_da_aplicacao")).toBeVisible();
 

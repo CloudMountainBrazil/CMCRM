@@ -149,9 +149,6 @@ importers:
       imapflow:
         specifier: ^1.6.6
         version: 1.6.6
-      infra-keycloak:
-        specifier: workspace:*
-        version: link:../../infra/keycloak
       integrations-security:
         specifier: workspace:*
         version: link:../../packages/integrations-security
@@ -347,24 +344,6 @@ importers:
       typescript:
         specifier: 6.0.3
         version: 6.0.3
-
-  infra/keycloak:
-    devDependencies:
-      '@types/node':
-        specifier: ^24.13.2
-        version: 24.13.3
-      dotenv:
-        specifier: 17.4.2
-        version: 17.4.2
-      tsx:
-        specifier: 4.23.5
-        version: 4.23.5
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: ^3.2.4
-        version: 3.2.7(@types/node@24.13.3)(jiti@2.7.0)(jsdom@30.0.1(@noble/hashes@1.8.0))(lightningcss@1.33.0)(supports-color@10.2.2)(terser@5.49.1)(tsx@4.23.5)(yaml@2.9.0)
 
   infra/temporal:
     dependencies:

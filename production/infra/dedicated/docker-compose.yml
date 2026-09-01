@@ -1,8 +1,13 @@
 name: cmcrm-dedicated
 
 # Fase 12 (doc 10 §3, ADR 0011 §"consequências"/ADR 0012): instalação dedicada REAL — base
-# literal do docker-compose.yml do Spike 12 (Postgres único com 3 bancos lógicos, Keycloak
-# start-dev, Temporal sem Elasticsearch), agora com o backend/frontend de produção real
+# literal do docker-compose.yml do Spike 12 (Postgres único com bancos lógicos, Temporal sem
+# Elasticsearch), agora com o backend/frontend de produção real
+#
+# F5 do doc 17 (01/09/2026): o serviço `keycloak` saiu daqui. Os três produtos autenticam com
+# credencial própria desde as F1-F4 e nada nesta stack fala mais com um provedor externo de
+# identidade — manter o container de pé no compose de uma instalação de CLIENTE seria entregar
+# um servidor a mais para atualizar, expor e explicar, sem ninguém do outro lado.
 # dentro (`apps/api`/`apps/web`, não mais só a infraestrutura vazia validada no Gate E).
 # Projeto Compose isolado (`name: cmcrm-dedicated`, rede/volumes próprios, portas diferentes
 # de `cmcrm-prod-*`) rodando dentro de `cmcrm-dev-01` — mesma decisão de fidelidade de teste
@@ -22,7 +27,6 @@ services:
       - "127.0.0.1:5648:5432"
     volumes:
       - cmcrm_dedicated_pg:/var/lib/postgresql
-      - ./init:/docker-entrypoint-initdb.d:ro
     command:
       - "postgres"
       - "-c"
@@ -34,51 +38,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
-    networks:
-      - cmcrm_dedicated
-
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.4
-    container_name: cmcrm-dedicated-keycloak
-    restart: unless-stopped
-    # CMCRM-P3-023 (Alto, achado na Fase 3, decidido em 12/08/2026 no fechamento do
-    # programa): `start-dev` nunca deveria rodar num alvo de instalacao dedicada, mesmo
-    # numa simulacao de fidelidade local como esta -- usa configuracoes relaxadas por
-    # design do proprio Keycloak (nao recomendado para producao pela documentacao
-    # oficial). `start` (modo producao) + `--proxy-headers=xforwarded` assume que a
-    # instalacao real do cliente ja tem terminacao TLS externa (proxy reverso/tunnel,
-    # confirmado pelo dono do produto) na frente de toda a stack -- Keycloak continua
-    # servindo HTTP internamente (correto atras de um proxy que ja termina TLS), mas
-    # passa a confiar nos headers X-Forwarded-* desse proxy para tratar a conexao do
-    # cliente final como HTTPS (cookies com Secure, redirect URIs corretas). Sem um
-    # proxy real na frente (ex. rodando este compose isolado, como nesta simulacao),
-    # Keycloak fica acessivel só via HTTP em 127.0.0.1 mesmo (nunca exposto na rede) --
-    # correto para teste local, mas NUNCA a topologia de uma instalacao real de cliente.
-    command: ["start", "--features=organization", "--proxy-headers=xforwarded"]
-    environment:
-      KC_DB: postgres
-      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
-      KC_DB_USERNAME: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env local}
-      KC_DB_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env local, nunca no compose}
-      # Default "localhost" preservado só para a simulacao de fidelidade local (Spike 12).
-      # Numa instalacao real, KEYCLOAK_HOSTNAME deve apontar para o dominio publicado
-      # atras do proxy TLS do cliente -- nunca usar o default numa instalacao real.
-      KC_HOSTNAME: ${KEYCLOAK_HOSTNAME:-localhost}
-      KC_HOSTNAME_PORT: ${KEYCLOAK_HOSTNAME_PORT:-8380}
-      KC_HTTP_ENABLED: "true"
-      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN_USER:?defina KEYCLOAK_ADMIN_USER no .env local}
-      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?defina KEYCLOAK_ADMIN_PASSWORD no .env local, nunca no compose}
-    ports:
-      - "127.0.0.1:${KEYCLOAK_HOSTNAME_PORT:-8380}:8080"
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /realms/master/.well-known/openid-configuration HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '200' <&3"]
-      interval: 10s
-      timeout: 5s
-      retries: 20
-      start_period: 30s
     networks:
       - cmcrm_dedicated
 
@@ -128,8 +87,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      keycloak:
-        condition: service_healthy
       temporal:
         condition: service_started
     env_file:
@@ -160,9 +117,6 @@ services:
       context: ../../..
       dockerfile: production/infra/dedicated/Dockerfile.web
       args:
-        VITE_KEYCLOAK_URL: http://${KEYCLOAK_HOSTNAME:-localhost}:${KEYCLOAK_HOSTNAME_PORT:-8380}
-        VITE_KEYCLOAK_REALM: ${KEYCLOAK_REALM:-cmcrm}
-        VITE_KEYCLOAK_CLIENT_ID: cmcrm-web
         VITE_API_BASE_URL: http://localhost:3200/api
     container_name: cmcrm-dedicated-web
     restart: unless-stopped

@@ -311,7 +311,7 @@ describe("apply_update pelo caminho do inbox (a ponta que o CMSaaS aciona)", () 
 describe("dispararAgendamentoVencido", () => {
   const gitFalso = async (args: string[]): Promise<string> => {
     if (args[0] === "rev-parse") return "abc1234\n";
-    if (args[0] === "diff") return "production/infra/keycloak/scripts/bootstrap-realm.ts\n";
+    if (args[0] === "diff") return "production/infra/temporal/src/worker.ts\n";
     if (args[0] === "rev-list") return "4\n";
     return "";
   };
@@ -366,11 +366,11 @@ describe("dispararAgendamentoVencido", () => {
     expect(historico?.origin).toBe("agendamento");
     expect(historico?.outcome).toBe("nao_aplicado");
     expect(historico?.requested_by_name).toBe("Fulana de Tal");
-    const plano = historico?.plan_json as { tocaKeycloak: boolean; pecas: { chave: string; verbo: string }[] };
+    const plano = historico?.plan_json as { tocaTemporal: boolean; pecas: { chave: string; verbo: string }[] };
     // O plano é do momento do DISPARO, não do momento em que se agendou: o que muda entre as duas
     // horas é justamente o que o administrador precisa saber.
-    expect(plano.tocaKeycloak).toBe(true);
-    expect(plano.pecas.find((p) => p.chave === "keycloak")?.verbo).toBe("reaplicar");
+    expect(plano.tocaTemporal).toBe(true);
+    expect(plano.pecas.find((p) => p.chave === "temporal")?.verbo).toBe("drenar");
   });
 
   it("um segundo heartbeat depois do disparo não repete o registro", async () => {

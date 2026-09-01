@@ -1,7 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
-  - "infra/keycloak"
   - "infra/temporal"
   - "e2e"
   # doc 19 Fase 0 (D07): o design system deixou de ser "reaproveitado do protótipo por

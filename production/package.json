@@ -18,8 +18,6 @@
     "format:check": "prettier --check apps/api apps/web packages *.json *.js",
     "db:up": "pnpm --filter db db:up",
     "db:migrate": "pnpm --filter db migrate:up",
-    "keycloak:up": "pnpm --filter infra-keycloak kc:up",
-    "keycloak:bootstrap": "pnpm --filter infra-keycloak bootstrap",
     "temporal:up": "pnpm --filter infra-temporal temporal:up",
     "temporal:worker": "pnpm --filter infra-temporal worker",
     "temporal:ensure-schedule": "pnpm --filter infra-temporal ensure-schedule",

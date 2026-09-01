@@ -4,9 +4,9 @@
 # de build é a RAIZ DO REPOSITÓRIO (não só `production/`) — achado real ao tentar buildar
 # `web` só com `production/` como contexto: `design-system` (workspace dependency real,
 # doc 10 §2 item 2) vive fora de `production/`, em `prototype/packages/design-system`, e o
-# build falhava com "Cannot find module 'design-system'". `packages/db`/`infra-keycloak`
-# (dependências de workspace DENTRO de `production/`) também precisam estar buildadas ANTES
-# de `pnpm --filter api build` — mesmo achado já documentado desde a Fase 0.
+# build falhava com "Cannot find module 'design-system'". `packages/db` (dependência de
+# workspace DENTRO de `production/`) também precisa estar buildada ANTES de
+# `pnpm --filter api build` — mesmo achado já documentado desde a Fase 0.
 FROM node:24-slim
 
 RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
@@ -16,7 +16,6 @@ COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter db build
-RUN pnpm --filter infra-keycloak build
 # `integrations-security` (doc 18 §2 Fase 1) publica por `dist/` — como `packages/db` — e
 # nasceu DEPOIS deste Dockerfile, que nunca passou a buildá-lo. A imagem da API não compilava
 # desde então: `tsc` falhava em 13 arquivos com "Cannot find module 'integrations-security'".

@@ -6,16 +6,21 @@ import tailwindcss from "@tailwindcss/vite";
 /**
  * CMCRM-P3-004 (Fase 3, segurança — Alto): `vite preview` (o que `infra/dedicated/
  * Dockerfile.web` roda de verdade) não emitia NENHUM header de segurança — achado real
- * combinado com 2 outros fatores que juntos tornam isto Alto, não Médio: (1) o access/
- * refresh token OIDC vive em `sessionStorage` (`src/auth/oidc.ts`), acessível a qualquer
- * JS da própria origem; (2) `communications-shared.tsx` renderiza corpo de e-mail
+ * combinado com 2 outros fatores que juntos tornam isto Alto, não Médio: (1) o token de
+ * sessão vive no armazenamento do navegador, acessível a qualquer JS da própria origem; (2) `communications-shared.tsx` renderiza corpo de e-mail
  * EXTERNO (atacante controla o conteúdo) via `dangerouslySetInnerHTML` — sanitizado com
  * DOMPurify (bom), mas um bypass de DOMPurify sem CSP nem `frame-ancestors` vira
  * exfiltração direta de token + clickjacking sobre ações destrutivas do CRM, sem nenhum
  * controle compensatório. `default-src 'self'` é seguro para um build de produção do Vite
  * (sem scripts/estilos inline no HTML gerado — ver `index.html`, só o próprio bundle
- * hasheado); `connect-src` precisa incluir a origem real da API e do Keycloak (lidas do
- * `.env` do próprio ambiente via `loadEnv`, nunca hardcoded — origem muda por instalação).
+ * hasheado); `connect-src` precisa incluir a origem real da API (lida do `.env` do próprio
+ * ambiente via `loadEnv`, nunca hardcoded — origem muda por instalação).
+ *
+ * F5 do doc 17 (01/09/2026): a origem do Keycloak saiu daqui. Ela entrava por
+ * `VITE_KEYCLOAK_URL`, e a variável foi removida do ambiente na mesma fase — este `connect-src`
+ * já ficaria estrito sozinho, sem um segundo deploy sincronizado, que era exatamente o desenho.
+ * A linha sai junto porque uma variável que nada mais define é código morto que volta a ligar
+ * sozinho se alguém a redefinir por engano.
  */
 function originOf(url: string | undefined): string | null {
   if (!url) return null;
@@ -41,10 +46,10 @@ function hostsAlternativos(env: Record<string, string>): string[] {
 }
 
 /**
- * Uma origem por rota: o front deriva o endereço da API e do Keycloak trocando o hostname pelo
- * da rota atual (`src/api/base-url.ts` e `src/auth/oidc.ts`), então a CSP precisa autorizar
- * TODAS as combinações — senão o produto carrega pela rota nova e o navegador barra a primeira
- * chamada, com a CSP dizendo não em silêncio no console.
+ * Uma origem por rota: o front deriva o endereço da API trocando o hostname pelo da rota atual
+ * (`src/api/base-url.ts`), então a CSP precisa autorizar TODAS as combinações — senão o produto
+ * carrega pela rota nova e o navegador barra a primeira chamada, com a CSP dizendo não em
+ * silêncio no console.
  */
 function origensPorRota(base: string | undefined, hosts: string[]): string[] {
   const origem = originOf(base);
@@ -65,11 +70,7 @@ function origensPorRota(base: string | undefined, hosts: string[]): string[] {
 function buildSecurityHeaders(mode: string): Record<string, string> {
   const env = loadEnv(mode, process.cwd(), "");
   const hosts = hostsAlternativos(env);
-  const connectSrc = [
-    "'self'",
-    ...origensPorRota(env.VITE_API_BASE_URL, hosts),
-    ...origensPorRota(env.VITE_KEYCLOAK_URL, hosts),
-  ]
+  const connectSrc = ["'self'", ...origensPorRota(env.VITE_API_BASE_URL, hosts)]
     .filter((origin, i, todas) => Boolean(origin) && todas.indexOf(origin) === i)
     .join(" ");
   const csp = [
@@ -89,8 +90,8 @@ function buildSecurityHeaders(mode: string): Record<string, string> {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     // Achados Baixos do ZAP baseline (Fase 3): HSTS/Permissions-Policy/COOP/CORP
     // ausentes na origem que hospeda o SPA -- mesmos valores já usados pelo helmet do
-    // lado da API (COOP/CORP), relevantes aqui porque o token OIDC vive em
-    // `sessionStorage` desta origem. HSTS é inofensivo sob HTTP puro (navegador ignora).
+    // lado da API (COOP/CORP), relevantes aqui porque o token de sessão vive no
+    // armazenamento desta origem. HSTS é inofensivo sob HTTP puro (navegador ignora).
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     "Cross-Origin-Opener-Policy": "same-origin",
@@ -101,9 +102,9 @@ function buildSecurityHeaders(mode: string): Record<string, string> {
 // HTTPS local opcional (VITE_DEV_HTTPS=true), NUNCA o padrão: a suíte e2e usa
 // baseURL http://localhost:5173 fixo (playwright.config.ts) e não deve quebrar por causa
 // disto. Só ativado manualmente quando é preciso testar via IP da rede local (não
-// localhost) fora do host de dev — Web Crypto (`crypto.subtle`, usado pelo PKCE do login
-// real) só funciona em contexto seguro (HTTPS, ou http://localhost/127.0.0.1 exatos, nunca
-// um IP puro em HTTP). Certificado autoassinado em .certs/ (git-ignorado), gerado uma vez
+// localhost) fora do host de dev — Web Crypto (`crypto.subtle`) só funciona em contexto
+// seguro (HTTPS, ou http://localhost/127.0.0.1 exatos, nunca um IP puro em HTTP).
+// Certificado autoassinado em .certs/ (git-ignorado), gerado uma vez
 // via openssl com SAN para localhost/127.0.0.1/IP da rede.
 const devHttps =
   process.env.VITE_DEV_HTTPS === "true"

@@ -259,7 +259,7 @@ export async function executarApplyUpdate(
     `Recebido e confirmado, mas NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5 do plano de integração), e esta instalação não tem executor de aplicação habilitado.`,
     `Alvo do comando: ${codeRef}${releaseEntreParenteses}. Versão em execução: ${versaoAtual.version}.`,
     plano.refAlvoExiste
-      ? `O plano por peça foi calculado a partir do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Keycloak ${plano.tocaKeycloak ? "TOCADO" : "não tocado"}.`
+      ? `O plano por peça foi calculado a partir do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Temporal ${plano.tocaTemporal ? "TOCADO" : "não tocado"}.`
       : `A referência ${codeRef} NÃO existe neste checkout — o plano registrado assume o pior caso para cada peça.`,
     divergeDoOferecido
       ? `Atenção: o comando aponta para uma release diferente da que o CMSaaS oferecia no último heartbeat (${estado?.latest_release_version ?? estado?.latest_release_id}).`
@@ -371,7 +371,7 @@ export async function dispararAgendamentoVencido(
     "NÃO aplicado: não existe servidor de produção do CMCRM (decisão D5) e esta instalação não tem executor de aplicação habilitado.",
     `Alvo: ${codeRef}. Versão em execução: ${versaoAtual.version}.`,
     plano.refAlvoExiste
-      ? `Plano por peça calculado do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Keycloak ${plano.tocaKeycloak ? "TOCADO" : "não tocado"}.`
+      ? `Plano por peça calculado do diff real: ${plano.arquivosAlterados} arquivo(s), ${plano.migrationsNovas.length} migration(s) nova(s), Temporal ${plano.tocaTemporal ? "TOCADO" : "não tocado"}.`
       : `A referência ${codeRef} não existe neste checkout — o plano registrado assume o pior caso para cada peça.`,
   ].join(" ");
 

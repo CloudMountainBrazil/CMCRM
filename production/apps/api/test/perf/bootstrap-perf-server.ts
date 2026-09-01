@@ -46,12 +46,10 @@ if (!process.env.APP_DATABASE_URL?.includes(":5546/")) {
       "`pnpm --filter db run test:setup` / confirme docker-compose.test.yml de pé antes.",
   );
 }
-process.env.KEYCLOAK_BASE_URL ??= "https://keycloak.invalid";
-process.env.KEYCLOAK_REALM ??= "cmcrm-test";
-process.env.KEYCLOAK_AUDIENCE ??= "cmcrm-test-audience";
-process.env.KEYCLOAK_ADMIN_USER ??= "test-admin";
-// eslint-disable-next-line sonarjs/no-hardcoded-passwords
-process.env.KEYCLOAK_ADMIN_PASSWORD ??= "test-admin-password";
+// F5 do doc 17 (01/09/2026): as cinco variaveis KEYCLOAK_* que ficavam aqui sairam. Elas
+// existiam para o boot da API nao abortar por falta de configuracao do provedor; desde a F4 o
+// que o boot exige e o segredo da autenticacao propria, e um valor de teste basta.
+process.env.AUTH_JWT_SECRET ??= "segredo-de-teste-de-performance-com-32-caracteres-ou-mais";
 
 // Nunca em /tmp (diretório compartilhado, world-writable) — escreve dentro do próprio
 // pacote, num arquivo já coberto por `.gitignore` (`.tmp/`), evitando o risco genérico de
