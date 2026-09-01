@@ -364,6 +364,24 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
    */
   presales_inbound_idempotency:
     "memória de idempotência da porta de entrada, sem sentido fora do par em que foi gravada",
+  /**
+   * F4 do doc 17 (migration 0084) — o histórico de reuso de senha. Tem `organization_id`, então a
+   * exclusão é pela NATUREZA do dado: cada linha é o hash de uma senha que já valeu, ou seja,
+   * material de credencial — a mesma classe que mantém `integration_connections` fora, e a mesma
+   * regra que o próprio `AuthService` aplica ao nunca devolver esses hashes por rota nenhuma.
+   *
+   * O que se perde ao restaurar um tenant sem ele: a verificação de reuso começa do zero, e alguém
+   * pode repetir uma senha antiga uma vez. É um preço pequeno perto de espalhar hash de senha de
+   * toda a organização num arquivo que circula.
+   */
+  password_history: "cada linha é o hash de uma senha que já valeu — material de credencial",
+  /**
+   * F4 do doc 17 (migration 0084) — as sessões abertas. Tem `organization_id`, e a exclusão é
+   * dupla: carrega o hash do refresh token (credencial) e é estado EFÊMERO de autenticação.
+   * Restaurar sessões de outro momento ressuscitaria acessos que já tinham acabado — pior do que
+   * inútil, é o contrário do que o logout prometeu.
+   */
+  user_sessions: "hash de refresh token e estado efêmero de sessão, não dado do tenant",
 };
 
 /**
@@ -372,6 +390,25 @@ export const EXCLUDED_TABLES_REASON: Record<string, string> = {
  */
 export const EXCLUDED_COLUMNS: Record<string, readonly string[]> = {
   people: ["search_vector"],
+  /**
+   * F4 do doc 17 (migration 0084) — a coluna de segredo VOLTOU a existir, e é aqui que ela entra,
+   * exatamente como o aviso no fim desta lista previa.
+   *
+   * `users` é exportada com `select *` e passou a carregar `password_hash` (scrypt com salt) de
+   * TODA a organização. Um teste de completude que olha tabelas não pega isso: a tabela está
+   * legitimamente na exportação, é a coluna que não pode estar. Excluir aqui é a mesma decisão
+   * que mantém `password_history` inteira fora — material de senha não viaja num arquivo que
+   * circula.
+   *
+   * O que se perde: um tenant reimportado tem os usuários, e nenhum deles entra até um
+   * administrador redefinir a senha (`POST /users/:id/redefinir-senha`) ou o script do master
+   * rodar. É o comportamento certo — restaurar um tenant não deve ressuscitar credencial.
+   *
+   * `password_changed_at` e `must_change_password` FICAM: não são segredo, e sem eles a validade
+   * da política trataria toda conta restaurada como vencida (`senhaExpirada` lê nulo como
+   * vencida) — o que, aliás, é o comportamento correto para quem volta sem senha.
+   */
+  users: ["password_hash"],
   /**
    * Achado da revisão de segurança da Fase 1: `organizations` é exportada com `select *` e
    * carregava a chave de API do provedor de LLM do cliente (`ai_byo_api_key_ciphertext`), cifrada
