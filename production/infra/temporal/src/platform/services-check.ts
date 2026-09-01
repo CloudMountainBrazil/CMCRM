@@ -113,7 +113,7 @@ async function checarAutenticacao(db: Kysely<Database>): Promise<ServicoReportad
   if (!segredo) {
     return {
       key: "auth",
-      label: "Autenticacao",
+      label: "Autenticação",
       status: "unknown",
       detail: "AUTH_JWT_SECRET ausente no ambiente do worker (infra/temporal/.env)",
     };
@@ -121,12 +121,12 @@ async function checarAutenticacao(db: Kysely<Database>): Promise<ServicoReportad
   if (segredo.length < TAMANHO_MINIMO_DO_SEGREDO) {
     return {
       key: "auth",
-      label: "Autenticacao",
+      label: "Autenticação",
       status: "down",
       detail: `AUTH_JWT_SECRET tem ${segredo.length} caracteres; a API exige ${TAMANHO_MINIMO_DO_SEGREDO} e recusa subir`,
     };
   }
-  const medido = await medir("auth", "Autenticacao", () => existeAdministradorComSenha(db));
+  const medido = await medir("auth", "Autenticação", () => existeAdministradorComSenha(db));
   if (medido.status === "down") {
     return {
       ...medido,
@@ -144,7 +144,7 @@ async function checarAutenticacao(db: Kysely<Database>): Promise<ServicoReportad
  * é a hora em que o worker para de aceitar trabalho.
  */
 async function checarTemporal(): Promise<ServicoReportado> {
-  return medir("orchestration", "Orquestracao", async () => {
+  return medir("orchestration", "Orquestração", async () => {
     const { Connection } = await import("@temporalio/client");
     const conexao = await Connection.connect({
       address: process.env.TEMPORAL_ADDRESS ?? "127.0.0.1:7233",

@@ -83,6 +83,11 @@ const LazyAdminSubscriptionPage = lazyRouteComponent(
   "AdminSubscriptionPage",
 );
 
+const LazyAdminSystemHealthPage = lazyRouteComponent(
+  () => import("../../../pages/admin/AdminSystemHealthPage.js"),
+  "AdminSystemHealthPage",
+);
+
 export const adminOrganizationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/organization",
@@ -94,6 +99,13 @@ export const adminSubscriptionRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/admin/subscription",
   component: LazyAdminSubscriptionPage,
+});
+
+/** F11 (01/09/2026) - CPU/memória/disco/serviços deste processo. */
+export const adminSystemHealthRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "/admin/system-health",
+  component: LazyAdminSystemHealthPage,
 });
 
 /** Fase 5 de `fleet-manager:docs/cdc/14` (ADR 0013 §2.8) — Sistema de Atualização de Produção. */

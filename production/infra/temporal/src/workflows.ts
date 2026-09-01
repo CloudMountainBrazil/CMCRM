@@ -636,6 +636,29 @@ export async function cmsaasHeartbeatWorkflow(): Promise<activities.CmsaasHeartb
   return runCmsaasHeartbeat();
 }
 
+// =============================================================================================
+// F11 (01/09/2026) - amostragem e rollup do historico de hardware/servicos. Mesmo desenho de
+// `cmsaasHeartbeatWorkflow` acima: alvo de Schedule, nao loop com `sleep()`.
+// =============================================================================================
+
+const { runHardwareSample } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "30 seconds",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+export async function hardwareSampleWorkflow(): Promise<activities.HardwareSampleResult> {
+  return runHardwareSample();
+}
+
+const { runHardwareRollup } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "10 seconds", backoffCoefficient: 2, maximumAttempts: 2 },
+});
+
+export async function hardwareRollupWorkflow(): Promise<activities.HardwareRollupResult> {
+  return runHardwareRollup();
+}
+
 /**
  * Fase 12 (doc 10 §3): chamada de IA governada pelo CMSaaS, disparada por `client.execute`
  * (ação administrativa síncrona sob demanda) a partir de `BillingTemporalClientService` —

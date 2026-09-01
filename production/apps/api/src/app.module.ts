@@ -45,6 +45,7 @@ import { PeopleModule } from "./modules/people/people.module.js";
 import { PermissionsModule } from "./modules/permissions/permissions.module.js";
 import { PipelinesModule } from "./modules/pipelines/pipelines.module.js";
 import { PlatformOperationsModule } from "./modules/platform-operations/platform-operations.module.js";
+import { SystemHealthModule } from "./modules/system-health/system-health.module.js";
 import { PresalesModule } from "./modules/presales/presales.module.js";
 import { PresalesInboundModule } from "./modules/presales-inbound/presales-inbound.module.js";
 import { ValueTrailModule } from "./modules/value-trail/value-trail.module.js";
@@ -123,6 +124,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     CopilotModule,
     TodayModule,
     PlatformOperationsModule,
+    SystemHealthModule,
     PresalesModule,
     PresalesInboundModule,
     ValueTrailModule,
