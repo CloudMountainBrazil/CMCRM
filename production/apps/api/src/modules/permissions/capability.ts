@@ -2,7 +2,7 @@ import { ForbiddenException } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
-import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 
 /**
  * Fase 1 do plano de produção (doc 14 §2 item 2). Até aqui a autorização real do CMCRM era

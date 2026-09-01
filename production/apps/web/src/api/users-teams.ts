@@ -91,7 +91,12 @@ export function setMasterEmail(userId: string): Promise<{ id: string; isMasterEm
 export interface DeactivateUserResult {
   id: string;
   status: string;
-  keycloakSessionRevoked: boolean;
+  /**
+   * F4 do doc 17: era `keycloakSessionRevoked`. O nome mudou junto com o mecanismo — o que é
+   * derrubado agora são as linhas de `user_sessions` deste produto, não a sessão do realm.
+   * Manter o nome antigo apontando para outro efeito seria pior do que renomear.
+   */
+  sessoesRevogadas: boolean;
   reassigned: Record<string, number> | null;
 }
 
@@ -109,8 +114,22 @@ export function reactivateUser(userId: string): Promise<{ id: string; status: st
 export function removeUser(
   userId: string,
   payload: { reassignToUserId?: string },
-): Promise<DeactivateUserResult & { keycloakAccountDeleted: boolean }> {
+): Promise<DeactivateUserResult & { credencialApagada: boolean }> {
   return apiPost(`/users/${userId}/remove`, payload);
+}
+
+/**
+ * F4 do doc 17 — a recuperação de senha deste produto: o administrador gera uma temporária.
+ *
+ * Não há auto-serviço por e-mail porque o CMCRM não tem remetente de sistema (toda saída de
+ * e-mail usa a caixa pessoal de um usuário) — a pendência está registrada no doc 22. A senha volta
+ * NO RETORNO, uma única vez, para quem administra repassar por um canal fora daqui. É o mesmo
+ * caminho do convite, e pelo mesmo motivo.
+ */
+export function redefinirSenha(
+  userId: string,
+): Promise<{ id: string; email: string; name: string; temporaryPassword: string }> {
+  return apiPost(`/users/${userId}/redefinir-senha`, {});
 }
 
 export function listTeams(): Promise<TeamDto[]> {

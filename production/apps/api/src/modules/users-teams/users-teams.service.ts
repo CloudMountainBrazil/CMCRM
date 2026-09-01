@@ -11,7 +11,7 @@ import { randomInt } from "node:crypto";
 import type { Kysely, Transaction } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { KeycloakAdminService } from "../identity/infrastructure/keycloak-admin.service.js";
+import { AuthService } from "../auth/auth.service.js";
 import { PermissionProfilesService } from "../permissions/permission-profiles.service.js";
 import { PasswordPolicyService } from "../password-policy/password-policy.service.js";
 import {
@@ -36,7 +36,10 @@ import type { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.j
 export class UsersTeamsService {
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
-    @Inject(KeycloakAdminService) private readonly keycloakAdmin: KeycloakAdminService,
+    // F4 do doc 17: o lugar da credencial deixou de ser o realm e passou a ser `users`. Este
+    // serviço não fala mais com provedor de identidade nenhum — fala com `AuthService`, que é
+    // o caminho ÚNICO por onde toda senha deste produto passa (política, histórico, revogação).
+    @Inject(AuthService) private readonly auth: AuthService,
     @Inject(PermissionProfilesService)
     private readonly permissionProfiles: PermissionProfilesService,
     // F3 do doc 17: a senha temporária do convite passa a ser montada segundo a política da
@@ -49,9 +52,13 @@ export class UsersTeamsService {
    * F3 do doc 17 (01/09/2026) — a senha temporária do convite, montada PARA CABER NA POLÍTICA.
    *
    * O que havia aqui era `randomUUID()`: 36 caracteres, mas hexadecimal minúsculo com hifens —
-   * nenhuma letra maiúscula, nunca. Numa organização cuja política exige maiúscula, o Keycloak
-   * recusaria a criação da credencial (ou aceitaria e recusaria a troca depois), e o convite
-   * falharia por um motivo que ninguém leria na tela.
+   * nenhuma letra maiúscula, nunca. Numa organização cuja política exige maiúscula, a senha
+   * entregue seria uma que a própria tela de troca recusaria, e o convite falharia por um motivo
+   * que ninguém leria na tela.
+   *
+   * F4 NÃO MUDOU UMA LINHA DESTA FUNÇÃO — mudou o destino dela. A senha era criada como
+   * credencial temporária no realm; agora é gravada por `AuthService.definirSenha` com
+   * `exigirTrocaDepois: true`, que é o mesmo "vale para o primeiro acesso e nada mais".
    *
    * Uma classe de cada e o resto do alfabeto inteiro, embaralhados por CHAVE aleatória
    * (decorate-sort-undecorate com `randomInt`) — não `Math.random`, e não `sort` com comparador
@@ -106,7 +113,7 @@ export class UsersTeamsService {
    */
   async insertAdminUser(
     trx: Transaction<Database>,
-    params: { organizationId: string; email: string; name: string },
+    params: { organizationId: string; email: string; name: string; passwordHash: string },
   ): Promise<void> {
     await trx
       .insertInto("users")
@@ -116,6 +123,18 @@ export class UsersTeamsService {
         name: params.name,
         role: "org_admin",
         status: "ativo",
+        /**
+         * F4: o fundador nasce COM senha — a que ele digitou no wizard, já derivada por
+         * `OrganizationsService.bootstrap` (scrypt fora da transação, para não segurar uma
+         * conexão do pool privilegiado durante ~100ms de CPU). Antes ela ia para o realm e esta
+         * linha nascia sem credencial nenhuma.
+         *
+         * `must_change_password` fica no default `false`: quem acabou de escolher a própria
+         * senha não deve ser obrigado a escolhê-la de novo. É o contrário do convidado, que
+         * recebe uma temporária.
+         */
+        password_hash: params.passwordHash,
+        password_changed_at: new Date().toISOString(),
         // Fase 9 (D32): o admin fundador do tenant é o e-mail mestre por padrão — pode ser
         // transferido depois via setMasterEmail, mas a organização nunca nasce sem um.
         is_master_email: true,
@@ -219,10 +238,16 @@ export class UsersTeamsService {
   }
 
   /**
-   * Cria de verdade um usuário no Keycloak (senha temporária — força troca no primeiro
-   * login) e a linha em `users` com `status='convite-pendente'`. Sem SMTP no realm (achado
-   * do fork de investigação desta fase): não há entrega de e-mail real, "convidar" É criar
-   * a conta.
+   * Cria a linha em `users` com `status='convite-pendente'` e uma senha temporária que força a
+   * troca no primeiro acesso.
+   *
+   * **Não há entrega de e-mail, e isso é um fato do produto, não desta fase.** O CMCRM não tem
+   * remetente de sistema: toda a saída de e-mail deste produto usa a conexão PESSOAL de um
+   * usuário (`communications.service.ts` envia por `connection.username`, a caixa de quem
+   * escreveu). Mandar um convite pela caixa de outra pessoa seria assinar em nome dela. Então
+   * "convidar" É criar a conta, e a senha temporária volta no RETORNO desta chamada para quem
+   * convidou repassar por um canal fora daqui. Era assim com o Keycloak, pelo mesmo motivo, e
+   * continua sendo — ver a pendência de recuperação de senha registrada no doc 22.
    */
   async inviteUser(tenantContext: TenantContext, dto: InviteUserDto) {
     // Fase 1 do doc 14: perfis passaram a ser da organização (migration 0036) — a busca por
@@ -234,20 +259,17 @@ export class UsersTeamsService {
     if (!profile)
       throw new NotFoundException(`perfil de acesso '${dto.permissionProfileSlug}' não existe`);
 
-    // Mesmo achado do bootstrap de organização (doc 10 §6): o perfil de usuário deste
-    // realm exige `lastName` — sem ele, o primeiro login do convidado ficaria preso no
-    // required action "Update Account Information" do Keycloak antes mesmo de chegar na
-    // troca de senha temporária.
-    const [firstName, ...rest] = dto.name.trim().split(/\s+/);
-    const lastName = rest.length > 0 ? rest.join(" ") : firstName;
-
-    // Achado ALTO da revisão de segurança desta fase: `ensureUser` REAPROVEITA a conta do
-    // realm quando o e-mail já existe, e adicioná-la a uma segunda organização faz o token
-    // passar a carregar dois `org_id` — o que derruba o login da pessoa no tenant original
-    // (`extractOrganizationId` recusa token ambíguo). Convidar um e-mail que já pertence a
-    // outra organização é recusado explicitamente, em vez de fundir os vínculos em silêncio.
-    const existingOrganizations = await this.keycloakAdmin.countUserOrganizations(dto.email);
-    if (existingOrganizations > 0) {
+    /**
+     * A recusa de e-mail repetido em outra organização CONTINUA VALENDO na F4, por um motivo
+     * novo. Antes ela existia porque `ensureUser` reaproveitava a conta do realm e o token
+     * passava a carregar dois `org_id`. Agora cada linha de `users` tem credencial própria e o
+     * token carrega uma organização só — mas o LOGIN recebe um e-mail e uma senha e precisa
+     * descobrir a organização sozinho: duas contas com o mesmo e-mail e a mesma senha deixam a
+     * entrada ambígua, e `AuthService.login` recusa as duas em vez de escolher uma.
+     *
+     * Recusar aqui é o que impede que esse estado seja criado pela porta da frente.
+     */
+    if (await this.auth.emailJaUsadoEmOutraOrganizacao(dto.email, tenantContext.organizationId)) {
       throw new ConflictException(
         "este e-mail já pertence a outra organização desta instalação — use um endereço próprio desta organização",
       );
@@ -256,23 +278,6 @@ export class UsersTeamsService {
     const temporaryPassword = this.senhaTemporaria(
       await this.passwordPolicy.lerPolitica(tenantContext),
     );
-    const keycloakUserId = await this.keycloakAdmin.ensureUser({
-      username: dto.email,
-      email: dto.email,
-      enabled: true,
-      emailVerified: false,
-      firstName,
-      lastName,
-      credentials: [{ type: "password", value: temporaryPassword, temporary: true }],
-    });
-    const orgInternalId = await this.keycloakAdmin.findOrganizationInternalIdByAlias(
-      tenantContext.organizationId,
-    );
-    if (!orgInternalId)
-      throw new NotFoundException(
-        "organization não encontrada no Keycloak (alias sem organization correspondente)",
-      );
-    await this.keycloakAdmin.addOrganizationMember(orgInternalId, keycloakUserId);
 
     const row = await withTenant(this.db, tenantContext, (trx) =>
       trx
@@ -293,6 +298,24 @@ export class UsersTeamsService {
         .executeTakeFirstOrThrow(),
     );
 
+    /**
+     * F4: a senha temporária passou a ser gravada AQUI, e não no realm. A geração não mudou uma
+     * linha (`senhaTemporaria` continua montando por classe, segundo a política) — mudou o
+     * DESTINO, que era o item 3 do prompt desta fase.
+     *
+     * Depois do INSERT e não junto dele: `definirSenha` é o caminho único por onde toda senha
+     * deste produto passa (valida a política, verifica reuso, grava o histórico, carimba
+     * `password_changed_at`), e ele precisa de um `users.id` que já exista. `exigirTrocaDepois:
+     * true` é o que faz a temporária ser temporária — o `JwtAuthGuard` recusa tudo, menos a
+     * troca, até ela ser substituída. Era o `temporary: true` da credencial do realm.
+     */
+    await this.auth.definirSenha(
+      tenantContext,
+      { id: row.id, organization_id: row.organization_id },
+      temporaryPassword,
+      { exigirTrocaDepois: true },
+    );
+
     // Senha temporária só existe neste retorno (uso único, nunca persistida em texto claro
     // em lugar nenhum) — quem convida é responsável por repassá-la ao convidado por um
     // canal fora deste sistema, já que não há SMTP real configurado nesta fase.
@@ -300,11 +323,70 @@ export class UsersTeamsService {
   }
 
   /**
+   * F4 do doc 17 (01/09/2026) — A RECUPERAÇÃO DE SENHA DESTE PRODUTO, e por que ela é esta.
+   *
+   * O administrador da organização gera uma senha temporária para alguém que perdeu a sua. É o
+   * MESMO mecanismo do convite (mesma função de sorteio, mesma política, mesma troca obrigatória
+   * no primeiro uso), e é entregue pelo mesmo canal: a senha volta no retorno da chamada, para
+   * quem administra repassar.
+   *
+   * **Por que não há "esqueci minha senha" por e-mail.** Foi medido, não suposto: este produto
+   * não tem remetente de sistema. Toda saída de e-mail do CMCRM usa a conexão PESSOAL de um
+   * usuário (`communications.service.ts` envia por `connection.username`, a caixa de quem
+   * escreveu; as integrações são por pessoa, ver `integration_custom_email_connections`). Um
+   * fluxo de auto-serviço só teria três finais possíveis: mandar o link pela caixa de outra
+   * pessoa (assinar em nome dela), gravar um token que nunca é entregue (a "metade" que o
+   * prompt desta fase manda não entregar), ou mostrar o link na tela de quem pediu (que é
+   * dispensar a senha). Nenhum dos três é aceitável, e o quarto — um SMTP de instalação — é
+   * configuração de ambiente que o produto ainda não pergunta a ninguém.
+   *
+   * Fica registrado como pendência explícita no doc 22, junto do MFA. O caminho aqui é real e
+   * cobre o caso todo dia: quem perde a senha fala com quem administra.
+   *
+   * E quem administra? Se o próprio org_admin master perder a senha, ninguém dentro do produto
+   * o alcança — para ele existe `scripts/f4-senha-do-master.ts`, que roda no servidor e é a
+   * única porta que não depende de outra pessoa já estar dentro.
+   */
+  async redefinirSenha(tenantContext: TenantContext, userId: string) {
+    const target = await this.loadTargetUser(tenantContext, userId);
+    if (target.status === "removido") {
+      throw new BadRequestException(
+        "usuário removido não tem credencial — a conta foi anonimizada; convide de novo",
+      );
+    }
+    if (target.status === "inativo") {
+      // Recusa em vez de redefinir: dar senha nova a quem está desativado cria uma credencial
+      // que não entra em lugar nenhum, e some do radar de quem a criou. Reative primeiro.
+      throw new BadRequestException(
+        "usuário desativado — reative a conta antes de redefinir a senha",
+      );
+    }
+
+    const temporaryPassword = this.senhaTemporaria(
+      await this.passwordPolicy.lerPolitica(tenantContext),
+    );
+    await this.auth.definirSenha(
+      tenantContext,
+      { id: target.id, organization_id: target.organization_id },
+      temporaryPassword,
+      { exigirTrocaDepois: true },
+    );
+
+    /**
+     * `definirSenha` já derrubou todas as sessões abertas (é o comportamento padrão dele quando
+     * nenhuma sessão é preservada). É o que faz "redefinir a senha de alguém" resolver de fato o
+     * caso em que a conta foi comprometida, em vez de só adicionar uma segunda credencial válida.
+     */
+    return { id: target.id, email: target.email, name: target.name, temporaryPassword };
+  }
+
+  /**
    * Auto-atualização do PRÓPRIO perfil (`PATCH /users/me`, telefone/cargo — usados na
    * assinatura de e-mail). Diferente de `updateUserAssignment` (admin edita OUTRO
    * usuário): aqui resolve o alvo por e-mail do token (`ViewerEmail`), mesmo mecanismo já
-   * usado por `communications.service.ts#resolveViewer` — nunca `tenantContext.userId`
-   * (`sub` do Keycloak, espaço de UUID diferente de `users.id`).
+   * usado por `communications.service.ts#resolveViewer`. (Até a F4 esse rodeio era obrigatório
+   * porque `tenantContext.userId` carregava o `sub` do Keycloak, de outro espaço de UUID; agora
+   * ele É o `users.id` e os dois caminhos dão a mesma pessoa. O e-mail continua valendo.)
    */
   async updateMyProfile(
     tenantContext: TenantContext,
@@ -388,13 +470,20 @@ export class UsersTeamsService {
   // ---------------------------------------------------------------------------------------
 
   /**
-   * Desativa um usuário: revoga a sessão no Keycloak, desabilita a conta lá, marca `inativo`
-   * aqui (o `JwtAuthGuard` recusa token já emitido a partir deste instante) e, se pedido,
-   * reatribui a carteira inteira para outro usuário ativo.
+   * Desativa um usuário: derruba as sessões abertas, marca `inativo` (o `JwtAuthGuard` recusa
+   * token já emitido a partir deste instante) e, se pedido, reatribui a carteira inteira para
+   * outro usuário ativo.
    *
-   * Keycloak ANTES do banco de propósito: se o banco falhar depois, o acesso já foi cortado
-   * no provedor de identidade e o administrador só precisa repetir a operação. A ordem
-   * inversa deixaria uma janela em que a linha diz "inativo" mas a sessão continua viva.
+   * F4: as sessões são revogadas ANTES do banco, pela mesma razão que o Keycloak vinha antes —
+   * se o UPDATE falhar depois, o acesso já foi cortado e o administrador só repete a operação;
+   * a ordem inversa deixaria uma janela em que a linha diz "inativo" e a sessão continua viva.
+   *
+   * O cuidado de escopo que existia aqui deixou de ser necessário, e vale dizer por quê: a conta
+   * do Keycloak era GLOBAL do realm, então desabilitá-la a partir de um tenant tirava o acesso
+   * da pessoa em todos os outros — daí `detachUserFromOrganization` e seus dois modos. Agora a
+   * credencial é a linha de `users`, que já é por organização: desativar aqui não alcança
+   * nenhuma outra, por construção. É o mesmo achado de segurança, resolvido pelo modelo em vez
+   * de por um caso especial.
    */
   async deactivateUser(
     tenantContext: TenantContext,
@@ -411,16 +500,7 @@ export class UsersTeamsService {
     await this.assertNotSelf(tenantContext, target, "desativar");
     await this.precheckNotLastOrgAdmin(tenantContext, target);
 
-    const keycloakUserId = await this.keycloakAdmin.findUserIdByUsername(target.email);
-    // Escopado à organização: se a mesma conta de identidade também pertence a outro tenant,
-    // ela é apenas desassociada daqui — desabilitar derrubaria o acesso da pessoa lá também
-    // (achado ALTO da revisão de segurança desta fase).
-    const identity = keycloakUserId
-      ? await this.keycloakAdmin.detachUserFromOrganization(
-          keycloakUserId,
-          tenantContext.organizationId,
-        )
-      : null;
+    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
 
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertNotLastOrgAdmin(trx, target);
@@ -449,14 +529,22 @@ export class UsersTeamsService {
 
       return {
         ...row,
-        keycloakSessionRevoked: identity?.mode === "disabled",
-        keycloakDetachedFromOrganization: identity?.mode === "detached",
+        // F4: o nome do campo mudou junto com o mecanismo. `keycloakSessionRevoked` afirmava algo
+        // sobre um sistema que este produto já não usa; manter o nome antigo apontando para
+        // outro efeito seria pior do que renomear (`apps/web/src/api/users-teams.ts` acompanha).
+        sessoesRevogadas: true,
         reassigned,
       };
     });
   }
 
-  /** Desfaz a desativação: reabilita no Keycloak e volta o status. Não reverte reatribuição. */
+  /**
+   * Desfaz a desativação: volta o status. Não reverte reatribuição.
+   *
+   * F4: não há mais "reabilitar a conta lá fora" — `users.status` É o interruptor, e a senha
+   * continua sendo a mesma que a pessoa tinha (o hash nunca foi apagado na desativação; só na
+   * remoção, que é terminal). Quem foi desativado e voltou entra com a senha de antes.
+   */
   async reactivateUser(tenantContext: TenantContext, userId: string) {
     const target = await this.loadTargetUser(tenantContext, userId);
     if (target.status === "removido") {
@@ -482,16 +570,13 @@ export class UsersTeamsService {
         .executeTakeFirstOrThrow(),
     );
 
-    const keycloakUserId = await this.keycloakAdmin.findUserIdByUsername(target.email);
-    if (keycloakUserId) {
-      await this.keycloakAdmin.enableUser(keycloakUserId);
-    }
-    return { ...row, keycloakEnabled: keycloakUserId !== null };
+    return row;
   }
 
   /**
-   * Remoção terminal: apaga a conta no Keycloak, reatribui a carteira e substitui os dados
-   * pessoais da linha por marcadores, mantendo `users.id` vivo — é FK de ~20 colunas de
+   * Remoção terminal: apaga a CREDENCIAL (hash da senha e histórico de reuso inteiro), derruba
+   * as sessões, reatribui a carteira e substitui os dados pessoais da linha por marcadores,
+   * mantendo `users.id` vivo — é FK de ~20 colunas de
    * histórico (`created_by_user_id`, `audit_log.actor_user_id`…), e um DELETE real
    * transformaria toda a trilha de "quem fez o quê" em `null`. O e-mail anonimizado carrega o
    * próprio id porque `users_org_email_key` continua valendo (migration 0037).
@@ -506,13 +591,7 @@ export class UsersTeamsService {
     await this.assertNotSelf(tenantContext, target, "remover");
     await this.precheckNotLastOrgAdmin(tenantContext, target);
 
-    const keycloakUserId = await this.keycloakAdmin.findUserIdByUsername(target.email);
-    // A conta só é APAGADA se pertencer exclusivamente a esta organização; caso contrário é
-    // desassociada, preservando o acesso da pessoa nos outros tenants (achado ALTO da revisão
-    // de segurança desta fase).
-    const identity = keycloakUserId
-      ? await this.keycloakAdmin.deleteUserIfExclusive(keycloakUserId, tenantContext.organizationId)
-      : null;
+    await this.auth.revogarSessoesDoUsuario(userId, "desativacao");
 
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.assertNotLastOrgAdmin(trx, target);
@@ -545,15 +624,33 @@ export class UsersTeamsService {
           removed_by_user_id: tenantContext.actorUserId ?? null,
           deactivated_at: new Date().toISOString(),
           deactivated_by_user_id: tenantContext.actorUserId ?? null,
+          /**
+           * F4: a credencial vai junto com os dados pessoais. `password_hash` nulo é o estado de
+           * "conta sem senha" — `comparePasswords` recusa, e o login responde a mesma coisa que
+           * para uma senha errada. Era o `deleteUser` no realm; agora é uma coluna.
+           *
+           * `must_change_password` volta a `false` de propósito: deixá-lo `true` numa conta que
+           * não pode mais entrar seria afirmar uma pendência que nunca será cumprida.
+           */
+          password_hash: null,
+          password_changed_at: null,
+          must_change_password: false,
         })
         .where("id", "=", userId)
         .returning(["id", "name", "email", "status", "removed_at as removedAt"])
         .executeTakeFirstOrThrow();
 
+      /**
+       * O histórico de reuso inteiro sai. Guardar o hash das senhas antigas de alguém que foi
+       * removido é material de senha sem nenhum uso possível — a verificação de reuso só existe
+       * para contas que ainda trocam de senha. É a mesma regra que a poda aplica todo dia,
+       * levada ao caso terminal.
+       */
+      await trx.deleteFrom("password_history").where("user_id", "=", userId).execute();
+
       return {
         ...row,
-        keycloakAccountDeleted: identity?.deleted === true,
-        keycloakDetachedFromOrganization: identity !== null && !identity.deleted,
+        credencialApagada: true,
         reassigned,
       };
     });
@@ -688,9 +785,10 @@ export class UsersTeamsService {
    * e ambas passavam — deixando a organização sem administrador nenhum.
    */
   /**
-   * Mesma regra, avaliada ANTES de tocar no Keycloak: sem isto, uma tentativa inválida já
-   * teria desabilitado a conta no provedor de identidade antes de a transação recusar. Não
-   * substitui a checagem transacional — é a que evita efeito colateral externo no caso comum.
+   * Mesma regra, avaliada ANTES de derrubar as sessões: sem isto, uma tentativa inválida já
+   * teria expulsado a pessoa de todas as sessões abertas antes de a transação recusar. Não
+   * substitui a checagem transacional — é a que evita efeito colateral no caso comum. (Era
+   * "antes de tocar no Keycloak"; o efeito colateral mudou de lugar, não deixou de existir.)
    */
   private async precheckNotLastOrgAdmin(
     tenantContext: TenantContext,
@@ -737,10 +835,11 @@ export class UsersTeamsService {
   // E-mail mestre por tenant (Fase 9 do doc 14, D32) — quem é responsável por gerenciar a
   // instalação. Reaproveita o 'role'=org_admin já existente (CHECK na migration 0064): não
   // é um nível de permissão novo, é um marcador de responsabilidade sobre um admin que já
-  // existe. NÃO tem relação com a regra de exclusividade de conta operacional por tenant
-  // ('ensureUser'/'countUserOrganizations' em KeycloakAdminService) — essa regra continua
-  // valendo para toda conta, inclusive o e-mail mestre; ver o relatório de fechamento da fase
-  // para o raciocínio completo de por que essa exceção NÃO foi implementada.
+  // existe. NÃO tem relação com a regra de exclusividade de e-mail por instalação (que na F4
+  // passou a ser `AuthService.emailJaUsadoEmOutraOrganizacao`, sobre o Postgres, em vez de
+  // 'countUserOrganizations' no realm) — essa regra continua valendo para toda conta, inclusive
+  // o e-mail mestre; ver o relatório de fechamento da fase para o raciocínio completo de por que
+  // essa exceção NÃO foi implementada.
   // ---------------------------------------------------------------------------------------
 
   /**

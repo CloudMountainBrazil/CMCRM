@@ -19,6 +19,7 @@ import { AiRunsModule } from "./modules/ai-runs/ai-runs.module.js";
 import { AnalyticsModule } from "./modules/analytics/analytics.module.js";
 import { ApprovalsModule } from "./modules/approvals/approvals.module.js";
 import { AuditModule } from "./modules/audit/audit.module.js";
+import { AuthModule } from "./modules/auth/auth.module.js";
 import { BillingModule } from "./modules/billing/billing.module.js";
 import { CommunicationsModule } from "./modules/communications/communications.module.js";
 import { CompaniesModule } from "./modules/companies/companies.module.js";
@@ -74,6 +75,10 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     // (`Global()` interno do pacote), a ordem aqui não afeta o boot.
     ObservabilityLoggerModule,
     DbModule,
+    // F4 do doc 17: a autenticação própria. Antes de `IdentityModule` porque é dele que
+    // `IdentityModule` depende agora (o `JwtAuthGuard` verifica o token com `SessionTokenService`),
+    // e não o contrário — o Nest não exige a ordem, a leitura sim.
+    AuthModule,
     IdentityModule,
     PermissionsModule,
     UsersTeamsModule,

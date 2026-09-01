@@ -1,5 +1,5 @@
 import { createRoute, redirect } from "@tanstack/react-router";
-import { getActiveUser } from "../../auth/oidc.js";
+import { getActiveUser } from "../../auth/sessao.js";
 import { AppShellLayout } from "../../pages/AppShellLayout.js";
 import { rootRoute } from "../root.js";
 

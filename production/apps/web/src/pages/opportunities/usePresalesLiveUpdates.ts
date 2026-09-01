@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { getActiveUser } from "../../auth/oidc.js";
+import { getActiveUser } from "../../auth/sessao.js";
 import { API_BASE_URL } from "../../api/base-url.js";
 
 /**
@@ -8,7 +8,7 @@ import { API_BASE_URL } from "../../api/base-url.js";
  *
  * ## Por que não `EventSource` nativo
  *
- * A autenticação deste app é Bearer token, guardado pelo `oidc-client` e lido por
+ * A autenticação deste app é Bearer token, guardado por `auth/sessao.ts` e lido por
  * `getActiveUser()` — não é cookie. `EventSource` do browser não aceita header customizado, e
  * levar o token pela URL como query param vazaria segredo em log de acesso, histórico do
  * navegador e `Referer` de qualquer link clicado a partir da página. Este hook lê o stream com

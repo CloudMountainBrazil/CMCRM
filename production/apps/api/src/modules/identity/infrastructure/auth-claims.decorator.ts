@@ -1,6 +1,6 @@
 import { createParamDecorator, type ExecutionContext } from "@nestjs/common";
 import type { FastifyRequest } from "fastify";
-import type { CmcrmTokenClaims } from "./keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../../auth/token-claims.js";
 
 export const AuthClaims = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): CmcrmTokenClaims => {

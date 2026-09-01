@@ -7,7 +7,7 @@
  * quem abrisse o CMCRM pelo Tailscale carregava a tela e travava na primeira chamada, barrado
  * pelo CORS — a origem era o nome do Tailscale, e a API só autorizava a da LAN.
  *
- * A regra é a mesma usada em `auth/oidc.ts`: trocar SÓ o hostname, preservando protocolo, porta
+ * A regra é a mesma que `auth/oidc.ts` usava antes da F4: trocar SÓ o hostname, preservando protocolo, porta
  * e caminho do valor configurado. A API escuta numa porta própria (3000) sob o caminho `/api`,
  * e nada disso muda com a rota.
  *

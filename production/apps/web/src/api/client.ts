@@ -1,4 +1,4 @@
-import { getActiveUser } from "../auth/oidc.js";
+import { getActiveUser, esquecerSessao } from "../auth/sessao.js";
 import { generateRequestId, generateTraceparent } from "../observability/trace-propagation.js";
 import { API_BASE_URL } from "./base-url.js";
 
@@ -24,6 +24,33 @@ function withTraceHeaders(headers: Headers): void {
  * (`xhr.onerror`, ver `apiUploadWithProgress`); esta fase a estende para o resto.
  */
 export const SEM_RESPOSTA_DO_SERVIDOR = 0;
+
+/**
+ * F4 do doc 17 — as duas respostas do servidor que a tela não deve tratar caso a caso.
+ *
+ * **403 com `PASSWORD_CHANGE_REQUIRED`**: o gate único (`JwtAuthGuard`) recusa TODA rota de quem
+ * precisa trocar a senha — por ordem de um administrador ou por vencimento da política. Nenhuma
+ * tela tem o que fazer com isso a não ser levar a pessoa ao formulário de senha, e esperar que
+ * cada uma se lembre disso é a receita para uma delas mostrar "erro ao carregar" para sempre.
+ *
+ * **401**: a sessão acabou (refresh recusado, token adulterado, conta desativada no meio do
+ * caminho). `getActiveUser()` já apaga a sessão local quando a renovação falha; isto cobre o
+ * outro lado — o servidor recusando um token que o navegador ainda considerava bom.
+ *
+ * A guarda de caminho existe para não entrar em laço: uma recusa VINDA da própria tela de senha
+ * não pode redirecionar de volta para ela.
+ */
+function redirecionarSeForGateDeSessao(status: number, corpo: { code?: string }): void {
+  const caminhoAtual = window.location.pathname;
+  if (status === 403 && corpo.code === "PASSWORD_CHANGE_REQUIRED") {
+    if (caminhoAtual !== "/senha") window.location.assign("/senha");
+    return;
+  }
+  if (status === 401) {
+    esquecerSessao();
+    if (caminhoAtual !== "/login" && caminhoAtual !== "/senha") window.location.assign("/login");
+  }
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -74,7 +101,11 @@ async function request<T>(path: string, init: RequestInit & { auth?: boolean } =
   }
   const response = await buscar(`${API_BASE_URL}${path}`, { ...rest, headers });
   if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { message?: string | string[] };
+    const body = (await response.json().catch(() => ({}))) as {
+      message?: string | string[];
+      code?: string;
+    };
+    redirecionarSeForGateDeSessao(response.status, body);
     const message = Array.isArray(body.message)
       ? body.message.join("; ")
       : (body.message ?? `${rest.method ?? "GET"} ${path} -> ${response.status}`);

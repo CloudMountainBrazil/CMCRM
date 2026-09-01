@@ -49,6 +49,7 @@
     "kysely": "0.29.4",
     "nestjs-pino": "4.6.1",
     "nodemailer": "^9.0.5",
+    "password-policy": "workspace:*",
     "pdfjs-dist": "6.2.108",
     "pino": "10.3.1",
     "pino-http": "11.0.0",

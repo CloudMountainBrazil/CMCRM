@@ -28,6 +28,7 @@ import {
   MasterEmailButton,
   ReactivateUserButton,
   RemoveUserDialog,
+  ResetPasswordButton,
 } from "./UserLifecycleDialogs.js";
 
 /** Concordância de número — "1 usuários ativos" é o tipo de detalhe que denuncia tela gerada. */
@@ -203,6 +204,11 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
                                   {user.role === "org_admin" && !user.isMasterEmail ? (
                                     <MasterEmailButton user={user} onDone={data.refetch} />
                                   ) : null}
+                                  {/* F4 do doc 17: só para conta ativa ou com convite pendente —
+                                      redefinir a senha de quem está desativado criaria uma
+                                      credencial que não entra em lugar nenhum (o servidor recusa,
+                                      e esconder o botão evita o 400 previsível). */}
+                                  <ResetPasswordButton user={user} onDone={data.refetch} />
                                   <DeactivateUserDialog
                                     user={user}
                                     users={users}

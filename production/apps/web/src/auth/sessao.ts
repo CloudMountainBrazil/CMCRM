@@ -1,0 +1,218 @@
+import { API_BASE_URL } from "../api/base-url.js";
+
+/**
+ * F4 do doc 17 (01/09/2026) — A SESSÃO DO NAVEGADOR, sem OIDC.
+ *
+ * Este arquivo substitui `auth/oidc.ts`, que sumiu. Ele mantém de propósito a MESMA superfície
+ * (`getActiveUser`, `signOut`) que os onze arquivos consumidores já usavam — `api/client.ts`,
+ * `api/documents.ts`, os dois canais SSE, `routes/app/shell.tsx`, `shell/Sidebar.tsx` — para que
+ * a troca de mecanismo não vire uma reescrita de onze arquivos. `user.access_token` continua
+ * sendo o campo, pelo mesmo motivo.
+ *
+ * O que saiu: `signIn()` não redireciona mais para lugar nenhum. A coleta de credencial deixou de
+ * acontecer numa tela hospedada e passou a acontecer em `LoginPage`, aqui dentro do app.
+ *
+ * ## Onde os tokens ficam, e por que aqui
+ *
+ * `sessionStorage`, que é onde o `oidc-client-ts` já os guardava (`WebStorageStateStore` sobre
+ * `window.sessionStorage`). Não é a escolha mais forte que existe — um cookie `HttpOnly` estaria
+ * fora do alcance de XSS —, mas é a mesma propriedade de antes, e trocar o armazenamento no mesmo
+ * passo em que se troca o mecanismo inteiro misturaria duas mudanças com riscos diferentes. O
+ * cookie `HttpOnly` fica registrado como melhoria no doc 22, com o que ele exigiria (CSRF em toda
+ * escrita, e os dois canais SSE que hoje mandam `Authorization` à mão).
+ *
+ * Fechar a aba encerra a sessão do navegador — comportamento que já era o de antes.
+ *
+ * ## A renovação, e a corrida que ela evita
+ *
+ * `getActiveUser()` é chamado antes de CADA requisição, e várias saem juntas quando uma tela
+ * carrega. Se cada uma disparasse o próprio refresh, todas menos a primeira apresentariam um
+ * token já rotacionado — e o servidor, com razão, trataria isso como reuso e derrubaria a sessão
+ * inteira (`AuthService.refresh`). `renovacaoEmCurso` faz as concorrentes esperarem a mesma
+ * promise. É o bug que o desenho do servidor torna barulhento em vez de silencioso, e é por isso
+ * que ele está resolvido aqui e não descoberto em produção.
+ */
+const CHAVE = "cmcrm.sessao";
+
+/**
+ * Renova com folga, e não no vencimento: uma requisição que sai com 3 segundos de token restante
+ * chega expirada se a rede estiver lenta. Trinta segundos é maior que qualquer round-trip normal.
+ */
+const FOLGA_MS = 30_000;
+
+export interface UsuarioDaSessao {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  organizationId: string;
+}
+
+interface SessaoGuardada {
+  access_token: string;
+  refresh_token: string;
+  /** Epoch ms. */
+  expira_em: number;
+  usuario: UsuarioDaSessao;
+}
+
+interface RespostaDeSessao {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+  mustChangePassword: boolean;
+  user: UsuarioDaSessao;
+}
+
+let renovacaoEmCurso: Promise<SessaoGuardada | null> | null = null;
+
+function ler(): SessaoGuardada | null {
+  try {
+    const bruto = window.sessionStorage.getItem(CHAVE);
+    if (!bruto) return null;
+    const dados = JSON.parse(bruto) as SessaoGuardada;
+    if (!dados.access_token || !dados.refresh_token) return null;
+    return dados;
+  } catch {
+    // JSON corrompido, storage bloqueado (modo privado de alguns navegadores): tratar como
+    // "não há sessão" é a única resposta útil — lançar aqui derrubaria o app no boot.
+    return null;
+  }
+}
+
+function gravar(sessao: SessaoGuardada | null): void {
+  try {
+    if (sessao) window.sessionStorage.setItem(CHAVE, JSON.stringify(sessao));
+    else window.sessionStorage.removeItem(CHAVE);
+  } catch {
+    /* storage indisponível: a sessão vale só para esta página, e é melhor que não valer nada. */
+  }
+}
+
+function daResposta(resposta: RespostaDeSessao): SessaoGuardada {
+  return {
+    access_token: resposta.accessToken,
+    refresh_token: resposta.refreshToken,
+    expira_em: Date.now() + resposta.expiresIn * 1000,
+    usuario: resposta.user,
+  };
+}
+
+async function pedir<T>(caminho: string, corpo: unknown): Promise<T> {
+  const resposta = await fetch(`${API_BASE_URL}${caminho}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corpo),
+  });
+  if (!resposta.ok) {
+    const dados = (await resposta.json().catch(() => ({}))) as { message?: string | string[] };
+    const mensagem = Array.isArray(dados.message) ? dados.message.join("; ") : dados.message;
+    throw new ErroDeEntrada(resposta.status, mensagem ?? "não foi possível concluir a entrada");
+  }
+  return (await resposta.json()) as T;
+}
+
+export class ErroDeEntrada extends Error {
+  readonly status: number;
+  constructor(status: number, mensagem: string) {
+    super(mensagem);
+    this.status = status;
+  }
+}
+
+/**
+ * Entra com e-mail e senha. Devolve `mustChangePassword` para a tela decidir se manda a pessoa
+ * para o formulário de senha nova antes de qualquer outra coisa — a sessão já está gravada nos
+ * dois casos, porque é com ela que a troca obrigatória é feita.
+ */
+export async function entrar(
+  email: string,
+  senha: string,
+): Promise<{ mustChangePassword: boolean; usuario: UsuarioDaSessao }> {
+  const resposta = await pedir<RespostaDeSessao>("/auth/login", { email, senha });
+  gravar(daResposta(resposta));
+  return { mustChangePassword: resposta.mustChangePassword, usuario: resposta.user };
+}
+
+/**
+ * A sessão ativa, renovando por baixo quando o access token está perto de vencer.
+ *
+ * Mesmo nome e mesmo formato de retorno de antes (`{ access_token }`), porque é o que os onze
+ * consumidores esperam. `null` significa "não há sessão" e é o sinal para o guard de rota mandar
+ * a pessoa para `/login`.
+ */
+export async function getActiveUser(): Promise<SessaoGuardada | null> {
+  const sessao = ler();
+  if (!sessao) return null;
+  if (sessao.expira_em - FOLGA_MS > Date.now()) return sessao;
+
+  // Uma renovação por vez — ver o comentário do cabeçalho sobre reuso de refresh token.
+  renovacaoEmCurso ??= renovar(sessao.refresh_token).finally(() => {
+    renovacaoEmCurso = null;
+  });
+  return renovacaoEmCurso;
+}
+
+async function renovar(refreshToken: string): Promise<SessaoGuardada | null> {
+  try {
+    const resposta = await pedir<RespostaDeSessao>("/auth/refresh", { refreshToken });
+    const nova = daResposta(resposta);
+    gravar(nova);
+    return nova;
+  } catch {
+    // Refresh recusado é sessão acabada — apagar aqui evita que a próxima chamada tente de novo
+    // com o mesmo token morto e receba a mesma recusa, em laço.
+    gravar(null);
+    return null;
+  }
+}
+
+/** Quem está na sessão, sem ir à rede. `null` antes de entrar. */
+export function usuarioDaSessao(): UsuarioDaSessao | null {
+  return ler()?.usuario ?? null;
+}
+
+/**
+ * Encerra a sessão neste navegador E no servidor.
+ *
+ * Avisar o servidor importa: sem isso a linha em `user_sessions` continuaria válida até vencer, e
+ * um refresh token copiado antes do logout continuaria renovando. A falha do aviso não impede a
+ * saída local — quem clicou em sair tem de sair.
+ */
+export async function signOut(): Promise<void> {
+  const sessao = ler();
+  gravar(null);
+  if (!sessao) return;
+  try {
+    await fetch(`${API_BASE_URL}/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: sessao.refresh_token }),
+      keepalive: true,
+    });
+  } catch {
+    /* rede fora: a sessão local já foi apagada, que é o que a pessoa pediu. */
+  }
+}
+
+/**
+ * Apaga a sessão local sem avisar o servidor.
+ *
+ * Diferente de `signOut()`: aqui não há o que avisar — é o caminho de quando o SERVIDOR já
+ * recusou o token (401 em `api/client.ts`). Mandar um logout com um token que acabou de ser
+ * recusado só gastaria uma requisição para receber a mesma recusa.
+ */
+export function esquecerSessao(): void {
+  gravar(null);
+}
+
+/** Depois de trocar a senha, a sessão em curso continua valendo — o servidor a preserva. */
+export function marcarSenhaTrocada(): void {
+  /*
+   * Nada a fazer no armazenamento: `POST /auth/change-password` mantém a sessão que fez a troca
+   * (é o `sid` que ela manda), e o gate deixa de acusar na próxima requisição porque
+   * `must_change_password` virou `false` no banco. Esta função existe para o ponto de chamada
+   * ficar explícito na tela, e para haver um lugar óbvio caso um dia a troca passe a exigir
+   * reautenticação.
+   */
+}

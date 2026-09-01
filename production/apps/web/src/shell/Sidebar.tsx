@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { DropdownMenu } from "radix-ui";
-import { signOut } from "../auth/oidc.js";
+import { signOut } from "../auth/sessao.js";
 import { ALL_NAV_ITEMS, NAV_ADMIN, NAV_GROUPS, NAV_TOP, type NavItem } from "./nav.js";
 import type { NavCounts, ShellOrganization, ShellUser } from "./useSession.js";
 import { CollapseIcon, MoreIcon, OrgMark } from "./icons.js";

@@ -5,7 +5,7 @@ import type { Kysely } from "kysely";
 import type { Database, TenantContext } from "db";
 import { montarPlanoDeAtualizacao, refComparavel, type PlanoDeAtualizacao } from "update-plan";
 import { KYSELY_DB } from "../../db/db.module.js";
-import type { CmcrmTokenClaims } from "../identity/infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { temPapelDeOperador } from "../permissions/platform-operator.guard.js";
 import { SubscriptionService } from "./subscription.service.js";
 

@@ -4,14 +4,23 @@ import { sql, type Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AuthClaims } from "./infrastructure/auth-claims.decorator.js";
-import type { CmcrmTokenClaims } from "./infrastructure/keycloak-jwt.service.js";
+import type { CmcrmTokenClaims } from "../auth/token-claims.js";
 import { JwtAuthGuard } from "./infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "./infrastructure/tenant-context.decorator.js";
 
 /**
- * Prova de ponta a ponta da Fase 0 (doc 10 §3): token real → JwtAuthGuard (JWKS) →
- * `withTenant()` → RLS real do Postgres — mesma cadeia provada no Spike 3 (ADR 0004
- * §3.1.1), agora dentro do backend de produção real, não de um script standalone.
+ * `GET /session` — o `GET /me` deste produto. É a rota que o front chama ao carregar a página
+ * para decidir se há sessão, e por isso ela é um dos lugares que "decidem autenticação".
+ *
+ * Prova de ponta a ponta da Fase 0 (doc 10 §3): token real → `JwtAuthGuard` → `withTenant()` →
+ * RLS real do Postgres. A F4 trocou a primeira etapa (o token agora é emitido e conferido por
+ * `SessionTokenService`, não mais pelo JWKS do realm) e não mexeu em nenhuma das outras.
+ *
+ * **O gate de senha desta rota é o do guard, e não um segundo caminho.** Nos outros dois produtos
+ * o `GET /me` resolvia a sessão POR CONTA PRÓPRIA, fora do middleware, e foi exatamente por isso
+ * que ficou sem o gate até a F1/F2. Aqui não existe esse desvio: `@UseGuards(JwtAuthGuard)` é o
+ * único caminho, e o guard já recusa com `PASSWORD_CHANGE_REQUIRED`. Procurar o equivalente antes
+ * de inventar um segundo gate foi o item 5 do prompt da F4 — o equivalente é o guard.
  */
 @ApiTags("identity")
 @Controller("session")
@@ -49,7 +58,9 @@ export class IdentityController {
         : undefined;
 
       // Fase 1 (doc 10 §3): flip real de "convite-pendente" -> "ativo" no primeiro login
-      // bem sucedido — inline aqui (não em users-teams) porque é a MESMA transação/query
+      // bem sucedido. F4: quem chega aqui com convite pendente já trocou a senha temporária
+      // (o guard não deixaria passar antes disso), então "primeiro login bem sucedido"
+      // continua querendo dizer exatamente o que dizia — inline aqui (não em users-teams) porque é a MESMA transação/query
       // que já carrega o usuário para a sessão, e importar UsersTeamsModule aqui criaria um
       // ciclo (users-teams já importa identity, para JwtAuthGuard). Idempotente.
       if (user && user.status === "convite-pendente") {

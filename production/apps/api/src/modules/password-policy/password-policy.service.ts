@@ -23,11 +23,29 @@ import type { UpdatePasswordPolicyDto } from "./dto/update-password-policy.dto.j
  * uma consulta fora do contexto não devolve linha nenhuma em vez de devolver a de outra
  * organização.
  */
+/**
+ * F4: `lerPolitica()` passou a entrar no caminho de TODA requisição autenticada — é o `JwtAuthGuard`
+ * perguntando se a senha venceu. Uma consulta a mais por request, para ler sete valores que quase
+ * nunca mudam, é custo sem contrapartida.
+ *
+ * 30 segundos é o atraso máximo entre salvar na tela e a regra valer noutro processo; a gravação
+ * limpa a entrada da organização que gravou, então quem salvou vê o efeito na hora. Mesmo desenho,
+ * mesmo TTL e mesmo motivo do `politicaDeSenhaRepo.ts` do PreSales — inclusive o de o cache morar
+ * aqui, no dono da leitura E da gravação: um cache no consumidor nunca saberia que o administrador
+ * mudou de ideia.
+ */
+const TTL_DO_CACHE_MS = 30_000;
+
 @Injectable()
 export class PasswordPolicyService {
+  private readonly cache = new Map<string, { politica: PoliticaDeSenha; lidaEm: number }>();
+
   constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
 
   async lerPolitica(tenantContext: TenantContext): Promise<PoliticaDeSenha> {
+    const emCache = this.cache.get(tenantContext.organizationId);
+    if (emCache && Date.now() - emCache.lidaEm < TTL_DO_CACHE_MS) return emCache.politica;
+
     const linha = await withTenant(this.db, tenantContext, (trx) =>
       trx
         .selectFrom("password_policies")
@@ -42,15 +60,24 @@ export class PasswordPolicyService {
         ])
         .executeTakeFirst(),
     );
-    return linha ?? POLITICA_PADRAO;
+    const politica = linha ?? POLITICA_PADRAO;
+    this.cache.set(tenantContext.organizationId, { politica, lidaEm: Date.now() });
+    return politica;
+  }
+
+  /** Chamada pela própria gravação. Exposta porque um teste precisa poder zerar o estado. */
+  limparCache(organizationId?: string): void {
+    if (organizationId) this.cache.delete(organizationId);
+    else this.cache.clear();
   }
 
   /**
    * A resposta carrega a política, os LIMITES e os requisitos já avaliados contra a string vazia.
    *
-   * Os requisitos vêm do servidor prontos porque no CMCRM a tela NÃO avalia senha nenhuma: quem
-   * troca senha aqui ainda é o Keycloak (até a F4). Mandar a lista pronta evita uma cópia das
-   * regras no front que não teria nada a fazer com ela hoje.
+   * Os requisitos vêm do servidor já avaliados contra a string vazia — é a lista "antes de digitar
+   * qualquer coisa". F4: a tela agora TAMBÉM avalia, enquanto se digita, com a MESMA função
+   * (`requisitosDaPolitica`, do pacote `password-policy`, importado dos dois lados). Não é
+   * duplicação: é a mesma função rodando nos dois lugares, e quem RECUSA continua sendo a rota.
    */
   async lerPoliticaParaTela(tenantContext: TenantContext) {
     const politica = await this.lerPolitica(tenantContext);
@@ -98,6 +125,10 @@ export class PasswordPolicyService {
         .values({ organization_id: tenantContext.organizationId, ...valores })
         .execute();
     });
+
+    // Antes do return, e não depois: quem acabou de salvar tem de ver a regra nova valendo na
+    // próxima requisição, não daqui a meio minuto.
+    this.limparCache(tenantContext.organizationId);
 
     return {
       politica: nova,
