@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Captura da tela de Usuários com o e-mail mestre (Fase 9, doc 14 §6.2 passo 1). Não é teste
@@ -49,7 +49,7 @@ test("captura a tela de Usuários com o e-mail mestre em 3 breakpoints", async (
    * vezes submetia a primeira com a senha vazia e colhia uma falha de autenticação real, num
    * realm com `bruteForceProtected: true`. `entrarComCredencial` submete uma vez só.
    */
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, adminPassword);
   await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
 

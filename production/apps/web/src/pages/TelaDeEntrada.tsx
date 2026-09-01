@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import logoLockup from "../assets/logo-lockup.png";
 import logoLockupDark from "../assets/logo-lockup-dark.png";
+import { getMarcaPublica, type MarcaPublicaDto } from "../api/platform-operations.js";
 
 /**
  * A moldura das telas de ENTRADA deste app — `/login` e `/callback`.
@@ -19,7 +20,41 @@ import logoLockupDark from "../assets/logo-lockup-dark.png";
  * Componente compartilhado, e não a mesma marcação copiada nos dois arquivos, porque foi
  * justamente a cópia que deixou as duas divergirem da tela real sem ninguém perceber.
  */
+
+/**
+ * A marca do cliente desta instalação, se houver — e NUNCA um motivo para a tela não montar.
+ *
+ * Estado inicial `null` = a tela é exatamente a de sempre. O bloco só aparece depois que a
+ * resposta chega com marca. Não há `carregando`, não há esqueleto e não há mensagem de erro: os
+ * três estados que sobram de uma consulta que falha ("não sei ainda", "não deu", "não há") levam
+ * à mesma tela, e inventar uma diferença visível entre eles só daria à tela de entrada uma forma
+ * de ficar feia por causa de um heartbeat.
+ *
+ * `catch` que engole de propósito — inclusive rede fora, que é o cenário em que esta tela mais
+ * aparece. `vivo` evita `setState` depois que o componente saiu (quem entra rápido troca de tela
+ * antes de a resposta voltar).
+ */
+function useMarcaDaInstalacao(): MarcaPublicaDto | null {
+  const [marca, setMarca] = useState<MarcaPublicaDto | null>(null);
+
+  useEffect(() => {
+    let vivo = true;
+    getMarcaPublica()
+      .then((resposta) => {
+        if (vivo && resposta?.temMarca && resposta.nome) setMarca(resposta);
+      })
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, []);
+
+  return marca;
+}
+
 export function TelaDeEntrada({ children }: { children: ReactNode }) {
+  const marca = useMarcaDaInstalacao();
+
   return (
     <div
       className="relative flex min-h-screen items-center justify-center overflow-hidden bg-cover bg-center px-4"
@@ -76,9 +111,38 @@ export function TelaDeEntrada({ children }: { children: ReactNode }) {
 
       {/* Rodapé de marca, na mesma anatomia do tema do Keycloak: rótulo minúsculo em versalete
           sobre a marca da casa, num scrim escuro — escuro nos dois temas, porque o vídeo atrás
-          dele também é. O "Licensed to" NÃO entra aqui: ele depende de uma consulta ao CMSaaS
-          sobre a instalação, e esta tela pode estar justamente no meio de uma falha de rede. */}
+          dele também é.
+
+          O "Licensed to" ENTRA aqui a partir da F6 (decisão do dono, 01/09/2026). A objeção
+          anterior — "depende de uma consulta ao CMSaaS, e esta tela pode estar no meio de uma
+          falha de rede" — caiu porque a premissa dela caiu: o CMCRM guarda nome e logo do cliente
+          LOCALMENTE, no snapshot que o heartbeat grava (`platform_installation_status`), e a tela
+          lê a própria API da instalação (`GET /platform-operations/marca-publica`), não o CMSaaS.
+          Nenhuma chamada externa, nenhuma origem nova na CSP — e, se a consulta local falhar ou
+          não houver marca, o bloco simplesmente não existe: a tela é a mesma de antes.
+
+          "Licensed to" e "Powered by" são um par, e ficam nos dois em inglês pelo mesmo motivo
+          que o rodapé nasceu assim — são rótulos de assinatura de marca, os mesmos do tema
+          compartilhado pelos três produtos, não frases da interface (que é toda em português). */}
       <div className="pointer-events-none absolute bottom-5 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-1 rounded-[14px] border border-white/10 bg-[rgba(10,18,32,0.42)] px-[1.15rem] py-[0.6rem] backdrop-blur-[10px]">
+        {marca ? (
+          <>
+            <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
+              Licensed to
+            </span>
+            <div className="flex items-center gap-2">
+              {marca.logoBase64 ? (
+                /* `alt` vazio de propósito: o nome do cliente está escrito ao lado, e um leitor
+                   de tela anunciando os dois leria a mesma informação duas vezes. */
+                <img src={marca.logoBase64} alt="" className="block h-6 w-auto" />
+              ) : null}
+              <span className="font-sans text-[12px] font-semibold leading-tight text-white">
+                {marca.nome}
+              </span>
+            </div>
+            <div aria-hidden="true" className="my-1 h-px w-full bg-white/15" />
+          </>
+        ) : null}
         <span className="font-mono text-[9px] uppercase leading-none tracking-[0.12em] text-white/80">
           Powered by
         </span>

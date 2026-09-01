@@ -7,11 +7,14 @@ import type { Page } from "@playwright/test";
  * (`/realms/cmcrm/protocol/openid-connect/auth`, campos `#username`/`#password`/`#kc-login`).
  * A autenticação voltou para dentro do CMCRM, e `/login` deixou de ser passagem: é a tela.
  *
- * **Os nomes antigos continuam exportados, e de propósito.** Trinta e seis arquivos de spec
- * importam `irParaLoginDoKeycloak` e `entrarComCredencial`; trocar os nomes agora seria uma
- * mudança em 36 arquivos no meio de uma fase que já mexe em 48. Os nomes novos são os corretos
- * (`irParaLogin`, `esperarTelaDeLogin`) e os antigos ficam como apelido, para a F6 migrar
- * enquanto roda a suíte — que é quando dá para verificar que nada quebrou.
+ * **Os dois apelidos que traziam o nome do Keycloak no sufixo saíram na F6, e não há mais apelido
+ * nenhum aqui.** A F4 os manteve exportados para não mexer em dezenas de specs no meio de uma fase
+ * que já mexia em 48. O comentário que ficou no lugar dizia "36 arquivos" e envelheceu sem ninguém
+ * conferir: a contagem real na F6 era 64 arquivos usando o apelido de `irParaLogin` e 5 usando o
+ * de `esperarTelaDeLogin` — 66 arquivos distintos. A substituição foi mecânica e os dois apelidos
+ * foram removidos: um nome que aponta para o provedor de identidade que este produto não usa mais
+ * ensina o lugar errado a quem chega depois, e um número escrito à mão num comentário envelhece
+ * sozinho.
  *
  * O motivo de o helper existir não mudou (doc 19 Fase 2): com o caminho descrito num lugar só,
  * o app pode mudar como quiser que os specs continuam falando de intenção ("leve-me ao login")
@@ -89,14 +92,3 @@ export async function trocarSenhaObrigatoria(
   await page.locator("#senha-confirmacao").fill(senhaNova);
   await page.getByRole("button", { name: "Salvar senha" }).click();
 }
-
-/**
- * @deprecated F4: a tela de login é do produto, não do Keycloak. Use `irParaLogin`. Mantido
- * porque 36 specs importam este nome; a migração é da F6, que roda a suíte e vê o efeito.
- */
-export const irParaLoginDoKeycloak = irParaLogin;
-
-/**
- * @deprecated F4: use `esperarTelaDeLogin`. Ver a nota acima.
- */
-export const esperarTelaDeLoginDoKeycloak = esperarTelaDeLogin;

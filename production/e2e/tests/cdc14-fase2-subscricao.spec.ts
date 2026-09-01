@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { config as carregarEnv } from "dotenv";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md` — provas de fechamento pela tela real.
@@ -68,7 +68,7 @@ test("Subscrição mostra o contrato real, guarda as mensagens do CMSaaS e troca
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
 

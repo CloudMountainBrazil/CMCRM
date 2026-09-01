@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F13 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — não entrega código de
@@ -97,7 +97,7 @@ test("capturas do manual do usuário: aba PreSales (pareado e não pareado), fil
   });
   expect(bootstrap.ok(), await bootstrap.text()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   const token = await tokenDeAcesso(page);

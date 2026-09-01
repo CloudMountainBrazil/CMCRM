@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * doc 19 Fase 3 — "E-mail com anatomia de cliente".
@@ -148,7 +148,7 @@ test("e-mail com anatomia de cliente: De/Para/Cc por mensagem, citação recolhi
     await db.destroy();
   }
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   await page.goto("/app/communications");

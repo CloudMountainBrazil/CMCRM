@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 10 (doc 10 §3), critério de validação central: "um agente real sugere uma ação sobre
@@ -40,7 +40,7 @@ test("agente real (Qualidade do CRM) sugere ação sobre lead real, aprovação 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
@@ -116,7 +116,7 @@ test("produto continua funcional com IA desativada pela organização (sem quebr
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * **Fase 7 do doc 19 — responsividade e acessibilidade viram teste, não afirmação.**
@@ -388,7 +388,7 @@ test.describe("Fase 7 — responsividade e acessibilidade das rotas do App Shell
   let urlDaPessoa: string;
 
   async function entrar(page: Page) {
-    await irParaLoginDoKeycloak(page);
+    await irParaLogin(page);
     await entrarComCredencial(page, adminEmail, adminPassword);
     await page.waitForURL(/\/app(\/|$)/, { timeout: 30_000 });
   }

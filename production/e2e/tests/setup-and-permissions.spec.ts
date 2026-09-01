@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { esperarTelaDeLoginDoKeycloak } from "./helpers/login.js";
+import { esperarTelaDeLogin } from "./helpers/login.js";
 
 /**
  * Fase 1 (doc 10 §3): os 2 critérios de validação da fase, num único fluxo real de ponta a
@@ -51,7 +51,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.waitForURL(/\/login$/, { timeout: 20_000 });
 
   // 2. Login real como o novo administrador (Authorization Code + PKCE, Keycloak real).
-  await esperarTelaDeLoginDoKeycloak(page);
+  await esperarTelaDeLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();
@@ -82,7 +82,7 @@ test("tenant novo criado pela UI de Setup persiste no Postgres, e usuário sem p
   await page.getByRole("button", { name: "Menu do usuário" }).click();
   await page.getByRole("menuitem", { name: "Sair" }).click();
   await page.waitForURL(/\/login$/);
-  await esperarTelaDeLoginDoKeycloak(page);
+  await esperarTelaDeLogin(page);
   await page.locator("#username").fill(invitedEmail);
   await page.locator("#password").fill(temporaryPassword!);
   await page.locator("#kc-login").click();

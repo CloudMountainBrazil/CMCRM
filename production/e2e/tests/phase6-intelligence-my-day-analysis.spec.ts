@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 6 do plano de produção (doc 14 §2) — os **cinco critérios de aceite funcionais**, de
@@ -57,7 +57,7 @@ async function bootstrapOrg(request: APIRequestContext, label: string, cnpj: str
 }
 
 async function login(page: Page, email: string, password: string) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
@@ -89,7 +89,7 @@ async function loginWithForcedPasswordChange(
   temporaryPassword: string,
   newPassword: string,
 ) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(temporaryPassword);
   await page.locator("#kc-login").click();

@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "./client.js";
+import { apiDelete, apiGet, apiPost, apiPublicGet, apiPut } from "./client.js";
 
 export interface PlatformInstallationStatusDto {
   installation_id: string | null;
@@ -22,6 +22,30 @@ export interface PlatformInstallationStatusDto {
 /** Fase 12 (doc 10 §3): `null` quando nenhum heartbeat rodou ainda (worker do Temporal ainda não subiu ou instalação não registrada no CMSaaS) — telas consumidoras tratam como estado vazio real, nunca fabricam dado. */
 export function getPlatformOperationsStatus(): Promise<PlatformInstallationStatusDto | null> {
   return apiGet("/platform-operations/status");
+}
+
+/**
+ * F6 do doc 17 — o "Licensed to" da tela de entrada.
+ *
+ * `temMarca: false` é resposta normal (instalação nova, heartbeat que ainda não rodou, licença
+ * sem nome de cliente), não um erro. Quem chama some com o bloco nos dois casos.
+ */
+export interface MarcaPublicaDto {
+  temMarca: boolean;
+  nome: string | null;
+  logoBase64: string | null;
+}
+
+/**
+ * `apiPublicGet` (sem token) porque é consultada ANTES de qualquer sessão — e porque um `apiGet`
+ * aqui arrastaria `getActiveUser()` e o tratamento de 401 do cliente para dentro da tela de login,
+ * que é o único lugar do produto onde não haver sessão é o estado esperado.
+ *
+ * Mesma origem de todo o resto da API: nada de chamada ao CMSaaS a partir do navegador, nada de
+ * origem nova na CSP.
+ */
+export function getMarcaPublica(): Promise<MarcaPublicaDto> {
+  return apiPublicGet("/platform-operations/marca-publica");
 }
 
 /**

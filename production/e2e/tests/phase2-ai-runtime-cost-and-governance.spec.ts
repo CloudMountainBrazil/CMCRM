@@ -2,7 +2,7 @@ import "dotenv/config";
 import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { createDb, createPool, withTenant } from "db";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 2 do plano de produção (doc 14 §2) — provas reais dos critérios de aceite do runtime
@@ -66,7 +66,7 @@ async function bootstrapOrg(request: APIRequestContext, slug: string, cnpj: stri
 }
 
 async function login(page: Page, email: string, password: string) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(email);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();

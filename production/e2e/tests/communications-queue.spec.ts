@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createHmac } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 5 (doc 10 §3): critério de validação real — "mensagem real aparece na fila real da
@@ -52,7 +52,7 @@ function buildWebhookPayload() {
 }
 
 async function loginAsAdmin(page: import("@playwright/test").Page) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();

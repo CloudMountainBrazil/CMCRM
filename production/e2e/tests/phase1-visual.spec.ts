@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Captura das telas novas/alteradas da Fase 1 (doc 14 §6.2 passo 1: "screenshots em múltiplos
@@ -43,7 +43,7 @@ test("captura as telas da Fase 1 em 3 breakpoints", async ({ page, request }) =>
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();

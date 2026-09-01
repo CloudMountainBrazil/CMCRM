@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { irParaLoginDoKeycloak } from "./helpers/login.js";
+import { irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 17 (doc 12 §3, catálogo de `actionType` expandido): critério central de validação —
@@ -33,7 +33,7 @@ async function bootstrapOrg(request: import("@playwright/test").APIRequestContex
 }
 
 async function loginAsAdmin(page: import("@playwright/test").Page, adminEmail: string, adminPassword: string) {
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await page.locator("#username").fill(adminEmail);
   await page.locator("#password").fill(adminPassword);
   await page.locator("#kc-login").click();

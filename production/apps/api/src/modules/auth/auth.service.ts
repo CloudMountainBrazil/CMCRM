@@ -42,13 +42,12 @@ import { SessionTokenService } from "./session-token.service.js";
  */
 
 /**
- * Hash descartável, de uma senha que ninguém tem, para o caso "e-mail não existe".
- *
- * Sem ele, uma tentativa com e-mail inexistente responde em ~1ms e uma com e-mail real responde
- * em ~100ms (o custo do scrypt) — a diferença é medível pela rede e transforma o login num
- * verificador de e-mails cadastrados. Gerado uma vez no boot, nunca comparado com sucesso.
+ * O custo constante do login deixou de morar aqui na F6: quem o paga é `comparePasswords`, que
+ * roda o MESMO scrypt quando não há hash para comparar. A constante local que existia neste
+ * arquivo cobria só um dos três casos ("e-mail não existe"); os outros dois — conta com
+ * `password_hash` nulo e hash em formato desconhecido — chamavam a função com um hash nulo e
+ * recebiam `false` na hora, com o relógio contando a diferença. Ver `password-hash.ts`.
  */
-const HASH_DE_COMPARACAO_FALSA = "scrypt$00000000000000000000000000000000$" + "0".repeat(128);
 
 const MOTIVOS_DE_REVOGACAO = {
   logout: "logout",
@@ -105,20 +104,32 @@ export class AuthService {
     senha: string,
     meta: MetadadosDaRequisicao = {},
   ): Promise<SessaoEmitida> {
-    const normalizado = email.trim().toLowerCase();
-    const candidatos = await this.candidatosPorEmail(normalizado);
-
-    if (candidatos.length === 0) {
-      // Paga o mesmo custo de um scrypt real antes de recusar — ver HASH_DE_COMPARACAO_FALSA.
-      await comparePasswords(senha, HASH_DE_COMPARACAO_FALSA);
-      throw new UnauthorizedException("e-mail ou senha inválidos");
-    }
+    // Nada aqui confia no formato do que chegou, e o motivo é medido: o `ValidationPipe` global
+    // só valida um DTO quando o `design:paramtypes` existe, e o runtime de DESENVOLVIMENTO
+    // (`tsx`/esbuild) não emite esse metadado — o mesmo achado da Fase 0 que obriga `@Inject()`
+    // explícito em todo construtor. Resultado: em dev o corpo chega cru. Um POST com o campo
+    // errado (`password` em vez de `senha`) devolvia **500** nesta rota, enquanto o mesmo corpo
+    // com um e-mail existente devolvia 401 — e a diferença de status enumera contas.
+    const senhaInformada = typeof senha === "string" ? senha : "";
+    const normalizado = typeof email === "string" ? email.trim().toLowerCase() : "";
+    const candidatos = normalizado ? await this.candidatosPorEmail(normalizado) : [];
 
     const conferidos: UsuarioAutenticavel[] = [];
-    for (const candidato of candidatos) {
-      if (await comparePasswords(senha, candidato.password_hash)) conferidos.push(candidato);
+    if (candidatos.length === 0) {
+      // Sem candidato não há o que comparar, mas o scrypt é pago do mesmo jeito (alvo falso dentro
+      // de `comparePasswords`): o relógio não pode responder o que a mensagem se recusa a
+      // responder.
+      await comparePasswords(senhaInformada, null);
+    } else {
+      for (const candidato of candidatos) {
+        if (await comparePasswords(senhaInformada, candidato.password_hash)) {
+          conferidos.push(candidato);
+        }
+      }
     }
 
+    // Os TRÊS casos chegam aqui iguais — e-mail inexistente, conta com `password_hash` nulo e
+    // senha errada: mesmo status, mesma frase, mesmo custo.
     if (conferidos.length === 0) throw new UnauthorizedException("e-mail ou senha inválidos");
     if (conferidos.length > 1) {
       this.logger.error(
@@ -423,20 +434,23 @@ export class AuthService {
       exigirTrocaDepois: false,
     },
   ): Promise<void> {
+    // Mesmo cuidado do login, pelo mesmo motivo: `violacoesDaPolitica` mede o comprimento da
+    // senha, e um `undefined` ali seria um 500 no lugar do 400 que a política tem a dizer.
+    const nova = typeof senhaNova === "string" ? senhaNova : "";
     const politica = await this.politicas.lerPolitica({
       organizationId: tenantContext.organizationId,
     });
 
-    const violacoes = violacoesDaPolitica(senhaNova, politica);
+    const violacoes = violacoesDaPolitica(nova, politica);
     if (violacoes.length > 0) throw new BadRequestException(mensagemDeViolacao(violacoes));
 
-    if (await this.senhaJaFoiUsada(tenantContext, usuario.id, senhaNova)) {
+    if (await this.senhaJaFoiUsada(tenantContext, usuario.id, nova)) {
       throw new BadRequestException(
         `A senha não pode ser uma das últimas ${politica.historico_de_reuso} já usadas nesta conta.`,
       );
     }
 
-    const hash = await hashPassword(senhaNova);
+    const hash = await hashPassword(nova);
     const agora = new Date().toISOString();
 
     await withTenant(this.db, { organizationId: tenantContext.organizationId }, async (trx) => {
@@ -640,6 +654,13 @@ export class AuthService {
  * não uma senha escolhida por gente — não há dicionário para atacar, e um scrypt por renovação
  * custaria ~100ms num caminho que roda a cada 15 minutos por sessão aberta.
  */
-function hashDoRefresh(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
+function hashDoRefresh(token: unknown): string {
+  // `unknown` pelo mesmo motivo de `comparePasswords`: um corpo sem `refreshToken` chegava aqui
+  // como `undefined`, e `createHash().update(undefined)` lança — 500 em `POST /auth/refresh` e em
+  // `POST /auth/logout`. O hash de uma cadeia vazia não casa com linha nenhuma (todo refresh token
+  // é 32 bytes aleatórios), então `refresh` recusa com "sessão inválida" e `logout` continua sendo
+  // o no-op idempotente que promete ser.
+  return createHash("sha256")
+    .update(typeof token === "string" ? token : "")
+    .digest("hex");
 }

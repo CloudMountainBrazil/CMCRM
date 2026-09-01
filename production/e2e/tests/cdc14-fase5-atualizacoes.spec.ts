@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * Fase 5 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md` (ADR 0013 §2.8) — Administração →
@@ -82,7 +82,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
   });
   expect(bootstrapResponse.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
 
@@ -152,7 +152,7 @@ test("Atualizações mostra versão real, nomeia a latência, exibe o plano por 
     // Token novo: papel de realm viaja dentro do JWT, então o token anterior continua (e deve
     // continuar) sem ele — um papel concedido não pode voltar no tempo para um token já emitido.
     await page.context().clearCookies();
-    await irParaLoginDoKeycloak(page);
+    await irParaLogin(page);
     await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
     await page.waitForURL(/\/app$/);
 

@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 import { E2E_TEST_PASSWORD } from "./helpers/test-credentials.js";
-import { entrarComCredencial, irParaLoginDoKeycloak } from "./helpers/login.js";
+import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
 
 /**
  * F4 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a PROPOSTA na tela do vendedor
@@ -66,7 +66,7 @@ test("a proposta do Pre-Sales aparece na oportunidade, com origem, itens e a tri
   });
   expect(bootstrap.ok()).toBeTruthy();
 
-  await irParaLoginDoKeycloak(page);
+  await irParaLogin(page);
   await entrarComCredencial(page, adminEmail, E2E_TEST_PASSWORD);
   await page.waitForURL(/\/app$/);
   const token = await tokenDeAcesso(page);
