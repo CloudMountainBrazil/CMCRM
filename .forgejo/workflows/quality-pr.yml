@@ -197,6 +197,7 @@ jobs:
         # step aponta pra ela via -Djavax.net.ssl.trustStore, sem tocar no cacerts do sistema.
         run: |
           cp "$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts" /tmp/cacerts-cloudmountain
+          chmod u+w /tmp/cacerts-cloudmountain
           keytool -importcert -noprompt -trustcacerts \
             -alias cloudmountain-sonar-ca \
             -file /tmp/sonar-ca.crt \
