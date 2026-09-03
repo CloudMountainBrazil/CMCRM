@@ -173,12 +173,17 @@ jobs:
       volumes:
         - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
-    env:
-      NODE_EXTRA_CA_CERTS: /tmp/forge-ca.crt
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # Achado real da Fase 5: esta imagem tem git, entao actions/checkout@v4 usa o fetch
+      # via git (nao o download por API/Node) — e o git NAO respeita NODE_EXTRA_CA_CERTS,
+      # so o metodo de download por API respeita. Checkout manual como nos outros 3 jobs.
+      - name: Checkout manual (git nao respeita NODE_EXTRA_CA_CERTS)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - name: Confiar na CA local do Caddy (sonar.lan)
         run: |
           keytool -importcert -noprompt -trustcacerts \

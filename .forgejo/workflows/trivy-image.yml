@@ -6,6 +6,16 @@
 # runner, nunca o do host fisico; build e scan rodam como containers IRMAOS via esse socket).
 # Validado com evidencia real na Fase 5 (build+scan de imagem de teste com 0 vulnerabilidades,
 # e depois via job real disparado pelo runner num repo descartavel).
+#
+# DECISAO DE ESCOPO (Fase 5, 03/09/2026): este workflow roda e reporta, mas NAO entra na
+# lista de checks obrigatorios da branch protection ainda. Primeira ativacao real revelou
+# 24 CVEs de OS (HIGH/CRITICAL, varias sem fix disponivel no Debian — "will_not_fix"/
+# "fix_deferred") + 1 CVE em tar (node bundlado), IDENTICOS nas 3 imagens (api/web/worker) —
+# raiz e a imagem base `node:24-slim` + os Dockerfiles serem single-stage (a arvore de build
+# inteira, incluindo cache do pnpm/npm, vai pra imagem final — CMCRM-P5-005, ja documentado
+# em .trivyignore.yaml, correcao real e reescrita multi-stage, explicitamente fora do escopo
+# desta fase). Gatear o merge nisso agora bloquearia TODO PR indefinidamente por um debito
+# que nao e desta fase pra resolver. Vira obrigatorio quando a reescrita multi-stage entrar.
 name: trivy-image
 
 on:
