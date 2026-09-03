@@ -51,6 +51,11 @@ jobs:
         # apps/web depende de design-system fora de production/ em alguns commits.
         run: docker build -t cmcrm-${{ matrix.name }}:${GITHUB_SHA} -f ${{ matrix.dockerfile }} .
       - name: Trivy image (gate) — usa .trivyignore.yaml do repo (mesmas supressoes do fs scan)
+        # Achado real da Fase 5: os 3 Dockerfiles sao single-stage (CMCRM-P5-005, ja
+        # documentado em .trivyignore.yaml) — a imagem final carrega a arvore de build
+        # inteira, incluindo o cache global do pnpm. Scan padrao (vuln+secret) estourava
+        # timeout dentro do cache do pnpm; --scanners vuln (secrets ja cobertos por
+        # Gitleaks no fs scan) + --timeout maior resolve sem mascarar achado real.
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
@@ -58,7 +63,8 @@ jobs:
             -v "$(pwd)/.trivyignore.yaml:/.trivyignore.yaml:ro" \
             -w / \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
-            image --skip-db-update --severity HIGH,CRITICAL --exit-code 1 \
+            image --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
+            --timeout 20m \
             --ignorefile /.trivyignore.yaml \
             cmcrm-${{ matrix.name }}:${GITHUB_SHA}
       - name: SBOM CycloneDX (imagem)
@@ -70,7 +76,7 @@ jobs:
             -v trivy-db-cache:/root/.cache/trivy \
             -v "$(pwd)/sbom:/sbom" \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
-            image --skip-db-update --format cyclonedx \
+            image --skip-db-update --format cyclonedx --timeout 20m \
             --output /sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json \
             cmcrm-${{ matrix.name }}:${GITHUB_SHA}
       - name: Limpar imagem local (nao acumular no DinD)

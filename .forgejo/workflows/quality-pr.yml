@@ -86,16 +86,13 @@ jobs:
 
       - name: Testes + cobertura (api + web)
         run: pnpm run test:coverage
-
-      - name: Upload de cobertura (consumido pelo job sonar-scan)
-        uses: actions/upload-artifact@v3 # v4 nao roda neste Forgejo (GHESNotSupportedError, achado real Fase 5)
-        with:
-          name: lcov-reports
-          path: |
-            artifacts/test-results/fase-02/coverage/api/lcov.info
-            artifacts/test-results/fase-02-frontend/coverage/web/lcov.info
-          if-no-files-found: warn
-          retention-days: 1
+        # Achado real da Fase 5: upload-artifact v3 E v4 falham neste Forgejo ("Artifact
+        # service responded with 500" mesmo em v3 — nao e so incompatibilidade de versao, o
+        # backend de artifacts nao esta funcional aqui). Cobertura NAO chega ao job
+        # sonar-scan por artifact — SonarScanner roda sem metrica de coverage nesta fase
+        # (bugs/code smells/duplicacao/security hotspots continuam cobertos). Pendencia
+        # registrada para Fase 6+: decidir um jeito real de levar coverage ate o Sonar
+        # (self-hosted registry de artifacts, ou rodar tudo num unico job/imagem).
 
   gitleaks:
     runs-on: quality
@@ -182,12 +179,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Baixar cobertura do job build-and-test
-        uses: actions/download-artifact@v3 # v4 nao roda neste Forgejo (GHESNotSupportedError, achado real Fase 5)
-        with:
-          name: lcov-reports
-          path: artifacts/test-results
-        continue-on-error: true  # sem cobertura, o scan roda mesmo assim (so perde a metrica de coverage)
       - name: Confiar na CA local do Caddy (sonar.lan)
         run: |
           keytool -importcert -noprompt -trustcacerts \
