@@ -33,8 +33,9 @@ jobs:
     env:
       STAGING_URL: ${{ vars.STAGING_URL || 'https://sonar.lan' }}
     steps:
-      - name: Instala git/curl/ca-certificates (imagem base sem nenhum dos três)
-        run: apk add --no-cache git curl ca-certificates
+      - name: Instala bash/git/curl/ca-certificates (imagem base não tem nenhum; runner/act exige bash p/ os steps `run:`)
+        shell: sh
+        run: apk add --no-cache bash git curl ca-certificates
 
       - name: Confia na CA local do Caddy (alvo de validação sonar.lan; sem efeito p/ alvo externo)
         run: |
