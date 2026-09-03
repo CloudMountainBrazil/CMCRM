@@ -28,6 +28,15 @@ on:
       - "production/pnpm-lock.yaml"
   workflow_dispatch:
 
+# Runner "quality" tem capacity:1 (achado Fase 7); sem isso, um novo push no mesmo PR
+# empilha os 3 jobs da matrix atras do run anterior e o runner cancela o que estiver em
+# andamento (visto na pratica: job "api" cancelado em "exporting to image", "web"/"worker"
+# nunca chegaram a receber task). Cancela o run velho do MESMO PR ao chegar um push novo,
+# nunca corre 2 execucoes deste workflow em paralelo para o mesmo ref.
+concurrency:
+  group: trivy-image-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   trivy-image:
     runs-on: quality
