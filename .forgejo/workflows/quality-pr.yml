@@ -72,6 +72,12 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=2560
         run: pnpm run typecheck
 
+      - name: Apontar .env.test do pacote db pro service container (nao 127.0.0.1)
+        run: |
+          # Job containerizado: services.postgres e alcancado pelo hostname do service
+          # ("postgres"), nao por 127.0.0.1 (isso so vale em job SEM container: — o padrao
+          # que .env.test assume, herdado de ci.yml/pilot-node24, que roda direto no host).
+          sed -i 's/127\.0\.0\.1:5546/postgres:5546/g' packages/db/.env.test
       - name: Migrar banco de teste (coverage da api precisa do schema real)
         run: |
           pnpm --filter db run bootstrap:test:roles

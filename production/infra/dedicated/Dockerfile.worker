@@ -18,11 +18,15 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter db build
 # Mesmo motivo do Dockerfile.api, com um sintoma pior: o worker roda por `tsx` (não compila
 # no build), então a imagem subia e só quebraria ao IMPORTAR `integrations-security` —
 # `main` aponta para um `dist/index.js` que não existia dentro da imagem.
+#
+# Fase 5 do Quality Server (03/09/2026): mesmo achado/mesma correcao do Dockerfile.api —
+# `packages/db` agora importa de `integrations-security` (src/presales-pair.ts), entao
+# precisa buildar DEPOIS, nao antes (ordem real da dependencia).
 RUN pnpm --filter integrations-security build
+RUN pnpm --filter db build
 
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production
