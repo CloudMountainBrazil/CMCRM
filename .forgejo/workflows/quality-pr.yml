@@ -30,6 +30,10 @@ jobs:
     runs-on: quality
     container:
       image: node:24-bookworm-slim
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    env:
+      NODE_EXTRA_CA_CERTS: /tmp/forge-ca.crt
     defaults:
       run:
         working-directory: production
@@ -165,6 +169,9 @@ jobs:
       image: sonarsource/sonar-scanner-cli@sha256:02372948eaeeb10dfbe0cfd4174d44b8e405d0aeae431532b2bdb21d0347bf23 # 5.0.1
       volumes:
         - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    env:
+      NODE_EXTRA_CA_CERTS: /tmp/forge-ca.crt
     steps:
       - uses: actions/checkout@v4
         with:

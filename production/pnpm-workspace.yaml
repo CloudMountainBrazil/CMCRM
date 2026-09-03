@@ -34,6 +34,7 @@ minimumReleaseAgeExclude:
   - eslint-plugin-react-refresh@0.5.4
   - typescript-eslint@8.67.0
   - knip@6.32.1
+  - fast-uri@4.1.3
 # Correção de vulnerabilidades Dependabot (15 alertas, 5 high/10 moderate, achado real ao
 # empurrar o commit da Fase 1 do Gate F) — forca toda a arvore a resolver essas 4
 # dependencias transitivas/diretas para a primeira versao corrigida de cada CVE aberto,
@@ -41,6 +42,12 @@ minimumReleaseAgeExclude:
 # pedirem internamente. @fastify/static nao e importado em lugar nenhum do codigo
 # (so puxado pelo NestJS) - bump de major (8.x -> 10.x) e seguro aqui.
 overrides:
+  # Fase 5 do Quality Server (03/09/2026): CVE-2026-75899/75931/75975/76172 (SSRF/host
+  # confusion) em fast-uri, achado real no primeiro Trivy fs do PR piloto — puxado por
+  # ajv/ajv-formats (validacao de schema, transitivo de @nestjs/swagger e afins). Instalado
+  # tinha DUAS linhas (3.1.5 e 4.1.2) e nenhuma das duas ja e a versao corrigida (4.1.3);
+  # forcado pro patch corrigido, mesma major ja usada no resto da arvore.
+  "fast-uri": ">=4.1.3"
   "@fastify/static": ">=10.1.2"
   "find-my-way": ">=9.7.0"
   # doc 12 Fase 1 (08/08/2026): >=4.3.0 já não cobre CVE-2026-59870 (quadratic CPU em !!omap), bump para o patch real.
