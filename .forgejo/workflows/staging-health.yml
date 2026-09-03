@@ -1,0 +1,55 @@
+# CloudMountain Quality & Security Server — Fase 6 (Staging), escopo reduzido.
+#
+# Decisão do dono (03/09/2026): não implementar a bateria completa de staging (health
+# check + ZAP baseline + API scan + k6 smoke + Release Gate) agora. Só validar que o
+# MECANISMO funciona de ponta a ponta com UM job real contra um alvo — health check
+# escolhido por ser o mais rápido de confirmar (sem dependência de imagem pesada nem de
+# volume de relatório, ao contrário do zap-baseline em
+# /opt/cloudmountain-quality/config/zap/workflow-template.yml, que ainda precisa que
+# `reports-vol` entre no valid_volumes do runner antes de rodar via CI real).
+#
+# Alvo: ainda não existe staging de produção real do CMCRM (pendência real, não resolvida
+# nesta fase). `vars.STAGING_URL` fica em aberto para quando existir; até lá o default é
+# sonar.lan — mesmo alvo HTTPS real (infra própria, não produto de cliente) já usado como
+# smoke test na Fase 4. NÃO aponta para produção de nenhum produto CloudMountain.
+#
+# ZAP full scan, API scan (OpenAPI), k6 smoke completo e Release Gate ficam documentados
+# como pendência (ver painel/memória da Fase 6), não implementados aqui.
+name: staging-health
+
+on:
+  workflow_dispatch:
+  # push/schedule contra staging real entram quando existir um staging de produção do
+  # CMCRM de fato — decisão explícita para não travar esta fase numa URL que não existe.
+
+jobs:
+  staging-health:
+    runs-on: quality
+    container:
+      image: alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc # 3.20
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+        - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://sonar.lan' }}
+    steps:
+      - name: Instala git/curl/ca-certificates (imagem base sem nenhum dos três)
+        run: apk add --no-cache git curl ca-certificates
+
+      - name: Confia na CA local do Caddy (alvo de validação sonar.lan; sem efeito p/ alvo externo)
+        run: |
+          cp /tmp/sonar-ca.crt /usr/local/share/ca-certificates/cloudmountain-sonar-ca.crt
+          update-ca-certificates
+
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 não funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+
+      - name: Health check (FAIL CLOSED se indisponível/timeout/status fora de 2xx-3xx)
+        run: |
+          chmod +x scripts/ci/staging_health_check.sh
+          scripts/ci/staging_health_check.sh
