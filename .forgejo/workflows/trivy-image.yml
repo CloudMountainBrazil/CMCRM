@@ -84,6 +84,11 @@ jobs:
         # transfere o conteudo via API (tar stream), nao por caminho — por isso o padrao aqui
         # e create+cp+start, nunca -v para arquivos que só existem no job container.
         run: |
+          # Achado real #3 (Fase 8, PR#21): nome de container fixo por matrix — se o job for
+          # cancelado ANTES do `docker rm -f` no fim deste step (ex.: fila do runner
+          # capacity:1 cancelando um run superado), o container orfao fica e o proximo run
+          # colide com "Conflict: container name already in use". Limpar antes de criar.
+          docker rm -f "trivy-scan-${{ matrix.name }}" >/dev/null 2>&1 || true
           docker create --name "trivy-scan-${{ matrix.name }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
@@ -101,6 +106,7 @@ jobs:
         if: always()
         run: |
           mkdir -p sbom
+          docker rm -f "trivy-sbom-${{ matrix.name }}" >/dev/null 2>&1 || true
           docker create --name "trivy-sbom-${{ matrix.name }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
