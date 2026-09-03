@@ -189,11 +189,16 @@ jobs:
           git fetch --quiet origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Confiar na CA local do Caddy (sonar.lan)
+        # Achado real da Fase 5: a imagem repinada (Amazon Linux Corretto, Java 21) tem
+        # cacerts root:root sem escrita pro usuario do step — keytool falhava com
+        # "Permission denied". chmod antes do keytool, no mesmo step (mesmo usuario/contexto).
         run: |
+          CACERTS="$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts"
+          chmod u+w,go+r "$CACERTS"
           keytool -importcert -noprompt -trustcacerts \
             -alias cloudmountain-sonar-ca \
             -file /tmp/sonar-ca.crt \
-            -keystore "$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts" \
+            -keystore "$CACERTS" \
             -storepass changeit
       - name: SonarScanner
         working-directory: production
