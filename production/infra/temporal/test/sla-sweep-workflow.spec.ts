@@ -26,7 +26,10 @@ describe("slaSweepWorkflow: retry e falha real via Temporal (não mock)", () => 
 
   beforeAll(async () => {
     env = await TestWorkflowEnvironment.createTimeSkipping();
-  }, 120_000);
+    // 300s (era 120s): o binario do Temporal test server e baixado do zero a cada run (sem
+    // cache no runner "quality", capacity:1 compartilhado entre produtos) — 120s estourava
+    // sob contencao, sem nenhum erro de rede real (achado real na Fase 8, PR#21).
+  }, 300_000);
 
   afterAll(async () => {
     await env?.teardown();

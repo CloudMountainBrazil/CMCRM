@@ -18,11 +18,16 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter db build
 # Mesmo motivo do Dockerfile.api, com um sintoma pior: o worker roda por `tsx` (não compila
 # no build), então a imagem subia e só quebraria ao IMPORTAR `integrations-security` —
 # `main` aponta para um `dist/index.js` que não existia dentro da imagem.
-RUN pnpm --filter integrations-security build
+#
+# Fase 5 do Quality Server (03/09/2026): mesmo achado/mesma correcao do Dockerfile.api — o
+# worker (infra/temporal) tambem depende de `ai-gateway` e `update-plan` (confirmado no
+# package.json), alem de `db`/`integrations-security`; nenhum dos dois era buildado aqui.
+# Trocado por um unico comando multi-filter (mesmo usado em .forgejo/workflows/quality-pr.yml)
+# — o pnpm ordena a topologia de dependencia sozinho.
+RUN pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
 
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production
