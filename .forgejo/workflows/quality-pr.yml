@@ -169,7 +169,11 @@ jobs:
     needs: [build-and-test]
     runs-on: quality
     container:
-      image: sonarsource/sonar-scanner-cli@sha256:02372948eaeeb10dfbe0cfd4174d44b8e405d0aeae431532b2bdb21d0347bf23 # 5.0.1
+      # Achado real da Fase 5: 5.0.1 (pinado na Fase 4) traz Java 17, e o SonarQube
+      # 13.7.0.4455 deste host exige Java 21+ ("Java 17 is not supported"). Repinado para
+      # 8.0.1.6346 (Java 21 Corretto, Amazon Linux 2023 — base mudou, ver ajuste do keytool
+      # abaixo: essa imagem nao tem `which`, so `command -v`).
+      image: sonarsource/sonar-scanner-cli@sha256:23ca0f137965d9dff2198074043fd48d386280bc5d0ccac8c8349cea4cf096a9 # 8.0.1.6346
       volumes:
         - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
         - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
@@ -189,7 +193,7 @@ jobs:
           keytool -importcert -noprompt -trustcacerts \
             -alias cloudmountain-sonar-ca \
             -file /tmp/sonar-ca.crt \
-            -keystore "$(readlink -f "$(which java)" | sed 's:bin/java::')lib/security/cacerts" \
+            -keystore "$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts" \
             -storepass changeit
       - name: SonarScanner
         working-directory: production
