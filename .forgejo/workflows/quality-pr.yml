@@ -91,10 +91,18 @@ jobs:
     runs-on: quality
     container:
       image: zricethezav/gitleaks@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 # v8.21.2
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+        # Fetch completo (sem --depth) — equivalente a fetch-depth: 0, exigido pelo gitleaks
+        # para escanear o historico inteiro, nao so o working tree.
       - name: Gitleaks (sempre --redact)
         run: |
           mkdir -p reports
@@ -106,8 +114,16 @@ jobs:
     runs-on: quality
     container:
       image: semgrep/semgrep@sha256:a9ea2d5621c29d815d90c2a3b2f9571da8972ef4ff855c9e4902681730240e35 # 1.86.0
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - name: Semgrep (relatorio + resumo)
         run: |
           semgrep scan --config p/javascript --config p/typescript --json --output=.semgrep.json . || true
@@ -121,8 +137,15 @@ jobs:
       image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
       volumes:
         - trivy-db-cache:/root/.cache/trivy
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
         run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
       - name: Trivy fs — relatorio + resumo

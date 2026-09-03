@@ -26,6 +26,7 @@ jobs:
       volumes:
         - /var/run/docker.sock:/var/run/docker.sock
         - trivy-db-cache:/root/.cache/trivy
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
     strategy:
       fail-fast: false
       matrix:
@@ -37,7 +38,13 @@ jobs:
           - name: worker
             dockerfile: production/infra/dedicated/Dockerfile.worker
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
       - name: Build da imagem (Caminho B)
         # Contexto = raiz do repositorio (nao production/), igual ao docker-compose.yml real
         # de producao (production/infra/dedicated/docker-compose.yml, context: ../../..) —
