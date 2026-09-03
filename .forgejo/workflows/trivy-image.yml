@@ -56,29 +56,42 @@ jobs:
         # inteira, incluindo o cache global do pnpm. Scan padrao (vuln+secret) estourava
         # timeout dentro do cache do pnpm; --scanners vuln (secrets ja cobertos por
         # Gitleaks no fs scan) + --timeout maior resolve sem mascarar achado real.
+        #
+        # Achado real #2: bind-mount (-v "$(pwd)/arquivo:...") de um caminho do JOB
+        # CONTAINER dentro de um `docker run` aninhado nao funciona — o daemon que recebe o
+        # comando (DinD, via docker.sock) resolve o caminho de origem no PROPRIO filesystem
+        # dele, nao no do job container; "$(pwd)/.trivyignore.yaml" nao existe la, e o Docker
+        # cria um DIRETORIO vazio no lugar ("is a directory"). `docker cp` funciona porque
+        # transfere o conteudo via API (tar stream), nao por caminho — por isso o padrao aqui
+        # e create+cp+start, nunca -v para arquivos que só existem no job container.
         run: |
-          docker run --rm \
+          docker create --name "trivy-scan-${{ matrix.name }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
-            -v "$(pwd)/.trivyignore.yaml:/.trivyignore.yaml:ro" \
-            -w / \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
             image --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 \
             --timeout 20m \
             --ignorefile /.trivyignore.yaml \
-            cmcrm-${{ matrix.name }}:${GITHUB_SHA}
+            "cmcrm-${{ matrix.name }}:${GITHUB_SHA}"
+          docker cp .trivyignore.yaml "trivy-scan-${{ matrix.name }}:/.trivyignore.yaml"
+          docker start -a "trivy-scan-${{ matrix.name }}"
+          rc=$?
+          docker rm -f "trivy-scan-${{ matrix.name }}" >/dev/null
+          exit $rc
       - name: SBOM CycloneDX (imagem)
         if: always()
         run: |
           mkdir -p sbom
-          docker run --rm \
+          docker create --name "trivy-sbom-${{ matrix.name }}" \
             -v /var/run/docker.sock:/var/run/docker.sock \
             -v trivy-db-cache:/root/.cache/trivy \
-            -v "$(pwd)/sbom:/sbom" \
             aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
             image --skip-db-update --format cyclonedx --timeout 20m \
-            --output /sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json \
-            cmcrm-${{ matrix.name }}:${GITHUB_SHA}
+            --output /sbom.cdx.json \
+            "cmcrm-${{ matrix.name }}:${GITHUB_SHA}"
+          docker start -a "trivy-sbom-${{ matrix.name }}"
+          docker cp "trivy-sbom-${{ matrix.name }}:/sbom.cdx.json" "sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json"
+          docker rm -f "trivy-sbom-${{ matrix.name }}" >/dev/null
       - name: Limpar imagem local (nao acumular no DinD)
         if: always()
         run: docker rmi cmcrm-${{ matrix.name }}:${GITHUB_SHA} || true
