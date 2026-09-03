@@ -189,22 +189,25 @@ jobs:
           git fetch --quiet origin "$GITHUB_REF"
           git checkout -q FETCH_HEAD
       - name: Confiar na CA local do Caddy (sonar.lan)
-        # Achado real da Fase 5: a imagem repinada (Amazon Linux Corretto, Java 21) tem
-        # cacerts root:root sem escrita pro usuario do step — keytool falhava com
-        # "Permission denied". chmod antes do keytool, no mesmo step (mesmo usuario/contexto).
+        # Achado real da Fase 5: a imagem repinada (Amazon Linux Corretto, Java 21) tem o
+        # cacerts do sistema root:root, e o usuario do step nao e root nem dono do arquivo —
+        # nem keytool nem chmod nele funcionam ("Permission denied"/"Operation not permitted",
+        # os dois testados de verdade). Copia o cacerts pra um caminho que o step realmente
+        # possui (cp so exige leitura na origem) e importa a CA nessa copia; o SonarScanner
+        # step aponta pra ela via -Djavax.net.ssl.trustStore, sem tocar no cacerts do sistema.
         run: |
-          CACERTS="$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts"
-          chmod u+w,go+r "$CACERTS"
+          cp "$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts" /tmp/cacerts-cloudmountain
           keytool -importcert -noprompt -trustcacerts \
             -alias cloudmountain-sonar-ca \
             -file /tmp/sonar-ca.crt \
-            -keystore "$CACERTS" \
+            -keystore /tmp/cacerts-cloudmountain \
             -storepass changeit
       - name: SonarScanner
         working-directory: production
         env:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_SCANNER_OPTS: -Djavax.net.ssl.trustStore=/tmp/cacerts-cloudmountain -Djavax.net.ssl.trustStorePassword=changeit
         run: |
           sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
         # SonarQube Community Build nao decora o PR (sem comentario inline) — resultado so
