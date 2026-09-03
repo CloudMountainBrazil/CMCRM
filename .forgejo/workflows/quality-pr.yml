@@ -1,0 +1,170 @@
+# CloudMountain Quality & Security Server — Fase 5 (piloto CMCRM).
+# Baseado em cloudmountain/devsecops-standards/templates/workflows/quality-pr.yml,
+# adaptado em 03/09/2026 para o monorepo pnpm real (production/, Node >=24).
+#
+# Substitui .forgejo/workflows/gitleaks.yml e security-scan.yml, que rodavam em
+# runs-on: scan/semgrep/trivy — labels do runner de deploy pre-existente
+# (forge01-runner-01, no proprio host do Forgejo), sem isolamento do modelo de ameaca
+# descrito no doc de arquitetura SS2.3 (job executa codigo de PR nao confiavel). Este
+# workflow roda inteiro em runs-on: quality (runner isolado, DinD proprio, sem acesso ao
+# Docker do host nem as redes do SonarQube).
+#
+# Gate: qualquer job FAIL bloqueia o merge via branch protection (ver Fase 5 no painel).
+name: quality-pr
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  schedule:
+    - cron: "0 5 * * *"  # paridade com o schedule que gitleaks.yml/security-scan.yml ja tinham
+  workflow_dispatch:
+
+concurrency:
+  group: quality-pr-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: quality
+    container:
+      image: node:24-bookworm-slim
+    defaults:
+      run:
+        working-directory: production
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: cmcrm_test
+          POSTGRES_USER: cmcrm_migrator
+          POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+        ports:
+          - 5546:5546
+        options: >-
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        cmd: ["-p", "5546"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+      - name: Format check
+        run: pnpm run format:check
+      - name: Knip (dead code) — reporte, nao bloqueia nesta ativacao inicial
+        run: pnpm run knip
+        continue-on-error: true
+
+      - name: build de pacotes com dist/ (tipos, prereq do typecheck)
+        run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
+      - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=2560
+        run: pnpm run typecheck
+
+      - name: Migrar banco de teste (coverage da api precisa do schema real)
+        run: |
+          pnpm --filter db run bootstrap:test:roles
+          pnpm --filter db run migrate:test:up
+          pnpm --filter db run bootstrap:test:roles
+
+      - name: Testes + cobertura (api + web)
+        run: pnpm run test:coverage
+
+      - name: Upload de cobertura (consumido pelo job sonar-scan)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lcov-reports
+          path: |
+            artifacts/test-results/fase-02/coverage/api/lcov.info
+            artifacts/test-results/fase-02-frontend/coverage/web/lcov.info
+          if-no-files-found: warn
+          retention-days: 1
+
+  gitleaks:
+    runs-on: quality
+    container:
+      image: zricethezav/gitleaks@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 # v8.21.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (sempre --redact)
+        run: |
+          mkdir -p reports
+          gitleaks git --redact --verbose --report-format sarif --report-path reports/gitleaks.sarif .
+        # Secret confirmado -> FAIL sempre (doc SS30.2). Em caso de FAIL: confirmar,
+        # revogar/rotacionar a credencial, remover do codigo, avaliar historico git, repetir.
+
+  semgrep:
+    runs-on: quality
+    container:
+      image: semgrep/semgrep@sha256:a9ea2d5621c29d815d90c2a3b2f9571da8972ef4ff855c9e4902681730240e35 # 1.86.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Semgrep (relatorio + resumo)
+        run: |
+          semgrep scan --config p/javascript --config p/typescript --json --output=.semgrep.json . || true
+          python3 scripts/ci/semgrep_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+      - name: Semgrep (gate)
+        run: semgrep scan --config p/javascript --config p/typescript --error .
+
+  trivy-fs:
+    runs-on: quality
+    container:
+      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      volumes:
+        - trivy-db-cache:/root/.cache/trivy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
+        run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
+      - name: Trivy fs — relatorio + resumo
+        run: |
+          apk add --no-cache python3 >/dev/null
+          mkdir -p reports sbom
+          trivy fs --skip-db-update --scanners vuln --format json --output .trivy.json . || true
+          python3 scripts/ci/trivy_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+          trivy fs --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
+      - name: Trivy fs (Caminho A, gate obrigatorio)
+        run: trivy fs --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+
+  sonar-scan:
+    needs: [build-and-test]
+    runs-on: quality
+    container:
+      image: sonarsource/sonar-scanner-cli@sha256:02372948eaeeb10dfbe0cfd4174d44b8e405d0aeae431532b2bdb21d0347bf23 # 5.0.1
+      volumes:
+        - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Baixar cobertura do job build-and-test
+        uses: actions/download-artifact@v4
+        with:
+          name: lcov-reports
+          path: artifacts/test-results
+        continue-on-error: true  # sem cobertura, o scan roda mesmo assim (so perde a metrica de coverage)
+      - name: Confiar na CA local do Caddy (sonar.lan)
+        run: |
+          keytool -importcert -noprompt -trustcacerts \
+            -alias cloudmountain-sonar-ca \
+            -file /tmp/sonar-ca.crt \
+            -keystore "$(readlink -f "$(which java)" | sed 's:bin/java::')lib/security/cacerts" \
+            -storepass changeit
+      - name: SonarScanner
+        working-directory: production
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
+        # SonarQube Community Build nao decora o PR (sem comentario inline) — resultado so
+        # via exit code deste step + dashboard central em sonar.lan.

@@ -1,0 +1,71 @@
+# CloudMountain Quality & Security Server — Fase 5, Caminho B (Trivy image scan).
+# Baseado em cloudmountain/devsecops-standards/templates/workflows/trivy-image.yml.
+# CMCRM tem 3 Dockerfiles reais (production/infra/dedicated/Dockerfile.{api,web,worker}) —
+# essa e a ativacao real da decisao de design da Fase 5 (job container com docker CLI monta
+# /var/run/docker.sock, que dentro de runs-on: quality resolve pro socket do DinD ISOLADO do
+# runner, nunca o do host fisico; build e scan rodam como containers IRMAOS via esse socket).
+# Validado com evidencia real na Fase 5 (build+scan de imagem de teste com 0 vulnerabilidades,
+# e depois via job real disparado pelo runner num repo descartavel).
+name: trivy-image
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "production/infra/dedicated/**"
+      - "production/apps/**"
+      - "production/packages/**"
+      - "production/pnpm-lock.yaml"
+  workflow_dispatch:
+
+jobs:
+  trivy-image:
+    runs-on: quality
+    container:
+      image: docker:28-cli@sha256:625d9431a9f54c5a2bc90f24f0e1c3d55b1349fd857dd85035f98c2c9acbdd4d # 28.5.2
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - trivy-db-cache:/root/.cache/trivy
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: production/infra/dedicated/Dockerfile.api
+          - name: web
+            dockerfile: production/infra/dedicated/Dockerfile.web
+          - name: worker
+            dockerfile: production/infra/dedicated/Dockerfile.worker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build da imagem (Caminho B)
+        # Contexto = raiz do repositorio (nao production/), igual ao docker-compose.yml real
+        # de producao (production/infra/dedicated/docker-compose.yml, context: ../../..) —
+        # apps/web depende de design-system fora de production/ em alguns commits.
+        run: docker build -t cmcrm-${{ matrix.name }}:${GITHUB_SHA} -f ${{ matrix.dockerfile }} .
+      - name: Trivy image (gate) — usa .trivyignore.yaml do repo (mesmas supressoes do fs scan)
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-db-cache:/root/.cache/trivy \
+            -v "$(pwd)/.trivyignore.yaml:/.trivyignore.yaml:ro" \
+            -w / \
+            aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
+            image --skip-db-update --severity HIGH,CRITICAL --exit-code 1 \
+            --ignorefile /.trivyignore.yaml \
+            cmcrm-${{ matrix.name }}:${GITHUB_SHA}
+      - name: SBOM CycloneDX (imagem)
+        if: always()
+        run: |
+          mkdir -p sbom
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v trivy-db-cache:/root/.cache/trivy \
+            -v "$(pwd)/sbom:/sbom" \
+            aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a \
+            image --skip-db-update --format cyclonedx \
+            --output /sbom/cmcrm-${{ matrix.name }}-${GITHUB_SHA}.cdx.json \
+            cmcrm-${{ matrix.name }}:${GITHUB_SHA}
+      - name: Limpar imagem local (nao acumular no DinD)
+        if: always()
+        run: docker rmi cmcrm-${{ matrix.name }}:${GITHUB_SHA} || true
