@@ -88,7 +88,7 @@ jobs:
         run: pnpm run test:coverage
 
       - name: Upload de cobertura (consumido pelo job sonar-scan)
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v3 # v4 nao roda neste Forgejo (GHESNotSupportedError, achado real Fase 5)
         with:
           name: lcov-reports
           path: |
@@ -183,7 +183,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Baixar cobertura do job build-and-test
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v3 # v4 nao roda neste Forgejo (GHESNotSupportedError, achado real Fase 5)
         with:
           name: lcov-reports
           path: artifacts/test-results

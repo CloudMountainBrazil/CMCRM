@@ -24,14 +24,15 @@ RUN pnpm install --frozen-lockfile
 # viaja no contexto), então o dist tem de nascer aqui dentro, como o dos outros dois.
 #
 # Fase 5 do Quality Server (03/09/2026): achado real ao ativar o Caminho B (Trivy image) pela
-# primeira vez de verdade neste repositorio — `packages/db/src/presales-pair.ts` passou a
-# importar de `integrations-security` DEPOIS que este Dockerfile foi corrigido acima, e a
-# ordem nao foi atualizada de novo (mesmo padrao de regressao, mesmo motivo: este gate nunca
-# tinha rodado de verdade via CI, so era construido manualmente). `db` builda DEPOIS de
-# `integrations-security` agora — direcao real da dependencia (db -> integrations-security,
-# nao circular, confirmado em packages/db/package.json).
-RUN pnpm --filter integrations-security build
-RUN pnpm --filter db build
+# primeira vez de verdade neste repositorio (nunca tinha rodado via CI real, so era construido
+# manualmente) — 2 problemas do mesmo tipo: (1) `packages/db/src/presales-pair.ts` importa de
+# `integrations-security`, mas a ordem antiga buildava db primeiro; (2) `apps/api` tambem
+# depende de `ai-gateway` e `update-plan` (confirmado em apps/api/package.json), que este
+# Dockerfile nunca chegou a buildar. Trocado por um unico comando multi-filter (mesmo usado em
+# .forgejo/workflows/quality-pr.yml) — o pnpm ordena a topologia de dependencia sozinho, entao
+# uma nova dependencia de workspace entra automaticamente na proxima vez que este filtro for
+# tocado, sem precisar caçar ordem manual de novo.
+RUN pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
 RUN pnpm --filter api build
 
 WORKDIR /workspace/production/apps/api
