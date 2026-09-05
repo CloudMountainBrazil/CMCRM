@@ -111,11 +111,28 @@ jobs:
         # Fetch completo (sem --depth) — equivalente a fetch-depth: 0, exigido pelo gitleaks
         # para escanear o historico inteiro, nao so o working tree.
       - name: Gitleaks (sempre --redact)
+        # Roda UMA vez e guarda o exit code; o gate fica no ultimo passo do job. Sem isso o
+        # relatorio abaixo nao rodaria justamente quando ha achado -- que e quando o painel mais
+        # precisa da lista.
         run: |
           mkdir -p reports
+          set +e
           gitleaks git --redact --verbose --report-format sarif --report-path reports/gitleaks.sarif .
+          echo $? > /tmp/gitleaks.exit
+          set -e
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        # Publica os achados no log, unico canal que sai deste job (os artifacts deste Forgejo
+        # respondem 500 -- achado da Fase 5). NUNCA o valor do segredo: o script descarta
+        # Secret/Match/Snippet e o scan ja roda com --redact.
+        run: |
+          apk add --no-cache python3 >/dev/null 2>&1 || true
+          python3 scripts/ci/infraops_findings.py gitleaks reports/gitleaks.sarif || true
+      - name: Gitleaks (gate)
         # Secret confirmado -> FAIL sempre (doc SS30.2). Em caso de FAIL: confirmar,
         # revogar/rotacionar a credencial, remover do codigo, avaliar historico git, repetir.
+        run: |
+          code=$(cat /tmp/gitleaks.exit 2>/dev/null || echo 1)
+          [ "$code" = "0" ] || { echo "gitleaks terminou com $code -- ha segredo commitado"; exit "$code"; }
 
   semgrep:
     runs-on: quality
@@ -135,8 +152,36 @@ jobs:
         run: |
           semgrep scan --config p/javascript --config p/typescript --json --output=.semgrep.json . || true
           python3 scripts/ci/semgrep_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        run: python3 scripts/ci/infraops_findings.py semgrep .semgrep.json || true
       - name: Semgrep (gate)
-        run: semgrep scan --config p/javascript --config p/typescript --error .
+        # O gate le o JSON que o passo de relatorio ja gerou, em vez de rodar o semgrep de novo em
+        # modo texto. Dois motivos, os dois medidos por revisao de seguranca:
+        #   1. o modo texto imprime as LINHAS DE CODIGO casadas — e uma regra de credencial casa
+        #      exatamente na linha que contem a credencial. O log de CI e legivel por qualquer um
+        #      com acesso ao repositorio, e e a fonte que o painel Infra Ops le;
+        #   2. esse mesmo eco permitia FORJAR a linha `::infraops-findings::` a partir de um
+        #      arquivo do repositorio, publicando achado falso no painel.
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          try:
+              d = json.load(open(".semgrep.json"))
+          except Exception as e:
+              print(f"nao foi possivel ler .semgrep.json: {e}")
+              sys.exit(1)
+          erros = [r for r in (d.get("errors") or []) if r.get("level") == "error"]
+          achados = d.get("results") or []
+          for a in achados[:50]:
+              print(f"{a.get('check_id')}  {a.get('path')}:{(a.get('start') or {}).get('line')}")
+          if erros:
+              print(f"semgrep reportou {len(erros)} erro(s) de execucao")
+              sys.exit(1)
+          if achados:
+              print(f"{len(achados)} achado(s) de semgrep — gate reprovado")
+              sys.exit(1)
+          print("semgrep sem achados")
+          PY
 
   trivy-fs:
     runs-on: quality
@@ -159,8 +204,12 @@ jobs:
         run: |
           apk add --no-cache python3 >/dev/null
           mkdir -p reports sbom
-          trivy fs --skip-db-update --scanners vuln --format json --output .trivy.json . || true
+          trivy fs --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
           python3 scripts/ci/trivy_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        # CRITICAL/HIGH bloqueiam e MEDIUM avisa: sao as tres severidades que mudam veredito no
+        # gate de release. O gate deste job continua sendo o passo seguinte, so em HIGH/CRITICAL.
+        run: python3 scripts/ci/infraops_findings.py trivy .trivy.json || true
           trivy fs --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
       - name: Trivy fs (Caminho A, gate obrigatorio)
         run: trivy fs --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
@@ -213,3 +262,37 @@ jobs:
           sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
         # SonarQube Community Build nao decora o PR (sem comentario inline) — resultado so
         # via exit code deste step + dashboard central em sonar.lan.
+
+  relatorio:
+    # No de fechamento do Pipeline: responde "as varreduras terminaram e o painel ja tem o
+    # resultado?" numa olhada, em vez de exigir abrir job por job. Ele NAO reprocessa achado
+    # nenhum -- cada relatorio fica no job que o gerou, e inventar aqui um numero consolidado
+    # seria fabricar evidencia. O que ele consolida e o RESULTADO de cada varredura.
+    needs: [gitleaks, semgrep, trivy-fs]
+    if: always()
+    runs-on: quality
+    container:
+      image: node:24-bookworm-slim
+    steps:
+      - name: Consolidar resultado das varreduras
+        env:
+          R_GITLEAKS: ${{ needs.gitleaks.result }}
+          R_SEMGREP: ${{ needs.semgrep.result }}
+          # Nome de job com hifen so resolve pela notacao de indice; `needs.trivy-fs` e lido como
+          # subtracao e chega vazio.
+          R_TRIVY: ${{ needs['trivy-fs'].result }}
+        run: |
+          {
+            echo "## Varreduras de seguranca"
+            echo
+            echo "| verificacao | resultado |"
+            echo "|---|---|"
+            echo "| Segredos no codigo (gitleaks) | $R_GITLEAKS |"
+            echo "| Padroes inseguros (semgrep) | $R_SEMGREP |"
+            echo "| Vulnerabilidades nas dependencias (trivy) | $R_TRIVY |"
+            echo
+            echo "Os achados individuais foram publicados no log de cada job e sao coletados pelo painel Infra Ops."
+          } >> "$FORGEJO_STEP_SUMMARY"
+          case "$R_GITLEAKS $R_SEMGREP $R_TRIVY" in
+            *failure*|*cancelled*) echo "Ha varredura reprovada -- ver os jobs acima."; exit 1;;
+          esac
