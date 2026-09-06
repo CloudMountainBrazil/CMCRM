@@ -210,7 +210,9 @@ jobs:
           # reais em devDependency — ferramenta de build e de teste, que e justamente o vetor de
           # ataque de cadeia de suprimentos.
           #
-          # A flag esta AQUI (relatorio/SBOM) e NAO no gate, de proposito e por enquanto: liga-la
+          # A flag vale para relatorio, SBOM e gate: painel e gate medem o mesmo
+          # escopo. Ate a Fase 2 o gate ficava de fora, para a divida aparecer antes de
+          # bloquear alguem.
           # nos dois de uma vez reprovaria varios repositorios no mesmo instante, antes de alguem
           # ter olhado a divida. Expor primeiro, tratar item a item, bloquear depois.
           trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
@@ -221,7 +223,7 @@ jobs:
         run: python3 scripts/ci/infraops_findings.py trivy .trivy.json || true
           trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
       - name: Trivy fs (Caminho A, gate obrigatorio)
-        run: trivy fs --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+        run: trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
 
   sonar-scan:
     needs: [build-and-test]
