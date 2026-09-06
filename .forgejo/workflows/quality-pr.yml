@@ -204,13 +204,22 @@ jobs:
         run: |
           apk add --no-cache python3 >/dev/null
           mkdir -p reports sbom
-          trivy fs --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
+          # `--include-dev-deps`: sem ele o Trivy SUPRIME as dependencias de desenvolvimento e
+          # anuncia isso no proprio log ("Suppressing dependencies for development and testing").
+          # Medido em 05/09/2026: o painel dizia "0 achados" para repositorios com CRITICAL e HIGH
+          # reais em devDependency — ferramenta de build e de teste, que e justamente o vetor de
+          # ataque de cadeia de suprimentos.
+          #
+          # A flag esta AQUI (relatorio/SBOM) e NAO no gate, de proposito e por enquanto: liga-la
+          # nos dois de uma vez reprovaria varios repositorios no mesmo instante, antes de alguem
+          # ter olhado a divida. Expor primeiro, tratar item a item, bloquear depois.
+          trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
           python3 scripts/ci/trivy_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
       - name: Gerando relatorio de achados (painel Infra Ops)
         # CRITICAL/HIGH bloqueiam e MEDIUM avisa: sao as tres severidades que mudam veredito no
         # gate de release. O gate deste job continua sendo o passo seguinte, so em HIGH/CRITICAL.
         run: python3 scripts/ci/infraops_findings.py trivy .trivy.json || true
-          trivy fs --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
+          trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
       - name: Trivy fs (Caminho A, gate obrigatorio)
         run: trivy fs --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
 
