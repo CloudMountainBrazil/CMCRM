@@ -1,0 +1,52 @@
+# 04 — Integrações
+
+Medido no código (`apps/api/src/modules/integrations/`, `production/infra/temporal/src/integrations/`), não em documento de arquitetura. Todas as credenciais citadas abaixo são **nomes** de variável de ambiente, nunca valor.
+
+## Google Workspace
+
+- **Código**: `apps/api/src/modules/integrations/google/` — `oauth-client.ts` (OAuth2 via `googleapis` 174.0.0), `calendar-client.ts` (Google Calendar), `verify-push-token.ts` (valida JWT de push do Google), `scopes.ts` (`GMAIL_SCOPES`, `CALENDAR_SCOPES`).
+- **Direção**: CMCRM chama (OAuth2 iniciado pelo usuário, refresh token armazenado e rotacionado) **e** recebe (webhook Google Pub/Sub → `integrations/webhooks/google`).
+- **Contrato**: OAuth 2.0 Authorization Code + Google Calendar API + Pub/Sub push.
+- **Credencial esperada**: `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`, `GOOGLE_PUBSUB_TOPIC`, `GOOGLE_PUBSUB_PUSH_AUDIENCE`, `GOOGLE_CALENDAR_WEBHOOK_PUBLIC_URL` (`apps/api/.env.example`).
+- **Status medido**: `loadGoogleOAuthEnvConfig()` falha explicitamente ("fail-fast") se a credencial não estiver provisionada — ou seja, hoje esta integração **não está configurada** neste ambiente de desenvolvimento.
+- **O que quebra se cair**: sincronização de calendário e (por extensão) o módulo `meetings` perde a fonte de evento; não há indicação de que outro fluxo de negócio dependa dela de forma síncrona.
+
+## Microsoft 365 / Entra ID
+
+- **Código**: `apps/api/src/modules/integrations/microsoft/` — `oauth-client.ts` (`@azure/msal-node` 5.5.0, `ConfidentialClientApplication`), `graph-client.ts`, `calendar-client.ts`, `subscriptions.ts` (Microsoft Graph Change Tracking).
+- **Direção**: CMCRM chama (OAuth2 + `tenant_id`) **e** recebe (webhook Microsoft Graph Subscriptions → `integrations/webhooks/microsoft`).
+- **Contrato**: OAuth 2.0 via MSAL + Microsoft Graph API + subscriptions de mudança.
+- **Credencial esperada**: `MS_OAUTH_CLIENT_ID`, `MS_OAUTH_CLIENT_SECRET`, `MS_OAUTH_REDIRECT_URI`, `MS_GRAPH_NOTIFICATION_PUBLIC_URL`.
+- **Status medido**: mesma classe de fail-fast em `loadMicrosoftOAuthEnvConfig()` — **não provisionada** neste ambiente.
+- **O que quebra se cair**: mesmo escopo do Google — calendário/e-mail Outlook.
+
+## CMSaaS (SaaSManager — plataforma da frota CloudMountain)
+
+- **Código**: `apps/api/src/modules/cnpj-enrichment/cnpj-enrichment.service.ts` (usa `CMSAAS_BASE_URL`), `apps/api/src/modules/platform-operations/subscription.service.ts` (heartbeat), `production/infra/temporal/src/integrations/` (activity de heartbeat periódico).
+- **Direção**: CMCRM chama (heartbeat periódico, intervalo `CMSAAS_HEARTBEAT_INTERVAL_SECONDS`, default 1800s) **e** CMSaaS chama CMCRM (webhook/porta de máquina em `external/presales/v1` — ver `03-FLUXOS.md` Fluxo 3, embora tecnicamente o chamador imediato seja o produto PreSales, autenticado via CMSaaS).
+- **Contrato**: `CMSAAS_BASE_URL` + `CMSAAS_INSTALLATION_API_KEY`; decisão de integração registrada em `docs/adr/0013-integracao-cmsaas.md`.
+- **O que quebra se cair**: sem heartbeat, a instalação para de reportar status à plataforma (`platform_installation_status`, `platform_update_state` — ver `02-DOMINIO.md`); governança de custo de IA (`billing`) depende do CMSaaS como camada centralizadora (`docs/adr/0011` §6, citado em `billing.controller.ts:14-18`).
+
+## Produto PreSales (via porta `external/presales/v1`)
+
+- **Código**: `apps/api/src/modules/presales-inbound/` — controller, `pair-key-verifier.service.ts`, `inbound-idempotency.ts`, `inbound-contract.ts`.
+- **Direção**: PreSales chama CMCRM (8 caminhos: `pair/verify`, busca/criação de empresa, criação de oportunidade, eventos/estado/proposta/mensagem de demanda, upload de documento de proposta).
+- **Contrato**: `docs/cdc/16-contratos/cmcrm-inbound.v1.yaml` — vive em outro repositório (`fleet-manager`), não neste; autenticação por chave de par (`x-pair-key`), não por sessão de usuário.
+- **O que quebra se cair**: o handoff pré-vendas → comercial para — nenhuma demanda nova de pré-vendas vira oportunidade automaticamente; o comentário do controller (linha 269-276) mostra que qualquer caminho fora do contrato já responde 404 mesmo com chave válida, então uma mudança no contrato do lado do PreSales sem correspondência aqui já é visível como 404, não como erro silencioso.
+
+## Read.ai
+
+- **Código**: `apps/api/src/modules/integrations/readai/` — `read-ai.service.ts`, `read-ai-webhook.controller.ts` (`@Controller("integrations/webhooks/read-ai")`), `verify-readai-signature.ts` (HMAC).
+- **Direção**: Read.ai chama CMCRM (webhook, `POST integrations/webhooks/read-ai/<token>`), assinado com HMAC verificado antes de processar.
+- **O que quebra se cair**: `meetings` perde a transcrição/briefing automático de reunião; não bloqueia criação manual de reunião.
+
+## E-mail (SMTP/IMAP)
+
+- **Código**: `apps/api/src/modules/communications/` (envio via `nodemailer` 9.0.5), `production/infra/temporal/src/integrations/imap-sync.ts` (recebimento via `imapflow` 1.6.6, polling — não é push, `IMAP_POLL_INTERVAL_SECONDS` default 300s).
+- **Direção**: CMCRM chama (SMTP, outbound) e busca (IMAP, polling — workaround por ausência de push, comentário do inventário de código).
+- **Credencial**: armazenada encriptada na tabela `integrations` (chave `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`), por integração — não há uma única credencial global de e-mail.
+- **O que quebra se cair**: atraso de até um ciclo de polling para novo e-mail aparecer no CMCRM; envio falho não é retentado automaticamente fora do que o Temporal já cobrir (não verificado em detalhe).
+
+## Keycloak — integração removida
+
+Não é mais uma integração ativa. Estava documentada como identidade multi-tenant (`docs/adr/0004`), foi substituída por autenticação própria em 01/09/2026. Nenhuma variável `KEYCLOAK_*` nos `.env.example` atuais; nenhum `import` ativo de cliente Keycloak encontrado (`grep -r 'import.*Keycloak' apps/api/src` sem resultado). Ver `03-FLUXOS.md` Fluxo 1 e `05-DECISOES.md`.

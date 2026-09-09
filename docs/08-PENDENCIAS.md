@@ -1,0 +1,57 @@
+# 08 — Pendências
+
+## Branches locais e remotas ainda não mescladas em `master`
+
+Medido com `git branch -a --no-merged master` em 09/09/2026. Local e remoto (`forge`/`origin`) espelham praticamente o mesmo conjunto:
+
+- `eng/cdc16-f2-cruzamento`, `eng/cdc16-f3-retorno` — integração CMSaaS (CDC 16), fases de cruzamento e retorno de dado.
+- `eng/doc19-consumo-de-ia`, `eng/doc19-valor-de-cobranca` — módulo `billing`/governança de custo de IA (doc 19).
+- `eng/fase-05-teste-cve-simulado` — teste de vulnerabilidade simulada, fase 5 do plano mestre.
+- `fix/container-scan-sbom-artifacts`, `fix/feedback-dono-f01-f04`, `fix/imagem-api-integrations-security` — correções de segurança/imagem e o feedback do dono (ver `06-LICOES.md`).
+- `tipografia/escala-unica`, `tls/licenca-por-rota` — trabalho de interface e de licenciamento por rota.
+
+Nenhum destes foi lido em detalhe nesta varredura (leitura de branch alheia está fora do mandato além do que `git branch -a` já expõe publicamente) — o que bloqueia cada um e quem destrava **[não verificado]**, exceto onde a Fase do plano mestre abaixo já documenta a dependência.
+
+## Plano mestre de qualidade/segurança (`docs/engineering-control/00-plano-mestre.md`)
+
+| fase | objetivo | status medido (via `docs/engineering-control/`) | depende de |
+|---|---|---|---|
+| 1 — Qualidade e limpeza | lint, typecheck, complexidade | **Concluída** 11/08/2026 — 13 achados, 7 corrigidos, 6 aceitos documentados | — |
+| 2 — Testes e performance | unit/integração/migração/Temporal, isolamento RLS | **Concluída** 11/08/2026 — 47 testes novos, P2-002 mitigado (ver `06-LICOES.md`) | Fase 1 |
+| 3 — Segurança | revisão de código, SAST, SCA, DAST manual | Achados já mapeados (as três vulnerabilidades de `06-LICOES.md`) — execução completa **[não verificado]** se encerrada | Fase 1, Fase 2 parcial |
+| 4 — Ameaças | STRIDE, risco de negócio | Orquestrada no plano — **[não verificado]** se executada | Fase 3 |
+| 5 — Vulnerabilidade contínua | SAST/SCA automatizado, secret-scan, image-scan | Orquestrada no plano — **[não verificado]** | Fase 1, Fase 4 |
+| 6 — Observabilidade | OTel, Sentry/GlitchTip, Prometheus, Grafana, SBOM por release | **Parcialmente em pé**: `infra/observability/docker-compose.yml` já existe e sobe Grafana+Loki+Tempo+Prometheus+GlitchTip (medido em `01-ARQUITETURA.md` §7) — se está em uso contínuo ou só disponível **[não verificado]** | Fase 1, Fase 5 |
+
+Quem destrava as fases 3-6 não está nomeado nos documentos lidos — **[não verificado]**, é uma pergunta em aberto para quem mantiver este pacote.
+
+## Pendências explícitas da migração para autenticação própria (F4, `docs/CMCRM_22_AUTENTICACAO_PROPRIA_v1.0.md`)
+
+- **MFA não entregue** nesta fase — o Keycloak tinha TOTP nativo; a autenticação própria ainda não repõe isso (ver `05-DECISOES.md`).
+- **"Esqueci minha senha" por autoatendimento bloqueado** — depende de SMTP configurável por instalação, que ainda não existe; hoje a redefinição é manual, feita por um administrador via `POST /users/:id/redefinir-senha`.
+- **Token de sessão em `sessionStorage`, não `HttpOnly`** — registrado como pendência conhecida no próprio documento 22, não como achado desta varredura.
+
+## Débito técnico aberto (qualidade, `06-LICOES.md`)
+
+52 ternários aninhados (24 arquivos), 23 funções acima do limite de complexidade cognitiva (pior caso 88), 31 ocorrências de `react-hooks/set-state-in-effect` (26 arquivos) — nenhum corrigido na Fase 1 além do que já foi aceito como exceção documentada. `ApprovalsService.list()` com N+1 real sob carga — status de correção **[não verificado]** além do que a matriz de achados registrava na data dela.
+
+## TODO/FIXME no código (medido, `01-ARQUITETURA.md` §9)
+
+10 ocorrências, todas de baixo risco aparente pelo texto (nenhuma menciona segurança ou dado sensível):
+
+1. `apps/api/src/modules/ai-analysis/ai-analysis.service.ts` — controle de orçamento/governança de IA ainda incompleto.
+2. `apps/api/src/modules/stakeholders/stakeholders.service.ts` — vínculo com `company_people`.
+3. `apps/api/src/modules/opportunity-products/opportunity-products.service.ts`.
+4. `apps/api/src/modules/presales-inbound/presales-inbound.service.ts` — evento de origem da demanda.
+5. `apps/api/src/modules/privacy/privacy.controller.ts` — guard do endpoint deve ser `OrgAdminGuard`.
+6. `apps/api/src/main.ts` — endpoint deveria exigir HTTPS.
+7. `apps/web/src/shell/Sidebar.tsx`.
+8. `apps/web/src/pages/opportunities/OpportunityDetailPage.test.tsx` — teste incompleto.
+9. `apps/web/src/pages/people/PersonDetailPage.tsx` — tratamento de erro.
+10. `apps/web/src/pages/leads/LeadDetailPage.tsx` — tratamento de erro.
+
+## Fora do escopo desta varredura, e portanto pendente de verificação futura
+
+- ADR 0004 nunca foi formalmente marcado como superado no próprio arquivo (`docs/adr/0004-...md`) — quem mantém `docs/adr/` deveria adicionar uma nota de supersessão apontando para `docs/CMCRM_22_...` (ver `05-DECISOES.md`).
+- Drift de migração 0064-0065, sinalizado pelo nome do branch `eng/fase-04-drift-migrations-0064-0065` — o estado medido hoje (85/85, sem drift) não confirma se esse branch já foi mesclado ou se o drift nunca ocorreu neste ambiente.
+- Ambiente de produção real (fora de `cmcrm-dev-01`) não foi medido — todo número de `02-DOMINIO.md` vem de um banco de desenvolvimento vazio de dado de negócio.

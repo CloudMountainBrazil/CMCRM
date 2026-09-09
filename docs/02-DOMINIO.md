@@ -1,0 +1,74 @@
+# 02 — Domínio
+
+Medido em 09/09/2026 no host `cmcrm-dev-01`, container `cmcrm-dedicated-postgres`, banco `cmcrm`, via `docker exec cmcrm-dedicated-postgres psql -U cmcrm_admin -d cmcrm`. **Este é o banco de desenvolvimento** — resultado abaixo é a estrutura real, mas os dados estão vazios (ver §2).
+
+## 1. Engine
+
+PostgreSQL 18.4 (Debian 18.4-1.pgdg12+1), imagem `pgvector/pgvector:pg18`. Comando: `SELECT version();`. Um único schema com objeto de aplicação: `public` (`\dn`).
+
+## 2. Tabelas e contagem real
+
+**99 tabelas** no schema `public`. Contagem real de linha em TODAS via:
+```sql
+SELECT table_name,
+ (xpath('/row/cnt/text()', query_to_xml(format('SELECT count(*) AS cnt FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text::bigint AS row_count
+FROM information_schema.tables
+WHERE table_schema='public' AND table_type='BASE TABLE'
+ORDER BY table_name;
+```
+
+**Resultado: 97 tabelas com 0 linhas, 2 com dado** — `kysely_migration` (85 linhas, controle técnico de migração) e `platform_settings` (1 linha, configuração global). Nenhuma tabela de domínio de negócio (`organizations`, `users`, `companies`, `opportunities`, etc.) tem uma linha sequer neste ambiente.
+
+Isto não é um erro de medição — foi contado, não estimado (o pedido original de medição pede explicitamente para não confiar em `n_live_tup`; aqui o `COUNT(*)` real bate com o que seria esperado de um banco de desenvolvimento recém-migrado, sem carga de dado de teste ou produção). **Consequência para quem lê este documento**: nenhuma afirmação de volume, distribuição ou cardinalidade real de dado pode ser feita a partir deste ambiente — apenas de estrutura (schema, chave, índice, RLS, migração).
+
+## 3. Chaves, índices, constraints
+
+**279 índices** (`SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='public'`), **547 constraints** (`SELECT conrelid::regclass, conname, contype, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace='public'::regnamespace`), dos quais aproximadamente 99 PRIMARY KEY, ~150 FOREIGN KEY, 30+ UNIQUE, ~268 NOT NULL.
+
+Três tabelas centrais, medidas individualmente:
+
+- **`companies`** — PK `companies_pkey(id)`; FK `companies_organization_id_fkey → organizations(id)` ON DELETE CASCADE; índice `companies_organization_id_idx`.
+- **`opportunities`** — PK `opportunities_pkey(id)`; FK `opportunities_company_id_fkey → companies(id)` ON DELETE CASCADE; FK `opportunities_pipeline_id_fkey → pipelines(id)` ON DELETE SET NULL; FK `opportunities_created_by_user_id_fkey → users(id)` ON DELETE SET NULL; índices por `company_id`, `pipeline_id`, `created_by_user_id`.
+- **`users`** — PK `users_pkey(id)`; FK `users_organization_id_fkey → organizations(id)` ON DELETE CASCADE; índice UNIQUE `users_email_organization_id_uidx` — o invariante "e-mail único dentro da organização, não globalmente" (duas organizações podem ter usuário com o mesmo e-mail; ver `03-FLUXOS.md`, fluxo de login).
+
+## 4. Row-Level Security (multi-tenant)
+
+`docs/adr/0002-postgresql-rls-multi-tenant.md` promete RLS forçada por `organization_id` como o mecanismo de isolamento entre tenants. Medido:
+
+```sql
+SELECT relname, relrowsecurity, relforcerowsecurity FROM pg_class
+ WHERE relnamespace='public'::regnamespace AND relkind='r';
+```
+
+**84 de 99 tabelas com RLS habilitada.** As **15 sem RLS** são todas de sistema/plataforma, não de tenant: `hardware_samples`, `hardware_samples_hourly`, `job_runs`, `kysely_migration`, `kysely_migration_lock`, `platform_cmsaas_credential`, `platform_commands`, `platform_installation_status`, `platform_messages`, `platform_operators`, `platform_presales_pair`, `platform_settings`, `platform_update_history`, `platform_update_state`, `user_sessions`.
+
+**Confirmado**: a promessa do ADR 0002 se sustenta na estrutura medida — toda tabela de domínio de negócio (companhia, pessoa, oportunidade, proposta, tarefa etc.) tem RLS ligada; as exceções são justamente as que não têm dono de tenant.
+
+**218 políticas de RLS** (`SELECT tablename, policyname, cmd, roles, qual FROM pg_policies WHERE schemaname='public'`), padrão consistente de 3-4 por tabela (SELECT/UPDATE/DELETE filtram por `organization_id = current_org_id()`; INSERT confia no contexto já validado). Todas aplicadas à role `{public}` (qualquer conexão da aplicação, não uma role por tenant). `current_org_id()` lê a GUC de sessão `app.current_org_id`, gravada pela função `withTenant()` de `packages/db` antes de cada consulta — ver `03-FLUXOS.md` para o call site.
+
+## 5. Migrações
+
+Framework: Kysely Migrator. Tabela de controle: `kysely_migration` (colunas `name`, `timestamp`, PK `name`).
+
+| | quantidade |
+|---|---|
+| Migrações em disco (`production/packages/db/migrations/*.ts`) | 85 |
+| Migrações aplicadas no banco (`SELECT COUNT(*) FROM kysely_migration`) | 85 |
+| Drift (disco sem banco, ou banco sem disco) | **0** |
+
+Contexto: o branch (não mesclado) `eng/fase-04-drift-migrations-0064-0065` no histórico do repositório indica que já houve um drift conhecido nas migrações 0064-0065. O estado medido agora (09/09/2026, commit `4f9d2c8`) não mostra esse drift — as duas migrações estão em disco e aplicadas. Não foi possível confirmar, sem ler o conteúdo do branch, se ele já foi mesclado a este resultado ou se o drift nunca chegou a se manifestar neste ambiente — `[não verificado]` além da contagem 85/85 atual.
+
+## 6. Comandos de prova (reprodutíveis)
+
+```bash
+ssh sakae@192.168.3.110 'docker exec cmcrm-dedicated-postgres psql -U cmcrm_admin -d cmcrm -c "SELECT COUNT(*) FROM opportunities;"'
+# esperado: 0 (banco de desenvolvimento vazio)
+
+ssh sakae@192.168.3.110 'docker exec cmcrm-dedicated-postgres psql -U cmcrm_admin -d cmcrm -c "SELECT COUNT(*) FROM kysely_migration;"'
+# esperado: 85
+
+ssh sakae@192.168.3.110 'docker exec cmcrm-dedicated-postgres psql -U cmcrm_admin -d cmcrm -c "SELECT relname, relrowsecurity FROM pg_class WHERE relname='"'"'companies'"'"';"'
+# esperado: companies | t
+```
+
+Mais em `07-PROVA.md`.
