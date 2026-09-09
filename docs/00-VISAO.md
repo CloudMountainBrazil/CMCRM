@@ -40,6 +40,6 @@ Verificado pela ausência na lista de 62 módulos (`apps/api/src/modules/`, list
 - **Não tem atendimento/suporte pós-venda.** Não há módulo de ticket ou suporte na lista de 62 diretórios.
 - **Não tem automação de marketing/campanha.** Não há módulo correspondente na lista.
 - **Não tem discador/telefonia nativa.** Não há módulo correspondente; `communications` cobre e-mail (SMTP/IMAP), não voz.
-- **Não hospeda mais autenticação em um IdP externo.** Tinha Keycloak (`docs/adr/0004`); não tem mais — autenticação é própria, dentro do produto (ver `03-FLUXOS.md` e a contradição registrada em `README.md`).
+- **Não hospeda mais autenticação em um IdP externo.** Tinha Keycloak (`docs/adr/0004`, VENCIDO); não tem mais — autenticação é própria, dentro do produto. Aposentadoria do Keycloak ratificada pelo dono em 09/09/2026 (ver `05-DECISOES.md` e `03-FLUXOS.md`; contradição entre ADR e código, antes em aberto no `README.md`, está resolvida).
 
 Estas ausências são o que não foi encontrado nos 62 módulos listados nesta varredura — não é uma garantia de que a funcionalidade não exista de nenhuma forma (ex.: dentro de outro produto da frota, fora do mandato desta varredura).

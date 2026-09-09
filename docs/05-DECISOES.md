@@ -7,7 +7,7 @@ Fonte: os 14 ADRs em `docs/adr/0001-*.md` a `docs/adr/0014-*.md` deste repositó
 | [0001](../docs/adr/0001-tabela-de-dados-densos.md) | Permanecer com TanStack Table (headless); não adotar AG Grid Community | 04/08/2026 | No volume-alvo (milhares de linha paginada) a performance empata; AG Grid pesa 11× mais no bundle; conflito de cascata CSS com Tailwind v4 | Nenhuma migração de tabela de dado; lacunas (resize, pin, reorder, export CSV) resolvidas via API headless do `@tanstack/react-table`, não por nova dependência |
 | [0002](../docs/adr/0002-postgresql-rls-multi-tenant.md) | PostgreSQL + RLS forçada + Kysely como query builder | 04/08/2026 | Spike com Postgres real, 2 tenants, 150 mil linhas, RLS testada, pooling seguro, migração reversível, `audit_log` imutável, pgvector com HNSW | `withTenant()` obrigatório (nunca `SET` de sessão solto), `organization_id` sempre com política por comando, role de app `NOSUPERUSER NOBYPASSRLS`, migração em Kysely com `up`/`down` |
 | [0003](../docs/adr/0003-temporal-workflow-engine.md) | Temporal como motor durável (não motor próprio sobre Postgres) | 04/08/2026 | Spike de 7 dias com timer real, retry com backoff, upgrade de workflow com `patched()`, prova de backend-first (workflow completa com cliente morto) | Timer real via `sleep()`, retry via `proxyActivities()` (nunca manual), `patched()` antes de qualquer mudança de comportamento de workflow |
-| [0004](../docs/adr/0004-keycloak-identidade-multi-tenant.md) | Adotar Keycloak (RS256, OIDC, MFA TOTP, LDAP federado) | 04/08/2026 | Spike validou realm compartilhado, MFA obrigatório, LDAP read-only | Um realm por ambiente, tenant = Organization Keycloak — **decisão superada em código**: ver nota abaixo |
+| [0004](../docs/adr/0004-keycloak-identidade-multi-tenant.md) | Adotar Keycloak (RS256, OIDC, MFA TOTP, LDAP federado) | 04/08/2026 | Spike validou realm compartilhado, MFA obrigatório, LDAP read-only | **VENCIDA** — aposentado pela decisão do dono de 09/09/2026, ver seção abaixo |
 | [0005](../docs/adr/0005-ai-runtime-camada-propria.md) | Vercel AI SDK 7 com camada própria de controle (`ports.ts`, 8 interfaces) | 05/08/2026 | Spike validou allowlist, risco, aprovação, orçamento, escopo por tenant, coexistência com regra determinística | Tool nunca recebe `execute` direto na chamada à SDK; a camada própria é o único gatilho de controle |
 | [0006](../docs/adr/0006-mcp-fronteira-externa.md) | MCP para expor tool a parceiro externo | 05/08/2026 | Spike validou server MCP fino, allowlist mais estreita que a interna, auth OAuth-compatível | MCP nunca substitui tool interna; `organizationId`/`userId` só de `AuthInfo` verificado |
 | [0007](../docs/adr/0007-whatsapp-cloud-api.md) | Proposto — WhatsApp Cloud API, webhook autenticado, handoff humano via Temporal | 05/08/2026 | Arquitetura fechada, scaffold completo | Teste real contra a Cloud API **pendente**, adiado para lote fim do Gate E |
@@ -19,11 +19,24 @@ Fonte: os 14 ADRs em `docs/adr/0001-*.md` a `docs/adr/0014-*.md` deste repositó
 | [0013](../docs/adr/0013-integracao-cmsaas.md) | Aceito — CMCRM ouve/reporta ao CMSaaS, IA governada centralmente | 23/08/2026 | Decisão com o dono, 23/08 | Fases §2.5-2.8 seguem planejadas, não executadas nesta varredura |
 | [0014](../docs/adr/0014-integracao-presales.md) | Aceito — oportunidade nasce de demanda de pré-vendas, fila decide o dono | 26/08/2026 | Decisão com o dono, 26/08; supersede o contrato do ADR 0011 | Implementação começa pela fase F0 do plano — ver `08-PENDENCIAS.md` |
 
-## Contradição documentada: ADR 0004 (Keycloak) vs. código atual
+## Decisão do dono — aposentadoria do Keycloak (09/09/2026)
 
-**Não é um ADR esquecido — é uma decisão de produto posterior que nunca voltou para revisar o ADR original.** Registrada em `docs/CMCRM_22_AUTENTICACAO_PROPRIA_v1.0.md` (Fase F4, ~01/09/2026):
+**09/09/2026, decisão do dono, literal: "Keycloak foi aposentado, não usamos mais."**
 
-| aspecto | ADR 0004 (04/08/2026) | Estado medido no código (commit `4f9d2c8`) |
+Esta decisão fecha, com efeito retroativo sobre o registro, a divergência entre o ADR 0004 e o código medido nesta varredura (ver tabela e histórico logo abaixo). Ela não é uma reversão técnica nova: é o reconhecimento formal, pelo dono, de uma mudança de rumo operacional já efetivada em código em 01/09/2026 (Fase F4, `docs/CMCRM_22_AUTENTICACAO_PROPRIA_v1.0.md`) e nunca antes retroagida ao ADR que ela substitui.
+
+A partir de 09/09/2026, esta decisão **proíbe**:
+- Propor Keycloak (ou qualquer IdP externo equivalente) como solução de autenticação para o CMCRM;
+- Reintroduzir Keycloak em código, configuração, `docker-compose` ou dependência do produto;
+- Documentar Keycloak como estado atual de autenticação em qualquer novo documento ou atualização de documento existente em `docs/`. Toda referência a Keycloak passa a ser exclusivamente histórica — o que existiu e por quê, nunca o que é.
+
+O registro histórico do ADR 0004 e da fase de hardening do Keycloak (`docs/CMCRM_15/16/17`, `docs/evidence/fase12-keycloak/`, `docs/evidence/fase13-hardening-keycloak/`, `docs/evidence/fase14-hardening-completo/`) permanece intacto — explica uma decisão que foi válida em sua época. O que muda é que ele deixa de ser estado atual.
+
+## Contradição: ADR 0004 (Keycloak) vs. código atual — RESOLVIDA em 09/09/2026
+
+**Estava em aberto nesta varredura; fechada pela decisão do dono registrada acima.** Histórico da divergência, mantido para rastreabilidade — registrada em `docs/CMCRM_22_AUTENTICACAO_PROPRIA_v1.0.md` (Fase F4, ~01/09/2026):
+
+| aspecto | ADR 0004 (04/08/2026) — VENCIDA | Estado medido no código (commit `4f9d2c8`) — VENCEDOR |
 |---|---|---|
 | Mecanismo | Keycloak, OIDC RS256 | Próprio do CMCRM, JWT HS256 (`session-token.service.ts`) |
 | Fonte de claim | Realm Keycloak | Postgres (`users`, `user_sessions`) |
@@ -31,4 +44,4 @@ Fonte: os 14 ADRs em `docs/adr/0001-*.md` a `docs/adr/0014-*.md` deste repositó
 | Login | Tela hospedada pelo Keycloak | Rota própria `/auth/login` dentro do produto |
 | MFA | TOTP nativo do Keycloak | Não entregue nesta fase — pendência explícita, ver `08-PENDENCIAS.md` |
 
-Razão declarada para a mudança (`docs/CMCRM_22...`, citada pelo levantamento de decisões): "sai o Keycloak compartilhado; cada produto volta a gerenciar os próprios usuários" — decisão de plataforma (fase 4 do programa CMSaaS, 31/08/2026), não uma reversão técnica do que o ADR 0004 provou. O ADR cumpriu seu papel de validação de viabilidade tecnológica; a mudança de rumo foi operacional/de custo, decidida depois, em outro documento. **O ADR 0004 em si nunca foi atualizado ou marcado como superado** — é essa lacuna de rastreabilidade (decisão nova sem retroagir ao ADR antigo) que este documento registra como divergência a ser corrigida por quem mantém `docs/adr/`.
+Razão declarada para a mudança de rumo em código (`docs/CMCRM_22...`, citada pelo levantamento de decisões): "sai o Keycloak compartilhado; cada produto volta a gerenciar os próprios usuários" — decisão de plataforma (fase 4 do programa CMSaaS, 31/08/2026). O ADR 0004 cumpriu seu papel de validação de viabilidade tecnológica em sua época; a mudança de rumo foi operacional/de custo, decidida depois, em outro documento, e **agora está formalmente ratificada pelo dono em 09/09/2026** (seção acima). **Qual versão venceu:** o código — autenticação própria — venceu. O ADR 0004 está VENCIDO e não descreve mais o estado atual do produto.

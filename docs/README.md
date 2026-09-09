@@ -24,7 +24,7 @@ Este pacote (`docs/00-` a `docs/08-`) é novo. Ele convive com a documentação 
 
 Divergência confirmada nesta varredura:
 
-- **CONTRADIÇÃO** — `docs/adr/0004-keycloak-identidade-multi-tenant.md` (04/08/2026) decide Keycloak como identidade multi-tenant. O código medido em `master` (commit `4f9d2c8`) **não usa mais Keycloak**: foi substituído por autenticação própria (`apps/api/src/modules/auth/`, `apps/api/src/modules/identity/`). A própria documentação já registra a mudança em `docs/CMCRM_22_AUTENTICACAO_PROPRIA_v1.0.md` — não é um ADR desatualizado por descuido, é uma decisão de produto posterior ao ADR que não voltou para revisar o ADR original. Detalhe em [`05-DECISOES.md`](05-DECISOES.md) e [`03-FLUXOS.md`](03-FLUXOS.md).
+- **CONTRADIÇÃO — RESOLVIDA em 09/09/2026.** `docs/adr/0004-keycloak-identidade-multi-tenant.md` (04/08/2026) decidia Keycloak como identidade multi-tenant; o código medido em `master` (commit `4f9d2c8`) já não usava mais Keycloak, substituído por autenticação própria (`apps/api/src/modules/auth/`, `apps/api/src/modules/identity/`). Em 09/09/2026 o dono decidiu, literal, que "Keycloak foi aposentado, não usamos mais" — decisão que fecha formalmente a divergência: **o código (autenticação própria) venceu, o ADR 0004 está VENCIDO**. A decisão também proíbe propor, reintroduzir ou documentar Keycloak como estado atual do CMCRM daqui para frente. Detalhe em [`05-DECISOES.md`](05-DECISOES.md) e [`03-FLUXOS.md`](03-FLUXOS.md).
 - Qualquer número de `docs/CMCRM_*` ou `docs/adr/*` sobre volume de dado, contagem de rota, tabela ou teste é anterior a esta varredura e não foi conferido além do que este pacote mede.
 
 ## O que esta varredura NÃO cobriu
