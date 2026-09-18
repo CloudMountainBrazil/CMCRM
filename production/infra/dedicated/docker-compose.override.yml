@@ -1,0 +1,7 @@
+services:
+  postgres:
+    security_opt:
+      - apparmor=unconfined
+  temporal:
+    security_opt:
+      - apparmor=unconfined

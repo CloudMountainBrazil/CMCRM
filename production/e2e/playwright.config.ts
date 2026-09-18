@@ -51,7 +51,7 @@ export default defineConfig({
     // real. Chamadas diretas de API dentro dos specs usam `process.env.CMCRM_API_URL_BASE`
     // (mesmo padrão já usado por `sla-reassignment.spec.ts` desde a Fase 3) — exporte
     // CMCRM_API_URL_BASE=https://192.168.3.197:3000/api antes de `pnpm test`.
-    baseURL: "https://192.168.3.197:5173",
+    baseURL: process.env.E2E_BASE_URL ?? "https://192.168.3.197:5173",
     ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
   },
