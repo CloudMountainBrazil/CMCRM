@@ -204,8 +204,6 @@ describe("AccountIntelligencePanel", () => {
     const user = userEvent.setup();
     generateAccountIntelligenceMock.mockResolvedValue({
       runId: "run-1",
-      contactsUpserted: 2,
-      contactsError: null,
     });
     getAccountIntelligenceRunMock.mockResolvedValue(
       buildRun({

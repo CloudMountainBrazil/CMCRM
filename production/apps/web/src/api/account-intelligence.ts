@@ -164,9 +164,7 @@ export function getAccountIntelligencePanel(
   return apiGet(`/companies/${companyId}/intelligence`);
 }
 
-export function generateAccountIntelligence(
-  companyId: string,
-): Promise<{ runId: string; contactsUpserted: number; contactsError: string | null }> {
+export function generateAccountIntelligence(companyId: string): Promise<{ runId: string }> {
   return apiPost(`/companies/${companyId}/intelligence/generate`, {});
 }
 

@@ -11,9 +11,9 @@ const AGENT_KEY = "inteligencia-conta";
 /**
  * Achado real de revisão de segurança (Fase 16 do doc 12, MÉDIO): nem o botão manual nem o
  * gatilho automático (`is_strategic` false→true) tinham controle de taxa/custo — um usuário
- * autorizado podia espancar o botão e gerar custo real ilimitado na Econodata + consumir o
- * orçamento mensal de IA da organização inteira. Cooldown real por EMPRESA (o recurso caro é a
- * empresa sendo reconsultada), cobrindo os dois gatilhos.
+ * autorizado podia espancar o botão e consumir o orçamento mensal de IA da organização
+ * inteira sem limite. Cooldown real por EMPRESA (o recurso caro é a empresa sendo
+ * reconsultada), cobrindo os dois gatilhos.
  */
 const COOLDOWN_MS = 10 * 60 * 1000;
 
@@ -230,7 +230,7 @@ export class AccountIntelligenceService {
     const latest = await this.getLatest(tenantContext, company.id);
     if (latest && Date.now() - new Date(latest.createdAt).getTime() < COOLDOWN_MS) {
       throw new HttpException(
-        "esta empresa já teve um enriquecimento de inteligência de conta iniciado há menos de 10 minutos — aguarde antes de tentar novamente (controle real de custo: Econodata + orçamento de IA)",
+        "esta empresa já teve um enriquecimento de inteligência de conta iniciado há menos de 10 minutos — aguarde antes de tentar novamente (controle real de custo: orçamento de IA)",
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
