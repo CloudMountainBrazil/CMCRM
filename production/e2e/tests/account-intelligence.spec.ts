@@ -10,16 +10,18 @@ import { entrarComCredencial, irParaLogin } from "./helpers/login.js";
  * real citada". Chamada de IA REAL (OpenAI, mesma credencial `OPENAI_API_KEY` do host) — o
  * agente `inteligencia-conta` roda de ponta a ponta de verdade.
  *
- * Achado honesto que dimensiona o que este teste PROVA: nenhuma credencial real
- * `ECONODATA_API_KEY` foi provisionada nesta sessão (mesma situação já registrada para
- * Google/Microsoft na Fase 7) — o passo de busca de contatos reais falha com um erro real e
- * visível (`EconodataNotConfiguredError`, nunca simula sucesso), e a síntese de IA roda mesmo
- * assim sobre o que existe (zero contatos, histórico real vazio), produzindo uma análise
- * honesta ("nenhum contato disponível"). O que este teste prova de ponta a ponta: (1) o
- * gatilho automático real dispara ao marcar a conta como estratégica (transição
- * false→true), nunca em conta comum; (2) o botão manual "Enriquecer" dispara o mesmo fluxo
- * real sob demanda; (3) a análise real chega até a tela (`/app/companies/:id`, aba
- * "Inteligência"), com o mesmo mecanismo `evidence` já usado por `propose_suggestion`.
+ * Decisão do dono em 18/09/2026 (bloqueador 7 de prontidão comercial): a busca de contatos
+ * via Econodata com chave GLOBAL do processo (`ECONODATA_API_KEY`, sem opt-in por
+ * organização) foi APOSENTADA — o enriquecimento certo, com opt-in e chave cifrada por
+ * organização, é o módulo `enrichment`, fora do escopo deste teste. A geração de
+ * inteligência de conta não busca mais contato nenhum: a síntese de IA roda direto sobre os
+ * contatos que JÁ existem no banco (aqui, zero — nenhum foi cadastrado nesta massa de
+ * teste), produzindo uma análise honesta ("nenhum contato disponível"). O que este teste
+ * prova de ponta a ponta: (1) o gatilho automático real dispara ao marcar a conta como
+ * estratégica (transição false→true), nunca em conta comum; (2) o botão manual
+ * "Enriquecer" dispara o mesmo fluxo real sob demanda; (3) a análise real chega até a tela
+ * (`/app/companies/:id`, aba "Inteligência"), com o mesmo mecanismo `evidence` já usado por
+ * `propose_suggestion`.
  */
 test("inteligência de conta: gatilho automático real (estratégica) vs. sob demanda (comum), análise real de IA chega na tela", async ({ page, request }) => {
   // Fase 6 do doc 14: a geração passou a produzir uma análise estruturada inteira (7 seções)
@@ -82,7 +84,7 @@ test("inteligência de conta: gatilho automático real (estratégica) vs. sob de
 
   // --- cooldown real (achado MÉDIO da revisão de segurança desta fase): reclicar em
   // "Enriquecer" logo em seguida é bloqueado com erro real e visível — controle de custo
-  // real (Econodata + orçamento de IA), não só um gap registrado.
+  // real do orçamento de IA da organização, não só um gap registrado.
   await page.getByRole("button", { name: "Atualizar análise" }).click();
   await expect(page.getByText("já teve um enriquecimento", { exact: false })).toBeVisible({ timeout: 10_000 });
 

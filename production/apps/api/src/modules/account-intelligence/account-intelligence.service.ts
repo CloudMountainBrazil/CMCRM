@@ -1,11 +1,9 @@
-import { HttpException, HttpStatus, Inject, Injectable, Logger } from "@nestjs/common";
+import { HttpException, HttpStatus, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { PeopleService } from "../people/people.service.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
 import { AccountIntelligenceTemporalClientService } from "./account-intelligence-temporal-client.service.js";
-import { EconodataNotConfiguredError, fetchContactsFromEconodata } from "./econodata.client.js";
 import { AccountFactsService, type AccountFacts } from "./account-facts.service.js";
 
 const AGENT_KEY = "inteligencia-conta";
@@ -27,11 +25,6 @@ export interface AccountIntelligenceCompanyRef {
   taxId: string | null;
   domain: string | null;
   name: string;
-}
-
-export interface ContactsRefreshResult {
-  upserted: number;
-  error: string | null;
 }
 
 export type CacheStaleReason = "nunca_gerado" | "evento_novo" | "idade" | null;
@@ -82,11 +75,8 @@ export interface AccountIntelligencePanelDto {
  */
 @Injectable()
 export class AccountIntelligenceService {
-  private readonly logger = new Logger(AccountIntelligenceService.name);
-
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
-    @Inject(PeopleService) private readonly people: PeopleService,
     @Inject(AiRunsService) private readonly aiRuns: AiRunsService,
     @Inject(AccountFactsService) private readonly facts: AccountFactsService,
     @Inject(AccountIntelligenceTemporalClientService)
@@ -228,40 +218,6 @@ export class AccountIntelligenceService {
   }
 
   /**
-   * "Melhor esforço" (doc 00 §5 regra 9) — nunca lança; ausência de credencial Econodata ou
-   * falha de rede vira `{ upserted: 0, error }`, nunca bloqueia a síntese de IA.
-   */
-  async refreshContacts(
-    tenantContext: TenantContext,
-    company: AccountIntelligenceCompanyRef,
-  ): Promise<ContactsRefreshResult> {
-    try {
-      const result = await fetchContactsFromEconodata({
-        taxId: company.taxId,
-        domain: company.domain,
-        name: company.name,
-      });
-      for (const contact of result.contacts) {
-        await this.people.upsertEnrichedContact(tenantContext, company.id, {
-          name: contact.name,
-          title: contact.role,
-          emails: contact.email ? [contact.email] : [],
-          phones: contact.phone ? [contact.phone] : [],
-          source: "econodata",
-        });
-      }
-      return { upserted: result.contacts.length, error: null };
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const isConfig = err instanceof EconodataNotConfiguredError;
-      this.logger[isConfig ? "warn" : "error"](
-        `enriquecimento de contatos (Econodata) falhou para empresa ${company.id} (melhor esforço, não bloqueia a análise): ${message}`,
-      );
-      return { upserted: 0, error: message };
-    }
-  }
-
-  /**
    * Dispara a geração — **a única operação desta aba que custa dinheiro**. Uma chamada
    * estruturada, com os fatos determinísticos já prontos no prompt.
    */
@@ -279,7 +235,6 @@ export class AccountIntelligenceService {
       );
     }
 
-    const contactsResult = await this.refreshContacts(tenantContext, company);
     const actorId = await this.resolveActorId(tenantContext, viewerEmail);
     const facts = await this.facts.collect(tenantContext, company.id, actorId);
 
@@ -291,8 +246,6 @@ export class AccountIntelligenceService {
       targetId: company.id,
       inputSnapshot: {
         companyId: company.id,
-        contactsUpserted: contactsResult.upserted,
-        contactsError: contactsResult.error,
         watermarkAt: facts.watermarkAt,
         healthScore: facts.health.score,
       },
@@ -323,8 +276,6 @@ export class AccountIntelligenceService {
 
     return {
       runId: run.id,
-      contactsUpserted: contactsResult.upserted,
-      contactsError: contactsResult.error,
     };
   }
 
