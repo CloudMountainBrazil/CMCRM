@@ -3,8 +3,9 @@
 # tsconfig.build.json`), não `tsx watch` (só para desenvolvimento em cmcrm-dev-01). Contexto
 # de build é a RAIZ DO REPOSITÓRIO (não só `production/`) — achado real ao tentar buildar
 # `web` só com `production/` como contexto: `design-system` (workspace dependency real,
-# doc 10 §2 item 2) vive fora de `production/`, em `prototype/packages/design-system`, e o
-# build falhava com "Cannot find module 'design-system'". `packages/db` (dependência de
+# doc 10 §2 item 2) morava fora de `production/`, em `prototype/packages/design-system`, até a
+# Fase 0 do doc 19 — hoje vive em `production/packages/design-system`, dentro deste workspace.
+# Na época, o build falhava com "Cannot find module 'design-system'". `packages/db` (dependência de
 # workspace DENTRO de `production/`) também precisa estar buildada ANTES de
 # `pnpm --filter api build` — mesmo achado já documentado desde a Fase 0.
 FROM node:24-slim
@@ -15,16 +16,16 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter db build
-# `integrations-security` (doc 18 §2 Fase 1) publica por `dist/` — como `packages/db` — e
-# nasceu DEPOIS deste Dockerfile, que nunca passou a buildá-lo. A imagem da API não compilava
-# desde então: `tsc` falhava em 13 arquivos com "Cannot find module 'integrations-security'".
-# Ficou invisível porque o gate que builda as imagens (`container-scan`) só roda em push para
-# master, e master ficou 72 commits atrás até 21/08 — a falha apareceu na primeira CI de master
-# depois que o acúmulo entrou. `**/dist` está no .dockerignore (correto: artefato de build não
-# viaja no contexto), então o dist tem de nascer aqui dentro, como o dos outros dois.
-RUN pnpm --filter integrations-security build
-RUN pnpm --filter api build
+# Tentativa 2 (K2, 18/09/2026): `packages/db` também importa de `integrations-security`
+# (mesmo padrão do achado abaixo, que só cobria o consumo pelo `api`) — buildar `db` antes de
+# `integrations-security` repete o mesmo "Cannot find module 'integrations-security'", agora em
+# `packages/db`. Em vez de enfileirar um terceiro `RUN pnpm --filter <nome> build" na ordem
+# certa à mão (e arriscar o mesmo erro a cada novo pacote que passar a depender de outro), o
+# pnpm resolve isso sozinho: `--filter api... build" seleciona `api` MAIS todas as suas
+# dependências de workspace (`db`, `integrations-security`) e builda na ordem topológica do
+# grafo de dependências — `integrations-security` primeiro (não depende de nada aqui dentro),
+# depois `db` (depende de `integrations-security`), depois `api`.
+RUN pnpm --filter api... build
 
 WORKDIR /workspace/production/apps/api
 ENV NODE_ENV=production

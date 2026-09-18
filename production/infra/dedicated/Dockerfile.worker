@@ -18,11 +18,15 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter db build
-# Mesmo motivo do Dockerfile.api, com um sintoma pior: o worker roda por `tsx` (não compila
-# no build), então a imagem subia e só quebraria ao IMPORTAR `integrations-security` —
-# `main` aponta para um `dist/index.js` que não existia dentro da imagem.
-RUN pnpm --filter integrations-security build
+# Tentativa 1 (K2, 18/09/2026): mesmo achado do Dockerfile.api — `packages/db` importa de
+# `integrations-security`, então buildar `db` antes bate no mesmo "Cannot find module
+# integrations-security" que o Dockerfile.api já tinha resolvido lá. Mesma correção
+# principiada aqui: `--filter db... build` seleciona `db` MAIS suas dependências de
+# workspace (`integrations-security`) e builda na ordem topológica do grafo — sem enfileirar
+# o nome à mão. `infra-temporal` (o pacote do worker) não entra no filtro porque não tem
+# script `build` (roda via `tsx`, ver comentário acima) — só precisa de `db` e
+# `integrations-security` compilados como dependências importáveis.
+RUN pnpm --filter db... build
 
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production
