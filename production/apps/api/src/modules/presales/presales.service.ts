@@ -21,7 +21,9 @@ import {
   type PresalesPairState,
   type TenantContext,
 } from "db";
+import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { PresalesTemporalClientService } from "./presales-temporal-client.service.js";
 import {
   faltamNaFicha,
@@ -106,6 +108,7 @@ export class PresalesService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PresalesTemporalClientService) private readonly temporal: PresalesTemporalClientService,
     @Inject(EventEmitter2) private readonly eventos: EventEmitter2,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   /**
@@ -188,7 +191,7 @@ export class PresalesService {
     const conteudo = textos.map((t) => `--- documento: ${t.fileName} ---\n${t.texto}`).join("\n\n");
     const resultado = await gerarTextoViaGateway(
       {
-        baseUrl: process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01",
+        baseUrl: requireEnv(this.config, "CMSAAS_BASE_URL"),
         apiKey,
         // D16: há um vendedor parado na tela esperando a ficha. Falha vira mensagem legível, não
         // exceção crua, e nunca uma retentativa silenciosa que o deixe olhando para um spinner.

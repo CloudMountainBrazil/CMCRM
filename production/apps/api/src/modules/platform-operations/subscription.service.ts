@@ -13,6 +13,7 @@ import {
 } from "db";
 import { encryptSecret } from "integrations-security";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 
 /**
  * Fase 2 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, itens 3 a 7 (ADR 0013 §2.3 e §2.4) —
@@ -309,7 +310,7 @@ export class SubscriptionService {
       };
     }
 
-    const baseUrl = this.config.get<string>("CMSAAS_BASE_URL") ?? "https://saasmanager-01";
+    const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
     try {
       const resposta = await fetch(`${baseUrl}/api/heartbeat/license-status`, {
         method: "GET",

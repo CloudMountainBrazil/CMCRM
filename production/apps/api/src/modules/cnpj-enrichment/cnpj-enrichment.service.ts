@@ -9,7 +9,9 @@ import { randomUUID } from "node:crypto";
 import { Inject } from "@nestjs/common";
 import { withTenant, resolveCmsaasApiKey, type Database, type TenantContext } from "db";
 import { Kysely } from "kysely";
+import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { CnpjOcrTemporalClientService } from "./cnpj-ocr-temporal-client.service.js";
 import {
@@ -64,6 +66,7 @@ export class CnpjEnrichmentService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CnpjOcrTemporalClientService)
     private readonly ocrTemporal: CnpjOcrTemporalClientService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   /**
@@ -241,7 +244,7 @@ export class CnpjEnrichmentService {
         throw new BadGatewayException(
           "extração de CNPJ por imagem indisponível (a chave da instalação no CMSaaS não está configurada) — digite o CNPJ manualmente",
         );
-      const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+      const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
       let extracted: string | null;
       try {
         extracted = await extractCnpjFromImage(

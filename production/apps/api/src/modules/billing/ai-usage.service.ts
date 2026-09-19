@@ -2,7 +2,9 @@ import { BadRequestException, Inject, Injectable } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { resolveCmsaasApiKey, withTenant, type Database, type TenantContext } from "db";
+import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 import { PlatformOperationsService } from "../platform-operations/platform-operations.service.js";
 import { relativeDeltaPct, trendOf, type TrendDirection } from "../../common/trend-window.js";
 import {
@@ -183,6 +185,7 @@ export class AiUsageService {
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(PlatformOperationsService)
     private readonly platformOperations: PlatformOperationsService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   async getUsage(tenantContext: TenantContext, groupBy: AiUsageGroupBy): Promise<AiUsageDto> {
@@ -194,7 +197,7 @@ export class AiUsageService {
       throw new BadRequestException(`recorte de consumo de IA desconhecido: ${groupBy}`);
     }
 
-    const baseUrl = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
+    const baseUrl = requireEnv(this.config, "CMSAAS_BASE_URL");
     // Fase 2 de `fleet-manager:docs/cdc/14`, item 6 (D8): terceiro e último ponto que lia a chave
     // de `process.env`. Os outros dois estão no worker Temporal (`activities.ts`, heartbeat e
     // ai-proxy). Eram dois processos, cada um com o seu `.env`: trocar a chave exigia editar dois
