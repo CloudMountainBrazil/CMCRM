@@ -75,6 +75,11 @@ overrides:
   # cegas: o caminho real (parsing de e-mail inbound pelo worker) foi exercitado depois da
   # troca, ver o registro da fase no doc 19.
   "deepmerge-ts": ">=8.0.0"
+  # Correcao Dependabot 19/09/2026: nodemailer chega em 9.0.5 pelo caminho transitivo
+  # infra/temporal > mailparser > nodemailer (mailparser fixa a propria dependencia).
+  # O pacote direto ja declara ^9.1.1 em apps/api e infra/temporal; o override forca a
+  # mesma versao na copia transitiva, fechando o alerta sem tocar em major.
+  "nodemailer": ">=9.1.1 <10.0.0"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
 # repositorio e 11.17.0, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em
