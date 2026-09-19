@@ -347,8 +347,15 @@ export class UsersTeamsService {
    * E quem administra? Se o próprio org_admin master perder a senha, ninguém dentro do produto
    * o alcança — para ele existe `scripts/f4-senha-do-master.ts`, que roda no servidor e é a
    * única porta que não depende de outra pessoa já estar dentro.
+   *
+   * Revisado 19/09/2026 (ordem do dono, instalação de demonstração): `senhaInformada` é
+   * OPCIONAL. Ausente, o comportamento é o de sempre — sorteia a temporária e a devolve no
+   * retorno. Informada, é ela quem entra em vigor e NÃO volta no retorno (quem administra já a
+   * escreveu; devolver um segredo que não precisa voltar é superfície à toa). Nos dois casos a
+   * senha passa por `AuthService.definirSenha`, que já valida contra a política da organização
+   * e recusa ANTES de gravar — não há aqui um segundo lugar validando composição de senha.
    */
-  async redefinirSenha(tenantContext: TenantContext, userId: string) {
+  async redefinirSenha(tenantContext: TenantContext, userId: string, senhaInformada?: string) {
     const target = await this.loadTargetUser(tenantContext, userId);
     if (target.status === "removido") {
       throw new BadRequestException(
@@ -363,13 +370,14 @@ export class UsersTeamsService {
       );
     }
 
-    const temporaryPassword = this.senhaTemporaria(
-      await this.passwordPolicy.lerPolitica(tenantContext),
-    );
+    const senhaEscolhidaPeloAdministrador = typeof senhaInformada === "string";
+    const senha = senhaEscolhidaPeloAdministrador
+      ? senhaInformada
+      : this.senhaTemporaria(await this.passwordPolicy.lerPolitica(tenantContext));
     await this.auth.definirSenha(
       tenantContext,
       { id: target.id, organization_id: target.organization_id },
-      temporaryPassword,
+      senha,
       { exigirTrocaDepois: true },
     );
 
@@ -377,8 +385,13 @@ export class UsersTeamsService {
      * `definirSenha` já derrubou todas as sessões abertas (é o comportamento padrão dele quando
      * nenhuma sessão é preservada). É o que faz "redefinir a senha de alguém" resolver de fato o
      * caso em que a conta foi comprometida, em vez de só adicionar uma segunda credencial válida.
+     *
+     * A senha só entra no retorno quando foi ESTE método quem a sorteou — a que o administrador
+     * escreveu ele já conhece, e devolvê-la de volta não protege ninguém.
      */
-    return { id: target.id, email: target.email, name: target.name, temporaryPassword };
+    return senhaEscolhidaPeloAdministrador
+      ? { id: target.id, email: target.email, name: target.name }
+      : { id: target.id, email: target.email, name: target.name, temporaryPassword: senha };
   }
 
   /**

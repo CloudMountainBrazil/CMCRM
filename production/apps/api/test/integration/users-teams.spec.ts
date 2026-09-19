@@ -4,6 +4,7 @@ import { Test } from "@nestjs/testing";
 import type { ExecutionContext } from "@nestjs/common";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { AuthModule } from "../../src/modules/auth/auth.module.js";
 import { UsersTeamsModule } from "../../src/modules/users-teams/users-teams.module.js";
 import { UsersTeamsService } from "../../src/modules/users-teams/users-teams.service.js";
 import { DbModule } from "../../src/db/db.module.js";
@@ -56,12 +57,26 @@ async function bootAppAs(user: SyntheticUser, org: SyntheticOrg): Promise<NestFa
   return app;
 }
 
+// `POST /auth/login` é público — sem override de guard nenhum, contra o banco de teste real.
+// Serve só ao bloco de `redefinir-senha` abaixo: prova que a senha que chega até o produto (via
+// `AuthService.definirSenha`, chamado por `redefinirSenha`) é a mesma com que a pessoa entra.
+async function bootAuthApp(): Promise<NestFastifyApplication> {
+  const moduleRef = await Test.createTestingModule({
+    imports: [ConfigModule.forRoot({ isGlobal: true }), DbModule, AuthModule],
+  }).compile();
+  const app = moduleRef.createNestApplication<NestFastifyApplication>(new FastifyAdapter());
+  await app.init();
+  await app.getHttpAdapter().getInstance().ready();
+  return app;
+}
+
 describe("users-teams: autorização e regras de negócio reais (Supertest)", () => {
   let org: SyntheticOrg;
   let admin: SyntheticUser;
   let member: SyntheticUser;
   let adminApp: NestFastifyApplication;
   let memberApp: NestFastifyApplication;
+  let authApp: NestFastifyApplication;
 
   beforeAll(async () => {
     org = await createSyntheticOrg("fase01-users-teams");
@@ -69,11 +84,13 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
     member = await createSyntheticUser(org, "member@users-teams.test", "member");
     adminApp = await bootAppAs(admin, org);
     memberApp = await bootAppAs(member, org);
+    authApp = await bootAuthApp();
   });
 
   afterAll(async () => {
     await adminApp.close();
     await memberApp.close();
+    await authApp.close();
     await deleteSyntheticOrg(org.id);
     await closeTestDbConnections();
   });
@@ -148,5 +165,94 @@ describe("users-teams: autorização e regras de negócio reais (Supertest)", ()
       .send({ name: "Equipe de teste Fase 1" })
       .expect(201);
     expect(res.body.name).toBe("Equipe de teste Fase 1");
+  });
+
+  /**
+   * Ordem do dono, 19/09/2026 (instalação de demonstração): quem administra precisa poder
+   * ENTRAR com a senha inicial do usuário E o produto precisa exigir a troca no primeiro
+   * acesso — as duas coisas juntas. `redefinirSenha` passou a aceitar `senhaNova` opcional.
+   */
+  describe("POST /users/:id/redefinir-senha — senha escolhida por quem administra", () => {
+    it("sem corpo: sorteia a temporária, devolve no retorno e marca troca obrigatória (comportamento de sempre)", async () => {
+      const alvo = await createSyntheticUser(org, "redefinir-sem-corpo@users-teams.test", "member");
+
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/redefinir-senha`)
+        .send({})
+        .expect(201);
+      expect(typeof res.body.temporaryPassword).toBe("string");
+      expect(res.body.temporaryPassword.length).toBeGreaterThan(0);
+
+      const login = await request(authApp.getHttpServer())
+        .post("/auth/login")
+        .send({ email: alvo.email, senha: res.body.temporaryPassword })
+        .expect(200);
+      expect(login.body.mustChangePassword).toBe(true);
+    });
+
+    it("com senha informada: NÃO devolve a senha no retorno, e o usuário entra com ela e recebe mustChangePassword: true", async () => {
+      const alvo = await createSyntheticUser(org, "redefinir-com-senha@users-teams.test", "member");
+      const senhaEscolhidaPeloAdmin = "SenhaDoAdmin#2026";
+
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/redefinir-senha`)
+        .send({ senhaNova: senhaEscolhidaPeloAdmin })
+        .expect(201);
+      // A afirmação central desta fase: a senha que o administrador escreveu não volta no
+      // corpo da resposta — ele já a conhece, devolvê-la de novo só criaria superfície.
+      expect(res.body.temporaryPassword).toBeUndefined();
+
+      // A afirmação central do pedido do dono: entra com a senha informada, e o login diz que
+      // a troca é obrigatória.
+      const login = await request(authApp.getHttpServer())
+        .post("/auth/login")
+        .send({ email: alvo.email, senha: senhaEscolhidaPeloAdmin })
+        .expect(200);
+      expect(login.body.mustChangePassword).toBe(true);
+    });
+
+    it("com senha que viola a política: recusa com a mensagem da política, e a senha antiga continua valendo", async () => {
+      const alvo = await createSyntheticUser(
+        org,
+        "redefinir-viola-politica@users-teams.test",
+        "member",
+      );
+      const senhaAntiga = "SenhaAntigaValida#1";
+      await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/redefinir-senha`)
+        .send({ senhaNova: senhaAntiga })
+        .expect(201);
+
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/redefinir-senha`)
+        .send({ senhaNova: "abc" })
+        .expect(400);
+      expect(res.body.message).toContain("A senha não cumpre a política");
+
+      // A senha antiga continua valendo: a violação recusou ANTES de gravar qualquer coisa.
+      const login = await request(authApp.getHttpServer())
+        .post("/auth/login")
+        .send({ email: alvo.email, senha: senhaAntiga })
+        .expect(200);
+      expect(login.body.mustChangePassword).toBe(true);
+    });
+
+    it("usuário desativado: continua recusando, com senha informada ou não", async () => {
+      const alvo = await createSyntheticUser(
+        org,
+        "redefinir-desativado@users-teams.test",
+        "member",
+      );
+      await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/deactivate`)
+        .send({})
+        .expect(201);
+
+      const res = await request(adminApp.getHttpServer())
+        .post(`/users/${alvo.id}/redefinir-senha`)
+        .send({ senhaNova: "SenhaQualquer#2026" })
+        .expect(400);
+      expect(res.body.message).toContain("desativado");
+    });
   });
 });
