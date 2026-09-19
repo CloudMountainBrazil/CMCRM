@@ -34,7 +34,7 @@ repositório**). Substitua todo valor entre `< >` — nada entre colchetes é um
   de disco (5 GB livres), Ubuntu 24.04, Docker 29.8.1, Compose v5.5.1 — suficiente para os seis
   serviços deste compose. Ambiente com volume real de dados pede mais disco para o Postgres,
   mas isso é dimensionamento por cliente, não requisito desta instalação mínima.
-- Portas livres no host para a API e o web (padrão 3200 e 4273, configuráveis no passo 3).
+- Porta livre no host para o ponto de entrada único (padrão 80, configurável no passo 3) — API e web deixaram de publicar porta própria (achado 19/09/2026, CSP em tempo de build: ver seção "Por que isto funciona" no passo 8).
 - **Nenhuma dependência do repositório, Node, pnpm ou toolchain de build no host da
   instalação** — tudo isso já está dentro das três imagens.
 
@@ -96,8 +96,7 @@ POSTGRES_ADMIN_USER=cmcrm_admin
 POSTGRES_ADMIN_PASSWORD=<GERAR SENHA NOVA E FORTE>
 CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
 # Opcionais — só se a porta padrão colidir com outro serviço do host:
-# CMCRM_API_PORT=3200
-# CMCRM_WEB_PORT=4273
+# CMCRM_PORT=80
 # CMCRM_BIND_ADDRESS=0.0.0.0
 ```
 
@@ -112,9 +111,9 @@ mesmo NOME de cada chave do `api.env` de desenvolvimento; o VALOR é sempre novo
 
 ```
 PORT=3000
-# Toda origem pela qual algum navegador vai abrir o produto — as duas pontas (aqui e o passo
-# 6.2) precisam mudar juntas, ou o CORS barra a chamada depois da tela já ter carregado.
-WEB_ORIGIN=http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>
+# Toda origem pela qual algum navegador vai abrir o produto — o único ponto de entrada
+# agora é o `proxy` (achado 19/09/2026), então esta é a MESMA origem usada para a API.
+WEB_ORIGIN=http://<host-ou-IP-do-cliente>:<CMCRM_PORT>
 APP_DATABASE_URL=postgres://cmcrm_app:<SENHA NOVA>@postgres:5432/cmcrm
 BOOTSTRAP_DATABASE_URL=postgres://cmcrm_bootstrap:<SENHA NOVA>@postgres:5432/cmcrm
 MIGRATOR_DATABASE_URL=postgres://<POSTGRES_ADMIN_USER do .env>:<POSTGRES_ADMIN_PASSWORD do .env>@postgres:5432/cmcrm
@@ -176,7 +175,7 @@ docker compose -f docker-compose.install.yml up -d --wait
 docker compose -f docker-compose.install.yml ps
 ```
 
-Espera-se ver os seis serviços com `State` `running` (o `--wait` só devolve o prompt depois
+Espera-se ver os sete serviços com `State` `running` (o `--wait` só devolve o prompt depois
 que `postgres` reporta saudável e os demais subiram).
 
 ## 5. Como aplicar as migrations
@@ -201,7 +200,7 @@ chamadas de `bootstrap-roles.ts`, uma linha por role confirmando criação ou se
 primeiro tenant) e é single-shot — a segunda chamada dá 409. Rode uma vez:
 
 ```bash
-curl -sS -X POST "http://localhost:<CMCRM_API_PORT>/api/organizations/bootstrap" \
+curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/organizations/bootstrap" \
   -H 'Content-Type: application/json' \
   -d '{
     "admin": { "nomeCompleto": "<nome do admin>", "email": "<email do admin>", "senha": "<SENHA NOVA, 8+ caracteres>" },
@@ -214,7 +213,7 @@ Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a
 com `password`):
 
 ```bash
-curl -sS -X POST "http://localhost:<CMCRM_API_PORT>/api/auth/login" \
+curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/auth/login" \
   -H 'Content-Type: application/json' \
   -d '{ "email": "<email do admin>", "senha": "<a mesma senha de cima>" }'
 ```
@@ -262,24 +261,29 @@ Espera-se **11 linhas**, uma por agendador acima.
 
 ## 8. Como verificar que deu certo
 
-1. `docker compose -f docker-compose.install.yml ps` — os seis serviços `running`, `api` e
-   `postgres` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose).
-2. **Liveness** — `curl -sS http://localhost:<CMCRM_API_PORT>/api/health` — `200` com corpo
+1. `docker compose -f docker-compose.install.yml ps` — os sete serviços `running`, `api` e
+   `postgres` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose; `proxy`
+   também carrega um, ver comentário dele no compose).
+2. **Liveness** — `curl -sS http://localhost:<CMCRM_PORT>/api/health` — `200` com corpo
    indicando o processo de pé. **Isto NÃO prova dependência nenhuma**: responde `ok` mesmo com
    o Postgres ou o Temporal fora do ar (achado desta instalação, é o Bloqueador 6 fechado nesta
    auditoria — a sonda que mente). Quem prova dependência de pé é o **readiness**:
-   `curl -sS http://localhost:<CMCRM_API_PORT>/api/health/readiness` — `200` só se Postgres e
+   `curl -sS http://localhost:<CMCRM_PORT>/api/health/readiness` — `200` só se Postgres e
    Temporal responderem de verdade (`503` e o corpo dizendo qual dependência falhou, caso
    contrário).
-3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>` num navegador de fora do host e
-   entre com o e-mail/senha do passo 6. **Por que isto funciona sem reconstruir a imagem**: o
-   bundle do `web` foi construído com `VITE_API_BASE_URL=http://localhost:3200/api`, mas
-   `apps/web/src/api/base-url.ts` troca em tempo de execução só o hostname pelo da própria
-   página (preserva protocolo, porta `3200` e o caminho `/api`) — por isso a mesma imagem serve
-   qualquer host, desde que a porta da API esteja alcançável do navegador de quem abre o
-   produto. Se a tela carregar e travar na primeira chamada, confira `WEB_ORIGIN` (passo 3.2)
-   contra a origem real usada no navegador — é a causa mais comum de CORS depois da tela já ter
-   carregado.
+3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_PORT>` num navegador de fora do host e entre
+   com o e-mail/senha do passo 6. **Por que isto funciona sem reconstruir a imagem**: achado
+   19/09/2026 — o CSP do `web` nasce em tempo de build a partir de `VITE_API_BASE_URL`
+   (`apps/web/vite.config.ts`), então antes deste conserto uma imagem construída para
+   `localhost:3200` bloqueava, no navegador, qualquer outro endereço, mesmo com
+   `apps/web/src/api/base-url.ts` trocando o hostname certo em runtime. O `proxy` (serviço novo
+   do compose) resolve isto servindo `web` e `api` na MESMA origem — `/` para o web, `/api`
+   para a api —, e o build passou a usar `VITE_API_BASE_URL=http://localhost/api` (porta
+   PADRÃO): como `base-url.ts` só troca o hostname, preservando porta e caminho, a mesma
+   imagem funciona em qualquer host do cliente sem reconstrução, e `connect-src 'self'` do CSP
+   passa a bastar. Se a tela carregar e travar na primeira chamada, confira `WEB_ORIGIN` (passo
+   3.2) contra a origem real usada no navegador — é a causa mais comum de CORS depois da tela
+   já ter carregado.
 4. A lista de 11 agendadores do passo 7 confere.
 5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
    desenvolvimento foi reintroduzida durante a instalação).
@@ -294,17 +298,15 @@ responde de verdade**: de uma máquina FORA do host de instalação (a estação
 ou qualquer outra na mesma rede), sem `localhost`:
 
 ```bash
-curl -sS http://<host-ou-IP-do-cliente>:<CMCRM_API_PORT>/api/health/readiness
-curl -sS -o /dev/null -w '%{http_code}\n' http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>
+curl -sS http://<host-ou-IP-do-cliente>:<CMCRM_PORT>/api/health/readiness
+curl -sS -o /dev/null -w '%{http_code}\n' http://<host-ou-IP-do-cliente>:<CMCRM_PORT>
 ```
 
-Espera-se `200` no readiness (com Postgres e Temporal reportados de pé) e `200` no web.
-
-**Por que a porta da API precisa estar alcançável do navegador do cliente, não só do host**: o
-bundle do `web` (passo 8, item 3) descobre o endereço da API em tempo de execução trocando só o
-hostname da própria página pelo mesmo, preservando a porta `<CMCRM_API_PORT>` do build
-(`apps/web/src/api/base-url.ts`) — se essa porta não estiver aberta para quem abre o navegador,
-a tela carrega e trava na primeira chamada, mesmo com os passos 1-8 todos verdes.
+Espera-se `200` nos dois — o mesmo endereço, porque desde o conserto de 19/09/2026 (CSP em
+tempo de build, ver passo 8 item 3) `web` e `api` vivem atrás do MESMO ponto de entrada
+(`proxy`, `/` e `/api`). Só essa porta única precisa estar alcançável do navegador do cliente,
+não só do host: se ela não estiver aberta para quem abre o navegador, a tela carrega e trava na
+primeira chamada, mesmo com os passos 1-8 todos verdes.
 
 
 ## 10. TLS na instalação do cliente (recomendado)
@@ -314,6 +316,13 @@ desta auditoria (`cmcrm-demo-01`, 192.168.3.190, 19/09/2026) rodou até o fim. *
 funciona sem TLS** — nenhum passo deste roteiro depende de HTTPS para completar. Mas TLS não é
 cosmético aqui: este produto trata dado pessoal, e servir um cliente só por IP em HTTP puro
 paga um preço medido nesta instalação, e outro que ainda não apareceu por sorte:
+
+**Onde o TLS entra, desde o conserto de 19/09/2026**: o serviço `proxy` do compose já é o
+único ponto de entrada do cliente final (`/` para o web, `/api` para a api) — é ele quem
+termina TLS, não `web` nem `api` individualmente. Trocar o `listen 80` do bloco `server` (no
+`command` do serviço `proxy`, `docker-compose.install.yml`) por `listen 443 ssl` com
+`ssl_certificate`/`ssl_certificate_key` apontando para um certificado montado por volume
+resolve as duas pontas de uma vez, porque as duas já respondem pela MESMA origem.
 
 - **Medido**: o navegador registra, no console, o aviso
   `The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was
@@ -328,13 +337,12 @@ paga um preço medido nesta instalação, e outro que ainda não apareceu por so
   precisar de uma dessas APIs vai falhar em silêncio até esta instalação ter TLS.
 
 **Recomendação**: coloque TLS na frente desta instalação antes de entregar a um cliente que
-trata dado pessoal. Este roteiro não prescreve COMO — proxy, certificado e renovação são
-decisão de quem opera o host, e nada disso foi testado nesta auditoria. O que este roteiro
-pode afirmar é o requisito de alcance: **as duas portas que o cliente final usa precisam estar
-atrás de TLS acessível pelo navegador dele** — a do `web` e a da `api` (não só uma) —, porque o
-front descobre o endereço da API trocando apenas o hostname pelo da própria página, preservando
-protocolo, porta e caminho (passo 8, item 3). Colocar TLS só num dos dois lados deixa o outro
-fora do contexto seguro, e o aviso de COOP acima continua aparecendo.
+trata dado pessoal. Este roteiro não prescreve o certificado nem a renovação — decisão de
+quem opera o host, e nada disso foi testado nesta auditoria. O que este roteiro pode afirmar é
+o requisito de alcance, agora mais simples do que antes: como `web` e `api` vivem atrás do
+MESMO `proxy` (achado 19/09/2026), **uma única porta em TLS já cobre as duas** — não existe
+mais o risco antigo de colocar TLS só de um lado e deixar o outro fora do contexto seguro; o
+aviso de COOP acima some assim que essa porta única passar a ser HTTPS.
 
 ## 11. Recuperação de acesso do administrador
 
