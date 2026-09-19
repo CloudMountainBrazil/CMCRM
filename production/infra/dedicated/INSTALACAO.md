@@ -6,19 +6,21 @@ cliente — o repositório só existe onde as imagens foram construídas (ver `b
 `README-build.md`, Bloqueador 2).
 
 Todo comando abaixo roda **no host da instalação**, dentro de `production/infra/dedicated/`
-(a pasta onde `docker-compose.install.yml` e as imagens carregadas estão). Substitua todo
-valor entre `< >` — nada entre colchetes é um valor real.
+(a pasta onde `docker-compose.install.yml`, `check-release-env.sh` e as imagens carregadas
+estão — o passo 2 explica como os três chegam lá, porque o host de instalação **não tem o
+repositório**). Substitua todo valor entre `< >` — nada entre colchetes é um valor real.
 
 ## Índice
 
 1. Requisitos do host
-2. Como carregar as três imagens
+2. Como levar os arquivos de instalação e as imagens ao host
 3. Como preencher a configuração
 4. Como subir a stack
 5. Como aplicar as migrations
 6. Como criar a primeira organização
 7. Como provisionar os agendadores
 8. Como verificar que deu certo
+9. Verificação final — de fora do host
 
 ---
 
@@ -34,10 +36,27 @@ valor entre `< >` — nada entre colchetes é um valor real.
 - **Nenhuma dependência do repositório, Node, pnpm ou toolchain de build no host da
   instalação** — tudo isso já está dentro das três imagens.
 
-## 2. Como carregar as três imagens
+## 2. Como levar os arquivos de instalação e as imagens ao host
 
-As imagens chegam como arquivo (`docker save` na máquina onde `build.sh` rodou, transferidas
-por fora — SCP, mídia, o canal que a operação decidir). Nesta pasta:
+**Achado desta instalação: o host de destino não tem o repositório, e o roteiro antigo
+pressupunha que `docker-compose.install.yml` e `check-release-env.sh` já estavam nesta pasta —
+sem dizer como chegam. Ambos são rastreados no repositório (`git ls-files` confirma), então
+saem de onde `build.sh` rodou, pelo MESMO canal do tar de imagens (SCP, mídia, o canal que a
+operação decidir):**
+
+```bash
+scp docker-compose.install.yml check-release-env.sh cmcrm-images-<TAG>.tar <usuário>@<host-do-cliente>:<pasta-de-instalação>/
+```
+
+Confirme que os três chegaram e que `check-release-env.sh` manteve o bit de execução (`scp`
+preserva permissões; se não preservar, `chmod +x check-release-env.sh`):
+
+```bash
+ls -la docker-compose.install.yml check-release-env.sh cmcrm-images-<TAG>.tar
+```
+
+Com os arquivos no lugar, carregue as três imagens (`docker save` na máquina onde `build.sh`
+rodou, já transferidas acima). Nesta pasta:
 
 ```bash
 docker load -i cmcrm-images-<TAG>.tar
@@ -102,8 +121,18 @@ MIGRATOR_DATABASE_URL=postgres://<POSTGRES_ADMIN_USER do .env>:<POSTGRES_ADMIN_P
 # roles.ts (passo 5) EXIGE as quatro URLs de uma vez — sem esta, ele recusa de cara.
 RETENTION_DATABASE_URL=postgres://cmcrm_retention:<SENHA NOVA>@postgres:5432/cmcrm
 FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage
+# OBRIGATÓRIA, mínimo de 32 caracteres — sem ela `session-token.service.ts` recusa iniciar
+# (achado desta instalação: só apareceu no log de crash, nunca num erro de configuração). Gere
+# com `openssl rand -base64 48` e cole o valor aqui, nunca no roteiro:
+AUTH_JWT_SECRET=<GERAR COM: openssl rand -base64 48>
 SIGNED_URL_HMAC_SECRET=<GERAR SEGREDO NOVO>
 INTEGRATIONS_TOKEN_ENCRYPTION_KEY=<GERAR CHAVE NOVA>
+# Achado desta instalação: sem estas duas, a API usa o default de código `127.0.0.1:7233`, que
+# está errado dentro da rede do compose — o `/api/health/readiness` (passo 8) passa a reportar
+# o Temporal indisponível mesmo com o container `temporal` de pé. Dentro da rede do compose o
+# endereço correto é o nome do serviço, não loopback:
+TEMPORAL_ADDRESS=temporal:7233
+TEMPORAL_NAMESPACE=default
 DOTENV_CONFIG_QUIET=true
 ```
 
@@ -117,6 +146,12 @@ Mesmo tratamento: copie os NOMES de chave do `worker.env` de desenvolvimento
 (`APP_DATABASE_URL`, `TEMPORAL_ADDRESS=temporal:7233`, `TEMPORAL_NAMESPACE=default`,
 `FILESYSTEM_STORAGE_ROOT`, mais as integrações que o contrato ativa), com `APP_DATABASE_URL`
 usando a MESMA senha nova de `cmcrm_app` preenchida em `api.env`.
+
+**Achado desta instalação: inclua também `AUTH_JWT_SECRET`, com o MESMO valor gerado em
+`api.env` (mesmo mecanismo de assinatura dos dois lados).** Sem ela `services-check.ts`
+(agendador `ensure-heartbeat-schedule`, passo 7) não consegue medir autenticação e reporta
+`unknown` para sempre no heartbeat que o CMSaaS enxerga — degradação silenciosa, nenhum erro
+na tela.
 
 ```bash
 install -m 600 /dev/null worker.env
@@ -212,8 +247,12 @@ Cada um é idempotente (reexecutar não duplica o Schedule) e espera-se, em cada
 **Confira com `temporal schedule list`** — o Temporal fica só em loopback (passo 8 explica o
 porquê), então rode isto no próprio host, contra a rede do compose:
 
+**Achado desta instalação: a tag `temporalio/admin-tools:1.28.1` não existe no Docker Hub.**
+A tag real correspondente ao servidor `temporalio/auto-setup:1.28.1` deste compose é
+`1.28.1-tctl-1.18.4-cli-1.4.1`:
+
 ```bash
-docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1 \
+docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1-tctl-1.18.4-cli-1.4.1 \
   temporal schedule list --address temporal:7233
 ```
 
@@ -223,8 +262,13 @@ Espera-se **11 linhas**, uma por agendador acima.
 
 1. `docker compose -f docker-compose.install.yml ps` — os seis serviços `running`, `api` e
    `postgres` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose).
-2. `curl -sS http://localhost:<CMCRM_API_PORT>/api/health` — `200` com corpo indicando o
-   processo de pé.
+2. **Liveness** — `curl -sS http://localhost:<CMCRM_API_PORT>/api/health` — `200` com corpo
+   indicando o processo de pé. **Isto NÃO prova dependência nenhuma**: responde `ok` mesmo com
+   o Postgres ou o Temporal fora do ar (achado desta instalação, é o Bloqueador 6 fechado nesta
+   auditoria — a sonda que mente). Quem prova dependência de pé é o **readiness**:
+   `curl -sS http://localhost:<CMCRM_API_PORT>/api/health/readiness` — `200` só se Postgres e
+   Temporal responderem de verdade (`503` e o corpo dizendo qual dependência falhou, caso
+   contrário).
 3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>` num navegador de fora do host e
    entre com o e-mail/senha do passo 6. **Por que isto funciona sem reconstruir a imagem**: o
    bundle do `web` foi construído com `VITE_API_BASE_URL=http://localhost:3200/api`, mas
@@ -239,3 +283,23 @@ Espera-se **11 linhas**, uma por agendador acima.
    desenvolvimento foi reintroduzida durante a instalação).
 
 Se os cinco itens acima baterem, a instalação está pronta para o primeiro uso.
+
+## 9. Verificação final — de fora do host
+
+Os passos 1-8 rodam de dentro do host (via `docker compose exec` ou `curl` em `localhost`) e
+não provam que o cliente final alcança o produto. **Foi assim que provamos hoje que o produto
+responde de verdade**: de uma máquina FORA do host de instalação (a estação de quem vai usar,
+ou qualquer outra na mesma rede), sem `localhost`:
+
+```bash
+curl -sS http://<host-ou-IP-do-cliente>:<CMCRM_API_PORT>/api/health/readiness
+curl -sS -o /dev/null -w '%{http_code}\n' http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>
+```
+
+Espera-se `200` no readiness (com Postgres e Temporal reportados de pé) e `200` no web.
+
+**Por que a porta da API precisa estar alcançável do navegador do cliente, não só do host**: o
+bundle do `web` (passo 8, item 3) descobre o endereço da API em tempo de execução trocando só o
+hostname da própria página pelo mesmo, preservando a porta `<CMCRM_API_PORT>` do build
+(`apps/web/src/api/base-url.ts`) — se essa porta não estiver aberta para quem abre o navegador,
+a tela carrega e trava na primeira chamada, mesmo com os passos 1-8 todos verdes.
