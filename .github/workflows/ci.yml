@@ -209,7 +209,14 @@ jobs:
           pnpm --filter db run bootstrap:test:roles
           pnpm --filter db run migrate:test:up
           pnpm --filter db run bootstrap:test:roles
+      # CMSAAS_BASE_URL virou obrigatória sem valor padrão em 18/09/2026 (ACH-01/ACH-02), e o
+      # job nunca a definiu — o CI só percebeu agora porque este código nunca havia rodado no
+      # pipeline (push dispara só em master, e a branch da obra nunca teve PR).
+      # O TLD .invalid é reservado (RFC 2606) e nunca resolve: se algum teste tentar chamada
+      # real ao CMSaaS em vez de usar dublê, falha visivelmente em vez de vazar requisição.
       - name: Vitest (unit + integração) com coverage
+        env:
+          CMSAAS_BASE_URL: https://cmsaas.invalid
         run: pnpm --filter api run test:cov
       - name: Publicar coverage como artifact do run
         if: always()
