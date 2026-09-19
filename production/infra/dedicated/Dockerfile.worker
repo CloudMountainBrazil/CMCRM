@@ -16,15 +16,18 @@ LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
       org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.created=${IMAGE_CREATED}
 
-# Prontidão comercial (19/09/2026): a chave pública Ed25519 do CMSaaS
-# (`src/platform/cmsaas-client.ts`, `CMSAAS_LICENSE_PUBLIC_KEY`) vira ARG de build no MESMO
-# padrão dos três acima — não uma variável de `worker.env`/compose, de propósito: se fosse
-# configuração de deploy, quem controla o host do cliente poderia trocá-la e fazer o worker
-# aceitar licença assinada por um CMSaaS falso (ver README-build.md). `ENV` abaixo grava o
-# valor DENTRO da imagem (lido uma vez no carregamento do módulo); sem o ARG, a variável fica
-# vazia e o código cai no literal de sempre — build sem `--build-arg` continua idêntico a hoje.
-ARG CMSAAS_LICENSE_PUBLIC_KEY
-ENV CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY}
+# Prontidão comercial (19/09/2026), CORREÇÃO do que a entrega anterior deixou em runtime: a
+# chave pública Ed25519 do CMSaaS (`src/platform/cmsaas-client.ts`,
+# `CMSAAS_LICENSE_PUBLIC_KEY`) NÃO é mais lida de `ENV`/`process.env` — `ENV` de imagem é
+# sobrescrevível por qualquer `-e CMSAAS_LICENSE_PUBLIC_KEY=...` no `docker run`/compose do
+# host do cliente, e o worker roda por `tsx` (código interpretado, sem `dist/` compilado):
+# nada daquele caminho embutia o valor de verdade (ver README-build.md).
+#
+# A correção fixa o valor no único lugar que sobrevive a qualquer configuração de deploy: o
+# ARQUIVO FONTE, trocado AQUI, durante o build, pelo `RUN` mais abaixo (depois do `COPY . .`,
+# quando o arquivo já existe na imagem) — sem `--build-arg`, o ARG assume o próprio literal de
+# produção como padrão, e a substituição troca o valor por ele mesmo, saindo idêntica a hoje.
+ARG CMSAAS_LICENSE_PUBLIC_KEY=MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=
 
 # Achado real (não no Trivy — pego testando o boot da imagem após o fix de USER non-root
 # abaixo): sem isto, `corepack prepare` (rodado como root) grava o cache em /root/.cache/
@@ -40,6 +43,25 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
+
+# Prontidão comercial (19/09/2026): esta é a substituição de verdade — troca o literal de
+# `CMSAAS_LICENSE_PUBLIC_KEY` no ARQUIVO FONTE (não em `dist/`: `infra-temporal` roda por
+# `tsx`, ver comentário no topo deste Dockerfile). A contagem usa `| wc -l`, não `grep -c`:
+# sem NENHUM match, `grep` sai com status 1, o que cortaria a cadeia `&&` ANTES do `if`
+# abaixo rodar — o build falharia mesmo assim, mas sem a mensagem clara (achado testando este
+# mecanismo fora do Docker, sem `docker buildx build`). `wc -l` sempre sai 0, garantindo que o
+# `if` sempre execute e a causa apareça no log. Uma substituição que não casasse produziria,
+# em silêncio, uma imagem com a chave de produção em vez da pedida — pior do que o build
+# falhar ruidosamente aqui. Caminho absoluto porque o `WORKDIR` muda mais abaixo neste
+# Dockerfile.
+RUN ARQUIVO_CHAVE=/workspace/production/infra/temporal/src/platform/cmsaas-client.ts && \
+    ALVO='const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";' && \
+    ACHADOS=$(grep -F "$ALVO" "$ARQUIVO_CHAVE" | wc -l) && \
+    if [ "$ACHADOS" -ne 1 ]; then \
+      echo "ERRO: alvo de substituição da chave pública não encontrado em $ARQUIVO_CHAVE (esperado 1 ocorrência, achei $ACHADOS) — build abortado para não gerar imagem com a chave errada" >&2; \
+      exit 1; \
+    fi && \
+    sed -i "s|$ALVO|const CMSAAS_LICENSE_PUBLIC_KEY = \"${CMSAAS_LICENSE_PUBLIC_KEY}\";|" "$ARQUIVO_CHAVE"
 # Tentativa 1 (K2, 18/09/2026) ERRADA, achada em crash-loop numa instalação real
 # (host limpo, 18/09/2026): `--filter db... build` builda `db` MAIS as dependências DE `db`
 # (`integrations-security`) — mas o worker é o pacote `infra-temporal`, e ele tem QUATRO

@@ -83,15 +83,30 @@ próprio, para liberar módulo pago sem pagar — exatamente o ataque que a assi
 impedir. A chave IN-BINÁRIO é o que faz a demonstração deste bloqueador ter valor: ela provou
 que uma licença de par errado é rejeitada, não aceita.
 
-A solução escolhida trata a chave como as três já existentes (`IMAGE_REVISION`, `IMAGE_SOURCE`,
-`IMAGE_CREATED`): um ARG de build. `Dockerfile.worker` grava `CMSAAS_LICENSE_PUBLIC_KEY` do ARG
-para uma variável de ambiente DENTRO da imagem (`ENV`); `cmsaas-client.ts` lê essa variável
-**uma única vez**, no carregamento do módulo (nunca dentro de `verifyLicenseSignature` ou
-`verifyEnvelope`, que são chamadas por heartbeat). Nenhum `worker.env` nem
+**Correção do que a primeira tentativa fez errado (19/09/2026):** a primeira versão desta
+entrega fazia `Dockerfile.worker` gravar `CMSAAS_LICENSE_PUBLIC_KEY` do ARG numa variável de
+ambiente DENTRO da imagem (`ENV`), lida por `cmsaas-client.ts` via `process.env` no
+carregamento do módulo. **Isso não embutia nada**: `infra-temporal` roda por `tsx` (código
+interpretado, nunca um `dist/` compilado) e `ENV` de imagem é sobrescrevível em runtime —
+bastava um `-e CMSAAS_LICENSE_PUBLIC_KEY=...` no `docker run`/compose do host do cliente para
+trocar a chave e fazer uma licença de um CMSaaS falso verificar. A prova veio da própria
+demonstração: foi a chave hardcoded (não a ARG/ENV) que fez o CMCRM recusar a licença do
+ambiente de demo.
+
+A correção de verdade fixa o valor no único lugar que sobrevive a qualquer configuração de
+deploy: o ARQUIVO FONTE, trocado DURANTE O BUILD. `cmsaas-client.ts` não lê `process.env` para
+esta chave em nenhum caminho — o literal fica direto no código. `Dockerfile.worker` faz um
+`sed` sobre esse arquivo fonte (depois do `COPY . .`, quando ele já existe na imagem),
+trocando o literal de produção pelo valor do ARG `CMSAAS_LICENSE_PUBLIC_KEY`. Um `grep`
+confere ANTES de trocar que o alvo bate com EXATAMENTE 1 ocorrência — a contagem usa
+`| wc -l`, não `grep -c` (sem match, `grep -c` sozinho sai com status 1 e cortaria a cadeia de
+`&&` antes do `if` de erro rodar) — e o `RUN` falha com mensagem clara se não bater, em vez de
+gerar, em silêncio, uma imagem com a chave errada. Nenhum `worker.env` nem
 `docker-compose*.yml` desta pasta declara essa variável — só quem reconstrói a imagem com um
-`--build-arg` diferente muda a chave que aquele worker aceita. Cada imagem continua confiando
-numa ÚNICA chave, escolhida no momento do build; o que muda é que agora existe imagem separada
-por ambiente, em vez de uma chave só para todos.
+`--build-arg` diferente muda a chave que aquele worker aceita, e depois do build não sobra
+processo/variável de ambiente nenhum capaz de mudar o valor sem reconstruir. Cada imagem
+continua confiando numa ÚNICA chave, escolhida no momento do build; o que muda é que agora
+existe imagem separada por ambiente, em vez de uma chave só para todos.
 
 `build.sh` já passa o valor de produção por padrão (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`, o
 mesmo literal que estava hardcoded antes desta mudança) — rodar `./build.sh` sem nada de novo

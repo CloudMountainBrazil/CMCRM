@@ -93,24 +93,26 @@ export interface HeartbeatResponse {
 // no build, nunca obtida em runtime, para uma resposta de heartbeat comprometida não poder
 // trocar a chave de verificação por uma do atacante.
 //
-// Prontidão comercial (19/09/2026): a demonstração contra o CMSaaS demo (`192.168.3.138`)
-// provou o risco do jeito difícil — chaves diferentes, assinatura nunca verifica, licença
-// descartada (comportamento CERTO, não um bug a corrigir aqui). Cada AMBIENTE precisa da
-// chave pública do seu PRÓPRIO CMSaaS, mas a chave não pode virar configuração de runtime: se
-// fosse lida a cada chamada (como `CMSAAS_BASE_URL` em `activities.ts`), quem controlasse
-// `worker.env`/compose no host do cliente poderia apontar para um CMSaaS falso e liberar
-// módulo à vontade. Por isso `CMSAAS_LICENSE_PUBLIC_KEY` só chega por `process.env` LIDA AQUI,
-// UMA VEZ, no carregamento do módulo — nunca dentro de `verifyLicenseSignature`/
-// `verifyEnvelope` — e só existe se o `Dockerfile.worker` a tiver gravado a partir do ARG de
-// build `CMSAAS_LICENSE_PUBLIC_KEY` (ver `README-build.md`); nenhum `worker.env` ou compose de
-// instalação declara essa variável, então só quem reconstrói a imagem com outro
-// `--build-arg` troca a chave. Sem o ARG (build local, `pnpm worker`, instalação de cliente,
-// suíte de teste), o padrão é o valor de sempre: a chave de `saasmanager-01`.
-// `||`, não `??`: o `Dockerfile.worker` faz `ENV CMSAAS_LICENSE_PUBLIC_KEY=${ARG}` incondicional
-// — sem `--build-arg`, a variável existe vazia (`""`), não ausente (`undefined`), e `??` não
-// pega string vazia.
-const CMSAAS_LICENSE_PUBLIC_KEY =
-  process.env.CMSAAS_LICENSE_PUBLIC_KEY || "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
+// Prontidão comercial (19/09/2026), CORREÇÃO do que a entrega anterior deixou passar: esta
+// constante tinha virado ARG de build lido de `process.env` no carregamento do módulo — e isso
+// NÃO embutia nada de verdade. O worker roda por `tsx` (código interpretado, nunca um `dist/`
+// compilado), e `ENV` de imagem é sobrescrevível em runtime por qualquer `-e
+// CMSAAS_LICENSE_PUBLIC_KEY=...` no `docker run`/compose do host do cliente: a SEGUNDA barreira
+// (a chave certa é o que impede um CMSaaS falso de fazer uma licença falsa verificar e liberar
+// módulo à vontade — `CMSAAS_BASE_URL` já é configurável) continuava trocável por quem controla
+// a instalação. A demonstração contra o CMSaaS demo (`192.168.3.138`) só provou o valor da
+// barreira porque, por sorte, nada tinha injetado a chave do demo em lugar nenhum.
+//
+// Correção: **sem `process.env` para esta chave, em NENHUM caminho de execução.** O literal
+// abaixo é fixado pelo `Dockerfile.worker`, que SUBSTITUI esta linha, byte a byte, no ARQUIVO
+// FONTE durante o build (`sed`, com `grep -c` conferindo exatamente 1 ocorrência ANTES de
+// trocar — falha o build se não achar, em vez de gerar imagem com a chave errada em silêncio;
+// ver README-build.md). Sem variável de ambiente nenhuma na jogada, depois do build não existe
+// forma de mudar este valor sem reconstruir a imagem com outro `--build-arg`. Sem o ARG (build
+// local, `pnpm worker`, instalação de cliente, suíte de teste), o `Dockerfile.worker` tem o
+// próprio literal de produção como padrão do ARG — a substituição troca o valor por ele mesmo,
+// saindo idêntica a hoje.
+const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
 
 /** Canonical JSON (chaves ordenadas) — precisa bater byte a byte com `canonicalJson` do lado CMSaaS (`server/utils/licenseSigning.ts`) para a assinatura verificar. */
 function canonicalJson(payload: unknown): string {
