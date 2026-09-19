@@ -204,6 +204,9 @@ describe("organizations: bootstrap do primeiro cliente, contra banco virgem (Sup
     expect(typeof login.body.refreshToken).toBe("string");
     expect(login.body.user.email).toBe("fundadora@primeiro-cliente.test");
     expect(login.body.user.role).toBe("org_admin");
+    // Ordem do dono (19/09/2026): a senha do bootstrap é escolha de quem instala, não do dono
+    // do sistema — o fundador precisa trocá-la no primeiro login, igual ao convidado.
+    expect(login.body.mustChangePassword).toBe(true);
   });
 
   it("as sementes do bootstrap existem de verdade no banco: perfis, pipeline, taxonomias e alçadas", async () => {

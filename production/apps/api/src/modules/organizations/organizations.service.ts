@@ -472,10 +472,11 @@ export class OrganizationsService {
       // ordem deixa explícito que o catálogo da organização existe desde o primeiro INSERT.
       await this.permissionProfiles.insertSystemProfiles(trx, organizationId);
       /**
-       * F4: o administrador fundador nasce COM a senha que ele mesmo escolheu no wizard, e
-       * `must_change_password` fica `false` — ao contrário do convidado, que recebe uma
-       * temporária. Obrigar quem acabou de digitar a própria senha a trocá-la em seguida seria
-       * exigir a mesma decisão duas vezes seguidas.
+       * F4: o administrador fundador nasce COM a senha que ele mesmo escolheu no wizard, mas
+       * `must_change_password` nasce `true` (ordem do dono, 19/09/2026) — a senha do wizard é
+       * escolha de quem instala, não do dono do sistema, e nenhuma instalação pode deixar essa
+       * credencial valendo indefinidamente sem que o titular saiba. Igual ao convidado, que já
+       * recebe uma temporária.
        */
       await this.usersTeams.insertAdminUser(trx, {
         organizationId,

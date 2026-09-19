@@ -129,12 +129,13 @@ export class UsersTeamsService {
          * conexão do pool privilegiado durante ~100ms de CPU). Antes ela ia para o realm e esta
          * linha nascia sem credencial nenhuma.
          *
-         * `must_change_password` fica no default `false`: quem acabou de escolher a própria
-         * senha não deve ser obrigado a escolhê-la de novo. É o contrário do convidado, que
-         * recebe uma temporária.
+         * `must_change_password: true` (ordem do dono, 19/09/2026): a senha do wizard é
+         * escolhida por quem instala, não pelo dono do sistema — o fundador precisa trocá-la
+         * no primeiro login, igual ao convidado, que já recebe uma temporária.
          */
         password_hash: params.passwordHash,
         password_changed_at: new Date().toISOString(),
+        must_change_password: true,
         // Fase 9 (D32): o admin fundador do tenant é o e-mail mestre por padrão — pode ser
         // transferido depois via setMasterEmail, mas a organização nunca nasce sem um.
         is_master_email: true,
