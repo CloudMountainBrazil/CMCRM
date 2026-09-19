@@ -214,9 +214,24 @@ jobs:
       # pipeline (push dispara só em master, e a branch da obra nunca teve PR).
       # O TLD .invalid é reservado (RFC 2606) e nunca resolve: se algum teste tentar chamada
       # real ao CMSaaS em vez de usar dublê, falha visivelmente em vez de vazar requisição.
+      # O teste da sonda de readiness (Bloqueador 6 da auditoria) usa Temporal REAL de
+      # propósito: ele existe porque a API respondia ok:true com o banco morto. Dublê
+      # destruiria a prova. O dev server traz storage em memória e sobe em segundos.
+      - name: Temporal de desenvolvimento
+        run: |
+          docker run -d --name temporal-dev -p 7233:7233 \
+            temporalio/temporal:1.4.1 server start-dev --ip 0.0.0.0 --namespace default
+          for i in $(seq 1 30); do
+            if docker exec temporal-dev temporal operator namespace list >/dev/null 2>&1; then
+              echo "temporal pronto em ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "temporal nao respondeu em 30s"; docker logs temporal-dev | tail -30; exit 1
       - name: Vitest (unit + integração) com coverage
         env:
           CMSAAS_BASE_URL: https://cmsaas.invalid
+          TEMPORAL_ADDRESS: 127.0.0.1:7233
         run: pnpm --filter api run test:cov
       - name: Publicar coverage como artifact do run
         if: always()
