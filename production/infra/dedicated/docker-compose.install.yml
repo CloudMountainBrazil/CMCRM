@@ -190,7 +190,10 @@ services:
         NGINX_CONF
         exec nginx -g 'daemon off;'
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost/ >/dev/null 2>&1 || exit 1"]
+      # 127.0.0.1 literal, não "localhost": dentro do container "localhost" resolve primeiro
+      # para IPv6 (::1) e o nginx acima só escuta em IPv4 ("listen 80"), então wget cai em
+      # "Connection refused" e a sonda fica unhealthy com o proxy de pé (achado 19/09).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
