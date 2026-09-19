@@ -1,0 +1,150 @@
+name: cmcrm-dedicated
+
+# Bloqueador 1 da auditoria comercial (18/09/2026): caminho de instalação por IMAGEM.
+#
+# `docker-compose.yml` desta mesma pasta é o canônico de DESENVOLVIMENTO — o comentário no
+# topo dele é explícito: simula "host limpo" como projeto Docker Compose isolado rodando
+# DENTRO de `cmcrm-dev-01`, não uma VM/LXC nova. Três coisas que valem para desenvolvimento e
+# não servem para instalar num cliente:
+#   1. `api`, `worker` e `web` constroem a imagem na hora (`context: ../../..`) — exige o
+#      repositório inteiro na máquina. Um cliente recebe imagem pronta (ver
+#      README-build.md/build.sh, Bloqueador 2), não código-fonte.
+#   2. Toda porta publicada em `127.0.0.1` — inalcançável de fora do host.
+#   3. `docker-compose.override.yml` força um relaxamento de isolamento no postgres e no
+#      temporal, necessário só porque o host de DESENVOLVIMENTO é um LXC (ver
+#      infra/dedicated/README-build.md). Numa VM de cliente isso não é necessário, e por ser
+#      versionado viraria relaxamento padrão de todo ambiente — este arquivo não o usa.
+#
+# Este compose troca os três pontos acima e mantém tudo o mais igual ao canônico: os mesmos
+# seis serviços, as mesmas dependências (`depends_on`), os mesmos healthchecks (o de
+# `postgres` aqui; api/worker/web já carregam o próprio `HEALTHCHECK` na imagem, ver
+# Dockerfile.api/Dockerfile.worker) e os mesmos nomes de rede/volume — para não divergir do
+# ambiente já provado pela auditoria.
+#
+# Uso: ver INSTALACAO.md nesta mesma pasta. Este arquivo sozinho não sobe nada sem um `.env`
+# ao lado com POSTGRES_ADMIN_USER/POSTGRES_ADMIN_PASSWORD/CMCRM_IMAGE_TAG preenchidos.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-dedicated-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_APP_DB:-cmcrm}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env da instalação}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env da instalação, nunca neste arquivo}
+    # Banco não é exposto à rede: só loopback do próprio host, para o técnico rodar migration
+    # e bootstrap de roles de dentro dele (ver INSTALACAO.md, passo 4). Nenhum cliente final
+    # precisa alcançar o Postgres diretamente.
+    ports:
+      - "127.0.0.1:5648:5432"
+    volumes:
+      - cmcrm_dedicated_pg:/var/lib/postgresql
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_dedicated
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    container_name: cmcrm-dedicated-temporal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env da instalação}
+      POSTGRES_PWD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env da instalação, nunca neste arquivo}
+      POSTGRES_SEEDS: postgres
+      ENABLE_ES: "false"
+    # Idem ao postgres: Temporal não é serviço de cliente, só o técnico da instalação (para
+    # provisionar os agendadores e conferir com `temporal schedule list`, INSTALACAO.md passo
+    # 6) precisa alcançá-lo, e alcança de dentro do próprio host.
+    ports:
+      - "127.0.0.1:7333:7233"
+    networks:
+      - cmcrm_dedicated
+
+  temporal-ui:
+    image: temporalio/ui:2.40.1
+    container_name: cmcrm-dedicated-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:4273
+    # Console operacional, não produto do cliente — mesmo tratamento do temporal: só loopback.
+    ports:
+      - "127.0.0.1:8183:8080"
+    networks:
+      - cmcrm_dedicated
+
+  api:
+    # Imagem pronta, construída fora deste host por build.sh (Bloqueador 2) — nunca a partir
+    # do código aqui. A tag declara qual versão a instalação está rodando; sem ela, recusa
+    # subir cedo em vez de cair num "latest" silencioso.
+    image: cmcrm-api:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./api.env
+    # Único dos seis serviços que o cliente final precisa alcançar de fora do host — bind
+    # configurável (padrão 0.0.0.0, todas as interfaces) para servir a rede do cliente.
+    ports:
+      - "${CMCRM_BIND_ADDRESS:-0.0.0.0}:${CMCRM_API_PORT:-3200}:3000"
+    networks:
+      - cmcrm_dedicated
+
+  worker:
+    image: cmcrm-worker:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./worker.env
+    networks:
+      - cmcrm_dedicated
+
+  web:
+    image: cmcrm-web:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    # Segundo (e último) serviço exposto ao cliente. O bundle estático já embute
+    # VITE_API_BASE_URL=http://localhost:3200/api no build (build.sh) — funciona em qualquer
+    # host porque apps/web/src/api/base-url.ts troca só o hostname pelo da própria página,
+    # preservando protocolo/porta/caminho (ver INSTALACAO.md, seção "Por que isto funciona").
+    ports:
+      - "${CMCRM_BIND_ADDRESS:-0.0.0.0}:${CMCRM_WEB_PORT:-4273}:4173"
+    networks:
+      - cmcrm_dedicated
+
+networks:
+  cmcrm_dedicated:
+    name: cmcrm_dedicated
+
+volumes:
+  cmcrm_dedicated_pg:
+    name: cmcrm_dedicated_pg

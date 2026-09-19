@@ -1,0 +1,241 @@
+# Instalação por imagem (Bloqueador 1 da auditoria comercial, 18/09/2026)
+
+Este roteiro é para quem **nunca viu este produto**, só tem as três imagens (`cmcrm-api`,
+`cmcrm-worker`, `cmcrm-web`) e este arquivo. Não pressupõe o repositório clonado no host do
+cliente — o repositório só existe onde as imagens foram construídas (ver `build.sh` e
+`README-build.md`, Bloqueador 2).
+
+Todo comando abaixo roda **no host da instalação**, dentro de `production/infra/dedicated/`
+(a pasta onde `docker-compose.install.yml` e as imagens carregadas estão). Substitua todo
+valor entre `< >` — nada entre colchetes é um valor real.
+
+## Índice
+
+1. Requisitos do host
+2. Como carregar as três imagens
+3. Como preencher a configuração
+4. Como subir a stack
+5. Como aplicar as migrations
+6. Como criar a primeira organização
+7. Como provisionar os agendadores
+8. Como verificar que deu certo
+
+---
+
+## 1. Requisitos do host
+
+- Linux com Docker Engine e o plugin Compose v2 (`docker compose version`, não o `docker-compose`
+  antigo em Python).
+- Referência medida na instalação de demonstração desta auditoria: 2 vCPU, 5 GB de RAM, 18 GB
+  de disco (5 GB livres), Ubuntu 24.04, Docker 29.8.1, Compose v5.5.1 — suficiente para os seis
+  serviços deste compose. Ambiente com volume real de dados pede mais disco para o Postgres,
+  mas isso é dimensionamento por cliente, não requisito desta instalação mínima.
+- Portas livres no host para a API e o web (padrão 3200 e 4273, configuráveis no passo 3).
+- **Nenhuma dependência do repositório, Node, pnpm ou toolchain de build no host da
+  instalação** — tudo isso já está dentro das três imagens.
+
+## 2. Como carregar as três imagens
+
+As imagens chegam como arquivo (`docker save` na máquina onde `build.sh` rodou, transferidas
+por fora — SCP, mídia, o canal que a operação decidir). Nesta pasta:
+
+```bash
+docker load -i cmcrm-images-<TAG>.tar
+docker images --filter reference='cmcrm-*'
+```
+
+Espera-se ver as três linhas (`cmcrm-api`, `cmcrm-web`, `cmcrm-worker`) com a mesma `<TAG>`.
+**Confira a revisão antes de prosseguir** — é o carimbo que liga a imagem ao commit real
+(Bloqueador 2):
+
+```bash
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' cmcrm-api:<TAG>
+```
+
+O valor devolvido precisa ser o commit que a operação encomendou. Sem bater, pare e reporte —
+não siga instalando uma imagem de origem incerta.
+
+## 3. Como preencher a configuração
+
+Três arquivos, nenhum deles versionado (não existem neste repositório por design — são
+específicos de CADA instalação):
+
+### 3.1 `.env` (variáveis do próprio compose)
+
+```bash
+install -m 600 /dev/null .env
+```
+
+Conteúdo (gere senha nova — **nunca reaproveite a senha de nenhum ambiente de
+desenvolvimento**):
+
+```
+POSTGRES_APP_DB=cmcrm
+POSTGRES_ADMIN_USER=cmcrm_admin
+POSTGRES_ADMIN_PASSWORD=<GERAR SENHA NOVA E FORTE>
+CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
+# Opcionais — só se a porta padrão colidir com outro serviço do host:
+# CMCRM_API_PORT=3200
+# CMCRM_WEB_PORT=4273
+# CMCRM_BIND_ADDRESS=0.0.0.0
+```
+
+### 3.2 `api.env`
+
+```bash
+install -m 600 /dev/null api.env
+```
+
+Chaves obrigatórias para esta instalação subir e para os passos 5-6 funcionarem (mantenha o
+mesmo NOME de cada chave do `api.env` de desenvolvimento; o VALOR é sempre novo):
+
+```
+PORT=3000
+# Toda origem pela qual algum navegador vai abrir o produto — as duas pontas (aqui e o passo
+# 6.2) precisam mudar juntas, ou o CORS barra a chamada depois da tela já ter carregado.
+WEB_ORIGIN=http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>
+APP_DATABASE_URL=postgres://cmcrm_app:<SENHA NOVA>@postgres:5432/cmcrm
+BOOTSTRAP_DATABASE_URL=postgres://cmcrm_bootstrap:<SENHA NOVA>@postgres:5432/cmcrm
+MIGRATOR_DATABASE_URL=postgres://<POSTGRES_ADMIN_USER do .env>:<POSTGRES_ADMIN_PASSWORD do .env>@postgres:5432/cmcrm
+# Achado desta instalação: o api.env de desenvolvimento nunca precisou desta chave porque o
+# bootstrap de roles daquele ambiente já rodou uma vez, há muito tempo. scripts/bootstrap-
+# roles.ts (passo 5) EXIGE as quatro URLs de uma vez — sem esta, ele recusa de cara.
+RETENTION_DATABASE_URL=postgres://cmcrm_retention:<SENHA NOVA>@postgres:5432/cmcrm
+FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage
+SIGNED_URL_HMAC_SECRET=<GERAR SEGREDO NOVO>
+INTEGRATIONS_TOKEN_ENCRYPTION_KEY=<GERAR CHAVE NOVA>
+DOTENV_CONFIG_QUIET=true
+```
+
+As integrações (`OPENAI_API_KEY`, `GOOGLE_*`, `MS_*`, `META_*`, `CLAMAV_CONTAINER_NAME`)
+seguem o mesmo `api.env` de desenvolvimento como referência de NOME de chave — preencha só as
+que o contrato deste cliente ativa; nenhuma delas é exigida para os passos 4-8 abaixo.
+
+### 3.3 `worker.env`
+
+Mesmo tratamento: copie os NOMES de chave do `worker.env` de desenvolvimento
+(`APP_DATABASE_URL`, `TEMPORAL_ADDRESS=temporal:7233`, `TEMPORAL_NAMESPACE=default`,
+`FILESYSTEM_STORAGE_ROOT`, mais as integrações que o contrato ativa), com `APP_DATABASE_URL`
+usando a MESMA senha nova de `cmcrm_app` preenchida em `api.env`.
+
+```bash
+install -m 600 /dev/null worker.env
+```
+
+### 3.4 Confira antes de subir
+
+```bash
+./check-release-env.sh .env api.env worker.env
+```
+
+Precisa devolver `OK: nenhuma chave de desenvolvimento presente`. Se acusar
+`ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`, remova a linha — com ela presente, a segunda chamada
+de bootstrap (passo 6) cria organização duplicada em vez de recusar.
+
+## 4. Como subir a stack
+
+```bash
+docker compose -f docker-compose.install.yml up -d --wait
+docker compose -f docker-compose.install.yml ps
+```
+
+Espera-se ver os seis serviços com `State` `running` (o `--wait` só devolve o prompt depois
+que `postgres` reporta saudável e os demais subiram).
+
+## 5. Como aplicar as migrations
+
+Mesma sequência de `packages/db/package.json` (script `test:setup`): bootstrap de roles roda
+**antes e depois** da migration — antes, para existir a role que a migration usa para
+conectar; depois, para sincronizar a senha das roles estreitas que a própria migration acabou
+de criar.
+
+```bash
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/migrate.ts up"
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
+```
+
+Espera-se, na segunda chamada, uma lista de migrations aplicadas terminando sem erro; nas duas
+chamadas de `bootstrap-roles.ts`, uma linha por role confirmando criação ou senha sincronizada.
+
+## 6. Como criar a primeira organização
+
+`POST /organizations/bootstrap` é a única rota sem guard de sessão (não existe sessão antes do
+primeiro tenant) e é single-shot — a segunda chamada dá 409. Rode uma vez:
+
+```bash
+curl -sS -X POST "http://localhost:<CMCRM_API_PORT>/api/organizations/bootstrap" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "admin": { "nomeCompleto": "<nome do admin>", "email": "<email do admin>", "senha": "<SENHA NOVA, 8+ caracteres>" },
+    "organization": { "nomeExibicao": "<nome fantasia>", "razaoSocial": "<razão social>", "cnpj": "<cnpj>", "pais": "BR", "fusoHorario": "America/Sao_Paulo", "moeda": "BRL" },
+    "teams": [ { "nome": "<nome do primeiro time>" } ]
+  }'
+```
+
+Espera-se `201`. Confirme o login — **o campo é `senha`, não `password`** (a API devolve 401
+com `password`):
+
+```bash
+curl -sS -X POST "http://localhost:<CMCRM_API_PORT>/api/auth/login" \
+  -H 'Content-Type: application/json' \
+  -d '{ "email": "<email do admin>", "senha": "<a mesma senha de cima>" }'
+```
+
+Espera-se `200` com `accessToken`/`refreshToken` no corpo.
+
+## 7. Como provisionar os agendadores
+
+**Sem este passo o produto sobe e a tela carrega normalmente — e nenhuma das ausências abaixo
+aparece em tela.** Sem o heartbeat não há licença (o CMSaaS nunca vê o produto vivo); sem a
+retenção não há conformidade com a LGPD. Os 11 agendadores vivem em `infra/temporal/`, expostos
+como scripts no `package.json` daquele pacote, e o worker já os carrega (mesma imagem,
+`WORKDIR` naquela pasta) — rode um a um:
+
+```bash
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-heartbeat-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-retention-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-sample-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-hardware-rollup-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-imap-poll-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-calendar-poll-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-health-snapshot-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-account-health-schedule
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-analysis-schedule-sweep
+docker compose -f docker-compose.install.yml exec worker pnpm run ensure-digest-schedule
+```
+
+Cada um é idempotente (reexecutar não duplica o Schedule) e espera-se, em cada linha,
+`Schedule '<id>' criado` ou `já existe — nada a fazer`.
+
+**Confira com `temporal schedule list`** — o Temporal fica só em loopback (passo 8 explica o
+porquê), então rode isto no próprio host, contra a rede do compose:
+
+```bash
+docker run --rm --network cmcrm_dedicated temporalio/admin-tools:1.28.1 \
+  temporal schedule list --address temporal:7233
+```
+
+Espera-se **11 linhas**, uma por agendador acima.
+
+## 8. Como verificar que deu certo
+
+1. `docker compose -f docker-compose.install.yml ps` — os seis serviços `running`, `api` e
+   `postgres` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose).
+2. `curl -sS http://localhost:<CMCRM_API_PORT>/api/health` — `200` com corpo indicando o
+   processo de pé.
+3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_WEB_PORT>` num navegador de fora do host e
+   entre com o e-mail/senha do passo 6. **Por que isto funciona sem reconstruir a imagem**: o
+   bundle do `web` foi construído com `VITE_API_BASE_URL=http://localhost:3200/api`, mas
+   `apps/web/src/api/base-url.ts` troca em tempo de execução só o hostname pelo da própria
+   página (preserva protocolo, porta `3200` e o caminho `/api`) — por isso a mesma imagem serve
+   qualquer host, desde que a porta da API esteja alcançável do navegador de quem abre o
+   produto. Se a tela carregar e travar na primeira chamada, confira `WEB_ORIGIN` (passo 3.2)
+   contra a origem real usada no navegador — é a causa mais comum de CORS depois da tela já ter
+   carregado.
+4. A lista de 11 agendadores do passo 7 confere.
+5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
+   desenvolvimento foi reintroduzida durante a instalação).
+
+Se os cinco itens acima baterem, a instalação está pronta para o primeiro uso.
