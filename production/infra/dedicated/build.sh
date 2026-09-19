@@ -34,6 +34,14 @@ BUILDER_NAME="${BUILDER_NAME:-cmcrm-dedicated-buildx}"
 # do compose de instalação — mesma origem, sem reconstruir por cliente.
 VITE_API_BASE_URL_DEFAULT="http://localhost/api"
 
+# Prontidão comercial (19/09/2026): chave pública Ed25519 do CMSaaS que este build vai assinar
+# como confiável (ver ARG em Dockerfile.worker e comentário em cmsaas-client.ts). Padrão é a
+# chave de PRODUÇÃO (`saasmanager-01`) — a mesma que já estava hardcoded antes desta mudança —
+# para o build de sempre continuar saindo idêntico sem precisar de nada novo. Sobrescrevível
+# por CMSAAS_LICENSE_PUBLIC_KEY para quem quiser uma imagem apontando a um CMSaaS diferente
+# (o demo, por exemplo).
+CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT="MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs="
+
 # Repositório de origem do clone: por padrão, o próprio repositório onde este script vive
 # (resolvido pela raiz do git, não pelo diretório atual — o script pode ser chamado de
 # qualquer lugar). Sobrescrevível por SRC_REPO para quem quiser clonar de outro remoto.
@@ -108,7 +116,7 @@ construir() {
 }
 
 construir cmcrm-api Dockerfile.api
-construir cmcrm-worker Dockerfile.worker
+construir cmcrm-worker Dockerfile.worker --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY:-$CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT}"
 construir cmcrm-web Dockerfile.web --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL:-$VITE_API_BASE_URL_DEFAULT}"
 
 echo "As três imagens (api, web, worker) construíram com sucesso, tags '$COMMIT_SHORT' e 'latest'."

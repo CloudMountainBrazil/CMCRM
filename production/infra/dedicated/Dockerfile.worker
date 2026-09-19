@@ -16,6 +16,16 @@ LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
       org.opencontainers.image.source=${IMAGE_SOURCE} \
       org.opencontainers.image.created=${IMAGE_CREATED}
 
+# Prontidão comercial (19/09/2026): a chave pública Ed25519 do CMSaaS
+# (`src/platform/cmsaas-client.ts`, `CMSAAS_LICENSE_PUBLIC_KEY`) vira ARG de build no MESMO
+# padrão dos três acima — não uma variável de `worker.env`/compose, de propósito: se fosse
+# configuração de deploy, quem controla o host do cliente poderia trocá-la e fazer o worker
+# aceitar licença assinada por um CMSaaS falso (ver README-build.md). `ENV` abaixo grava o
+# valor DENTRO da imagem (lido uma vez no carregamento do módulo); sem o ARG, a variável fica
+# vazia e o código cai no literal de sempre — build sem `--build-arg` continua idêntico a hoje.
+ARG CMSAAS_LICENSE_PUBLIC_KEY
+ENV CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY}
+
 # Achado real (não no Trivy — pego testando o boot da imagem após o fix de USER non-root
 # abaixo): sem isto, `corepack prepare` (rodado como root) grava o cache em /root/.cache/
 # node/corepack, mas o processo em runtime roda como "node" ($HOME=/home/node) — o container

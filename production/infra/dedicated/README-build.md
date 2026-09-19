@@ -37,6 +37,7 @@ removido ao fim, inclusive em caso de erro (`trap ... EXIT`).
 | `SRC_REPO`      | repositório de onde clonar                        | raiz do git onde `build.sh` está   |
 | `BUILDER_NAME`  | builder buildx a usar/criar (ver seção abaixo)    | `cmcrm-dedicated-buildx`           |
 | `VITE_API_BASE_URL` | base da API embutida no bundle estático do `web` | `http://localhost:3200/api` (mesmo default do `docker-compose.yml` desta pasta) |
+| `CMSAAS_LICENSE_PUBLIC_KEY` | chave pública Ed25519 do CMSaaS que o `cmcrm-worker` desta build vai aceitar como assinante da licença | chave de produção (`saasmanager-01`) |
 
 ## Por que o builder precisa ser `docker-container`
 
@@ -63,6 +64,41 @@ nenhum passo manual antes de rodar o script pela primeira vez.
 
 **Não conclua de novo que "este host não constrói"** — a conclusão certa, provada, é: o
 driver `docker` clássico não constrói aqui, o driver `docker-container` do buildx constrói.
+
+## Por que a chave pública do CMSaaS é ARG de build, não configuração de deploy
+
+Prontidão comercial (19/09/2026): a demonstração do CMCRM apontada para o CMSaaS demo
+(`192.168.3.138`) autenticava o heartbeat e recebia a licença, mas a assinatura Ed25519
+**nunca verificava**, e o worker descartava a licença — comportamento CERTO, não um bug: os
+dois lados mediram o mesmo canonical JSON, então a causa só podia ser um par de chaves
+diferente. `saasmanager-01` (produção) e o CMSaaS demo assinam com pares distintos; o binário
+do CMCRM só reconhecia a chave pública de produção, hardcoded em
+`infra/temporal/src/platform/cmsaas-client.ts`.
+
+A correção **não é** deixar essa chave configurável em tempo de execução (variável em
+`worker.env`/compose, lida a cada heartbeat, como `CMSAAS_BASE_URL` já é). Se fosse, quem
+controla a configuração do host do cliente controlaria a verificação inteira: bastaria apontar
+`CMSAAS_BASE_URL` e `CMSAAS_LICENSE_PUBLIC_KEY` para um CMSaaS falso, com um par de chaves
+próprio, para liberar módulo pago sem pagar — exatamente o ataque que a assinatura existe para
+impedir. A chave IN-BINÁRIO é o que faz a demonstração deste bloqueador ter valor: ela provou
+que uma licença de par errado é rejeitada, não aceita.
+
+A solução escolhida trata a chave como as três já existentes (`IMAGE_REVISION`, `IMAGE_SOURCE`,
+`IMAGE_CREATED`): um ARG de build. `Dockerfile.worker` grava `CMSAAS_LICENSE_PUBLIC_KEY` do ARG
+para uma variável de ambiente DENTRO da imagem (`ENV`); `cmsaas-client.ts` lê essa variável
+**uma única vez**, no carregamento do módulo (nunca dentro de `verifyLicenseSignature` ou
+`verifyEnvelope`, que são chamadas por heartbeat). Nenhum `worker.env` nem
+`docker-compose*.yml` desta pasta declara essa variável — só quem reconstrói a imagem com um
+`--build-arg` diferente muda a chave que aquele worker aceita. Cada imagem continua confiando
+numa ÚNICA chave, escolhida no momento do build; o que muda é que agora existe imagem separada
+por ambiente, em vez de uma chave só para todos.
+
+`build.sh` já passa o valor de produção por padrão (`CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT`, o
+mesmo literal que estava hardcoded antes desta mudança) — rodar `./build.sh` sem nada de novo
+produz a MESMA imagem de sempre. Para construir uma imagem para outro CMSaaS (o demo, por
+exemplo):
+
+    CMSAAS_LICENSE_PUBLIC_KEY="<chave pública base64 do CMSaaS de destino>" ./build.sh
 
 ## O filtro de build tem que seguir as dependências do serviço, não as de outro pacote
 

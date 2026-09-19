@@ -92,7 +92,25 @@ export interface HeartbeatResponse {
 // `commercial-assistant-ai/server/utils/fleetLicense.ts`, confirmado real em 06/08/2026): baked
 // no build, nunca obtida em runtime, para uma resposta de heartbeat comprometida não poder
 // trocar a chave de verificação por uma do atacante.
-const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
+//
+// Prontidão comercial (19/09/2026): a demonstração contra o CMSaaS demo (`192.168.3.138`)
+// provou o risco do jeito difícil — chaves diferentes, assinatura nunca verifica, licença
+// descartada (comportamento CERTO, não um bug a corrigir aqui). Cada AMBIENTE precisa da
+// chave pública do seu PRÓPRIO CMSaaS, mas a chave não pode virar configuração de runtime: se
+// fosse lida a cada chamada (como `CMSAAS_BASE_URL` em `activities.ts`), quem controlasse
+// `worker.env`/compose no host do cliente poderia apontar para um CMSaaS falso e liberar
+// módulo à vontade. Por isso `CMSAAS_LICENSE_PUBLIC_KEY` só chega por `process.env` LIDA AQUI,
+// UMA VEZ, no carregamento do módulo — nunca dentro de `verifyLicenseSignature`/
+// `verifyEnvelope` — e só existe se o `Dockerfile.worker` a tiver gravado a partir do ARG de
+// build `CMSAAS_LICENSE_PUBLIC_KEY` (ver `README-build.md`); nenhum `worker.env` ou compose de
+// instalação declara essa variável, então só quem reconstrói a imagem com outro
+// `--build-arg` troca a chave. Sem o ARG (build local, `pnpm worker`, instalação de cliente,
+// suíte de teste), o padrão é o valor de sempre: a chave de `saasmanager-01`.
+// `||`, não `??`: o `Dockerfile.worker` faz `ENV CMSAAS_LICENSE_PUBLIC_KEY=${ARG}` incondicional
+// — sem `--build-arg`, a variável existe vazia (`""`), não ausente (`undefined`), e `??` não
+// pega string vazia.
+const CMSAAS_LICENSE_PUBLIC_KEY =
+  process.env.CMSAAS_LICENSE_PUBLIC_KEY || "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
 
 /** Canonical JSON (chaves ordenadas) — precisa bater byte a byte com `canonicalJson` do lado CMSaaS (`server/utils/licenseSigning.ts`) para a assinatura verificar. */
 function canonicalJson(payload: unknown): string {
