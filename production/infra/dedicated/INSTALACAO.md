@@ -21,6 +21,8 @@ repositório**). Substitua todo valor entre `< >` — nada entre colchetes é um
 7. Como provisionar os agendadores
 8. Como verificar que deu certo
 9. Verificação final — de fora do host
+10. TLS na instalação do cliente (recomendado)
+11. Recuperação de acesso do administrador
 
 ---
 
@@ -303,3 +305,66 @@ bundle do `web` (passo 8, item 3) descobre o endereço da API em tempo de execu�
 hostname da própria página pelo mesmo, preservando a porta `<CMCRM_API_PORT>` do build
 (`apps/web/src/api/base-url.ts`) — se essa porta não estiver aberta para quem abre o navegador,
 a tela carrega e trava na primeira chamada, mesmo com os passos 1-8 todos verdes.
+
+
+## 10. TLS na instalação do cliente (recomendado)
+
+Este roteiro sobe a stack em HTTP puro (passo 4), e foi assim que a instalação de demonstração
+desta auditoria (`cmcrm-demo-01`, 192.168.3.190, 19/09/2026) rodou até o fim. **O produto
+funciona sem TLS** — nenhum passo deste roteiro depende de HTTPS para completar. Mas TLS não é
+cosmético aqui: este produto trata dado pessoal, e servir um cliente só por IP em HTTP puro
+paga um preço medido nesta instalação, e outro que ainda não apareceu por sorte:
+
+- **Medido**: o navegador registra, no console, o aviso
+  `The Cross-Origin-Opener-Policy header has been ignored, because the URL's origin was
+  untrustworthy. Please deliver the response using the HTTPS protocol.` O aviso está
+  **correto** — a API define o cabeçalho COOP, e todo navegador recusa aplicá-lo fora de um
+  contexto seguro. Ele some sozinho quando a origem passa a ser HTTPS; não há nada a corrigir
+  no produto.
+- **Estrutural, não medido nesta instalação porque não apareceu**: contexto não seguro
+  desliga qualquer API do navegador que exija HTTPS (`isSecureContext`). Hoje o produto não
+  depende de nenhuma delas para carregar — achado corrigido no commit `75d082c` —, mas isso
+  descreve o estado atual do código, não uma garantia permanente: a próxima funcionalidade que
+  precisar de uma dessas APIs vai falhar em silêncio até esta instalação ter TLS.
+
+**Recomendação**: coloque TLS na frente desta instalação antes de entregar a um cliente que
+trata dado pessoal. Este roteiro não prescreve COMO — proxy, certificado e renovação são
+decisão de quem opera o host, e nada disso foi testado nesta auditoria. O que este roteiro
+pode afirmar é o requisito de alcance: **as duas portas que o cliente final usa precisam estar
+atrás de TLS acessível pelo navegador dele** — a do `web` e a da `api` (não só uma) —, porque o
+front descobre o endereço da API trocando apenas o hostname pelo da própria página, preservando
+protocolo, porta e caminho (passo 8, item 3). Colocar TLS só num dos dois lados deixa o outro
+fora do contexto seguro, e o aviso de COOP acima continua aparecendo.
+
+## 11. Recuperação de acesso do administrador
+
+A recuperação de senha deste produto é **administrativa**: quem perde a senha fala com quem
+administra a organização (rota que `UsersTeamsService.redefinirSenha` atende) — não existe
+"esqueci minha senha" por e-mail, porque o produto não tem remetente de sistema.
+
+**Se quem perde a senha é o próprio administrador master, não sobra ninguém dentro do produto
+para redefini-la.** Medido nesta instalação: uma sessão com troca de senha pendente é barrada
+nas próprias rotas de administração, então um administrador master nessa condição não consegue
+se socorrer sozinho pela tela. Num cliente com um único administrador, isso tranca a instalação
+inteira.
+
+Para exatamente este caso existe `apps/api/scripts/f4-senha-do-master.ts`, dentro da própria
+imagem `cmcrm-api` (mesmo container do passo 5). Ele define a senha de um usuário **já
+existente**, identificado por e-mail — não cria administrador novo —, valida a senha contra a
+política real da organização dele e derruba as sessões abertas ao final. Roda a partir do host
+de instalação, sem precisar de outra sessão já autenticada:
+
+```bash
+docker compose -f docker-compose.install.yml exec api pnpm exec tsx scripts/f4-senha-do-master.ts --email=<email do admin master>
+```
+
+Sem `--senha=`, o script sorteia uma senha que cumpre a política, imprime-a **uma única vez**
+(não é recuperável depois disso) e força a troca no próximo acesso. Passando
+`--senha='<valor>'` a senha escolhida é definida sem ser ecoada; junte `--sem-forcar-troca`
+para não exigir troca no próximo acesso de quem digitou a própria senha.
+
+**Recomendação: logo depois do bootstrap (passo 6), crie um segundo administrador para a
+organização.** Com dois administradores, a perda de senha de qualquer um dos dois se resolve
+pelo caminho normal do produto — o outro redefine pela tela —, sem depender de acesso ao
+servidor nem do script acima. O script continua existindo para o caso dos dois se perderem
+juntos, mas deixa de ser o ÚNICO caminho de volta.
