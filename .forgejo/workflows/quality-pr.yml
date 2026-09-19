@@ -1,0 +1,309 @@
+# CloudMountain Quality & Security Server — Fase 5 (piloto CMCRM).
+# Baseado em cloudmountain/devsecops-standards/templates/workflows/quality-pr.yml,
+# adaptado em 03/09/2026 para o monorepo pnpm real (production/, Node >=24).
+#
+# Substitui .forgejo/workflows/gitleaks.yml e security-scan.yml, que rodavam em
+# runs-on: scan/semgrep/trivy — labels do runner de deploy pre-existente
+# (forge01-runner-01, no proprio host do Forgejo), sem isolamento do modelo de ameaca
+# descrito no doc de arquitetura SS2.3 (job executa codigo de PR nao confiavel). Este
+# workflow roda inteiro em runs-on: quality (runner isolado, DinD proprio, sem acesso ao
+# Docker do host nem as redes do SonarQube).
+#
+# Gate: qualquer job FAIL bloqueia o merge via branch protection (ver Fase 5 no painel).
+name: quality-pr
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+  schedule:
+    - cron: "0 5 * * *"  # paridade com o schedule que gitleaks.yml/security-scan.yml ja tinham
+  workflow_dispatch:
+
+concurrency:
+  group: quality-pr-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: quality
+    container:
+      image: node:24-bookworm-slim
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    env:
+      NODE_EXTRA_CA_CERTS: /tmp/forge-ca.crt
+    defaults:
+      run:
+        working-directory: production
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_DB: cmcrm_test
+          POSTGRES_USER: cmcrm_migrator
+          POSTGRES_PASSWORD: cmcrm_test_only_not_a_secret
+        ports:
+          - 5546:5546
+        options: >-
+          --health-cmd "pg_isready -U cmcrm_migrator -d cmcrm_test -p 5546"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+        cmd: ["-p", "5546"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: corepack enable && corepack prepare pnpm@11.17.0 --activate
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+      - name: Format check
+        run: pnpm run format:check
+      - name: Knip (dead code) — reporte, nao bloqueia nesta ativacao inicial
+        run: pnpm run knip
+        continue-on-error: true
+
+      - name: build de pacotes com dist/ (tipos, prereq do typecheck)
+        run: pnpm --filter db --filter integrations-security --filter ai-gateway --filter update-plan run build
+      - name: Typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=2560
+        run: pnpm run typecheck
+
+      - name: Apontar .env.test do pacote db pro service container (nao 127.0.0.1)
+        run: |
+          # Job containerizado: services.postgres e alcancado pelo hostname do service
+          # ("postgres"), nao por 127.0.0.1 (isso so vale em job SEM container: — o padrao
+          # que .env.test assume, herdado de ci.yml/pilot-node24, que roda direto no host).
+          sed -i 's/127\.0\.0\.1:5546/postgres:5546/g' packages/db/.env.test
+      - name: Migrar banco de teste (coverage da api precisa do schema real)
+        run: |
+          pnpm --filter db run bootstrap:test:roles
+          pnpm --filter db run migrate:test:up
+          pnpm --filter db run bootstrap:test:roles
+
+      - name: Testes + cobertura (api + web)
+        run: pnpm run test:coverage
+        # Achado real da Fase 5: upload-artifact v3 E v4 falham neste Forgejo ("Artifact
+        # service responded with 500" mesmo em v3 — nao e so incompatibilidade de versao, o
+        # backend de artifacts nao esta funcional aqui). Cobertura NAO chega ao job
+        # sonar-scan por artifact — SonarScanner roda sem metrica de coverage nesta fase
+        # (bugs/code smells/duplicacao/security hotspots continuam cobertos). Pendencia
+        # registrada para Fase 6+: decidir um jeito real de levar coverage ate o Sonar
+        # (self-hosted registry de artifacts, ou rodar tudo num unico job/imagem).
+
+  gitleaks:
+    runs-on: quality
+    container:
+      image: zricethezav/gitleaks@sha256:0e99e8821643ea5b235718642b93bb32486af9c8162c8b8731f7cbdc951a7f46 # v8.21.2
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+        # Fetch completo (sem --depth) — equivalente a fetch-depth: 0, exigido pelo gitleaks
+        # para escanear o historico inteiro, nao so o working tree.
+      - name: Gitleaks (sempre --redact)
+        # Roda UMA vez e guarda o exit code; o gate fica no ultimo passo do job. Sem isso o
+        # relatorio abaixo nao rodaria justamente quando ha achado -- que e quando o painel mais
+        # precisa da lista.
+        run: |
+          mkdir -p reports
+          set +e
+          gitleaks git --redact --verbose --report-format sarif --report-path reports/gitleaks.sarif .
+          echo $? > /tmp/gitleaks.exit
+          set -e
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        # Publica os achados no log, unico canal que sai deste job (os artifacts deste Forgejo
+        # respondem 500 -- achado da Fase 5). NUNCA o valor do segredo: o script descarta
+        # Secret/Match/Snippet e o scan ja roda com --redact.
+        run: |
+          apk add --no-cache python3 >/dev/null 2>&1 || true
+          python3 scripts/ci/infraops_findings.py gitleaks reports/gitleaks.sarif || true
+      - name: Gitleaks (gate)
+        # Secret confirmado -> FAIL sempre (doc SS30.2). Em caso de FAIL: confirmar,
+        # revogar/rotacionar a credencial, remover do codigo, avaliar historico git, repetir.
+        run: |
+          code=$(cat /tmp/gitleaks.exit 2>/dev/null || echo 1)
+          [ "$code" = "0" ] || { echo "gitleaks terminou com $code -- ha segredo commitado"; exit "$code"; }
+
+  semgrep:
+    runs-on: quality
+    container:
+      image: semgrep/semgrep@sha256:a9ea2d5621c29d815d90c2a3b2f9571da8972ef4ff855c9e4902681730240e35 # 1.86.0
+      volumes:
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Semgrep (relatorio + resumo)
+        run: |
+          semgrep scan --config p/javascript --config p/typescript --json --output=.semgrep.json . || true
+          python3 scripts/ci/semgrep_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        run: python3 scripts/ci/infraops_findings.py semgrep .semgrep.json || true
+      - name: Semgrep (gate)
+        # O gate le o JSON que o passo de relatorio ja gerou, em vez de rodar o semgrep de novo em
+        # modo texto. Dois motivos, os dois medidos por revisao de seguranca:
+        #   1. o modo texto imprime as LINHAS DE CODIGO casadas — e uma regra de credencial casa
+        #      exatamente na linha que contem a credencial. O log de CI e legivel por qualquer um
+        #      com acesso ao repositorio, e e a fonte que o painel Infra Ops le;
+        #   2. esse mesmo eco permitia FORJAR a linha `::infraops-findings::` a partir de um
+        #      arquivo do repositorio, publicando achado falso no painel.
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          try:
+              d = json.load(open(".semgrep.json"))
+          except Exception as e:
+              print(f"nao foi possivel ler .semgrep.json: {e}")
+              sys.exit(1)
+          erros = [r for r in (d.get("errors") or []) if r.get("level") == "error"]
+          achados = d.get("results") or []
+          for a in achados[:50]:
+              print(f"{a.get('check_id')}  {a.get('path')}:{(a.get('start') or {}).get('line')}")
+          if erros:
+              print(f"semgrep reportou {len(erros)} erro(s) de execucao")
+              sys.exit(1)
+          if achados:
+              print(f"{len(achados)} achado(s) de semgrep — gate reprovado")
+              sys.exit(1)
+          print("semgrep sem achados")
+          PY
+
+  trivy-fs:
+    runs-on: quality
+    container:
+      image: aquasec/trivy@sha256:26245f364b6f5d223003dc344ec1eb5eb8439052bfecb31d79aeba0c74344b3a # 0.56.2
+      volumes:
+        - trivy-db-cache:/root/.cache/trivy
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      - name: Checkout manual (imagem sem Node.js, actions/checkout@v4 nao funciona aqui)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet --depth 1 origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Checar idade do snapshot do trivy-db (doc SS49.3) — FAIL CLOSED se >7 dias
+        run: /opt/cloudmountain-quality/scripts/trivy-db-age-check.sh || [ $? -ne 1 ]
+      - name: Trivy fs — relatorio + resumo
+        run: |
+          apk add --no-cache python3 >/dev/null
+          mkdir -p reports sbom
+          # `--include-dev-deps`: sem ele o Trivy SUPRIME as dependencias de desenvolvimento e
+          # anuncia isso no proprio log ("Suppressing dependencies for development and testing").
+          # Medido em 05/09/2026: o painel dizia "0 achados" para repositorios com CRITICAL e HIGH
+          # reais em devDependency — ferramenta de build e de teste, que e justamente o vetor de
+          # ataque de cadeia de suprimentos.
+          #
+          # A flag vale para relatorio, SBOM e gate: painel e gate medem o mesmo
+          # escopo. Ate a Fase 2 o gate ficava de fora, para a divida aparecer antes de
+          # bloquear alguem.
+          # nos dois de uma vez reprovaria varios repositorios no mesmo instante, antes de alguem
+          # ter olhado a divida. Expor primeiro, tratar item a item, bloquear depois.
+          trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity CRITICAL,HIGH,MEDIUM --format json --output .trivy.json . || true
+          python3 scripts/ci/trivy_summary.py >> "$FORGEJO_STEP_SUMMARY" || true
+      - name: Gerando relatorio de achados (painel Infra Ops)
+        # CRITICAL/HIGH bloqueiam e MEDIUM avisa: sao as tres severidades que mudam veredito no
+        # gate de release. O gate deste job continua sendo o passo seguinte, so em HIGH/CRITICAL.
+        run: python3 scripts/ci/infraops_findings.py trivy .trivy.json || true
+          trivy fs --include-dev-deps --skip-db-update --format cyclonedx --output sbom/cmcrm-fs-${GITHUB_SHA}.cdx.json .
+      - name: Trivy fs (Caminho A, gate obrigatorio)
+        run: trivy fs --include-dev-deps --skip-db-update --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --ignorefile .trivyignore.yaml .
+
+  sonar-scan:
+    needs: [build-and-test]
+    runs-on: quality
+    container:
+      # Achado real da Fase 5: 5.0.1 (pinado na Fase 4) traz Java 17, e o SonarQube
+      # 13.7.0.4455 deste host exige Java 21+ ("Java 17 is not supported"). Repinado para
+      # 8.0.1.6346 (Java 21 Corretto, Amazon Linux 2023 — base mudou, ver ajuste do keytool
+      # abaixo: essa imagem nao tem `which`, so `command -v`).
+      image: sonarsource/sonar-scanner-cli@sha256:23ca0f137965d9dff2198074043fd48d386280bc5d0ccac8c8349cea4cf096a9 # 8.0.1.6346
+      volumes:
+        - /host-certs/sonar-ca.crt:/tmp/sonar-ca.crt:ro
+        - /host-certs/forge-ca.crt:/tmp/forge-ca.crt:ro
+    steps:
+      # Achado real da Fase 5: esta imagem tem git, entao actions/checkout@v4 usa o fetch
+      # via git (nao o download por API/Node) — e o git NAO respeita NODE_EXTRA_CA_CERTS,
+      # so o metodo de download por API respeita. Checkout manual como nos outros 3 jobs.
+      - name: Checkout manual (git nao respeita NODE_EXTRA_CA_CERTS)
+        run: |
+          git config --global http.sslCAInfo /tmp/forge-ca.crt
+          git init -q .
+          git remote add origin https://forge-01.cloudmountain.internal/sakae/CMCRM.git
+          git fetch --quiet origin "$GITHUB_REF"
+          git checkout -q FETCH_HEAD
+      - name: Confiar na CA local do Caddy (sonar.lan)
+        # Achado real da Fase 5: a imagem repinada (Amazon Linux Corretto, Java 21) tem o
+        # cacerts do sistema root:root, e o usuario do step nao e root nem dono do arquivo —
+        # nem keytool nem chmod nele funcionam ("Permission denied"/"Operation not permitted",
+        # os dois testados de verdade). Copia o cacerts pra um caminho que o step realmente
+        # possui (cp so exige leitura na origem) e importa a CA nessa copia; o SonarScanner
+        # step aponta pra ela via -Djavax.net.ssl.trustStore, sem tocar no cacerts do sistema.
+        run: |
+          cp "$(readlink -f "$(command -v java)" | sed 's:bin/java::')lib/security/cacerts" /tmp/cacerts-cloudmountain
+          chmod u+w /tmp/cacerts-cloudmountain
+          keytool -importcert -noprompt -trustcacerts \
+            -alias cloudmountain-sonar-ca \
+            -file /tmp/sonar-ca.crt \
+            -keystore /tmp/cacerts-cloudmountain \
+            -storepass changeit
+      - name: SonarScanner
+        working-directory: production
+        env:
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_SCANNER_OPTS: -Djavax.net.ssl.trustStore=/tmp/cacerts-cloudmountain -Djavax.net.ssl.trustStorePassword=changeit
+        run: |
+          sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}" -Dsonar.token="${SONAR_TOKEN}"
+        # SonarQube Community Build nao decora o PR (sem comentario inline) — resultado so
+        # via exit code deste step + dashboard central em sonar.lan.
+
+  relatorio:
+    # No de fechamento do Pipeline: responde "as varreduras terminaram e o painel ja tem o
+    # resultado?" numa olhada, em vez de exigir abrir job por job. Ele NAO reprocessa achado
+    # nenhum -- cada relatorio fica no job que o gerou, e inventar aqui um numero consolidado
+    # seria fabricar evidencia. O que ele consolida e o RESULTADO de cada varredura.
+    needs: [gitleaks, semgrep, trivy-fs]
+    if: always()
+    runs-on: quality
+    container:
+      image: node:24-bookworm-slim
+    steps:
+      - name: Consolidar resultado das varreduras
+        env:
+          R_GITLEAKS: ${{ needs.gitleaks.result }}
+          R_SEMGREP: ${{ needs.semgrep.result }}
+          # Nome de job com hifen so resolve pela notacao de indice; `needs.trivy-fs` e lido como
+          # subtracao e chega vazio.
+          R_TRIVY: ${{ needs['trivy-fs'].result }}
+        run: |
+          {
+            echo "## Varreduras de seguranca"
+            echo
+            echo "| verificacao | resultado |"
+            echo "|---|---|"
+            echo "| Segredos no codigo (gitleaks) | $R_GITLEAKS |"
+            echo "| Padroes inseguros (semgrep) | $R_SEMGREP |"
+            echo "| Vulnerabilidades nas dependencias (trivy) | $R_TRIVY |"
+            echo
+            echo "Os achados individuais foram publicados no log de cada job e sao coletados pelo painel Infra Ops."
+          } >> "$FORGEJO_STEP_SUMMARY"
+          case "$R_GITLEAKS $R_SEMGREP $R_TRIVY" in
+            *failure*|*cancelled*) echo "Ha varredura reprovada -- ver os jobs acima."; exit 1;;
+          esac
