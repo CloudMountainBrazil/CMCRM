@@ -30,15 +30,16 @@ WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
 RUN pnpm install --frozen-lockfile
-# Tentativa 1 (K2, 18/09/2026): mesmo achado do Dockerfile.api — `packages/db` importa de
-# `integrations-security`, então buildar `db` antes bate no mesmo "Cannot find module
-# integrations-security" que o Dockerfile.api já tinha resolvido lá. Mesma correção
-# principiada aqui: `--filter db... build` seleciona `db` MAIS suas dependências de
-# workspace (`integrations-security`) e builda na ordem topológica do grafo — sem enfileirar
-# o nome à mão. `infra-temporal` (o pacote do worker) não entra no filtro porque não tem
-# script `build` (roda via `tsx`, ver comentário acima) — só precisa de `db` e
-# `integrations-security` compilados como dependências importáveis.
-RUN pnpm --filter db... build
+# Tentativa 1 (K2, 18/09/2026) ERRADA, achada em crash-loop numa instalação real
+# (host limpo, 18/09/2026): `--filter db... build` builda `db` MAIS as dependências DE `db`
+# (`integrations-security`) — mas o worker é o pacote `infra-temporal`, e ele tem QUATRO
+# dependências de workspace com `dist/` (`ai-gateway`, `db`, `integrations-security`,
+# `update-plan`), não só as duas que `db...` alcança. Ficavam de fora `ai-gateway` e
+# `update-plan`; o `update-plan` quebrou primeiro em runtime com
+# `ERR_MODULE_NOT_FOUND: .../update-plan/dist/index.js`. Correção: `infra-temporal^...` —
+# o sufixo `^...` pega só as DEPENDÊNCIAS do pacote (as quatro), nunca o próprio pacote,
+# porque `infra-temporal` não tem script `build` (roda via `tsx`, ver comentário acima).
+RUN pnpm --filter infra-temporal^... build
 
 WORKDIR /workspace/production/infra/temporal
 ENV NODE_ENV=production

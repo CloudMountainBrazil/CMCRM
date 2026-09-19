@@ -63,3 +63,32 @@ nenhum passo manual antes de rodar o script pela primeira vez.
 
 **Não conclua de novo que "este host não constrói"** — a conclusão certa, provada, é: o
 driver `docker` clássico não constrói aqui, o driver `docker-container` do buildx constrói.
+
+## O filtro de build tem que seguir as dependências do serviço, não as de outro pacote
+
+Achado real numa instalação em host limpo (18/09/2026), não no build: `cmcrm-worker:43089c0`
+subiu, entrou em crash-loop e morreu com
+`Error [ERR_MODULE_NOT_FOUND]: Cannot find module
+'/workspace/production/infra/temporal/node_modules/update-plan/dist/index.js'`. O build da
+imagem tinha passado limpo — **build verde não é artefato que funciona**, só apareceu porque
+alguém instalou de verdade.
+
+A causa era o filtro do `RUN pnpm ... build` do `Dockerfile.worker`: `--filter db... build`
+compila `db` e as dependências **de `db`** (`integrations-security`), não as dependências do
+pacote que a imagem realmente roda. O worker é o pacote `infra-temporal`, e ele importa de
+**quatro** pacotes de workspace com `dist/` (`ai-gateway`, `db`, `integrations-security`,
+`update-plan`) — o filtro antigo cobria só dois dos quatro. `update-plan` quebrou primeiro em
+runtime; `ai-gateway` quebraria em seguida, do mesmo jeito.
+
+Correção: `--filter infra-temporal^... build`. O sufixo `^...` seleciona só as
+**dependências** do pacote informado, nunca o próprio pacote — necessário aqui porque
+`infra-temporal` não tem script `build` (roda via `tsx`, não vira `dist/`). Se `infra-temporal`
+ganhar novas dependências de workspace com build próprio, este filtro já as pega sem precisar
+enumerar nome por nome; se ganhar um script `build` próprio, o filtro muda para `infra-
+temporal...` (sem o `^`), incluindo o próprio pacote.
+
+**Lição para o `Dockerfile.api` e qualquer imagem futura:** o filtro de build tem que
+acompanhar as dependências reais do pacote que a imagem executa, não as de um pacote vizinho
+que "parece" cobrir o caso. `pnpm --filter <pacote>... build` builda o pacote citado; só
+`--filter <pacote>^... build` pega as dependências sem o pacote.
+
