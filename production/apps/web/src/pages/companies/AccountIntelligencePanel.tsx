@@ -755,9 +755,6 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
     setNotice(null);
     try {
       const result = await generateAccountIntelligence(company.id);
-      if (result.contactsError) {
-        setNotice(`Contatos não atualizados: ${result.contactsError}`);
-      }
       await load();
       pollRun(result.runId, async (run) => {
         setBusy(false);

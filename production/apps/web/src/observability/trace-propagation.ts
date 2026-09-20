@@ -26,7 +26,17 @@ function randomHex(length: number): string {
  * `genReqId` em `apps/api/src/main.ts`, item 1/4). Reaproveitado pela API quando presente,
  * em vez de gerar um UUID novo -- permite ao usuário reportar um erro citando o mesmo id
  * que apareceria em qualquer log de rede do navegador.
+ *
+ * `crypto.randomUUID` só existe em contexto seguro (HTTPS ou `localhost`); medido numa
+ * instalação real, servida por IP em HTTP puro, o método some e chamá-lo direto derruba a
+ * tela inteira (chamada no `beforeLoad` de rota). Este id não precisa da garantia
+ * criptográfica do UUID v4 -- só precisa ser único o bastante para correlacionar
+ * requisições no log -- então quando o método não existe caímos para `randomHex`, que já
+ * usamos acima e não depende de contexto seguro.
  */
 export function generateRequestId(): string {
-  return crypto.randomUUID();
+  if (typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return randomHex(32);
 }

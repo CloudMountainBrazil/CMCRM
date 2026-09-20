@@ -17,6 +17,7 @@ import { ViewerEmail } from "../identity/infrastructure/viewer-email.decorator.j
 import { OrgAdminGuard } from "../permissions/org-admin.guard.js";
 import { DeactivateUserDto } from "./dto/deactivate-user.dto.js";
 import { InviteUserDto } from "./dto/invite-user.dto.js";
+import { RedefinirSenhaDto } from "./dto/redefinir-senha.dto.js";
 import { RemoveUserDto } from "./dto/remove-user.dto.js";
 import { UpdateMyProfileDto } from "./dto/update-my-profile.dto.js";
 import { UpdateUserAssignmentDto } from "./dto/update-user-assignment.dto.js";
@@ -151,17 +152,24 @@ export class UsersController {
    * "esqueci minha senha" por link só teria finais ruins. Quem perdeu a senha fala com quem
    * administra, e sai daqui uma temporária com troca obrigatória — o mesmo caminho do convite.
    *
-   * `POST` sem corpo: é uma ação, não a edição de um campo. Restrito a org_admin, como convidar
-   * e desligar — é a mesma alçada.
+   * Revisado 19/09/2026 (ordem do dono, instalação de demonstração): `senhaNova` no corpo é
+   * OPCIONAL. Sem ela, o comportamento é o de sempre — sorteia a temporária e devolve no
+   * retorno. Informada, é ela quem entra em vigor; não volta no retorno (quem a escreveu já a
+   * conhece) e passa pela mesma política da organização. Nos dois casos, troca obrigatória no
+   * primeiro acesso e sessões derrubadas — o corpo não muda a alçada, só a origem da senha.
    */
   @Post(":id/redefinir-senha")
   @UseGuards(JwtAuthGuard, OrgAdminGuard)
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Gera uma senha temporária para o usuário e derruba as sessões dele. A senha volta no retorno, para quem administra repassar — não há entrega por e-mail. Restrito a org_admin.",
+      "Redefine a senha do usuário e derruba as sessões dele, com troca obrigatória no primeiro acesso. Sem corpo, sorteia uma temporária e a devolve no retorno. Com `senhaNova`, usa a senha informada (validada pela política da organização) e NÃO a devolve. Restrito a org_admin.",
   })
-  redefinirSenha(@TenantCtx() tenantContext: TenantContext, @Param("id") id: string) {
-    return this.usersTeams.redefinirSenha(tenantContext, id);
+  redefinirSenha(
+    @TenantCtx() tenantContext: TenantContext,
+    @Param("id") id: string,
+    @Body() dto: RedefinirSenhaDto,
+  ) {
+    return this.usersTeams.redefinirSenha(tenantContext, id, dto.senhaNova);
   }
 }

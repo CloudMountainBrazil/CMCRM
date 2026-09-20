@@ -1,0 +1,215 @@
+name: cmcrm-dedicated
+
+# Bloqueador 1 da auditoria comercial (18/09/2026): caminho de instalação por IMAGEM.
+#
+# `docker-compose.yml` desta mesma pasta é o canônico de DESENVOLVIMENTO — o comentário no
+# topo dele é explícito: simula "host limpo" como projeto Docker Compose isolado rodando
+# DENTRO de `cmcrm-dev-01`, não uma VM/LXC nova. Três coisas que valem para desenvolvimento e
+# não servem para instalar num cliente:
+#   1. `api`, `worker` e `web` constroem a imagem na hora (`context: ../../..`) — exige o
+#      repositório inteiro na máquina. Um cliente recebe imagem pronta (ver
+#      README-build.md/build.sh, Bloqueador 2), não código-fonte.
+#   2. Toda porta publicada em `127.0.0.1` — inalcançável de fora do host.
+#   3. `docker-compose.override.yml` força um relaxamento de isolamento no postgres e no
+#      temporal, necessário só porque o host de DESENVOLVIMENTO é um LXC (ver
+#      infra/dedicated/README-build.md). Numa VM de cliente isso não é necessário, e por ser
+#      versionado viraria relaxamento padrão de todo ambiente — este arquivo não o usa.
+#
+# Este compose troca os três pontos acima e mantém tudo o mais igual ao canônico: os mesmos
+# seis serviços de aplicação/dado, as mesmas dependências (`depends_on`), os mesmos
+# healthchecks (o de `postgres` aqui; api/worker/web já carregam o próprio `HEALTHCHECK` na
+# imagem, ver Dockerfile.api/Dockerfile.worker) e os mesmos nomes de rede/volume — para não
+# divergir do ambiente já provado pela auditoria. Um sétimo serviço, `proxy`, entra abaixo —
+# não existe equivalente no canônico porque só a instalação por imagem tem o problema que ele
+# resolve (ver achado a seguir).
+#
+# Achado desta instalação (19/09/2026, medido no navegador): o CSP do `web` é montado em TEMPO
+# DE BUILD a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`, `buildSecurityHeaders`)
+# — a imagem nasce com `connect-src 'self' http://localhost:3200` e bloqueia qualquer outro
+# endereço, mesmo `base-url.ts` trocando o hostname certo em runtime. `proxy` resolve servindo
+# `web` e `api` na MESMA origem (`/` → web, `/api` → api): `connect-src 'self'` passa a bastar
+# para qualquer host, sem reconstruir imagem por cliente (ver build.sh e INSTALACAO.md). `api`
+# e `web` deixam de publicar porta própria — só `proxy` fica exposto ao cliente final.
+#
+# Uso: ver INSTALACAO.md nesta mesma pasta. Este arquivo sozinho não sobe nada sem um `.env`
+# ao lado com POSTGRES_ADMIN_USER/POSTGRES_ADMIN_PASSWORD/CMCRM_IMAGE_TAG preenchidos.
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg18
+    container_name: cmcrm-dedicated-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_APP_DB:-cmcrm}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env da instalação}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env da instalação, nunca neste arquivo}
+    # Banco não é exposto à rede: só loopback do próprio host, para o técnico rodar migration
+    # e bootstrap de roles de dentro dele (ver INSTALACAO.md, passo 4). Nenhum cliente final
+    # precisa alcançar o Postgres diretamente.
+    ports:
+      - "127.0.0.1:5648:5432"
+    volumes:
+      - cmcrm_dedicated_pg:/var/lib/postgresql
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries="
+      - "-c"
+      - "max_connections=100"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-cmcrm_admin} -d ${POSTGRES_APP_DB:-cmcrm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cmcrm_dedicated
+
+  temporal:
+    image: temporalio/auto-setup:1.28.1
+    container_name: cmcrm-dedicated-temporal
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:?defina POSTGRES_ADMIN_USER no .env da instalação}
+      POSTGRES_PWD: ${POSTGRES_ADMIN_PASSWORD:?defina POSTGRES_ADMIN_PASSWORD no .env da instalação, nunca neste arquivo}
+      POSTGRES_SEEDS: postgres
+      ENABLE_ES: "false"
+    # Idem ao postgres: Temporal não é serviço de cliente, só o técnico da instalação (para
+    # provisionar os agendadores e conferir com `temporal schedule list`, INSTALACAO.md passo
+    # 6) precisa alcançá-lo, e alcança de dentro do próprio host.
+    ports:
+      - "127.0.0.1:7333:7233"
+    networks:
+      - cmcrm_dedicated
+
+  temporal-ui:
+    image: temporalio/ui:2.40.1
+    container_name: cmcrm-dedicated-temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:4273
+    # Console operacional, não produto do cliente — mesmo tratamento do temporal: só loopback.
+    ports:
+      - "127.0.0.1:8183:8080"
+    networks:
+      - cmcrm_dedicated
+
+  api:
+    # Imagem pronta, construída fora deste host por build.sh (Bloqueador 2) — nunca a partir
+    # do código aqui. A tag declara qual versão a instalação está rodando; sem ela, recusa
+    # subir cedo em vez de cair num "latest" silencioso.
+    image: cmcrm-api:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./api.env
+    # Deixa de publicar porta própria (achado 19/09, ver comentário no topo do arquivo): quem
+    # o cliente final alcança de fora do host agora é só o `proxy`, e é ele quem conversa com
+    # `api` — pela rede interna do compose, sem porta publicada aqui.
+    networks:
+      - cmcrm_dedicated
+
+  worker:
+    image: cmcrm-worker:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-worker
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+    env_file:
+      - ./worker.env
+    networks:
+      - cmcrm_dedicated
+
+  web:
+    image: cmcrm-web:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
+    container_name: cmcrm-dedicated-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    # Idem à `api` acima: deixa de publicar porta própria. O bundle estático embute
+    # VITE_API_BASE_URL=http://localhost/api no build (build.sh, porta PADRÃO) — funciona em
+    # qualquer host porque apps/web/src/api/base-url.ts troca só o hostname pelo da própria
+    # página, preservando protocolo/porta/caminho, e `proxy` abaixo serve a api no MESMO
+    # host/porta do web, sob `/api` — mesma origem, para o CSP não bloquear (ver topo).
+    networks:
+      - cmcrm_dedicated
+
+  proxy:
+    # Imagem enxuta (Alpine) com versão fixa — nunca `latest` (mesmo cuidado da tag de `api`/
+    # `web` acima). Único ponto de entrada do cliente final: `/` vai para `web`, `/api` vai
+    # para `api` — mesma origem para o navegador, então `connect-src 'self'` do CSP
+    # (apps/web/vite.config.ts) passa a bastar e o CORS entre front e API deixa de existir. É
+    # também onde o TLS entra depois (ver INSTALACAO.md, seção 10).
+    image: nginx:1.27.4-alpine3.21
+    container_name: cmcrm-dedicated-proxy
+    restart: unless-stopped
+    depends_on:
+      - api
+      - web
+    # Config inline (heredoc), não arquivo à parte: mantém tudo o que a instalação por imagem
+    # precisa dentro deste único compose, sem um quarto arquivo para levar ao cliente.
+    command:
+      - /bin/sh
+      - -c
+      - |
+        cat > /etc/nginx/conf.d/default.conf <<'NGINX_CONF'
+        server {
+            listen 80;
+
+            location /api/ {
+                proxy_pass http://api:3000;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Real-IP $$remote_addr;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $$scheme;
+            }
+
+            location / {
+                proxy_pass http://web:4173;
+                proxy_set_header Host $$host;
+                proxy_set_header X-Real-IP $$remote_addr;
+                proxy_set_header X-Forwarded-For $$proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $$scheme;
+            }
+        }
+        NGINX_CONF
+        exec nginx -g 'daemon off;'
+    healthcheck:
+      # 127.0.0.1 literal, não "localhost": dentro do container "localhost" resolve primeiro
+      # para IPv6 (::1) e o nginx acima só escuta em IPv4 ("listen 80"), então wget cai em
+      # "Connection refused" e a sonda fica unhealthy com o proxy de pé (achado 19/09).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # Único ponto de entrada do cliente final — bind configurável (padrão 0.0.0.0, todas as
+    # interfaces) e porta PADRÃO de HTTP (80): build.sh já constrói `web` com
+    # VITE_API_BASE_URL apontando para o caminho `/api` NESSA porta padrão, então a mesma
+    # imagem serve qualquer host do cliente sem reconstrução.
+    ports:
+      - "${CMCRM_BIND_ADDRESS:-0.0.0.0}:${CMCRM_PORT:-80}:80"
+    networks:
+      - cmcrm_dedicated
+
+networks:
+  cmcrm_dedicated:
+    name: cmcrm_dedicated
+
+volumes:
+  cmcrm_dedicated_pg:
+    name: cmcrm_dedicated_pg

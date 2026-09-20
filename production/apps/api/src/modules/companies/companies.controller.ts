@@ -160,7 +160,7 @@ export class CompaniesController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      "Gera a análise de IA da conta em UMA chamada estruturada (contatos via Econodata + síntese real), atualizando o cache. Cooldown real de 10 minutos por empresa.",
+      "Gera a análise de IA da conta em UMA chamada estruturada (síntese real), atualizando o cache. Cooldown real de 10 minutos por empresa.",
   })
   async generateIntelligence(
     @TenantCtx() tenantContext: TenantContext,

@@ -5,6 +5,18 @@
 # produção são endereçados).
 FROM node:24-slim
 
+# Bloqueador 2 (auditoria comercial, 18/09/2026): carimbo OCI que liga a imagem ao commit que
+# a gerou — até aqui nenhuma imagem deste produto carregava isso, e não dava para saber de
+# qual código uma imagem em produção tinha saído. Os três ARG chegam via `docker buildx build
+# --build-arg` (ver production/infra/dedicated/build.sh); sem valor informado, os labels ficam
+# vazios (build manual continua funcionando, só sem o carimbo).
+ARG IMAGE_REVISION
+ARG IMAGE_SOURCE
+ARG IMAGE_CREATED
+LABEL org.opencontainers.image.revision=${IMAGE_REVISION} \
+      org.opencontainers.image.source=${IMAGE_SOURCE} \
+      org.opencontainers.image.created=${IMAGE_CREATED}
+
 # Achado real (reproduzido testando o boot desta imagem após o fix de USER non-root abaixo,
 # mesmo achado do Dockerfile.worker): CMD usa "pnpm exec" em runtime, então o cache do
 # corepack precisa existir também para o usuário "node" ($HOME=/home/node), não só para

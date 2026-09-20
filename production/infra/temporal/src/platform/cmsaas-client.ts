@@ -92,6 +92,26 @@ export interface HeartbeatResponse {
 // `commercial-assistant-ai/server/utils/fleetLicense.ts`, confirmado real em 06/08/2026): baked
 // no build, nunca obtida em runtime, para uma resposta de heartbeat comprometida não poder
 // trocar a chave de verificação por uma do atacante.
+//
+// Prontidão comercial (19/09/2026), CORREÇÃO do que a entrega anterior deixou passar: esta
+// constante tinha virado ARG de build lido de `process.env` no carregamento do módulo — e isso
+// NÃO embutia nada de verdade. O worker roda por `tsx` (código interpretado, nunca um `dist/`
+// compilado), e `ENV` de imagem é sobrescrevível em runtime por qualquer `-e
+// CMSAAS_LICENSE_PUBLIC_KEY=...` no `docker run`/compose do host do cliente: a SEGUNDA barreira
+// (a chave certa é o que impede um CMSaaS falso de fazer uma licença falsa verificar e liberar
+// módulo à vontade — `CMSAAS_BASE_URL` já é configurável) continuava trocável por quem controla
+// a instalação. A demonstração contra o CMSaaS demo (`192.168.3.138`) só provou o valor da
+// barreira porque, por sorte, nada tinha injetado a chave do demo em lugar nenhum.
+//
+// Correção: **sem `process.env` para esta chave, em NENHUM caminho de execução.** O literal
+// abaixo é fixado pelo `Dockerfile.worker`, que SUBSTITUI esta linha, byte a byte, no ARQUIVO
+// FONTE durante o build (`sed`, com `grep -c` conferindo exatamente 1 ocorrência ANTES de
+// trocar — falha o build se não achar, em vez de gerar imagem com a chave errada em silêncio;
+// ver README-build.md). Sem variável de ambiente nenhuma na jogada, depois do build não existe
+// forma de mudar este valor sem reconstruir a imagem com outro `--build-arg`. Sem o ARG (build
+// local, `pnpm worker`, instalação de cliente, suíte de teste), o `Dockerfile.worker` tem o
+// próprio literal de produção como padrão do ARG — a substituição troca o valor por ele mesmo,
+// saindo idêntica a hoje.
 const CMSAAS_LICENSE_PUBLIC_KEY = "MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs=";
 
 /** Canonical JSON (chaves ordenadas) — precisa bater byte a byte com `canonicalJson` do lado CMSaaS (`server/utils/licenseSigning.ts`) para a assinatura verificar. */

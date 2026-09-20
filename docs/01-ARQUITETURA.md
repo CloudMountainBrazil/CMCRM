@@ -1,0 +1,115 @@
+# 01 — Arquitetura
+
+Medido no host `cmcrm-dev-01` (192.168.3.110), checkout `/home/sakae/projects/cmcrm/production`, commit `4f9d2c8`. O monorepo tem também `prototype/` (protótipo de design, explicitamente não é produção — `README.md` da raiz) — não coberto aqui.
+
+## 1. Stack
+
+**Raiz do monorepo** (`production/package.json`): Node.js ≥ 24 (linha 6), pnpm 11.17.0 (linha 7), TypeScript 6.0.3 (devDependencies), workspace pnpm com `apps/api`, `apps/web`, `packages/db`, `packages/integrations-security`.
+
+**`apps/api`** (`apps/api/package.json`): NestJS 11.1.6 sobre Fastify 5.2.1 (`@nestjs/platform-fastify`), Kysely 0.29.4 como query builder (não é ORM — sem migração automática de schema por decoração de classe), validação com `class-validator`/`class-transformer`, testes com Vitest 4.1.10, OpenTelemetry (`@opentelemetry/sdk-node` 0.221.0), Sentry (`@sentry/node` 10.70.0, self-hosted via GlitchTip — ver §7), logging com Pino, cliente Temporal (`@temporalio/client` 1.21.1).
+
+**`apps/web`**: React 19.2.7, Vite 8.1.1, roteamento `@tanstack/react-router` 1.170.0, tabela `@tanstack/react-table` 8.21.3 (decisão registrada em `docs/adr/0001`), formulário `react-hook-form` + Zod 4.4.3, UI Radix, Tailwind 4.3.3, Vitest para teste.
+
+## 2. Pontos de entrada
+
+- API: `apps/api/src/main.ts` — inicializa OpenTelemetry (linha 5, primeira importação do arquivo) e Sentry antes do bootstrap NestJS, monta Swagger, escuta `PORT` (default 3000), HTTPS opcional via `API_DEV_HTTPS`.
+- Web: `apps/web/src/main.tsx` — inicializa Sentry antes do `ReactDOM.createRoot`; sem mock de rede (sem MSW) — autenticação sempre real, mesmo em desenvolvimento.
+- Worker Temporal: `production/infra/temporal/src/worker.ts`, executado via `tsx` (não compilado — ver `Dockerfile.worker`).
+
+## 3. Rotas HTTP
+
+**Contagem total: 324 rotas**, medida com:
+```
+grep -r '@Get\|@Post\|@Put\|@Delete\|@Patch' apps/api/src --include='*.ts' | wc -l
+```
+
+**62 controllers**, um por módulo em `apps/api/src/modules/<modulo>/<modulo>.controller.ts` (padrão dominante; exceções notadas abaixo). Os 20 com mais rotas:
+
+| controller | rotas |
+|---|---|
+| `ai-analysis.controller.ts` | 17 |
+| `platform-operations.controller.ts` | 14 |
+| `companies.controller.ts` | 14 |
+| `presales.controller.ts` | 11 |
+| `people.controller.ts` | 11 |
+| `analytics.controller.ts` | 11 |
+| `opportunities.controller.ts` | 10 |
+| `users.controller.ts` | 9 |
+| `privacy.controller.ts` | 9 |
+| `economic-groups.controller.ts` | 9 |
+| `communications.controller.ts` | 9 |
+| `today.controller.ts` | 8 |
+| `presales-inbound.controller.ts` | 8 |
+| `pipelines.controller.ts` | 8 |
+| `tasks.controller.ts` | 7 |
+| `organizations.controller.ts` | 6 |
+| `meetings.controller.ts` | 6 |
+| `integrations.controller.ts` | 6 |
+| `custom-email-integration.controller.ts` | 6 |
+| `calendar-connections.controller.ts` | 6 |
+
+Lista completa dos 62 módulos: `01-ARQUITETURA.md` reflete a mesma lista citada em `00-VISAO.md` §"que problema resolve" — medida com `find apps/api/src/modules -maxdepth 1 -type d`.
+
+## 4. Camadas
+
+Padrão NestJS por módulo, em `apps/api/src/modules/<modulo>/`: `*.controller.ts` (rota + guard) → `*.service.ts` (regra de negócio, chamada Kysely) → `dto/` (validação de entrada). Não há camada de repositório separada — o service chama Kysely diretamente, quase sempre dentro de `withTenant(db, tenantContext, trx => ...)` (função de `packages/db` que grava o contexto de tenant nas GUCs de sessão do Postgres antes da query, para a RLS filtrar — ver `03-FLUXOS.md`).
+
+Exceções ao padrão 1-controller-por-diretório (nome do diretório ≠ nome do controller):
+- `modules/dedup/` contém `entity-merges.controller.ts` (prefixo de rota `entity-merges`, não `dedup`).
+- `modules/permissions/` contém dois controllers: `approval-tiers.controller.ts` e `permission-profiles.controller.ts`.
+- `modules/users-teams/` contém dois controllers: `users.controller.ts` e `teams.controller.ts`.
+- `modules/integrations/` contém três controllers e subdiretórios por provedor (`google/`, `microsoft/`, `readai/`, `custom-email/`, `calendar-connections/`) — ver `04-INTEGRACOES.md`.
+
+## 5. Jobs, workers e orquestração (Temporal)
+
+Localização: `production/infra/temporal/src`. **36 workflows** e **36 activities** (contagem por exportação em `workflows.ts`/`activities.ts`). Worker roda como processo `tsx src/worker.ts`, não compilado (`Dockerfile.worker`).
+
+Diretórios temáticos: `ai/` (análise, ação, autonomia de IA), `documents/` (limpeza/armazenamento), `health/` (heartbeat), `integrations/` (sync IMAP, notificação webhook, heartbeat CMSaaS), `opportunity-messaging/`, `observability/`, `platform/`, `presales/`, `privacy/` (retenção/expurgo LGPD), `scan/` (segurança), `sla/` (varredura de SLA), `storage/`. Schedules geridos por `ensure-schedule.ts` e `ensure-retention-schedule.ts` (mesmo diretório).
+
+Decisão de adoção do Temporal (em vez de motor próprio sobre Postgres): `docs/adr/0003-temporal-workflow-engine.md` — ver `05-DECISOES.md`.
+
+## 6. Configuração
+
+Nomes de variável (nunca valor), lidos de `.env.example` — nunca de `.env` real:
+
+- `apps/api/.env.example` — 39 variáveis: porta/URL pública, `APP_DATABASE_URL`/`BOOTSTRAP_DATABASE_URL`, `AUTH_JWT_SECRET`, credenciais Meta/WhatsApp (`META_*`), Temporal (`TEMPORAL_*`), armazenamento (`FILESYSTEM_STORAGE_ROOT`, `SIGNED_URL_HMAC_SECRET`), ClamAV, `OPENAI_API_KEY`, `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`, OAuth Google/Microsoft, observabilidade (`LOG_*`, `OTEL_*`, `GLITCHTIP_DSN`), `CMSAAS_BASE_URL`/`CMSAAS_INSTALLATION_API_KEY`.
+- `apps/web/.env.example` — 3 variáveis: `VITE_API_BASE_URL`, `VITE_GLITCHTIP_DSN`, `VITE_GIT_COMMIT_SHA`.
+- `packages/db/.env.example` — variáveis de conexão para 3 bancos lógicos (aplicação, bootstrap, retenção) mais senha.
+- `infra/temporal/.env.example` — 18+ variáveis, superset das de `apps/api` mais credenciais de Grafana/GlitchTip/Temporal-Postgres.
+- `infra/dedicated/.env.example` — 5 variáveis para o `docker-compose.yml` de instalação dedicada.
+
+## 7. Build e deploy
+
+Scripts (`production/package.json`): `build` = `pnpm -r run build`; `dev:api`/`dev:web` para desenvolvimento; `db:migrate` = `pnpm --filter db migrate:up`; `temporal:worker` = `pnpm --filter infra-temporal worker`.
+
+Dockerfiles (`infra/dedicated/`):
+- `Dockerfile.api` — `node:24-slim`, builda `db` → `integrations-security` → `api` (tsc), roda `node dist/main.js` como usuário `node` (non-root), porta 3000, healthcheck `GET /api/health`.
+- `Dockerfile.web` — builda com Vite, serve com `vite preview --host 0.0.0.0 --port 4173`, non-root, healthcheck `GET /`.
+- `Dockerfile.worker` — builda `db` + `integrations-security`, roda `tsx src/worker.ts` direto (não compilado), non-root, sem healthcheck HTTP (não expõe porta).
+
+Composições Docker (todas expostas apenas em `127.0.0.1`, exceto onde anotado):
+
+| compose | serviço | porta host |
+|---|---|---|
+| `infra/dedicated/docker-compose.yml` | postgres (`pgvector/pgvector:pg18`) | 5648 |
+| | temporal (`temporalio/auto-setup:1.28.1`) | 7333 (gRPC) |
+| | temporal-ui (`temporalio/ui:2.40.1`) | 8183 |
+| | api | 3200 → 3000 |
+| | web | 4273 → 4173 |
+| `infra/temporal/docker-compose.yml` | postgres (`postgres:17`) | 5547 |
+| | temporal | 7233 (gRPC) |
+| | temporal-ui | 8082 (**sem autenticação — expõe dado de todos os tenants**, achado do inventário de código) |
+| `infra/observability/docker-compose.yml` | otel-collector | 4317/4318 |
+| | tempo, loki, prometheus, blackbox-exporter | 3201/3101/9090/9115 |
+| | grafana | **0.0.0.0:3300** (única exposição fora de loopback nesse compose) |
+| | glitchtip (+ postgres/redis/migrate/worker próprios) | **0.0.0.0:8000** |
+
+Nota registrada no próprio `docker-compose.yml` de `infra/dedicated` (linha ~10): Keycloak foi removido desse compose na F5 — coerente com o achado de `03-FLUXOS.md`/`05-DECISOES.md`.
+
+## 8. Testes
+
+Vitest 4.1.10. **150 arquivos** de teste (`find . -name '*.spec.ts' -o -name '*.test.tsx' ... | wc -l`, excluindo `prototype/`), **652 blocos** `describe`/`it` (`grep -rc 'describe\|it(' apps/api/test`). Estrutura de `apps/api/test/integration/`: inclui testes de segurança nomeados por achado (`calendar-events-idor`, `documents-path-traversal`, `tenant-isolation`, `security-headers`) — cruzar com `06-LICOES.md`. Há também `apps/api/test/migrations/` e `apps/api/test/perf/`, testes unitários `.spec.ts` dentro dos próprios módulos, testes `.test.tsx` em `apps/web/src/`, e uma suíte e2e em `production/e2e/` (21+ diretórios, não contados individualmente nesta varredura).
+
+## 9. Pendências técnicas no código
+
+**10 ocorrências de TODO/FIXME** (0 de `@deprecated`), medido com `grep -rn 'TODO\|FIXME\|XXX' apps/api/src apps/web/src --include='*.ts' --include='*.tsx'`. Lista completa em `08-PENDENCIAS.md`.

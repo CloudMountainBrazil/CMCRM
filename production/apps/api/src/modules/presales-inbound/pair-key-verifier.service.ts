@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
+import { ConfigService } from "@nestjs/config";
 import { KYSELY_DB } from "../../db/db.module.js";
+import { requireEnv } from "../../config/require-env.js";
 
 /**
  * F3 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` — a autenticação da porta de
@@ -72,18 +74,22 @@ interface CmsaasPairResponse {
   sides: { cmcrm: PairSideInfo; presales: PairSideInfo };
 }
 
-function cmsaasBaseUrl(): string {
-  let base = process.env.CMSAAS_BASE_URL ?? "https://saasmanager-01";
-  while (base.endsWith("/")) base = base.slice(0, -1);
-  return base;
-}
-
 @Injectable()
 export class PairKeyVerifierService {
   private readonly logger = new Logger(PairKeyVerifierService.name);
   private readonly cache = new Map<string, { expiraEm: number; veredito: PairVerification }>();
 
-  constructor(@Inject(KYSELY_DB) private readonly db: Kysely<Database>) {}
+  constructor(
+    @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
+    @Inject(ConfigService) private readonly config: ConfigService,
+  ) {}
+
+  /** `CMSAAS_BASE_URL` sem barra final — a mesma normalização que a função livre fazia antes. */
+  private cmsaasBaseUrl(): string {
+    let base = requireEnv(this.config, "CMSAAS_BASE_URL");
+    while (base.endsWith("/")) base = base.slice(0, -1);
+    return base;
+  }
 
   /** sha256 da chave crua: a chave em si nunca vira índice de cache, log nem mensagem de erro. */
   private chaveDeCache(bruta: string): string {
@@ -105,7 +111,7 @@ export class PairKeyVerifierService {
     | { tipo: "inalcancavel" }
   > {
     try {
-      const res = await fetch(`${cmsaasBaseUrl()}/api/pair/v1/verify`, {
+      const res = await fetch(`${this.cmsaasBaseUrl()}/api/pair/v1/verify`, {
         method: "GET",
         headers: { "X-Pair-Key": chave },
         signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),

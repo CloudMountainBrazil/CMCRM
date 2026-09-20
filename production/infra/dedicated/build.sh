@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+#
+# Bloqueador 2 da auditoria comercial (18/09/2026): build reproduzível e rastreável das três
+# imagens de produção (api, web, worker) — hoje o forge-01 constrói copiando a pasta de
+# trabalho (nem tem `.git` lá dentro), então nenhuma imagem existente hoje aponta para um
+# commit real. Este script clona o repositório num diretório TEMPORÁRIO e faz checkout do
+# commit pedido — nunca builda a partir da árvore de trabalho local, que pode ter alteração
+# não commitada.
+#
+# Achado real (18/09/2026, medido ao vivo neste host): o laudo da auditoria dizia "este host é
+# LXC e não constrói imagem Docker" — ERRADO. O que falha é só o caminho padrão do driver
+# `docker` clássico: o daemon tenta carregar o perfil `docker-default` do AppArmor e o LXC não
+# tem privilégio para isso (`apparmor_parser: Access denied. You need policy admin
+# privileges`). O driver `docker-container` do buildx roda o BuildKit DENTRO de um container e
+# não depende daquele perfil — funciona neste host sem tocar em AppArmor, daemon ou LXC (ver
+# README-build.md para o relato completo). Por isso todo `docker buildx build` abaixo é
+# amarrado a um builder deste driver, nunca ao builder `default`.
+#
+# Uso:
+#   ./build.sh [commit-ou-ref]     # padrão: HEAD do repositório de origem
+#
+# Sai 0 só se as TRÊS imagens (api, web, worker) construíram com sucesso. Qualquer etapa que
+# falhar (clone, checkout, ou build de qualquer uma das três) faz o script sair diferente de
+# zero dizendo qual etapa quebrou — nunca deixa build parcial passar por sucesso.
+set -euo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BUILDER_NAME="${BUILDER_NAME:-cmcrm-dedicated-buildx}"
+# URL de VITE_API_BASE_URL default: caminho `/api` na porta PADRÃO (80), não a porta antiga
+# dedicada da api (3200). Achado 19/09/2026 (CSP montado em tempo de build, ver
+# docker-compose.install.yml e INSTALACAO.md desta mesma pasta): como
+# apps/web/src/api/base-url.ts só troca o hostname, preservando porta e caminho, construir com
+# a porta padrão faz esta MESMA imagem funcionar em qualquer host do cliente atrás do `proxy`
+# do compose de instalação — mesma origem, sem reconstruir por cliente.
+VITE_API_BASE_URL_DEFAULT="http://localhost/api"
+
+# Prontidão comercial (19/09/2026): chave pública Ed25519 do CMSaaS que este build vai assinar
+# como confiável (ver ARG em Dockerfile.worker e comentário em cmsaas-client.ts). Padrão é a
+# chave de PRODUÇÃO (`saasmanager-01`) — a mesma que já estava hardcoded antes desta mudança —
+# para o build de sempre continuar saindo idêntico sem precisar de nada novo. Sobrescrevível
+# por CMSAAS_LICENSE_PUBLIC_KEY para quem quiser uma imagem apontando a um CMSaaS diferente
+# (o demo, por exemplo).
+CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT="MCowBQYDK2VwAyEAhHOq3vmwve6en5Zy8CcL5GQwceu5W1FXZlkJ3BQHaxs="
+
+# Repositório de origem do clone: por padrão, o próprio repositório onde este script vive
+# (resolvido pela raiz do git, não pelo diretório atual — o script pode ser chamado de
+# qualquer lugar). Sobrescrevível por SRC_REPO para quem quiser clonar de outro remoto.
+SRC_REPO="${SRC_REPO:-$(git -C "$AQUI" rev-parse --show-toplevel)}"
+REF="${1:-HEAD}"
+
+TMPDIR=""
+cleanup() {
+  if [ -n "$TMPDIR" ] && [ -d "$TMPDIR" ]; then
+    rm -rf "$TMPDIR"
+  fi
+}
+trap cleanup EXIT
+
+falhar() {
+  echo "ERRO [$1]: $2" >&2
+  exit "$3"
+}
+
+# --- 1. valida o commit/ref ANTES de clonar, para recusar cedo com mensagem clara ----------
+if ! git -C "$SRC_REPO" rev-parse --verify --quiet "${REF}^{commit}" >/dev/null; then
+  falhar "resolver-ref" "commit/ref inexistente no repositório de origem ($SRC_REPO): '$REF'" 1
+fi
+COMMIT_FULL="$(git -C "$SRC_REPO" rev-parse "${REF}^{commit}")"
+
+# --- 2. clona para diretório temporário limpo (nunca copia a pasta de trabalho) -------------
+TMPDIR="$(mktemp -d "/tmp/cmcrm-build.XXXXXX")"
+if ! git clone --quiet "$SRC_REPO" "$TMPDIR"; then
+  falhar "clone" "git clone de '$SRC_REPO' para '$TMPDIR' falhou" 2
+fi
+
+# --- 3. checkout do commit exato, desanexado (não builda a ponta de nenhuma branch) ---------
+if ! git -C "$TMPDIR" checkout --quiet --detach "$COMMIT_FULL"; then
+  falhar "checkout" "git checkout de '$COMMIT_FULL' em '$TMPDIR' falhou" 3
+fi
+
+COMMIT_SHORT="$(git -C "$TMPDIR" rev-parse --short "$COMMIT_FULL")"
+IMAGE_SOURCE="$(git -C "$SRC_REPO" config --get remote.origin.url || echo "$SRC_REPO")"
+IMAGE_CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+echo "Commit:  $COMMIT_FULL ($COMMIT_SHORT)"
+echo "Origem:  $IMAGE_SOURCE"
+echo "Criado:  $IMAGE_CREATED"
+echo "Clone:   $TMPDIR"
+
+# --- 4. garante um builder com driver docker-container (nunca o `default`, ver cabeçalho) ---
+if ! docker buildx inspect "$BUILDER_NAME" >/dev/null 2>&1; then
+  echo "Builder '$BUILDER_NAME' não existe — criando (driver docker-container)."
+  if ! docker buildx create --name "$BUILDER_NAME" --driver docker-container >/dev/null; then
+    falhar "buildx-create" "não consegui criar o builder '$BUILDER_NAME'" 4
+  fi
+fi
+
+# --- 5. builda as três imagens, cada uma com as duas tags e o carimbo OCI ------------------
+construir() {
+  local nome="$1" dockerfile="$2"
+  shift 2
+  echo "--- construindo $nome ($dockerfile) ---"
+  if ! docker buildx build \
+    --builder "$BUILDER_NAME" \
+    --load \
+    -f "$TMPDIR/production/infra/dedicated/$dockerfile" \
+    -t "$nome:$COMMIT_SHORT" \
+    -t "$nome:latest" \
+    --build-arg "IMAGE_REVISION=$COMMIT_FULL" \
+    --build-arg "IMAGE_SOURCE=$IMAGE_SOURCE" \
+    --build-arg "IMAGE_CREATED=$IMAGE_CREATED" \
+    "$@" \
+    "$TMPDIR"; then
+    falhar "build-$nome" "docker buildx build de '$nome' ($dockerfile) falhou" 5
+  fi
+}
+
+construir cmcrm-api Dockerfile.api
+construir cmcrm-worker Dockerfile.worker --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY:-$CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT}"
+construir cmcrm-web Dockerfile.web --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL:-$VITE_API_BASE_URL_DEFAULT}"
+
+echo "As três imagens (api, web, worker) construíram com sucesso, tags '$COMMIT_SHORT' e 'latest'."
