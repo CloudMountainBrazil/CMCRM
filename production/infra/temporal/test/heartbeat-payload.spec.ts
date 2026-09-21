@@ -1,10 +1,41 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import type { Kysely } from "kysely";
+import type { Database } from "db";
+import { describe, expect, it, vi } from "vitest";
 import { coletarLogsRecentes, MAX_LOGS_POR_HEARTBEAT, normalizarNivel } from "../src/platform/logs-collector.js";
 import { agregarPorPacote, interpretarSaidaDoAudit } from "../src/platform/vulnerability-scan.js";
 import { coletarSystemInfo } from "../src/platform/system-info.js";
+import { montarPayloadDoHeartbeat } from "../src/platform/heartbeat-payload.js";
+import { logger } from "../src/observability/logger.js";
+
+/**
+ * `montarPayloadDoHeartbeat` chama três coletas além da de logs (scan de vulnerabilidade, config
+ * snapshot, checagem de serviços) e todas tocam banco ou processo real. O teste abaixo só quer
+ * provar UMA coisa — que sem endereço de Loki a coleta de logs é pulada em silêncio — então as
+ * outras três são substituídas por dublês inertes: sem isso, um `pnpm audit` de verdade ou um
+ * `db` incompleto tornariam o teste lento ou frágil por um motivo que não é o dele.
+ */
+vi.mock("../src/platform/vulnerability-scan.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/platform/vulnerability-scan.js")>();
+  return { ...real, rodarScanDeVulnerabilidade: vi.fn(async () => null) };
+});
+vi.mock("../src/platform/system-info.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/platform/system-info.js")>();
+  return { ...real, coletarConfigSnapshot: vi.fn(async () => ({})) };
+});
+vi.mock("../src/platform/services-check.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/platform/services-check.js")>();
+  return { ...real, coletarStatusDosServicos: vi.fn(async () => []) };
+});
+vi.mock("../src/platform/logs-collector.js", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/platform/logs-collector.js")>();
+  // `vi.fn(real.coletarLogsRecentes)` delega para a implementação de verdade — os testes de
+  // "coleta de logs a partir do Loki" abaixo continuam batendo em código real, só ganham de
+  // brinde a possibilidade de conferir SE foram chamados.
+  return { ...real, coletarLogsRecentes: vi.fn(real.coletarLogsRecentes) };
+});
 
 /**
  * Fase 3 de `fleet-manager:docs/cdc/14-integracao-cmcrm.md`, item 1.
@@ -245,6 +276,41 @@ describe("coleta de logs a partir do Loki", () => {
     const r = await coletarLogsRecentes({ lokiUrl: "http://loki.invalido", fetchImpl });
     expect(r.logs[0]?.message).toBe("pânico do kernel");
     expect(r.logs[0]?.level).toBe("ERROR");
+  });
+});
+
+describe("coleta de logs vira opt-in: sem endereço, sem tentativa e sem aviso", () => {
+  // O antigo padrão (`LOKI_PADRAO`) apontava para o Loki do `cmcrm-dev-01`, mas o instalador do
+  // cliente não sobe Loki nenhum: toda instalação batia nele, falhava e avisava a cada heartbeat,
+  // para sempre. Esta prova fecha a lacuna: sem endereço configurado, `coletarLogsRecentes` nem é
+  // chamada, e nenhum warn sai por causa disso.
+
+  /** Só sabe responder ao `SELECT` de `lerEstado`: nenhuma linha, primeiro heartbeat da vida. */
+  function dbSemHistorico(): Kysely<Database> {
+    const consulta = {
+      select: () => consulta,
+      where: () => consulta,
+      executeTakeFirst: async () => undefined,
+    };
+    return { selectFrom: () => consulta } as unknown as Kysely<Database>;
+  }
+
+  it("sem CMCRM_LOKI_URL e sem opts.lokiUrl, o payload sai sem logs e sem warn", async () => {
+    delete process.env.CMCRM_LOKI_URL;
+    const espiaWarn = vi.spyOn(logger, "warn");
+    (coletarLogsRecentes as unknown as ReturnType<typeof vi.fn>).mockClear();
+
+    try {
+      const payload = await montarPayloadDoHeartbeat(dbSemHistorico());
+
+      expect(coletarLogsRecentes).not.toHaveBeenCalled();
+      expect(payload.body.logs).toEqual([]);
+      expect(payload.logsEnviados).toBe(0);
+      expect(payload.logsErro).toBeUndefined();
+      expect(espiaWarn).not.toHaveBeenCalled();
+    } finally {
+      espiaWarn.mockRestore();
+    }
   });
 });
 

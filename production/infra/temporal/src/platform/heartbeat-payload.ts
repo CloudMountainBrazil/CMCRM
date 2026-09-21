@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Kysely } from "kysely";
 import type { Database } from "db";
 import { logger } from "../observability/logger.js";
-import { coletarLogsRecentes, type LogParaHeartbeat } from "./logs-collector.js";
+import { coletarLogsRecentes, type ColetaDeLogs, type LogParaHeartbeat } from "./logs-collector.js";
 import { rodarScanDeVulnerabilidade, type LaudoDeVulnerabilidade } from "./vulnerability-scan.js";
 import { coletarConfigSnapshot, coletarSystemInfo } from "./system-info.js";
 import type { HeartbeatRequest } from "./cmsaas-client.js";
@@ -68,8 +68,6 @@ export function raizDoWorkspace(): string {
   return process.cwd();
 }
 
-export const LOKI_PADRAO = "http://127.0.0.1:3101";
-
 interface LinhaDeEstado {
   last_log_sync_at: Date | null;
   vuln_scan_json: unknown;
@@ -132,13 +130,20 @@ export async function montarPayloadDoHeartbeat(db: Kysely<Database>, opts: Opcoe
   const agora = opts.agora ?? new Date();
   const estado = await lerEstado(db);
 
-  const coleta = await coletarLogsRecentes({
-    lokiUrl: opts.lokiUrl ?? process.env.CMCRM_LOKI_URL ?? LOKI_PADRAO,
-    desde: estado?.last_log_sync_at ? new Date(estado.last_log_sync_at) : null,
-    agora,
-    fetchImpl: opts.fetchImpl,
-  });
-  if (coleta.erro) logger.warn({ erro: coleta.erro }, "heartbeat: coleta de logs falhou; o heartbeat segue sem logs");
+  // O instalador do cliente não entrega Loki (`docker-compose.install.yml` sobe 7 serviços e
+  // nenhum deles é Loki): o antigo padrão `LOKI_PADRAO` fazia toda instalação tentar, falhar e
+  // avisar a cada heartbeat, para sempre — ruído permanente num produto saudável. Sem endereço
+  // configurado a coleta é pulada em silêncio: recurso nunca contratado não é erro.
+  const lokiUrl = opts.lokiUrl ?? process.env.CMCRM_LOKI_URL;
+  const coleta: ColetaDeLogs = lokiUrl
+    ? await coletarLogsRecentes({
+        lokiUrl,
+        desde: estado?.last_log_sync_at ? new Date(estado.last_log_sync_at) : null,
+        agora,
+        fetchImpl: opts.fetchImpl,
+      })
+    : { logs: [], ate: agora, graves: 0, rotina: 0 };
+  if (lokiUrl && coleta.erro) logger.warn({ erro: coleta.erro }, "heartbeat: coleta de logs falhou; o heartbeat segue sem logs");
 
   const scan = await laudoComCache(db, estado, agora);
   if (scan.erro) logger.warn({ erro: scan.erro }, "heartbeat: scan de vulnerabilidade falhou; o heartbeat segue sem laudo");
