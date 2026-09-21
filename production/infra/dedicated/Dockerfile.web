@@ -53,9 +53,14 @@ RUN chown -R node:node /workspace/production/apps/web /workspace/.corepack-cache
 # some a superfície. O corepack é um binário separado e não depende do npm.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
+# O corepack deixa o pnpm em cache dentro da imagem, com um tar vulneravel
+# (CVE-2026-73566). Chamando o vite pelo binario local o pnpm sai do runtime e o cache
+# pode ir junto -- ferramenta de build nao viaja no artefato final.
+RUN rm -rf /workspace/.corepack-cache
+
 USER node
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
   CMD node -e "fetch('http://localhost:4173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-CMD ["pnpm", "exec", "vite", "preview", "--host", "0.0.0.0", "--port", "4173"]
+CMD ["node_modules/.bin/vite", "preview", "--host", "0.0.0.0", "--port", "4173"]
