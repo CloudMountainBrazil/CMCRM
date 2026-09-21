@@ -64,6 +64,10 @@ on:
       - ".dockerignore"
       - ".github/dependabot.yml"
       - ".github/workflows/release.yml"
+  # Sem isto, o job container-scan so rodava DEPOIS do merge (if: event_name == 'push', e push
+  # so dispara em master): nao havia como provar conserto de imagem antes de entrar. Disparo
+  # manual permite varrer as 3 imagens reais de uma branch de trabalho.
+  workflow_dispatch: {}
 
 # Achado real do teste ponta a ponta da Fase 5 (PR #5, 2 rodadas): 1ª correção deste bloco
 # tentou `security-events: write` para `github/codeql-action/upload-sarif` funcionar — não
@@ -564,7 +568,7 @@ jobs:
     # Builda 3 imagens reais (api/web/worker) — custo real de build não cabe em todo PR de
     # revisão; roda só em push para master (mesmo padrão de proteção de branch do resto do
     # workflow) ou tag de release. PR ainda tem cobertura via iac-scan (config, sem build).
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
