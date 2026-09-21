@@ -63,6 +63,10 @@ RUN mkdir -p /workspace/data && chown -R node:node /workspace/production/apps/ap
 # falharam por isso no merge de 20/09/2026. Remover é melhor que suprimir: some a falha e
 # some a superfície. O corepack é um binário separado e não depende do npm.
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+# O corepack baixa o pnpm e deixa um cache dentro da imagem, com um tar vulneravel
+# (CVE-2026-73566). Ferramenta de build nao deve viajar no artefato final: api e web rodam
+# node direto, e o worker passa a chamar o tsx pelo binario local, sem pnpm em runtime.
+RUN rm -rf /root/.cache/node/corepack
 
 USER node
 
