@@ -1,4 +1,4 @@
-import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy } from "@temporalio/workflow";
+import { proxyActivities, sleep, continueAsNew, startChild, executeChild, ParentClosePolicy, log } from "@temporalio/workflow";
 import type * as activities from "./activities.js";
 import { DEFAULT_RENEWAL_BUFFER_MS, msUntilNextRenewal } from "./integrations/watch-renewal-timing.js";
 
@@ -255,6 +255,14 @@ const {
   retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
 });
 
+// Ordem do dono, 23/09/2026 — enriquecimento da Oportunidade a partir do edital. Grupo próprio
+// (mesmo timeout da chamada de IA de reunião acima) porque é uma chamada de raciocínio, mais
+// lenta que scan/extração/embedding.
+const { proposeOpportunityEnrichmentActivity } = proxyActivities<typeof activities>({
+  startToCloseTimeout: "5 minutes",
+  retry: { initialInterval: "5 seconds", backoffCoefficient: 2, maximumAttempts: 3 },
+});
+
 export interface DocumentProcessingWorkflowInput {
   organizationId: string;
   documentId: string;
@@ -310,6 +318,24 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
       chunks,
       vectors,
     });
+
+    // Ordem do dono, 23/09/2026: a análise do edital enriquece a Oportunidade. Melhor esforço,
+    // DEPOIS do documento já persistido como `processado` — IA desligada, orçamento excedido ou
+    // o proxy fora do ar não pode fazer um documento válido voltar a aparecer como falha (o
+    // texto já foi extraído e indexado, que é o resultado que este workflow promete). Sem
+    // `opportunity_id` no documento (upload avulso), a própria Activity devolve `proposed:
+    // false` sem gastar uma chamada de IA.
+    try {
+      await proposeOpportunityEnrichmentActivity({
+        organizationId: input.organizationId,
+        documentId: input.documentId,
+      });
+    } catch (err) {
+      log.warn("enriquecimento de oportunidade por edital falhou (documento já processado normalmente)", {
+        documentId: input.documentId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
 
     return { status: "processado", scanVerdict: scan.verdict, numPages, numChunks: chunks.length, embeddedChunks: vectors.length, totalEmbeddingCostUsd: totalCostUsd };
   } catch (err) {

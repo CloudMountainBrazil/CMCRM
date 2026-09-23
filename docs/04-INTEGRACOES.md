@@ -33,6 +33,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
 - **Direção**: PreSales chama CMCRM (8 caminhos: `pair/verify`, busca/criação de empresa, criação de oportunidade, eventos/estado/proposta/mensagem de demanda, upload de documento de proposta).
 - **Contrato**: `docs/cdc/16-contratos/cmcrm-inbound.v1.yaml` — vive em outro repositório (`fleet-manager`), não neste; autenticação por chave de par (`x-pair-key`), não por sessão de usuário.
 - **O que quebra se cair**: o handoff pré-vendas → comercial para — nenhuma demanda nova de pré-vendas vira oportunidade automaticamente; o comentário do controller (linha 269-276) mostra que qualquer caminho fora do contrato já responde 404 mesmo com chave válida, então uma mudança no contrato do lado do PreSales sem correspondência aqui já é visível como 404, não como erro silencioso.
+- **Ligação interna nova (ADR 0015, 23/09/2026)**: `PresalesService.rascunharFicha` monta a ficha (`ProjectSheet`) que viaja neste contrato lendo edital via IA sob demanda. `proposeOpportunityEnrichmentActivity` (fim de `documentProcessingWorkflow`) lê o MESMO tipo de conteúdo mais cedo e persiste em `opportunity_enrichment_suggestions`, com os mesmos nomes de campo de `ProjectSheet` de propósito — `rascunharFicha` ainda não consome essa sugestão (pendência, ver `08-PENDENCIAS.md`), mas o desenho já deixa o caminho aberto para não pagar a mesma leitura de IA duas vezes.
 
 ## Read.ai
 

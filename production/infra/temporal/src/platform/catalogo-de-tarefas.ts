@@ -33,5 +33,11 @@ export function catalogoDeTarefasDeIa(): TarefaDoCatalogo[] {
     // declarada aqui porque o CMSaaS SUBSTITUI o catálogo dele por esta lista — uma tarefa que
     // não aparecer aqui vira consumo sem nome no painel de quem paga.
     { key: "sistema:ficha-presales", label: "Ficha de Demanda de Pré-vendas", capability: "text" as const },
+    // Ordem do dono, 23/09/2026: enriquecimento da Oportunidade a partir da análise do edital
+    // (`proposeOpportunityEnrichmentActivity`, fim de `documentProcessingWorkflow`). Tarefa de
+    // raciocínio (`ai/model-catalog.ts`), não a mesma de `sistema:ficha-presales` — roda mais
+    // cedo (assim que o documento termina de processar, não só quando o vendedor abre o envio
+    // ao PreSales) e persiste em `opportunity_enrichment_suggestions`, não numa tela.
+    { key: "sistema:enriquecimento-edital", label: "Enriquecimento de Oportunidade por Edital", capability: "text" as const },
   ];
 }

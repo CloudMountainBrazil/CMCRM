@@ -1,5 +1,25 @@
 # 08 — Pendências
 
+## Enriquecimento da Oportunidade por edital (ADR 0015, 23/09/2026) — parcial
+
+Escrito e com `tsc --noEmit` limpo (`db`, `infra-temporal`): migration
+`0086_opportunity_enrichment_suggestions.ts`, `proposeOpportunityEnrichmentActivity`
+(`infra/temporal/src/activities.ts`), wiring em `documentProcessingWorkflow`
+(`infra/temporal/src/workflows.ts`), `sistema:enriquecimento-edital` em
+`catalogo-de-tarefas.ts`. Falta, para a fase ficar completa:
+
+- **Aplicar a migration 0086** — fora do mandato de escrita deste agente ("não pode migrar
+  banco"); é ação do dono/veterano.
+- **Reiniciar o worker** e validar em execução real contra um documento real — também fora do
+  mandato deste agente ("não pode reiniciar serviço"); nunca testado ponta a ponta.
+- **Tela de revisão** das sugestões (aceitar/rejeitar por campo, só aí um humano decide se o
+  valor entra em `opportunities` ou no rascunho da ficha de PreSales) — não existe hoje; sem ela
+  a tabela nova acumula sugestão que ninguém vê.
+- **`PresalesService.rascunharFicha`** (`apps/api/src/modules/presales/presales.service.ts`)
+  continua chamando `gpt-4o-mini` direto a cada abertura da tela de envio — não foi alterado
+  para ler `opportunity_enrichment_suggestions` primeiro, o que pagaria a extração uma vez só
+  e tiraria essa chamada do modelo fora do catálogo `provider→tarefa→modelo`.
+
 ## Branches locais e remotas ainda não mescladas em `master`
 
 Medido com `git branch -a --no-merged master` em 09/09/2026. Local e remoto (`forge`/`origin`) espelham praticamente o mesmo conjunto:

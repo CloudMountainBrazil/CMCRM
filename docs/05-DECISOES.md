@@ -1,6 +1,6 @@
 # 05 — Decisões
 
-Fonte: os 14 ADRs em `docs/adr/0001-*.md` a `docs/adr/0014-*.md` deste repositório — lidos integralmente para este documento. Datas conforme registradas em cada ADR.
+Fonte: os 15 ADRs em `docs/adr/0001-*.md` a `docs/adr/0015-*.md` deste repositório — lidos integralmente para este documento. Datas conforme registradas em cada ADR.
 
 | ADR | Decisão | Data | Razão declarada | O que proíbe daqui para frente |
 |---|---|---|---|---|
@@ -18,6 +18,7 @@ Fonte: os 14 ADRs em `docs/adr/0001-*.md` a `docs/adr/0014-*.md` deste repositó
 | [0012](../docs/adr/0012-topologia-dedicada.md) | Docker Compose para instalação dedicada; Kubernetes/Helm para SaaS operado pela CloudMountain | 05/08/2026 | 8 critérios testados | Um `docker-compose.yml` por instalação dedicada; migração Compose→Helm só quando volume real justificar |
 | [0013](../docs/adr/0013-integracao-cmsaas.md) | Aceito — CMCRM ouve/reporta ao CMSaaS, IA governada centralmente | 23/08/2026 | Decisão com o dono, 23/08 | Fases §2.5-2.8 seguem planejadas, não executadas nesta varredura |
 | [0014](../docs/adr/0014-integracao-presales.md) | Aceito — oportunidade nasce de demanda de pré-vendas, fila decide o dono | 26/08/2026 | Decisão com o dono, 26/08; supersede o contrato do ADR 0011 | Implementação começa pela fase F0 do plano — ver `08-PENDENCIAS.md` |
+| [0015](../docs/adr/0015-enriquecimento-oportunidade-por-edital.md) | Aceito (desenho); enriquecimento da Oportunidade vira `opportunity_enrichment_suggestions` (sugestão por campo, `source: 'ia'`), nunca `UPDATE` direto em `opportunities` | 23/09/2026 | Ordem do dono, 23/09: analisar o edital deve enriquecer a Oportunidade, inclusive o que vai ao PreSales; dado de IA precisa ser distinguível de dado humano | Migration escrita e **não aplicada** (fora do mandato de escrita deste agente); tela de revisão e `rascunharFicha` consumindo a sugestão persistida seguem pendentes — ver `08-PENDENCIAS.md` |
 
 ## Decisão do dono — aposentadoria do Keycloak (09/09/2026)
 

@@ -2438,6 +2438,29 @@ export interface OpportunityMessageAttachmentsTable {
   created_at: ColumnType<Date, string | undefined, never>;
 }
 
+/**
+ * Dono: `infra/temporal` (`proposeOpportunityEnrichmentActivity`). Uma linha por CAMPO sugerido
+ * pela leitura do edital por IA — nunca um UPDATE em `opportunities` (migration 0086 explica o
+ * porquê). `field`: mesmos nomes de `ProjectSheet` (`apps/api/.../presales-sheet.ts`) que
+ * descrevem a oportunidade — hoje `vertical` | `description` | `deadline` |
+ * `procurement_modality` | `procurement_subtype`. `status`: 'sugerido' | 'aceito' | 'rejeitado'.
+ */
+export interface OpportunityEnrichmentSuggestionsTable {
+  id: Generated<string>;
+  organization_id: string;
+  opportunity_id: string;
+  document_id: string | null;
+  field: string;
+  value: string;
+  source: ColumnType<string, string | undefined, string>;
+  model: string | null;
+  confidence: ColumnType<string | null, ColumnNumeric | null | undefined, ColumnNumeric | null>;
+  status: ColumnType<string, string | undefined, string>;
+  reviewed_by_user_id: string | null;
+  reviewed_at: ColumnType<Date | null, string | undefined | null, string | null>;
+  created_at: ColumnType<Date, string | undefined, never>;
+}
+
 export interface Database {
   organizations: OrganizationsTable;
   users: UsersTable;
@@ -2539,4 +2562,5 @@ export interface Database {
   opportunity_message_threads: OpportunityMessageThreadsTable;
   opportunity_messages: OpportunityMessagesTable;
   opportunity_message_attachments: OpportunityMessageAttachmentsTable;
+  opportunity_enrichment_suggestions: OpportunityEnrichmentSuggestionsTable;
 }

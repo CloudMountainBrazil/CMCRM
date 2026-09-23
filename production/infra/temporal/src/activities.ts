@@ -75,6 +75,7 @@ import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
 import { extractPdfText } from "./documents/pdf.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
+import { ENRICHMENT_MODEL, ENRICHMENT_PROVIDER, extractOpportunityEnrichment } from "./documents/opportunity-enrichment.js";
 import { extractCnpjFromImage } from "./ai/cnpj-vision.js";
 import { createGoogleOAuth2Client, getGmailProfileEmailAddress, loadGoogleOAuthEnvConfig, refreshGoogleAccessToken, watchCalendar, watchGmail } from "./integrations/google-adapter.js";
 import {
@@ -1128,6 +1129,105 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
   });
 }
 
+export interface ProposeOpportunityEnrichmentInput {
+  organizationId: string;
+  documentId: string;
+}
+
+export interface ProposeOpportunityEnrichmentResult {
+  proposed: boolean;
+  fields: string[];
+}
+
+/**
+ * Ordem do dono, 23/09/2026: "com a analise do edital ele deve enriquecer a oportunidade com as
+ * informacoes, incluindo as que vao ser enviadas ao pre-sales". Chamada no fim de
+ * `documentProcessingWorkflow` (só quando o documento persistido está vinculado a uma
+ * oportunidade — `documents.opportunity_id`, nulo para documento avulso). Nunca escreve em
+ * `opportunities`: grava uma linha por campo em `opportunity_enrichment_suggestions`
+ * (migration 0086), `source: 'ia'`, para uma revisão humana decidir depois — ver ADR 0015 §6
+ * para a tela de revisão, que fica fora do escopo desta fase.
+ *
+ * Sem oportunidade vinculada, ou sem texto extraído (`document_chunks` vazio — não deveria
+ * acontecer para um documento `processado`, mas a Activity não assume), devolve
+ * `proposed: false` sem gastar uma chamada de IA.
+ */
+export async function proposeOpportunityEnrichmentActivity(
+  input: ProposeOpportunityEnrichmentInput,
+): Promise<ProposeOpportunityEnrichmentResult> {
+  const db = getDb();
+
+  const documento = await withTenant(db, { organizationId: input.organizationId }, (trx) =>
+    trx
+      .selectFrom("documents")
+      .innerJoin("opportunities", "opportunities.id", "documents.opportunity_id")
+      .select(["documents.opportunity_id as opportunityId", "opportunities.name as opportunityName"])
+      .where("documents.id", "=", input.documentId)
+      .executeTakeFirst(),
+  );
+  if (!documento?.opportunityId) return { proposed: false, fields: [] };
+  const opportunityId = documento.opportunityId;
+
+  const chunks = await withTenant(db, { organizationId: input.organizationId }, (trx) =>
+    trx
+      .selectFrom("document_chunks")
+      .select(["text"])
+      .where("document_id", "=", input.documentId)
+      .orderBy("chunk_index", "asc")
+      .execute(),
+  );
+  // Mesmo teto de `PresalesService.rascunharFicha` (`TETO_DE_TEXTO_POR_DOCUMENTO`,
+  // `presales.service.ts`) — mesma classe de chamada (texto já extraído, não o PDF de novo).
+  const texto = chunks
+    .map((c) => c.text)
+    .join("\n\n")
+    .slice(0, 300_000);
+  if (!texto.trim()) return { proposed: false, fields: [] };
+
+  await assertAiAllowance(db, input.organizationId, "enriquecimento-edital");
+
+  const { campos, usage } = await extractOpportunityEnrichment(await opcoesDoGateway("assincrono"), {
+    opportunityName: documento.opportunityName,
+    text: texto,
+  });
+
+  const linhas = Object.entries(campos).filter(
+    (par): par is [string, string] => typeof par[1] === "string" && par[1].length > 0,
+  );
+
+  await recordSystemAiRun(db, input.organizationId, {
+    task: "enriquecimento-edital",
+    targetType: "opportunity",
+    targetId: opportunityId,
+    provider: ENRICHMENT_PROVIDER,
+    model: ENRICHMENT_MODEL,
+    tokensInput: usage.inputTokens,
+    tokensOutput: usage.outputTokens,
+    costUsd: usage.costUsd,
+    summary: { fields: linhas.map(([campo]) => campo) },
+  });
+
+  if (linhas.length === 0) return { proposed: false, fields: [] };
+
+  await withTenant(db, { organizationId: input.organizationId }, (trx) =>
+    trx
+      .insertInto("opportunity_enrichment_suggestions")
+      .values(
+        linhas.map(([field, value]) => ({
+          organization_id: input.organizationId,
+          opportunity_id: opportunityId,
+          document_id: input.documentId,
+          field,
+          value,
+          model: ENRICHMENT_MODEL,
+        })),
+      )
+      .execute(),
+  );
+
+  return { proposed: true, fields: linhas.map(([campo]) => campo) };
+}
+
 export interface PersistMessageAttachmentScanResultInput {
   organizationId: string;
   opportunityId: string;
@@ -1651,7 +1751,7 @@ function parseModelOverrides(raw: unknown): ModelOverrides | null {
 // o mesmo lugar de onde o painel de orçamento e o card de billing da Fase 3 leem.
 // =============================================================================================
 
-export type SystemAiTask = "briefing-reuniao" | "transcricao-reuniao" | "ocr-cnpj" | "embeddings-documento";
+export type SystemAiTask = "briefing-reuniao" | "transcricao-reuniao" | "ocr-cnpj" | "embeddings-documento" | "enriquecimento-edital";
 
 /** Erro de política (IA desligada / orçamento estourado). Não é falha transitória: retentar não resolve. */
 export class AiNotAllowedError extends Error {
