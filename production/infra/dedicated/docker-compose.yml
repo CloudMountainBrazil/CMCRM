@@ -93,6 +93,15 @@ services:
       - ./api.env
     ports:
       - "127.0.0.1:3200:3000"
+    # Achado 23/09/2026 (instalação por imagem, docker-compose.install.yml): sem volume aqui
+    # nem no `worker`, cada container tinha seu próprio `/workspace/data` isolado —
+    # `FILESYSTEM_STORAGE_ROOT` (api.env/worker.env) grava de um lado, o `worker` procura o
+    # mesmo caminho do lado dele, vazio, e `scanDocumentActivity` falha com ENOENT em toda
+    # instalação. Mesmo volume/caminho aqui e no `worker`, para não divergir do compose de
+    # instalação (ver comentário no topo de docker-compose.install.yml) e para dev exercitar a
+    # mesma dependência de armazenamento compartilhado que o cliente vive.
+    volumes:
+      - cmcrm_dedicated_data:/workspace/data
     networks:
       - cmcrm_dedicated
 
@@ -109,6 +118,9 @@ services:
         condition: service_started
     env_file:
       - ./worker.env
+    # Mesmo volume do `api` acima, MESMO caminho (achado 23/09/2026, ver comentário em `api`).
+    volumes:
+      - cmcrm_dedicated_data:/workspace/data
     networks:
       - cmcrm_dedicated
 
@@ -134,3 +146,6 @@ networks:
 volumes:
   cmcrm_dedicated_pg:
     name: cmcrm_dedicated_pg
+  # Achado 23/09/2026 — ver comentário em `api`/`worker` acima.
+  cmcrm_dedicated_data:
+    name: cmcrm_dedicated_data

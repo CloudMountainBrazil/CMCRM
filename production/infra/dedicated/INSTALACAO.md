@@ -315,8 +315,50 @@ Espera-se **11 linhas**, uma por agendador acima.
    o corpo de 25MB atravessou o `proxy`). Um `413` aqui é o mesmo defeito de 23/09/2026 de
    volta: confira `client_max_body_size` no `command` do serviço `proxy`
    (`docker-compose.install.yml`) e a variável `CMCRM_PROXY_MAX_BODY_MB` do `.env` (passo 3.1).
+7. **Documento processa de ponta a ponta, não só devolve `200` no upload** (achado
+   23/09/2026: uma instalação real passou por TODOS os itens 1-6 acima com o workflow de
+   documento 100% quebrado — nenhum deles chega a exercitar o caminho documento→worker.
+   `POST /documents` sobe o arquivo e devolve `201` mesmo que o `worker` nunca consiga lê-lo
+   depois: o upload só grava e enfileira o workflow `document-processing-*` no Temporal, quem
+   processa é a activity `scanDocumentActivity`, do lado do `worker`, minutos ou segundos
+   depois — se `api` e `worker` não compartilham o volume de `/workspace/data` (achado do
+   mesmo dia, ver `docker-compose.install.yml`), a atividade falha as 3 tentativas com ENOENT
+   e o `201` do passo 6 já mentiu). Use o admin do passo 6:
 
-Se os seis itens acima baterem, a instalação está pronta para o primeiro uso.
+   ```bash
+   TOKEN=$(curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/auth/login" \
+     -H 'Content-Type: application/json' \
+     -d '{ "email": "<email do admin>", "senha": "<senha do admin>" }' | \
+     grep -oP '"accessToken":"\K[^"]*')
+
+   # PDF mínimo válido (1 página em branco, xref correto) — verificado nesta entrega com o
+   # mesmo pdfjs-dist que a API usa (apps/api/src/modules/cnpj-enrichment/pdf-cnpj-extractor.ts).
+   base64 -d > /tmp/cmcrm-doc-check.pdf <<'PDF_B64'
+   JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAyMDAgMjAwXSAvUmVzb3VyY2VzIDw8ID4+ID4+CmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCnRyYWlsZXIKPDwgL1NpemUgNCAvUm9vdCAxIDAgUiA+PgpzdGFydHhyZWYKMjAzCiUlRU9GCg==
+   PDF_B64
+   DOC_ID=$(curl -sS -X POST "http://localhost:<CMCRM_PORT>/api/documents" \
+     -H "Authorization: Bearer $TOKEN" \
+     -F "file=@/tmp/cmcrm-doc-check.pdf;filename=check.pdf;type=application/pdf" | \
+     grep -oP '"id":"\K[^"]*' | head -1)
+   rm /tmp/cmcrm-doc-check.pdf
+
+   for i in $(seq 1 30); do
+     STATUS=$(curl -sS "http://localhost:<CMCRM_PORT>/api/documents/$DOC_ID" \
+       -H "Authorization: Bearer $TOKEN" | grep -oP '"status":"\K[^"]*')
+     echo "tentativa $i: $STATUS"
+     [ "$STATUS" != "processando" ] && break
+     sleep 2
+   done
+   ```
+
+   Espera-se `status` terminar em **`processado`** (o PDF acima é minúsculo de propósito, só
+   para provar o caminho — `numPages`/`embeddedChunks` no corpo da resposta podem sair baixos
+   ou zero). Qualquer coisa diferente de `processado` é falha: `falha` ou `infectado` pedem
+   `docker compose -f docker-compose.install.yml logs worker` para ver a causa; ficar preso em
+   `processando` além da janela do loop acima é o mesmo ENOENT de 23/09/2026 batendo de novo —
+   confira `volumes:` de `api` e `worker` em `docker-compose.install.yml`.
+
+Se os sete itens acima baterem, a instalação está pronta para o primeiro uso.
 
 ## 9. Verificação final — de fora do host
 

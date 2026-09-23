@@ -118,6 +118,22 @@ services:
     # Deixa de publicar porta própria (achado 19/09, ver comentário no topo do arquivo): quem
     # o cliente final alcança de fora do host agora é só o `proxy`, e é ele quem conversa com
     # `api` — pela rede interna do compose, sem porta publicada aqui.
+    #
+    # Achado 23/09/2026: até aqui este compose não declarava volume nenhum para
+    # `/workspace/data` — `FILESYSTEM_STORAGE_ROOT=/workspace/data/documents-storage`
+    # (api.env/worker.env) gravava/lia na camada de escrita de CADA container, isolada uma da
+    # outra. `api` grava o documento, `worker` procura o MESMO caminho no container dele, que
+    # está vazio — `scanDocumentActivity` (infra/temporal/src/activities.ts) falha as 3
+    # tentativas com ENOENT, e NENHUM documento é processado em nenhuma instalação deste
+    # compose. Pior: sem volume, o arquivo vive só na camada efêmera do container — recriar
+    # (`--force-recreate`, atualização, promoção de artefato) apaga os documentos do cliente,
+    # sem aviso. O Dockerfile.api já antecipava isto (`mkdir -p /workspace/data && chown -R
+    # node:node ... /workspace/data` ANTES do `USER`, comentário do próprio Dockerfile) — só
+    # faltava este volume. Mesmo caminho em `api` e `worker`, porque `readStoredObject`/
+    # `putObject` (apps/api/src/modules/documents/storage/filesystem-storage.ts) esperam o
+    # mesmo `FILESYSTEM_STORAGE_ROOT` dos dois lados (comentário em activities.ts linha ~822).
+    volumes:
+      - cmcrm_dedicated_data:/workspace/data
     networks:
       - cmcrm_dedicated
 
@@ -132,6 +148,11 @@ services:
         condition: service_started
     env_file:
       - ./worker.env
+    # Mesmo volume do `api` acima, MESMO caminho — é o que faz `scanDocumentActivity`/
+    # `extractAndChunkDocumentActivity`/etc. (infra/temporal/src/activities.ts) enxergarem o
+    # arquivo que a `api` acabou de gravar (achado 23/09/2026, ver comentário em `api`).
+    volumes:
+      - cmcrm_dedicated_data:/workspace/data
     networks:
       - cmcrm_dedicated
 
@@ -239,3 +260,8 @@ networks:
 volumes:
   cmcrm_dedicated_pg:
     name: cmcrm_dedicated_pg
+  # Achado 23/09/2026 (ver comentário em `api`/`worker` acima): sem isto, `api` e `worker`
+  # cada um tinha seu próprio `/workspace/data` isolado na camada de escrita do container —
+  # nenhum documento era processado, e todo documento enviado se perdia ao recriar o container.
+  cmcrm_dedicated_data:
+    name: cmcrm_dedicated_data
