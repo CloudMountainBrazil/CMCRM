@@ -271,19 +271,23 @@ Espera-se **11 linhas**, uma por agendador acima.
    `curl -sS http://localhost:<CMCRM_PORT>/api/health/readiness` — `200` só se Postgres e
    Temporal responderem de verdade (`503` e o corpo dizendo qual dependência falhou, caso
    contrário).
-3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_PORT>` num navegador de fora do host e entre
-   com o e-mail/senha do passo 6. **Por que isto funciona sem reconstruir a imagem**: achado
-   19/09/2026 — o CSP do `web` nasce em tempo de build a partir de `VITE_API_BASE_URL`
-   (`apps/web/vite.config.ts`), então antes deste conserto uma imagem construída para
-   `localhost:3200` bloqueava, no navegador, qualquer outro endereço, mesmo com
-   `apps/web/src/api/base-url.ts` trocando o hostname certo em runtime. O `proxy` (serviço novo
-   do compose) resolve isto servindo `web` e `api` na MESMA origem — `/` para o web, `/api`
-   para a api —, e o build passou a usar `VITE_API_BASE_URL=http://localhost/api` (porta
-   PADRÃO): como `base-url.ts` só troca o hostname, preservando porta e caminho, a mesma
-   imagem funciona em qualquer host do cliente sem reconstrução, e `connect-src 'self'` do CSP
-   passa a bastar. Se a tela carregar e travar na primeira chamada, confira `WEB_ORIGIN` (passo
-   3.2) contra a origem real usada no navegador — é a causa mais comum de CORS depois da tela
-   já ter carregado.
+3. Abra `http://<host-ou-IP-do-cliente>:<CMCRM_PORT>` (ou `https://`, se houver TLS na
+   frente) num navegador de fora do host e entre com o e-mail/senha do passo 6. **Por que isto
+   funciona sem reconstruir a imagem**: achado 19/09/2026 — o CSP do `web` nasce em tempo de
+   build a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`), então antes daquele
+   conserto uma imagem construída para `localhost:3200` bloqueava, no navegador, qualquer
+   outro endereço, mesmo com `apps/web/src/api/base-url.ts` trocando o hostname certo em
+   runtime. O `proxy` (serviço novo do compose) resolve isto servindo `web` e `api` na MESMA
+   origem — `/` para o web, `/api` para a api. Achado 23/09/2026, na demo, com o produto
+   servido por HTTPS: `VITE_API_BASE_URL=http://localhost/api` (porta PADRÃO) ainda carregava
+   um esquema `http://` fixo — `base-url.ts` só trocava o hostname, preservando protocolo,
+   porta e caminho — e o CSP bloqueava a chamada antes de sair (connect-src não cobria o
+   esquema divergente). O build passou a usar `VITE_API_BASE_URL=/api`, caminho RELATIVO: o
+   navegador resolve contra a própria página, herdando esquema, host e porta sozinho, então a
+   mesma imagem funciona em qualquer host do cliente, em HTTP ou HTTPS, sem reconstrução, e
+   `connect-src 'self'` do CSP passa a bastar. Se a tela carregar e travar na primeira chamada,
+   confira `WEB_ORIGIN` (passo 3.2) contra a origem real usada no navegador — é a causa mais
+   comum de CORS depois da tela já ter carregado.
 4. A lista de 11 agendadores do passo 7 confere.
 5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
    desenvolvimento foi reintroduzida durante a instalação).

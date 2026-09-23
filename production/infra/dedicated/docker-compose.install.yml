@@ -142,10 +142,13 @@ services:
     depends_on:
       - api
     # Idem à `api` acima: deixa de publicar porta própria. O bundle estático embute
-    # VITE_API_BASE_URL=http://localhost/api no build (build.sh, porta PADRÃO) — funciona em
-    # qualquer host porque apps/web/src/api/base-url.ts troca só o hostname pelo da própria
-    # página, preservando protocolo/porta/caminho, e `proxy` abaixo serve a api no MESMO
-    # host/porta do web, sob `/api` — mesma origem, para o CSP não bloquear (ver topo).
+    # VITE_API_BASE_URL=/api no build (build.sh) — caminho RELATIVO, não mais URL absoluta
+    # (achado 23/09/2026: o valor absoluto antigo preservava o esquema `http://` do build
+    # mesmo com a instalação aberta em HTTPS, e o CSP bloqueava a chamada; ver
+    # apps/web/src/api/base-url.ts). Caminho relativo funciona em qualquer host, em HTTP ou
+    # HTTPS, porque o navegador resolve contra a própria página — e `proxy` abaixo serve a
+    # api no MESMO host/porta do web, sob `/api` — mesma origem, para o CSP não bloquear (ver
+    # topo).
     networks:
       - cmcrm_dedicated
 

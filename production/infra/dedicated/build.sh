@@ -26,13 +26,17 @@ set -euo pipefail
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUILDER_NAME="${BUILDER_NAME:-cmcrm-dedicated-buildx}"
-# URL de VITE_API_BASE_URL default: caminho `/api` na porta PADRÃO (80), não a porta antiga
-# dedicada da api (3200). Achado 19/09/2026 (CSP montado em tempo de build, ver
-# docker-compose.install.yml e INSTALACAO.md desta mesma pasta): como
-# apps/web/src/api/base-url.ts só troca o hostname, preservando porta e caminho, construir com
-# a porta padrão faz esta MESMA imagem funcionar em qualquer host do cliente atrás do `proxy`
-# do compose de instalação — mesma origem, sem reconstruir por cliente.
-VITE_API_BASE_URL_DEFAULT="http://localhost/api"
+# URL de VITE_API_BASE_URL default: caminho RELATIVO `/api`, não mais uma URL absoluta.
+# Achado 19/09/2026 (CSP montado em tempo de build, ver docker-compose.install.yml e
+# INSTALACAO.md desta mesma pasta): a porta padrão (80) já resolvia o host, mas o valor
+# absoluto `http://localhost/api` carregava um esquema fixo — achado real na demo de
+# 23/09/2026, instalação aberta em HTTPS: apps/web/src/api/base-url.ts trocava só o
+# hostname, preservando o `http://` do valor configurado, e o CSP bloqueava a chamada antes
+# de sair (connect-src não cobria o esquema divergente). Caminho relativo elimina a classe
+# inteira: o navegador resolve contra a própria página, herdando esquema, host e porta —
+# funciona atrás do `proxy` do compose de instalação em HTTP ou HTTPS, sem reconstruir por
+# cliente.
+VITE_API_BASE_URL_DEFAULT="/api"
 
 # Prontidão comercial (19/09/2026): chave pública Ed25519 do CMSaaS que este build vai assinar
 # como confiável (ver ARG em Dockerfile.worker e comentário em cmsaas-client.ts). Padrão é a
