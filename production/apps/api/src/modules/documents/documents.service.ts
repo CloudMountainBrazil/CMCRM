@@ -66,8 +66,6 @@ function getHmacSecret(): string {
  */
 @Injectable()
 export class DocumentsService {
-  private static readonly MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
   constructor(
     @Inject(KYSELY_DB) private readonly db: Kysely<Database>,
     @Inject(CompaniesService) private readonly companies: CompaniesService,
@@ -186,7 +184,12 @@ export class DocumentsService {
    * Upload real: valida FK cross-módulo, grava em disco (checksum/MIME reais calculados na
    * gravação — nunca confiados do chamador, doc 06 §12.3), insere o registro `enviado` e
    * inicia o workflow real de processamento (scan → extração → chunking → embeddings). Limite
-   * de tamanho é defesa de borda (mesmo padrão do limite de import de CSV, Fase 2).
+   * de tamanho já foi aplicado em `readUploads()` (multipart-upload.ts), contra o teto por
+   * organização/plataforma — o chamador (`documents.controller.ts`) só chega aqui com um
+   * arquivo que já passou por aquele limite; achado 23/09/2026: este service tinha um segundo
+   * teto próprio, `10 * 1024 * 1024`, mais estreito e nunca atualizado quando o teto de
+   * negócio subiu para 25MB — rejeitava em silêncio qualquer arquivo entre 10 e 25MB mesmo com
+   * a tela e o resto da API já tratando esse tamanho como válido.
    */
   async upload(
     tenantContext: TenantContext,
@@ -200,10 +203,6 @@ export class DocumentsService {
     },
   ) {
     if (input.data.length === 0) throw new BadRequestException("arquivo vazio");
-    if (input.data.length > DocumentsService.MAX_UPLOAD_BYTES)
-      throw new BadRequestException(
-        `arquivo excede o limite de ${DocumentsService.MAX_UPLOAD_BYTES} bytes`,
-      );
     if (input.companyId) await this.assertCompanyRef(tenantContext, input.companyId);
     if (input.opportunityId)
       await this.assertOpportunityRef(tenantContext, viewerEmail, input.opportunityId);

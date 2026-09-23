@@ -175,6 +175,29 @@ services:
             listen 80;
 
             location /api/ {
+                # Achado 23/09/2026, instalação real: PDF de 4,1MB recusado com 413 ANTES de
+                # chegar na API. Causa: nginx sem client_max_body_size cai no padrão de 1MB, bem
+                # abaixo do que a tela de Documentos anuncia ("até 25 MB por arquivo") e do que a
+                # API aceita de verdade — até 25MB por arquivo (organizations.service.ts,
+                # platform_settings.upload_max_bytes_ceiling) e até 60MB por requisição em lote
+                # (MAX_AGGREGATE_BYTES, apps/api/src/modules/shared/multipart-upload.ts —
+                # DocumentsPanel/documents.controller.ts manda vários arquivos anexados numa
+                # única requisição multipart). O teto abaixo cobre o pior caso real (lote de
+                # 60MB) com folga para o overhead de boundary/header do multipart, e vem de UMA
+                # variável no .env desta instalação — CMCRM_PROXY_MAX_BODY_MB — para não virar
+                # um segundo literal solto que diverge do primeiro. Se MAX_AGGREGATE_BYTES mudar,
+                # mude o padrão abaixo junto (mesmo acoplamento que main.ts já documenta entre o
+                # teto de borda do fastify-multipart e upload_max_bytes_ceiling).
+                client_max_body_size ${CMCRM_PROXY_MAX_BODY_MB:-64}m;
+
+                # Padrão do nginx (60s) é tempo ENTRE leituras sucessivas, não duração total — já
+                # tolera upload grande em conexão contínua lenta. Mas 60MB parado numa rede ruim
+                # pode ter um hiato maior que isso entre pacotes; folga para não confundir "rede
+                # lenta" com "rede parada".
+                proxy_read_timeout 120s;
+                proxy_send_timeout 120s;
+                client_body_timeout 120s;
+
                 proxy_pass http://api:3000;
                 proxy_set_header Host $$host;
                 proxy_set_header X-Real-IP $$remote_addr;

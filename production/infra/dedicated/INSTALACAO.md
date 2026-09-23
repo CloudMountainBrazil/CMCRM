@@ -98,6 +98,11 @@ CMCRM_IMAGE_TAG=<TAG das imagens carregadas no passo 2>
 # Opcionais — só se a porta padrão colidir com outro serviço do host:
 # CMCRM_PORT=80
 # CMCRM_BIND_ADDRESS=0.0.0.0
+# Opcional — teto de corpo (em MB) que o `proxy` aceita por requisição. Só mexa aqui se
+# `MAX_AGGREGATE_BYTES` mudar em apps/api/src/modules/shared/multipart-upload.ts (achado
+# 23/09/2026: o default cobre os 60MB atuais desse teto com folga; ver comentário no `command`
+# do serviço `proxy` em docker-compose.install.yml):
+# CMCRM_PROXY_MAX_BODY_MB=64
 ```
 
 ### 3.2 `api.env`
@@ -291,8 +296,27 @@ Espera-se **11 linhas**, uma por agendador acima.
 4. A lista de 11 agendadores do passo 7 confere.
 5. `./check-release-env.sh .env api.env worker.env` continua devolvendo `OK` (nenhuma chave de
    desenvolvimento foi reintroduzida durante a instalação).
+6. **Corpo grande passa pelo `proxy`** (achado 23/09/2026: instalação real recusou um PDF de
+   4,1MB com `413`, antes de chegar na API — o `proxy` deste compose não declarava
+   `client_max_body_size` e o padrão do nginx é 1MB; a tela de Documentos promete "até 25 MB
+   por arquivo"). Este teste não precisa de sessão autenticada — o objetivo é só provar que o
+   `proxy` deixa o corpo passar; qualquer resposta que NÃO seja `413` já prova isso, porque
+   `413` é rejeitado pelo `proxy` antes de a requisição chegar na `api`:
 
-Se os cinco itens acima baterem, a instalação está pronta para o primeiro uso.
+   ```bash
+   dd if=/dev/urandom of=/tmp/cmcrm-upload-check.bin bs=1M count=25 2>/dev/null
+   curl -sS -o /dev/null -w '%{http_code}\n' \
+     -X POST http://localhost:<CMCRM_PORT>/api/documents \
+     -F "file=@/tmp/cmcrm-upload-check.bin;filename=check.pdf;type=application/pdf"
+   rm /tmp/cmcrm-upload-check.bin
+   ```
+
+   Espera-se `401` (sem token de sessão, a API recusa por autenticação — mas isso já prova que
+   o corpo de 25MB atravessou o `proxy`). Um `413` aqui é o mesmo defeito de 23/09/2026 de
+   volta: confira `client_max_body_size` no `command` do serviço `proxy`
+   (`docker-compose.install.yml`) e a variável `CMCRM_PROXY_MAX_BODY_MB` do `.env` (passo 3.1).
+
+Se os seis itens acima baterem, a instalação está pronta para o primeiro uso.
 
 ## 9. Verificação final — de fora do host
 
