@@ -6,7 +6,7 @@ import { withTenant, type Database } from "db";
 import { decryptSecret, resolvePublicHost } from "integrations-security";
 import { sanitizeEmailHtml } from "./email-sanitize.js";
 import { putObject } from "../storage/filesystem-storage.js";
-import { scanWithClamav } from "../scan/clamav-docker-scan.js";
+import { scanWithClamav } from "../scan/clamav-network-scan.js";
 import { triggerCommunicationAgentRun } from "../ai/ai-agent-trigger.js";
 
 /**
@@ -204,9 +204,10 @@ async function storeAndScanAttachment(organizationId: string, attachment: Attach
   await putObject(getStorageRoot(), { organizationId, key: storageKey, data: attachment.content, declaredMimeType: attachment.contentType });
   const checksumSha256 = createHash("sha256").update(attachment.content).digest("hex");
 
-  const containerName = process.env.CLAMAV_CONTAINER_NAME ?? "cmcrm-prod-clamav";
+  const clamavHost = process.env.CLAMAV_HOST || "clamav";
+  const clamavPort = Number(process.env.CLAMAV_PORT) || 3310;
   try {
-    const scan = await scanWithClamav(containerName, attachment.content);
+    const scan = await scanWithClamav(clamavHost, clamavPort, attachment.content);
     return {
       fileName: attachment.filename ?? "anexo",
       contentType: attachment.contentType,

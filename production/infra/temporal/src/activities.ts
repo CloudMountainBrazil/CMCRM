@@ -71,7 +71,7 @@ import type { PipelineHealthSnapshotResult } from "./health/pipeline-health-snap
 
 // Reexportado para os workflows tiparem o retorno da activity (`typeof activities`).
 export type { RetentionSweepResult };
-import { scanWithClamav, type ScanResult } from "./scan/clamav-docker-scan.js";
+import { scanWithClamav, type ScanResult } from "./scan/clamav-network-scan.js";
 import { extractPdfText } from "./documents/pdf.js";
 import { chunkDocument, DEFAULT_CHUNKING_OPTIONS } from "./documents/chunking.js";
 import { BRIEFING_MODEL, generateMeetingBriefing } from "./documents/briefing.js";
@@ -880,16 +880,22 @@ export interface ScanDocumentInput {
 }
 
 /**
- * Scan REAL via ClamAV em Docker (`cmcrm-prod-clamav`, subido nesta fase) — `docker cp` +
- * `docker exec clamdscan` contra o arquivo já em disco, nunca uma simulação (doc 00 §5 regra
- * 7). Diferente do atalho do spike (checagem de string EICAR embutida, ADR 0010 §4.3): aqui o
- * container é um serviço persistente de produção, mesma disciplina de uptime dos demais
- * `cmcrm-prod-*`.
+ * Scan REAL via `clamd` (serviço `clamav` do compose, protocolo INSTREAM por TCP) — nunca uma
+ * simulação (doc 00 §5 regra 7). Diferente do atalho do spike (checagem de string EICAR
+ * embutida, ADR 0010 §4.3): aqui o `clamd` é um serviço persistente de produção, mesma
+ * disciplina de uptime dos demais `cmcrm-prod-*`/`cmcrm-dedicated-*`.
+ *
+ * Achado 23/09/2026: até aqui isto era `docker cp`/`docker exec` contra um container
+ * (`CLAMAV_CONTAINER_NAME`) — exigia dar ao worker o CLI do Docker E o socket do host, e o
+ * container nunca era declarado em nenhum compose de instalação. TCP evita as duas coisas: o
+ * `clamd` já escuta a porta por padrão, e o worker só precisa alcançá-lo pela rede (ver
+ * `clamav-network-scan.ts`).
  */
 export async function scanDocumentActivity(input: ScanDocumentInput): Promise<ScanResult> {
-  const containerName = process.env.CLAMAV_CONTAINER_NAME ?? "cmcrm-prod-clamav";
+  const host = process.env.CLAMAV_HOST || "clamav";
+  const port = Number(process.env.CLAMAV_PORT) || 3310;
   const data = await readStoredObject(getStorageRoot(), input.organizationId, input.storageKey);
-  return scanWithClamav(containerName, data);
+  return scanWithClamav(host, port, data);
 }
 
 export interface ExtractAndChunkDocumentResult {

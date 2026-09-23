@@ -142,9 +142,18 @@ TEMPORAL_NAMESPACE=default
 DOTENV_CONFIG_QUIET=true
 ```
 
-As integrações (`OPENAI_API_KEY`, `GOOGLE_*`, `MS_*`, `META_*`, `CLAMAV_CONTAINER_NAME`)
-seguem o mesmo `api.env` de desenvolvimento como referência de NOME de chave — preencha só as
-que o contrato deste cliente ativa; nenhuma delas é exigida para os passos 4-8 abaixo.
+As integrações (`OPENAI_API_KEY`, `GOOGLE_*`, `MS_*`, `META_*`) seguem o mesmo `api.env` de
+desenvolvimento como referência de NOME de chave — preencha só as que o contrato deste cliente
+ativa; nenhuma delas é exigida para os passos 4-8 abaixo.
+
+**`CLAMAV_HOST`/`CLAMAV_PORT` NÃO entram nessa lista — não são integração opcional.** Achado
+23/09/2026: a instalação de 19/09 tratava a varredura de vírus como se fosse uma (a chave
+antiga, `CLAMAV_CONTAINER_NAME`, escolhia só QUAL container, nunca SE varria), mas
+`scanDocumentActivity` é gate obrigatório de TODO documento enviado — sem ele de pé nenhum
+documento sai de "processando". O serviço `clamav` deste compose (novo, ver
+`docker-compose.install.yml`) já sobe com o nome e a porta que o código espera por padrão
+(`clamav`, `3310`); deixe as duas chaves em branco no `worker.env`, elas só existem para o caso
+raro de renomear aquele serviço.
 
 ### 3.3 `worker.env`
 
@@ -180,8 +189,15 @@ docker compose -f docker-compose.install.yml up -d --wait
 docker compose -f docker-compose.install.yml ps
 ```
 
-Espera-se ver os sete serviços com `State` `running` (o `--wait` só devolve o prompt depois
-que `postgres` reporta saudável e os demais subiram).
+Espera-se ver os oito serviços com `State` `running` (o `--wait` só devolve o prompt depois
+que `postgres` e `clamav` reportam saudáveis e os demais subiram).
+
+**A PRIMEIRA subida demora minutos, não segundos — e é esperado.** O serviço `clamav` baixa a
+base de vírus inteira (`main.cvd`/`daily.cvd`/`bytecode.cvd`, via `freshclam`) antes do `clamd`
+aceitar conexão; `--wait` fica parado até isso terminar (o healthcheck da imagem dá até 10
+minutos de folga antes de considerar falha — `docker compose logs -f clamav` mostra o
+progresso se quiser acompanhar). Reinícios seguintes são rápidos: o volume
+`cmcrm_dedicated_clamav_db` guarda a base entre subidas, só a instalação paga esse tempo.
 
 ## 5. Como aplicar as migrations
 
@@ -266,9 +282,9 @@ Espera-se **11 linhas**, uma por agendador acima.
 
 ## 8. Como verificar que deu certo
 
-1. `docker compose -f docker-compose.install.yml ps` — os sete serviços `running`, `api` e
-   `postgres` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose; `proxy`
-   também carrega um, ver comentário dele no compose).
+1. `docker compose -f docker-compose.install.yml ps` — os oito serviços `running`, `api`,
+   `postgres` e `clamav` como `healthy` (os únicos com `HEALTHCHECK` observável pelo Compose;
+   `proxy` também carrega um, ver comentário dele no compose).
 2. **Liveness** — `curl -sS http://localhost:<CMCRM_PORT>/api/health` — `200` com corpo
    indicando o processo de pé. **Isto NÃO prova dependência nenhuma**: responde `ok` mesmo com
    o Postgres ou o Temporal fora do ar (achado desta instalação, é o Bloqueador 6 fechado nesta
@@ -356,9 +372,13 @@ Espera-se **11 linhas**, uma por agendador acima.
    ou zero). Qualquer coisa diferente de `processado` é falha: `falha` ou `infectado` pedem
    `docker compose -f docker-compose.install.yml logs worker` para ver a causa; ficar preso em
    `processando` além da janela do loop acima é o mesmo ENOENT de 23/09/2026 batendo de novo —
-   confira `volumes:` de `api` e `worker` em `docker-compose.install.yml`.
+   confira `volumes:` de `api` e `worker` em `docker-compose.install.yml`. **Segundo defeito da
+   mesma cadeia, achado no mesmo dia:** se o log do worker mostrar erro de conexão para
+   `clamav:3310`, confira `docker compose -f docker-compose.install.yml ps clamav` — se ainda
+   estiver subindo (`health: starting`), é a base de vírus da primeira subida baixando (passo
+   4); espere e rode o loop de novo antes de investigar mais.
 
-Se os sete itens acima baterem, a instalação está pronta para o primeiro uso.
+Se os oito itens acima baterem, a instalação está pronta para o primeiro uso.
 
 ## 9. Verificação final — de fora do host
 

@@ -19,9 +19,9 @@ name: cmcrm-dedicated
 # seis serviços de aplicação/dado, as mesmas dependências (`depends_on`), os mesmos
 # healthchecks (o de `postgres` aqui; api/worker/web já carregam o próprio `HEALTHCHECK` na
 # imagem, ver Dockerfile.api/Dockerfile.worker) e os mesmos nomes de rede/volume — para não
-# divergir do ambiente já provado pela auditoria. Um sétimo serviço, `proxy`, entra abaixo —
-# não existe equivalente no canônico porque só a instalação por imagem tem o problema que ele
-# resolve (ver achado a seguir).
+# divergir do ambiente já provado pela auditoria. Dois serviços a mais entram abaixo, `proxy` e
+# `clamav` — nenhum dos dois existe no canônico, cada um por um motivo próprio (ver os achados
+# a seguir e o comentário do serviço `clamav`).
 #
 # Achado desta instalação (19/09/2026, medido no navegador): o CSP do `web` é montado em TEMPO
 # DE BUILD a partir de `VITE_API_BASE_URL` (`apps/web/vite.config.ts`, `buildSecurityHeaders`)
@@ -137,6 +137,38 @@ services:
     networks:
       - cmcrm_dedicated
 
+  clamav:
+    # Scan REAL de documento (achado 23/09/2026, segundo defeito da mesma cadeia do volume
+    # acima — a mesma instalação de 19/09 nunca processou um documento): `scanDocumentActivity`
+    # (infra/temporal/src/activities.ts) sempre exigiu um ClamAV de pé, mas nenhum compose
+    # desta pasta — nem este, nem o canônico de desenvolvimento — jamais declarou o container.
+    # Falhava com `Error: spawn docker ENOENT` porque, além do container não existir, o `worker`
+    # nem tem o CLI do Docker: o mecanismo antigo (`docker cp`+`docker exec`, removido) exigia
+    # dar a ele o socket `/var/run/docker.sock` do host — quem controla aquele socket controla
+    # o host inteiro, privilégio alto demais só para varrer um PDF. Este serviço troca o
+    # mecanismo: `clamd` (imagem oficial `clamav/clamav`) escuta TCP na porta 3310 por padrão
+    # (`TCPSocket 3310` já ativo em `/etc/clamav/clamd.conf` da própria imagem) — o `worker`
+    # fala com ele pela rede do compose (`clamav-network-scan.ts`), sem Docker nenhum de permeio.
+    #
+    # A PRIMEIRA subida baixa a base de vírus inteira (`freshclam`: main.cvd/daily.cvd/
+    # bytecode.cvd) antes do `clamd` aceitar conexão — minutos, não segundos, em rede normal.
+    # `start_period` do healthcheck (herdado da imagem, repetido aqui só para documentar) cobre
+    # essa espera; o volume abaixo persiste a base entre reinícios, então só a instalação paga
+    # esse tempo, não cada restart.
+    image: clamav/clamav:1.4.5
+    container_name: cmcrm-dedicated-clamav
+    restart: unless-stopped
+    volumes:
+      - cmcrm_dedicated_clamav_db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 10m
+    networks:
+      - cmcrm_dedicated
+
   worker:
     image: cmcrm-worker:${CMCRM_IMAGE_TAG:?defina CMCRM_IMAGE_TAG no .env da instalação}
     container_name: cmcrm-dedicated-worker
@@ -146,6 +178,8 @@ services:
         condition: service_healthy
       temporal:
         condition: service_started
+      clamav:
+        condition: service_healthy
     env_file:
       - ./worker.env
     # Mesmo volume do `api` acima, MESMO caminho — é o que faz `scanDocumentActivity`/
@@ -265,3 +299,7 @@ volumes:
   # nenhum documento era processado, e todo documento enviado se perdia ao recriar o container.
   cmcrm_dedicated_data:
     name: cmcrm_dedicated_data
+  # Base de vírus do `clamav` (main.cvd/daily.cvd/bytecode.cvd) — sem isto, todo restart do
+  # container (atualização, `--force-recreate`) repete o download da PRIMEIRA subida (minutos).
+  cmcrm_dedicated_clamav_db:
+    name: cmcrm_dedicated_clamav_db
