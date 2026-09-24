@@ -1,0 +1,203 @@
+# Publicação no servidor de demonstração (cmcrm-demo-01, 192.168.3.190)
+
+Processo que **não existia** até 23/09/2026 (achado da auditoria: nenhum script de deploy no
+host, só `check-release-env.sh`, que é verificador). Este roteiro fecha esse buraco: leva um
+commit do repositório até o `.190` sem apagar os quatro consertos que hoje só vivem na camada
+gravável dos containers e sem versionar nem sobrescrever segredo.
+
+**Pré-requisito ainda não satisfeito nesta entrega**: nenhuma sandbox de agente tem hoje
+credencial SSH para `192.168.3.190` — nem em `~/.ssh/known_hosts`, nem no acervo de memória da
+casa, nem em nenhum dos três hosts Proxmox conhecidos (não é VM/LXC deles: é bare-metal na
+mesma rede, MAC AzureWave, confirmado por ARP). Quem for executar este roteiro precisa antes
+resolver esse acesso (dono ou `adm-rede` com contrato do `agent-master` autorizando escrita de
+chave em produção).
+
+## 0. Reconciliação de configuração — decisão, ponto a ponto
+
+O repositório (`/home/sakae/projects/cmcrm`, branch `master`) já é a fonte única para os
+quatro pontos que a auditoria de 23/09 mediu divergentes do host. Nenhum diff era necessário
+nesta entrega porque as quatro correções **já foram commitadas hoje**, antes desta tarefa
+começar — o trabalho aqui é registrar a decisão e amarrar a publicação a ela.
+
+| # | Ponto | Quem vence | Commit | Por quê |
+|---|-------|-----------|--------|---------|
+| a | `/home/sakae/cmcrm-data` bind mount (host) × volume nomeado `cmcrm_dedicated_data` (repo) | **repo** | `b5e8296` | Bind mount não é o defeito em si, mas o volume nomeado é o que o `docker-compose.install.yml` já documenta como causa raiz do ENOENT em `scanDocumentActivity`: sem ele, `api` e `worker` enxergavam cada um seu próprio `/workspace/data` isolado na camada de escrita. Nomear o volume também sobrevive a `--force-recreate`, o que um bind mount solto no host já fazia por acidente — a diferença real é que o repo agora *declara* isso, em vez de depender de alguém lembrar do bind mount certo em cada reinstalação. |
+| b | `clamav` via `docker exec`/`docker cp` sem volume persistente (host) × `clamd` TCP 3310 com volume nomeado (repo) | **repo** | `63a317f` | O mecanismo do host exigia montar `/var/run/docker.sock` no `worker` — quem controla esse socket controla o host inteiro, privilégio incompatível com "varrer um PDF". `clamd` por TCP elimina essa superfície inteira e ainces é o mecanismo padrão da própria imagem oficial (`TCPSocket 3310` já ativo em `clamd.conf`). Volume nomeado evita repetir o download da base de vírus (minutos) a cada restart. |
+| c | socket + CLI do Docker montados no `worker`, só no host | **repo (remover)** | `63a317f` (mesmo commit do ponto b) | Consequência direta da decisão (b): sem o mecanismo `docker exec`/`docker cp`, o `worker` não precisa mais do socket nem do CLI. Manter o socket montado depois de trocar o mecanismo seria abertura sem uso — pior tipo de risco, o esquecido. |
+| d | `client_max_body_size` do proxy e `VITE_API_BASE_URL` só no repo, ausentes no arquivo em disco do host | **repo** | `8a82b86` (proxy) e `6136f47` (URL relativa) | O host roda imagens de 19/09 (`2f01ed9`), anteriores às duas correções — por isso o arquivo em disco não tem o que essas correções introduziram depois. Não é um caso de "o host sabe algo que o repo não sabe": é o host atrasado em relação ao código já corrigido. `client_max_body_size ${CMCRM_PROXY_MAX_BODY_MB:-64}m` resolve o 413 medido em upload real de PDF; `VITE_API_BASE_URL=/api` (caminho relativo) resolve o CSP bloqueando chamada HTTPS por preservar o esquema `http://` do build. |
+
+**Onde o host está certo e o repo errado**: em nenhum dos quatro pontos. Os quatro casos são
+o host atrasado (imagens de 19/09, compose editado à mão com `.bak` datados de 23/09) em
+relação a um repositório que já absorveu as quatro correções reais medidas na própria auditoria
+de demonstração. Por isso a Seção 2 abaixo trata a divergência como **o host será corrigido na
+publicação**, não como merge de duas fontes.
+
+## 1. O que a publicação precisa migrar (não é só trocar imagem)
+
+Trocar `docker-compose.install.yml` do host pelo do repositório, sem mais nada, quebra a
+instalação: o volume nomeado `cmcrm_dedicated_data` começa vazio, e os documentos hoje gravados
+no bind mount `/home/sakae/cmcrm-data` ficam invisíveis para o `api`/`worker` novos. É por
+isso que este roteiro tem passo de migração de dado antes de trocar o compose (passo 5),
+não só depois.
+
+## 2. Processo, passo a passo
+
+Rode tudo a partir de `production/infra/dedicated/` no repositório clonado no host de build
+(`cmcrm-dev-01`, 192.168.3.110) para os passos 1-3, e no host de demonstração
+(`192.168.3.190`) para os passos 4-9. Nenhum passo deste roteiro deve ser executado nesta
+tarefa — é processo, não execução (ver proibições da ordem que criou este documento).
+
+### 2.1 Build (em `cmcrm-dev-01`)
+
+```bash
+cd /home/sakae/projects/cmcrm/production/infra/dedicated
+./build.sh <commit-a-publicar>          # HEAD por padrão; passe o commit exato para rastreio
+```
+
+`build.sh` já resolve o achado do LXC: cria (se não existir) um builder buildx do driver
+`docker-container` — `docker buildx create --name cmcrm-dedicated-buildx --driver
+docker-container` — porque o driver `docker` clássico esbarra em `apparmor_parser: Access
+denied. You need policy admin privileges` neste host, e `docker-container` roda o BuildKit
+dentro de um container comum, sem precisar daquele perfil. Comando exato que funciona, já
+embutido no script:
+
+```bash
+docker buildx build --builder cmcrm-dedicated-buildx --load \
+  -f production/infra/dedicated/Dockerfile.api \
+  -t cmcrm-api:<commit-curto> -t cmcrm-api:latest \
+  --build-arg IMAGE_REVISION=<commit-completo> \
+  --build-arg IMAGE_SOURCE=<remote.origin.url> \
+  --build-arg IMAGE_CREATED=<ISO-8601 UTC> \
+  <raiz-do-clone-temporário>
+```
+
+(repita para `Dockerfile.worker` e `Dockerfile.web` — `build.sh` já faz as três de uma vez)
+
+Confira o carimbo antes de seguir — é o que liga a imagem ao commit real:
+
+```bash
+docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' cmcrm-api:<tag>
+```
+
+### 2.2 Empacotar e transferir
+
+```bash
+docker save cmcrm-api:<tag> cmcrm-worker:<tag> cmcrm-web:<tag> -o cmcrm-images-<tag>.tar
+scp cmcrm-images-<tag>.tar production/infra/dedicated/docker-compose.install.yml \
+    production/infra/dedicated/check-release-env.sh \
+    sakae@192.168.3.190:/caminho/da/instalacao/
+```
+
+`docker-compose.install.yml` e `check-release-env.sh` **vão junto** — são versionados e é assim
+que INSTALACAO.md §2 já documenta o canal (mesmo SCP das imagens). `api.env`, `worker.env` e
+`.env` do host **não entram nesta lista** — eles nunca saem do host de demonstração, ver §2.5.
+
+### 2.3 Backup antes de tocar em qualquer coisa (em `192.168.3.190`)
+
+```bash
+cd /caminho/da/instalacao
+./backup.sh                              # dump do Postgres, ver README-backup.md
+tar czf /home/sakae/backups-cmcrm/pre-publicacao-$(date +%Y%m%d%H%M).tar.gz \
+    /home/sakae/cmcrm-data docker-compose.install.yml api.env worker.env .env *.bak
+```
+
+O segundo comando é o que falta hoje: backup do bind mount de documentos (fora do escopo de
+`backup.sh`, que só cobre o Postgres) e dos quatro arquivos de configuração/ .bak que ninguém
+sabe reconstruir. Sem isso, um passo errado adiante é irreversível.
+
+### 2.4 Carregar as imagens novas
+
+```bash
+docker load -i cmcrm-images-<tag>.tar
+docker images --filter reference='cmcrm-*'
+```
+
+### 2.5 `api.env`/`worker.env`/`.env` — como chegam ao host sem versionar e sem vazar
+
+**Resposta direta ao critério de aceite (4): eles não chegam pela publicação — já estão lá, e
+continuam.** São gitignored de propósito (`production/infra/dedicated/.gitignore`: `.env`,
+`api.env`, `worker.env`) porque contêm segredo específico desta instalação (`AUTH_JWT_SECRET`,
+senhas de Postgres, chaves de integração). Este roteiro:
+
+- **Nunca copia, nunca sobrescreve, nunca commita** esses três arquivos.
+- Se a nova versão do compose introduzir uma chave nova obrigatória (não é o caso desta
+  reconciliação — `CLAMAV_HOST`/`CLAMAV_PORT` são opcionais e o serviço `clamav` já sobe com
+  nome/porta padrão que o código espera, ver INSTALACAO.md §3.2), a chave é adicionada **à
+  mão, no host, por quem tem a sessão**, comparando nome (nunca valor) contra
+  `production/infra/dedicated/.env`/`api.env`/`worker.env` de desenvolvimento em
+  `cmcrm-dev-01` como referência de NOME — o mesmo padrão que INSTALACAO.md §3 já usa para
+  instalação nova.
+- `check-release-env.sh .env api.env worker.env` roda **antes** de qualquer `up` (passo 2.7)
+  para garantir que nenhuma chave de desenvolvimento (`ORGANIZATIONS_BOOTSTRAP_ALLOW_MULTIPLE`,
+  `API_DEV_HTTPS`, `VITE_DEV_HTTPS`) foi introduzida por engano.
+
+### 2.6 Migrar o dado do bind mount para o volume nomeado (ponto de reconciliação `a`)
+
+Com a stack **ainda de pé na configuração antiga** (não pare nada ainda):
+
+```bash
+docker volume create cmcrm_dedicated_data
+docker run --rm -v /home/sakae/cmcrm-data:/from -v cmcrm_dedicated_data:/to alpine \
+  sh -c 'cp -a /from/. /to/'
+docker run --rm -v cmcrm_dedicated_data:/to alpine sh -c 'du -sh /to && find /to -maxdepth 2'
+```
+
+Confira que a contagem/tamanho bate com `/home/sakae/cmcrm-data` antes de seguir. Só depois
+disso o `docker-compose.install.yml` novo (que referencia o volume nomeado, não o bind mount)
+pode substituir o do host.
+
+### 2.7 Trocar o compose e subir a stack nova (ordem importa)
+
+```bash
+mv docker-compose.install.yml docker-compose.install.yml.pre-publicacao.bak
+mv docker-compose.install.yml.novo docker-compose.install.yml   # o que veio do repo, passo 2.2
+echo "CMCRM_IMAGE_TAG=<tag>" >> .env    # ou edite a linha existente — nunca duplique a chave
+
+./check-release-env.sh .env api.env worker.env      # tem que sair "OK"
+
+docker compose -f docker-compose.install.yml up -d --wait
+docker compose -f docker-compose.install.yml ps
+```
+
+Ordem que o próprio compose já garante via `depends_on`/`condition: service_healthy`:
+`postgres` → `temporal`/`clamav` → `api`/`worker` → `web` → `proxy`. O `clamav` novo baixa a
+base de vírus inteira na primeira subida (minutos, não segundos — `--wait` cobre isso, até 10
+minutos de `start_period`).
+
+### 2.8 Migrations e agendadores
+
+```bash
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/migrate.ts up"
+docker compose -f docker-compose.install.yml exec api sh -c "cd ../../packages/db && pnpm exec tsx scripts/bootstrap-roles.ts"
+```
+
+Idempotente — não recria organização nem usuário existente. Os 11 agendadores (INSTALACAO.md
+§7) só precisam ser reprovisionados se a imagem nova mudou algum deles; rodar de novo não
+duplica (`ensure-*` é idempotente).
+
+### 2.9 Verificar que deu certo
+
+Reusa INSTALACAO.md §8/§9 sem modificação — é o mesmo produto, agora em imagem nova:
+
+1. `docker compose -f docker-compose.install.yml ps` — oito serviços `running`, `api`/
+   `postgres`/`clamav`/`proxy` `healthy`.
+2. `curl -sS http://localhost/api/health/readiness` — `200`.
+3. Upload de 25MB não dá `413` (prova o `client_max_body_size` novo, INSTALACAO.md §8 item 6).
+4. Um documento real termina em `status: processado`, não preso em `processando` nem `falha`
+   (prova o volume compartilhado + `clamd`, INSTALACAO.md §8 item 7).
+5. De uma máquina FORA do host: `curl -sS http://192.168.3.190/api/health/readiness` — `200`
+   (INSTALACAO.md §9).
+6. `docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' cmcrm-api:<tag>`
+   bate com o commit publicado.
+
+Se qualquer item falhar: **não apague** `docker-compose.install.yml.pre-publicacao.bak` nem o
+volume `cmcrm_dedicated_data` recém-migrado — rollback é restaurar o `.bak`, religar ao bind
+mount original (que o passo 2.6 nunca apagou, só copiou) e voltar às imagens antigas
+(`cmcrm-*:2f01ed9`, ainda carregadas no host).
+
+## 3. O que este roteiro não cobre (fora de escopo desta entrega)
+
+TLS (INSTALACAO.md §10, nunca configurado nesta demo), rotação do `.bak` acumulado (5 arquivos
+datados de 23/09 — decisão de retenção não pedida nesta tarefa) e o Postgres do Forgejo sem
+backup verificado (achado aberto separado, não tarefa deste agente).
