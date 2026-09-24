@@ -913,52 +913,100 @@ export async function extractAndChunkDocumentActivity(input: ScanDocumentInput):
 }
 
 export interface EmbedDocumentChunksResult {
-  vectors: number[][];
+  embeddedChunks: number;
   totalCostUsd: number;
 }
 
-/** Embeddings reais via OpenAI `text-embedding-3-small` (ADR 0010 §4.6), mesma credencial do Spike 5. */
-export async function embedDocumentChunksActivity(input: { texts: string[]; organizationId?: string; documentId?: string | null }): Promise<EmbedDocumentChunksResult> {
-  if (input.texts.length === 0) return { vectors: [], totalCostUsd: 0 };
+/**
+ * Embeddings reais via OpenAI `text-embedding-3-small` (ADR 0010 §4.6), mesma credencial do Spike 5.
+ *
+ * 23/09 (demo, QUARTA CAMADA): os vetores NÃO voltam mais pelo Temporal — um edital gerava 6,3 MB
+ * de `vectors`, acima do teto de mensagem gRPC do Temporal (4 MB), e a activity terminava sem
+ * conseguir DEVOLVER o resultado (`ResourceExhausted`), deixando o workflow pendurado e o
+ * documento eternamente em "processando". O Temporal orquestra, não transporta dado grande: esta
+ * activity agora GRAVA os vetores em `document_chunks` ela mesma (mesmo destino que
+ * `persistDocumentResultActivity` já usava) e devolve só contagem/custo.
+ */
+export async function embedDocumentChunksActivity(input: { chunks: ReturnType<typeof chunkDocument>; organizationId: string; documentId: string }): Promise<EmbedDocumentChunksResult> {
+  if (input.chunks.length === 0) return { embeddedChunks: 0, totalCostUsd: 0 };
 
   // Fase 2 (doc 14 §2 item 4): o custo de embeddings já era calculado e persistido na PRÓPRIA
   // linha do documento (`documents.total_embedding_cost_usd`), mas nunca no acumulado mensal
   // de IA — o painel de orçamento não o enxergava. Passa a registrar como execução de sistema.
-  const db = input.organizationId ? getDb() : null;
-  if (db && input.organizationId) await assertAiAllowance(db, input.organizationId, "embeddings-documento");
+  const db = getDb();
+  await assertAiAllowance(db, input.organizationId, "embeddings-documento");
 
   // Fase 4 do doc 14 (D18): esta chamada não tinha caminho pelo proxy até agora — o endpoint é
   // `/v1/embeddings` e devolve um VETOR, que nenhuma das três rotas de chat sabia transportar. A
   // rota nova é o que permite D11 valer aqui em vez de declarar exceção.
   //
   // Activity do Temporal, então `assincrono`: uma falha propaga e o retry do orquestrador cuida.
-  const resultado = await gerarEmbeddingsViaGateway(
-    await opcoesDoGateway("assincrono"),
-    { taskType: "sistema:embeddings-documento", provider: EMBEDDING_PROVIDER, model: EMBEDDING_MODEL, texts: input.texts },
-    { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
-  );
-  // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
-  // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
-  if (!resultado.ok) throw new Error(resultado.motivo);
-  const { vectors, inputTokens } = resultado.dados;
-
-  if (db && input.organizationId) {
-    await recordSystemAiRun(db, input.organizationId, {
-      task: "embeddings-documento",
-      targetType: "document",
-      targetId: input.documentId ?? null,
-      provider: EMBEDDING_PROVIDER,
-      model: EMBEDDING_MODEL,
-      tokensInput: inputTokens,
-      // O custo gravado passa a ser o COBRADO pelo CMSaaS, não o estimado por nós: é o que a
-      // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
-      // daria dois números para a mesma chamada, e o do cliente seria o errado.
-      costUsd: resultado.custoCobradoUsd,
-      summary: { chunks: input.texts.length },
-    });
+  //
+  // 23/09 (demo): o endpoint recusa lote com mais de 512 itens ("Too big: expected array to have
+  // <=512 items"), e um documento grande gera mais pedaços que isso. Dividimos em lotes de até
+  // 500 (margem contra o teto de 512) e concatenamos os vetores na MESMA ORDEM dos pedaços — cada
+  // vetor precisa continuar correspondendo ao pedaço certo do documento, senão a busca semântica
+  // corrompe em silêncio.
+  const TAMANHO_LOTE_EMBEDDINGS = 500;
+  const vectors: number[][] = [];
+  let inputTokensTotal = 0;
+  let custoCobradoUsdTotal = 0;
+  for (let inicio = 0; inicio < input.chunks.length; inicio += TAMANHO_LOTE_EMBEDDINGS) {
+    const lote = input.chunks.slice(inicio, inicio + TAMANHO_LOTE_EMBEDDINGS).map((c) => c.text);
+    const resultado = await gerarEmbeddingsViaGateway(
+      await opcoesDoGateway("assincrono"),
+      { taskType: "sistema:embeddings-documento", provider: EMBEDDING_PROVIDER, model: EMBEDDING_MODEL, texts: lote },
+      { agentKey: "sistema:embeddings-documento", triggerType: "automation" }
+    );
+    // `assincrono` nunca devolve `ok: false` — ele lança. Este ramo existe para o dia em que alguém
+    // mudar a natureza da chamada e não perceber que o retorno passou a poder ser falha.
+    if (!resultado.ok) throw new Error(resultado.motivo);
+    vectors.push(...resultado.dados.vectors);
+    inputTokensTotal += resultado.dados.inputTokens;
+    custoCobradoUsdTotal += resultado.custoCobradoUsd;
   }
 
-  return { vectors, totalCostUsd: resultado.custoCobradoUsd };
+  // Grava aqui, na própria activity que gera o vetor — mesmo destino/formato que
+  // `persistDocumentResultActivity` já usava (`document_chunks.embedding`, cast `::vector`,
+  // pgvector exige o cast explícito para o parâmetro vindo do driver `pg`).
+  await withTenant(db, { organizationId: input.organizationId }, async (trx) => {
+    for (let i = 0; i < input.chunks.length; i++) {
+      const chunk = input.chunks[i]!;
+      const vector = vectors[i];
+      if (!vector) continue;
+      const vectorLiteral = `[${vector.join(",")}]`;
+      await trx
+        .insertInto("document_chunks")
+        .values({
+          organization_id: input.organizationId,
+          document_id: input.documentId,
+          chunk_index: chunk.index,
+          page: chunk.page,
+          start_offset: chunk.startOffset,
+          end_offset: chunk.endOffset,
+          text: chunk.text,
+          embedding_model: "text-embedding-3-small",
+          embedding: sql`${vectorLiteral}::vector`,
+        })
+        .execute();
+    }
+  });
+
+  await recordSystemAiRun(db, input.organizationId, {
+    task: "embeddings-documento",
+    targetType: "document",
+    targetId: input.documentId,
+    provider: EMBEDDING_PROVIDER,
+    model: EMBEDDING_MODEL,
+    tokensInput: inputTokensTotal,
+    // O custo gravado passa a ser o COBRADO pelo CMSaaS, não o estimado por nós: é o que a
+    // organização de fato paga, com o markup do plano dela dentro. Estimar por conta própria
+    // daria dois números para a mesma chamada, e o do cliente seria o errado.
+    costUsd: custoCobradoUsdTotal,
+    summary: { chunks: input.chunks.length },
+  });
+
+  return { embeddedChunks: vectors.length, totalCostUsd: custoCobradoUsdTotal };
 }
 
 /**
@@ -1067,18 +1115,22 @@ export interface PersistDocumentResultInput {
   checksumSha256?: string;
   detectedMimeType?: string;
   numPages?: number;
+  numChunks?: number;
   embeddedChunks?: number;
   totalEmbeddingCostUsd?: number;
   errorMessage?: string;
-  chunks?: Array<{ index: number; page: number; startOffset: number; endOffset: number; text: string }>;
-  vectors?: number[][];
 }
 
 /**
  * Persiste o resultado real da pipeline (doc 10 §3 "ver o resultado da extração/embeddings
- * persistido") — `document_chunks.embedding` gravado via cast explícito `::vector` (pgvector
- * exige o cast explícito para o parâmetro vindo do driver `pg`, mesmo padrão documentado pelo
- * pgvector para inserção via texto `'[...]'::vector`, HNSW já criado na migration 0008).
+ * persistido") — só a linha de `documents`.
+ *
+ * 23/09 (demo, QUARTA CAMADA): esta activity DEIXOU de gravar `document_chunks`. Os vetores não
+ * trafegam mais pelo Temporal (payload de 6,3 MB estourava o teto gRPC de 4 MB e deixava o
+ * workflow pendurado, documento eternamente "processando"). Quem grava
+ * `document_chunks.embedding` (cast explícito `::vector`, HNSW da migration 0008) agora é a
+ * própria `embedDocumentChunksActivity`, no momento em que gera o vetor. Aqui só chegam números
+ * pequenos (contagem, custo).
  */
 export async function persistDocumentResultActivity(input: PersistDocumentResultInput): Promise<void> {
   const db = getDb();
@@ -1096,36 +1148,13 @@ export async function persistDocumentResultActivity(input: PersistDocumentResult
         ...(input.checksumSha256 !== undefined ? { checksum_sha256: input.checksumSha256 } : {}),
         detected_mime_type: input.detectedMimeType ?? null,
         num_pages: input.numPages ?? null,
-        num_chunks: input.chunks?.length ?? 0,
+        num_chunks: input.numChunks ?? 0,
         embedded_chunks: input.embeddedChunks ?? 0,
         total_embedding_cost_usd: input.totalEmbeddingCostUsd ?? 0,
         error_message: input.errorMessage ?? null,
       })
       .where("id", "=", input.documentId)
       .execute();
-
-    if (input.chunks && input.vectors) {
-      for (let i = 0; i < input.chunks.length; i++) {
-        const chunk = input.chunks[i]!;
-        const vector = input.vectors[i];
-        if (!vector) continue;
-        const vectorLiteral = `[${vector.join(",")}]`;
-        await trx
-          .insertInto("document_chunks")
-          .values({
-            organization_id: input.organizationId,
-            document_id: input.documentId,
-            chunk_index: chunk.index,
-            page: chunk.page,
-            start_offset: chunk.startOffset,
-            end_offset: chunk.endOffset,
-            text: chunk.text,
-            embedding_model: "text-embedding-3-small",
-            embedding: sql`${vectorLiteral}::vector`,
-          })
-          .execute();
-      }
-    }
   });
 }
 

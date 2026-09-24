@@ -299,8 +299,11 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
     }
 
     const { numPages, chunks } = await extractAndChunkDocumentActivity({ organizationId: input.organizationId, storageKey: input.storageKey });
-    const { vectors, totalCostUsd } = await embedDocumentChunksActivity({
-      texts: chunks.map((c) => c.text),
+    // 23/09 (demo, QUARTA CAMADA): os vetores não voltam mais por aqui — `embedDocumentChunksActivity`
+    // grava `document_chunks` ela mesma (payload de vetores acima do teto gRPC do Temporal, 4 MB,
+    // deixava o workflow pendurado num edital grande). Devolve só contagem/custo.
+    const { embeddedChunks, totalCostUsd } = await embedDocumentChunksActivity({
+      chunks,
       // Fase 2 (doc 14 §2 item 4) — o custo de embeddings passa a entrar no acumulado mensal
       // de IA, não só na coluna do próprio documento.
       organizationId: input.organizationId,
@@ -313,10 +316,9 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
       status: "processado",
       scanVerdict: scan.verdict,
       numPages,
-      embeddedChunks: vectors.length,
+      numChunks: chunks.length,
+      embeddedChunks,
       totalEmbeddingCostUsd: totalCostUsd,
-      chunks,
-      vectors,
     });
 
     // Ordem do dono, 23/09/2026: a análise do edital enriquece a Oportunidade. Melhor esforço,
@@ -337,7 +339,7 @@ export async function documentProcessingWorkflow(input: DocumentProcessingWorkfl
       });
     }
 
-    return { status: "processado", scanVerdict: scan.verdict, numPages, numChunks: chunks.length, embeddedChunks: vectors.length, totalEmbeddingCostUsd: totalCostUsd };
+    return { status: "processado", scanVerdict: scan.verdict, numPages, numChunks: chunks.length, embeddedChunks, totalEmbeddingCostUsd: totalCostUsd };
   } catch (err) {
     await persistDocumentResultActivity({
       organizationId: input.organizationId,
