@@ -12,8 +12,18 @@ import { KYSELY_DB } from "../../db/db.module.js";
 import { OpportunitiesService } from "../opportunities/opportunities.service.js";
 import { ProductsService } from "../products/products.service.js";
 import { ApprovalTiersService } from "../permissions/approval-tiers.service.js";
+// Reaproveitado do módulo `documents` (mesmo padrão já usado por
+// `CommunicationsService.getAttachmentContent`) — utilitário de storage sem estado, não é
+// acesso a tabela de outro módulo.
+import { readStoredObject } from "../documents/storage/filesystem-storage.js";
 import type { CreateProposalDto } from "./dto/create-proposal.dto.js";
 import type { UpdateProposalDto } from "./dto/update-proposal.dto.js";
+
+function getStorageRoot(): string {
+  const root = process.env.FILESYSTEM_STORAGE_ROOT;
+  if (!root) throw new Error("FILESYSTEM_STORAGE_ROOT ausente.");
+  return root;
+}
 
 const LIST_COLUMNS = [
   "proposals.id",
@@ -242,6 +252,53 @@ export class ProposalsService {
       // sobe separado do registro"), e a tela precisa poder dizer isso em vez de oferecer um
       // download que dá 404.
       documentPendente: linha.documentSha256 !== null && linha.documentUploadedAt === null,
+    };
+  }
+
+  /**
+   * Baixa o binário real do documento da proposta (achado do dono, 23/09/2026): o arquivo é
+   * recebido, validado (sha256) e guardado por `PresalesInboundService.guardarDocumentoDaProposta`
+   * sob `presales_proposal_provenance.document_storage_key` — e até esta fase nada o lia de
+   * volta. Reusa `findById` para o MESMO recorte de acesso (404 se a proposta não existe ou a
+   * oportunidade dona está fora do escopo do viewer, sem diferenciar) antes de tocar em
+   * storage — nunca lê o arquivo primeiro e decide visibilidade depois.
+   *
+   * Serve o arquivo a partir da própria chave de storage do CMCRM, não de
+   * `presales.link` (decisão do dono): funciona com o Pre-Sales fora do ar, e não pressupõe
+   * que quem usa o CRM tenha acesso ao outro produto.
+   */
+  async downloadDocument(tenantContext: TenantContext, viewerEmail: string, id: string) {
+    const proposal = await this.findById(tenantContext, viewerEmail, id);
+    if (!proposal.presales?.documentUploadedAt) {
+      throw new NotFoundException(
+        "esta proposta não tem documento disponível para download (não veio do Pre-Sales, ou o arquivo ainda não foi recebido)",
+      );
+    }
+
+    const row = await withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("presales_proposal_provenance")
+        .select([
+          "document_storage_key as documentStorageKey",
+          "document_filename as documentFilename",
+          "document_mime_type as documentMimeType",
+        ])
+        .where("proposal_id", "=", id)
+        .executeTakeFirst(),
+    );
+    if (!row?.documentStorageKey) {
+      throw new NotFoundException("esta proposta não tem documento disponível para download");
+    }
+
+    const data = await readStoredObject(
+      getStorageRoot(),
+      tenantContext.organizationId,
+      row.documentStorageKey,
+    );
+    return {
+      fileName: row.documentFilename ?? "proposta.pdf",
+      contentType: row.documentMimeType ?? "application/octet-stream",
+      data,
     };
   }
 

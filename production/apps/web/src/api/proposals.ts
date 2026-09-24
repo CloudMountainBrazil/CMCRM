@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "./client.js";
+import { apiDownload, apiGet, apiPatch, apiPost } from "./client.js";
 
 // 'aguardando_aprovacao' (Fase 9, doc 10 §3): estado real entre 'rascunho' e 'enviada' quando
 // algum item excede o limite de desconto da organização — nunca client-settable via
@@ -125,4 +125,13 @@ export function updateProposal(
   payload: UpdateProposalPayload,
 ): Promise<ProposalDetailDto> {
   return apiPatch(`/proposals/${id}`, payload);
+}
+
+/**
+ * O PDF real recebido do Pre-Sales (achado do dono, 23/09/2026: o CMCRM guardava o arquivo e
+ * nunca oferecia como baixá-lo). Mesmo padrão de `downloadCommunicationAttachment` — servido
+ * pelo próprio CMCRM, não um link para o Pre-Sales.
+ */
+export function downloadProposalDocument(id: string): Promise<{ blob: Blob; fileName: string }> {
+  return apiDownload(`/proposals/${id}/document`);
 }

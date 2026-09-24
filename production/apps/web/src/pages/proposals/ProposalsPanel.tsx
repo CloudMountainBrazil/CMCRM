@@ -6,6 +6,7 @@ import { submitProposalForApproval } from "../../api/approvals.js";
 import { ApiError } from "../../api/client.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import {
+  downloadProposalDocument,
   getProposal,
   listProposalsByOpportunity,
   updateProposal,
@@ -102,7 +103,32 @@ function fraseDoDocumento(origem: ProposalPresalesOriginDto): string {
   return `Documento "${origem.documentFilename}" recebido${tamanho}, sha256 conferido.`;
 }
 
-function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
+/**
+ * Baixa o PDF real recebido do Pre-Sales (achado do dono, 23/09/2026 — o arquivo era
+ * armazenado e nunca oferecido para download). Mesmo padrão de
+ * `handleDownloadAttachment`/`OpportunityMessagingPanel.tsx`.
+ */
+async function handleDownloadProposalDocument(proposalId: string): Promise<void> {
+  try {
+    const { blob, fileName } = await downloadProposalDocument(proposalId);
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    window.alert(err instanceof ApiError ? err.message : "Não foi possível baixar o documento.");
+  }
+}
+
+function OrigemPresales({
+  proposalId,
+  origem,
+}: {
+  proposalId: string;
+  origem: ProposalPresalesOriginDto;
+}) {
   const demanda = origem.demandRef ? ` · demanda ${origem.demandRef}` : "";
   return (
     <div
@@ -119,6 +145,16 @@ function OrigemPresales({ origem }: { origem: ProposalPresalesOriginDto }) {
       {origem.paymentTerms ? <Linha>Pagamento: {origem.paymentTerms}</Linha> : null}
       {origem.deliveryTerms ? <Linha>Entrega: {origem.deliveryTerms}</Linha> : null}
       <Linha>{fraseDoDocumento(origem)}</Linha>
+      {origem.documentUploadedAt ? (
+        <button
+          type="button"
+          data-testid="baixar-documento-proposta"
+          onClick={() => void handleDownloadProposalDocument(proposalId)}
+          className="self-start font-sans text-[11px] text-brand-600 underline underline-offset-2"
+        >
+          Baixar documento ({origem.documentFilename})
+        </button>
+      ) : null}
       {origem.link ? (
         <a
           className="font-sans text-[11px] text-brand-600 underline underline-offset-2"
@@ -354,7 +390,10 @@ export function ProposalsPanel({ opportunityId, onSummaryChanged }: ProposalsPan
                       ) : detailById[proposal.id] ? (
                         <div className="flex flex-col gap-3">
                           {detailById[proposal.id]!.presales ? (
-                            <OrigemPresales origem={detailById[proposal.id]!.presales!} />
+                            <OrigemPresales
+                              proposalId={proposal.id}
+                              origem={detailById[proposal.id]!.presales!}
+                            />
                           ) : null}
                           {detailById[proposal.id]!.items.length > 1 ? (
                             <DistributionPieChart

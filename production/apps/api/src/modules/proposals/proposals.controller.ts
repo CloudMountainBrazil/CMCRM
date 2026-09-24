@@ -7,9 +7,11 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
+import type { FastifyReply } from "fastify";
 import type { TenantContext } from "db";
 import { JwtAuthGuard } from "../identity/infrastructure/jwt-auth.guard.js";
 import { TenantCtx } from "../identity/infrastructure/tenant-context.decorator.js";
@@ -50,6 +52,41 @@ export class ProposalsController {
     @Param("id") id: string,
   ) {
     return this.proposals.findById(tenantContext, viewerEmail, id);
+  }
+
+  /**
+   * Baixa o PDF real da proposta recebida do Pre-Sales (achado do dono, 23/09/2026: o CMCRM
+   * armazenava o documento em `presales_proposal_provenance.document_storage_key` e nunca o
+   * entregava — sem endpoint, sem botão possível). Servido PELO CMCRM a partir da própria
+   * chave de storage (decisão do dono: não usar `presales.link` para apontar de volta ao
+   * Pre-Sales — funciona com o Pre-Sales fora do ar e sem exigir que o vendedor tenha acesso
+   * ao outro produto). Mesmo recorte de acesso de `findById` (404 se a oportunidade dona
+   * estiver fora do escopo do viewer) e mesmo padrão de resposta de
+   * `CommunicationsController.getAttachmentContent` (Content-Type/Content-Disposition do
+   * arquivo original + `nosniff`).
+   */
+  @Get(":id/document")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary:
+      "Baixa o PDF real da proposta recebida do Pre-Sales (404 se a proposta não tem documento ou está fora do escopo do viewer)",
+  })
+  async downloadDocument(
+    @TenantCtx() tenantContext: TenantContext,
+    @ViewerEmail() viewerEmail: string,
+    @Param("id") id: string,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ) {
+    const { fileName, contentType, data } = await this.proposals.downloadDocument(
+      tenantContext,
+      viewerEmail,
+      id,
+    );
+    reply.header("Content-Type", contentType);
+    reply.header("Content-Disposition", `attachment; filename="${encodeURIComponent(fileName)}"`);
+    reply.header("X-Content-Type-Options", "nosniff");
+    return data;
   }
 
   @Post()
