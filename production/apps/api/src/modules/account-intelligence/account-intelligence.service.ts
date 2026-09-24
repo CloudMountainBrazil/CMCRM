@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { AiRunsService } from "../ai-runs/ai-runs.service.js";
+import { ABANDONED_JOB_WINDOW_MS } from "../jobs/jobs.service.js";
 import { AccountIntelligenceTemporalClientService } from "./account-intelligence-temporal-client.service.js";
 import { AccountFactsService, type AccountFacts } from "./account-facts.service.js";
 
@@ -139,7 +140,7 @@ export class AccountIntelligenceService {
     const run = latestRun
       ? {
           id: latestRun.id,
-          status: latestRun.status,
+          status: this.projectRunStatus(latestRun),
           errorMessage: latestRun.errorMessage ?? null,
           createdAt: new Date(latestRun.createdAt).toISOString(),
         }
@@ -342,7 +343,8 @@ export class AccountIntelligenceService {
    */
   async consolidateRun(tenantContext: TenantContext, companyId: string, runId: string) {
     const run = await this.aiRuns.findById(tenantContext, runId);
-    if (!run || run.status !== "concluido") return { consolidated: false as const, run };
+    const status = this.projectRunStatus(run);
+    if (status !== "concluido") return { consolidated: false as const, run: { ...run, status } };
     const output = (run.output ?? {}) as Record<string, unknown>;
     if (output.kind === "answer") return { consolidated: false as const, run };
     if (typeof output.executiveSummary !== "string") return { consolidated: false as const, run };
@@ -397,6 +399,22 @@ export class AccountIntelligenceService {
       rows.find((run) => (run.inputSnapshot as { kind?: unknown } | null)?.kind !== "answer") ??
       null
     );
+  }
+
+  /**
+   * Mesma janela de `ABANDONED_JOB_WINDOW_MS` (`jobs.service.ts`) aplicada à leitura de
+   * `ai_runs`: sem isto, um worker do Temporal morto no meio (doc 06-LICOES.md, achado de
+   * 24/09/2026 — a mesma linha `inteligencia-conta` que inspirou este conserto) deixa a linha
+   * em `em_execucao` para sempre, e a tela nunca sai de "Gerando…". Única leitura que decide
+   * isso para o painel: `getPanel` (estado inicial) e `consolidateRun` (o polling ativo) são os
+   * dois únicos pontos deste módulo que devolvem `status` de `ai_runs` para o cliente, e os dois
+   * passam por aqui — nunca duas cópias da mesma regra.
+   */
+  private projectRunStatus(run: { status: string; startedAt: Date | string }): string {
+    const isAbandoned =
+      run.status === "em_execucao" &&
+      Date.now() - new Date(run.startedAt).getTime() > ABANDONED_JOB_WINDOW_MS;
+    return isAbandoned ? "abandonada" : run.status;
   }
 }
 

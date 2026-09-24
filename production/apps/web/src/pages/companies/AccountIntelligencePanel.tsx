@@ -724,6 +724,17 @@ export function AccountIntelligencePanel({ company }: { company: CompanyDetailDt
             }
             await load();
           });
+        } else if (panel.run?.status === "abandonada") {
+          /**
+           * Execução presa em `em_execucao` além da janela de abandono (backend,
+           * `AccountIntelligenceService.projectRunStatus`) — o worker morreu no meio e nunca vai
+           * terminar. Sem isto o botão ficava desabilitado em "Gerando…" para sempre; a tela
+           * devolve o botão ao estado de disparo (nenhum poll é iniciado, `running` só olha
+           * `"em_execucao"`) e avisa que a execução anterior não terminou.
+           */
+          setNotice(
+            "A geração anterior desta análise não terminou. Clique em Gerar para tentar de novo.",
+          );
         }
       })
       .catch((err) => setError(mensagemDeCarregamento(err, "a inteligência da conta")))

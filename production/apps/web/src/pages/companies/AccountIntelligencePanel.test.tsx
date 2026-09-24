@@ -297,6 +297,40 @@ describe("AccountIntelligencePanel", () => {
     await waitFor(() => expect(screen.getByText("Resolvida")).toBeInTheDocument());
   });
 
+  it("execução de IA abandonada (worker morto) devolve o botão ao estado de disparo e avisa que a execução anterior não terminou", async () => {
+    /**
+     * Reproduz o achado real de 24/09/2026 (`06-LICOES.md`): worker do Temporal derrubado no
+     * meio de `runAiAgentActivity` deixa `ai_runs.status` em `em_execucao` para sempre. O
+     * backend (`AccountIntelligenceService.projectRunStatus`) projeta isso como `"abandonada"`
+     * depois da janela de `ABANDONED_JOB_WINDOW_MS` — este teste prova o lado da tela: o botão
+     * não pode continuar em "Gerando…" (desabilitado) para uma execução que nunca vai terminar,
+     * e a pessoa usuária precisa de um motivo, não só o botão voltando sozinho.
+     */
+    getAccountIntelligencePanelMock.mockReset().mockResolvedValue(
+      buildPanel({
+        run: {
+          id: "run-abandonado",
+          status: "abandonada",
+          errorMessage: null,
+          createdAt: "2026-09-24T18:33:31.000Z",
+        },
+      }),
+    );
+
+    render(<AccountIntelligencePanel company={company} />);
+    await waitFor(() => expect(screen.getByText("72")).toBeInTheDocument());
+
+    const button = screen.getByRole("button", { name: "Gerar análise" });
+    expect(button).not.toBeDisabled();
+    expect(
+      screen.getByText(
+        "A geração anterior desta análise não terminou. Clique em Gerar para tentar de novo.",
+      ),
+    ).toBeInTheDocument();
+    // Nenhum poll deve ter sido iniciado para uma execução que o backend já marcou como morta.
+    expect(getAccountIntelligenceRunMock).not.toHaveBeenCalled();
+  });
+
   it("criar tarefa a partir de uma próxima melhor ação chama createTask e mostra o aviso", async () => {
     const user = userEvent.setup();
     getAccountIntelligencePanelMock.mockReset().mockResolvedValue(

@@ -27,8 +27,14 @@ const RECENTLY_FINISHED_WINDOW_MS = 15_000;
  * auditoria de `job_runs` continua inteira. Um job legítimo que ultrapasse 30 minutos some do
  * rodapé mas segue rodando e grava o desfecho normalmente — o rodapé é feedback de execução
  * em curso, não a fonte de verdade da execução.
+ *
+ * `ai_runs` morre da MESMA forma (worker do Temporal derrubado no meio, doc 06-LICOES.md,
+ * achado de 24/09/2026: uma linha do agente `inteligencia-conta` presa em `em_execucao` desde
+ * 18:33:31Z) — mesmo raciocínio, mesma medição, então `listMyActiveAiJobs` reaproveita esta
+ * constante em vez de inventar uma segunda janela para o mesmo defeito. Exportada para
+ * `AccountIntelligenceService` (a tela) também herdar a MESMA janela, fonte única.
  */
-const ABANDONED_JOB_WINDOW_MS = 30 * 60_000;
+export const ABANDONED_JOB_WINDOW_MS = 30 * 60_000;
 
 export interface ActiveBatchJob {
   id: string;
@@ -95,6 +101,7 @@ export class JobsService {
     tenantContext: TenantContext,
     viewerEmail: string,
   ): Promise<ActiveAiJob[]> {
+    const abandonedCutoff = new Date(Date.now() - ABANDONED_JOB_WINDOW_MS);
     return withTenant(this.db, tenantContext, async (trx) => {
       const viewer = await trx
         .selectFrom("users")
@@ -106,6 +113,7 @@ export class JobsService {
         .selectFrom("ai_runs")
         .select(["id", "agent_key as agentKey", "started_at as startedAt"])
         .where("status", "=", "em_execucao")
+        .where("started_at", ">", abandonedCutoff)
         .where("created_by_user_id", "=", viewer.id)
         .orderBy("started_at", "desc")
         .limit(5)
