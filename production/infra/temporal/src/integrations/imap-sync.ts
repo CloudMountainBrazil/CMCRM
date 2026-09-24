@@ -319,6 +319,18 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
     logger: false,
   });
 
+  // Prova medida em produção (RestartCount alto no host de demo): ImapFlow é EventEmitter, e o
+  // servidor derrubando a sessão emite 'error' na instância FORA da cadeia de promessas. Evento
+  // 'error' sem listener é exceção não capturada no Node — mata o processo do worker inteiro
+  // (Temporal) junto com qualquer atividade de IA em andamento. Registrado ANTES do connect()
+  // para cobrir o ciclo de vida inteiro do client, inclusive o `logout()` do catch abaixo (que
+  // também pode emitir 'error' numa sessão já degradada). Só registra o erro, nunca relança —
+  // a falha real chega pela rejeição da promessa pendente (connect/getMailboxLock/search/fetch),
+  // tratada no catch abaixo como já era.
+  client.on("error", (err) => {
+    console.error(`[imap-sync] erro na conexão IMAP da conexão ${connection.id}:`, err instanceof Error ? err.message : err);
+  });
+
   try {
     await client.connect();
     const lock = await client.getMailboxLock("INBOX");
@@ -561,10 +573,15 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
     await client.logout();
     return { connectionId: connection.id, messagesIngested, status: "conectado", errorMessage: null };
   } catch (err) {
-    try {
-      await client.logout();
-    } catch {
-      // melhor-esforço — se o connect já falhou não há sessão para encerrar.
+    // `client.usable` (ImapFlow) é o sinal real de sessão aberta — chamar `logout()` numa
+    // conexão que nunca abriu (ou que já morreu) é o que produzia "AuthenticationFailure:
+    // Already logged out"/"Error: Connection not available", mascarando o erro original.
+    if (client.usable) {
+      try {
+        await client.logout();
+      } catch {
+        // melhor-esforço — a sessão pode degradar entre a checagem e a chamada.
+      }
     }
     return { connectionId: connection.id, messagesIngested, status: "erro", errorMessage: err instanceof Error ? err.message : "falha desconhecida ao sincronizar." };
   }

@@ -66,15 +66,28 @@ async function testImap(dto: CustomEmailConnectionDto): Promise<void> {
     auth: { user: dto.username, pass: dto.password },
     logger: false,
   });
+  // Mesmo defeito e mesmo conserto de `imap-sync.ts` (`syncCustomEmailConnection`): ImapFlow é
+  // EventEmitter e emite 'error' fora da cadeia de promessas quando a sessão cai — sem listener,
+  // isso mata o processo da API inteiro, não só este teste de conexão. Só registra, nunca relança.
+  client.on("error", (err) => {
+    console.error(
+      `[custom-email-client] erro na conexão IMAP de teste (${dto.imapHost}):`,
+      err instanceof Error ? err.message : err,
+    );
+  });
   try {
     await client.connect();
   } catch (err) {
     throw new CustomEmailConnectionError("imap", describeError(err));
   } finally {
-    try {
-      await client.logout();
-    } catch {
-      // logout melhor-esforço — se o connect já falhou não há sessão para encerrar.
+    // `client.usable` é o sinal real de sessão aberta — logout() incondicional numa conexão que
+    // nunca abriu (ou já morreu) é o que produzia erro secundário mascarando o original.
+    if (client.usable) {
+      try {
+        await client.logout();
+      } catch {
+        // logout melhor-esforço — a sessão pode degradar entre a checagem e a chamada.
+      }
     }
   }
 }
