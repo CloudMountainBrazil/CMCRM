@@ -104,6 +104,26 @@ const VALOR_VALE: ReadonlySet<StatusDeProposta> = new Set<StatusDeProposta>([
 ]);
 
 /**
+ * Os `proposal_type` que NÃO carregam preço (alerta do dono, 24/09/2026: "a oportunidade pode ter
+ * vários tipos de proposta" — técnica e comercial separadas, ou uma técnico-comercial). A proposta
+ * TÉCNICA continua avançando etapa, documento e procedência; só não é ela quem diz quanto vale.
+ *
+ * `proposal_type` chega como texto livre — `inbound-contract.ts` não valida contra enum nenhum —
+ * e por isso esta é uma DENYLIST, não uma allowlist: o único tipo sem preço confirmado em produção
+ * é `technical` (a proposta que chegou ao CRM em 24/09 com `total_value = 0.00`). `commercial`,
+ * um eventual tipo técnico-comercial combinado e `proposal_type` ausente (proposta anterior a este
+ * campo existir) continuam valendo por padrão — inventar aqui o literal exato que o PreSales usa
+ * para o combinado arriscaria bloquear preço real por um nome que ninguém verificou no contrato.
+ * VALOR_VALE decide SE o estado da proposta já é compromisso; isto decide O QUE ela diz sobre o
+ * preço — as duas condições são aditivas, nunca uma no lugar da outra.
+ */
+const TIPO_SEM_PRECO: ReadonlySet<string> = new Set(["technical"]);
+
+function tipoCarregaPreco(tipo: string | null | undefined): boolean {
+  return !tipo || !TIPO_SEM_PRECO.has(tipo);
+}
+
+/**
  * A etapa para a qual cada evento do PreSales empurra a oportunidade — mapeamento pedido pelo
  * dono, textual: "quando o Prevendas no presales assume o projeto, deveria ir pro diagnostico;
  * quando a proposta volta do presales, pressupoe que ja foi enviada para o cliente" (= Proposta
@@ -868,7 +888,8 @@ export class PresalesInboundService {
           const valorPassaAValer =
             estadoNovo &&
             VALOR_VALE.has(proposta.status) &&
-            !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta);
+            !VALOR_VALE.has(jaExiste.presales_status as StatusDeProposta) &&
+            tipoCarregaPreco(proposta.proposal_type);
           const trilhaDoEstado = valorPassaAValer
             ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
                 opportunityId: demanda.opportunityId,
@@ -987,7 +1008,8 @@ export class PresalesInboundService {
         // origem `proposal`. Um rascunho não sobrescreve nada: uma proposta em elaboração do outro
         // lado não é um compromisso de preço, e deixar um rascunho mexer no pipeline do vendedor
         // faria o funil dançar a cada salvamento lá.
-        const valorVale = VALOR_VALE.has(proposta.status);
+        const valorVale =
+          VALOR_VALE.has(proposta.status) && tipoCarregaPreco(proposta.proposal_type);
         const trilhaId = valorVale
           ? await this.trilha.registrarNaTransacao(trx, demanda.organizationId, {
               opportunityId: demanda.opportunityId,
