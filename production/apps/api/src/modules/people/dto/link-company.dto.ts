@@ -1,7 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import { IsBoolean, IsIn, IsOptional, IsString, IsUUID } from "class-validator";
 
-export const COMPANY_LINK_TYPES = ["funcionario", "consultor", "terceiro"] as const;
+export const COMPANY_LINK_TYPES = ["funcionario", "consultor", "terceiro", "socio"] as const;
 
 export class LinkCompanyDto {
   @ApiProperty()

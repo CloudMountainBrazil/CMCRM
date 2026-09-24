@@ -12,6 +12,7 @@ import { withTenant, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
 import { isValidCnpj, normalizeCnpj } from "../cnpj-enrichment/cnpj.util.js";
 import { fetchCnpjFromBrasilApi } from "../cnpj-enrichment/brasilapi.client.js";
+import type { CnpjPartner } from "../cnpj-enrichment/cnpj-enrichment.types.js";
 import { decryptSecret } from "integrations-security";
 import { PeopleService } from "../people/people.service.js";
 import {
@@ -30,6 +31,7 @@ import {
   FIELD_TO_COMPANY_JSON_COLUMN,
   fieldsFromBrasilApi,
   fieldsFromEconodata,
+  isIrregularRegistration,
   normalizeEconodataPerson,
   type EnrichedField,
 } from "./enrichment-fields.js";
@@ -831,6 +833,16 @@ export class EnrichmentService {
       const result = await fetchCnpjFromBrasilApi(digits);
       collected.push(...fieldsFromBrasilApi(result));
       sourcesUsed.push("brasilapi");
+      // Ordem do dono, 23/09/2026: os sócios chegam à empresa como CANDIDATOS a stakeholder —
+      // nunca confirmados sozinhos. `upsertPartners` só grava em `people`/`company_people`
+      // (mesmo caminho de `upsertContacts` para a Econodata, alguns parágrafos abaixo); quem
+      // confirma um candidato como `opportunity_stakeholders` continua sendo
+      // `StakeholdersService.confirm`, disparado por um clique real do vendedor
+      // (`stakeholders.service.ts`, migration 0079) — automatizar essa confirmação seria
+      // reintroduzir exatamente o que aquela fase proibiu.
+      if (result.partners.length > 0) {
+        await this.upsertPartners(tenantContext, companyId, result.partners);
+      }
     } catch (err) {
       problems.push(`BrasilAPI: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -982,6 +994,17 @@ export class EnrichmentService {
           .execute();
       }
 
+      /**
+       * Ordem do dono, 23/09/2026: "o enriquecimento da oportunidade também" — a PRIMEIRA
+       * proposta real de campo de oportunidade a partir do CNPJ. `situação cadastral irregular`
+       * já era tratado como risco comercial na ficha da empresa (`isIrregularRegistration`,
+       * escopo 4); esta chamada é o que falta para o mesmo alerta chegar a `risks` de toda
+       * oportunidade ABERTA da empresa — como SUGESTÃO em `opportunity_enrichment_suggestions`
+       * (migration 0086, mesma tabela do ADR 0015), nunca como `UPDATE` em `opportunities`. Ver
+       * `proposeIrregularRegistrationRisk` — ela NUNCA toca `stage_id`/`value`/`risks`.
+       */
+      await this.proposeIrregularRegistrationRisk(trx, tenantContext.organizationId, companyId);
+
       const status = quotaBlocked
         ? "bloqueado_cota"
         : sourcesUsed.length === 0
@@ -1042,6 +1065,89 @@ export class EnrichmentService {
         photoUrl: contact.photoUrl,
         observedAt: contact.observedAt,
       });
+    }
+  }
+
+  /**
+   * Grava o quadro societário (`qsa`) trazido pela BrasilAPI como CANDIDATOS a stakeholder —
+   * `person_id` em `company_people` com `link_type: "socio"`. Só pessoa física entra: sócio
+   * pessoa jurídica é OUTRA empresa (grupo econômico, `economic-link.ts`), não uma pessoa.
+   * Delega em `PeopleService`, mesmo motivo de `upsertContacts`.
+   */
+  private async upsertPartners(
+    tenantContext: TenantContext,
+    companyId: string,
+    partners: CnpjPartner[],
+  ): Promise<void> {
+    for (const partner of partners) {
+      if (partner.kind !== "pessoa-fisica" || !partner.name) continue;
+      await this.people.upsertEnrichedContact(tenantContext, companyId, {
+        name: partner.name,
+        title: partner.qualification,
+        emails: [],
+        phones: [],
+        source: "brasilapi",
+        observedAt: partner.joinedOn,
+        linkType: "socio",
+      });
+    }
+  }
+
+  /**
+   * Sugestão de `risks` para toda oportunidade ABERTA da empresa, quando a situação cadastral
+   * efetiva (a que está em `companies.registration_status` — respeita edição manual, ver
+   * `writeManualField`) é irregular. NUNCA um `UPDATE` em `opportunities`: sempre um `INSERT`
+   * em `opportunity_enrichment_suggestions` (migration 0086), a mesma tabela e a mesma
+   * disciplina de proveniência do ADR 0015 — `stage_id` e `value` não são lidos nem escritos
+   * aqui, e `risks`/`outcome_reason`/`probability`/`expected_close_date` humanos continuam
+   * intocados até um humano aceitar a sugestão na tela de revisão.
+   */
+  private async proposeIrregularRegistrationRisk(
+    trx: Transaction<Database>,
+    organizationId: string,
+    companyId: string,
+  ): Promise<void> {
+    const company = await trx
+      .selectFrom("companies")
+      .select(["registration_status as registrationStatus"])
+      .where("id", "=", companyId)
+      .executeTakeFirst();
+    if (!isIrregularRegistration(company?.registrationStatus ?? null)) return;
+
+    const openOpportunities = await trx
+      .selectFrom("opportunities")
+      .select(["id"])
+      .where("company_id", "=", companyId)
+      .where("status", "=", "aberta")
+      .execute();
+    if (openOpportunities.length === 0) return;
+
+    const value = `CNPJ com situação cadastral irregular na Receita Federal: ${company!.registrationStatus}`;
+
+    for (const opportunity of openOpportunities) {
+      const existing = await trx
+        .selectFrom("opportunity_enrichment_suggestions")
+        .select(["id"])
+        .where("opportunity_id", "=", opportunity.id)
+        .where("field", "=", "risks")
+        .where("value", "=", value)
+        .where("status", "=", "sugerido")
+        .executeTakeFirst();
+      if (existing) continue;
+
+      await trx
+        .insertInto("opportunity_enrichment_suggestions")
+        .values({
+          organization_id: organizationId,
+          opportunity_id: opportunity.id,
+          document_id: null,
+          field: "risks",
+          value,
+          source: "cnpj",
+          model: null,
+          confidence: null,
+        })
+        .execute();
     }
   }
 

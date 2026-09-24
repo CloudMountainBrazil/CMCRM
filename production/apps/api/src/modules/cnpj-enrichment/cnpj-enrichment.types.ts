@@ -14,6 +14,26 @@ export interface CnpjPartner {
   qualification: string | null;
   country: string | null;
   kind: "pessoa-fisica" | "pessoa-juridica-nacional" | "pessoa-juridica-exterior";
+  /** `data_entrada_sociedade`. */
+  joinedOn: string | null;
+  /** `faixa_etaria` — a Receita não publica data de nascimento, só a faixa. */
+  ageRange: string | null;
+  /** `nome_representante_legal` — vazio na maioria dos registros (representante só existe para menor/incapaz). */
+  legalRepresentativeName: string | null;
+  legalRepresentativeQualification: string | null;
+}
+
+/** Regime tributário por ano (`regime_tributario`) — a Receita publica um histórico, não um valor atual só. */
+export interface CnpjTaxRegimeYear {
+  year: number;
+  taxationMethod: string | null;
+}
+
+/** Simples/MEI carregam status E as datas de opção/exclusão juntos — nunca um sem o outro. */
+export interface CnpjSimplesStatus {
+  optIn: boolean | null;
+  optInDate: string | null;
+  exclusionDate: string | null;
 }
 
 /** Resultado real de enriquecimento — mesmo shape persistido em `organizations`/`companies` (migration 0022) e devolvido pelos endpoints de preview. */
@@ -25,12 +45,33 @@ export interface CnpjEnrichmentResult {
   cnaeDescription: string | null;
   cnaeSecondary: CnaeSecondaryEntry[];
   registrationStatus: string | null;
+  /** `motivo_situacao_cadastral` + `descricao_motivo_situacao_cadastral`. */
+  registrationStatusReason: string | null;
+  /** `data_situacao_cadastral`. */
+  registrationStatusDate: string | null;
   legalNature: string | null;
+  /** `codigo_natureza_juridica`. */
+  legalNatureCode: string | null;
   companySize: string | null;
+  /** `codigo_porte`. */
+  companySizeCode: string | null;
   address: EnrichedAddress | null;
+  /** `codigo_municipio_ibge` — não cabe em `EnrichedAddress` (é código, não texto de endereço). */
+  municipalityIbgeCode: string | null;
   /** Fase 4 (doc 19): quadro de sócios real, base das regras de grupo econômico. */
   partners: CnpjPartner[];
   /** `matriz` | `filial` | `null` — o que a Receita publica em `descricao_identificador_matriz_filial`. */
   branchType: "matriz" | "filial" | null;
+  /** `capital_social`. */
+  shareCapital: number | null;
+  /** `ddd_telefone_1`/`ddd_telefone_2`, sem formatação — já vêm concatenados DDD+número. */
+  phones: string[];
+  /** `email` — frequentemente nulo na base da Receita. */
+  email: string | null;
+  /** `data_inicio_atividade`. */
+  openedOn: string | null;
+  simplesStatus: CnpjSimplesStatus | null;
+  meiStatus: CnpjSimplesStatus | null;
+  taxRegimeHistory: CnpjTaxRegimeYear[];
   source: "brasilapi";
 }

@@ -85,3 +85,23 @@ Três achados do mesmo dia (23/09/2026, ver `06-LICOES.md`) têm a MESMA forma: 
 **Achado 23/09/2026, quinto caso do mesmo dia — o próprio item 7 acima achou o par seguinte (ver `06-LICOES.md`, CMCRM-DEMO-23-09-D)**: consertado o volume, o mesmo passo de polling avançou e parou no `scanDocumentActivity`, que dependia de um container ClamAV que nenhum compose (nem o de instalação, nem o canônico de desenvolvimento) jamais declarava, chamado via `docker cp`/`docker exec` — exigindo do `worker` o CLI do Docker E o socket do host, um privilégio que controla a máquina inteira para varrer um PDF. Corrigido: serviço `clamav` novo no compose, mecanismo trocado para `clamd` por TCP (`clamav-network-scan.ts`), sem Docker nenhum do lado do `worker`. **Isto confirma a lição do achado anterior, não é coincidência**: uma verificação de ponta a ponta (o item 7) achou DOIS defeitos em sequência na mesma cadeia, cada um escondendo o próximo — reforça que vale a verificação de instalação mais geral já pedida acima, e não só para o par documento↔storage: qualquer dependência externa do `worker` (hoje: Postgres, Temporal, storage, ClamAV) que nenhum smoke-test de infraestrutura cubra individualmente.
 
 **Achado 23/09/2026, sexto caso do mesmo dia, reportado pelo dono (ver `06-LICOES.md`, CMCRM-DEMO-23-09-E)**: `enderecoDeRetorno()` usava `WEB_ORIGIN` inteiro como se fosse uma URL só quando `CRM_PUBLIC_BASE_URL` faltava — na demonstração, com CORS configurado para três origens, o PreSales gravou as três coladas por vírgula como endereço de retorno e descartou todo evento de proposta aprovada, em silêncio. Corrigido no repositório: só a primeira origem sai do fallback, o resultado é validado como URL única, e um valor malformado barra a criação da demanda com erro visível em vez de viajar. **Pendência que fica, fora do escopo do conserto** (a instalação de demonstração, 192.168.3.190, tem apresentação marcada e não pode ser tocada): o `crm_pair_keys.callback_base_url` já gravado errado lá continua errado até alguém repetir o pareamento manualmente depois da apresentação — o conserto no código não corrige retroativamente o que já foi persistido do outro lado.
+
+## Enriquecimento de Oportunidade cobre só `risks` (situação cadastral irregular) — 23/09/2026
+
+O mapeamento integral do CNPJ (`06-LICOES.md`, achado do dono 23/09/2026) passou a propor `risks`
+em `opportunity_enrichment_suggestions` quando a situação cadastral da empresa é irregular. Os
+outros três campos citados pelo dono como "que hoje ninguém preenche" — `expected_close_date`,
+`probability`, `outcome_reason` — continuam **sem nenhuma fonte automática**: nem o CNPJ nem o
+quadro societário sustentam um palpite honesto sobre data de fechamento, probabilidade ou motivo
+de resultado. Propor algo aqui sem sinal real violaria a mesma disciplina de evidência que o
+produto já aplica em outros agentes de IA (`propose_suggestion`/`no_action`, ver `06-LICOES.md`
+caso do e-mail de webmail público). Pendente: uma fonte de sinal real para esses três campos
+(histórico de oportunidades semelhantes, edital lido pelo PreSales via ADR 0015, ou similar) antes
+de qualquer sugestão automática ser adicionada — não implementar um palpite só para preencher a
+lacuna.
+
+Também pendente, por decisão deliberada e não relaxamento de regra: sócio do `qsa` vira candidato
+a stakeholder (`company_people`, `link_type = 'socio'`), nunca `opportunity_stakeholders`
+diretamente — a confirmação continua exigindo o clique real do vendedor
+(`StakeholdersService.confirm`, migration 0079). Quem quiser medir "cobertura de stakeholders"
+incluindo candidatos ainda não confirmados precisa somar as duas fontes; hoje nenhum KPI faz isso.

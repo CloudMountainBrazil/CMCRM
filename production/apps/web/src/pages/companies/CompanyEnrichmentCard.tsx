@@ -61,13 +61,18 @@ const RUN_STATUS: Record<string, { label: string; variant: BadgeVariant }> = {
 /** Ordem de leitura da ficha: identidade, porte, contato, presença. Não é a ordem alfabética. */
 const FIELD_ORDER = [
   "registrationStatus",
+  "registrationStatusReason",
+  "registrationStatusDate",
+  "branchType",
   "legalName",
   "tradeName",
   "cnaeCode",
   "cnaeDescription",
   "legalNature",
+  "legalNatureCode",
   "openedOn",
   "companySize",
+  "companySizeCode",
   "businessSize",
   "headcount",
   "annualRevenue",
@@ -76,6 +81,7 @@ const FIELD_ORDER = [
   "shareCapital",
   "taxRegime",
   "simplesStatus",
+  "meiStatus",
   "sectors",
   "activityLevel",
   "phones",
@@ -88,6 +94,7 @@ const FIELD_ORDER = [
   "partners",
   "decisionMakerCount",
   "address",
+  "municipalityIbgeCode",
 ];
 
 function fieldRank(fieldKey: string): number {
@@ -174,6 +181,13 @@ function formatValue(fieldKey: string, value: unknown): string {
     if (fieldKey === "technologies") {
       const items = Array.isArray(record.items) ? (record.items as unknown[]) : [];
       return items.length > 0 ? items.map(String).slice(0, 4).join(" · ") : "—";
+    }
+    if (fieldKey === "simplesStatus" || fieldKey === "meiStatus") {
+      if (record.optIn === true)
+        return `Optante desde ${formatDate(String(record.optInDate)) ?? "—"}`;
+      if (record.exclusionDate)
+        return `Excluído em ${formatDate(String(record.exclusionDate)) ?? "—"}`;
+      return "Não optante";
     }
     return JSON.stringify(value);
   }

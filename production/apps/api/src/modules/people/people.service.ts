@@ -683,6 +683,14 @@ export class PeopleService {
       photoUrl?: string | null;
       /** `dataDado`: quando a FONTE observou. Não é a data da nossa consulta. */
       observedAt?: string | null;
+      /**
+       * Vínculo criado quando a pessoa é NOVA nesta empresa (`COMPANY_LINK_TYPES`). Default
+       * `"funcionario"` preserva o comportamento anterior (Econodata). O quadro societário da
+       * BrasilAPI usa `"socio"` — nunca sobrescreve o `link_type` de alguém já vinculado (ver
+       * nota abaixo), então um sócio que também aparece como decisor Econodata mantém o
+       * primeiro vínculo que ganhou.
+       */
+      linkType?: string;
     },
   ) {
     return withTenant(this.db, tenantContext, async (trx) => {
@@ -772,7 +780,7 @@ export class PeopleService {
           company_id: companyId,
           person_id: inserted.id,
           is_current: true,
-          link_type: "funcionario",
+          link_type: contact.linkType ?? "funcionario",
         })
         .execute();
 

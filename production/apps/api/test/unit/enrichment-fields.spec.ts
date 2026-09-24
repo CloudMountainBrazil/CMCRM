@@ -185,27 +185,86 @@ describe("enrichment-fields — normalização da Econodata (contrato real)", ()
   });
 });
 
+/** Recorte fiel do CNPJ real 47.960.950/0001-21 (Magazine Luiza) já com o `qsa` extraído. */
+const REAL_BRASILAPI_RESULT = {
+  cnpj: "47960950000121",
+  legalName: "MAGAZINE LUIZA S/A",
+  tradeName: "MAGAZINE LUIZA",
+  cnaeCode: "4713004",
+  cnaeDescription: "Lojas de departamentos",
+  cnaeSecondary: [],
+  registrationStatus: "ATIVA",
+  registrationStatusReason: "SEM MOTIVO",
+  registrationStatusDate: "2005-11-03",
+  legalNature: "Sociedade Anônima Aberta",
+  legalNatureCode: "2046",
+  companySize: "DEMAIS",
+  companySizeCode: "5",
+  address: null,
+  municipalityIbgeCode: "3516200",
+  partners: [
+    {
+      name: "FREDERICO TRAJANO INACIO RODRIGUES",
+      document: "***929608**",
+      qualification: "Presidente",
+      country: null,
+      kind: "pessoa-fisica" as const,
+      joinedOn: "2009-11-04",
+      ageRange: "Entre 41 a 50 anos",
+      legalRepresentativeName: null,
+      legalRepresentativeQualification: "Não informada",
+    },
+  ],
+  branchType: "matriz" as const,
+  shareCapital: 14202162000,
+  phones: ["1637112002"],
+  email: null,
+  openedOn: "1966-10-24",
+  simplesStatus: null,
+  meiStatus: null,
+  taxRegimeHistory: [{ year: 2024, taxationMethod: "LUCRO REAL" }],
+  source: "brasilapi" as const,
+};
+
 describe("enrichment-fields — BrasilAPI", () => {
   it("marca a Receita Federal como origem e confiança alta", () => {
-    const fields = fieldsFromBrasilApi({
-      cnpj: "47960950000121",
-      legalName: "MAGAZINE LUIZA S/A",
-      tradeName: null,
-      cnaeCode: "4713004",
-      cnaeDescription: "Lojas de departamentos",
-      cnaeSecondary: [],
-      registrationStatus: "Ativa",
-      legalNature: "Sociedade Anônima Aberta",
-      companySize: "DEMAIS",
-      address: null,
-      source: "brasilapi",
-    });
+    const fields = fieldsFromBrasilApi(REAL_BRASILAPI_RESULT);
     const legalName = fields.find((field) => field.fieldKey === "legalName");
     expect(legalName?.source).toBe("brasilapi");
     expect(legalName?.confidence).toBe("alta");
     // Campo nulo não vira linha — nulo não é dado.
-    expect(fields.find((field) => field.fieldKey === "tradeName")).toBeUndefined();
+    expect(fields.find((field) => field.fieldKey === "registryEmail")).toBeUndefined();
     expect(fields.find((field) => field.fieldKey === "address")).toBeUndefined();
+  });
+
+  it("empurra o quadro societário — o defeito real desta fase (23/09/2026)", () => {
+    // Até esta fase, `result.partners` chegava preenchido (o cliente extrai certo, a tela
+    // sabe renderizar "Quadro societário") e `fieldsFromBrasilApi` nunca o empurrava —
+    // era a ÚNICA fonte de campo que faltava. Este teste falha sozinho se alguém remover o
+    // `push("partners", ...)` de novo.
+    const fields = fieldsFromBrasilApi(REAL_BRASILAPI_RESULT);
+    const partners = fields.find((field) => field.fieldKey === "partners");
+    expect(partners).toBeDefined();
+    expect(partners?.source).toBe("brasilapi");
+    expect(partners?.value as unknown[]).toHaveLength(1);
+    expect((partners?.value as { name: string }[])[0]!.name).toBe(
+      "FREDERICO TRAJANO INACIO RODRIGUES",
+    );
+  });
+
+  it("mapeia capital social, regime tributário, telefones e códigos que a Receita publica", () => {
+    const fields = fieldsFromBrasilApi(REAL_BRASILAPI_RESULT);
+    expect(fields.find((f) => f.fieldKey === "shareCapital")?.value).toBe(14202162000);
+    expect(fields.find((f) => f.fieldKey === "taxRegime")?.value).toEqual(["2024: LUCRO REAL"]);
+    expect(fields.find((f) => f.fieldKey === "phones")?.value).toEqual(["1637112002"]);
+    expect(fields.find((f) => f.fieldKey === "legalNatureCode")?.value).toBe("2046");
+    expect(fields.find((f) => f.fieldKey === "companySizeCode")?.value).toBe("5");
+    expect(fields.find((f) => f.fieldKey === "municipalityIbgeCode")?.value).toBe("3516200");
+    expect(fields.find((f) => f.fieldKey === "branchType")?.value).toBe("matriz");
+    expect(fields.find((f) => f.fieldKey === "openedOn")?.value).toBe("1966-10-24");
+    // Simples/MEI ausentes nesta empresa: nenhuma linha fantasma.
+    expect(fields.find((f) => f.fieldKey === "simplesStatus")).toBeUndefined();
+    expect(fields.find((f) => f.fieldKey === "meiStatus")).toBeUndefined();
   });
 });
 

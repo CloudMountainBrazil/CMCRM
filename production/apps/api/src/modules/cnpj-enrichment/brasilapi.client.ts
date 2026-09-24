@@ -1,6 +1,11 @@
 import { Logger } from "@nestjs/common";
 import { classifyPartner } from "./economic-link.js";
-import type { CnpjEnrichmentResult, CnpjPartner } from "./cnpj-enrichment.types.js";
+import type {
+  CnpjEnrichmentResult,
+  CnpjPartner,
+  CnpjSimplesStatus,
+  CnpjTaxRegimeYear,
+} from "./cnpj-enrichment.types.js";
 
 /**
  * BrasilAPI `GET /api/cnpj/v1/{cnpj}` — fonte real escolhida para a Fase 15 (doc 12 §3,
@@ -13,6 +18,12 @@ import type { CnpjEnrichmentResult, CnpjPartner } from "./cnpj-enrichment.types.
  * Fase 4 do doc 19: a mesma resposta já trazia o **quadro de sócios** (`qsa`) e o
  * **identificador de matriz/filial**, e nenhum dos dois era lido. São eles que sustentam as
  * regras de grupo econômico — ver `economic-link.ts`.
+ *
+ * Ordem do dono, 23/09/2026: "me apresente tudo que o BrasilAPI entrega, configura tudo que o
+ * CMCRM pode aproveitar" — até aqui o cliente extraía 16 dos 45+ campos de primeiro nível que a
+ * Receita publica nesta mesma resposta (o `qsa` já vinha completo por sócio, mas só 3 dos 9
+ * campos por sócio eram lidos). Este arquivo passa a extrair o CNPJ inteiro; quem decide o que
+ * disso vira campo efetivo é `enrichment-fields.ts::fieldsFromBrasilApi`, não aqui.
  */
 
 interface BrasilApiCnaeSecondary {
@@ -27,18 +38,37 @@ interface BrasilApiPartner {
   pais: string | null;
   codigo_pais: number | null;
   identificador_de_socio: number | null;
+  data_entrada_sociedade: string | null;
+  faixa_etaria: string | null;
+  nome_representante_legal: string | null;
+  qualificacao_representante_legal: string | null;
 }
+
+interface BrasilApiTaxRegimeYear {
+  ano: number;
+  forma_de_tributacao: string | null;
+}
+
+/** A Receita mistura número e texto para o mesmo campo conforme o endpoint — nunca `boolean`/objeto. */
+type NumericOrString = number | string | null;
 
 interface BrasilApiResponse {
   razao_social: string | null;
   nome_fantasia: string | null;
-  cnae_fiscal: number | string | null;
+  cnae_fiscal: NumericOrString;
   cnae_fiscal_descricao: string | null;
   cnaes_secundarios: BrasilApiCnaeSecondary[] | null;
   descricao_situacao_cadastral: string | null;
+  situacao_cadastral: NumericOrString;
+  data_situacao_cadastral: string | null;
+  motivo_situacao_cadastral: NumericOrString;
+  descricao_motivo_situacao_cadastral: string | null;
   descricao_identificador_matriz_filial: string | null;
+  identificador_matriz_filial: NumericOrString;
   natureza_juridica: string | null;
+  codigo_natureza_juridica: NumericOrString;
   porte: string | null;
+  codigo_porte: NumericOrString;
   logradouro: string | null;
   numero: string | null;
   complemento: string | null;
@@ -46,6 +76,19 @@ interface BrasilApiResponse {
   municipio: string | null;
   uf: string | null;
   cep: string | null;
+  codigo_municipio_ibge: NumericOrString;
+  capital_social: NumericOrString;
+  ddd_telefone_1: string | null;
+  ddd_telefone_2: string | null;
+  email: string | null;
+  data_inicio_atividade: string | null;
+  opcao_pelo_simples: boolean | null;
+  data_opcao_pelo_simples: string | null;
+  data_exclusao_do_simples: string | null;
+  opcao_pelo_mei: boolean | null;
+  data_opcao_pelo_mei: string | null;
+  data_exclusao_do_mei: string | null;
+  regime_tributario: BrasilApiTaxRegimeYear[] | null;
   qsa: BrasilApiPartner[] | null;
 }
 
@@ -94,8 +137,40 @@ function mapPartners(qsa: BrasilApiPartner[] | null): CnpjPartner[] {
         countryCode: socio.codigo_pais ?? null,
         partnerIdentifier: socio.identificador_de_socio ?? null,
       }),
+      joinedOn: socio.data_entrada_sociedade ?? null,
+      ageRange: socio.faixa_etaria?.trim() || null,
+      // A Receita devolve string vazia (não null) quando não há representante — só o menor/
+      // incapaz tem um; normalizado aqui para não gravar `""` como se fosse dado.
+      legalRepresentativeName: socio.nome_representante_legal?.trim() || null,
+      legalRepresentativeQualification: socio.qualificacao_representante_legal?.trim() || null,
     };
   });
+}
+
+function toStringOrNull(value: NumericOrString | undefined): string | null {
+  return value === null || value === undefined ? null : String(value);
+}
+
+/** `ddd_telefone_1`/`_2` chegam vazios (`""`) quando a Receita não tem o dado, nunca `null`. */
+function mapPhones(response: BrasilApiResponse): string[] {
+  return [response.ddd_telefone_1, response.ddd_telefone_2].filter((phone): phone is string =>
+    Boolean(phone?.trim()),
+  );
+}
+
+function mapSimplesOrMei(
+  optIn: boolean | null,
+  optInDate: string | null,
+  exclusionDate: string | null,
+): CnpjSimplesStatus | null {
+  if (optIn === null && !optInDate && !exclusionDate) return null;
+  return { optIn, optInDate: optInDate ?? null, exclusionDate: exclusionDate ?? null };
+}
+
+function mapTaxRegimeHistory(regime: BrasilApiTaxRegimeYear[] | null): CnpjTaxRegimeYear[] {
+  return (regime ?? [])
+    .filter((entry) => entry?.ano)
+    .map((entry) => ({ year: entry.ano, taxationMethod: entry.forma_de_tributacao ?? null }));
 }
 
 export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEnrichmentResult> {
@@ -144,8 +219,12 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
       description: item.descricao,
     })),
     registrationStatus: body.descricao_situacao_cadastral,
+    registrationStatusReason: body.descricao_motivo_situacao_cadastral,
+    registrationStatusDate: body.data_situacao_cadastral,
     legalNature: body.natureza_juridica,
+    legalNatureCode: toStringOrNull(body.codigo_natureza_juridica),
     companySize: body.porte,
+    companySizeCode: toStringOrNull(body.codigo_porte),
     address:
       body.logradouro || body.municipio
         ? {
@@ -158,8 +237,27 @@ export async function fetchCnpjFromBrasilApi(cnpjDigits: string): Promise<CnpjEn
             zipCode: body.cep,
           }
         : null,
+    municipalityIbgeCode: toStringOrNull(body.codigo_municipio_ibge),
     partners: mapPartners(body.qsa),
     branchType: parseBranchType(body.descricao_identificador_matriz_filial),
+    shareCapital:
+      body.capital_social === null || body.capital_social === undefined
+        ? null
+        : Number(body.capital_social),
+    phones: mapPhones(body),
+    email: body.email?.trim() || null,
+    openedOn: body.data_inicio_atividade,
+    simplesStatus: mapSimplesOrMei(
+      body.opcao_pelo_simples,
+      body.data_opcao_pelo_simples,
+      body.data_exclusao_do_simples,
+    ),
+    meiStatus: mapSimplesOrMei(
+      body.opcao_pelo_mei,
+      body.data_opcao_pelo_mei,
+      body.data_exclusao_do_mei,
+    ),
+    taxRegimeHistory: mapTaxRegimeHistory(body.regime_tributario),
     source: "brasilapi",
   };
 }

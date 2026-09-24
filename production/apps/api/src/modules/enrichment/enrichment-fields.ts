@@ -97,6 +97,11 @@ export const FIELD_LABELS: Record<string, string> = {
   shareCapital: "Capital social",
   taxRegime: "Regime tributário",
   simplesStatus: "Simples Nacional",
+  meiStatus: "MEI",
+  branchType: "Matriz ou filial",
+  legalNatureCode: "Código da natureza jurídica",
+  companySizeCode: "Código do porte",
+  municipalityIbgeCode: "Código IBGE do município",
   sectors: "Setores",
   activityLevel: "Nível de atividade",
   unitType: "Tipo de unidade",
@@ -159,9 +164,36 @@ export function fieldsFromBrasilApi(result: CnpjEnrichmentResult): EnrichedField
   push("cnaeDescription", result.cnaeDescription);
   push("cnaeSecondary", result.cnaeSecondary);
   push("registrationStatus", result.registrationStatus);
+  push("registrationStatusReason", result.registrationStatusReason);
+  push("registrationStatusDate", result.registrationStatusDate);
   push("legalNature", result.legalNature);
+  push("legalNatureCode", result.legalNatureCode);
   push("companySize", result.companySize);
+  push("companySizeCode", result.companySizeCode);
   push("address", result.address);
+  push("municipalityIbgeCode", result.municipalityIbgeCode);
+  push("branchType", result.branchType);
+  push("shareCapital", result.shareCapital);
+  push("openedOn", result.openedOn);
+  push("phones", result.phones);
+  push("registryEmail", result.email);
+  push("simplesStatus", result.simplesStatus);
+  push("meiStatus", result.meiStatus);
+  push(
+    "taxRegime",
+    result.taxRegimeHistory.map((entry) =>
+      entry.taxationMethod ? `${entry.year}: ${entry.taxationMethod}` : String(entry.year),
+    ),
+  );
+  /**
+   * O ACHADO REAL desta fase (23/09/2026, ordem do dono): a BrasilAPI sempre devolveu `qsa`
+   * completo (`brasilapi.client.ts::mapPartners`), a tela sempre soube renderizar "Quadro
+   * societário" (`CompanyEnrichmentCard.tsx`), e esta era a ÚNICA das 27 chamadas de `push`
+   * desta função que nunca existiu — `result.partners` chegava aqui preenchido e nada o
+   * empurrava para `company_enrichment_fields`. `fieldsFromEconodata` sempre fez isto
+   * corretamente (`push("partners", partners, ...)`); só o lado BrasilAPI ficava pela metade.
+   */
+  push("partners", result.partners);
   return fields;
 }
 
