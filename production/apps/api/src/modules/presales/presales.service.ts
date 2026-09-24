@@ -92,12 +92,40 @@ export interface RascunhoDaFicha {
  * Vazio quando a instalação não declarou nenhum — e vazio é a resposta honesta: o campo não viaja,
  * o PreSales registra o estado local do jeito que já registrava e nada é entregue a um endereço
  * imaginado.
+ *
+ * Achado real (23/09/2026, na demonstração): `WEB_ORIGIN` é lista — aceita várias origens de CORS
+ * de propósito (`main.ts`) — mas o fallback usava a string INTEIRA como se fosse uma única URL.
+ * Com uma origem só configurada isso funcionava por acidente; bastou configurar `WEB_ORIGIN` com
+ * duas (CORS normal e documentado) para o PreSales gravar "origemA,origemB/api/..." como endereço
+ * de retorno e descartar todo evento de proposta em silêncio, de forma assíncrona, sem que o
+ * CMCRM percebesse. Corrigido: do fallback só sai a PRIMEIRA origem da lista, e o resultado é
+ * validado como URL única e bem formada — se não for, o envio falha aqui, de forma visível, em
+ * vez de gravar um endereço que só vai falhar depois, no outro sistema.
  */
 export function enderecoDeRetorno(): string {
-  let raiz = (process.env.CRM_PUBLIC_BASE_URL ?? process.env.WEB_ORIGIN ?? "").trim();
+  const declarado = (process.env.CRM_PUBLIC_BASE_URL ?? "").trim();
+  const primeiraOrigemWeb = (process.env.WEB_ORIGIN ?? "").split(",")[0]?.trim() ?? "";
+  let raiz = declarado || primeiraOrigemWeb;
   while (raiz.endsWith("/")) raiz = raiz.slice(0, -1);
   if (!raiz) return "";
+  if (!ehUrlUnicaValida(raiz)) {
+    throw new UnprocessableEntityException(
+      `o endereço de retorno desta instalação está malformado ("${raiz}"). Configure ` +
+        `CRM_PUBLIC_BASE_URL com uma única URL pública (ex.: https://crm.empresa.com); ` +
+        `não use WEB_ORIGIN para isso quando houver mais de uma origem de CORS.`,
+    );
+  }
   return `${raiz}/api/external/presales/v1`;
+}
+
+function ehUrlUnicaValida(valor: string): boolean {
+  if (valor.includes(",")) return false;
+  try {
+    const url = new URL(valor);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.host.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 @Injectable()
@@ -544,6 +572,12 @@ export class PresalesService {
       );
     }
 
+    // Calculado ANTES da transação, pelo mesmo motivo do D09 acima: um endereço de retorno
+    // malformado tem que barrar o envio antes de a demanda existir, não depois — do contrário o
+    // envelope vai para o PreSales com um `crm_callback_base_url` que só vai falhar lá, de forma
+    // assíncrona e silenciosa.
+    const callbackBaseUrl = enderecoDeRetorno();
+
     const criada = await withTenant(this.db, tenantContext, async (trx) => {
       const autor = await trx
         .selectFrom("users")
@@ -581,12 +615,9 @@ export class PresalesService {
         };
       });
 
-      // O endereço PÚBLICO desta instalação, com o prefixo da porta de máquina já embutido: é o
-      // que o PreSales chama de volta, e o caminho é fixo (`servers.url` da spec
-      // `cmcrm-inbound.v1.yaml`). `CRM_PUBLIC_BASE_URL` é a raiz da API; sem ela, o `WEB_ORIGIN`
-      // serve de padrão razoável numa instalação em que a API e o front saem pelo mesmo endereço.
-      const callbackBaseUrl = enderecoDeRetorno();
-
+      // O endereço PÚBLICO desta instalação (`callbackBaseUrl`, calculado antes da transação —
+      // ver comentário acima) é o que o PreSales chama de volta; o caminho é fixo (`servers.url`
+      // da spec `cmcrm-inbound.v1.yaml`).
       const envelope = {
         demand_ref: demandRef,
         sequence,
