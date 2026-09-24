@@ -73,3 +73,32 @@ export async function resolverEtapaPorChave(
     .executeTakeFirst();
   return etapa ? { stageId: etapa.id, stageOrder: etapa.order } : null;
 }
+
+/**
+ * A chave da etapa de destino quando o CRM DESPACHA o projeto para o PreSales — sentido oposto
+ * ao de `ETAPA_DO_EVENTO` (presales-inbound.service.ts), que trata dos eventos que CHEGAM de lá.
+ * Textual do dono (24/09/2026, doc `cmcrm-serve-o-pdf-da-proposta`): "quando o usuario do CMCRM
+ * envia o projeto pro presales, ele deveria ir para qualificacao".
+ */
+export const ETAPA_AO_DESPACHAR = "qualificacao";
+
+/**
+ * Decide se o despacho deve mover a oportunidade para a etapa de destino, com as MESMAS três
+ * guardas do sentido inverso (`presales-inbound.service.ts`):
+ *
+ * 1. Nunca RETROCEDE — só move se `destino.stageOrder` estiver À FRENTE da etapa corrente.
+ * 2. Nunca troca de pipeline — `destino` já vem resolvido DENTRO do pipeline da oportunidade
+ *    (é o que `resolverEtapaPorChave` garante, filtrando por `pipeline_id`).
+ * 3. Etapa ausente (pipeline customizado sem a chave) não é erro — `destino` chega `null` e a
+ *    função devolve `null`: o chamador segue sem mover, e o despacho continua normalmente.
+ *
+ * Função pura, sem banco — extraída assim de propósito para poder ser testada sem transação.
+ */
+export function decidirMovimentoAoDespachar(
+  stageOrderAtual: number,
+  destino: { stageId: string; stageOrder: number } | null,
+): string | null {
+  if (!destino) return null;
+  if (destino.stageOrder <= stageOrderAtual) return null;
+  return destino.stageId;
+}

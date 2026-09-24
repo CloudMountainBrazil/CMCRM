@@ -39,6 +39,11 @@ import {
   resolverLiderDireto,
   retratoDaOportunidade,
 } from "./presales-lifecycle.js";
+import {
+  decidirMovimentoAoDespachar,
+  ETAPA_AO_DESPACHAR,
+  resolverEtapaPorChave,
+} from "../opportunities/pipeline-routing.js";
 
 /**
  * F2 de `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md` (ADR 0014) — o envio da
@@ -693,6 +698,51 @@ export class PresalesService {
         })
         .returning(["id", "demand_ref as demandRef", "sequence"])
         .executeTakeFirstOrThrow();
+
+      /*
+       * A ETAPA da oportunidade, movida pelo PRÓPRIO despacho — sentido oposto ao de
+       * `ETAPA_DO_EVENTO` em `presales-inbound.service.ts`, que trata dos eventos que CHEGAM do
+       * PreSales. Mesmas três guardas (comentário em `decidirMovimentoAoDespachar`): nunca
+       * retrocede, nunca troca de pipeline, e etapa ausente em pipeline customizado não é erro —
+       * o despacho segue normalmente sem mover nada.
+       */
+      const etapaCorrente = await trx
+        .selectFrom("opportunities")
+        .innerJoin("stages", "stages.id", "opportunities.stage_id")
+        .select([
+          "opportunities.pipeline_id as pipelineId",
+          "opportunities.stage_id as stageId",
+          "stages.stage_order as stageOrder",
+        ])
+        .where("opportunities.id", "=", opportunityId)
+        .executeTakeFirst();
+      if (etapaCorrente) {
+        const destino = await resolverEtapaPorChave(
+          trx,
+          etapaCorrente.pipelineId,
+          ETAPA_AO_DESPACHAR,
+        );
+        const novaEtapa = decidirMovimentoAoDespachar(etapaCorrente.stageOrder, destino);
+        if (novaEtapa) {
+          await trx
+            .updateTable("opportunities")
+            .set({ stage_id: novaEtapa })
+            .where("id", "=", opportunityId)
+            .execute();
+          await trx
+            .insertInto("opportunity_stage_history")
+            .values({
+              organization_id: tenantContext.organizationId,
+              opportunity_id: opportunityId,
+              from_stage_id: etapaCorrente.stageId,
+              to_stage_id: novaEtapa,
+              // Sem usuário aqui seria errado: ao contrário do evento do PreSales (D34), o
+              // despacho tem uma pessoa autenticada — é o próprio vendedor que enviou o projeto.
+              changed_by_user_id: autor?.id ?? null,
+            })
+            .execute();
+        }
+      }
 
       const docsGravados = [];
       for (const doc of escolhidos) {
