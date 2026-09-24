@@ -50,3 +50,26 @@ export async function resolverPipelineEEtapa(
     routedByDealType: byDealType !== undefined,
   };
 }
+
+/**
+ * A etapa de uma CHAVE conhecida, dentro do MESMO pipeline da oportunidade — nunca troca de
+ * pipeline, só de etapa. Usada pelos eventos do PreSales (cdc16) para mover a oportunidade ao
+ * longo do funil sem reabrir a decisão de QUAL pipeline ela segue.
+ *
+ * Etapa não encontrada (pipeline customizado sem essa chave, ou desativada) devolve `null`: o
+ * chamador decide o que fazer, e o padrão seguro é não mover nada em vez de adivinhar uma etapa.
+ */
+export async function resolverEtapaPorChave(
+  trx: Transaction<Database>,
+  pipelineId: string,
+  key: string,
+): Promise<{ stageId: string; stageOrder: number } | null> {
+  const etapa = await trx
+    .selectFrom("stages")
+    .select(["id", "stage_order as order"])
+    .where("pipeline_id", "=", pipelineId)
+    .where("key", "=", key)
+    .where("is_active", "=", true)
+    .executeTakeFirst();
+  return etapa ? { stageId: etapa.id, stageOrder: etapa.order } : null;
+}

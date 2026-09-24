@@ -25,13 +25,17 @@ import {
   type TipoDeCasamento,
   type ErroDoContrato,
   type EstadoRemoto,
+  type NomeDeEvento,
   type ItemDeProposta,
   type PropostaValidada,
   type StatusDeProposta,
 } from "./inbound-contract.js";
 import { buildStorageKey, putObject } from "../documents/storage/filesystem-storage.js";
 import { ValueTrailService } from "../value-trail/value-trail.service.js";
-import { resolverPipelineEEtapa } from "../opportunities/pipeline-routing.js";
+import {
+  resolverEtapaPorChave,
+  resolverPipelineEEtapa,
+} from "../opportunities/pipeline-routing.js";
 import { CnpjEnrichmentService } from "../cnpj-enrichment/cnpj-enrichment.service.js";
 import { OpportunityMessagingService } from "../opportunity-messaging/opportunity-messaging.service.js";
 import {
@@ -98,6 +102,27 @@ const VALOR_VALE: ReadonlySet<StatusDeProposta> = new Set<StatusDeProposta>([
   "accepted",
   "expired",
 ]);
+
+/**
+ * A etapa para a qual cada evento do PreSales empurra a oportunidade — mapeamento pedido pelo
+ * dono, textual: "quando o Prevendas no presales assume o projeto, deveria ir pro diagnostico;
+ * quando a proposta volta do presales, pressupoe que ja foi enviada para o cliente" (= Proposta
+ * Enviada).
+ *
+ * `in_analysis` fica na MESMA etapa de `assigned`: é aprofundamento do diagnóstico já em curso,
+ * não um marco novo do funil — e mapeá-lo de novo é inofensivo, porque a etapa nunca RETROCEDE
+ * (a comparação é sempre por `stage_order`, dentro da transação do evento).
+ *
+ * O envio do CRM para o PreSales (que levaria a Qualificação, pelo mesmo texto do dono) não é um
+ * evento VINDO do PreSales — é ação do próprio CRM, em outro caminho de código — e por isso fica
+ * de fora deste mapa.
+ */
+export const ETAPA_DO_EVENTO: Partial<Record<NomeDeEvento, string>> = {
+  assigned: "diagnostico",
+  in_analysis: "diagnostico",
+  proposal_ready: "proposta-enviada",
+  proposal_sent: "proposta-enviada",
+};
 
 /**
  * `proposals.conditions` é UM campo; o contrato traz dois. Juntar com rótulo é melhor do que
@@ -366,6 +391,54 @@ export class PresalesInboundService {
             .set(mudanca as never)
             .where("id", "=", demanda.id)
             .execute();
+        }
+
+        /*
+         * A ETAPA da oportunidade, empurrada pelo MESMO evento (`ETAPA_DO_EVENTO`).
+         *
+         * Nunca RETROCEDE: compara `stage_order` do alvo contra o `stage_order` corrente, e só
+         * move se o alvo estiver À FRENTE. É assim que um evento atrasado (`assigned` reentregue
+         * depois de a oportunidade já ter avançado para Negociação por conta própria) não puxa o
+         * funil do vendedor de volta — a mesma regra que já protege `remote_status`, aplicada ao
+         * pipeline em vez de à demanda.
+         *
+         * Etapa alvo ausente no pipeline da oportunidade (pipeline customizado sem a chave) não é
+         * erro: fica sem mover, e o evento continua registrado na timeline de qualquer jeito.
+         */
+        const etapaAlvo = ETAPA_DO_EVENTO[evento.event];
+        if (etapaAlvo) {
+          const oportunidade = await trx
+            .selectFrom("opportunities")
+            .innerJoin("stages", "stages.id", "opportunities.stage_id")
+            .select([
+              "opportunities.pipeline_id as pipelineId",
+              "opportunities.stage_id as stageId",
+              "stages.stage_order as stageOrder",
+            ])
+            .where("opportunities.id", "=", demanda.opportunityId)
+            .executeTakeFirst();
+          if (oportunidade) {
+            const destino = await resolverEtapaPorChave(trx, oportunidade.pipelineId, etapaAlvo);
+            if (destino && destino.stageOrder > oportunidade.stageOrder) {
+              await trx
+                .updateTable("opportunities")
+                .set({ stage_id: destino.stageId })
+                .where("id", "=", demanda.opportunityId)
+                .execute();
+              await trx
+                .insertInto("opportunity_stage_history")
+                .values({
+                  organization_id: demanda.organizationId,
+                  opportunity_id: demanda.opportunityId,
+                  from_stage_id: oportunidade.stageId,
+                  to_stage_id: destino.stageId,
+                  // Sem usuário: quem move é o evento do PreSales, não uma pessoa logada aqui
+                  // (mesma razão de `created_by_user_id: null` na proposta, D34).
+                  changed_by_user_id: null,
+                })
+                .execute();
+            }
+          }
         }
 
         /*
