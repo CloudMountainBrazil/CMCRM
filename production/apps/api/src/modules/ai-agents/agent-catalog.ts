@@ -102,9 +102,14 @@ export const AGENT_CATALOG: AgentDefinition[] = [
     key: "comunicacao",
     name: "Comunicação",
     description:
-      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais (doc 12 §3 Fase 13, doc 14 Fase 7).",
+      "Gmail/Outlook/WhatsApp: reage à 1ª mensagem de uma thread nova, resume, propõe rascunho de resposta real (aprovação antes do envio), extrai telefone/cargo da assinatura, decisor novo, compromisso e objeção reais (doc 12 §3 Fase 13, doc 14 Fase 7). Sem empresa conhecida (webmail público, domínio novo), continua lendo e propõe um lead real quando encontra sinal concreto de oportunidade (doc 14 Fase 7 Tema 3).",
     targetTypes: ["lead", "company"],
-    skills: ["resumir-thread", "classificar-urgencia", "rascunhar-resposta"],
+    skills: [
+      "resumir-thread",
+      "classificar-urgencia",
+      "rascunhar-resposta",
+      "sugerir-lead-sem-empresa",
+    ],
     tools: [
       "get_company",
       "get_latest_inbound_message",

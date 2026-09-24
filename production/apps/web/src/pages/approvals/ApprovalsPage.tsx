@@ -225,6 +225,28 @@ export function ApprovalsPage() {
                     </div>
                   ) : null}
 
+                  {/* Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) —
+                      `create_lead`: e-mail de thread nova SEM empresa conhecida (webmail
+                      público ou domínio novo), mas com sinal real de oportunidade. Mesmo
+                      motivo do bloco de `draft_communication_reply` acima: o aprovador precisa
+                      ver o e-mail/mensagem real antes de decidir, não só o resumo truncado. */}
+                  {item.payload?.actionType === "create_lead" &&
+                  item.payload.actionArgs?.leadMessage ? (
+                    <div className="rounded-ds border border-dashed border-border bg-neutral-50 px-3 py-2">
+                      <p className="font-sans text-[10px] font-medium uppercase tracking-wide text-text-muted">
+                        Lead sem empresa vinculada (o preenchimento fica para você)
+                      </p>
+                      <p className="mt-1 font-sans text-xs text-text">
+                        {item.payload.actionArgs.leadContactName
+                          ? `${item.payload.actionArgs.leadContactName} <${item.payload.actionArgs.leadChannelHandle}>`
+                          : item.payload.actionArgs.leadChannelHandle}
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap font-sans text-xs text-text">
+                        {item.payload.actionArgs.leadMessage}
+                      </p>
+                    </div>
+                  ) : null}
+
                   {item.status === "pendente" ? (
                     <div className="flex gap-1.5">
                       <Button

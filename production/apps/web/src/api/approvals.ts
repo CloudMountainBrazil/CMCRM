@@ -17,6 +17,10 @@ export interface AiSuggestionActionArgs {
   /** doc 12 §3 Fase 13 — rascunho real de resposta (actionType 'draft_communication_reply'). */
   body?: string;
   contactUpdate?: { email: string; name?: string; field: "phone" | "title"; value: string };
+  /** Fase 14 Tema 3 (correção do descarte silencioso) — actionType 'create_lead': e-mail sem empresa conhecida, sinal real de oportunidade. */
+  leadContactName?: string;
+  leadChannelHandle?: string;
+  leadMessage?: string;
 }
 
 /**

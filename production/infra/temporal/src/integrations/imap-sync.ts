@@ -124,6 +124,33 @@ async function draftCompanyRateLimitExceeded(trx: Transaction<Database>, organiz
 }
 
 /**
+ * Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — mesmo teto acima, MESMO
+ * espírito, para o risco NOVO que esta correção introduz: antes, e-mail de webmail público
+ * nunca chegava a disparar o agente de IA (a leitura inteira era descartada junto com a
+ * resolução de empresa, que é o próprio defeito corrigido aqui). Agora toda thread nova de
+ * webmail público dispara leitura real — e como webmail público nunca cria/atualiza uma linha
+ * em `companies` (a proteção anticolisão de `resolveOrCreateCompanyByDomain` continua intacta),
+ * `draftCompanyRateLimitExceeded` acima não vê essas execuções e não as conta. Conta direto em
+ * `ai_runs` (mesma tabela que `triggerCommunicationAgentRun` grava, sem tabela nova) os
+ * disparos do agente `comunicacao` SEM empresa como alvo (`target_type is null`) na última
+ * hora — é exatamente o volume que um remetente malicioso/spam poderia inflar sem limite.
+ */
+const COMPANYLESS_AI_TRIGGERS_PER_HOUR_LIMIT = 20;
+
+async function companylessAiTriggerRateLimitExceeded(trx: Transaction<Database>, organizationId: string): Promise<boolean> {
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const recent = await trx
+    .selectFrom("ai_runs")
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .where("organization_id", "=", organizationId)
+    .where("agent_key", "=", "comunicacao")
+    .where("target_type", "is", null)
+    .where("created_at", ">=", oneHourAgo)
+    .executeTakeFirst();
+  return Number(recent?.count ?? 0) >= COMPANYLESS_AI_TRIGGERS_PER_HOUR_LIMIT;
+}
+
+/**
  * Decisão 1 da Fase 13 (doc 12 §3, resolvida pela Fase 14 Tema 3): domínio do e-mail bate com
  * `companies.domain` já cadastrado → linka automático (SÓ quando o remetente passou por
  * autenticação real, `isSenderAuthenticated` — achado ALTO acima; sem isso, nunca linka a uma
@@ -341,7 +368,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
 
         const result = await withTenant(db, { organizationId: connection.organization_id }, async (trx) => {
           const existingMessage = await trx.selectFrom("communication_messages").select("id").where("external_message_id", "=", messageId).executeTakeFirst();
-          if (existingMessage) return { ingested: false as const, newThreadCompanyId: null, communicationId: null };
+          if (existingMessage) return { ingested: false as const, newThreadCompanyId: null, communicationId: null, isNewThread: false, aiTriggerRateLimited: false };
 
           const preview = bodyText.length > 140 ? `${bodyText.slice(0, 140)}…` : bodyText;
 
@@ -379,6 +406,7 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
 
           let communicationId: string;
           let newThreadCompanyId: string | null = null;
+          let aiTriggerRateLimited = false;
           if (existingThread) {
             communicationId = existingThread.id;
             await trx
@@ -396,6 +424,17 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
             // mensagem de uma thread nova (mesma decisão 2 da fase: sem debounce adicional,
             // dispara uma vez por thread nova, nunca a cada resposta do mesmo contato).
             newThreadCompanyId = await resolveOrCreateCompanyByDomain(trx, connection.organization_id, fromAddress, fromName, senderAuthenticated);
+            // Fase 14 Tema 3 (correção do descarte silencioso) — a IA lê e sugere SEMPRE que a
+            // thread é nova, independente do domínio do remetente ter resolvido empresa
+            // (`newThreadCompanyId` pode ficar `null` de propósito, por webmail público ou por
+            // domínio novo sem empresa ainda — ver `resolveOrCreateCompanyByDomain`); o teto de
+            // volume abaixo é o único motivo real para NÃO disparar uma thread nova.
+            if (!newThreadCompanyId) {
+              aiTriggerRateLimited = await companylessAiTriggerRateLimitExceeded(trx, connection.organization_id);
+              if (aiTriggerRateLimited) {
+                console.warn(`[imap-sync] limite de ${COMPANYLESS_AI_TRIGGERS_PER_HOUR_LIMIT} disparos de IA sem empresa/hora atingido para a organização ${connection.organization_id} — mensagem de '${fromAddress}' ingerida normalmente, agente 'comunicacao' não disparado nesta execução.`);
+              }
+            }
             communicationId = randomUUID();
             await trx
               .insertInto("communications")
@@ -482,18 +521,32 @@ export async function syncCustomEmailConnection(db: Kysely<Database>, connection
             }
           }
 
-          return { ingested: true as const, newThreadCompanyId, communicationId };
+          return { ingested: true as const, newThreadCompanyId, communicationId, isNewThread: !existingThread, aiTriggerRateLimited };
         });
         if (result.ingested) {
           messagesIngested += 1;
           // Disparo real DEPOIS do commit (nunca dentro da transação — iniciar um workflow é
           // um efeito colateral externo, só deve acontecer se a mensagem realmente ficou
           // persistida) — melhor esforço, nunca aborta o ciclo de ingestão (ver `ai-agent-
-          // trigger.ts`). `newThreadCompanyId` só vem preenchido quando (a) é a 1ª mensagem
-          // real de uma thread nova E (b) o domínio resolveu para uma empresa real (não é
-          // webmail público) — decisões 1/2 da Fase 13.
-          if (result.newThreadCompanyId) {
-            await triggerCommunicationAgentRun(db, connection.organization_id, "company", result.newThreadCompanyId, result.communicationId ?? null);
+          // trigger.ts`). Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026): o
+          // disparo do agente `comunicacao` deixou de depender de `newThreadCompanyId` — a
+          // pergunta "de qual empresa é este e-mail?" (resolução automática, bloqueio de
+          // webmail público MANTIDO) e a pergunta "este e-mail contém uma oportunidade?" (leitura
+          // da IA) são independentes; só a 2ª pergunta é decidida aqui. Continua disparando
+          // NO MÁXIMO uma vez por thread nova (`isNewThread`, nunca a cada resposta do mesmo
+          // contato — decisão 2 da Fase 13, preservada), e nunca quando o teto de volume acima
+          // (`aiTriggerRateLimited`) foi atingido. `newThreadCompanyId` (pode ser `null`) vai
+          // como alvo quando existir; sem empresa, a execução roda sem alvo de entidade (mesmo
+          // padrão já usado pelo agente `analise-ia`) e a sugestão que ela propuser nasce sem
+          // empresa vinculada — o humano é quem preenche depois.
+          if (result.isNewThread && !result.aiTriggerRateLimited) {
+            await triggerCommunicationAgentRun(
+              db,
+              connection.organization_id,
+              result.newThreadCompanyId ? "company" : null,
+              result.newThreadCompanyId,
+              result.communicationId ?? null,
+            );
           }
         }
         } catch (perMessageErr) {

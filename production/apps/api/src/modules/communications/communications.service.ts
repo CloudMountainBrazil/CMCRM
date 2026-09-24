@@ -298,6 +298,29 @@ export class CommunicationsService {
   }
 
   /**
+   * Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — mesmo espírito de
+   * `findForAiExecution`, para o caso em que não existe empresa nenhuma para conferir: uma
+   * thread nova de webmail público (ou domínio novo sob o teto de volume de
+   * `resolveOrCreateCompanyByDomain`) nunca tem `company_id`, e exigi-lo aqui faria este
+   * método nunca encontrar a comunicação (`company_id = NULL` nunca bate em SQL) — o mesmo
+   * descarte silencioso que esta correção existe para eliminar, só que no executor em vez do
+   * worker de ingestão. Escopo por organização (`withTenant`) é o único escopo real que existe
+   * quando não há empresa — `create_lead` (`AiActionExecutorService`) é o único chamador.
+   */
+  async findByIdForAiExecution(
+    tenantContext: TenantContext,
+    communicationId: string,
+  ): Promise<AiTargetCommunication | null> {
+    return withTenant(this.db, tenantContext, (trx) =>
+      trx
+        .selectFrom("communications")
+        .select(["id", "contact_email as contactEmail", "contact_phone as contactPhone", "channel"])
+        .where("id", "=", communicationId)
+        .executeTakeFirst(),
+    ).then((row) => row ?? null);
+  }
+
+  /**
    * Fase 12 (doc 12), "interface de leitura": `bodyHtml` (já sanitizado no servidor,
    * `email-sanitize.ts`, infra/temporal) e `attachments` (metadata real — nunca o conteúdo do
    * arquivo aqui, isso é `getAttachmentContent`, endpoint próprio) entram na mesma resposta,

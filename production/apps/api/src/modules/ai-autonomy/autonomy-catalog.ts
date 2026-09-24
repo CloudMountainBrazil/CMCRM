@@ -27,7 +27,8 @@ export type ActionType =
   | "mark_opportunity_at_risk"
   | "sync_meeting_to_crm"
   | "draft_communication_reply"
-  | "merge_duplicate_company";
+  | "merge_duplicate_company"
+  | "create_lead";
 
 /**
  * O veredito de reversibilidade (D05: "só é promovível o `actionType` cujo desfazer reverte de
@@ -141,6 +142,17 @@ export const ACTION_TYPE_AUDIT: ActionTypeAudit[] = [
     undoReason:
       "cada sub-ação reverte isoladamente: a nota interna do rascunho nunca sai para o cliente (kind 'note'), contato novo e objeção são apagados, tarefa idem, e o merge de campo de contato — que até a Fase 1 do doc 20 recusava por não guardar o valor anterior — passou a restaurar o estado real de antes (o array INTEIRO de telefones, porque merge não é substituição; ou o cargo anterior, que pode ser null). Continua permanentemente FORA da promoção pela D02: a IA nunca fala com o cliente sem revisão humana, qualquer que seja a taxa de aceite — reversível e promovível são eixos diferentes, e este é o caso que mostra por quê. Entradas gravadas antes daquela fase não têm o valor anterior e seguem recusando",
     blockedByD02: true,
+  },
+  {
+    actionType: "create_lead",
+    label: "Lead criado a partir de e-mail sem empresa",
+    agentKeys: ["comunicacao"],
+    entityTables: [],
+    undoVerdict: "nao_reverte",
+    undoBranch: "n/a — nenhuma entrada de ai_action_undo_log é gravada de propósito",
+    undoReason:
+      "Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026): o executor não grava entrada de desfazer porque o ramo 'leads' de AiActionsService.undo só reverte update_lead_field (por campo), nunca uma criação — gravar aqui só produziria um botão 'desfazer' que a tela mostraria e que sempre recusaria (409). O lead pode ser excluído manualmente pela tela, como qualquer outro",
+    blockedByD02: false,
   },
 ];
 

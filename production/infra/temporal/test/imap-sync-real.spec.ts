@@ -233,4 +233,75 @@ describe("syncCustomEmailConnection — sincronização IMAP real (doc 18 Fase 3
     );
     expect(Number(countAfter.count), "reprocessar não deveria duplicar a mensagem").toBe(1);
   });
+
+  /**
+   * Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026, ordem do dono) — caso real
+   * medido em produção em 23/09/2026 no host de demonstração: um e-mail de gmail.com com uma
+   * oportunidade real ('Projeto Detran DF') chegou, ficou em `communications`, e a leitura da
+   * IA nunca foi disparada — o disparo dependia de `newThreadCompanyId`, e webmail público
+   * NUNCA resolve empresa (`PUBLIC_WEBMAIL_DOMAINS`, `resolveOrCreateCompanyByDomain`). Este
+   * teste prova as DUAS pontas do defeito de desenho e do conserto, juntas, contra ingestão
+   * IMAP real:
+   *
+   * (1) a leitura da IA passa a ser disparada mesmo sem empresa (`ai_runs` real, sem alvo de
+   *     entidade) — o que estava sendo descartado silenciosamente;
+   * (2) o bloqueio anticolisão continua de pé: nenhuma linha de `companies` nasce do domínio
+   *     `gmail.com` — "de qual empresa é este e-mail" e "este e-mail contém uma oportunidade"
+   *     são perguntas separadas, e só a 2ª mudou de resposta.
+   */
+  it("thread nova de gmail.com com oportunidade real: dispara o agente 'comunicacao' sem empresa, e não cria empresa nenhuma (anticolisão preservada)", async () => {
+    const { orgId, connectionId } = await seedOrgWithConnection("fase14tema3-webmail");
+    const fromAddress = `consultor.demo.${Date.now()}@gmail.com`;
+    const fromName = "Consultor Demo";
+    const subject = `Projeto Detran DF ${Date.now()}`;
+    const bodyText =
+      "Bom dia! Somos consultores e temos uma oportunidade real de projeto para o Detran DF — " +
+      "gostaríamos de solicitar uma proposta comercial. Podemos agendar uma conversa?";
+
+    await appendRealImapMessage(fromAddress, fromName, subject, bodyText);
+
+    const connection = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx.selectFrom("integration_custom_email_connections").selectAll().where("id", "=", connectionId).executeTakeFirstOrThrow(),
+    );
+
+    const result = await syncCustomEmailConnection(appDb, connection);
+    expect(result.status).toBe("conectado");
+    expect(result.messagesIngested).toBeGreaterThanOrEqual(1);
+
+    const communication = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx.selectFrom("communications").selectAll().where("contact_email", "=", fromAddress).executeTakeFirst(),
+    );
+    expect(communication, "a mensagem real precisa ter sido ingerida mesmo vindo de webmail público").toBeTruthy();
+
+    // Critério de aceite 2 — a sugestão (aqui, o disparo real que a produz) nasce SEM empresa
+    // vinculada: a leitura da IA não esperou nenhuma resolução de empresa.
+    expect(communication!.company_id, "webmail público nunca resolve empresa — a comunicação nasce sem empresa vinculada").toBeNull();
+
+    // Critério de aceite 3 — anticolisão: gmail.com não pode virar uma linha real de `companies`,
+    // nem para este e-mail nem para nenhum outro remetente pessoal do mesmo provedor.
+    const companyRow = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx.selectFrom("companies").selectAll().where("domain", "=", "gmail.com").executeTakeFirst(),
+    );
+    expect(companyRow, "webmail público (gmail.com) nunca deveria virar uma empresa real").toBeUndefined();
+
+    // Critério de aceite 2 (continuação) — o agente 'comunicacao' foi disparado de verdade
+    // (`ai_runs` real, gravado ANTES da tentativa de iniciar o workflow no Temporal — Fase 13
+    // do doc 12), sem empresa como alvo (`target_type`/`target_id` nulos, mesmo padrão de
+    // `analise-ia`), e sabendo qual comunicação real ler (`communicationId` no snapshot).
+    const aiRun = await withTenant(appDb, { organizationId: orgId }, (trx) =>
+      trx
+        .selectFrom("ai_runs")
+        .selectAll()
+        .where("agent_key", "=", "comunicacao")
+        .orderBy("created_at", "desc")
+        .limit(1)
+        .executeTakeFirst(),
+    );
+    expect(aiRun, "o agente 'comunicacao' deveria ter sido disparado mesmo sem empresa resolvida").toBeTruthy();
+    expect(aiRun!.target_type).toBeNull();
+    expect(aiRun!.target_id).toBeNull();
+    const rawSnapshot = aiRun!.input_snapshot;
+    const snapshot = (typeof rawSnapshot === "string" ? JSON.parse(rawSnapshot) : rawSnapshot) as { communicationId?: string };
+    expect(snapshot.communicationId).toBe(communication!.id);
+  });
 });

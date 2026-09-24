@@ -68,8 +68,12 @@ async function getClient(): Promise<WorkflowClient> {
 export async function triggerCommunicationAgentRun(
   db: Kysely<Database>,
   organizationId: string,
-  targetType: "company",
-  targetId: string,
+  // Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — `null` quando a thread nova
+  // não resolveu empresa (webmail público ou domínio novo sob teto de volume): a leitura da IA
+  // não depende mais de ter uma empresa como alvo (mesmo padrão sem alvo que `analise-ia` já
+  // usa), `communicationId` é o que garante que ela lê a mensagem certa mesmo assim.
+  targetType: "company" | null,
+  targetId: string | null,
   communicationId: string | null = null,
 ): Promise<void> {
   const runId = randomUUID();

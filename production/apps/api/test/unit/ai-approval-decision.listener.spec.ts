@@ -49,6 +49,7 @@ function makeServices() {
       findById: vi.fn().mockResolvedValue({ id: "lead-1", contactName: "Nome antigo" }),
       update: vi.fn().mockResolvedValue({ id: "lead-1" }),
       setAiSuggestionPending: vi.fn().mockResolvedValue(undefined),
+      create: vi.fn().mockResolvedValue({ id: "lead-novo-1" }),
     },
     opportunities: {
       findById: vi.fn().mockResolvedValue({
@@ -68,6 +69,7 @@ function makeServices() {
         channel: "email",
       }),
       findForAiExecution: vi.fn().mockResolvedValue(null),
+      findByIdForAiExecution: vi.fn().mockResolvedValue(null),
       sendMessage: vi.fn().mockResolvedValue(undefined),
     },
     people: {
@@ -597,6 +599,127 @@ describe("AiApprovalDecisionListener", () => {
       expect(services.aiRuns.recordUndoLog).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ entityTable: "account_objections" }),
+      );
+    });
+  });
+
+  /**
+   * Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026, ordem do dono) — caso real
+   * que motivou a correção: "enviei um email teste com uma oportunidade para o CMCRM demo e
+   * nada aconteceu", porque o pipeline descartava a leitura inteira de e-mail de domínio de
+   * webmail público (gmail.com) junto com o bloqueio, correto, de resolução automática de
+   * empresa. `create_lead` é a ação nova que separa as duas perguntas: "de qual empresa é
+   * este e-mail" (continua bloqueado para webmail — nunca testado aqui, é
+   * `resolveOrCreateCompanyByDomain`/imap-sync que garante isso, provado em
+   * `imap-sync-real.spec.ts`) e "este e-mail contém uma oportunidade" (a IA responde sem
+   * precisar da primeira).
+   */
+  describe("actionType create_lead (Fase 14 Tema 3) — e-mail sem empresa conhecida, sinal real de oportunidade", () => {
+    it("caso real do dono: thread nova de gmail.com com pedido de proposta — cria lead real SEM empresa vinculada", async () => {
+      services.communications.findByIdForAiExecution = vi.fn().mockResolvedValue({
+        id: "comm-gmail-1",
+        contactEmail: "consultor.demo@gmail.com",
+        contactPhone: null,
+        channel: "email",
+      });
+
+      await listener.handle(
+        makeEvent({
+          // Nenhuma empresa real como alvo desta aprovação — é exatamente o caso que antes
+          // fazia a execução nem chegar a existir.
+          relatedCompanyId: null,
+          payload: {
+            aiRunId: "run-1",
+            actionType: "create_lead",
+            communicationId: "comm-gmail-1",
+            actionArgs: {
+              leadContactName: "Consultor Demo",
+              leadChannelHandle: "consultor.demo@gmail.com",
+              leadMessage: "Pede proposta comercial para o projeto Detran DF.",
+            },
+          },
+        }),
+      );
+
+      expect(services.leads.create).toHaveBeenCalledTimes(1);
+      const dto = services.leads.create.mock.calls[0][1];
+      expect(dto).toEqual({
+        origin: "email",
+        channelHandle: "consultor.demo@gmail.com",
+        contactName: "Consultor Demo",
+        message: "Pede proposta comercial para o projeto Detran DF.",
+      });
+      // A prova central do critério de aceite: o DTO enviado a LeadsService.create não carrega
+      // companyId nenhum — não existe campo para isso no DTO, e nenhuma empresa foi lida/criada
+      // para preenchê-lo. O lead nasce sem empresa; quem vincula é o humano, pela tela.
+      expect(dto).not.toHaveProperty("companyId");
+
+      expect(services.aiRuns.complete).toHaveBeenCalledWith(
+        expect.anything(),
+        "run-1",
+        expect.objectContaining({
+          status: "executado",
+          output: expect.objectContaining({ createdLeadId: "lead-novo-1" }),
+        }),
+      );
+      // Fase 14 Tema 3 — de propósito, sem entrada de desfazer (ver ACTION_TYPE_AUDIT,
+      // undoVerdict 'nao_reverte'): gravar aqui produziria um botão "desfazer" que a tela
+      // mostraria e que sempre recusaria, porque o ramo 'leads' de AiActionsService.undo só
+      // sabe reverter update_lead_field.
+      expect(services.aiRuns.recordUndoLog).not.toHaveBeenCalled();
+    });
+
+    it("leadChannelHandle NÃO bate com o remetente real da comunicação (alucinado/injetado pelo modelo): nunca cria lead", async () => {
+      services.communications.findByIdForAiExecution = vi.fn().mockResolvedValue({
+        id: "comm-gmail-1",
+        contactEmail: "consultor.demo@gmail.com",
+        contactPhone: null,
+        channel: "email",
+      });
+
+      await listener.handle(
+        makeEvent({
+          relatedCompanyId: null,
+          payload: {
+            aiRunId: "run-1",
+            actionType: "create_lead",
+            communicationId: "comm-gmail-1",
+            actionArgs: {
+              leadChannelHandle: "outra-pessoa@gmail.com",
+              leadMessage: "Pede proposta comercial.",
+            },
+          },
+        }),
+      );
+
+      expect(services.leads.create).not.toHaveBeenCalled();
+      expect(services.aiRuns.complete).toHaveBeenCalledWith(
+        expect.anything(),
+        "run-1",
+        expect.objectContaining({ status: "falha_execucao" }),
+      );
+    });
+
+    it("sem communicationId na aprovação: falha_execucao, nunca cria lead", async () => {
+      await listener.handle(
+        makeEvent({
+          relatedCompanyId: null,
+          payload: {
+            aiRunId: "run-1",
+            actionType: "create_lead",
+            actionArgs: {
+              leadChannelHandle: "consultor.demo@gmail.com",
+              leadMessage: "Pede proposta comercial.",
+            },
+          },
+        }),
+      );
+
+      expect(services.leads.create).not.toHaveBeenCalled();
+      expect(services.aiRuns.complete).toHaveBeenCalledWith(
+        expect.anything(),
+        "run-1",
+        expect.objectContaining({ status: "falha_execucao" }),
       );
     });
   });

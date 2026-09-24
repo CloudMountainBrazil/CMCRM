@@ -557,6 +557,15 @@ const NO_ACTION_SCHEMA: ToolSchema = {
  *   sugestão real de mudança de etapa) viajam juntas na MESMA aprovação, um `approval_item` por
  *   sub-ação (mesmo padrão de granularidade de `create_meeting_action_items`). Todo campo é
  *   opcional, mas pelo menos um precisa estar presente — nenhum sinal real, `no_action`.
+ * - 'create_lead' (Fase 14 Tema 3, correção do descarte silencioso, 23/09/2026): agente
+ *   Comunicação, alternativa a `draft_communication_reply` SÓ quando a execução não tem
+ *   empresa real como alvo (`get_company` deu erro — thread nova de webmail público, ou de
+ *   domínio novo sob o teto de volume de `resolveOrCreateCompanyByDomain`). Sem empresa,
+ *   `draft_communication_reply` não tem onde persistir o rascunho (precisa de uma comunicação
+ *   já escopada por empresa) — por isso não é a mesma decisão "responder ou não", é uma
+ *   decisão SEPARADA: "este e-mail sem empresa conhecida contém um sinal real e concreto de
+ *   oportunidade comercial nova?". Quando sim, cria um `lead` real (doc 05 §10) — modelo que já
+ *   não exige empresa — para o humano qualificar/converter depois; nunca inventa companyId.
  */
 const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
   type: "function",
@@ -571,19 +580,22 @@ const PROPOSE_SUGGESTION_SCHEMA: ToolSchema = {
         confidence: { type: "number", description: "Confiança real de 0 a 1." },
         actionType: {
           type: "string",
-          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm"],
-          description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fases 17/13, doc 14 Fase 7). O formato de actionArgs depende do tipo escolhido.",
+          enum: ["create_task", "update_lead_field", "create_meeting_action_items", "mark_opportunity_at_risk", "draft_communication_reply", "sync_meeting_to_crm", "create_lead"],
+          description: "Tipo de ação proposta — cada tipo tem um executor real próprio (doc 12 §3 Fases 17/13, doc 14 Fase 7/Tema 3). O formato de actionArgs depende do tipo escolhido.",
         },
         actionArgs: {
           type: "object",
           description:
-            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada (mantido por compatibilidade retroativa; prompts novos usam sync_meeting_to_crm). mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?, newContact?, task?, objection?} — body é o rascunho real de resposta (único campo obrigatório); contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real; newContact/task/objection são extrações reais opcionais do mesmo e-mail, nunca inventadas. sync_meeting_to_crm: {items?, newContacts?, objections?, stageChangeSuggestion?} — TODOS os campos são opcionais, mas pelo menos um precisa estar presente; items é a mesma forma de create_meeting_action_items; stageChangeSuggestion={toStageId, toStageName, reason} e toStageId TEM que vir de list_opportunity_stage_options, nunca inventado.",
+            "create_task: {title, description?, dueInDays?}. update_lead_field: {field:'contact_name', value} — value deve vir de um dado REAL já lido por uma ferramenta, nunca inventado. create_meeting_action_items: {items:[{title, description?, dueInDays?}, ...]} — um item real por ação/decisão encontrada (mantido por compatibilidade retroativa; prompts novos usam sync_meeting_to_crm). mark_opportunity_at_risk: {reason, opportunityId?} — opportunityId só quando a execução não tem uma oportunidade como alvo direto. draft_communication_reply: {body, contactUpdate?, newContact?, task?, objection?} — body é o rascunho real de resposta (único campo obrigatório); contactUpdate só quando a assinatura real trouxer telefone/cargo divergente do já cadastrado, email deve ser EXATAMENTE o do remetente real; newContact/task/objection são extrações reais opcionais do mesmo e-mail, nunca inventadas. sync_meeting_to_crm: {items?, newContacts?, objections?, stageChangeSuggestion?} — TODOS os campos são opcionais, mas pelo menos um precisa estar presente; items é a mesma forma de create_meeting_action_items; stageChangeSuggestion={toStageId, toStageName, reason} e toStageId TEM que vir de list_opportunity_stage_options, nunca inventado. create_lead: {leadContactName?, leadChannelHandle, leadMessage} — SÓ quando a execução não teve uma empresa real como alvo (`get_company` deu erro) E a mensagem real contiver um sinal CONCRETO de oportunidade comercial nova (pedido de proposta/orçamento, projeto, produto/serviço de interesse claro — nunca uma saudação genérica); leadChannelHandle TEM que ser o e-mail EXATO do remetente real da mensagem lida (nunca outro, nunca inventado); leadMessage é o resumo real e objetivo do que a mensagem pede/menciona, sempre citando o dado real. Nasce SEM empresa vinculada de propósito (mesmo modelo de `leads`, que não exige empresa) — o humano qualifica e vincula depois.",
           properties: {
             title: { type: "string" },
             description: { type: "string" },
             dueInDays: { type: "number" },
             field: { type: "string", enum: ["contact_name", "phone", "title"] },
             value: { type: "string" },
+            leadContactName: { type: "string", description: "Nome real do remetente (create_lead), quando conhecido." },
+            leadChannelHandle: { type: "string", description: "E-mail EXATO do remetente real da mensagem lida (create_lead) — nunca outro." },
+            leadMessage: { type: "string", description: "Resumo real e objetivo do sinal de oportunidade encontrado na mensagem (create_lead) — cite o que foi pedido/mencionado, nunca invente." },
             items: {
               type: "array",
               maxItems: 20,
@@ -1907,22 +1919,39 @@ async function executeReadToolGetLatestInboundMessage(db: Kysely<Database>, inpu
   // de um e-mail anormalmente grande — nunca trunca no meio de um corpo normal.
   const MAX_BODY_CHARS = 12_000;
   return withTenant(db, { organizationId }, async (trx) => {
-    let companyId: string | null = null;
-    if (input.targetType === "company") companyId = input.targetId;
-    else if (input.targetType === "lead" && input.targetId) {
-      const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
-      companyId = lead?.convertedCompanyId ?? null;
-    }
-    if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
+    const communicationColumns = ["id", "contact_email as contactEmail", "contact_name as contactName", "contact_phone as contactPhone", "channel"] as const;
+    let communication: { id: string; contactEmail: string | null; contactName: string | null; contactPhone: string | null; channel: string } | undefined;
 
-    // Fase 1 do doc 20, entregável 4 — a conversa REAL que disparou esta execução, quando o
-    // gatilho a conhece. "A mais recente da empresa" continua como fallback (execução manual
-    // pela tela, e todo `ai_run` criado antes desta fase), mas deixou de ser a única opção: era
-    // ela que fazia o agente ler a thread de e-mail ao ser disparado por uma mensagem de
-    // WhatsApp, numa empresa com as duas ativas.
-    const communicationBase = trx.selectFrom("communications").select(["id", "contact_email as contactEmail", "contact_name as contactName", "contact_phone as contactPhone", "channel"]).where("company_id", "=", companyId);
-    const communication = await (input.communicationId ? communicationBase.where("id", "=", input.communicationId) : communicationBase.orderBy("last_message_at", "desc")).limit(1).executeTakeFirst();
-    if (!communication) return { note: "empresa alvo ainda não tem nenhuma comunicação real" };
+    // Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — `communicationId` real,
+    // quando o gatilho o conhece, identifica a conversa SOZINHO: passou a ser o caminho
+    // primário porque uma thread nova de webmail público (ou domínio novo sob teto de volume)
+    // nunca resolve empresa (`resolveOrCreateCompanyByDomain`), e antes desta correção isso
+    // fazia este tool devolver erro e o agente nunca conseguir ler o e-mail que já tinha
+    // chegado — o próprio descarte silencioso que motivou a correção. `withTenant` já garante
+    // o escopo por organização; não precisa (e não deve) também exigir empresa.
+    if (input.communicationId) {
+      communication = await trx.selectFrom("communications").select(communicationColumns).where("id", "=", input.communicationId).executeTakeFirst();
+      if (!communication) return { note: "a comunicação real informada pelo gatilho não foi encontrada" };
+    } else {
+      // Sem `communicationId` (execução manual pela tela, ou `ai_run` anterior à Fase 1 do doc
+      // 20): único caso em que ainda precisamos de uma empresa para adivinhar "a comunicação
+      // mais recente dela".
+      let companyId: string | null = null;
+      if (input.targetType === "company") companyId = input.targetId;
+      else if (input.targetType === "lead" && input.targetId) {
+        const lead = await trx.selectFrom("leads").select(["converted_company_id as convertedCompanyId"]).where("id", "=", input.targetId).executeTakeFirst();
+        companyId = lead?.convertedCompanyId ?? null;
+      }
+      if (!companyId) return { error: "alvo não tem uma empresa real associada — nenhuma mensagem real para ler" };
+      communication = await trx
+        .selectFrom("communications")
+        .select(communicationColumns)
+        .where("company_id", "=", companyId)
+        .orderBy("last_message_at", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      if (!communication) return { note: "empresa alvo ainda não tem nenhuma comunicação real" };
+    }
 
     const message = await trx
       .selectFrom("communication_messages")

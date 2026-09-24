@@ -274,6 +274,8 @@ export class AiActionExecutorService {
         return this.executeSyncMeetingToCrm(ctx, aiRunId, actionArgs);
       case "merge_duplicate_company":
         return this.executeMergeDuplicateCompany(ctx, aiRunId, actionArgs);
+      case "create_lead":
+        return this.executeCreateLead(ctx, aiRunId, actionArgs);
       default:
         return {
           status: "falha_execucao",
@@ -325,6 +327,88 @@ export class AiActionExecutorService {
       status: "executado",
       output: { createdTaskId: task.id, title },
       effects: [this.deleteEffect(ctx, "tasks", task.id)],
+    };
+  }
+
+  /**
+   * Fase 14 Tema 3 (correção do descarte silencioso, 23/09/2026) — o agente Comunicação, sem
+   * empresa real como alvo (webmail público ou domínio novo sob teto de volume,
+   * `imap-sync.ts::resolveOrCreateCompanyByDomain`), não tem onde persistir um rascunho de
+   * resposta (`draft_communication_reply` precisa de uma comunicação já escopada por empresa),
+   * mas ainda PODE propor a leitura real que fez: se a mensagem contém um sinal concreto de
+   * oportunidade comercial nova, cria um `lead` real (doc 05 §10) — a MESMA entidade que já
+   * modela "sinal comercial sem empresa qualificada ainda" no resto do produto, sem exigir
+   * `companyId` nenhum (`LeadsService.create`). O humano qualifica/converte depois pela tela
+   * (`LeadsService.convert`), exatamente como as palavras do dono: "o usuário deverá fazer o
+   * preenchimento".
+   *
+   * `channelHandle` é conferido contra o e-mail REAL do remetente da comunicação que originou a
+   * execução (`ctx.communicationId`) — mesma disciplina de nunca confiar num identificador que
+   * vem só do modelo (ver `resolveContactIdentity` acima) — um valor que não bate é descartado,
+   * nunca gravado como está.
+   *
+   * Sem entrada em `ai_action_undo_log` de propósito (`ACTION_TYPE_AUDIT` declara
+   * `undoVerdict: 'nao_reverte'` para este actionType): `AiActionsService.undo` só sabe
+   * reverter `leads` por campo (`update_lead_field`), nunca por criação — gravar a entrada
+   * aqui só produziria um botão "desfazer" que a tela mostraria e que sempre recusaria (409).
+   * Desfazer manual (excluir o lead pela tela) continua disponível, como para qualquer lead.
+   */
+  private async executeCreateLead(
+    ctx: AiActionExecutionContext,
+    _aiRunId: string,
+    actionArgs: Record<string, unknown>,
+  ): Promise<AiActionExecutionResult> {
+    const channelHandle =
+      typeof actionArgs.leadChannelHandle === "string" ? actionArgs.leadChannelHandle.trim() : "";
+    const message = typeof actionArgs.leadMessage === "string" ? actionArgs.leadMessage.trim() : "";
+    if (!channelHandle || !message) {
+      return {
+        status: "falha_execucao",
+        errorMessage: "create_lead: leadChannelHandle/leadMessage real ausente",
+        effects: [],
+      };
+    }
+    if (!ctx.communicationId) {
+      return {
+        status: "falha_execucao",
+        errorMessage: "create_lead: aprovação sem comunicação relacionada",
+        effects: [],
+      };
+    }
+    // Fase 14 Tema 3 — `findByIdForAiExecution`, SEM filtro de `company_id` (ao contrário de
+    // `resolveTargetCommunication`/`findForAiExecution`, usados por `draft_communication_reply`):
+    // é exatamente o caso em que não existe empresa para conferir.
+    const communication = await this.communications.findByIdForAiExecution(
+      ctx.tenantContext,
+      ctx.communicationId,
+    );
+    if (
+      !communication ||
+      !communication.contactEmail ||
+      communication.contactEmail.toLowerCase() !== channelHandle.toLowerCase()
+    ) {
+      return {
+        status: "falha_execucao",
+        errorMessage: "create_lead: leadChannelHandle não bate com o remetente real da comunicação",
+        effects: [],
+      };
+    }
+    const contactName =
+      typeof actionArgs.leadContactName === "string" && actionArgs.leadContactName.trim()
+        ? actionArgs.leadContactName.trim()
+        : undefined;
+
+    const lead = await this.leads.create(ctx.tenantContext, {
+      origin: "email",
+      channelHandle: communication.contactEmail,
+      contactName,
+      message,
+    });
+
+    return {
+      status: "executado",
+      output: { createdLeadId: lead.id, channelHandle: communication.contactEmail },
+      effects: [],
     };
   }
 

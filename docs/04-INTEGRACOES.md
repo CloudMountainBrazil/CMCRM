@@ -48,6 +48,7 @@ Medido no código (`apps/api/src/modules/integrations/`, `production/infra/tempo
 - **Direção**: CMCRM chama (SMTP, outbound) e busca (IMAP, polling — workaround por ausência de push, comentário do inventário de código).
 - **Credencial**: armazenada encriptada na tabela `integrations` (chave `INTEGRATIONS_TOKEN_ENCRYPTION_KEY`), por integração — não há uma única credencial global de e-mail.
 - **O que quebra se cair**: atraso de até um ciclo de polling para novo e-mail aparecer no CMCRM; envio falho não é retentado automaticamente fora do que o Temporal já cobrir (não verificado em detalhe).
+- **Disparo do agente de IA (`comunicacao`), corrigido 23/09/2026 (ver `06-LICOES.md`)**: dispara sempre que a mensagem é a 1ª de uma thread nova (`isNewThread`), independente do domínio do remetente resolver empresa ou não — antes só disparava quando resolvia, então webmail público (`PUBLIC_WEBMAIL_DOMAINS`) nunca era lido pela IA. Bloqueio anticolisão de empresa por domínio de webmail público continua intacto (`resolveOrCreateCompanyByDomain`); sem empresa, a execução roda com `target_type`/`target_id` nulos (mesmo padrão do agente `analise-ia`) e pode propor `create_lead` (lead real sem empresa, humano qualifica depois) em vez de `draft_communication_reply`. Teto de volume dedicado: `COMPANYLESS_AI_TRIGGERS_PER_HOUR_LIMIT` (20/hora por organização, contado em `ai_runs`), mesmo padrão de `DRAFT_COMPANIES_PER_HOUR_LIMIT` já existente neste arquivo.
 
 ## Keycloak — integração removida
 
