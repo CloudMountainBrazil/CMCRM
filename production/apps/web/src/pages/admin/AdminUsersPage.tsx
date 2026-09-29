@@ -2,6 +2,8 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useEffect, useState } from "react";
 import { Badge, SectionCard, SkeletonStack, Tabs } from "design-system";
+import { KeyRound, ShieldCheck, Users, UsersRound } from "lucide-react";
+
 import {
   listCapabilities,
   listPermissionProfiles,
@@ -146,6 +148,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
           {
             value: "lista",
             label: "Usuários",
+            icon: <Users />,
             content: (
               <div className="overflow-x-auto rounded-ds border border-border">
                 <table className="w-full border-collapse font-sans text-xs">
@@ -234,6 +237,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
           {
             value: "perfis",
             label: "Perfis de acesso",
+            icon: <ShieldCheck />,
             content: (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-end">
@@ -308,6 +312,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
           {
             value: "equipes",
             label: "Equipes",
+            icon: <UsersRound />,
             content: (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-end">
@@ -342,6 +347,7 @@ export function AdminUsersPage({ initialTab = "lista" }: AdminUsersPageProps) {
           {
             value: "senha",
             label: "Política de senha",
+            icon: <KeyRound />,
             /**
              * F3 do doc 17 (01/09/2026) — a política de senha da organização.
              *
