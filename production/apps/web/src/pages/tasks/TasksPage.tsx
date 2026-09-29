@@ -12,10 +12,10 @@ import {
   KpiCard,
   KpiRow,
   PAGE_FRAME,
-  PageHeader,
   Select,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import {
   bulkUpdateTasks,
@@ -333,21 +333,20 @@ export function TasksPage() {
     );
   }
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : taskCountLabel(tasks.length),
+    actions: (
+      <CreateTaskDialog
+        onCreated={() => {
+          refetch();
+          setFeedback("Tarefa criada.");
+        }}
+      />
+    ),
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Tarefas"
-        subtitle={loading ? "Carregando…" : taskCountLabel(tasks.length)}
-        actions={
-          <CreateTaskDialog
-            onCreated={() => {
-              refetch();
-              setFeedback("Tarefa criada.");
-            }}
-          />
-        }
-      />
-
       {feedback ? <p className="font-sans text-[12px] text-text-soft">{feedback}</p> : null}
 
       {loading ? null : (

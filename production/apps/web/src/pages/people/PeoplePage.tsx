@@ -10,10 +10,10 @@ import {
   KpiCard,
   KpiRow,
   PAGE_FRAME,
-  PageHeader,
   SectionCard,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useResumoDeFaixa } from "../../shared/useResumoDeFaixa.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -222,18 +222,15 @@ export function PeoplePage() {
   /** Mesma ligação a `generation` de `CompaniesPage`: criar contato muda os contadores. */
   const summary = useResumoDeFaixa<PeopleSummaryDto>(getPeopleSummary, generation);
 
+  usePageChrome({
+    subtitle: loading
+      ? "Carregando…"
+      : `${people.length} ${people.length === 1 ? "registro" : "registros"}`,
+    actions: <CreatePersonDialog onCreated={() => setGeneration((g) => g + 1)} />,
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Pessoas"
-        subtitle={
-          loading
-            ? "Carregando…"
-            : `${people.length} ${people.length === 1 ? "registro" : "registros"}`
-        }
-        actions={<CreatePersonDialog onCreated={() => setGeneration((g) => g + 1)} />}
-      />
-
       <FaixaDeCompletude summary={summary} />
 
       <FilterBar

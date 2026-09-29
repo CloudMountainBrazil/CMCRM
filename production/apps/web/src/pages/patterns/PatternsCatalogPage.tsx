@@ -7,6 +7,7 @@ import {
   PageHeader,
   SectionCard,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { formatCurrencyBRL } from "../../shared/currency.js";
 import {
   formatCompactNumber,
@@ -39,19 +40,17 @@ import { formatEventDateTime, formatRelativeDays } from "../../shared/datetime.j
 export function PatternsCatalogPage() {
   const score = formatScore(48);
 
+  usePageChrome({
+    subtitle: "Os padrões de composição do CMCRM, renderizados pelo build real desta aplicação.",
+    actions: (
+      <Button variant="secondary" onClick={() => window.print()}>
+        Imprimir
+      </Button>
+    ),
+  });
+
   return (
     <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8" data-testid="patterns-catalog">
-      <PageHeader
-        eyebrow="Fundação de interface"
-        title="Catálogo de padrões"
-        subtitle="Os padrões de composição do CMCRM, renderizados pelo build real desta aplicação."
-        actions={
-          <Button variant="secondary" onClick={() => window.print()}>
-            Imprimir
-          </Button>
-        }
-      />
-
       <SectionCard
         title="Cabeçalho de página"
         description="Ordem fixa: contexto, título, linha de contexto e ações à direita. Não aceita conteúdo livre."
