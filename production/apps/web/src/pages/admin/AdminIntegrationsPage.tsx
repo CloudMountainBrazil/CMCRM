@@ -5,6 +5,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge, Button, Dialog, Field, Input, SkeletonStack, Tabs } from "design-system";
+import { ArrowLeftRight, Calendar, Mail, Puzzle } from "lucide-react";
+
 import { ApiError } from "../../api/client.js";
 import {
   clearCalendarCallbackFlags,
@@ -262,6 +264,7 @@ export function AdminIntegrationsPage() {
           {
             value: "email",
             label: "E-mail",
+            icon: <Mail />,
             content: (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {/* eslint-disable-next-line sonarjs/cognitive-complexity -- achado fora do escopo da Fase 2.5 (doc 18 §2.5/§4.3: só as 4 funções 63/55/46/45 foram decompostas nesta fase; cc18 não estava na lista original e fica registrado como dívida explícita, não corrigido em silêncio). */}
@@ -358,6 +361,7 @@ export function AdminIntegrationsPage() {
           {
             value: "calendario",
             label: "Calendário",
+            icon: <Calendar />,
             content: (
               <div className="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans text-xs text-text-soft">
@@ -381,6 +385,7 @@ export function AdminIntegrationsPage() {
           {
             value: "outras",
             label: "Outras integrações",
+            icon: <Puzzle />,
             content: (
               <OtherIntegrationsTab
                 canConfigure={isOrgAdmin}
@@ -391,6 +396,7 @@ export function AdminIntegrationsPage() {
           {
             value: "presales",
             label: "PreSales",
+            icon: <ArrowLeftRight />,
             /*
              * F14 (feedback do dono, `fleet-manager:docs/cdc/16-integracao-cmcrm-presales.md`):
              * o estado do par com o PreSales é da INSTALAÇÃO (D01 — declarado no CMSaaS, nunca

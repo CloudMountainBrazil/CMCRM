@@ -155,9 +155,10 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
   test("nav do App Shell mostra exatamente um item ativo, batendo com a seção atual", async ({ page, request }) => {
     await bootstrapAndLogin(page, request, "nav", "46.555.666/0001-79");
 
-    // Escopado a `header nav` (o cabeçalho do App Shell): `AdminLayout` tem seu próprio
-    // sub-nav de abas com `aria-current` (achado real desta fase) — um seletor `nav
-    // [aria-current]` genérico bateria duas vezes em qualquer rota /app/admin/*.
+    // A navegação virou menu de topo (barra lateral não existe mais) — escopado a
+    // `nav[aria-label="Navegação principal"]`: `AdminLayout` tem seu próprio sub-nav de
+    // abas com `aria-current` (achado real desta fase) — um seletor `[aria-current]`
+    // genérico bateria duas vezes em qualquer rota /app/admin/*.
     const navChecks: Array<[string, string]> = [
       ["/app/today", "Meu Dia"],
       ["/app/companies", "Empresas"],
@@ -169,7 +170,7 @@ test.describe("Fase 14 — navegação, guards e responsividade contra API/sess�
     for (const [path, expectedLabel] of navChecks) {
       await test.step(`nav ativo em ${path}`, async () => {
         await page.goto(path);
-        const active = page.locator('aside').first().locator('[aria-current="page"]');
+        const active = page.locator('nav[aria-label="Navegação principal"]').locator('[aria-current="page"]');
         await expect(active).toHaveCount(1);
         await expect(active).toHaveText(expectedLabel);
       });

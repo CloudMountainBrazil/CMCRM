@@ -105,3 +105,20 @@ a stakeholder (`company_people`, `link_type = 'socio'`), nunca `opportunity_stak
 diretamente — a confirmação continua exigindo o clique real do vendedor
 (`StakeholdersService.confirm`, migration 0079). Quem quiser medir "cobertura de stakeholders"
 incluindo candidatos ainda não confirmados precisa somar as duas fontes; hoje nenhum KPI faz isso.
+
+## Tabs vira variante única em pílula (tarefa A1, doc 19) — contrato pronto para A3/A4, 28/09/2026
+
+`packages/design-system/src/components/Tabs/Tabs.tsx` perdeu a prop `variant` ("underline"/"dock"):
+decisão do dono de estilo único, pílula com lâmpada deslizante (`motion`, `layoutId`), lista com
+`overflow-x-auto` e triggers `flex-shrink-0` (11-12 abas em Oportunidade/Relatórios estouram
+1280px). `value`/`onValueChange` (modo controlado, usado por `ReportsPage` e
+`AdminAiUsagePage`) e `icon`/`hideLabelVisually` ficaram intactos. Prop nova, `fillHeight?:
+boolean` (padrão `false`): quando `true`, Root/List/Content viram coluna flex com `min-h-0`
+para o `TabsContent` ativo herdar altura do painel pai e rolar dentro dele — existe para a tarefa
+A4 (Comunicações, hoje fora do componente por causa disso).
+
+Única página já ajustada nesta entrega: `CompanyDetailPage.tsx` (só tinha a linha `variant="dock"`
+removida — era a única consumidora do variant morto). **Pendente, tarefa A3**: as 9 telas
+inconsistentes continuam com o visual antigo até serem migradas para o componente novo; nenhuma
+delas quebra hoje porque nenhuma passava `variant` explicitamente além de `CompanyDetailPage`.
+**Pendente, tarefa A4**: consumir `fillHeight` em Comunicações.

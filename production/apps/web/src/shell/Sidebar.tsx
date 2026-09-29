@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
-import { DropdownMenu } from "radix-ui";
-import { signOut } from "../auth/sessao.js";
 import { ALL_NAV_ITEMS, NAV_ADMIN, NAV_GROUPS, NAV_TOP, type NavItem } from "./nav.js";
-import type { NavCounts, ShellOrganization, ShellUser } from "./useSession.js";
-import { CollapseIcon, MoreIcon, OrgMark } from "./icons.js";
+import type { NavCounts, ShellOrganization } from "./useSession.js";
+import { CollapseIcon, OrgMark } from "./icons.js";
 
 export interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   organization: ShellOrganization | null;
-  user: ShellUser | null;
   navCounts: NavCounts;
   /**
    * Fase 3 do doc 14 (escopo 4, D21), reduzido pela F4 do doc 16 (D37): gate de
@@ -106,11 +103,6 @@ function estaAtivo(
   return rotuloCanonicoPorPath.get(item.path) === item.label;
 }
 
-function initials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? "") + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
-}
-
 function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isActive: boolean }) {
   const Icon = item.icon;
   const navigate = useNavigate();
@@ -149,87 +141,24 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
 }
 
 /**
- * Rodapé da barra: quem está usando o produto, e o menu da conta.
- *
- * Componente próprio desde a Fase 7 do doc 19 — não por tamanho, por assunto: ele só depende
- * de `user` e de a barra estar recolhida, e não participa de nenhuma decisão de navegação.
- */
-function RodapeDoUsuario({ user, recolhida }: { user: ShellUser | null; recolhida: boolean }) {
-  const navigate = useNavigate();
-  return (
-    <div className="flex flex-shrink-0 items-center gap-2 border-t border-border p-2.5">
-      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
-        {user ? initials(user.name) : "…"}
-      </div>
-      {!recolhida ? (
-        <div className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-sans text-[13px] font-semibold text-text">
-            {user?.name ?? "Carregando…"}
-          </span>
-          <span className="truncate font-sans text-[11.5px] text-text-muted">
-            {user?.email ?? ""}
-          </span>
-        </div>
-      ) : null}
-      {!recolhida ? (
-        <DropdownMenu.Root>
-          <DropdownMenu.Trigger asChild>
-            <button
-              type="button"
-              aria-label="Menu do usuário"
-              className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
-            >
-              <MoreIcon />
-            </button>
-          </DropdownMenu.Trigger>
-          <DropdownMenu.Portal>
-            <DropdownMenu.Content
-              align="end"
-              className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
-            >
-              <DropdownMenu.Item
-                onSelect={() => {
-                  void navigate({ to: "/app/my-account" });
-                }}
-                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
-              >
-                Minha conta
-              </DropdownMenu.Item>
-              <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
-                Ajuda
-              </DropdownMenu.Item>
-              <DropdownMenu.Separator className="my-1 h-px bg-border" />
-              <DropdownMenu.Item
-                onSelect={() => {
-                  void signOut();
-                }}
-                className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
-              >
-                Sair
-              </DropdownMenu.Item>
-            </DropdownMenu.Content>
-          </DropdownMenu.Portal>
-        </DropdownMenu.Root>
-      ) : null}
-    </div>
-  );
-}
-
-/**
  * Sidebar do App Shell real (Fase 0 do plano de fidelidade de interface),
- * adaptado de `prototype/apps/web/src/shell/Sidebar.tsx`: mantém toda a
- * estrutura visual (grupos, active state, badges de contador, avatar com
- * iniciais, menu do usuário), mas troca os tipos mock (`Organization`/
- * `Session`/`User` de `mock-data`) pelos tipos reais de `useSession.ts`, e
- * remove a interação de "trocar organização simulada" — produção não tem
- * multi-org por sessão, então mostra só o nome real da organização, sem
- * dropdown de troca.
+ * adaptado de `prototype/apps/web/src/shell/Sidebar.tsx`: mantém a estrutura
+ * visual (grupos, active state, badges de contador), mas troca os tipos mock
+ * (`Organization`/`Session`/`User` de `mock-data`) pelos tipos reais de
+ * `useSession.ts`, e remove a interação de "trocar organização simulada" —
+ * produção não tem multi-org por sessão, então mostra só o nome real da
+ * organização, sem dropdown de troca.
+ *
+ * Tarefa B2 (remoção da barra lateral): o rodapé de usuário (avatar, nome,
+ * menu da conta — antiga `RodapeDoUsuario`) migrou para `Topbar.tsx`, junto
+ * de tema/notificações/ajuda. Este componente não é mais montado por
+ * `AppShellLayout.tsx` (que agora usa `TopNav.tsx`); segue aqui até a
+ * remoção do arquivo, decisão de fecho que não é desta tarefa.
  */
 export function Sidebar({
   collapsed,
   onToggleCollapse,
   organization,
-  user,
   navCounts,
   presalesConfigured,
 }: SidebarProps) {
@@ -381,8 +310,6 @@ export function Sidebar({
       <div className="px-2 pb-1">
         <NavLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} />
       </div>
-
-      <RodapeDoUsuario user={user} recolhida={effectiveCollapsed} />
     </aside>
   );
 }

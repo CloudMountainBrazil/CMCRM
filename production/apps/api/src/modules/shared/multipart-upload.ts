@@ -247,6 +247,61 @@ export async function readUploads(
   return uploads;
 }
 
+export interface FieldsAndUpload<TField extends string> {
+  fields: Partial<Record<TField, string>>;
+  upload?: UploadedFile;
+}
+
+/**
+ * Variante de `readUploads` para o único caso em que texto e arquivo têm de vir JUNTOS no
+ * CORPO — não por query string (achado de segurança, `report-problem`). `description` ali é
+ * texto livre digitado por um humano — mensagem de exceção colada, às vezes com um `Bearer`
+ * dentro — e por query string ela vaza ANTES de a redação de `redact-secrets` rodar dentro da
+ * aplicação: fica em claro no log de acesso do servidor, no log do proxy reverso, no histórico
+ * do navegador e no cabeçalho `Referer`. Corpo (multipart, ao lado do anexo) não tem esse
+ * vazamento e não tem o limite de tamanho de uma URL.
+ *
+ * Uma ÚNICA passada por `request.parts()` — o corpo multipart é um stream, não dá para ler duas
+ * vezes, então não compõe com `readUploads`/`readSingleUpload` na mesma requisição. No máximo 1
+ * arquivo; o campo de arquivo pode vir em qualquer ordem em relação aos campos de texto (ao
+ * contrário do `.fields` de `request.files()`, que só enxerga campo declarado ANTES do arquivo
+ * no stream).
+ */
+export async function readFieldsAndUpload<TField extends string>(
+  request: FastifyRequest,
+  db: Kysely<Database>,
+  tenantContext: TenantContext | null,
+  fieldNames: readonly TField[],
+  profile: UploadProfile,
+): Promise<FieldsAndUpload<TField>> {
+  const limitBytes = await resolveUploadLimitBytes(db, tenantContext);
+  const fields: Partial<Record<TField, string>> = {};
+  let upload: UploadedFile | undefined;
+
+  for await (const part of request.parts()) {
+    if (part.type === "field") {
+      if ((fieldNames as readonly string[]).includes(part.fieldname)) {
+        fields[part.fieldname as TField] = String(part.value);
+      }
+      continue;
+    }
+    if (upload) {
+      throw new BadRequestException("no máximo 1 arquivo por envio");
+    }
+    assertAllowed(profile, { fileName: part.filename, mimeType: part.mimetype });
+    const buffer = await part.toBuffer();
+    if (buffer.byteLength > limitBytes) {
+      throw new PayloadTooLargeException(
+        `"${part.filename}" tem ${(buffer.byteLength / 1024 / 1024).toFixed(1)}MB e o limite ` +
+          `desta organização é ${(limitBytes / 1024 / 1024).toFixed(0)}MB`,
+      );
+    }
+    upload = { fileName: part.filename, declaredMimeType: part.mimetype, data: buffer };
+  }
+
+  return { fields, upload };
+}
+
 /** Atalho para os pontos que ainda recebem um arquivo por requisição. */
 export async function readSingleUpload(
   request: FastifyRequest,
