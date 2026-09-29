@@ -122,3 +122,50 @@ removida — era a única consumidora do variant morto). **Pendente, tarefa A3**
 inconsistentes continuam com o visual antigo até serem migradas para o componente novo; nenhuma
 delas quebra hoje porque nenhuma passava `variant` explicitamente além de `CompanyDetailPage`.
 **Pendente, tarefa A4**: consumir `fillHeight` em Comunicações.
+
+## `PageHeader` sai das telas de lista/painel — ordem do dono, 29/09/2026 (em andamento)
+
+Ordem do dono, verbatim: "primeira coisa, em todas as telas que tiverem isso remova, é
+redundante, a area de trabalho é uma area nobre". Medição que motivou: em `/app/today`, "Meu
+Dia" aparecia 3× na mesma tela (item ativo do `TopNav`, `pageTitle` da `Topbar`, `<h1>` do
+`PageHeader`) — o bloco de título (`packages/design-system/src/components/PageHeader/
+PageHeader.tsx`) ocupava ~50px e empurrava o conteúdo real para y≈194 num `<main>` que começa em
+112. Das **16 telas** que usam `PageHeader`, só **13 são de lista/painel** (título repete o nome
+da rota) e entram nesta remoção; as **3 de detalhe** (`CompanyDetailPage`, `OpportunityDetailPage`,
+`EconomicGroupDetailPage` — reconhecíveis por passarem `eyebrow`, ex. `eyebrow="Empresa"`) **não
+mudam**: ali o título é o nome do registro, não da rota, e não é redundante. `PageHeader`
+continua existindo no design system, só de uso restrito às 3 telas de detalhe.
+
+Mecanismo novo, `apps/web/src/shell/PageChromeContext.tsx`: um `PageChromeProvider` (montado uma
+vez por `AppShellLayout`) guarda um *external store* (não `useState` de contexto) — subtítulo e
+ações publicados por uma página não re-renderizam `AppShellLayout`/`<Outlet />`, só a `Topbar`,
+que assina via `useSyncExternalStore`. Isto evita o loop óbvio de um `Provider` cujo valor muda a
+cada publicação (a página republica no próximo render, que o `Provider` causou, ad infinitum).
+Cada tela chama `usePageChrome({ subtitle, actions })`; a `Topbar` (`apps/web/src/shell/
+Topbar.tsx`) passou a renderizar o subtítulo ao lado de `pageTitle` (separador "·", trunca com
+reticências) e as ações à esquerda do bloco "Criar/usuário" — que **nunca** cede espaço; quem
+cede é o subtítulo, depois a busca. Provado em 1850px (subtítulo e ações cabem inteiros) e em
+950px de estresse (subtítulo trunca, "Criar"/ações continuam inteiros, sem quebrar em duas
+linhas).
+
+Efeito colateral de teste: como as ações migraram da árvore da própria página para a `Topbar`
+(fora do que um teste de unidade da página sozinha renderiza), testes que clicavam num botão de
+ação via `render(<Página />)` direto param de encontrá-lo. Criado `apps/web/src/shell/
+renderWithPageChrome.tsx` — envolve a página num `PageChromeProvider` + um `ChromeSlot` mínimo
+que só existe para o botão ter onde aparecer no DOM do teste, sem montar o shell inteiro.
+`TodayPage.test.tsx` foi o primeiro a migrar para ele; as 5 asserções que usavam `getByText("Meu
+Dia")` como sinal de "carregou" viraram `getByText("Central de pendências")` (texto que não saiu
+da própria página); a asserção que checava `getByRole("heading", { name: "Meu Dia" })` no estado
+de erro foi removida — a garantia de "a tela continua identificável mesmo sem dado" passou a ser
+estrutural (a `Topbar` do shell nunca desmonta quando a página falha), não mais algo que
+`TodayPage` sozinha prova.
+
+**Feito nesta entrega:** mecanismo completo + `TodayPage.tsx` migrada (piloto), provado no
+navegador nas duas larguras.
+**Pendente:** as outras 12 telas de lista/painel — `AdminLayout.tsx` (cobre de uma vez todas as
+~20 sub-páginas de Administração, já que o `PageHeader` ali é renderizado pelo layout
+compartilhado, não por cada página), `CompaniesPage`, `LeadsPage`, `MeetingsPage`,
+`MessagesPage`, `MyAccountPage`, `OpportunitiesPage`, `PatternsCatalogPage` (2 ocorrências, uma é
+o próprio exemplo do catálogo — não confundir com o card de exemplo de `eyebrow="Empresa"`, que é
+documentação do padrão e não deve virar exemplo de remoção), `PeoplePage`, `PipelinePage` (2
+ocorrências, uma no estado de erro), `ReportsPage`, `TasksPage`.

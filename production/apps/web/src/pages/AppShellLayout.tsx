@@ -3,6 +3,7 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
+import { PageChromeProvider } from "../shell/PageChromeContext.js";
 import { ReportProblemButton } from "../shell/ReportProblemButton.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { ShellNotices } from "../shell/ShellNotices.js";
@@ -86,36 +87,38 @@ export function AppShellLayout() {
   }
 
   return (
-    <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
-      <TopNav navCounts={navCounts} presalesConfigured={presalesConfigured} />
-      <Topbar
-        pageTitle={pageTitle}
-        onOpenSearch={() => setSearchOpen(true)}
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        onOpenCopilot={() => setCopilotOpen(true)}
-        copilotOpen={copilotOpen}
-        copilotPending={copilotPending}
-        user={user}
-      />
-      {/*
-        Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
-        conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
-        visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
-      */}
-      <ShellNotices />
-      <main className="flex-1 overflow-y-auto">
-        <Outlet />
-      </main>
-      {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
-      <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
-      <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
-      <CopilotWidget
-        user={user}
-        open={copilotOpen}
-        onOpenChange={setCopilotOpen}
-        onPendingChange={setCopilotPending}
-      />
-    </div>
+    <PageChromeProvider>
+      <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
+        <TopNav navCounts={navCounts} presalesConfigured={presalesConfigured} />
+        <Topbar
+          pageTitle={pageTitle}
+          onOpenSearch={() => setSearchOpen(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          onOpenCopilot={() => setCopilotOpen(true)}
+          copilotOpen={copilotOpen}
+          copilotPending={copilotPending}
+          user={user}
+        />
+        {/*
+          Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
+          conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
+          visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
+        */}
+        <ShellNotices />
+        <main className="flex-1 overflow-y-auto">
+          <Outlet />
+        </main>
+        {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
+        <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
+        <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
+        <CopilotWidget
+          user={user}
+          open={copilotOpen}
+          onOpenChange={setCopilotOpen}
+          onPendingChange={setCopilotPending}
+        />
+      </div>
+    </PageChromeProvider>
   );
 }

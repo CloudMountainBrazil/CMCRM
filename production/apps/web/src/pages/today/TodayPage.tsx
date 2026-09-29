@@ -13,11 +13,11 @@ import {
   KpiRow,
   MeterTile,
   PAGE_FRAME,
-  PageHeader,
   PipelineFunnelChart,
   SectionCard,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   generateDailyBriefing,
   getDigestPreferences,
@@ -1126,6 +1126,33 @@ function PersonalizationPanel({
   );
 }
 
+/** Fora do componente para não somar à complexidade cognitiva de `TodayPage`. */
+function formatMeuDiaSubtitle(data: TodayOverviewDto | null): string {
+  if (!data) return "Painel do dia";
+  const dataFormatada = new Date(data.generatedAt).toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    timeZone: "America/Sao_Paulo",
+  });
+  const visao = data.role.isManager ? " · visão de gestor" : " · visão de vendedor";
+  return `${dataFormatada}${visao}`;
+}
+
+function PersonalizarBlocosButton({
+  customizing,
+  onToggle,
+}: {
+  customizing: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <Button variant="secondary" onClick={onToggle}>
+      {customizing ? "Fechar personalização" : "Personalizar blocos"}
+    </Button>
+  );
+}
+
 export function TodayPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<TodayOverviewDto | null>(null);
@@ -1136,6 +1163,16 @@ export function TodayPage() {
   const [digestPrefs, setDigestPrefs] = useState<DigestPreferencesDto | null>(null);
   const [digestBusy, setDigestBusy] = useState(false);
   const [digestError, setDigestError] = useState<string | null>(null);
+
+  usePageChrome({
+    subtitle: formatMeuDiaSubtitle(data),
+    actions: data ? (
+      <PersonalizarBlocosButton
+        customizing={customizing}
+        onToggle={() => setCustomizing((current) => !current)}
+      />
+    ) : undefined,
+  });
 
   const load = useCallback(async () => {
     return getTodayOverview();
@@ -1277,7 +1314,6 @@ export function TodayPage() {
      */
     return (
       <div className={PAGE_FRAME}>
-        <PageHeader title="Meu Dia" subtitle="Painel do dia" />
         <InlineError message={error ?? "Não foi possível carregar o Meu Dia."} variant="banner" />
       </div>
     );
@@ -1299,21 +1335,6 @@ export function TodayPage() {
 
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Meu Dia"
-        subtitle={`${new Date(data.generatedAt).toLocaleDateString("pt-BR", {
-          weekday: "long",
-          day: "2-digit",
-          month: "long",
-          timeZone: "America/Sao_Paulo",
-        })}${role.isManager ? " · visão de gestor" : " · visão de vendedor"}`}
-        actions={
-          <Button variant="secondary" onClick={() => setCustomizing((current) => !current)}>
-            {customizing ? "Fechar personalização" : "Personalizar blocos"}
-          </Button>
-        }
-      />
-
       {/*
         A preferência de layout não é um bloco visível: quando ela falha, o Meu Dia cai no
         layout padrão e diz isso aqui em cima, em vez de fingir que o usuário nunca desligou

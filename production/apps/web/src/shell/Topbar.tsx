@@ -18,6 +18,7 @@ import {
   SearchIcon,
   SunIcon,
 } from "./icons";
+import { usePageChromeValue } from "./PageChromeContext.js";
 import type { Theme } from "./theme";
 import type { ShellUser } from "./useSession.js";
 
@@ -69,6 +70,7 @@ export function Topbar({
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const timerRef = useRef<number | null>(null);
+  const { subtitle, actions } = usePageChromeValue();
 
   useEffect(() => {
     let cancelled = false;
@@ -103,9 +105,21 @@ export function Topbar({
 
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
-      <span className="min-w-0 flex-shrink truncate font-sans text-[13px] font-semibold text-text">
-        {pageTitle}
-      </span>
+      <div className="flex min-w-0 flex-shrink items-baseline gap-1.5 overflow-hidden">
+        <span className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">
+          {pageTitle}
+        </span>
+        {subtitle ? (
+          <>
+            <span aria-hidden="true" className="flex-shrink-0 text-text-muted">
+              ·
+            </span>
+            <span className="min-w-0 truncate font-sans text-[13px] text-text-soft">
+              {subtitle}
+            </span>
+          </>
+        ) : null}
+      </div>
 
       <button
         type="button"
@@ -123,6 +137,12 @@ export function Topbar({
       </button>
 
       <div className="ml-auto flex flex-shrink-0 items-center gap-1 md:gap-2">
+        {actions ? (
+          <div className="flex flex-shrink-0 items-center gap-2 border-r border-border pr-1.5 md:pr-2.5">
+            {actions}
+          </div>
+        ) : null}
+
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button

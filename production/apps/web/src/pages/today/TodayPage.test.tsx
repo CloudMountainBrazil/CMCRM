@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { TodayOverviewDto } from "../../api/today.js";
+import { renderWithPageChrome } from "../../shell/renderWithPageChrome.js";
 
 const navigateMock = vi.fn();
 
@@ -230,9 +231,9 @@ describe("TodayPage", () => {
   });
 
   it("renderiza os 7 blocos com dado real (central de pendências sempre visível + os 6 opcionais)", async () => {
-    render(<TodayPage />);
+    renderWithPageChrome(<TodayPage />);
 
-    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     expect(screen.getByText("5 itens esperam por você")).toBeInTheDocument();
     expect(screen.getByText("Desconto de 15% — Empresa Azul")).toBeInTheDocument();
@@ -265,8 +266,8 @@ describe("TodayPage", () => {
 
   it("aprovar um item chama decideApprovalItem e recarrega a visão geral", async () => {
     const user = userEvent.setup();
-    render(<TodayPage />);
-    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    renderWithPageChrome(<TodayPage />);
+    await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     getTodayOverviewMock.mockResolvedValueOnce(
       buildOverview({ pending: { ...buildOverview().pending, approvals: [] } }),
@@ -281,8 +282,8 @@ describe("TodayPage", () => {
 
   it("desmarcar um bloco na personalização esconde a seção e persiste a preferência", async () => {
     const user = userEvent.setup();
-    render(<TodayPage />);
-    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    renderWithPageChrome(<TodayPage />);
+    await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Personalizar blocos" }));
     const checkbox = screen.getByRole("checkbox", { name: "Painel comercial" });
@@ -308,9 +309,9 @@ describe("TodayPage", () => {
         blockErrors: { foco: "Não foi possível carregar as contas em risco." },
       }),
     );
-    render(<TodayPage />);
+    renderWithPageChrome(<TodayPage />);
 
-    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
 
     // O bloco que falhou diz isso, com semântica de alerta.
     expect(screen.getByText("Não foi possível carregar as contas em risco.")).toBeInTheDocument();
@@ -329,9 +330,9 @@ describe("TodayPage", () => {
         blockErrors: { preferencias: "Não foi possível carregar suas preferências de layout." },
       }),
     );
-    render(<TodayPage />);
+    renderWithPageChrome(<TodayPage />);
 
-    await waitFor(() => expect(screen.getByText("Meu Dia")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Central de pendências")).toBeInTheDocument());
     expect(
       screen.getByText("Não foi possível carregar suas preferências de layout."),
     ).toBeInTheDocument();
@@ -342,14 +343,20 @@ describe("TodayPage", () => {
     /*
      * Fase 8 do doc 19: antes, a falha devolvia um `EmptyState` solto — sem moldura e sem
      * cabeçalho —, e a rota inteira sumia. O teste conferia o título daquele estado vazio, o
-     * que fazia dele um teste da mensagem, não do comportamento. Agora ele prova as duas
-     * coisas que importam: a tela continua identificável (o cabeçalho está lá) e a falha é
-     * anunciada com `role="alert"`, em vez de a página se apagar.
+     * que fazia dele um teste da mensagem, não do comportamento.
+     *
+     * Ordem do dono, 29/09/2026 ("a area de trabalho e uma area nobre"): o `PageHeader` saiu
+     * das telas de lista/painel, `TodayPage` incluída — quem identifica a rota agora é a
+     * `Topbar` do shell (sempre montada, ao lado de `<Outlet />`, nunca some por causa do
+     * estado da página). Esta suíte renderiza `TodayPage` isolada, sem shell por cima, então
+     * "o cabeçalho está lá" deixou de ser algo que este teste consegue — ou precisa — provar:
+     * a garantia virou estrutural (`AppShellLayout` sempre renderiza `pageTitle`), não mais
+     * comportamento de `TodayPage`. O que resta próprio desta tela é a falha anunciada com
+     * `role="alert"`, em vez de a página se apagar.
      */
     getTodayOverviewMock.mockReset().mockRejectedValue(new Error("boom"));
-    render(<TodayPage />);
+    renderWithPageChrome(<TodayPage />);
 
     await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
-    expect(screen.getByRole("heading", { name: "Meu Dia" })).toBeInTheDocument();
   });
 });
