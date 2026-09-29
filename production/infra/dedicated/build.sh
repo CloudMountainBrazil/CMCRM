@@ -121,6 +121,8 @@ construir() {
 
 construir cmcrm-api Dockerfile.api
 construir cmcrm-worker Dockerfile.worker --build-arg "CMSAAS_LICENSE_PUBLIC_KEY=${CMSAAS_LICENSE_PUBLIC_KEY:-$CMSAAS_LICENSE_PUBLIC_KEY_DEFAULT}"
-construir cmcrm-web Dockerfile.web --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL:-$VITE_API_BASE_URL_DEFAULT}"
+construir cmcrm-web Dockerfile.web \
+  --build-arg "VITE_API_BASE_URL=${VITE_API_BASE_URL:-$VITE_API_BASE_URL_DEFAULT}" \
+  --build-arg "VITE_GIT_COMMIT_SHA=$COMMIT_FULL"
 
 echo "As três imagens (api, web, worker) construíram com sucesso, tags '$COMMIT_SHORT' e 'latest'."

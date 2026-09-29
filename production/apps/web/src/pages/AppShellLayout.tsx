@@ -106,7 +106,8 @@ export function AppShellLayout() {
       <main className="flex-1 overflow-y-auto">
         <Outlet />
       </main>
-      <JobsFooter />
+      {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
+      <JobsFooter user={user} />
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <CopilotWidget
         user={user}

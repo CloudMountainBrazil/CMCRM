@@ -31,6 +31,14 @@ RUN corepack enable && corepack prepare pnpm@11.17.0 --activate
 ARG VITE_API_BASE_URL
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
+# Tarefa B3 (rodapé permanente): mesmo valor que já vira `IMAGE_REVISION` acima (o `build.sh`
+# passa os dois a partir do mesmo `$COMMIT_FULL`), só que embutido no BUNDLE — `IMAGE_REVISION`
+# vira LABEL da imagem, invisível para o código que roda dentro dela. Lido por `sentry.ts`
+# (`release`) e pelo rodapé (`JobsFooter.tsx`); build manual sem o `--build-arg` deixa a
+# variável ausente, e as duas leituras já degradam sem valor.
+ARG VITE_GIT_COMMIT_SHA
+ENV VITE_GIT_COMMIT_SHA=${VITE_GIT_COMMIT_SHA}
+
 WORKDIR /workspace
 COPY . .
 WORKDIR /workspace/production
