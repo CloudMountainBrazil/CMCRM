@@ -227,10 +227,15 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
                     else triggersRef.current.delete(valorDoGrupo);
                   }}
                   // Defeito 1 (revisão a11y, WCAG 2.4.7): `outline-none` sem substituto apagava
-                  // o foco de teclado nos 4 gatilhos — mesmo padrão já usado em `DataTable.tsx`
-                  // e `Kanban.tsx`, não o reset global de `styles.css` (esse é escopo do SVG do
-                  // recharts, que nem aceita utilitário no próprio elemento).
-                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
+                  // o foco de teclado nos 4 gatilhos. A primeira correção manteve `outline-none`
+                  // e somou `focus-visible:outline-*` ao lado — o dono mediu no navegador (Tab
+                  // real, `getComputedStyle`) e achou `outline-style` ainda "none": largura e
+                  // cor do accent chegavam, o estilo não, porque as duas classes vivem na MESMA
+                  // camada de utilitários e `outline-none` não perde por especificidade sozinha
+                  // aqui. O conserto certo é não competir: sem `outline-none`, o reset global de
+                  // `styles.css` (`:focus-visible { outline: 2px solid var(--accent) }`) aplica
+                  // sozinho, sem utilitário nenhum do lado de cá para vencer por camada.
+                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
                 >
                   {group.title}
                   <ChevronDownIcon
