@@ -48,6 +48,26 @@ describe("ReportProblemButton", () => {
     expect(screen.getByText("descreva o problema antes de enviar")).toBeInTheDocument();
   });
 
+  /**
+   * Defeito 2 da revisão a11y: a confirmação precisa de `role="status"` (leitor de tela anuncia
+   * sozinho, sem precisar de foco) E de foco movido para ela (o código é o dado que a pessoa
+   * precisa anotar). As duas provas, não uma só — um `role="status"` sem foco ainda deixaria
+   * quem navega por Tab sem saber que o conteúdo trocou.
+   */
+  it("ao enviar com sucesso, a confirmação é anunciada e recebe o foco", async () => {
+    reportProblemMock.mockResolvedValue({ confirmationCode: "XPTO-9" });
+    const user = userEvent.setup();
+    render(<ReportProblemButton />);
+
+    await user.click(screen.getByRole("button", { name: "Reportar problema" }));
+    await user.type(screen.getByLabelText("O que aconteceu?"), "a tela trava ao salvar");
+    await user.click(screen.getByRole("button", { name: "Enviar relato" }));
+
+    const confirmacao = await screen.findByRole("status");
+    expect(confirmacao).toHaveTextContent("XPTO-9");
+    expect(confirmacao).toHaveFocus();
+  });
+
   it("falha do backend não trava o modal — mostra o erro e permite tentar de novo", async () => {
     reportProblemMock.mockRejectedValueOnce(new Error("falha de rede"));
     reportProblemMock.mockResolvedValueOnce({ confirmationCode: "OK-1" });

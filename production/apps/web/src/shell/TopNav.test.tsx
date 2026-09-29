@@ -214,4 +214,23 @@ describe("TopNav", () => {
 
     expect(itemDoPainel.closest(".overflow-x-auto")).toBeNull();
   });
+
+  /**
+   * Defeito de acessibilidade (revisão independente, WCAG 2.4.7): os 4 gatilhos de menu tinham
+   * `outline-none` sem nenhum substituto — quem navega por Tab não via onde estava. jsdom não
+   * calcula estilo em cascata (não dá para medir o contorno renderizado), então a prova aqui é
+   * estrutural: a classe de foco visível está presente, e o `outline-none` não aparece sozinho.
+   */
+  it.each(Object.keys(ITENS_POR_GRUPO))(
+    "o gatilho do grupo '%s' tem substituto de foco visível (Defeito 1 da revisão a11y)",
+    async (grupo) => {
+      renderTopNav("/app/today");
+      await screen.findByRole("link", { name: "Meu Dia" });
+
+      const gatilho = screen.getByRole("button", { name: grupo });
+
+      expect(gatilho.className).toContain("focus-visible:outline");
+      expect(gatilho.className).toContain("focus-visible:outline-accent");
+    },
+  );
 });
