@@ -226,7 +226,11 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
                     if (el) triggersRef.current.set(valorDoGrupo, el);
                     else triggersRef.current.delete(valorDoGrupo);
                   }}
-                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
+                  // Defeito 1 (revisão a11y, WCAG 2.4.7): `outline-none` sem substituto apagava
+                  // o foco de teclado nos 4 gatilhos — mesmo padrão já usado em `DataTable.tsx`
+                  // e `Kanban.tsx`, não o reset global de `styles.css` (esse é escopo do SVG do
+                  // recharts, que nem aceita utilitário no próprio elemento).
+                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
                 >
                   {group.title}
                   <ChevronDownIcon
