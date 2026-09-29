@@ -13,11 +13,11 @@ import {
   KpiCard,
   KpiRow,
   PAGE_FRAME,
-  PageHeader,
   SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   getPipelineManagement,
   type PipelineManagementDto,
@@ -191,6 +191,57 @@ export function PipelinePage() {
     [],
   );
 
+  usePageChrome({
+    subtitle: (
+      <span className="block max-w-2xl">
+        Visão gerencial: previsão, conversão entre etapas, gargalos e comparação. Para mover
+        negócios, use{" "}
+        <button
+          type="button"
+          className="font-medium text-accent underline underline-offset-2"
+          onClick={() => void navigate({ to: "/app/opportunities" })}
+        >
+          Oportunidades
+        </button>
+        .
+      </span>
+    ),
+    actions: data ? (
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex flex-col gap-1">
+          <span className="font-sans text-[11px] font-medium text-text-muted">Pipeline</span>
+          <Select
+            value={pipelineFilter}
+            onValueChange={setPipelineFilter}
+            aria-label="Filtrar por pipeline"
+            options={[
+              { value: "todos", label: "Todos" },
+              ...data.pipelines.map((pipeline) => ({
+                value: pipeline.id,
+                label: pipeline.name,
+              })),
+            ]}
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="font-sans text-[11px] font-medium text-text-muted">Tipo de negócio</span>
+          <Select
+            value={dealTypeFilter}
+            onValueChange={setDealTypeFilter}
+            aria-label="Filtrar por tipo de negócio"
+            options={[
+              { value: "todos", label: "Todos" },
+              ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
+                value: key,
+                label: DEAL_TYPE_LABEL[key],
+              })),
+            ]}
+          />
+        </label>
+      </div>
+    ) : undefined,
+  });
+
   if (loading && !data) {
     return (
       <div className="flex flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
@@ -201,12 +252,12 @@ export function PipelinePage() {
 
   if (error) {
     /*
-     * Fase 8 do doc 19: o erro deixa de apagar a rota. A moldura e o cabeçalho continuam —
-     * quem chegou aqui continua sabendo onde está e consegue navegar para outro lugar.
+     * Fase 8 do doc 19: o erro deixa de apagar a rota. A moldura continua — quem chegou aqui
+     * continua sabendo onde está (o h1 da rota vive na Topbar) e consegue navegar para outro
+     * lugar.
      */
     return (
       <div className={PAGE_FRAME}>
-        <PageHeader title="Pipeline" subtitle="Visão gerencial do funil" />
         <InlineError message={error} variant="banner" />
       </div>
     );
@@ -264,60 +315,6 @@ export function PipelinePage() {
 
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Pipeline"
-        subtitle={
-          <span className="block max-w-2xl">
-            Visão gerencial: previsão, conversão entre etapas, gargalos e comparação. Para mover
-            negócios, use{" "}
-            <button
-              type="button"
-              className="font-medium text-accent underline underline-offset-2"
-              onClick={() => void navigate({ to: "/app/opportunities" })}
-            >
-              Oportunidades
-            </button>
-            .
-          </span>
-        }
-        actions={
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1">
-              <span className="font-sans text-[11px] font-medium text-text-muted">Pipeline</span>
-              <Select
-                value={pipelineFilter}
-                onValueChange={setPipelineFilter}
-                aria-label="Filtrar por pipeline"
-                options={[
-                  { value: "todos", label: "Todos" },
-                  ...data.pipelines.map((pipeline) => ({
-                    value: pipeline.id,
-                    label: pipeline.name,
-                  })),
-                ]}
-              />
-            </label>
-            <label className="flex flex-col gap-1">
-              <span className="font-sans text-[11px] font-medium text-text-muted">
-                Tipo de negócio
-              </span>
-              <Select
-                value={dealTypeFilter}
-                onValueChange={setDealTypeFilter}
-                aria-label="Filtrar por tipo de negócio"
-                options={[
-                  { value: "todos", label: "Todos" },
-                  ...(Object.keys(DEAL_TYPE_LABEL) as DealType[]).map((key) => ({
-                    value: key,
-                    label: DEAL_TYPE_LABEL[key],
-                  })),
-                ]}
-              />
-            </label>
-          </div>
-        }
-      />
-
       {/*
         doc 19 Fase 6: a faixa era um grid de `StatTile` montado à mão, com a mesma anatomia
         que a Fase 0 declarou obrigatória mas sem passar por ela — inclusive o `String(n)` que

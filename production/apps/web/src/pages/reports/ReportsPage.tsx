@@ -26,13 +26,13 @@ import {
   LineChart,
   PipelineFunnelChart,
   PAGE_FRAME,
-  PageHeader,
   SectionCard,
   Select,
   SkeletonStack,
   StatTile,
   Tabs,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   getClosingMetrics,
   getDataQuality,
@@ -372,6 +372,11 @@ export function ReportsPage() {
       .finally(() => setRiskyLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage à troca de equipe, não ao carregamento inicial (já feito acima)
   }, [teamFilter, severityFilter]);
+
+  usePageChrome({
+    subtitle:
+      "Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais.",
+  });
 
   if (loading) {
     return (
@@ -1292,10 +1297,6 @@ export function ReportsPage() {
 
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Relatórios"
-        subtitle="Visão consolidada de pipeline e qualidade de dados, calculada ao vivo a partir dos registros reais."
-      />
       {avisoDeBlocosIndisponiveis ? (
         <InlineError message={avisoDeBlocosIndisponiveis} variant="banner" />
       ) : null}
