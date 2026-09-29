@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { listActiveJobs, type ActiveBatchJobDto, type ActiveJobsDto } from "../api/jobs.js";
+import type { ShellUser } from "./useSession.js";
 
 const POLL_INTERVAL_MS = 4_000;
 
@@ -22,6 +23,12 @@ const AI_AGENT_LABEL: Record<string, string> = {
   "gestor-comercial": "Gestor Comercial",
   "inteligencia-oportunidade": "Inteligência de Oportunidade",
   "analise-ia": "Análise de IA",
+};
+
+/** Tarefa B3 (rodapé permanente) — mesmo estilo dos mapas acima, agora para o papel da sessão. */
+const ROLE_LABEL: Record<ShellUser["role"], string> = {
+  org_admin: "Administrador",
+  member: "Membro",
 };
 
 /** Um tipo de execução, com as N execuções daquele tipo já somadas numa linha só. */
@@ -96,20 +103,42 @@ function statusSuffix(group: BatchGroup): string {
   return group.runs > 1 ? ` · ${group.runs} execuções` : "";
 }
 
+export interface JobsFooterProps {
+  /**
+   * Sessão atual, mesmo dado que `Topbar` já recebe de `useShellData()` (ver `AppShellLayout`)
+   * — o rodapé não chama o hook de novo, só recebe o que o shell já buscou. `null` só durante o
+   * carregamento inicial do shell.
+   */
+  user: ShellUser | null;
+  /**
+   * Tarefa B3 — lugar reservado para o botão "Reportar problema" (outra tarefa, ainda não
+   * escrito). `AppShellLayout` monta o botão/modal reais e passa o elemento aqui; o rodapé só
+   * posiciona o que vier, sem saber o que é.
+   */
+  reportIssueSlot?: ReactNode;
+}
+
 /**
  * Fase 21 (doc 12 §3, Tema 8 Parte C) — rodapé discreto de jobs reais em execução
  * (`GET /jobs/active`). % real só para jobs em lote com etapas contáveis
  * (`job_runs.total_steps`/`completed_steps`, `infra/temporal`) — nunca fabricado para a chamada
- * única de IA (`ai_runs`), que mostra só um indicador "rodando". Sem nenhum job ativo, o rodapé
- * não renderiza nada.
+ * única de IA (`ai_runs`), que mostra só um indicador "rodando".
  *
  * **Fase 1 do doc 19** (entregável 6): as execuções passam a ser agrupadas por TIPO
  * (`groupBatchJobs`), e execução abandonada deixa de aparecer — a expiração vive no
  * `JobsService`, onde estão os dados, com a janela medida documentada lá. A barra some abaixo
  * de `sm`: em 360px, rótulo + barra + contagem quebravam em duas linhas por tipo, e o rodapé
  * comia a tela que ele deveria apenas rodapear.
+ *
+ * **Tarefa B3 (plano de remoção da barra lateral) — rodapé PERMANENTE.** Até aqui o componente
+ * sumia (`return null`) sem job ativo; o dono quer um rodapé sempre visível, com informação
+ * útil. As regras acima (agrupamento, percentual por etapas, nunca fabricar percentual) não
+ * mudam — as execuções continuam entrando e saindo, só que agora DENTRO de um rodapé que nunca
+ * desaparece. O que passou a viver aqui sempre: quem está logado (`user`), a versão do build
+ * (`VITE_GIT_COMMIT_SHA`, ausente em desenvolvimento — ver `commitSha` abaixo) e, quando
+ * existir conteúdo, o link de manual/política (Tarefa B5, `legalDocuments.ts`).
  */
-export function JobsFooter() {
+export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
   const [jobs, setJobs] = useState<ActiveJobsDto>({ batchJobs: [], aiJobs: [] });
   const timerRef = useRef<number | null>(null);
 
@@ -141,38 +170,61 @@ export function JobsFooter() {
     );
   }, [jobs.aiJobs]);
 
-  if (batchGroups.length === 0 && aiGroups.length === 0) return null;
+  /**
+   * `VITE_GIT_COMMIT_SHA` (Tarefa B3): embutido no build de produção (`infra/dedicated/
+   * build.sh` → `Dockerfile.web`), lido pelo `sentry.ts` como `release`. Em desenvolvimento a
+   * variável não existe — degradação escolhida é OMITIR o trecho da versão, nunca mostrar
+   * "unknown" para quem está usando o produto.
+   */
+  const commitSha = import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined;
 
   return (
-    <div className="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
-      {batchGroups.map((group) => (
-        <div key={group.kind} className="flex items-center gap-2">
-          <span className="font-sans text-[11px] text-text-muted">
-            {group.label}
-            {statusSuffix(group)}
-          </span>
-          <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-neutral-200 sm:block">
-            <div
-              className={`h-full rounded-full transition-[width] ${group.status === "falhou" ? "bg-danger" : "bg-accent"}`}
-              style={{ width: `${Math.min(100, Math.max(group.percent, 4))}%` }}
-            />
-          </div>
-          {group.totalSteps > 0 ? (
-            <span className="font-sans text-[11px] text-text-muted tabular-nums">
-              {group.completedSteps}/{group.totalSteps} ({group.percent}%)
+    <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
+      {/* Execuções em curso — vazio quando não há nenhuma, mas o rodapé em volta continua. */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {batchGroups.map((group) => (
+          <div key={group.kind} className="flex items-center gap-2">
+            <span className="font-sans text-[11px] text-text-muted">
+              {group.label}
+              {statusSuffix(group)}
             </span>
-          ) : null}
-        </div>
-      ))}
-      {aiGroups.map((group) => (
-        <div key={group.agentKey} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+            <div className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-neutral-200 sm:block">
+              <div
+                className={`h-full rounded-full transition-[width] ${group.status === "falhou" ? "bg-danger" : "bg-accent"}`}
+                style={{ width: `${Math.min(100, Math.max(group.percent, 4))}%` }}
+              />
+            </div>
+            {group.totalSteps > 0 ? (
+              <span className="font-sans text-[11px] text-text-muted tabular-nums">
+                {group.completedSteps}/{group.totalSteps} ({group.percent}%)
+              </span>
+            ) : null}
+          </div>
+        ))}
+        {aiGroups.map((group) => (
+          <div key={group.agentKey} className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
+            <span className="font-sans text-[11px] text-text-muted">
+              IA ({AI_AGENT_LABEL[group.agentKey] ?? group.agentKey}) rodando
+              {group.count > 1 ? ` · ${group.count} chamadas` : ""}…
+            </span>
+          </div>
+        ))}
+      </div>
+      {/* Conteúdo permanente (Tarefa B3): sessão, versão do build e o slot do botão de reportar. */}
+      <div className="flex flex-shrink-0 items-center gap-3">
+        {reportIssueSlot}
+        {user ? (
           <span className="font-sans text-[11px] text-text-muted">
-            IA ({AI_AGENT_LABEL[group.agentKey] ?? group.agentKey}) rodando
-            {group.count > 1 ? ` · ${group.count} chamadas` : ""}…
+            {user.name} · {ROLE_LABEL[user.role]}
           </span>
-        </div>
-      ))}
+        ) : null}
+        {commitSha ? (
+          <span className="font-sans text-[11px] text-text-muted" title={commitSha}>
+            v{commitSha.slice(0, 7)}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }

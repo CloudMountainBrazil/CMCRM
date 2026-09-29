@@ -1,6 +1,28 @@
-import { describe, expect, it } from "vitest";
-import { groupBatchJobs } from "./JobsFooter.js";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { groupBatchJobs, JobsFooter } from "./JobsFooter.js";
 import type { ActiveBatchJobDto } from "../api/jobs.js";
+import type { ShellUser } from "./useSession.js";
+
+/**
+ * Tarefa B3 (rodapé permanente): `JobsFooter` passou a chamar `listActiveJobs()` mesmo sendo
+ * testado fora do resto do shell — mockado igual `TodayPage.test.tsx` mocka `getTodayOverview`,
+ * resolvendo vazio para não depender de rede nem afetar o timing da asserção (o estado inicial
+ * já é `{ batchJobs: [], aiJobs: [] }`, então a primeira renderização já mostra o rodapé vazio
+ * de jobs antes mesmo da promise resolver).
+ */
+vi.mock("../api/jobs.js", () => ({
+  listActiveJobs: vi.fn().mockResolvedValue({ batchJobs: [], aiJobs: [] }),
+}));
+
+const USUARIO_TESTE: ShellUser = {
+  id: "user-1",
+  name: "Ana Souza",
+  email: "ana.souza@empresa.com",
+  role: "org_admin",
+  phone: null,
+  jobTitle: null,
+};
 
 /**
  * **Fase 1 do doc 19, entregável 6 — o rodapé agrupa as execuções por TIPO.**
@@ -91,5 +113,18 @@ describe("groupBatchJobs", () => {
       "Sincronização de e-mail (IMAP)",
       "Varredura de SLA",
     ]);
+  });
+});
+
+describe("JobsFooter", () => {
+  /**
+   * Tarefa B3 — o item AFIRMATIVO: até aqui, sem job ativo, `if (batchGroups.length === 0 &&
+   * aiGroups.length === 0) return null;` fazia o componente inteiro sumir. Agora o rodapé é
+   * PERMANENTE — sem nenhum job, ele continua no ar e mostra quem está logado.
+   */
+  it("sem nenhum job ativo, o rodapé renderiza e mostra a sessão", () => {
+    render(<JobsFooter user={USUARIO_TESTE} />);
+
+    expect(screen.getByText("Ana Souza · Administrador")).toBeInTheDocument();
   });
 });
