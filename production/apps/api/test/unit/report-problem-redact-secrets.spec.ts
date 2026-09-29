@@ -55,6 +55,25 @@ describe("redactFreeText — texto livre (descrição digitada pelo usuário)", 
       "api_key=[REDACTED] não funcionou mais",
     );
   });
+
+  it("chave com SUFIXO antes do separador também cai (achado da revisão: `_ACCESS_KEY`/`_HASH` colado entre a palavra sensível e o `=` escapava)", () => {
+    expect(redactFreeText("AWS_SECRET_ACCESS_KEY=AKIAFAKEEXAMPLE123 apareceu no log")).toBe(
+      "AWS_SECRET_ACCESS_KEY=[REDACTED] apareceu no log",
+    );
+    expect(redactFreeText("DB_PASSWORD_HASH=5f4dcc3b5aa765d61d8327deb882cf99 também")).toBe(
+      "DB_PASSWORD_HASH=[REDACTED] também",
+    );
+  });
+
+  it("credencial embutida em URL de esquema qualquer (achado da revisão: só postgres/mysql/mongodb/redis eram cobertos) — mascara o usuário:senha, preserva o host", () => {
+    const resultado = redactFreeText(
+      "a URL era https://usuario:senha@host.exemplo.com/caminho e falhou",
+    );
+    expect(resultado).toBe("a URL era https://[REDACTED]@host.exemplo.com/caminho e falhou");
+    expect(resultado).not.toContain("usuario:senha");
+    // O host sobrevive — quem lê o relato ainda sabe qual endereço era.
+    expect(resultado).toContain("host.exemplo.com/caminho");
+  });
 });
 
 describe("redactStructuredFields — objeto do `context` (navegador, URL, última resposta de erro)", () => {

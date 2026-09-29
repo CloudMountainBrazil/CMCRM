@@ -13,8 +13,10 @@
  *     do problema é digitada por um humano, que cola o que tem na mão — uma mensagem de
  *     exceção com um header interpolado, um stack trace com string de conexão. Um campo
  *     chamado `description` não tem nome suspeito nenhum; a camada (a) não pega isto. As
- *     quatro expressões abaixo são as mesmas que o PreSales já usa para o mesmo problema
- *     (conferido no código dele) — reaproveitadas aqui, não reinventadas.
+ *     quatro primeiras expressões abaixo são as mesmas que o PreSales já usa para o mesmo
+ *     problema (conferido no código dele) — reaproveitadas aqui, não reinventadas. A quinta
+ *     (`CREDENTIAL_URL_RE`) foi acrescentada porque nenhuma das quatro cobre credencial em URL
+ *     genérica (`https://usuario:senha@host/caminho`) — só string de conexão de banco.
  */
 
 /** Mesma lista que alimenta `KEY_VALUE_RE` (texto livre) e a checagem por nome (objeto). */
@@ -39,7 +41,18 @@ export const SENSITIVE_KEY_SUBSTRINGS = [
 const BEARER_TOKEN_RE = /\bBearer\s+[a-z0-9\-._~+/]+=*/gi;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 const CONNECTION_STRING_RE = /\b(postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s'"]+/gi;
-const KEY_VALUE_RE = new RegExp(`\\b(${SENSITIVE_KEY_SUBSTRINGS.join("|")})\\s*[:=]\\s*\\S+`, "gi");
+// Credencial em URL de esquema QUALQUER (não só banco) — `https://usuario:senha@host/caminho`,
+// que nenhuma palavra-chave da lista acima detecta. Mantém esquema e host (o que vem depois do
+// `@`) para quem lê o relato ainda saber qual endereço era; só o trecho `usuario:senha` some.
+const CREDENTIAL_URL_RE = /\b([a-z][a-z0-9+.-]*):\/\/[^\s'"/:@]+:[^\s'"/@]+@([^\s'"]+)/gi;
+// A palavra sensível raramente está colada no separador: `AWS_SECRET_ACCESS_KEY=...` e
+// `DB_PASSWORD_HASH=...` têm um sufixo (`_ACCESS_KEY`, `_HASH`) entre a palavra e o `=`/`:`.
+// Por isso a chave inteira é `[A-Za-z0-9_]*` antes E depois da palavra sensível — não só a
+// palavra isolada — e é essa chave inteira (grupo 1) que volta na saída, não só o pedaço.
+const KEY_VALUE_RE = new RegExp(
+  `\\b([A-Za-z0-9_]*(?:${SENSITIVE_KEY_SUBSTRINGS.join("|")})[A-Za-z0-9_]*)\\s*[:=]\\s*\\S+`,
+  "gi",
+);
 
 /**
  * Camada (b). Aplicada a QUALQUER string que saia da instalação rumo ao CMSaaS — a descrição
@@ -52,6 +65,10 @@ export function redactFreeText(texto: string): string {
     .replace(BEARER_TOKEN_RE, "Bearer [REDACTED]")
     .replace(JWT_RE, "[REDACTED_JWT]")
     .replace(CONNECTION_STRING_RE, (_match, esquema: string) => `${esquema}://[REDACTED]`)
+    .replace(
+      CREDENTIAL_URL_RE,
+      (_match, esquema: string, resto: string) => `${esquema}://[REDACTED]@${resto}`,
+    )
     .replace(KEY_VALUE_RE, (_match, chave: string) => `${chave}=[REDACTED]`);
 }
 
