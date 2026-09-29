@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { PageHeader } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 
 export type AdminSection =
   | "organizacao"
@@ -95,8 +95,9 @@ export interface AdminLayoutProps {
   children: ReactNode;
 }
 
-export function AdminLayout({ active, title, description, actions, children }: AdminLayoutProps) {
+export function AdminLayout({ active, description, actions, children }: AdminLayoutProps) {
   const navigate = useNavigate();
+  usePageChrome({ subtitle: description, actions });
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
@@ -142,7 +143,6 @@ export function AdminLayout({ active, title, description, actions, children }: A
         </div>
       </aside>
       <div className="mx-auto flex min-w-0 flex-1 flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
-        <PageHeader title={title} subtitle={description} actions={actions} />
         {children}
       </div>
     </div>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, EmptyState, PAGE_FRAME, PageHeader, SkeletonStack } from "design-system";
+import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
@@ -104,13 +105,12 @@ export function MessagesPage() {
   const contagem = threads.length;
   const rotuloDeContagem = contagem === 1 ? "conversa" : "conversas";
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Mensagens"
-        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
-      />
-
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
           <SkeletonStack widths={["30%", "70%", "50%"]} />

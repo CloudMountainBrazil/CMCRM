@@ -160,12 +160,42 @@ de erro foi removida — a garantia de "a tela continua identificável mesmo sem
 estrutural (a `Topbar` do shell nunca desmonta quando a página falha), não mais algo que
 `TodayPage` sozinha prova.
 
-**Feito nesta entrega:** mecanismo completo + `TodayPage.tsx` migrada (piloto), provado no
-navegador nas duas larguras.
-**Pendente:** as outras 12 telas de lista/painel — `AdminLayout.tsx` (cobre de uma vez todas as
-~20 sub-páginas de Administração, já que o `PageHeader` ali é renderizado pelo layout
-compartilhado, não por cada página), `CompaniesPage`, `LeadsPage`, `MeetingsPage`,
-`MessagesPage`, `MyAccountPage`, `OpportunitiesPage`, `PatternsCatalogPage` (2 ocorrências, uma é
-o próprio exemplo do catálogo — não confundir com o card de exemplo de `eyebrow="Empresa"`, que é
-documentação do padrão e não deve virar exemplo de remoção), `PeoplePage`, `PipelinePage` (2
+**Feito:** mecanismo completo + piloto (`TodayPage.tsx`) + mais 7 telas migradas nesta entrega —
+`AdminLayout.tsx` (cobre de uma vez todas as ~20 sub-páginas de Administração, já que o
+`PageHeader` ali era renderizado pelo layout compartilhado, não por cada página), `CompaniesPage`,
+`LeadsPage`, `MeetingsPage`, `MessagesPage`, `MyAccountPage`, `OpportunitiesPage`. Todas provadas
+no navegador: `<main>` começa em y=112 (era 194 antes da Fase 1 do doc 19), zero `h1` dentro de
+`<main>`, nenhuma ação perdida (contagem/estado de carregamento no subtítulo preservados —
+"Carregando…", "N registros/leads/reuniões/negócios" — e todo botão que estava no bloco de título
+está hoje na `Topbar`). `CompaniesPage` e `OpportunitiesPage` (as de barra mais cheia) também
+provadas em 1280px: uma linha só, sem overflow horizontal, nenhuma ação escondida. `npm run
+typecheck` e `npm run test` (148/148) limpos em `apps/web` com as 7 novas.
+
+**Pendente:** as 5 telas restantes, fora deste escopo — `PatternsCatalogPage` (2 ocorrências, uma
+é o próprio exemplo do catálogo — não confundir com o card de exemplo de `eyebrow="Empresa"`, que
+é documentação do padrão e não deve virar exemplo de remoção), `PeoplePage`, `PipelinePage` (2
 ocorrências, uma no estado de erro), `ReportsPage`, `TasksPage`.
+
+**Achado crítico, 29/09/2026 (mecanismo, não desta entrega — já valia para o piloto `TodayPage`
+antes dela) — zero `h1` em toda rota migrada.** `PageHeader.title` era, por desenho, "sempre o
+`h1` da rota" (comentário do próprio componente). Removê-lo das 8 telas já migradas (piloto + as
+7 desta entrega) e não pôr nada em seu lugar deixou **nenhum `h1` em lugar nenhum do documento**
+nessas rotas — medido no navegador (`document.querySelectorAll('h1').length === 0`) em
+`/app/today`, `/app/companies`, `/app/leads`, `/app/meetings`, `/app/my-account`,
+`/app/opportunities` e `/app/admin/organization`. `Topbar.tsx` mostra `pageTitle` como `<span>`,
+não `<h1>`. Isto quebra um invariante que o PRÓPRIO código já declarava antes desta fase —
+`apps/web/src/shell/IntegrationGate.tsx` comenta, sobre seu próprio `<h1>`: "toda outra tela do
+shell expõe um `h1`" — e quebra de forma mensurável e determinística a suíte real de e2e
+(`e2e/tests/navigation-and-responsiveness.spec.ts`, teste "todas as rotas reais do App Shell e de
+Administração carregam sem crash", que roda `expect(page.locator("h1")).toBeVisible()` em TODAS
+as `APP_LIST_ROUTES`/`ADMIN_ROUTES`, cobrindo `/app/today`, `/app/companies`, `/app/leads`,
+`/app/meetings` e as rotas de admin já migradas hoje; e `e2e/tests/phase3-admin-integrations-
+and-tiers.spec.ts:156`, mesma asserção) — não rodada nesta entrega (não há credencial de e2e
+neste mandato além do bootstrap manual usado para a prova visual), mas o defeito é estrutural e
+determinístico, não uma suposição. **Não corrigido aqui**: o conserto é no mecanismo compartilhado
+(`Topbar.tsx`/`PageChromeContext.tsx`), usado tanto pelo piloto já commitado (`6c214cc`) quanto
+pelas 5 telas restantes de outro contrato — decidir SE o `h1` volta como o próprio `pageTitle` da
+`Topbar` (e o que isso faz às 3 telas de detalhe, que já têm o seu próprio `h1` via `PageHeader` —
+duplicaria) ou como um `h1` visualmente oculto por página é uma decisão de arquitetura do
+mecanismo, não desta tarefa de migrar 7 telas ao padrão já definido. Fica como pendência
+bloqueante para quem fechar a Fase.

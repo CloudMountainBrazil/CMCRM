@@ -12,7 +12,6 @@ import {
   KpiCard,
   KpiRow,
   PAGE_FRAME,
-  PageHeader,
   SectionCard,
   Select,
   ShineBorder,
@@ -20,6 +19,7 @@ import {
   type KanbanCardData,
   type KanbanColumn,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -443,40 +443,39 @@ export function OpportunitiesPage() {
   const contagem = opportunities.length;
   const rotuloDeContagem = contagem === 1 ? "negócio" : "negócios";
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    actions: (
+      <>
+        <div
+          className="inline-flex overflow-hidden rounded-ds border border-border"
+          role="group"
+          aria-label="Alternar entre tabela e Kanban"
+        >
+          <button
+            type="button"
+            aria-pressed={view === "tabela"}
+            onClick={() => setViewAndUrl("tabela")}
+            className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+          >
+            Tabela
+          </button>
+          <button
+            type="button"
+            aria-pressed={view === "kanban"}
+            onClick={() => setViewAndUrl("kanban")}
+            className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
+          >
+            Kanban
+          </button>
+        </div>
+        <CreateOpportunityDialog onCreated={addOpportunity} />
+      </>
+    ),
+  });
+
   return (
     <div className={`w-full ${PAGE_FRAME}`}>
-      <PageHeader
-        title="Oportunidades"
-        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
-        actions={
-          <>
-            <div
-              className="inline-flex overflow-hidden rounded-ds border border-border"
-              role="group"
-              aria-label="Alternar entre tabela e Kanban"
-            >
-              <button
-                type="button"
-                aria-pressed={view === "tabela"}
-                onClick={() => setViewAndUrl("tabela")}
-                className={`h-7 px-3 font-sans text-xs font-medium ${view === "tabela" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
-              >
-                Tabela
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === "kanban"}
-                onClick={() => setViewAndUrl("kanban")}
-                className={`h-7 px-3 font-sans text-xs font-medium ${view === "kanban" ? "bg-accent text-accent-contrast" : "bg-surface text-text-soft hover:bg-neutral-100"}`}
-              >
-                Kanban
-              </button>
-            </div>
-            <CreateOpportunityDialog onCreated={addOpportunity} />
-          </>
-        }
-      />
-
       {loading || opportunities.length === 0 ? null : (
         <SectionCard
           title="Carteira de negócios"

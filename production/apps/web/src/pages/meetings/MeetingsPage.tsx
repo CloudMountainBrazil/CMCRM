@@ -2,12 +2,13 @@ import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { useNavigate } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Badge, DataTable, EmptyState, PAGE_FRAME, PageHeader, SkeletonStack } from "design-system";
+import { Badge, DataTable, EmptyState, PAGE_FRAME, SkeletonStack } from "design-system";
 import { listMeetings, type MeetingDto } from "../../api/meetings.js";
 import { CreateMeetingDialog } from "./CreateMeetingDialog.js";
 import { MEETING_STATUS_LABEL, MEETING_STATUS_VARIANT, formatMeetingDateLabel } from "./format.js";
 import { useAsyncData } from "../../shared/useAsyncData.js";
 import { formatCount } from "../../shared/number.js";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 
 /**
  * Reuniões (Fase 6, doc 10 §3) — evolução real de `MeetingsPage.tsx` do protótipo: mesma
@@ -78,13 +79,13 @@ export function MeetingsPage() {
   const contagem = meetings.length;
   const rotuloDeContagem = contagem === 1 ? "reunião" : "reuniões";
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    actions: <CreateMeetingDialog onCreated={handleCreated} />,
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Reuniões"
-        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
-        actions={<CreateMeetingDialog onCreated={handleCreated} />}
-      />
       {loading ? (
         <SkeletonStack />
       ) : meetingsQuery.error ? (

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Button, Input, PAGE_FRAME, PageHeader, SectionCard } from "design-system";
+import { Button, Input, PAGE_FRAME, SectionCard } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   clearCalendarCallbackFlags,
   connectPersonalCalendar,
@@ -88,10 +89,10 @@ export function MyAccountPage() {
     }
   }
 
+  usePageChrome({ subtitle: "Configurações pessoais do seu usuário." });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader title="Minha conta" subtitle="Configurações pessoais do seu usuário." />
-
       <SectionCard
         title="Perfil"
         headingLevel={2}

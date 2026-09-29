@@ -9,9 +9,9 @@ import {
   EmptyState,
   FilterBar,
   PAGE_FRAME,
-  PageHeader,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { listLeads, type LeadDto, type LeadStatus } from "../../api/leads.js";
@@ -154,14 +154,13 @@ export function LeadsPage() {
   const contagem = leads.length;
   const rotuloDeContagem = contagem === 1 ? "lead" : "leads";
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    actions: <CreateLeadDialog onCreated={handleCreated} />,
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Leads"
-        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
-        actions={<CreateLeadDialog onCreated={handleCreated} />}
-      />
-
       <FilterBar
         searchValue={searchQuery}
         onSearchChange={setSearchQuery}

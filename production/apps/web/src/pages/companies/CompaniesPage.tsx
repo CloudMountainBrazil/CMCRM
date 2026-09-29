@@ -12,11 +12,11 @@ import {
   KpiCard,
   KpiRow,
   PAGE_FRAME,
-  PageHeader,
   SectionCard,
   Select,
   SkeletonStack,
 } from "design-system";
+import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { ApiError } from "../../api/client.js";
 import {
   getCompaniesSummary,
@@ -401,19 +401,18 @@ export function CompaniesPage() {
   const contagem = companies.length;
   const rotuloDeContagem = contagem === 1 ? "registro" : "registros";
 
+  usePageChrome({
+    subtitle: loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`,
+    actions: (
+      <>
+        <ImportCompaniesDialog onImported={refetch} />
+        <CreateCompanyDialog onCreated={handleCreated} />
+      </>
+    ),
+  });
+
   return (
     <div className={PAGE_FRAME}>
-      <PageHeader
-        title="Empresas"
-        subtitle={loading ? "Carregando…" : `${formatCount(contagem)} ${rotuloDeContagem}`}
-        actions={
-          <>
-            <ImportCompaniesDialog onImported={refetch} />
-            <CreateCompanyDialog onCreated={handleCreated} />
-          </>
-        }
-      />
-
       {carteira === null ? null : (
         <SectionCard
           title="Completude da carteira"
