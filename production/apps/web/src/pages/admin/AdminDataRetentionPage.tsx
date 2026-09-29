@@ -2,6 +2,8 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useEffect, useState } from "react";
 import { Badge, Button, EmptyState, Input, SectionCard, SkeletonStack, Tabs } from "design-system";
+import { Archive, FileDown, FileUser } from "lucide-react";
+
 import { ApiError } from "../../api/client.js";
 import {
   downloadTenantExport,
@@ -178,6 +180,7 @@ export function AdminDataRetentionPage() {
           {
             value: "retencao",
             label: "Retenção",
+            icon: <Archive />,
             content: (
               <div className="flex flex-col gap-3">
                 <SectionCard bodyClassName="flex flex-wrap items-center justify-between gap-2">
@@ -291,6 +294,7 @@ export function AdminDataRetentionPage() {
           {
             value: "titulares",
             label: "Pedidos de titular",
+            icon: <FileUser />,
             content: (
               <div className="flex flex-col gap-3">
                 <div className="flex justify-end">
@@ -378,6 +382,7 @@ export function AdminDataRetentionPage() {
           {
             value: "exportacao",
             label: "Exportação",
+            icon: <FileDown />,
             content: (
               <SectionCard bodyClassName="flex flex-col gap-3">
                 <p className="max-w-2xl font-sans text-xs text-text-soft">

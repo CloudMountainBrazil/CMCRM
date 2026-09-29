@@ -4,6 +4,17 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  AlertTriangle,
+  BarChart3,
+  Compass,
+  FileEdit,
+  LayoutDashboard,
+  Scale,
+  ShieldCheck,
+  Target,
+  UserCheck,
+} from "lucide-react";
+import {
   Badge,
   type BadgeVariant,
   Button,
@@ -1293,26 +1304,63 @@ export function ReportsPage() {
         value={activeTab}
         onValueChange={handleTabChange}
         items={[
-          { value: "visao-geral", label: "Visão geral", content: overviewTab },
-          { value: "pipeline-risco", label: "Pipeline em risco", content: riskTab },
-          { value: "qualidade-dados", label: "Qualidade dos dados", content: qualityTab },
-          { value: "metricas-fechamento", label: "Métricas de fechamento", content: closingTab },
-          { value: "metas-forecast", label: "Metas e forecast", content: forecastTab },
+          {
+            value: "visao-geral",
+            label: "Visão geral",
+            icon: <LayoutDashboard />,
+            content: overviewTab,
+          },
+          {
+            value: "pipeline-risco",
+            label: "Pipeline em risco",
+            icon: <AlertTriangle />,
+            content: riskTab,
+          },
+          {
+            value: "qualidade-dados",
+            label: "Qualidade dos dados",
+            icon: <ShieldCheck />,
+            content: qualityTab,
+          },
+          {
+            value: "metricas-fechamento",
+            label: "Métricas de fechamento",
+            icon: <BarChart3 />,
+            content: closingTab,
+          },
+          {
+            value: "metas-forecast",
+            label: "Metas e forecast",
+            icon: <Target />,
+            content: forecastTab,
+          },
           {
             value: "atividade-vendedor",
             label: "Atividade por vendedor",
+            icon: <UserCheck />,
             content: sellerActivityTab,
           },
-          { value: "origem-lead", label: "Origem de leads", content: leadOriginTab },
+          {
+            value: "origem-lead",
+            label: "Origem de leads",
+            icon: <Compass />,
+            content: leadOriginTab,
+          },
           {
             // F4 do doc 16 (D21): o KPI que a trilha de valor torna possível. Fica em Relatórios, e
             // não na oportunidade, porque a pergunta que ele responde é sobre o TIME — a trilha de
             // uma oportunidade só conta a história dela.
             value: "estimativa-realidade",
             label: "Estimativa × realidade",
+            icon: <Scale />,
             content: <ValueAccuracyTab />,
           },
-          { value: "relatorio-manual", label: "Relatório manual", content: <ManualReportsPanel /> },
+          {
+            value: "relatorio-manual",
+            label: "Relatório manual",
+            icon: <FileEdit />,
+            content: <ManualReportsPanel />,
+          },
         ]}
       />
     </div>

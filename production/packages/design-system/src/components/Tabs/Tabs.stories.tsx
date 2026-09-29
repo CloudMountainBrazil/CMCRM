@@ -61,15 +61,12 @@ const empresa360DockTabs = [
 }));
 
 /*
- * Fase 11+++ (magicui.design Dock, código real colado pelo proprietário do
- * produto) — mesma mecânica de magnificação por distância do cursor,
- * ícone+texto sempre visíveis (decisão do usuário: "ícones e texto,
- * proporcional pequeno" — não o tooltip-on-hover do Dock original).
+ * Fase 11+++ tinha um variant "dock" à parte (magnificação por cursor). Doc 19: virou o
+ * mesmo variant único em pílula do resto do produto, aqui só com ícone+texto em cada aba.
  */
 export const Empresa360Dock: Story = {
   args: {
     items: empresa360DockTabs,
     ariaLabel: "Abas da Empresa 360",
-    variant: "dock",
   },
 };

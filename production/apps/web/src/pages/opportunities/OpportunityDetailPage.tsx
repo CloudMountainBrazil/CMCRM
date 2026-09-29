@@ -5,6 +5,18 @@ import { ValueTrailPanel } from "./ValueTrailPanel.js";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import {
+  Activity,
+  CalendarClock,
+  FileSignature,
+  FileText,
+  History,
+  LayoutDashboard,
+  MessageSquare,
+  MessagesSquare,
+  Package,
+  Users,
+} from "lucide-react";
+import {
   Badge,
   type BadgeVariant,
   CARD_PADDING,
@@ -964,6 +976,7 @@ export function OpportunityDetailPage() {
           {
             value: "visao",
             label: "Visão geral",
+            icon: <LayoutDashboard />,
             content: (
               <OverviewTab opportunity={opportunity} riskLevel={riskLevel} isClosed={isClosed} />
             ),
@@ -971,6 +984,7 @@ export function OpportunityDetailPage() {
           {
             value: "stakeholders",
             label: "Stakeholders",
+            icon: <Users />,
             // F2 do programa CMCRM: candidatos automáticos (todo contato da empresa) +
             // confirmação explícita por clique — nunca inclusão silenciosa.
             content: <StakeholdersPanel opportunityId={opportunityId} />,
@@ -978,11 +992,13 @@ export function OpportunityDetailPage() {
           {
             value: "atividades",
             label: "Atividades",
+            icon: <Activity />,
             content: <ActivityTimeline opportunityId={opportunityId} />,
           },
           {
             value: "comunicacoes",
             label: "Comunicações",
+            icon: <MessageSquare />,
             content: (
               <CommunicationsTab
                 communications={communications}
@@ -993,6 +1009,7 @@ export function OpportunityDetailPage() {
           {
             value: "reunioes",
             label: "Reuniões",
+            icon: <CalendarClock />,
             content: (
               <MeetingsTab
                 canRecordAudio={canRecordAudio}
@@ -1012,6 +1029,7 @@ export function OpportunityDetailPage() {
           {
             value: "produtos",
             label: "Produtos",
+            icon: <Package />,
             // F3 do programa CMCRM: vínculo direto produto↔oportunidade, fora de uma proposta —
             // rascunho/pré-proposta informal. "Promover a Proposta" migra os itens de rascunho
             // para uma Proposta real (recalcula o preço pelo catálogo atual) — dispara o mesmo
@@ -1029,6 +1047,7 @@ export function OpportunityDetailPage() {
           {
             value: "propostas",
             label: "Propostas",
+            icon: <FileSignature />,
             content: (
               <ProposalsPanel
                 opportunityId={opportunityId}
@@ -1041,6 +1060,7 @@ export function OpportunityDetailPage() {
           {
             value: "documentos",
             label: "Documentos",
+            icon: <FileText />,
             content: <DocumentsPanel opportunityId={opportunityId} />,
           },
           {
@@ -1074,6 +1094,7 @@ export function OpportunityDetailPage() {
           {
             value: "mensagens",
             label: "Mensagens",
+            icon: <MessagesSquare />,
             // F5: mensageria interna Comercial↔PreSales desta oportunidade — thread própria,
             // separada das conversas com contato externo da aba "Comunicações" acima.
             content: <OpportunityMessagingPanel opportunityId={opportunityId} />,
@@ -1081,6 +1102,7 @@ export function OpportunityDetailPage() {
           {
             value: "historico",
             label: "Histórico",
+            icon: <History />,
             content: <HistoryTab auditForbidden={auditForbidden} auditEntries={auditEntries} />,
           },
         ]}

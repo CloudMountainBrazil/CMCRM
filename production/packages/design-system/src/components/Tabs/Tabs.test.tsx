@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -23,8 +23,8 @@ describe("Tabs", () => {
   });
 });
 
-describe("Tabs (variant dock)", () => {
-  const dockItems = [
+describe("Tabs (ícone + rótulo)", () => {
+  const iconItems = [
     {
       value: "geral",
       label: "Visão geral",
@@ -39,21 +39,21 @@ describe("Tabs (variant dock)", () => {
     },
   ];
 
-  it("continua com role=tab real (acessibilidade preservada por trás da magnificação)", () => {
-    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+  it("continua com role=tab real (acessibilidade preservada por trás da pílula)", () => {
+    render(<Tabs items={iconItems} ariaLabel="Abas de teste" />);
     expect(screen.getByRole("tab", { name: /Visão geral/ })).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Pessoas/ })).toBeTruthy();
   });
 
   it("mostra ícone e texto juntos, não só um dos dois", () => {
-    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+    render(<Tabs items={iconItems} ariaLabel="Abas de teste" />);
     expect(screen.getByTestId("icon-geral")).toBeTruthy();
     expect(screen.getByText("Visão geral")).toBeTruthy();
   });
 
-  it("troca o conteúdo ao clicar em outra aba, igual à variante underline", async () => {
+  it("troca o conteúdo ao clicar em outra aba", async () => {
     const user = userEvent.setup();
-    render(<Tabs items={dockItems} ariaLabel="Abas de teste" variant="dock" />);
+    render(<Tabs items={iconItems} ariaLabel="Abas de teste" />);
     await user.click(screen.getByRole("tab", { name: /Pessoas/ }));
     expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
   });
@@ -82,5 +82,51 @@ describe("Tabs (modo controlado)", () => {
     expect(screen.getByText("conteudo B")).toBeTruthy();
     await user.click(screen.getByRole("tab", { name: "Primeira" }));
     expect(screen.getByText("conteudo A")).toBeTruthy();
+  });
+
+  it("clicar dispara onValueChange com o value certo, e a aba só troca quando o pai muda `value`", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <Tabs
+        ariaLabel="Controlado sem eco"
+        value="a"
+        onValueChange={onValueChange}
+        items={[
+          { value: "a", label: "Primeira", content: <p>conteudo A</p> },
+          { value: "b", label: "Segunda", content: <p>conteudo B</p> },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("tab", { name: "Segunda" }));
+    expect(onValueChange).toHaveBeenCalledWith("b");
+    // O pai (neste teste) não atualizou `value` — o Radix Tabs.Root controlado não deve trocar
+    // sozinho: sem isso a prova de "value/onValueChange intactos" viraria só coincidência.
+    expect(screen.getByText("conteudo A")).toBeTruthy();
+    expect(screen.queryByText("conteudo B")).toBeNull();
+  });
+});
+
+describe("Tabs (tira longa, prova estrutural de rolagem)", () => {
+  it("monta as 12 abas no DOM, sem truncamento, com a lista em overflow-x-auto", () => {
+    const manyItems = Array.from({ length: 12 }, (_, i) => ({
+      value: `aba-${i}`,
+      label: `Aba número ${i}`,
+      content: <p>Conteúdo {i}</p>,
+    }));
+    render(<Tabs items={manyItems} ariaLabel="Abas longas" />);
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs).toHaveLength(12);
+    manyItems.forEach((item) => {
+      expect(screen.getByRole("tab", { name: item.label })).toBeTruthy();
+    });
+
+    const list = screen.getByRole("tablist");
+    expect(list.className).toContain("overflow-x-auto");
+    tabs.forEach((tab) => {
+      expect(tab.className).toContain("flex-shrink-0");
+      expect(tab.className).not.toContain("truncate");
+    });
   });
 });

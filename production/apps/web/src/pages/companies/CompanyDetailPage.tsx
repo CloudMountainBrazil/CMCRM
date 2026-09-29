@@ -225,7 +225,6 @@ export function CompanyDetailPage() {
 
       <Tabs
         ariaLabel={`Abas de ${company.name}`}
-        variant="dock"
         items={[
           {
             value: "visao",

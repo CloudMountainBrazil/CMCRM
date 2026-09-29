@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
+import { Bot, Cloud, ListChecks, User, Zap } from "lucide-react";
 import {
   Badge,
   Button,
@@ -54,12 +55,12 @@ import { AdminLayout } from "./AdminLayout.js";
  * existe só do lado faturado — nada é estimado.
  */
 
-const RECORTES: { value: AiUsageGroupBy; label: string; coluna: string }[] = [
-  { value: "user", label: "Por usuário", coluna: "Usuário" },
-  { value: "agent", label: "Por agente", coluna: "Agente" },
-  { value: "task", label: "Por tarefa", coluna: "Tarefa" },
-  { value: "trigger", label: "Por gatilho", coluna: "Gatilho" },
-  { value: "provider", label: "Por provedor", coluna: "Provedor" },
+const RECORTES: { value: AiUsageGroupBy; label: string; coluna: string; icon: ReactNode }[] = [
+  { value: "user", label: "Por usuário", coluna: "Usuário", icon: <User /> },
+  { value: "agent", label: "Por agente", coluna: "Agente", icon: <Bot /> },
+  { value: "task", label: "Por tarefa", coluna: "Tarefa", icon: <ListChecks /> },
+  { value: "trigger", label: "Por gatilho", coluna: "Gatilho", icon: <Zap /> },
+  { value: "provider", label: "Por provedor", coluna: "Provedor", icon: <Cloud /> },
 ];
 
 /** `—` em célula de número é ausência de dado naquela fonte, nunca zero medido. */
@@ -379,7 +380,12 @@ export function AdminAiUsagePage() {
         ariaLabel="Recorte do consumo de IA"
         value={recorte}
         onValueChange={(valor) => setRecorte(valor as AiUsageGroupBy)}
-        items={RECORTES.map((r) => ({ value: r.value, label: r.label, content: tabela }))}
+        items={RECORTES.map((r) => ({
+          value: r.value,
+          label: r.label,
+          icon: r.icon,
+          content: tabela,
+        }))}
       />
 
       {dados && dados.notes.length > 0 ? (
