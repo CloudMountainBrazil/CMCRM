@@ -136,7 +136,8 @@ export interface JobsFooterProps {
  * mudam — as execuções continuam entrando e saindo, só que agora DENTRO de um rodapé que nunca
  * desaparece. O que passou a viver aqui sempre: quem está logado (`user`), a versão do build
  * (`VITE_GIT_COMMIT_SHA`, ausente em desenvolvimento — ver `commitSha` abaixo) e, quando
- * existir conteúdo, o link de manual/política (Tarefa B5, `legalDocuments.ts`).
+ * existir conteúdo, o link de manual/política (Tarefa B5, `VITE_MANUAL_URL`/
+ * `VITE_PRIVACY_POLICY_URL`, ver `.env.example`).
  */
 export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
   const [jobs, setJobs] = useState<ActiveJobsDto>({ batchJobs: [], aiJobs: [] });
@@ -178,6 +179,19 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
    */
   const commitSha = import.meta.env.VITE_GIT_COMMIT_SHA as string | undefined;
 
+  /**
+   * Tarefa B5 — manual do usuário e política de privacidade: só o MECANISMO, o texto dos dois
+   * ainda não existe. Mesma forma de `commitSha` acima: cada link lê uma variável de ambiente
+   * de build (`VITE_MANUAL_URL` / `VITE_PRIVACY_POLICY_URL`, ver `apps/web/.env.example`), que
+   * hoje não existe em nenhum ambiente. Não é um booleano fixo em `false` — é a URL de verdade;
+   * enquanto ela não for definida, `manualUrl`/`privacyPolicyUrl` ficam `undefined` e o link
+   * correspondente não entra no DOM (sem espaço morto, sem "em breve"). No dia em que o
+   * conteúdo existir, quem publicar seta a URL real (mesmo mecanismo de `VITE_GIT_COMMIT_SHA`
+   * em `infra/dedicated/Dockerfile.web`/`build.sh`) e o link aparece sem tocar neste arquivo.
+   */
+  const manualUrl = import.meta.env.VITE_MANUAL_URL as string | undefined;
+  const privacyPolicyUrl = import.meta.env.VITE_PRIVACY_POLICY_URL as string | undefined;
+
   return (
     <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border bg-neutral-50 px-4 py-1.5">
       {/* Execuções em curso — vazio quando não há nenhuma, mas o rodapé em volta continua. */}
@@ -211,13 +225,34 @@ export function JobsFooter({ user, reportIssueSlot }: JobsFooterProps) {
           </div>
         ))}
       </div>
-      {/* Conteúdo permanente (Tarefa B3): sessão, versão do build e o slot do botão de reportar. */}
+      {/* Conteúdo permanente (Tarefa B3): sessão, versão do build, slot do botão de reportar
+          e, quando existir (Tarefa B5), os links de manual/política. */}
       <div className="flex flex-shrink-0 items-center gap-3">
         {reportIssueSlot}
         {user ? (
           <span className="font-sans text-[11px] text-text-muted">
             {user.name} · {ROLE_LABEL[user.role]}
           </span>
+        ) : null}
+        {manualUrl ? (
+          <a
+            href={manualUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+          >
+            Manual do usuário
+          </a>
+        ) : null}
+        {privacyPolicyUrl ? (
+          <a
+            href={privacyPolicyUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+          >
+            Política de privacidade
+          </a>
         ) : null}
         {commitSha ? (
           <span className="font-sans text-[11px] text-text-muted" title={commitSha}>

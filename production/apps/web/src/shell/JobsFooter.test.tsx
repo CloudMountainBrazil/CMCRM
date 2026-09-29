@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { groupBatchJobs, JobsFooter } from "./JobsFooter.js";
 import type { ActiveBatchJobDto } from "../api/jobs.js";
@@ -117,6 +117,10 @@ describe("groupBatchJobs", () => {
 });
 
 describe("JobsFooter", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   /**
    * Tarefa B3 — o item AFIRMATIVO: até aqui, sem job ativo, `if (batchGroups.length === 0 &&
    * aiGroups.length === 0) return null;` fazia o componente inteiro sumir. Agora o rodapé é
@@ -126,5 +130,36 @@ describe("JobsFooter", () => {
     render(<JobsFooter user={USUARIO_TESTE} />);
 
     expect(screen.getByText("Ana Souza · Administrador")).toBeInTheDocument();
+  });
+
+  /**
+   * Tarefa B5 — sem conteúdo, sem link. `VITE_MANUAL_URL`/`VITE_PRIVACY_POLICY_URL` ausentes
+   * (caso de hoje, o texto dos dois ainda não existe): nenhum dos dois entra no documento, e o
+   * resto do rodapé (sessão) continua normal — a regra do dono é "sem buraco", não "sem link".
+   */
+  it("sem VITE_MANUAL_URL/VITE_PRIVACY_POLICY_URL, nenhum dos dois links aparece", () => {
+    vi.stubEnv("VITE_MANUAL_URL", "");
+    vi.stubEnv("VITE_PRIVACY_POLICY_URL", "");
+    render(<JobsFooter user={USUARIO_TESTE} />);
+
+    expect(screen.queryByText("Manual do usuário")).not.toBeInTheDocument();
+    expect(screen.queryByText("Política de privacidade")).not.toBeInTheDocument();
+    expect(screen.getByText("Ana Souza · Administrador")).toBeInTheDocument();
+  });
+
+  /**
+   * Tarefa B5 — o item AFIRMATIVO: com as duas variáveis preenchidas, os dois links aparecem
+   * e apontam para a URL configurada, não para um caminho fixo no código.
+   */
+  it("com VITE_MANUAL_URL/VITE_PRIVACY_POLICY_URL preenchidas, os dois links aparecem", () => {
+    vi.stubEnv("VITE_MANUAL_URL", "/docs/manual.html");
+    vi.stubEnv("VITE_PRIVACY_POLICY_URL", "/docs/privacidade.html");
+    render(<JobsFooter user={USUARIO_TESTE} />);
+
+    expect(screen.getByText("Manual do usuário")).toHaveAttribute("href", "/docs/manual.html");
+    expect(screen.getByText("Política de privacidade")).toHaveAttribute(
+      "href",
+      "/docs/privacidade.html",
+    );
   });
 });
