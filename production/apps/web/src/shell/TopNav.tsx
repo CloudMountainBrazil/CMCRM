@@ -133,52 +133,85 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
      * e ficava sempre recolhida abaixo de 768px ("telefone"). Um menu de TOPO não tem para onde
      * recolher — a régua de ícones da Sidebar significa largura vertical sobrando, aqui a
      * largura é HORIZONTAL e é exatamente o recurso escasso. Em vez de recriar
-     * `useFaixaDeLargura` para esconder itens, a barra ganha rolagem horizontal
-     * (`overflow-x-auto`) e cada item fica `flex-shrink-0`: abaixo de ~1024px (mesma fronteira
-     * "intermediária"/"ampla" da Sidebar) os itens deixam de caber lado a lado e a barra rola em
-     * vez de espremer rótulo até virar ilegível ou vazar por cima do conteúdo — preserva a
-     * mesma intenção (nunca transbordar), sem esconder nenhum item.
+     * `useFaixaDeLargura` para esconder itens, a barra ganha rolagem horizontal e cada item
+     * fica `flex-shrink-0`: abaixo de ~1024px (mesma fronteira "intermediária"/"ampla" da
+     * Sidebar) os itens deixam de caber lado a lado e a barra rola em vez de espremer rótulo
+     * até virar ilegível ou vazar por cima do conteúdo — preserva a mesma intenção (nunca
+     * transbordar), sem esconder nenhum item.
+     *
+     * Defeitos 1 e 2 (medidos no navegador, 1850px, 29/09) moraram os dois no MESMO Root que
+     * fazia tudo de uma vez: `overflow-x-auto` direto aqui recortava nos dois eixos (CSS
+     * Overflow §3 — overflow-x:auto força overflow-y:auto implícito) e ceifava o painel do
+     * submenu, que precisa descer além dos 56px da barra; e "Administração" competia por
+     * espaço dentro da MESMA lista que rola, então o `ml-auto` que já existia nela não tinha
+     * efeito de verdade. O Root agora só monta a moldura (sem overflow, sem cortar nada) e
+     * delega cada responsabilidade a uma peça própria, abaixo.
      */
     <NavigationMenu.Root
       aria-label="Navegação principal"
-      className="relative flex h-14 flex-shrink-0 items-center overflow-x-auto border-b border-border bg-surface px-2"
+      className="relative flex h-14 flex-shrink-0 items-center border-b border-border bg-surface px-2"
     >
-      <NavigationMenu.List className="flex w-full items-center gap-0.5">
-        {visibleNavTop.map((item) => (
-          <NavigationMenu.Item key={item.label} className="flex-shrink-0">
-            <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
-          </NavigationMenu.Item>
-        ))}
+      {/*
+       * Defeito 1: o `overflow-x-auto` migra para ESTE invólucro interno — só a List de
+       * NAV_TOP/NAV_GROUPS rola, o Root não recorta mais nada. O painel do submenu escapa do
+       * invólucro de outra forma: usando o `NavigationMenu.Viewport` do Radix (fora deste
+       * invólucro, ver abaixo) — com um Viewport no ar, `NavigationMenu.Content` é desenhado
+       * onde o Viewport está no JSX, não onde o Trigger/Item está, então o painel nunca é
+       * filho do invólucro que rola e nunca é ceifado por ele. `w-max` na List (em vez do
+       * antigo `w-full`) é o que permite ao conteúdo crescer além da largura visível para essa
+       * rolagem existir.
+       */}
+      <div className="flex-1 overflow-x-auto">
+        <NavigationMenu.List className="flex w-max items-center gap-0.5">
+          {visibleNavTop.map((item) => (
+            <NavigationMenu.Item key={item.label} className="flex-shrink-0">
+              <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
+            </NavigationMenu.Item>
+          ))}
 
-        {NAV_GROUPS.map((group) => (
-          <NavigationMenu.Item
-            key={group.title}
-            value={group.title}
-            className="relative flex-shrink-0"
-          >
-            <NavigationMenu.Trigger className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text">
-              {group.title}
-              <ChevronDownIcon
-                aria-hidden="true"
-                className="transition-transform group-data-[state=open]:rotate-180"
-              />
-            </NavigationMenu.Trigger>
-            <NavigationMenu.Content className="absolute left-0 top-full z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
-              <ul className="flex flex-col gap-0.5">
-                {group.items.filter(isNavItemVisible).map((item) => (
-                  <li key={item.label}>
-                    <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
-                  </li>
-                ))}
-              </ul>
-            </NavigationMenu.Content>
-          </NavigationMenu.Item>
-        ))}
+          {NAV_GROUPS.map((group) => (
+            <NavigationMenu.Item
+              key={group.title}
+              value={group.title}
+              className="relative flex-shrink-0"
+            >
+              <NavigationMenu.Trigger className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text">
+                {group.title}
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="transition-transform group-data-[state=open]:rotate-180"
+                />
+              </NavigationMenu.Trigger>
+              <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
+                <ul className="flex flex-col gap-0.5">
+                  {group.items.filter(isNavItemVisible).map((item) => (
+                    <li key={item.label}>
+                      <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
+                    </li>
+                  ))}
+                </ul>
+              </NavigationMenu.Content>
+            </NavigationMenu.Item>
+          ))}
+        </NavigationMenu.List>
+      </div>
 
-        <NavigationMenu.Item className="ml-auto flex-shrink-0">
+      {/*
+       * Defeito 2: "Administração" ganha uma List PRÓPRIA, IRMÃ do invólucro que rola acima —
+       * decisão do dono é que ela fique separada, não só "por último na mesma fileira". Fora
+       * do invólucro, ela não compete por espaço com NAV_TOP/NAV_GROUPS: o `flex-1` do
+       * invólucro consome sozinho todo o espaço sobrando e empurra esta List, sozinha, contra a
+       * borda direita do Root — `ml-auto` aqui é redundante com o `flex-1` do vizinho, mas fica
+       * como segunda garantia caso o invólucro algum dia deixe de crescer. `border-l` torna a
+       * separação visível, como pedido.
+       */}
+      <NavigationMenu.List className="ml-auto flex flex-shrink-0 items-center border-l border-border pl-2">
+        <NavigationMenu.Item>
           <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} />
         </NavigationMenu.Item>
       </NavigationMenu.List>
+
+      <NavigationMenu.Viewport className="absolute left-0 top-full z-50" />
     </NavigationMenu.Root>
   );
 }

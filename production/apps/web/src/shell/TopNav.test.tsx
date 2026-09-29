@@ -14,6 +14,21 @@ import type { NavCounts } from "./useSession.js";
 const NAV_COUNTS_ZERADO: NavCounts = { communications: 0, approvals: 0, leads: 0, messages: 0 };
 
 /**
+ * jsdom não implementa `ResizeObserver` — o Radix usa esse hook dentro de
+ * `NavigationMenu.Viewport` (TopNav.tsx, correção do Defeito 1) para medir o tamanho do
+ * painel aberto. Sem um stub, abrir qualquer grupo lança "ResizeObserver is not defined" e
+ * derruba o teste. Mesmo padrão de `FunnelChart.test.tsx`: um stub mínimo, só para o ambiente
+ * de teste não quebrar — não mede nada de verdade, e não precisa: os 9 testes de comportamento
+ * não dependem de medida real, só de o painel montar no DOM.
+ */
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
+
+/**
  * Mesma topologia mínima de `router.errorBoundary.test.tsx`: uma rota-raiz que renderiza o
  * componente sob teste e rotas filhas só para o router aceitar o `initialEntries` pedido —
  * `TopNav` lê a localização por `useRouterState`, não pelo conteúdo das rotas filhas.
@@ -171,5 +186,25 @@ describe("TopNav", () => {
     await user.keyboard("{Escape}");
 
     expect(screen.queryByRole("link", { name: "Tarefas" })).not.toBeInTheDocument();
+  });
+
+  /**
+   * Regressão do Defeito 1 (medido no navegador, 1850px, 29/09): o painel do submenu estava
+   * dentro do MESMO invólucro com `overflow-x-auto` da barra, e `overflow-x:auto` recorta nos
+   * dois eixos (CSS Overflow §3) — o painel virava uma listra de ~10px. jsdom não calcula
+   * layout, então não dá para MEDIR se o painel ficou visível ou cortado aqui; mas dá para
+   * provar a causa estrutural da correção: o painel não pode ser descendente do elemento que
+   * rola. Se essa relação de ancestralidade voltar, a regressão volta junto, mesmo que este
+   * teste continue verde por outro motivo — por isso ele mira exatamente o seletor `.overflow-
+   * x-auto`, não um proxy indireto.
+   */
+  it("o painel do submenu não é descendente do invólucro que rola (regressão do Defeito 1)", async () => {
+    renderTopNav("/app/today");
+    await screen.findByRole("link", { name: "Meu Dia" });
+
+    abrirGrupo("Trabalho");
+    const itemDoPainel = await screen.findByRole("link", { name: "Tarefas" });
+
+    expect(itemDoPainel.closest(".overflow-x-auto")).toBeNull();
   });
 });
