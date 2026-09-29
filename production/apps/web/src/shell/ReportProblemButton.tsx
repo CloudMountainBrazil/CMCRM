@@ -87,7 +87,17 @@ export function ReportProblemButton() {
       onOpenChange={handleOpenChange}
     >
       {confirmationCode ? (
-        <div className="flex flex-col gap-3">
+        // Defeito 2 (revisão a11y): o formulário vira confirmação sem aviso para quem usa
+        // leitor de tela — `role="status"` anuncia a troca (mesmo padrão de `ShellNotices.tsx`,
+        // só que aqui é sucesso pontual, não aviso persistente), e o foco vai para o próprio
+        // bloco (`tabIndex={-1}` + `ref` que foca ao montar) porque o código de confirmação é
+        // o dado que a pessoa precisa anotar — sem mover o foco, ele passa despercebido.
+        <div
+          role="status"
+          tabIndex={-1}
+          ref={(el) => el?.focus()}
+          className="flex flex-col gap-3 outline-none"
+        >
           <p className="font-sans text-xs text-text">
             Relato enviado. Guarde o código para acompanhar:
           </p>

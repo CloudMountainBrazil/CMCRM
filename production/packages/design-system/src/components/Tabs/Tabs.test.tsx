@@ -57,6 +57,17 @@ describe("Tabs (ícone + rótulo)", () => {
     await user.click(screen.getByRole("tab", { name: /Pessoas/ }));
     expect(screen.getByText("Conteúdo de pessoas")).toBeTruthy();
   });
+
+  /**
+   * Defeito 3 (revisão a11y): o ícone vem cru do chamador (lucide-react não marca `aria-hidden`
+   * sozinho) e o rótulo ao lado já anuncia o nome — sem a marca, o leitor de tela lê ruído.
+   * Resolvido no componente, não nas 50 chamadas: este teste prova que o `Tabs` marca sozinho.
+   */
+  it("marca o ícone como decorativo (aria-hidden) sem exigir isso do chamador", () => {
+    render(<Tabs items={iconItems} ariaLabel="Abas de teste" />);
+    const icone = screen.getByTestId("icon-geral");
+    expect(icone.closest('[aria-hidden="true"]')).not.toBeNull();
+  });
 });
 
 describe("Tabs (modo controlado)", () => {

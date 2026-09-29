@@ -92,7 +92,15 @@ export function Tabs({
               />
             )}
             <span className="relative z-10 flex items-center gap-1.5">
-              {item.icon}
+              {/*
+               * Defeito 3 (revisão a11y): `item.icon` vem cru do chamador — as 50 abas usam
+               * `lucide-react`, que não marca `aria-hidden` sozinho (diferente dos ícones do
+               * shell em `icons.tsx`, feitos à mão com `aria-hidden="true"` embutido). O rótulo
+               * de texto (`item.label`) sempre existe ao lado, então o ícone é redundante para
+               * quem usa leitor de tela — marcado aqui, no COMPONENTE, vale para as 50 chamadas
+               * de uma vez e para as futuras, sem precisar tocar em cada uma.
+               */}
+              <span aria-hidden="true">{item.icon}</span>
               <span className={item.hideLabelVisually ? "sr-only" : undefined}>{item.label}</span>
             </span>
           </RadixTabs.Trigger>
