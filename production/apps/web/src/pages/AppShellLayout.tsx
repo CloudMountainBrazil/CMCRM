@@ -3,6 +3,7 @@ import { Outlet, useRouterState } from "@tanstack/react-router";
 import { CommandMenu } from "../shell/CommandMenu.js";
 import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
+import { ReportProblemButton } from "../shell/ReportProblemButton.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { ShellNotices } from "../shell/ShellNotices.js";
 import { Topbar } from "../shell/Topbar.js";
@@ -107,7 +108,7 @@ export function AppShellLayout() {
         <Outlet />
       </main>
       {/* Tarefa B3: `user` é o mesmo já buscado acima por `useShellData()` — o rodapé não busca de novo. */}
-      <JobsFooter user={user} />
+      <JobsFooter user={user} reportIssueSlot={<ReportProblemButton />} />
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <CopilotWidget
         user={user}
