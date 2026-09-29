@@ -217,20 +217,28 @@ describe("TopNav", () => {
 
   /**
    * Defeito de acessibilidade (revisão independente, WCAG 2.4.7): os 4 gatilhos de menu tinham
-   * `outline-none` sem nenhum substituto — quem navega por Tab não via onde estava. jsdom não
-   * calcula estilo em cascata (não dá para medir o contorno renderizado), então a prova aqui é
-   * estrutural: a classe de foco visível está presente, e o `outline-none` não aparece sozinho.
+   * `outline-none` sem nenhum substituto — quem navega por Tab não via onde estava.
+   *
+   * A primeira versão deste teste conferia a PRESENÇA de `focus-visible:outline-*` no
+   * `className` — e passou verde com o defeito ainda vivo: o dono mediu no navegador
+   * (`getComputedStyle` após Tab real) e achou `outline-style: none`, porque aquela classe
+   * disputava a MESMA camada de utilitários com `outline-none` e perdia. jsdom não calcula
+   * estilo em cascata (não dá para medir o contorno renderizado de verdade, nem reproduzir essa
+   * disputa de camada aqui), então este teste NÃO afirma que o foco aparece — só prova o fato
+   * estrutural que basta para o defeito não voltar: nenhum utilitário `outline-none` sobrando
+   * no gatilho, para o reset global de `styles.css` (`:focus-visible { outline: 2px solid
+   * var(--accent) }`) valer sem concorrência. A prova de que o contorno realmente aparece é do
+   * dono, no navegador.
    */
   it.each(Object.keys(ITENS_POR_GRUPO))(
-    "o gatilho do grupo '%s' tem substituto de foco visível (Defeito 1 da revisão a11y)",
+    "o gatilho do grupo '%s' não tem outline-none disputando com o reset global de foco",
     async (grupo) => {
       renderTopNav("/app/today");
       await screen.findByRole("link", { name: "Meu Dia" });
 
       const gatilho = screen.getByRole("button", { name: grupo });
 
-      expect(gatilho.className).toContain("focus-visible:outline");
-      expect(gatilho.className).toContain("focus-visible:outline-accent");
+      expect(gatilho.className.split(/\s+/)).not.toContain("outline-none");
     },
   );
 });
