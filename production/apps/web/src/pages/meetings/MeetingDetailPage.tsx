@@ -106,7 +106,7 @@ export function MeetingDetailPage() {
     <div className="flex flex-col gap-4 px-4 py-6 lg:px-6 lg:py-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-text">{meeting.title}</h1>
+          <h2 className="text-xl font-semibold text-text">{meeting.title}</h2>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
             {formatMeetingDateLabel(meeting.scheduledAt)} · {meeting.companyName ?? "Interna"}
             {meeting.opportunityName ? ` · ${meeting.opportunityName}` : ""}

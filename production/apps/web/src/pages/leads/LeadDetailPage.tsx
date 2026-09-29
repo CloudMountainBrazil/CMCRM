@@ -164,9 +164,9 @@ export function LeadDetailPage() {
             </button>{" "}
             / {lead.contactName ?? "Contato não identificado"}
           </p>
-          <h1 className="mt-1 text-xl font-semibold text-text">
+          <h2 className="mt-1 text-xl font-semibold text-text">
             {lead.contactName ?? "Contato não identificado"}
-          </h1>
+          </h2>
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">
             {lead.channelHandle} · Origem: {lead.origin}
             {lead.ownerName ? ` · Responsável: ${lead.ownerName}` : ""}

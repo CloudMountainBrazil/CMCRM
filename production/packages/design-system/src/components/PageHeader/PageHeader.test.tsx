@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import { PageHeader } from "./PageHeader";
 
 describe("PageHeader", () => {
-  it("renderiza o título como o h1 da página", () => {
+  it("renderiza o título como h2 — o h1 da página vive na Topbar (ordem do dono, 29/09/2026)", () => {
     render(<PageHeader title="Tarefas" />);
-    const heading = screen.getByRole("heading", { level: 1 });
+    const heading = screen.getByRole("heading", { level: 2 });
     expect(heading.textContent).toBe("Tarefas");
   });
 
@@ -25,7 +25,7 @@ describe("PageHeader", () => {
 
   it("omite contexto, subtítulo e ações quando ausentes — sem nó vazio na árvore", () => {
     const { container } = render(<PageHeader title="Pessoas" />);
-    // header > div > h1 e nada mais.
+    // header > div > h2 e nada mais.
     const header = container.querySelector("header");
     expect(header?.children.length).toBe(1);
     expect(header?.firstElementChild?.children.length).toBe(1);

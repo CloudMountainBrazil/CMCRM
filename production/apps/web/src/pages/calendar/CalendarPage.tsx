@@ -144,7 +144,7 @@ export function CalendarPage() {
   return (
     <div className="px-4 py-6 lg:px-6 lg:py-8">
       <div className="mb-6 flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-text">Calendário</h1>
+        <h2 className="text-xl font-semibold text-text">Calendário</h2>
       </div>
       {error ? <InlineError message={error} className="mb-4 break-words" /> : null}
       {loading ? (

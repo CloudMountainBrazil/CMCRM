@@ -68,12 +68,12 @@ export function IntegrationGate({ requires, children }: IntegrationGateProps) {
   return (
     <div className="flex max-w-xl flex-col gap-3 rounded-ds border border-border bg-surface p-6">
       {/*
-        `h1`, não `h2`: quando o gate aparece, ele É o conteúdo principal da rota, e toda outra tela
-        do shell expõe um `h1`. Renderizar `h2` quebrava a hierarquia de cabeçalho da página (um
-        documento que começa no nível 2) e foi pego pelo e2e de navegação, que exige `h1` visível em
-        toda rota real.
+        `h2`, não `h1` (ordem do dono, 29/09/2026): o `h1` da rota agora vive na `Topbar`
+        (`shell/Topbar.tsx`), publicado uma única vez pelo shell antes deste gate montar. Um
+        segundo `h1` aqui duplicaria o cabeçalho de documento da mesma rota — a hierarquia certa
+        é `h1` = a página (na barra), `h2` = o conteúdo que o gate está substituindo.
       */}
-      <h1 className="font-sans text-base font-semibold text-text">{copy.title}</h1>
+      <h2 className="font-sans text-base font-semibold text-text">{copy.title}</h2>
       <p className="font-sans text-sm text-text-soft">{copy.body}</p>
       {/*
         doc 19 Fase 7: o `<Button>` era filho do `<Link>` — conteúdo interativo dentro de

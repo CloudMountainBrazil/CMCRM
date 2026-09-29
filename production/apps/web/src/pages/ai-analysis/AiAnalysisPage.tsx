@@ -294,7 +294,7 @@ export function AiAnalysisPage() {
   return (
     <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <header className="flex flex-col gap-0.5">
-        <h1 className="text-xl font-semibold text-text">Análise de IA</h1>
+        <h2 className="text-xl font-semibold text-text">Análise de IA</h2>
         <p className="max-w-3xl font-sans text-[13px] text-text-soft">
           Peça uma análise em português. A IA consulta o dado real da organização e decide quantos
           gráficos a resposta precisa — e você pode refinar o resultado conversando com ela.

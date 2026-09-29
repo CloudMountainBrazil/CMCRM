@@ -12,16 +12,21 @@ import { cx } from "../../utils/cx";
  * direita.
  *
  * **Anatomia única.** A ordem é fixa e não é configurável: opcionalmente `eyebrow` (contexto de
- * navegação, ex. o nome da empresa numa ficha), depois o `title` — sempre o `h1` da rota, sempre
- * na mesma escala —, depois o `subtitle` (uma linha de contexto: contagem, estado, período), e
- * as `actions` alinhadas ao topo à direita. Não aceita `children`: um cabeçalho que aceita
- * conteúdo livre volta a ser 18 cabeçalhos diferentes.
+ * navegação, ex. o nome da empresa numa ficha), depois o `title` — sempre na mesma escala —,
+ * depois o `subtitle` (uma linha de contexto: contagem, estado, período), e as `actions`
+ * alinhadas ao topo à direita. Não aceita `children`: um cabeçalho que aceita conteúdo livre
+ * volta a ser 18 cabeçalhos diferentes.
  *
- * `title` é `string` de propósito, não `ReactNode` — um `h1` com marcação dentro é o começo da
+ * `title` é `string` de propósito, não `ReactNode` — marcação dentro dele é o começo da
  * divergência de escala que este componente existe para acabar.
+ *
+ * Renderiza `h2`, não `h1` (ordem do dono, 29/09/2026): o `h1` da rota passou a viver na
+ * `Topbar` (`shell/Topbar.tsx`), que publica o título uma única vez por página. Este
+ * cabeçalho hoje só sobrevive nas telas de FICHA (`title` é o nome do registro), onde ele é a
+ * seção dentro da página, não a página em si.
  */
 export interface PageHeaderProps {
-  /** Título da rota. Vira o único `h1` da página. */
+  /** Título do registro/seção exibida. Não é mais o `h1` da página — ver nota acima. */
   title: string;
   /**
    * Uma linha de contexto sob o título: contagem de registros, estado de carregamento, período
@@ -44,7 +49,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, className }: Pag
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="text-xl font-semibold text-text">{title}</h1>
+        <h2 className="text-xl font-semibold text-text">{title}</h2>
         {subtitle ? (
           <p className="mt-0.5 font-sans text-[13px] text-text-soft">{subtitle}</p>
         ) : null}

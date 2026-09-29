@@ -106,9 +106,7 @@ export function Topbar({
   return (
     <div className="flex h-14 flex-shrink-0 items-center gap-2 border-b border-border bg-surface px-2 md:gap-3 md:px-4">
       <div className="flex min-w-0 flex-shrink items-baseline gap-1.5 overflow-hidden">
-        <span className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">
-          {pageTitle}
-        </span>
+        <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
         {subtitle ? (
           <>
             <span aria-hidden="true" className="flex-shrink-0 text-text-muted">

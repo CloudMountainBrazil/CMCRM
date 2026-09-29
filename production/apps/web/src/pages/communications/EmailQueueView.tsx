@@ -882,7 +882,7 @@ export function EmailQueueView() {
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 py-1.5">
-        <h1 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-mail</h1>
+        <h2 className="flex-shrink-0 font-sans text-[13px] font-semibold text-text">E-mail</h2>
         <Input
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}

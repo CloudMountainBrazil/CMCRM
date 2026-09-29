@@ -360,7 +360,7 @@ export function CommunicationsQueueView({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex-shrink-0 border-b border-border bg-surface px-4 py-1.5">
-        <h1 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h1>
+        <h2 className="font-sans text-[13px] font-semibold text-text">{pageTitle}</h2>
       </div>
 
       {estadoDeCargaDaFila({
