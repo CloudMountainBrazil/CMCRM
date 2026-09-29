@@ -2,6 +2,8 @@ import { mensagemDeCarregamento } from "../../shared/mensagens.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { useState } from "react";
 import { Badge, Button, Dialog, EmptyState, SkeletonStack, Tabs } from "design-system";
+import { Building2, Users } from "lucide-react";
+
 import { ApiError } from "../../api/client.js";
 import {
   getCompanyMergePreview,
@@ -487,11 +489,13 @@ export function AdminDuplicatesPage() {
           {
             value: "empresas",
             label: "Empresas",
+            icon: <Building2 />,
             content: <DedupSection entityTable="companies" noun="empresa" />,
           },
           {
             value: "pessoas",
             label: "Pessoas",
+            icon: <Users />,
             content: <DedupSection entityTable="people" noun="pessoa" />,
           },
         ]}
