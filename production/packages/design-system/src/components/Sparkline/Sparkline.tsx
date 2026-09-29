@@ -17,7 +17,11 @@ function normalize(points: number[]): string {
   if (points.length === 0) return "";
   const min = Math.min(...points);
   const max = Math.max(...points);
-  const range = max - min || 1;
+  // Serie constante (inclusive todo-zero) nao tem variacao para desenhar: `range` colapsaria
+  // para 0 e, sem esta guarda, o fallback `|| 1` nivelava todo ponto em y=20 -- uma linha reta
+  // de ponta a ponta que o olho le como "cartao cheio" mesmo sem informacao nenhuma por tras.
+  if (max === min) return "";
+  const range = max - min;
   const stepX = 64 / (points.length - 1 || 1);
   return points
     .map((value, index) => {
@@ -50,8 +54,11 @@ export function Sparkline({ points, className }: SparklineProps) {
   const coords = allCoords ? allCoords.split(" ") : [];
   const headCoords = coords.slice(-HEAD_POINTS).join(" ");
   const last = points.length > 0 ? points[points.length - 1]! : 0;
-  const lastCoord = coords.at(-1) ?? "64,10";
-  const [dotX, dotY] = lastCoord.split(",").map(Number);
+  // Sem coordenadas (serie vazia OU constante) nao ha "ultimo ponto" para ancorar o dot -- o
+  // fallback antigo ("64,10") desenhava uma bolinha no meio do cartao sem linha nenhuma
+  // chegando nela, exatamente o "traco que parece informacao" que este componente existe
+  // para evitar.
+  const lastCoord = coords.at(-1);
 
   return (
     <svg
@@ -60,30 +67,34 @@ export function Sparkline({ points, className }: SparklineProps) {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
-      <polyline
-        points={allCoords}
-        fill="none"
-        stroke="var(--neutral-300)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <polyline
-        points={headCoords}
-        fill="none"
-        stroke="var(--accent)"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx={dotX}
-        cy={dotY}
-        r="2.5"
-        fill="var(--accent)"
-        stroke="var(--surface)"
-        strokeWidth="1.5"
-      />
+      {lastCoord ? (
+        <>
+          <polyline
+            points={allCoords}
+            fill="none"
+            stroke="var(--neutral-300)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <polyline
+            points={headCoords}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle
+            cx={Number(lastCoord.split(",")[0])}
+            cy={Number(lastCoord.split(",")[1])}
+            r="2.5"
+            fill="var(--accent)"
+            stroke="var(--surface)"
+            strokeWidth="1.5"
+          />
+        </>
+      ) : null}
       <title>{`Últimos ${points.length} pontos, valor atual ${last}`}</title>
     </svg>
   );

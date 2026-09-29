@@ -45,6 +45,32 @@ describe("Sparkline", () => {
     expect(todas!.getAttribute("points")!.split(" ")).toHaveLength(2);
     expect(destaque!.getAttribute("points")!.split(" ")).toHaveLength(2);
   });
+
+  /**
+   * Serie constante (inclusive todo-zero) nao desenha linha nenhuma: `max === min` fazia
+   * `range` colapsar para 0 e o fallback antigo (`|| 1`) nivelava todo ponto em y=20, uma
+   * linha reta de ponta a ponta que o olho le como cartao cheio sem informacao por tras.
+   */
+  it("serie constante (mesmo valor repetido) nao desenha linha nem marcador", () => {
+    const { container } = render(<Sparkline points={[0, 0, 0, 0, 0, 0, 0]} />);
+    expect(container.querySelectorAll("polyline")).toHaveLength(0);
+    expect(container.querySelector("circle")).toBeNull();
+    // o container do svg continua presente e do mesmo tamanho, so sem tracado dentro dele.
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("serie vazia nao desenha linha nem o marcador de fallback no meio do cartao", () => {
+    const { container } = render(<Sparkline points={[]} />);
+    expect(container.querySelectorAll("polyline")).toHaveLength(0);
+    expect(container.querySelector("circle")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("serie com variacao real continua desenhando a linha normalmente", () => {
+    const { container } = render(<Sparkline points={[10, 15, 8, 20, 12]} />);
+    expect(container.querySelectorAll("polyline")).toHaveLength(2);
+    expect(container.querySelector("circle")).not.toBeNull();
+  });
 });
 
 describe("StatTile", () => {
