@@ -85,25 +85,32 @@ function abrirGrupo(nomeDoGrupo: string) {
   fireEvent.click(screen.getByRole("button", { name: nomeDoGrupo }));
 }
 
+/**
+ * Antes um teste único abria os 4 grupos em sequência (medido pelo coordenador, 29/09: passava
+ * isolado em ~2,8s mas estourava o timeout de 5s quando `src/shell` inteiro roda junto — CI é
+ * mais lento que o dev local). Dividido em 4 casos, um por grupo, mesma cobertura de rótulos,
+ * um quarto do trabalho por teste — sem tocar no timeout global.
+ */
+const ITENS_POR_GRUPO: Record<string, string[]> = {
+  Trabalho: ["Tarefas", "Reuniões", "Aprovações"],
+  Relacionamentos: ["Grupos econômicos", "Empresas", "Pessoas"],
+  Vendas: ["Leads", "Oportunidades", "Sem dono", "Pipeline", "Produtos"],
+  Inteligência: ["Relatórios", "Pipeline em risco", "Qualidade dos dados", "Análise de IA"],
+};
+
 describe("TopNav", () => {
-  it("os 4 grupos de NAV_GROUPS abrem e mostram os itens esperados", async () => {
-    renderTopNav("/app/today");
-    await screen.findByRole("link", { name: "Meu Dia" });
+  it.each(Object.entries(ITENS_POR_GRUPO))(
+    "o grupo '%s' abre e mostra os itens esperados",
+    async (grupo, rotulos) => {
+      renderTopNav("/app/today");
+      await screen.findByRole("link", { name: "Meu Dia" });
 
-    const itensPorGrupo: Record<string, string[]> = {
-      Trabalho: ["Tarefas", "Reuniões", "Aprovações"],
-      Relacionamentos: ["Grupos econômicos", "Empresas", "Pessoas"],
-      Vendas: ["Leads", "Oportunidades", "Sem dono", "Pipeline", "Produtos"],
-      Inteligência: ["Relatórios", "Pipeline em risco", "Qualidade dos dados", "Análise de IA"],
-    };
-
-    for (const [grupo, rotulos] of Object.entries(itensPorGrupo)) {
       abrirGrupo(grupo);
       for (const rotulo of rotulos) {
         expect(await screen.findByRole("link", { name: rotulo })).toBeInTheDocument();
       }
-    }
-  });
+    },
+  );
 
   it("links diretos (NAV_TOP) e Administração ficam no DOM sem precisar abrir menu", async () => {
     renderTopNav("/app/today");
