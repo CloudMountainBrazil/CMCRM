@@ -61,6 +61,7 @@ import { SearchModule } from "./modules/search/search.module.js";
 import { TasksModule } from "./modules/tasks/tasks.module.js";
 import { TodayModule } from "./modules/today/today.module.js";
 import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
+import { ReportProblemModule } from "./modules/report-problem/report-problem.module.js";
 
 @Module({
   imports: [
@@ -134,6 +135,7 @@ import { UsersTeamsModule } from "./modules/users-teams/users-teams.module.js";
     JobsModule,
     PrivacyModule,
     PasswordPolicyModule,
+    ReportProblemModule,
   ],
   providers: [
     // Fase 6 (doc 10 §3): toda exceção não tratada por um handler passa a gerar uma linha
