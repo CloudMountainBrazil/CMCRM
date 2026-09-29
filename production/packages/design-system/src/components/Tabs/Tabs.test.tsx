@@ -107,6 +107,22 @@ describe("Tabs (modo controlado)", () => {
   });
 });
 
+describe("Tabs (fillHeight, prova estrutural da cadeia de altura)", () => {
+  it("com fillHeight o Root carrega a classe de crescimento no pai (flex-1)", () => {
+    render(<Tabs items={items} ariaLabel="Abas de teste" fillHeight />);
+    const root = screen.getByRole("tablist").parentElement;
+    // jsdom não calcula layout (por isso a caixa de 278px não apareceu nos testes antigos);
+    // o que se prova aqui é a CLASSE que faz o Root crescer no pai, não o pixel resultante.
+    expect(root?.className).toContain("flex-1");
+  });
+
+  it("sem fillHeight o Root NÃO carrega flex-1 — as outras 8 telas continuam intactas", () => {
+    render(<Tabs items={items} ariaLabel="Abas de teste" />);
+    const root = screen.getByRole("tablist").parentElement;
+    expect(root?.className).not.toContain("flex-1");
+  });
+});
+
 describe("Tabs (tira longa, prova estrutural de rolagem)", () => {
   it("monta as 12 abas no DOM, sem truncamento, com a lista em overflow-x-auto", () => {
     const manyItems = Array.from({ length: 12 }, (_, i) => ({

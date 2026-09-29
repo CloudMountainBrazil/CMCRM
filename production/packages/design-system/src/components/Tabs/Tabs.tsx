@@ -68,7 +68,7 @@ export function Tabs({
     : { defaultValue: defaultValue ?? items[0]?.value, onValueChange: setUncontrolledValue };
 
   return (
-    <RadixTabs.Root {...rootProps} className={cx(fillHeight && "flex min-h-0 flex-col", className)}>
+    <RadixTabs.Root {...rootProps} className={cx(fillHeight && "flex min-h-0 flex-1 flex-col", className)}>
       <RadixTabs.List
         aria-label={ariaLabel}
         className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
