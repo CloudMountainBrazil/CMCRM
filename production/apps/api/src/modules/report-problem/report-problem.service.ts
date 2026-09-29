@@ -39,13 +39,17 @@ export class ReportProblemService {
     input: ReportProblemInput,
   ): Promise<ReportProblemResponseDto> {
     const description = redactFreeText(input.description);
-    // Contexto sempre inclui de onde veio o relato (organização/usuário) — dado do NOSSO lado,
-    // nunca de entrada do usuário, então não some na redação por nome (nenhum dos dois é chave).
+    // `input.context` vem de `JSON.parse` no controller, sem lista de chaves permitidas — um
+    // cliente pode mandar, por fora da UI (ex.: curl direto na rota), `{ organizationId: "org-B" }`
+    // tentando atribuir o relato a outra organização. Por isso o spread do cliente vem PRIMEIRO
+    // e a identidade do servidor (`tenantContext`) é escrita DEPOIS, por cima: não importa o que
+    // `input.context` contenha, `organizationId`/`userId` SEMPRE saem do TenantContext, nunca da
+    // entrada do usuário. (`pageUrl` não é identidade — mantido do input por conveniência.)
     const context = redactStructuredFields({
+      ...input.context,
       pageUrl: input.pageUrl ?? null,
       organizationId: tenantContext.organizationId,
       userId: tenantContext.actorUserId ?? tenantContext.userId ?? null,
-      ...input.context,
     }) as Record<string, unknown>;
 
     const { apiKey } = await resolveCmsaasApiKey(this.db);

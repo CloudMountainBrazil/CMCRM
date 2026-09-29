@@ -86,4 +86,25 @@ describe("ReportProblemService.report", () => {
     expect(JSON.stringify(resposta)).not.toContain("chave-de-teste");
     expect(JSON.stringify(resposta)).not.toContain("org-1");
   });
+
+  it("um `context` malicioso com organizationId/userId de OUTRA organização não sobrescreve a identidade do servidor (defeito crítico da revisão: o spread do cliente vinha DEPOIS)", async () => {
+    process.env.CMSAAS_INSTALLATION_API_KEY = "chave-de-teste";
+    const fetchMock = vi.fn().mockResolvedValue(respostaRelatoOk("CONF-11"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const service = new ReportProblemService(dbSemCredencial(), configComBaseUrl());
+    await service.report(TENANT, {
+      description: "problema qualquer",
+      // Simula um cliente fora da UI (ex.: curl direto na rota) tentando assumir a identidade
+      // de outra organização/usuário via `context` — o mesmo caminho que `JSON.parse` aceita
+      // sem lista de chaves permitidas no controller.
+      context: { organizationId: "org-B-ataque", userId: "user-invasor" },
+    });
+
+    const corpoEnviado = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(corpoEnviado.context.organizationId).toBe("org-1");
+    expect(corpoEnviado.context.userId).toBe("user-1");
+    expect(JSON.stringify(corpoEnviado)).not.toContain("org-B-ataque");
+    expect(JSON.stringify(corpoEnviado)).not.toContain("user-invasor");
+  });
 });
