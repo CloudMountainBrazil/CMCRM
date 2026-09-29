@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Inbox, Map } from "lucide-react";
+import { Tabs } from "design-system";
 import { EmailQueueView } from "./EmailQueueView.js";
 import { ContactMapView } from "./ContactMapView.js";
 
@@ -14,56 +15,42 @@ import { ContactMapView } from "./ContactMapView.js";
  * doc 21 Fase 3 (22/08/2026): a rota ganhou uma segunda visão, o mapa de contato. A caixa de
  * entrada continua sendo o que abre — nada foi tirado dela e o seu layout não mudou.
  *
- * ⚠ A alternância é feita aqui, à mão, e NÃO com o `Tabs` do design-system, de propósito: o
- * `TabsContent` do Radix renderiza o conteúdo dentro de um bloco com `pt-4` e sem `flex`, e o
- * `EmailQueueView` depende de `flex-1 min-h-0` vindo do pai para o painel de leitura ter
- * altura. Trocado por `Tabs`, a caixa de e-mail perde a altura e passa a rolar a página
- * inteira. São duas visões de uma tela, não abas de um cartão.
+ * doc 19 Fase de Interface, tarefa A4 (29/09/2026): a alternância passa a usar o `Tabs` do
+ * design-system, com `fillHeight`. A exceção registrada aqui até hoje (Radix embrulhava o
+ * conteúdo sem repassar altura, e `EmailQueueView` precisa de `flex-1 min-h-0` vindo do pai
+ * para o painel de leitura rolar dentro de si) não desapareceu — ela virou uma prop do
+ * componente. Com `fillHeight`, `Root`/`List`/`Content` do `Tabs` viram coluna flex com
+ * `min-h-0`, e a caixa de e-mail volta a receber a altura do pai. **A altura continua sendo
+ * um requisito desta tela, não um detalhe**: se `Tabs` mudar de novo e `fillHeight` deixar de
+ * repassar altura, a caixa de e-mail volta a rolar a página inteira em vez do painel.
  */
 
 type Visao = "caixa" | "mapa";
 
-const VISOES: Array<{ id: Visao; label: string }> = [
-  { id: "caixa", label: "Caixa de entrada" },
-  { id: "mapa", label: "Mapa de contato" },
-];
-
 export function CommunicationsPage() {
-  const [visao, setVisao] = useState<Visao>("caixa");
-
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div
-        role="tablist"
-        aria-label="Visões de Comunicações"
-        className="flex flex-shrink-0 items-center gap-1 border-b border-border bg-surface px-4 py-1.5"
-      >
-        {VISOES.map((item) => {
-          const ativa = visao === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={ativa}
-              onClick={() => setVisao(item.id)}
-              className={`rounded-[var(--radius)] px-2.5 py-1 font-sans text-[12px] font-medium transition-colors ${
-                ativa
-                  ? "bg-mist text-accent"
-                  : "text-text-muted hover:bg-neutral-100 hover:text-text"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/*
-       * Renderização condicional e não `hidden`: a caixa de e-mail faz polling da fila, e
-       * mantê-la montada atrás do mapa deixaria uma tela invisível consultando o servidor.
-       */}
-      {visao === "caixa" ? <EmailQueueView /> : <ContactMapView />}
+      <Tabs
+        ariaLabel="Visões de Comunicações"
+        fillHeight
+        items={[
+          {
+            value: "caixa" satisfies Visao,
+            label: "Caixa de entrada",
+            icon: <Inbox />,
+            // Renderização condicional (Radix desmonta a aba inativa por padrão) e não
+            // `hidden`: a caixa de e-mail faz polling da fila, e mantê-la montada atrás do
+            // mapa deixaria uma tela invisível consultando o servidor.
+            content: <EmailQueueView />,
+          },
+          {
+            value: "mapa" satisfies Visao,
+            label: "Mapa de contato",
+            icon: <Map />,
+            content: <ContactMapView />,
+          },
+        ]}
+      />
     </div>
   );
 }
