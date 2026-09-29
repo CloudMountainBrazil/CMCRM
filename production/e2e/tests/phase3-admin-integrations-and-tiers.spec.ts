@@ -67,6 +67,19 @@ async function login(page: Page, email: string, password: string) {
   await page.waitForURL(/\/app\/today$/, { timeout: 30_000 });
 }
 
+/**
+ * Produtos e Propostas moram dentro do menu suspenso "Vendas" do TopNav (plano de fidelidade
+ * de interface, remoção da barra lateral) — o `NavigationMenu.Content` do Radix só monta o
+ * painel no documento enquanto o menu está aberto. Sem abri-lo antes, `toBeVisible()` falha
+ * por elemento inexistente, e `toHaveCount(0)` "passaria" mesmo com o gate quebrado — os dois
+ * itens ficam de fora do documento pelo menu fechado, não pela regra de negócio que o teste
+ * quer provar. "Leads" é a âncora: primeiro item do grupo, nunca gateado.
+ */
+async function abrirMenuVendas(page: Page) {
+  await page.getByRole("button", { name: "Vendas" }).click();
+  await expect(page.getByText("Leads", { exact: true })).toBeVisible();
+}
+
 test("WhatsApp: rota bloqueada antes, configurável pela UI, item de menu aparece depois (escopo 3, D10)", async ({
   page,
   request,
@@ -130,9 +143,10 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   await login(page, adminEmail, adminPassword);
 
   const sidebar = page.locator("nav").first();
+  await abrirMenuVendas(page);
   // Produtos NÃO depende mais da integração: aparece com ela desligada.
   await expect(sidebar.getByText("Produtos", { exact: true })).toBeVisible();
-  // Propostas continua dependendo.
+  // Propostas continua dependendo — ausente do documento, não só invisível pelo menu fechado.
   await expect(sidebar.getByText("Propostas", { exact: true })).toHaveCount(0);
 
   // E a tela do catálogo abre de verdade, sem gate — não basta o item de menu existir.
@@ -152,6 +166,11 @@ test("Gate do Pre-Sales: Produtos fora, Propostas dentro (D37), e o aviso que di
   await expect(presalesCard).toContainText("Habilitar (libera o item de menu Propostas)");
   // O texto antigo não pode ter sobrado em lugar nenhum da tela.
   await expect(presalesCard).not.toContainText("A sincronização com o Pre-Sales ainda não existe");
+
+  // Reabre "Vendas" nesta página: o `goto` para /app/admin/integrations remontou o TopNav e
+  // fechou o menu que abrimos antes. Abrir ANTES de salvar mantém o painel no ar enquanto o
+  // shell reavalia o gate, em vez de checar visibilidade contra um menu fechado de novo.
+  await abrirMenuVendas(page);
 
   await presalesCard.locator("#integration-presales-enabled").check();
   await presalesCard.getByRole("button", { name: "Salvar" }).click();
