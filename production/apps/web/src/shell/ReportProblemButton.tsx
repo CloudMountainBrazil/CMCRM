@@ -1,0 +1,170 @@
+import { useState, type FormEvent } from "react";
+import { Button, Dialog, Field, Textarea } from "design-system";
+import { InlineError } from "../shared/InlineError.js";
+import { ApiError } from "../api/client.js";
+import { reportProblem } from "../api/report-problem.js";
+
+/**
+ * B4b — front do "Reportar problema" (consome `POST /report-problem`, B4a já pronto e provado).
+ * Monta no lugar reservado por `JobsFooter` (`reportIssueSlot`, Tarefa B3): o rodapé só
+ * posiciona o elemento recebido, sem saber o que é — ver `AppShellLayout`.
+ *
+ * O navegador NUNCA toca a chave da instalação no CMSaaS: este componente só fala com o
+ * backend do próprio CMCRM (`reportProblem`, `api/report-problem.ts`), que é quem encaminha.
+ */
+export function ReportProblemButton() {
+  const [open, setOpen] = useState(false);
+  const [description, setDescription] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmationCode, setConfirmationCode] = useState<string | null>(null);
+  const [screenshot, setScreenshot] = useState<File | null>(null);
+  const [capturing, setCapturing] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setDescription("");
+      setError(null);
+      setConfirmationCode(null);
+      setScreenshot(null);
+      setCaptureError(null);
+    }
+  }
+
+  async function handleCapture() {
+    setCaptureError(null);
+    setCapturing(true);
+    try {
+      setScreenshot(await captureScreenshot());
+    } catch (err) {
+      setCaptureError(err instanceof Error ? err.message : "não foi possível capturar a tela");
+    } finally {
+      setCapturing(false);
+    }
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!description.trim()) {
+      setError("descreva o problema antes de enviar");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const result = await reportProblem({
+        description,
+        pageUrl: window.location.href,
+        screenshot: screenshot ?? undefined,
+      });
+      setConfirmationCode(result.confirmationCode);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "não foi possível enviar o relato");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <Dialog
+      trigger={
+        <button
+          type="button"
+          className="font-sans text-[11px] text-text-muted underline-offset-2 hover:underline"
+        >
+          Reportar problema
+        </button>
+      }
+      title="Reportar problema"
+      description={
+        confirmationCode
+          ? undefined
+          : "Conte o que aconteceu. O relato vai para o suporte, com a página atual identificada."
+      }
+      open={open}
+      onOpenChange={handleOpenChange}
+    >
+      {confirmationCode ? (
+        <div className="flex flex-col gap-3">
+          <p className="font-sans text-xs text-text">
+            Relato enviado. Guarde o código para acompanhar:
+          </p>
+          <p className="font-mono text-sm font-semibold text-text">{confirmationCode}</p>
+          <Button type="button" onClick={() => handleOpenChange(false)}>
+            Fechar
+          </Button>
+        </div>
+      ) : (
+        <form className="flex flex-col gap-3" noValidate onSubmit={handleSubmit}>
+          <Field label="O que aconteceu?" htmlFor="report-problem-description">
+            <Textarea
+              id="report-problem-description"
+              rows={4}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </Field>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="secondary" onClick={handleCapture} disabled={capturing}>
+              {capturing
+                ? "Capturando…"
+                : screenshot
+                  ? "Capturar de novo"
+                  : "Anexar captura de tela"}
+            </Button>
+            {screenshot ? (
+              <span className="font-sans text-[11px] text-text-muted">{screenshot.name}</span>
+            ) : null}
+          </div>
+          {captureError ? <InlineError message={captureError} /> : null}
+          {error ? <InlineError message={error} /> : null}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Enviando…" : "Enviar relato"}
+          </Button>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+/**
+ * Captura de tela SEM dependência nova — a fase pede "nenhuma dependência nova", e um pacote
+ * como `html2canvas` seria exatamente isso. O caminho nativo é a Screen Capture API
+ * (`getDisplayMedia`, já suportada por todo navegador moderno): a pessoa escolhe a aba/janela/
+ * tela a compartilhar, um único quadro do vídeo é desenhado num `<canvas>` e convertido para
+ * PNG — não existe forma nativa de pular esse diálogo de escolha do navegador. A captura para
+ * a própria stream assim que o quadro sai, para não deixar compartilhamento de tela pendurado.
+ */
+async function captureScreenshot(): Promise<File> {
+  if (!navigator.mediaDevices?.getDisplayMedia) {
+    throw new Error("este navegador não suporta captura de tela");
+  }
+  const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+  try {
+    const video = document.createElement("video");
+    video.srcObject = stream;
+    await video.play();
+    await new Promise<void>((resolve) => {
+      if (video.videoWidth > 0) {
+        resolve();
+        return;
+      }
+      video.addEventListener("loadedmetadata", () => resolve(), { once: true });
+    });
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("não foi possível desenhar a captura");
+    ctx.drawImage(video, 0, 0);
+
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("não foi possível gerar a imagem da captura");
+    return new File([blob], "captura-de-tela.png", { type: "image/png" });
+  } finally {
+    stream.getTracks().forEach((track) => track.stop());
+  }
+}
