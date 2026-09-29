@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { NavigationMenu } from "radix-ui";
 import { ALL_NAV_ITEMS, NAV_ADMIN, NAV_GROUPS, NAV_TOP, type NavItem } from "./nav.js";
@@ -126,6 +126,37 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
     return item.countKey ? navCounts[item.countKey] : undefined;
   }
 
+  /**
+   * Defeito 3 (medido no navegador, 1850px, 29/09): com o painel fora do fluxo no
+   * `NavigationMenu.Viewport`, ele sempre nascia em `left:0` do Root — "Vendas", no meio da
+   * barra, abria o painel a mais de 700px do botão clicado. `Root` controlado (`value` +
+   * `onValueChange`, em vez de deixar o Radix decidir sozinho) é o que dá o gancho para medir:
+   * a cada abertura, a posição do TRIGGER que disparou é lida do próprio DOM (`triggersRef`,
+   * populado pelo `ref` de cada `Trigger` abaixo) e vertida em `viewportLeft`, aplicado como
+   * `style.left` do Viewport — sem tocar no `overflow-x-auto` nem devolver o painel ao invólucro
+   * que rola (isso traria de volta o Defeito 1).
+   */
+  const rootRef = useRef<HTMLElement | null>(null);
+  const triggersRef = useRef(new Map<string, HTMLButtonElement>());
+  const [openValue, setOpenValue] = useState("");
+  const [viewportLeft, setViewportLeft] = useState(0);
+
+  function abrirEAlinhar(valor: string) {
+    setOpenValue(valor);
+    const trigger = triggersRef.current.get(valor);
+    const root = rootRef.current;
+    if (!valor || !trigger || !root) return;
+    // Largura do painel: mesmo `min-w-[220px]` do `NavigationMenu.Content` abaixo. Clampar
+    // pela borda direita do Root é o que evita o painel vazar da tela quando o trigger está
+    // perto dela (caso de "Inteligência" em telas estreitas).
+    const larguraPainel = 220;
+    const rectTrigger = trigger.getBoundingClientRect();
+    const rectRoot = root.getBoundingClientRect();
+    const esquerdaDesejada = rectTrigger.left - rectRoot.left;
+    const esquerdaMaxima = rectRoot.width - larguraPainel - 8;
+    setViewportLeft(Math.max(0, Math.min(esquerdaDesejada, esquerdaMaxima)));
+  }
+
   return (
     /*
      * Tarefa B2 (remoção da barra lateral) — equivalente ao que `estaRecolhida` fazia na
@@ -148,8 +179,11 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
      * delega cada responsabilidade a uma peça própria, abaixo.
      */
     <NavigationMenu.Root
+      ref={rootRef}
       aria-label="Navegação principal"
       className="relative flex h-14 flex-shrink-0 items-center border-b border-border bg-surface px-2"
+      value={openValue}
+      onValueChange={abrirEAlinhar}
     >
       {/*
        * Defeito 1: o `overflow-x-auto` migra para ESTE invólucro interno — só a List de
@@ -161,7 +195,14 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
        * antigo `w-full`) é o que permite ao conteúdo crescer além da largura visível para essa
        * rolagem existir.
        */}
-      <div className="flex-1 overflow-x-auto">
+      <div
+        className="flex-1 overflow-x-auto"
+        // A barra rola na horizontal e o painel medido em `abrirEAlinhar` fica desatualizado se
+        // o trigger se mover embaixo dele — em vez de perseguir o trigger a cada pixel de
+        // rolagem, fecha o painel aberto. Mais simples e não há relato do dono de expectativa
+        // contrária.
+        onScroll={() => setOpenValue("")}
+      >
         <NavigationMenu.List className="flex w-max items-center gap-0.5">
           {visibleNavTop.map((item) => (
             <NavigationMenu.Item key={item.label} className="flex-shrink-0">
@@ -169,30 +210,42 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
             </NavigationMenu.Item>
           ))}
 
-          {NAV_GROUPS.map((group) => (
-            <NavigationMenu.Item
-              key={group.title}
-              value={group.title}
-              className="relative flex-shrink-0"
-            >
-              <NavigationMenu.Trigger className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text">
-                {group.title}
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className="transition-transform group-data-[state=open]:rotate-180"
-                />
-              </NavigationMenu.Trigger>
-              <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
-                <ul className="flex flex-col gap-0.5">
-                  {group.items.filter(isNavItemVisible).map((item) => (
-                    <li key={item.label}>
-                      <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
-                    </li>
-                  ))}
-                </ul>
-              </NavigationMenu.Content>
-            </NavigationMenu.Item>
-          ))}
+          {NAV_GROUPS.map((group) => {
+            // `NavGroup.title` é opcional no tipo (`nav.ts`), mas os 4 grupos existentes sempre
+            // o definem — `??  ""` só satisfaz o compilador para a chave do Map, sem mudar
+            // comportamento (o mesmo `group.title` já era passado cru ao `value` do Item).
+            const valorDoGrupo = group.title ?? "";
+            return (
+              <NavigationMenu.Item
+                key={valorDoGrupo}
+                value={valorDoGrupo}
+                className="relative flex-shrink-0"
+              >
+                <NavigationMenu.Trigger
+                  ref={(el) => {
+                    if (el) triggersRef.current.set(valorDoGrupo, el);
+                    else triggersRef.current.delete(valorDoGrupo);
+                  }}
+                  className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text"
+                >
+                  {group.title}
+                  <ChevronDownIcon
+                    aria-hidden="true"
+                    className="transition-transform group-data-[state=open]:rotate-180"
+                  />
+                </NavigationMenu.Trigger>
+                <NavigationMenu.Content className="min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card">
+                  <ul className="flex flex-col gap-0.5">
+                    {group.items.filter(isNavItemVisible).map((item) => (
+                      <li key={item.label}>
+                        <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
+                      </li>
+                    ))}
+                  </ul>
+                </NavigationMenu.Content>
+              </NavigationMenu.Item>
+            );
+          })}
         </NavigationMenu.List>
       </div>
 
@@ -211,7 +264,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
         </NavigationMenu.Item>
       </NavigationMenu.List>
 
-      <NavigationMenu.Viewport className="absolute left-0 top-full z-50" />
+      <NavigationMenu.Viewport className="absolute top-full z-50" style={{ left: viewportLeft }} />
     </NavigationMenu.Root>
   );
 }
