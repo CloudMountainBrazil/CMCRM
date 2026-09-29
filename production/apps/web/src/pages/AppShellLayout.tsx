@@ -5,8 +5,8 @@ import { CopilotWidget } from "../shell/CopilotWidget.js";
 import { JobsFooter } from "../shell/JobsFooter.js";
 import { ALL_NAV_ITEMS } from "../shell/nav.js";
 import { ShellNotices } from "../shell/ShellNotices.js";
-import { Sidebar } from "../shell/Sidebar.js";
 import { Topbar } from "../shell/Topbar.js";
+import { TopNav } from "../shell/TopNav.js";
 import {
   applyTheme,
   getStoredTheme,
@@ -18,10 +18,15 @@ import { useShellData } from "../shell/useSession.js";
 
 /**
  * Chrome persistente do App Shell — Fase 0 do plano de fidelidade de interface
- * (`docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`): substitui a barra de navegação de
+ * (`docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`): substituiu a barra de navegação de
  * topo simplificada (13 itens numa `<nav>`, Fase 14 do Gate F) pelo shell real portado de
  * `prototype/apps/web/src/shell/AppShell.tsx` — sidebar com grupos/contadores reais,
  * topbar com busca/tema, e `CommandMenu` (⌘K/Ctrl+K).
+ *
+ * Tarefa B2 (plano de remoção da barra lateral): a `Sidebar` deu lugar ao `TopNav` (mesmos
+ * dados de `nav.ts`, menu de topo do Radix em vez de coluna fixa de 216px) — largura de tela
+ * que antes era barra lateral volta a ser conteúdo. O rodapé de usuário que morava na
+ * `Sidebar` migrou para dentro da `Topbar`.
  *
  * `pageTitle`: produção não tem `ALL_SHELL_ROUTES` com título por rota como o protótipo —
  * deriva do item de `nav.ts` cujo `path` bate com o pathname atual (ou o prefixo mais
@@ -35,7 +40,6 @@ export function AppShellLayout() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { organization, user, navCounts, presalesConfigured } = useShellData();
 
-  const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotPending, setCopilotPending] = useState(false);
@@ -81,36 +85,28 @@ export function AppShellLayout() {
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-neutral-50">
-      <Sidebar
-        collapsed={collapsed}
-        onToggleCollapse={() => setCollapsed((current) => !current)}
-        organization={organization}
+    <div className="flex h-screen w-full flex-col overflow-hidden bg-neutral-50">
+      <TopNav navCounts={navCounts} presalesConfigured={presalesConfigured} />
+      <Topbar
+        pageTitle={pageTitle}
+        onOpenSearch={() => setSearchOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onOpenCopilot={() => setCopilotOpen(true)}
+        copilotOpen={copilotOpen}
+        copilotPending={copilotPending}
         user={user}
-        navCounts={navCounts}
-        presalesConfigured={presalesConfigured}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar
-          pageTitle={pageTitle}
-          onOpenSearch={() => setSearchOpen(true)}
-          theme={theme}
-          onToggleTheme={toggleTheme}
-          onOpenCopilot={() => setCopilotOpen(true)}
-          copilotOpen={copilotOpen}
-          copilotPending={copilotPending}
-        />
-        {/*
-          Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
-          conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
-          visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
-        */}
-        <ShellNotices />
-        <main className="flex-1 overflow-y-auto">
-          <Outlet />
-        </main>
-        <JobsFooter />
-      </div>
+      {/*
+        Fase 2 de fleet-manager:docs/cdc/14, item 4 — aviso do CMSaaS. Entre a topbar e o
+        conteudo, fora do <main> que rola: um aviso de manutencao ou de bloqueio precisa estar
+        visivel ao chegar na tela, nao esperando alguem rolar de volta ao topo.
+      */}
+      <ShellNotices />
+      <main className="flex-1 overflow-y-auto">
+        <Outlet />
+      </main>
+      <JobsFooter />
       <CommandMenu open={searchOpen} onOpenChange={setSearchOpen} />
       <CopilotWidget
         user={user}

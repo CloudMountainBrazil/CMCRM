@@ -127,19 +127,35 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
   }
 
   return (
+    /*
+     * Tarefa B2 (remoção da barra lateral) — equivalente ao que `estaRecolhida` fazia na
+     * `Sidebar.tsx`: lá a barra virava régua de ícones abaixo de 1024px (faixa "intermediária")
+     * e ficava sempre recolhida abaixo de 768px ("telefone"). Um menu de TOPO não tem para onde
+     * recolher — a régua de ícones da Sidebar significa largura vertical sobrando, aqui a
+     * largura é HORIZONTAL e é exatamente o recurso escasso. Em vez de recriar
+     * `useFaixaDeLargura` para esconder itens, a barra ganha rolagem horizontal
+     * (`overflow-x-auto`) e cada item fica `flex-shrink-0`: abaixo de ~1024px (mesma fronteira
+     * "intermediária"/"ampla" da Sidebar) os itens deixam de caber lado a lado e a barra rola em
+     * vez de espremer rótulo até virar ilegível ou vazar por cima do conteúdo — preserva a
+     * mesma intenção (nunca transbordar), sem esconder nenhum item.
+     */
     <NavigationMenu.Root
       aria-label="Navegação principal"
-      className="relative flex h-14 flex-shrink-0 items-center border-b border-border bg-surface px-2"
+      className="relative flex h-14 flex-shrink-0 items-center overflow-x-auto border-b border-border bg-surface px-2"
     >
       <NavigationMenu.List className="flex w-full items-center gap-0.5">
         {visibleNavTop.map((item) => (
-          <NavigationMenu.Item key={item.label}>
+          <NavigationMenu.Item key={item.label} className="flex-shrink-0">
             <NavMenuLink item={item} count={countFor(item)} isActive={isActive(item)} />
           </NavigationMenu.Item>
         ))}
 
         {NAV_GROUPS.map((group) => (
-          <NavigationMenu.Item key={group.title} value={group.title} className="relative">
+          <NavigationMenu.Item
+            key={group.title}
+            value={group.title}
+            className="relative flex-shrink-0"
+          >
             <NavigationMenu.Trigger className="group flex h-9 items-center gap-1 rounded-md px-2.5 font-sans text-[13px] text-text-soft outline-none transition-colors hover:bg-neutral-100 hover:text-text data-[state=open]:bg-neutral-100 data-[state=open]:text-text">
               {group.title}
               <ChevronDownIcon
@@ -159,7 +175,7 @@ export function TopNav({ navCounts, presalesConfigured }: TopNavProps) {
           </NavigationMenu.Item>
         ))}
 
-        <NavigationMenu.Item className="ml-auto">
+        <NavigationMenu.Item className="ml-auto flex-shrink-0">
           <NavMenuLink item={NAV_ADMIN} isActive={pathname.startsWith("/app/admin")} />
         </NavigationMenu.Item>
       </NavigationMenu.List>

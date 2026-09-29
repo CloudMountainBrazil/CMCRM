@@ -2,13 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { DropdownMenu } from "radix-ui";
 import { useNavigate } from "@tanstack/react-router";
 import { ShineBorder } from "design-system";
+import { signOut } from "../auth/sessao.js";
 import {
   listNotifications,
   markNotificationRead,
   type NotificationDto,
 } from "../api/notifications.js";
-import { BellIcon, CopilotIcon, HelpIcon, MoonIcon, PlusIcon, SearchIcon, SunIcon } from "./icons";
+import {
+  BellIcon,
+  CopilotIcon,
+  HelpIcon,
+  MoonIcon,
+  MoreIcon,
+  PlusIcon,
+  SearchIcon,
+  SunIcon,
+} from "./icons";
 import type { Theme } from "./theme";
+import type { ShellUser } from "./useSession.js";
 
 export interface TopbarProps {
   pageTitle: string;
@@ -18,6 +29,9 @@ export interface TopbarProps {
   onOpenCopilot: () => void;
   copilotOpen: boolean;
   copilotPending: boolean;
+  /** Tarefa B2: rodapé de usuário migrado de `Sidebar.tsx` (antiga `RodapeDoUsuario`) — a
+   * barra lateral saiu, mas o menu da conta continua precisando de quem está logado. */
+  user: ShellUser | null;
 }
 
 const CREATE_ITEMS = ["Empresa", "Oportunidade", "Tarefa", "Nota"];
@@ -35,6 +49,13 @@ function timeAgo(iso: string): string {
   return `há ${days} d`;
 }
 
+// Idêntica à `initials` que vivia em `Sidebar.tsx` — mesma regra (inicial do primeiro
+// nome + inicial do último), só mudou de arquivo junto com `RodapeDoUsuario`.
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
+}
+
 export function Topbar({
   pageTitle,
   onOpenSearch,
@@ -43,6 +64,7 @@ export function Topbar({
   onOpenCopilot,
   copilotOpen,
   copilotPending,
+  user,
 }: TopbarProps) {
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
@@ -244,6 +266,65 @@ export function Topbar({
         >
           <HelpIcon />
         </button>
+
+        {/*
+         * Tarefa B2 (remoção da barra lateral): mesma peça de `Sidebar.tsx` (antiga
+         * `RodapeDoUsuario`, Fase 7 do doc 19) — avatar com iniciais, nome/e-mail e o menu da
+         * conta —, só movida para cá. Sem o parâmetro `recolhida` de lá: a Topbar não colapsa,
+         * então o ramo "não recolhida" (o único que mostrava nome/e-mail e o menu) é o único
+         * que sobrevive.
+         */}
+        <div className="ml-1 flex flex-shrink-0 items-center gap-2 border-l border-border pl-2 md:pl-3">
+          <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-mist font-sans text-[12px] font-semibold text-accent">
+            {user ? initials(user.name) : "…"}
+          </div>
+          <div className="flex min-w-0 flex-col">
+            <span className="truncate font-sans text-[13px] font-semibold text-text">
+              {user?.name ?? "Carregando…"}
+            </span>
+            <span className="truncate font-sans text-[11.5px] text-text-muted">
+              {user?.email ?? ""}
+            </span>
+          </div>
+          <DropdownMenu.Root>
+            <DropdownMenu.Trigger asChild>
+              <button
+                type="button"
+                aria-label="Menu do usuário"
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-neutral-100"
+              >
+                <MoreIcon />
+              </button>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                align="end"
+                className="z-50 min-w-[220px] rounded-lg border border-border bg-surface p-1.5 shadow-ds-card"
+              >
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void navigate({ to: "/app/my-account" });
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent"
+                >
+                  Minha conta
+                </DropdownMenu.Item>
+                <DropdownMenu.Item className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-text outline-none data-[highlighted]:bg-mist data-[highlighted]:text-accent">
+                  Ajuda
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="my-1 h-px bg-border" />
+                <DropdownMenu.Item
+                  onSelect={() => {
+                    void signOut();
+                  }}
+                  className="cursor-pointer rounded-md px-2.5 py-2 font-sans text-[13px] text-danger outline-none data-[highlighted]:bg-danger-bg"
+                >
+                  Sair
+                </DropdownMenu.Item>
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
+        </div>
       </div>
     </div>
   );
