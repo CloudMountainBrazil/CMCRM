@@ -47,7 +47,10 @@ overrides:
   # ajv/ajv-formats (validacao de schema, transitivo de @nestjs/swagger e afins). Instalado
   # tinha DUAS linhas (3.1.5 e 4.1.2) e nenhuma das duas ja e a versao corrigida (4.1.3);
   # forcado pro patch corrigido, mesma major ja usada no resto da arvore.
-  "fast-uri": ">=4.1.3"
+  # Dependabot 30/09/2026: 4.1.3 fechava o CVE anterior mas nao os dois avisos ALTA seguintes
+  # (injecao de autoridade por porta nao validada; confusao de host por colchete nao fechado).
+  # Alvo sobe para o patch que fecha os dois.
+  "fast-uri": ">=4.1.4"
   "@fastify/static": ">=10.1.2"
   "find-my-way": ">=9.7.0"
   # doc 12 Fase 1 (08/08/2026): >=4.3.0 já não cobre CVE-2026-59870 (quadratic CPU em !!omap), bump para o patch real.
@@ -81,6 +84,11 @@ overrides:
   # O pacote direto ja declara ^9.1.1 em apps/api e infra/temporal; o override forca a
   # mesma versao na copia transitiva, fechando o alerta sem tocar em major.
   "nodemailer": ">=9.1.1 <10.0.0"
+  # Dependabot 30/09/2026: `undici` major 8 chega transitivo por jsdom@30.0.1 (devDependency,
+  # via vitest/@vitest/coverage-v8) e resolvia em 8.10.0 (GHSA: DoS no permessage-deflate do
+  # WebSocket). jsdom aceita ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca
+  # so a copia major 8 (a copia major 7, de jsdom@28 via vitest, ja resolve em 7.29.1 sem ajuda).
+  "undici@8": ">=8.10.2"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
 # repositorio e 11.17.0, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em

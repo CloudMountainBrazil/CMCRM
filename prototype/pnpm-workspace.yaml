@@ -21,9 +21,17 @@ overrides:
   "nanoid": ">=3.3.17 <4.0.0" # GHSA-2v37-7h3g-55p8 (loop infinito com size:0) — via vite>postcss (toolchain de dev, 61 caminhos).
   # Fase 5 do Quality Server (03/09/2026): mesmo achado/mesma correcao de production/pnpm-workspace.yaml
   # — CVE-2026-75899/75931/75975/76172 (SSRF/host confusion) em fast-uri, via ajv/ajv-formats.
-  "fast-uri": ">=4.1.3"
+  # Dependabot 30/09/2026: 4.1.3 fechava o CVE anterior mas nao os dois avisos ALTA seguintes
+  # (injecao de autoridade por porta nao validada; confusao de host por colchete nao fechado).
+  # Alvo sobe para o patch que fecha os dois, mesmo ajuste espelhado em production/.
+  "fast-uri": ">=4.1.4"
   "hono": ">=4.13.5 <5.0.0"   # entra por @hono/node-server (declara ^4.12.8); alerta Dependabot 19/09/2026.
   "qs": ">=6.16.0 <7.0.0"     # entra por express>body-parser (declara ^6.15.2); alerta Dependabot 19/09/2026.
+  # Dependabot 30/09/2026: `undici` major 8 (aqui em 8.9.0) chega transitivo por jsdom
+  # (devDependency, via vitest) — GHSA: DoS no permessage-deflate do WebSocket. jsdom aceita
+  # ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca so a copia major 8, mesmo
+  # ajuste espelhado em production/.
+  "undici@8": ">=8.10.2"
 allowBuilds:
   '@swc/core': true
   '@temporalio/core-bridge': true
