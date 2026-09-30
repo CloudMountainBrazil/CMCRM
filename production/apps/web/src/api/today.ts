@@ -150,6 +150,14 @@ export interface TodayOverviewDto {
       companyId: string;
       name: string;
       score: number;
+      /**
+       * Mesma regra de `assessAccountHealth()` (`apps/api/.../account-health.ts`): score >= 80
+       * saudável, >= 60 atenção, >= 40 risco, abaixo disso crítico. A cor do indicador na tela
+       * usa esta faixa, não o sinal da variação — uma conta pode entrar nesta lista por ter o
+       * pior score atual (sem série comparável ainda) com uma leve alta no dia, e o sinal
+       * positivo não torna a conta saudável.
+       */
+      severity: "saudavel" | "atencao" | "risco" | "critico";
       previousScore: number | null;
       delta: number | null;
       capturedOn: string;

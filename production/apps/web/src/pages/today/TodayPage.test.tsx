@@ -161,6 +161,7 @@ function buildOverview(overrides: Partial<TodayOverviewDto> = {}): TodayOverview
           companyId: "c2",
           name: "Empresa Vermelha",
           score: 42,
+          severity: "risco",
           previousScore: 55,
           delta: -13,
           capturedOn: "2026-08-14",
@@ -262,6 +263,40 @@ describe("TodayPage", () => {
     expect(screen.getByText("Equipe")).toBeInTheDocument();
     expect(screen.getByText("Bruno Vendas", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Carla Vendas")).toBeInTheDocument();
+  });
+
+  it("colore a conta em risco pela faixa de saúde (severity), não pelo sinal da variação do dia — A-03", async () => {
+    getTodayOverviewMock.mockReset().mockResolvedValue(
+      buildOverview({
+        focus: {
+          opportunities: [],
+          riskSeriesIncomplete: true,
+          accountsAtRisk: [
+            {
+              companyId: "c-risco-47",
+              name: "Empresa Risco 47",
+              score: 47,
+              severity: "risco",
+              previousScore: 45,
+              // Variação POSITIVA (subiu 2 pontos no dia) numa conta que ainda está na lista
+              // por ser uma das piores em saúde atual (fallback "sem série comparável ainda").
+              // Antes da correção, o indicador seguia o SINAL da variação e aparecia verde.
+              delta: 2,
+              capturedOn: "2026-09-29",
+              previousCapturedOn: "2026-09-28",
+              topFactor: "Silêncio da conta",
+            },
+          ],
+        },
+      }),
+    );
+    renderWithPageChrome(<TodayPage />);
+
+    await waitFor(() => expect(screen.getByText("Empresa Risco 47")).toBeInTheDocument());
+
+    const indicador = screen.getByTitle("Risco — 47 de 100");
+    expect(indicador.className).toContain("text-danger");
+    expect(indicador.className).not.toContain("text-success");
   });
 
   it("aprovar um item chama decideApprovalItem e recarrega a visão geral", async () => {

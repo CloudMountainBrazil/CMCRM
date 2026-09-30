@@ -2,7 +2,10 @@ import { Inject, Injectable, Logger } from "@nestjs/common";
 import { sql, type Kysely } from "kysely";
 import { withTenant, type AccountHealthMetrics, type Database, type TenantContext } from "db";
 import { KYSELY_DB } from "../../db/db.module.js";
-import { assessAccountHealth } from "../account-intelligence/account-health.js";
+import {
+  assessAccountHealth,
+  type AccountHealthSeverity,
+} from "../account-intelligence/account-health.js";
 import { AnalyticsService, toDateOnly } from "../analytics/analytics.service.js";
 import { assessOpportunityRisk } from "../analytics/risk-assessment.js";
 import { ApprovalsService } from "../approvals/approvals.service.js";
@@ -159,6 +162,7 @@ export interface TodayOverviewDto {
       companyId: string;
       name: string;
       score: number;
+      severity: AccountHealthSeverity;
       previousScore: number | null;
       delta: number | null;
       capturedOn: string;
@@ -787,6 +791,7 @@ export class TodayOverviewService {
           companyId,
           name: entry.name,
           score: latest.score,
+          severity: latest.severity,
           previousScore: previous?.score ?? null,
           delta: previous ? latest.score - previous.score : null,
           capturedOn: latestDay,

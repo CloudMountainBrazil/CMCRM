@@ -7,6 +7,12 @@ export interface BadgeProps {
   variant: BadgeVariant;
   children: ReactNode;
   className?: string;
+  /**
+   * Descrição da faixa que a cor representa (ex.: "Risco — score abaixo de 40"). A cor sozinha
+   * não é um sinal acessível; vira `title` no elemento, sem substituir o texto visível como
+   * nome acessível (achado real: vistoria de UI, A-03, 29/09/2026).
+   */
+  title?: string;
 }
 
 const variantClasses: Record<BadgeVariant, string> = {
@@ -23,9 +29,10 @@ const dotClasses: Record<BadgeVariant, string> = {
   inactive: "bg-inactive",
 };
 
-export function Badge({ variant, children, className }: BadgeProps) {
+export function Badge({ variant, children, className, title }: BadgeProps) {
   return (
     <span
+      title={title}
       className={cx(
         "inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold",
         variantClasses[variant],

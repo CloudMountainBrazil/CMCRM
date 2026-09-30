@@ -167,17 +167,28 @@ function formatTargetProgress(actual: number, target: number, unit: string): str
 }
 
 /**
- * Como o delta de saúde de conta é LIDO — cor e sinal saem daqui, não de um ternário no JSX.
- *
- * A direção é semântica, o mesmo princípio de `delta.trend` no `KpiCard`: queda de saúde é
- * ruim (vermelho), recuperação é boa (verde), e sem série comparável não há cor nenhuma a
- * afirmar. Antes, o JSX pintava a variação de vermelho SEMPRE — inclusive quando o bloco caía
- * no fallback de "piores scores atuais", onde o delta pode ser positivo.
+ * Cor e rótulo do indicador de saúde de conta — mesma faixa de `assessAccountHealth()`
+ * (`apps/api/.../account-intelligence/account-health.ts`): score >= 80 saudável, >= 60
+ * atenção, >= 40 risco, abaixo disso crítico. Vistoria de UI, A-03 (29/09/2026): o indicador
+ * antes usava o SINAL da variação do dia (`accountDeltaVariant`, removida aqui) — uma conta
+ * de score 47 com uma leve alta no dia aparecia verde, porque a variação era positiva, mesmo
+ * a conta estando na lista por ser uma das piores em saúde atual (fallback de "sem série
+ * comparável ainda", quando não há dois dias de varredura — ver `readAccountsAtRisk` na API).
+ * A cor agora segue a MESMA regra que decide quem entra nesta lista, não uma leitura à parte.
  */
-function accountDeltaVariant(delta: number | null): BadgeVariant {
-  if (delta === null) return "inactive";
-  return delta < 0 ? "danger" : "success";
-}
+const ACCOUNT_HEALTH_BADGE: Record<string, BadgeVariant> = {
+  saudavel: "success",
+  atencao: "warning",
+  risco: "danger",
+  critico: "danger",
+};
+
+const ACCOUNT_HEALTH_LABEL: Record<string, string> = {
+  saudavel: "Saudável",
+  atencao: "Atenção",
+  risco: "Risco",
+  critico: "Crítico",
+};
 
 /** O sufixo da variação, já com o sinal explícito. Sem variação, string vazia. */
 function accountDeltaSuffix(delta: number | null): string {
@@ -776,10 +787,16 @@ function FocusSection({
                     </span>
                     {/*
                       O score aparecia como um `48` solto — o achado literal do inventário.
-                      `formatScoreInline` diz "48 de 100", e a variação carrega o SINAL junto
-                      com a cor: queda de saúde é ruim (vermelho), recuperação é boa (verde).
+                      `formatScoreInline` diz "48 de 100". A cor do indicador segue a faixa de
+                      severidade de `assessAccountHealth` (mesma regra que decide quem entra
+                      nesta lista), não o sinal da variação do dia — ver `ACCOUNT_HEALTH_BADGE`.
+                      A variação continua no texto, só não decide mais a cor.
                     */}
-                    <Badge className={VALUE_BADGE} variant={accountDeltaVariant(account.delta)}>
+                    <Badge
+                      className={VALUE_BADGE}
+                      variant={ACCOUNT_HEALTH_BADGE[account.severity] ?? "inactive"}
+                      title={`${ACCOUNT_HEALTH_LABEL[account.severity] ?? account.severity} — ${formatScoreInline(account.score)}`}
+                    >
                       {formatScoreInline(account.score)}
                       {accountDeltaSuffix(account.delta)}
                     </Badge>
