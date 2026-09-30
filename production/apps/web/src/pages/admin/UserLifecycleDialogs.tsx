@@ -83,7 +83,7 @@ export function DeactivateUserDialog({
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="secondary">
+        <Button type="button" variant="danger">
           Desativar
         </Button>
       }
@@ -326,7 +326,7 @@ export function RemoveUserDialog({
   return (
     <Dialog
       trigger={
-        <Button type="button" variant="secondary">
+        <Button type="button" variant="danger">
           Remover
         </Button>
       }

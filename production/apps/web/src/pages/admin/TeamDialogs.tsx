@@ -131,7 +131,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
       <div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
-          variant="secondary"
+          variant={team.isActive ? "danger" : "secondary"}
           disabled={busy}
           onClick={() =>
             run(() => setTeamActive(team.id, !team.isActive), "Não foi possível salvar a equipe.")
@@ -141,7 +141,7 @@ export function TeamStateActions({ team, onDone }: { team: TeamDto; onDone: () =
         </Button>
         <Button
           type="button"
-          variant="secondary"
+          variant="danger"
           disabled={busy}
           onClick={() => run(() => deleteTeam(team.id), "Não foi possível remover a equipe.")}
         >
