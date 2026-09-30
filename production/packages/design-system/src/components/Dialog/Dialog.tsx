@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Dialog as RadixDialog } from "radix-ui";
+import { X } from "lucide-react";
 import { cx } from "../../utils/cx";
 
 export interface DialogProps {
@@ -17,6 +18,14 @@ export interface DialogProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
+  /**
+   * "X" no canto superior direito, controle de saída visível além do que o rodapé (definido
+   * por quem chama) já oferecer. Vistoria de UI (29/09/2026, D-04) mediu 33 usos do componente
+   * e só 2 com "Cancelar" — o resto só fechava por Esc ou clique fora, pior em toque. Aparece
+   * por padrão em todos; a prop só existe para um eventual diálogo de confirmação que não deva
+   * ter saída fora do rodapé — nenhum diálogo do produto está nesse caso hoje.
+   */
+  showCloseButton?: boolean;
 }
 
 export function Dialog({
@@ -27,6 +36,7 @@ export function Dialog({
   open,
   onOpenChange,
   className,
+  showCloseButton = true,
 }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -69,9 +79,23 @@ export function Dialog({
               className,
             )}
           >
-            <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
-              {title}
-            </RadixDialog.Title>
+            <div className="flex items-start justify-between gap-3">
+              <RadixDialog.Title className="font-sans text-sm font-semibold text-text">
+                {title}
+              </RadixDialog.Title>
+              {showCloseButton ? (
+                <RadixDialog.Close
+                  aria-label="Fechar"
+                  className={cx(
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-ds text-text-soft outline-none",
+                    "hover:bg-mist hover:text-text",
+                    "focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2",
+                  )}
+                >
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </RadixDialog.Close>
+              ) : null}
+            </div>
             {description ? (
               <RadixDialog.Description className="font-sans text-xs text-text-soft">
                 {description}
