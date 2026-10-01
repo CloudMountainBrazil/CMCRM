@@ -199,3 +199,20 @@ pelas 5 telas restantes de outro contrato — decidir SE o `h1` volta como o pr�
 duplicaria) ou como um `h1` visualmente oculto por página é uma decisão de arquitetura do
 mecanismo, não desta tarefa de migrar 7 telas ao padrão já definido. Fica como pendência
 bloqueante para quem fechar a Fase.
+
+## Alerta Dependabot `js-yaml` (production) aberto de propósito — 30/09/2026
+
+Ordem do dono: subir `js-yaml` para 5.4.1 em `production/`; se quebrar, deixar aberto. Testado:
+`pnpm-workspace.yaml` override `>=5.4.1` resolve `js-yaml@5.4.2` único e quebra
+`pnpm --filter contracts run codegen` — `openapi-typescript` > `@redocly/openapi-core@1.34.18`
+morre com `TypeError: Cannot read properties of undefined (reading merge)` em
+`@redocly/openapi-core/lib/js-yaml/index.js:9` (a lib deles só fala `js-yaml` 4.x). Revertido
+para `>=4.3.1` — commit `4c74fdb`.
+
+**Achado à parte, não causado por esta mudança:** o override de `production/pnpm-workspace.yaml`
+nunca teve teto de major (ao contrário do espelho em `prototype/pnpm-workspace.yaml`, que já tem
+`<5.0.0` desde 08/08/2026 pelo mesmo motivo) e já havia deslizado sozinho para `js-yaml@5.2.3`/
+`5.3.0` antes desta tarefa começar. Ou seja, `codegen` já estava quebrado em `master` — só não foi
+notado porque não faz parte do `build`/`typecheck`/`test` padrão. Conserto de raiz (`<5.0.0` no
+override de production, mesmo padrão do prototype) fica pendente para quem for mexer em
+`packages/contracts`.

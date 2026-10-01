@@ -46,3 +46,22 @@ O registro histórico do ADR 0004 e da fase de hardening do Keycloak (`docs/CMCR
 | MFA | TOTP nativo do Keycloak | Não entregue nesta fase — pendência explícita, ver `08-PENDENCIAS.md` |
 
 Razão declarada para a mudança de rumo em código (`docs/CMCRM_22...`, citada pelo levantamento de decisões): "sai o Keycloak compartilhado; cada produto volta a gerenciar os próprios usuários" — decisão de plataforma (fase 4 do programa CMSaaS, 31/08/2026). O ADR 0004 cumpriu seu papel de validação de viabilidade tecnológica em sua época; a mudança de rumo foi operacional/de custo, decidida depois, em outro documento, e **agora está formalmente ratificada pelo dono em 09/09/2026** (seção acima). **Qual versão venceu:** o código — autenticação própria — venceu. O ADR 0004 está VENCIDO e não descreve mais o estado atual do produto.
+
+## Decisão do dono — nodemailer sobe para major 10 em `production` (30/09/2026)
+
+**30/09/2026, decisão do dono, 2ª rodada do Dependabot:** subir `nodemailer` de `^9.1.1` para
+`^10.0.9` em `production/apps/api` e `production/infra/temporal` (dependência direta, 15 alertas
+abertos na 9.x). Resolve em `10.0.10` — teto da política `minimumReleaseAge: 10080` (7 dias) do
+`pnpm-workspace.yaml`, que exclui `10.0.11`+ por serem publicações recentes demais.
+
+Única quebra real da major, conforme CHANGELOG do nodemailer: exigir Node ≥ 20 (este host roda
+Node 24). `createTransport`, `sendMail`, `verify`, `close` e as opções de transporte SMTP (`host`,
+`port`, `secure`, `tls.servername`, `auth`) usadas nos 4 pontos do CMCRM que enviam e-mail
+(`presales-inbound-email.service.ts`, `custom-email-client.ts`, `communications.service.ts`,
+`infra/temporal/.../digest-email.ts`) continuam idênticas na 10.x.
+
+**Rede de proteção furada:** a suíte de `apps/api` que cobriria estes pontos persiste em Postgres
+real via `test-db.ts`, e o container de teste (`cmcrm-test-postgres`) não existe mais neste host
+(Docker recusa subir por AppArmor) — falha de host pré-existente, fora deste mandato. Prova
+compensatória: `tsc --noEmit` limpo, API sobe com `nodemailer` 10.x e `/api/health` responde
+`{"ok":true}` (processo de verificação na porta 3001, encerrado após a prova). Commit `f44ec42`.
