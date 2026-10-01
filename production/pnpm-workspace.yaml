@@ -80,10 +80,14 @@ overrides:
   # troca, ver o registro da fase no doc 19.
   "deepmerge-ts": ">=8.0.0"
   # Correcao Dependabot 19/09/2026: nodemailer chega em 9.0.5 pelo caminho transitivo
-  # infra/temporal > mailparser > nodemailer (mailparser fixa a propria dependencia).
-  # O pacote direto ja declara ^9.1.1 em apps/api e infra/temporal; o override forca a
-  # mesma versao na copia transitiva, fechando o alerta sem tocar em major.
-  "nodemailer": ">=9.1.1 <10.0.0"
+  # infra/temporal > mailparser > nodemailer (mailparser fixa a propria dependencia, sem
+  # range - sempre 9.0.5 exato).
+  # Decisao do dono, 30/09/2026 (2a rodada Dependabot, 15 alertas): pacote direto subiu de
+  # ^9.1.1 para ^10.0.9 em apps/api e infra/temporal (unica quebra da major e exigir
+  # Node >= 20; este host roda Node 24). Override atualizado para a mesma faixa, senao a
+  # copia transitiva fixa de mailparser reintroduziria a 9.0.5 vulneravel ao lado da 10.x
+  # direta.
+  "nodemailer": ">=10.0.9 <11.0.0"
   # Dependabot 30/09/2026: `undici` major 8 chega transitivo por jsdom@30.0.1 (devDependency,
   # via vitest/@vitest/coverage-v8) e resolvia em 8.10.0 (GHSA: DoS no permessage-deflate do
   # WebSocket). jsdom aceita ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca
