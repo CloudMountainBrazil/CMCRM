@@ -75,8 +75,8 @@ overrides:
   # "missing... query, multipartErrors") mesmo o código estando correto. Força uma única
   # instância de `fastify` em toda a árvore, mesmo padrão já usado acima para as 4
   # dependências do achado Dependabot da Fase 1.
-  "fastify": "5.12.1"
-  # 19/09/2026 (GHSA/Dependabot): alvo sobe de 5.11.2 para 5.12.1 para fechar o CVE aberto; o proposito do override continua sendo a instancia unica de FastifyInstance, nao a versao em si.
+  "fastify": "5.12.5"
+  # 19/09/2026 (GHSA/Dependabot): alvo sobe de 5.11.2 para 5.12.1 para fechar o CVE aberto; 03/10/2026 (3a rodada): alvo sobe de 5.12.1 para 5.12.5 para fechar os 10 alertas (8 altos <5.12.2, 2 medios <5.12.5); o proposito do override continua sendo a instancia unica de FastifyInstance, nao a versao em si.
   # Fase 5 (doc 14, 13/08/2026): GHSA-2v37-7h3g-55p8 (high) em `nanoid` <3.3.18, publicado
   # depois do merge da Fase 4 — o gate `sca (pnpm audit)` da CI passou a bloquear. Chega só por
   # ferramenta de DESENVOLVIMENTO (depcheck e madge, ambos via postcss); nenhum código de
