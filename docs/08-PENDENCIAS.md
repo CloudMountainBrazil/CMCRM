@@ -214,3 +214,21 @@ nao e afetada. Posto o teto `<5.0.0` no override de `production/pnpm-workspace.y
 padrao que `prototype/pnpm-workspace.yaml` ja tinha desde 08/08/2026). Resultado: lock resolve
 `js-yaml@4.3.2` unico, o alerta fecha, e `codegen` volta a rodar - os dois de uma vez. Confirmado
 com `pnpm --filter contracts run codegen` rodando com sucesso contra a API real.
+
+## Alertas Dependabot `fastify` (production, 5 alertas: 4 altos, 1 médio) — RESOLVIDO em 03/10/2026
+
+O lock já resolvia `fastify@5.12.5` único (override em `pnpm-workspace.yaml:78`), mas
+`apps/api/package.json` ainda declarava o pino exato `5.12.1` — faixa vulnerável segundo o
+Dependabot, que abre alerta contra o manifesto mesmo quando o lock resolve versão boa. Corrigido
+trocando o pino para `5.12.5`, espelhando o override; `pnpm install` confirmou o lock já
+consistente (specifier/version `5.12.5` nos dois pontos do importer `apps/api`). Pino exato
+mantido de propósito (não convertido para faixa `^5.12.5`): existe por unicidade —
+`@fastify/multipart` e `@nestjs/platform-fastify` puxam versões diferentes e duas cópias de
+`fastify` quebram o `tsc`. `pnpm --filter api run typecheck` limpo confirma cópia única;
+`apps/web` (149/149) e design-system (138/138) seguem verdes.
+
+**Suíte de teste da API continua bloqueada neste host** (`cmcrm-dev-01`), causa de infraestrutura
+e não desta mudança: `test/setup.ts` exige Postgres de teste dedicado na porta 5546 (cluster
+separado do Postgres de dev, que roda em 5648) e esse cluster não sobe neste host — toda a suíte
+falha com `ECONNREFUSED 127.0.0.1:5546` já na primeira linha. Fora do mandato deste agente tentar
+consertar ou usar `sudo` para investigar; registrado aqui para quem destravar o host.
