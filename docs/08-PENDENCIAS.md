@@ -232,3 +232,19 @@ e não desta mudança: `test/setup.ts` exige Postgres de teste dedicado na porta
 separado do Postgres de dev, que roda em 5648) e esse cluster não sobe neste host — toda a suíte
 falha com `ECONNREFUSED 127.0.0.1:5546` já na primeira linha. Fora do mandato deste agente tentar
 consertar ou usar `sudo` para investigar; registrado aqui para quem destravar o host.
+
+## Alerta Dependabot `braces` (production) — RESOLVIDO em 06/10/2026 (remoção de dependência não usada)
+
+Ordem do dono: "remover o depcheck". Medido antes de agir: restava 1 alerta Dependabot aberto no
+CMCRM, `braces@3.0.3` (alta, faixa `<=3.0.3`, **sem versão corrigida publicada** — não havia para
+onde subir). Caminho: `braces <- micromatch@4.0.8 <- findup-sync@5.0.0 <- depcheck@1.4.7`.
+`depcheck` estava declarado em `production/package.json` como devDependency e não era invocado
+por nenhum script do `package.json`, workflow (`.github/`, `.forgejo/`) ou script
+(`scripts/`, `docs/`) — conferido antes da remoção.
+
+Removida a linha `depcheck` do `package.json` e reinstalado; o `pnpm install` arrastou a saída
+de 50 pacotes transitivos (todos exclusivos de `depcheck`), fechando o alerta — `braces` não
+aparece mais em `pnpm-lock.yaml`. `apps/web` (149/149), design-system (138/138) e
+`pnpm run typecheck` (workspace completo) seguem verdes. Commit `a1c568c`, enviado a `forge` e
+`origin` (GitHub mostrou o alerta ainda em cache na resposta do push; o Dependabot reprocessa de
+forma assíncrona).
