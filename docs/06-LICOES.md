@@ -220,3 +220,39 @@ Estes quatro são débito técnico conhecido e documentado — a ausência de co
 - **Conserto**: `security_opt: [apparmor=unconfined]` no serviço `postgres` de `packages/db/docker-compose.test.yml` — único serviço do único compose de teste do repositório, escopo mínimo (decisão da sessão INFRA: não tocar `daemon.json`, LXC, Proxmox nem nenhum compose de não-teste; a correção definitiva do perfil AppArmor do host é de outra frente).
 - **Severidade**: Alta — suíte de teste inteira da API ficou inacessível por uma semana (30/09–06/10), no intervalo em que passaram por ela uma MAJOR do nodemailer (9→10) e cinco rodadas de dependência Dependabot sem cobertura de teste real. **Status**: corrigido no repositório de desenvolvimento.
 - **Teste que hoje pega**: a própria suíte volta a rodar — `pnpm --filter db run test:setup` sobe `cmcrm-test-postgres` (`docker ps` mostra `Up`/`healthy`, `AppArmorProfile: unconfined`) e `pnpm --filter api run test` executa as 632 (628 passaram, 4 falharam — vermelho pré-existente, fora do escopo desta entrega, ver `08-PENDENCIAS.md`).
+
+
+## `ensure-hardware-sample-schedule.ts` e idempotente do jeito errado: mudar o padrao nao alcanca quem ja roda -- achado, 06/10/2026
+
+- **O que foi achado**: ao executar a decisao do dono de baixar a amostragem de hardware de
+1/min para 1/5min (ver `05-DECISOES.md`), medi que `INTERVAL_SECONDS` em
+`production/infra/temporal/scripts/ensure-hardware-sample-schedule.ts` vem de
+`HARDWARE_SAMPLE_INTERVAL_SECONDS ?? 60` e essa variavel nao esta definida em nenhum `.env` --
+ou seja, o padrao de codigo e o valor real em produção. Mas o script, ao encontrar o schedule
+ja criado, cai no `catch (error instanceof ScheduleAlreadyRunning)` e so imprime "ja existe --
+nada a fazer", sem chamar nenhuma API de atualizacao. Mudar o padrao no codigo e rodar o
+script de novo em dev ou demo **nao altera** o schedule que ja esta rodando -- o script sai
+silenciosamente achando que cumpriu o papel.
+- **Por que isso importa**: todos os `ensure-*-schedule.ts` do repositorio seguem o mesmo
+padrao (comentario no topo do arquivo cita `ensure-heartbeat-schedule.ts` como modelo), entao a
+mesma armadilha vale para qualquer schedule do produto, nao so o de hardware -- quem mudar um
+desses scripts achando que basta trocar uma constante e rodar de novo em ambiente que ja tem o
+schedule vai sair convencido de que mudou algo que nao mudou.
+- **O que NAO foi feito aqui**: esta entrega so troca o padrao em codigo (para instalacao nova
+nascer correta) e atualiza o schedule que ja roda via `temporal schedule update`, por fora do
+script, nos dois ambientes (dev e demo). **Nao mudei a semantica de idempotencia do script** --
+fazer `ensure-*-schedule.ts` comparar e atualizar o schedule existente, em vez de so detectar
+que ele existe, e outra tarefa, com outro risco (pode haver motivo para o script nunca pisar em
+schedule ja rodando), e fica registrada aqui, nao decidida nem resolvida.
+- **Severidade**: Media -- nao quebra nada em produção por si so, mas e um defeito de operacao
+silencioso: a proxima pessoa que tentar ajustar um desses schedules trocando so a constante vai
+achar que terminou e nao vai ter terminado.
+- **Teste que hoje pega**: nenhum automatizado -- e comportamento de script operacional, fora da
+suite. Nao executei o script de novo para demonstrar o "nada a fazer" ao vivo (seria rodar
+codigo de infraestrutura so para repetir um achado ja visivel na leitura do `catch`, sem
+necessidade para a entrega); o achado vem da leitura do codigo (`ScheduleAlreadyRunning` ->
+log e `return`, nenhuma chamada de update), nao de execucao. A prova real desta entrega foi
+direta no schedule: `temporal schedule describe` mostrava `every: 1m0s` em dev e demo antes de
+qualquer `temporal schedule update`, e so passou a `every: 5m0s` depois do `update` explicito
+contra o schedule ja existente -- o que já deixa claro que nenhum outro mecanismo (script,
+restart, etc.) estava atualizando o schedule em produção por conta propria.

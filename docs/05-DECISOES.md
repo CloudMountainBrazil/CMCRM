@@ -65,3 +65,36 @@ real via `test-db.ts`, e o container de teste (`cmcrm-test-postgres`) não exist
 (Docker recusa subir por AppArmor) — falha de host pré-existente, fora deste mandato. Prova
 compensatória: `tsc --noEmit` limpo, API sobe com `nodemailer` 10.x e `/api/health` responde
 `{"ok":true}` (processo de verificação na porta 3001, encerrado após a prova). Commit `f44ec42`.
+
+
+## Decisao do dono - amostragem de hardware cai de 1/min para 1/5min (06/10/2026)
+
+**06/10/2026 ~18:20 (BRT), decisao do dono, por pergunta estruturada: "Baixar para 5 minutos".**
+O schedule Temporal `cmcrm-hardware-sample` passa de `every: 60s` para `every: 300s` (300s =
+5min), ciente de que o historico dos cartoes da Visao Geral passa a ter um ponto a cada 5
+minutos em vez de um por minuto. **So a amostragem de hardware** -- `cmcrm-imap-poll` e
+`cmcrm-calendar-poll` nao fizeram parte da decisao e ficaram como estavam (ja em `every: 5m0s`
+antes e depois desta mudanca).
+
+**Por que**: medido antes de mexer -- o banco do Temporal fazia 35x mais escrita que o da
+aplicacao (1,15 milhao de atualizacoes contra 33 mil), e as exclusoes acompanham as insercoes
+porque e escrever historico e apagar pela retencao, em laco. Os bancos somam menos de 180 MB,
+entao nao e acumulo, e rotatividade -- e a amostragem de minuto em minuto (1.440 execucoes/dia)
+era a maior fonte isolada.
+
+**Dois trabalhos, nao um**: o padrao em codigo
+(`production/infra/temporal/scripts/ensure-hardware-sample-schedule.ts`, variavel
+`HARDWARE_SAMPLE_INTERVAL_SECONDS`) mudou de `60` para `300`, para instalacao nova nascer
+correta. Isso **nao bastava** para os ambientes que ja rodavam: o script e idempotente-na-
+existencia (`ScheduleAlreadyRunning` sai so com "ja existe -- nada a fazer", sem atualizar nada)
+-- ver achado em `06-LICOES.md`. O schedule ja em producao em dev (`cmcrm-dev-01`) e demo
+(`cmcrm-demo-01`) foi atualizado em paralelo, fora do script, via `temporal schedule update
+--schedule-id cmcrm-hardware-sample --interval 300s ...` dentro do container
+`cmcrm-dedicated-temporal` de cada host (endereco do container via `docker inspect`, loopback
+nao funciona de dentro do container).
+
+**Prova**: `temporal schedule describe` mostra `every: 5m0s` nos dois ambientes; a execucao do
+`hardwareSampleWorkflow` agendada para `2026-10-06T21:40:00Z` (primeira apos a mudanca no dev)
+completou com status `Completed`; a tabela `hardware_samples` ganhou linha nova
+(`measured_at = 2026-10-06 21:40:03`) depois da mudanca -- nao verificada a tela da Visao Geral
+ao vivo nesta entrega, so a tabela.
