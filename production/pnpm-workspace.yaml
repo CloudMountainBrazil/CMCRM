@@ -105,6 +105,21 @@ overrides:
   # WebSocket). jsdom aceita ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca
   # so a copia major 8 (a copia major 7, de jsdom@28 via vitest, ja resolve em 7.29.1 sem ajuda).
   "undici@8": ">=8.10.2"
+  # Dependabot 06/10/2026 (5a rodada, 9 alertas, 2 CRITICOS): seroval tem DOIS avisos
+  # abertos — critico em `>=0.12.0 <=1.6.0` (corrige em 1.6.2, ja instalado) e alto em
+  # `<=1.6.2` (corrige em 1.6.3). Alvo vai para 1.6.3 para fechar os dois de uma vez.
+  # `pnpm update seroval@1.6.3` nao pegou: nao e dependencia direta de nenhum
+  # package.json do monorepo, so transitiva de @tanstack/router-core (que declara
+  # `seroval: ^1.5.4`, faixa que ja permite 1.6.3 sem ajuda) via web (apps/web). Unica
+  # versao resolvida na arvore (`pnpm why seroval`) — override forca essa unica copia,
+  # sem criar segunda instancia.
+  # Testado ">=1.6.3" sem teto: resolveu 1.6.8 (ultima publicada) e quebrou de verdade —
+  # `apps/web` src/pages/today/TodayPage.test.tsx (4 dos 7 casos) com "Invalid hook call"
+  # dentro de <FunnelChart>, confirmado contra worktree limpo no mesmo commit (so passa
+  # sem o override). Fixado em "1.6.3" exato: mesma suite 149/149 de novo. Nao investigado
+  # qual patch 1.6.4-1.6.8 introduziu a regressao — so que 1.6.3 fecha os dois CVEs e nao
+  # quebra nada.
+  "seroval": "1.6.3"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
 # repositorio e 11.17.0, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em

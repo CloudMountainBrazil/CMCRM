@@ -32,6 +32,27 @@ overrides:
   # ^8.9.0 mas o pnpm nao promovia sozinho ao patch corrigido; forca so a copia major 8, mesmo
   # ajuste espelhado em production/.
   "undici@8": ">=8.10.2"
+  # Dependabot 06/10/2026 (5a rodada, 9 alertas, 2 CRITICOS): seroval tem DOIS avisos
+  # abertos — critico em `>=0.12.0 <=1.6.0` e alto em `<=1.6.2`, ambos corrigidos em
+  # 1.6.3. Aqui estava em 1.5.6 (mais atrasado que em production), entao cai nos dois.
+  # Alvo vai direto para 1.6.3. `pnpm update seroval@1.6.3` nao pegou: nao e dependencia
+  # direta de nenhum package.json do monorepo, so transitiva de @tanstack/router-core
+  # (que declara `seroval: ^1.5.4`, faixa que ja permite 1.6.3 sem ajuda) via web
+  # (apps/web). Unica versao resolvida na arvore (`pnpm why seroval`) — override forca
+  # essa unica copia, sem criar segunda instancia.
+  # Fixado em "1.6.3" exato (nao ">=1.6.3"), espelhando production/pnpm-workspace.yaml:
+  # ali ">=1.6.3" sem teto resolveu 1.6.8 e quebrou `apps/web` de verdade (Invalid hook
+  # call em <FunnelChart>, confirmado contra worktree limpo). Nao reexecutei a mesma
+  # investigacao aqui, mas e o mesmo pacote/mesma faixa de versao instavel — pino igual
+  # por cautela, ja que 1.6.3 ja fecha os dois CVEs sem precisar da ultima versao.
+  "seroval": "1.6.3"
+  # Dependabot 06/10/2026 (5a rodada): proxy-addr <=2.0.7 tem vulnerabilidade critica.
+  # Transitivo so de express@5.2.1 (`proxy-addr: ^2.0.7` — faixa ja permite 2.0.8),
+  # usado por spike-05-ai-runtime, spike-06-mcp, spike-07-whatsapp,
+  # spike-08-google-workspace e spike-09-microsoft-365, todos a mesma unica versao
+  # resolvida (`pnpm why proxy-addr`). Override forca essa unica copia para o patch
+  # corrigido.
+  "proxy-addr": ">=2.0.8"
 allowBuilds:
   '@swc/core': true
   '@temporalio/core-bridge': true
