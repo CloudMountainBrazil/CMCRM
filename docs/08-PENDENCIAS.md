@@ -265,3 +265,34 @@ limpo. `design-system` (138/138) nunca oscilou. Nada a consertar — registrado 
 checkout de desenvolvimento é compartilhado entre sessões/leads, uma corrida de teste pode pegar
 `node_modules` a meio caminho de outra sessão instalando dependência; se acontecer de novo,
 reexecutar antes de abrir incidente.
+
+## Alertas Dependabot `seroval`, `proxy-addr`, `smol-toml`, `fast-copy`, `@fastify/busboy` — RESOLVIDO em 06/10/2026 (5a rodada, 9 alertas, 2 críticos)
+
+`seroval` tinha dois avisos abertos ao mesmo tempo: crítico (`>=0.12.0 <=1.6.0`, `production`
+estava em `1.6.2`) e alto (`<=1.6.2`), os dois corrigidos juntos em `1.6.3`. `proxy-addr`
+crítico em `prototype` (`2.0.7`, corrige em `2.0.8`). `smol-toml`, `fast-copy` e
+`@fastify/busboy` médios em `production`, cada um corrigido no primeiro patch publicado.
+Nenhum dos cinco é dependência direta de `package.json` algum — todos transitivos, com faixa
+do pai já larga o bastante para o alvo (`pnpm update <pkg>@<alvo>` não pega nada que não esteja
+declarado direto); corrigido por override em `pnpm-workspace.yaml`, um por pacote, cada um
+depois de confirmar com `pnpm why` que só havia uma versão resolvida na árvore (sem isso, override
+cria segunda cópia em vez de corrigir a única).
+
+`seroval` foi fixado em `"1.6.3"` exato, não `">=1.6.3"`: testado sem teto, o pnpm resolveu
+`1.6.8` (última publicada) e isso quebrou de verdade — `apps/web`
+`src/pages/today/TodayPage.test.tsx` caiu para 3/7 (`Invalid hook call` dentro de
+`<FunnelChart>`), confirmado contra um `git worktree` limpo no mesmo commit (a suíte só passa
+sem o override, ou com ele pinado em `1.6.3`). Não investigado qual versão entre `1.6.4` e
+`1.6.8` introduziu a regressão — só que `1.6.3` fecha os dois CVEs sem ela. `apps/web`
+(149/149) e `design-system` (138/138) confirmados verdes depois do pin exato. Commits
+`50c2b49` (críticos) e `6897679` (médios).
+
+`source-map-js` (2 alertas ALTOS, `production` e `prototype`, alvo `1.2.2`) fica de fora **de
+propósito** — não é defeito, é bloqueio de política: `1.2.2` foi publicada em 30/09/2026, 6 dias
+antes desta medição; `minimumReleaseAge: 10080` (7 dias) em ambos os `pnpm-workspace.yaml`
+recusa instalar versão publicada há menos tempo que isso, e essa é exatamente a política —
+impedir que um pacote recém-publicado (possível alvo de ataque de cadeia de suprimentos) entre
+antes de passar por um período de observação. Não acrescentado a `minimumReleaseAgeExclude`,
+não afrouxado `minimumReleaseAge`: afrouxar a política é decisão do dono, e aqui seria
+desnecessário — a janela de 7 dias fecha sozinha em 07/10/2026. Os 2 alertas continuam abertos
+até lá.
