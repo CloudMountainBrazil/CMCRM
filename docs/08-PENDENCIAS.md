@@ -296,3 +296,18 @@ antes de passar por um período de observação. Não acrescentado a `minimumRel
 não afrouxado `minimumReleaseAge`: afrouxar a política é decisão do dono, e aqui seria
 desnecessário — a janela de 7 dias fecha sozinha em 07/10/2026. Os 2 alertas continuam abertos
 até lá.
+
+## `infra/temporal/internal-ca.crt` ganha a raiz 2026 ao lado da antiga — 06/10/2026
+
+`internal-ca.crt` tinha só a raiz antiga (`CN = Infra Interna Root CA`, fingerprint
+`A1:FE:B7:...:AC:90:A2`); o CMSaaS (`.102`) já assina com a raiz nova (`CN = Infra Interna Root
+CA 2026`, fingerprint `3C:C4:8B:...:A2:9C:64:9A`, publicada em
+`https://192.168.3.102/pki/infra-interna-root-ca.crt`), e é este arquivo que o
+`NODE_EXTRA_CA_CERTS` da API aponta — o Node não usa o depósito do sistema. **Acrescentada, não
+substituída**: o arquivo também serve Temporal, `worker.env` e os scripts de dev da API, e
+trocar uma raiz pela outra consertaria um lado só, em silêncio. Confirmado fingerprint
+(`openssl x509 -noout -fingerprint -sha256`) antes de acrescentar, backup do arquivo original
+guardado ao lado (`internal-ca.crt.bak.20261006`). Depois da mudança: arquivo com 2 certificados
+(`grep -c "BEGIN CERTIFICATE"` → 2), as duas raízes aparecem no `openssl pkcs7 -print_certs`, e
+`curl --cacert internal-ca.crt https://saasmanager-01/api/ready` devolve `HTTP 200`,
+`ssl_verify_result=0`.
