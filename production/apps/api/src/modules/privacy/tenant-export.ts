@@ -308,6 +308,20 @@ export const EXPORTED_TABLES = [
    * importador recusar o arquivo como "corrompido em trânsito".
    */
   "password_policies",
+  /**
+   * Ordem do dono, 23/09/2026 (migration 0086) — a sugestão de enriquecimento da OPORTUNIDADE por IA (ou,
+   * desde a 0087, por fato público da Receita via BrasilAPI). Dado de NEGÓCIO do tenant, não
+   * trilha operacional: `field`/`value` são o conteúdo extraído de um documento real do
+   * cliente, e `status` é a decisão humana de aceitar ou rejeitar aquela sugestão — perder isso
+   * num restore apagaria tanto o que a IA leu do edital quanto o que o vendedor já decidiu
+   * sobre aquilo. Por último, respeitando a ordem de criação; referencia `organizations`,
+   * `opportunities`, `documents` e `users`, todas já acima nesta lista.
+   *
+   * ⚠ A lista do importador (`packages/db/scripts/import-tenant-export.ts`) é uma cópia
+   * deliberada desta, e o checksum é serializado na ORDEM dela: tabela nova só aqui faz o
+   * importador recusar o arquivo como "corrompido em trânsito".
+   */
+  "opportunity_enrichment_suggestions",
 ] as const;
 
 export type ExportedTable = (typeof EXPORTED_TABLES)[number];

@@ -153,6 +153,10 @@ const TABLE_ORDER = [
   // A política de senha é configuração da organização: restaurar um tenant sem ela o devolveria ao
   // padrão de fábrica, afrouxando em silêncio a regra que o cliente escolheu.
   "password_policies",
+  // Ordem do dono, 23/09/2026 (migration 0086) — cópia deliberada de `tenant-export.ts`, mesma posição
+  // final: a sugestão de enriquecimento de oportunidade por IA/BrasilAPI. Acrescentá-la só no
+  // exportador faria o importador serializar em outra ordem e RECUSAR o arquivo por checksum.
+  "opportunity_enrichment_suggestions",
 ] as const;
 
 /**
