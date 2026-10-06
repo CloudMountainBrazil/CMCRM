@@ -37,8 +37,15 @@ function lifecycleUrl(): string {
  * branches órfãs das Fases 9 e 10 do doc 14 — estavam aplicadas no banco de desenvolvimento e não
  * existiam em branch integrada nenhuma. Este teste sobe e desce a sequência completa contra um
  * Postgres real, e foi ele que provou que as duas descem limpas.
+ *
+ * Foi de 85 para 88 em 06/10/2026: a suíte ficou parada por 6 dias (Docker do host não criava o
+ * container de teste) e, ao voltar, 3 migrations legítimas já aplicadas não estavam refletidas
+ * aqui — `0086_opportunity_enrichment_suggestions`, `0087_opportunity_enrichment_suggestions_
+ * source_cnpj` e `0088_audit_log_hash_and_token_redaction` (esta última aplicada em 03/10/2026).
+ * Conferidas uma a uma contra `packages/db/migrations/` antes de subir o número — este teste
+ * existe para PEGAR migration inesperada, não para ser ajustado às cegas.
  */
-const EXPECTED_MIGRATIONS = 85;
+const EXPECTED_MIGRATIONS = 88;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {
