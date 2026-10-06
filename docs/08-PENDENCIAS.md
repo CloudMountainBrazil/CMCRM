@@ -248,3 +248,20 @@ aparece mais em `pnpm-lock.yaml`. `apps/web` (149/149), design-system (138/138) 
 `pnpm run typecheck` (workspace completo) seguem verdes. Commit `a1c568c`, enviado a `forge` e
 `origin` (GitHub mostrou o alerta ainda em cache na resposta do push; o Dependabot reprocessa de
 forma assíncrona).
+
+## `apps/web` oscilou para 121/149 durante a varredura de 06/10/2026 — falso alarme, causa foi corrida com sessão concorrente, não a mudança do AppArmor
+
+Ao destravar a suíte de teste da API (AppArmor, ver `06-LICOES.md`), medi também `apps/web` e
+`design-system` como critério de aceite. Na primeira passada, `apps/web` apareceu em 121/149
+(28 falhas, `TypeError: ... reading 'useId'` em `Tabs.tsx`, rastro de pilha apontando para uma
+cópia de React de `prototype/node_modules`). Investigado antes de reportar como pendência real:
+não é efeito desta entrega (`git diff` só tocou `packages/db/docker-compose.test.yml`; `tsc
+--noEmit` do workspace inteiro limpo) — outra sessão estava, no mesmo checkout e ao mesmo tempo,
+fechando alertas Dependabot (`seroval`, depois `proxy-addr`, `smol-toml`, `fast-copy`,
+`@fastify/busboy`; commit `50c2b49` apareceu no `git log` entre uma rodada de teste e outra, com
+mais `pnpm-lock.yaml`/`pnpm-workspace.yaml` ainda sendo escritos). A falha bateu num `node_modules`
+em reinstalação no meio da corrida. **Re-executado depois**: `apps/web` voltou a **149/149**,
+limpo. `design-system` (138/138) nunca oscilou. Nada a consertar — registrado só como lembrete:
+checkout de desenvolvimento é compartilhado entre sessões/leads, uma corrida de teste pode pegar
+`node_modules` a meio caminho de outra sessão instalando dependência; se acontecer de novo,
+reexecutar antes de abrir incidente.

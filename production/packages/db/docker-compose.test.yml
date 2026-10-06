@@ -11,6 +11,8 @@ services:
     image: pgvector/pgvector:pg18
     container_name: cmcrm-test-postgres
     restart: unless-stopped
+    security_opt:
+      - apparmor=unconfined
     environment:
       POSTGRES_DB: cmcrm_test
       POSTGRES_USER: cmcrm_migrator
