@@ -180,8 +180,18 @@ function verifyEnvelope(envelope: unknown, signatureBase64: string | undefined):
 
 /**
  * Falha FECHADA: sem `commands_signature_v2` válida, nenhum comando é registrado, executado ou
- * confirmado nesta rodada. Sem ack, o CMSaaS reenvia no heartbeat seguinte — então uma falha
- * transitória se autocorrige, e uma adulteração de verdade nunca progride em silêncio.
+ * confirmado nesta rodada. Mas **não há reenvio**: no CMSaaS (`fleet-manager`,
+ * `server/routes/heartbeat.ts`), o heartbeat busca só comandos com `status: "pending"` (~linha
+ * 762) e marca `status: "delivered"` no instante do ENVIO, não da confirmação (~linha 906). Um
+ * comando entregue numa rodada em que esta assinatura falha não é "pending" na próxima — ele some
+ * para sempre, em silêncio: sem ack, sem reenvio, sem registro local. A recuperação depende de
+ * intervenção manual, não do protocolo (ver docs/08-PENDENCIAS.md).
+ *
+ * ASSIMETRIA conhecida com `verifyMessagesSignature`, abaixo: lá a entrega também é única — e por
+ * isso a mensagem é sempre persistida com o veredito junto, nunca descartada por falha de
+ * assinatura. Comando tem a mesma propriedade de entrega única e faz o oposto: falha de
+ * assinatura descarta em vez de persistir. Alinhar comando ao padrão já usado para mensagem
+ * (persistir com veredito, nunca executar o não verificado) é decisão do dono, não deste código.
  */
 export function verifyCommandsSignature(
   commands: HeartbeatCommand[],

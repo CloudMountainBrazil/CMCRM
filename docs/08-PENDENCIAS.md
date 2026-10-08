@@ -311,3 +311,23 @@ guardado ao lado (`internal-ca.crt.bak.20261006`). Depois da mudança: arquivo c
 (`grep -c "BEGIN CERTIFICATE"` → 2), as duas raízes aparecem no `openssl pkcs7 -print_certs`, e
 `curl --cacert internal-ca.crt https://saasmanager-01/api/ready` devolve `HTTP 200`,
 `ssl_verify_result=0`.
+
+## Comando perdido em silêncio na falha de assinatura — alinhar ao padrão já usado para mensagem — pendência aberta em 08/10/2026
+
+Em `infra/temporal/src/platform/cmsaas-client.ts`, `verifyCommandsSignature` falha fechada
+(nenhum comando é registrado, executado ou confirmado sem assinatura válida) — mas, diferente
+do que o comentário antigo dizia, **não há reenvio**. O CMSaaS (`fleet-manager`,
+`server/routes/heartbeat.ts`) marca o comando `delivered` no instante do envio (~linha 906),
+não da confirmação, e só busca comandos `pending` (~linha 762); um comando entregue numa
+rodada em que a assinatura falha some para sempre, sem ack, sem reenvio, sem registro local. A
+recuperação hoje depende de intervenção manual (ver `06-LICOES.md`, achado de 08/10/2026).
+
+O mesmo arquivo já tem o padrão certo para esse formato de entrega única:
+`verifyMessagesSignature` persiste a mensagem com o veredito junto e nunca descarta por falha
+de assinatura, porque recusar destruiria o dado para sempre. Comando tem a mesma propriedade
+(entrega marcada no envio, não na confirmação) e hoje faz o oposto — descarta em vez de
+persistir. A pendência é aplicar a comando o mesmo padrão já usado para mensagem: persistir o
+comando com o veredito da assinatura, nunca executar o não verificado, e decidir do lado de
+quem chama (como já se faz para mensagem) o que fazer com o veredito negativo. **Decisão do
+dono, não deste código** — o desenho novo, se aprovado, vai em contrato próprio; esta entrega
+só corrigiu o comentário que descrevia errado o comportamento atual.
