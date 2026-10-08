@@ -53,6 +53,12 @@ overrides:
   # resolvida (`pnpm why proxy-addr`). Override forca essa unica copia para o patch
   # corrigido.
   "proxy-addr": ">=2.0.8"
+  # Dependabot 08/10/2026 (6a rodada, alerta #135): source-map-js <1.2.2 tem
+  # vulnerabilidade ALTA, mesmo achado de production/pnpm-workspace.yaml. Entra por
+  # toolchain de build (postcss, css-tree, source-map-loader, zod — 4 caminhos,
+  # `pnpm why source-map-js`). 1.2.2 publicada em 30/09/2026, barrada pelo
+  # minimumReleaseAge de 7 dias até 07/10/2026; hoje ja entra sem tocar na politica.
+  "source-map-js": ">=1.2.2"
 allowBuilds:
   '@swc/core': true
   '@temporalio/core-bridge': true

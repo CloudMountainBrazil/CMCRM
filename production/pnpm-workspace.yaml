@@ -135,6 +135,12 @@ overrides:
   # `@fastify/busboy: ^3.0.0` — faixa ja permite 3.2.2). Unica versao na arvore
   # (`pnpm why @fastify/busboy`); override forca o patch corrigido.
   "@fastify/busboy": ">=3.2.2"
+  # Dependabot 08/10/2026 (6a rodada, alerta #131): source-map-js <1.2.2 tem
+  # vulnerabilidade ALTA. Nao e dependencia direta: entra por toolchain de build
+  # (postcss, css-tree, magicast, source-map-loader, zod — 7 caminhos, `pnpm why
+  # source-map-js`). 1.2.2 publicada em 30/09/2026, barrada pelo minimumReleaseAge
+  # de 7 dias até 07/10/2026; hoje ja entra sem tocar na politica.
+  "source-map-js": ">=1.2.2"
 
 # Tres salvaguardas de cadeia de suprimentos (semgrep, `package_managers.pnpm.*`). O pnpm deste
 # repositorio e 11.17.0, acima do minimo de cada uma (10.16 / 10.21 / 10.26) — conferido em
