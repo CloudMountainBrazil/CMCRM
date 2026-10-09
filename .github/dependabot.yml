@@ -34,27 +34,6 @@ updates:
     commit-message:
       prefix: "[Fase5] chore(deps)"
 
-  - package-ecosystem: "npm"
-    directory: "/prototype"
-    # Carencia de 7 dias antes de o Dependabot propor uma versao. O ataque que isto cobre nao e
-    # a dependencia velha: e a recem-publicada — conta comprometida, typosquat, release maliciosa
-    # — que costuma ser despublicada em horas ou poucos dias, depois de detectada. Sem carencia,
-    # a automacao abre o PR antes de o ecossistema perceber. Nao atrasa correcao de seguranca:
-    # `security-updates` nao passa por aqui.
-    cooldown:
-      default-days: 7
-    schedule:
-      interval: "monthly"
-    open-pull-requests-limit: 5
-    groups:
-      prototype-all:
-        patterns: ["*"]
-    labels:
-      - "dependencies"
-      - "prototype"
-    commit-message:
-      prefix: "[Fase5] chore(deps)"
-
   # GitHub Actions — mesma cadência de production/, escopo pequeno (poucas actions no
   # workflow único ci.yml), sem necessidade de agrupamento.
   - package-ecosystem: "github-actions"

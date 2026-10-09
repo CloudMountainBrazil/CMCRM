@@ -33,7 +33,6 @@ on:
     branches: [master]
     paths:
       - "production/**"
-      - "prototype/packages/design-system/**"
       - ".github/workflows/ci.yml"
       # Achado real do revisor independente (infra-reviewer) da Fase 5: os próprios
       # arquivos de configuração dos scanners novos desta fase ficavam FORA do filtro —
@@ -50,7 +49,6 @@ on:
   pull_request:
     paths:
       - "production/**"
-      - "prototype/packages/design-system/**"
       - ".github/workflows/ci.yml"
       # Achado real do revisor independente (infra-reviewer) da Fase 5: os próprios
       # arquivos de configuração dos scanners novos desta fase ficavam FORA do filtro —

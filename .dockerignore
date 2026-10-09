@@ -14,20 +14,6 @@ artifacts
 # precisa (doc 10 §2 item 2, workspace fora de production/) — todo o resto do protótipo
 # (spikes descartáveis, mock-data, apps/web prototype, e2e do protótipo) fica fora do
 # contexto de build para não inflar as imagens nem arriscar puxar dependência errada.
-prototype/apps
-prototype/e2e
-prototype/packages/mock-data
-prototype/packages/spike-02-db
-prototype/packages/spike-03-keycloak
-prototype/packages/spike-04-temporal
-prototype/packages/spike-05-ai-runtime
-prototype/packages/spike-06-mcp
-prototype/packages/spike-07-whatsapp
-prototype/packages/spike-08-google-workspace
-prototype/packages/spike-09-microsoft-365
-prototype/packages/spike-10-documents-meetings
-prototype/packages/spike-11-openapi-client
-prototype/packages/spike-12-topologia-dedicada
 
 **/node_modules
 **/dist
