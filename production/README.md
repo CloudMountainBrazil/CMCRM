@@ -68,4 +68,4 @@ packages/contracts/  tipos gerados de /api/docs-json (openapi-typescript, ADR 00
 e2e/                 Playwright contra API/web reais
 ```
 
-`packages/design-system` não existe como diretório aqui — é referenciado pelo `pnpm-workspace.yaml` diretamente em `../prototype/packages/design-system` (dependência de workspace, não cópia — doc 10 §2 item 2).
+`packages/design-system` mora dentro de `production/packages/design-system` (promovido na doc 19 Fase 0, D07).
