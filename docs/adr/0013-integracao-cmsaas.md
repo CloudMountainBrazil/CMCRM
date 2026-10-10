@@ -509,9 +509,48 @@ barato; uma varredura que devia ter rodado e nunca aparece não é. A migration 
 `started_at` a `platform_commands` só para isto: distinguir "está executando agora" de "morreu no
 meio".
 
-Dois contratos, um por vez: esta migration é o contrato 1 (só a coluna). O contrato 2 — a regra de
-retomada em si, no caminho de recepção de comando (`heartbeat-inbox.ts`/`cmsaas-client.ts`) — ainda
-não está implementado nesta entrega.
+Dois contratos, um por vez: a migration 0089 foi o contrato 1 (só a coluna, commit `19122f3`). O
+contrato 2 — a regra de retomada em si, em `heartbeat-inbox.ts`/`cmsaas-client.ts` — foi
+implementado em seguida, no mesmo dia (commit `4b7fb57`), e é descrito abaixo.
+
+### 2.13.1 — Contrato 2/2: reentrega não reexecuta desfecho terminal, e o ack leva o desfecho
+
+O gatilho é uma mudança do lado do CMSaaS: o heartbeat vai passar a reentregar, a cada rodada,
+todo comando `pending` **e** `delivered` ainda sem ack e não vencido — mesmo `id`, mesmo payload —
+até o ack ou `expiresAt` (padrão 7 dias). Com o heartbeat a cada 1800s, isso é **~336 reentregas**
+do mesmo comando antes de vencer. Antes desta entrega, `heartbeat-inbox.ts` reexecutava a cada
+reentrega, qualquer que fosse o `outcome` já gravado — inofensivo com entrega única, destrutivo com
+reentrega (uma varredura cara disparada 336 vezes, ou `apply_update` entregue de novo sobre uma
+linha que já tinha `outcome = executado`).
+
+A regra implementada, por `outcome` da linha já existente (achada por `cmsaas_command_id`, que já
+era `unique` desde a 0070):
+
+1. **Desfecho terminal** (`executado`, `falhou`, `registrado_sem_executor`): o executor **não** é
+   chamado de novo — só o `ack` é repetido, com o mesmo desfecho já gravado.
+2. **`em_execucao`**: usa o `started_at` do contrato 1. Carimbo **nulo ou mais velho que
+   `LIMITE_EM_EXECUCAO_MINUTOS` (60)** → executa de novo, porque só pode significar que o processo
+   que começou morreu (o Schedule do heartbeat roda a cada 1800s com `OverlapPolicy.SKIP`, logo duas
+   rodadas nunca se sobrepõem — 60 minutos é maior que um ciclo inteiro com margem). Carimbo **dentro
+   dos 60 minutos** → pula a rodada inteira, sem executar e sem ack, porque ainda pode estar
+   rodando e afirmar um desfecho agora mentiria.
+3. **Comando novo**: grava `started_at` no `INSERT`, não só no `UPDATE` pós-execução — sem isso o
+   próprio primeiro registro já nasceria sem o carimbo que o caso 2 depende de ler.
+
+A decisão de retomar **reexecutando**, e não travar em `falhou` sem reexecutar, é do dono
+(10/10/2026): repetir uma varredura que já rodou é barato; uma varredura que devia ter rodado e
+nunca aparece não é.
+
+`ackCommand` (`cmsaas-client.ts`) deixou de ser um `POST` sem corpo e passou a levar
+`{status: "completed" | "failed", reason?: string}` — `executado` e `registrado_sem_executor` viram
+`completed`, `falhou` vira `failed`, e `reason` é o `outcome_detail` truncado em 500 (limite do
+schema do outro lado), para a tela do CMSaaS guardar o "porquê" também em `completed`, não só em
+`failed`. E **`409` do CMSaaS passa a contar como encerramento**, não como falha a tentar de novo:
+a linha local fica com `ack_ok = true`, e a reentrega seguinte cai direto no caso 1 (desfecho
+terminal) em vez de insistir em ackar um comando que o próprio CMSaaS já deu como vencido.
+
+21/21 testes verdes (16 antigos + 5 novos, `heartbeat-inbox.spec.ts`). `packages/db/src/types.ts`
+precisou da coluna `started_at` no tipo `Database` — sem ela nada do contrato 1 compilava.
 
 ## 3. Alternativas descartadas
 
@@ -546,6 +585,7 @@ não está implementado nesta entrega.
 
 | Versão | Data | Alteração |
 |---|---|---|
+| 1.5 | 10/10/2026 | §2.13 completa: acrescenta o §2.13.1 com a execução do contrato 2/2 da idempotência de comando (ordem do dono, 10/10/2026) — reentrega com desfecho terminal não reexecuta, `em_execucao` só reexecuta com carimbo ausente ou mais velho que 60 minutos, e o ack ganhou corpo `{status, reason}` com `409` contando como encerramento. Motivado pelo CMSaaS passar a reentregar comando `pending`/`delivered` a cada heartbeat até ack ou expiração (7 dias). |
 | 1.4 | 24/08/2026 | §2.8 executada (Fase 5), fechando a frente em 5 de 5. Acrescenta o §2.12 com seis decisões que a execução impôs: o plano de rollback derivado do diff git em vez de texto; `apply_update` com executor que REGISTRA sem aplicar, e o vocabulário de banco que separa as duas coisas; `latest_release` que era verificado e descartado; a latência resolvida em dois lugares diferentes porque são dois problemas; o papel de realm exigindo DOIS guards e não um (com o 500 opaco do Keycloak acima de 255 caracteres de descrição); e uma fronteira entre produtos que só passou a existir quando a primeira release do CMCRM foi criada. **Não provado, e escrito como não provado: aplicar e reverter de verdade (D5).** |
 | 1.3 | 24/08/2026 | §2.5, §2.6, §2.7 executadas (Fase 4). D16/D17/D18 respondidas antes do código. Acrescenta o §2.11 com cinco decisões que a execução impôs: eram seis caminhos de IA, não dois; uma quarta rota nova (`POST /ai-proxy/chat`, passagem de tool-calling); a classificação definitivo/transitório teve de atravessar o proxy explicitamente; `ai_credentials` removida por completo, com um defeito real de colisão de id só achado pelo heartbeat de produção; e o item 5 do escopo (`ai_task_config`) ficou fora, por não haver instalação real sem `ia_kb` contra a qual provar a adoção. Prova de fechamento real: login OIDC completo + TOTP real, execução do agente `analise-ia` aparecendo no CMSaaS com `actor_ref="Admin CMCRM Dev"`. |
 | 1.2 | 23/08/2026 | §2.1 executada (Fase 3). Acrescenta o §2.10 com quatro decisões que a execução impôs: a fonte de log escolhida com as três alternativas descartadas por escrito; o formato do `pnpm audit`, que não é o do `npm audit` e expôs um defeito silencioso de reconciliação no CMSaaS; os dois comandos que ganharam executor com reenvio na mesma rodada; e o `grant select` em `kysely_migration` que faltava para o `config_snapshot` existir. |

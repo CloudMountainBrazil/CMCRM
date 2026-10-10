@@ -331,3 +331,16 @@ comando com o veredito da assinatura, nunca executar o não verificado, e decidi
 quem chama (como já se faz para mensagem) o que fazer com o veredito negativo. **Decisão do
 dono, não deste código** — o desenho novo, se aprovado, vai em contrato próprio; esta entrega
 só corrigiu o comentário que descrevia errado o comportamento atual.
+
+## Reentrega de comando do CMSaaS ainda não publicada — o CMCRM já está pronto do lado dele, 10/10/2026
+
+O contrato 2/2 da idempotência de comando por `cmsaas_command_id` (ver `docs/adr/0013-integracao-cmsaas.md`,
+§2.13.1, commits `19122f3` e `4b7fb57`) está implementado e testado (21/21) no `heartbeat-inbox.ts`
+do CMCRM: reentrega de comando com desfecho terminal não reexecuta, `em_execucao` só reexecuta com
+carimbo ausente ou mais velho que 60 minutos, e o ack leva `{status, reason}`. **O CMSaaS ainda não
+publica a reentrega em si** — passar o heartbeat a devolver `pending` e `delivered` não vencidos a
+cada rodada é mudança do lado de lá, e a decisão registrada é esperar os **3 clientes** do CMSaaS
+estarem prontos no ambiente de desenvolvimento antes de publicar; o CMCRM é um desses três e agora
+está pronto. Nenhum prazo foi dado para quando os outros dois ficam prontos nem para a publicação em
+si. Até lá, o caminho novo em `heartbeat-inbox.ts` não é exercitado por reentrega real — só pelos
+testes.
