@@ -1650,6 +1650,8 @@ export interface PlatformCommandsTable {
   received_at: ColumnType<Date, string | undefined, string>;
   outcome: string;
   outcome_detail: string | null;
+  /** Migration 0089 — contrato 1/2 da idempotência de comando (ordem do dono, 10/10/2026). */
+  started_at: ColumnType<Date, string | undefined | null, string | null> | null;
   acked_at: ColumnType<Date, string | undefined | null, string | null> | null;
   ack_ok: boolean | null;
   ack_error: string | null;

@@ -2525,7 +2525,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
   let reenviadoPorComando = false;
   if (httpOk) {
     inbox = await processarEntradaDoHeartbeat(db, result.data, {
-      ackCommand: (commandId) => ackCommand({ baseUrl, apiKey }, commandId).then((r) => ({ ok: r.ok, message: r.message })),
+      ackCommand: (commandId, body) => ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({ status: r.status, ok: r.ok, message: r.message })),
       // Fase 3: os dois comandos que a Fase 2 registrava sem executar passam a executar. Cada um
       // devolve o detalhe que vai para `outcome_detail` — quem executa é quem sabe descrever.
       executores: {
@@ -2566,7 +2566,7 @@ export async function runCmsaasHeartbeat(): Promise<CmsaasHeartbeatResult> {
         if (segundoOk) {
           await confirmarJanelaDeLogs(db, forcado.janelaAte);
           await processarEntradaDoHeartbeat(db, segundo.data, {
-            ackCommand: (commandId) => ackCommand({ baseUrl, apiKey }, commandId).then((r) => ({ ok: r.ok, message: r.message })),
+            ackCommand: (commandId, body) => ackCommand({ baseUrl, apiKey }, commandId, body).then((r) => ({ status: r.status, ok: r.ok, message: r.message })),
           });
           desfecho = `Reenvio concluído: ${forcado.logsEnviados} log(s) e ${forcado.findingsEnviados} achado(s) entregues ao CMSaaS.`;
         } else {

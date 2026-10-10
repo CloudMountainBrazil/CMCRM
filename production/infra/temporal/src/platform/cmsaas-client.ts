@@ -321,14 +321,22 @@ export async function submitHeartbeat(opts: CmsaasClientOptions, body: Heartbeat
  * `POST /heartbeat/commands/:id/ack` — rota que existe no CMSaaS desde a Fase 7 dele e **nunca
  * foi chamada** por esta instalação. É o que falta para um comando sair de `delivered` e chegar a
  * `completed`; sem isso o CMSaaS reentrega para sempre e a tela dele mostra um comando eternamente
- * pendente. Sem `X-Signature`: é um GET-like sem corpo, e o Bearer sozinho basta (mesmo raciocínio
- * que o próprio CMSaaS documenta na rota).
+ * pendente. Sem `X-Signature`: segue o mesmo raciocínio que o próprio CMSaaS documenta na rota
+ * (só exigida em `/heartbeat`), mas DEIXOU de ser um GET-like sem corpo — contrato 2/2 da
+ * idempotência (ordem do dono, 10/10/2026): o corpo leva `status` ("completed"/"failed") e
+ * `reason` (o `outcome_detail`, truncado em 500), para o CMSaaS parar de reentregar E guardar
+ * por que o comando terminou como terminou.
  */
-export async function ackCommand(opts: CmsaasClientOptions, commandId: string): Promise<{ status: number; ok: boolean; message?: string }> {
+export async function ackCommand(
+  opts: CmsaasClientOptions,
+  commandId: string,
+  body: { status: "completed" | "failed"; reason?: string },
+): Promise<{ status: number; ok: boolean; message?: string }> {
   try {
     const response = await fetch(`${opts.baseUrl}/api/heartbeat/commands/${encodeURIComponent(commandId)}/ack`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${opts.apiKey}` },
+      headers: { Authorization: `Bearer ${opts.apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
     });
     const data = (await response.json().catch(() => ({}))) as { success?: boolean; message?: string };
     return { status: response.status, ok: response.status === 200 && data.success === true, message: data.message };

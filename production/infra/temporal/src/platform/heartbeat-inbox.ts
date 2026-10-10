@@ -82,8 +82,16 @@ export interface ExecutoresDeComando {
 export const TIPOS_COM_EXECUTOR = ["force_log_collection", "force_vulnerability_scan", "apply_update"] as const;
 
 export interface InboxDeps {
-  /** Confirma o comando no CMSaaS. Injetável para o teste provar o caminho sem rede. */
-  ackCommand: (commandId: string) => Promise<{ ok: boolean; message?: string }>;
+  /**
+   * Confirma o comando no CMSaaS, com o desfecho no corpo — contrato 2/2 da idempotência (ordem
+   * do dono, 10/10/2026): `status` fecha a reentrega do lado do CMSaaS, `reason` é o
+   * `outcome_detail` (truncado em 500) para a tela dele não perder o "porquê". Injetável para o
+   * teste provar o caminho sem rede.
+   */
+  ackCommand: (
+    commandId: string,
+    body: { status: "completed" | "failed"; reason?: string },
+  ) => Promise<{ status?: number; ok: boolean; message?: string }>;
   /** Ausente = nenhum comando executa, e todos caem em `registrado_sem_executor`. */
   executores?: ExecutoresDeComando;
   verifyCommands?: (commands: HeartbeatCommand[], latestRelease: HeartbeatLatestRelease | null, signature: string | undefined) => boolean;
@@ -126,6 +134,63 @@ const DETALHE_EM_EXECUCAO =
 
 const DETALHE_DESCONHECIDO =
   "Tipo de comando que esta versão do CMCRM não conhece — registrado e confirmado para não ficar sendo reentregue para sempre, sem nenhuma ação tomada.";
+
+/**
+ * O Schedule do heartbeat roda a cada 1800s com `OverlapPolicy.SKIP` — duas rodadas nunca se
+ * sobrepõem. Uma linha ainda em `em_execucao` depois de um ciclo inteiro mais margem só pode
+ * significar que o processo que a começou morreu; esse é o limite que separa "ainda rodando" de
+ * "travou para sempre". Exportada para o teste usar o mesmo número, em vez de duplicá-lo.
+ */
+export const LIMITE_EM_EXECUCAO_MINUTOS = 60;
+
+/** Desfechos que não mudam mais: a reentrega deles não chama executor de novo, só repete o ack. */
+const DESFECHOS_TERMINAIS = ["executado", "falhou", "registrado_sem_executor"];
+
+/** O schema do ack do outro lado aceita `reason` com no máximo 500 caracteres. */
+function truncarReason(detalhe: string | null): string | undefined {
+  if (!detalhe) return undefined;
+  return detalhe.length > 500 ? detalhe.slice(0, 500) : detalhe;
+}
+
+function statusDoAck(outcome: string): "completed" | "failed" {
+  return outcome === "falhou" ? "failed" : "completed";
+}
+
+/**
+ * Roda o executor, grava o desfecho na linha e devolve `[outcome, outcome_detail]` — é o que o
+ * chamador usa para montar o corpo do ack. Separado do laço principal porque os dois caminhos que
+ * chamam executor (comando novo e retomada de `em_execucao` travado) precisam do mesmo
+ * try/grava/devolve.
+ */
+async function executarEGravar(
+  db: Kysely<Database>,
+  executor: () => Promise<string>,
+  comando: HeartbeatCommand,
+  idLocal: string,
+  resultado: InboxResult,
+): Promise<[string, string]> {
+  try {
+    const detalhe = await executor();
+    await db
+      .updateTable("platform_commands")
+      .set({ outcome: "executado", outcome_detail: detalhe })
+      .where("id", "=", idLocal)
+      .execute();
+    resultado.forcamentos.push({ idLocal, tipo: comando.type });
+    return ["executado", detalhe];
+  } catch (erro) {
+    // Falha do executor NÃO impede o ack. O CMSaaS reentregar um comando cujo executor falha
+    // por um motivo permanente (Loki fora, registro do pnpm inacessível) seria um laço que
+    // nunca fecha; o registro local guarda o motivo, que é onde ele é útil.
+    const detalhe = `Recebido e confirmado, mas a execução FALHOU: ${erro instanceof Error ? erro.message : String(erro)}`;
+    await db
+      .updateTable("platform_commands")
+      .set({ outcome: "falhou", outcome_detail: detalhe })
+      .where("id", "=", idLocal)
+      .execute();
+    return ["falhou", detalhe];
+  }
+}
 
 export async function processarEntradaDoHeartbeat(
   db: Kysely<Database>,
@@ -183,7 +248,7 @@ export async function processarEntradaDoHeartbeat(
   for (const comando of comandos) {
     const jaRegistrado = await db
       .selectFrom("platform_commands")
-      .select(["id", "ack_ok"])
+      .select(["id", "ack_ok", "outcome", "outcome_detail", "started_at"])
       .where("cmsaas_command_id", "=", comando.id)
       .executeTakeFirst();
 
@@ -200,13 +265,38 @@ export async function processarEntradaDoHeartbeat(
             : undefined;
 
     let idLocal: string;
+    let outcomeAtual: string;
+    let outcomeDetailAtual: string | null;
+
     if (jaRegistrado) {
-      // Reentrega. Não duplica a linha; se o ack anterior falhou, o `ack` é tentado de novo abaixo
-      // — que é justamente o caso que a reentrega existe para resolver.
+      // Reentrega. Não duplica a linha.
       if (jaRegistrado.ack_ok === true) continue;
       idLocal = jaRegistrado.id;
+
+      if (DESFECHOS_TERMINAIS.includes(jaRegistrado.outcome)) {
+        // Desfecho que já terminou: reexecutar aqui reexecutaria a cada reentrega — até ~336
+        // vezes antes da expiração do CMSaaS (a cada 30min, por 7 dias). Só repete o ack guardado.
+        outcomeAtual = jaRegistrado.outcome;
+        outcomeDetailAtual = jaRegistrado.outcome_detail;
+      } else {
+        // outcome === "em_execucao": só reexecuta se o processo que começou morreu de verdade.
+        const comecouRecentemente =
+          jaRegistrado.started_at != null &&
+          Date.now() - jaRegistrado.started_at.getTime() < LIMITE_EM_EXECUCAO_MINUTOS * 60 * 1000;
+        if (comecouRecentemente) {
+          // Ainda executando (ou parece estar): não terminou, e afirmar um desfecho aqui mentiria.
+          continue;
+        }
+        await db
+          .updateTable("platform_commands")
+          .set({ started_at: new Date().toISOString() })
+          .where("id", "=", idLocal)
+          .execute();
+        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor!, comando, idLocal, resultado);
+      }
     } else {
       idLocal = novoId();
+      const detalheInicial = executor ? DETALHE_EM_EXECUCAO : (DETALHE_POR_TIPO[comando.type] ?? DETALHE_DESCONHECIDO);
       await db
         .insertInto("platform_commands")
         .values({
@@ -220,49 +310,41 @@ export async function processarEntradaDoHeartbeat(
           // verdade, e é melhor do que `executado` gravado antes da hora ou `sem_executor`
           // gravado sobre algo que começou.
           outcome: executor ? "em_execucao" : "registrado_sem_executor",
-          outcome_detail: executor
-            ? DETALHE_EM_EXECUCAO
-            : (DETALHE_POR_TIPO[comando.type] ?? DETALHE_DESCONHECIDO),
+          outcome_detail: detalheInicial,
+          started_at: executor ? new Date().toISOString() : null,
         })
         .execute();
       resultado.comandosRegistrados += 1;
-    }
 
-    if (executor) {
-      try {
-        const detalhe = await executor();
-        await db
-          .updateTable("platform_commands")
-          .set({ outcome: "executado", outcome_detail: detalhe })
-          .where("id", "=", idLocal)
-          .execute();
-        resultado.forcamentos.push({ idLocal, tipo: comando.type });
-      } catch (erro) {
-        // Falha do executor NÃO impede o ack. O CMSaaS reentregar um comando cujo executor falha
-        // por um motivo permanente (Loki fora, registro do pnpm inacessível) seria um laço que
-        // nunca fecha; o registro local guarda o motivo, que é onde ele é útil.
-        await db
-          .updateTable("platform_commands")
-          .set({
-            outcome: "falhou",
-            outcome_detail: `Recebido e confirmado, mas a execução FALHOU: ${erro instanceof Error ? erro.message : String(erro)}`,
-          })
-          .where("id", "=", idLocal)
-          .execute();
+      if (executor) {
+        [outcomeAtual, outcomeDetailAtual] = await executarEGravar(db, executor, comando, idLocal, resultado);
+      } else {
+        outcomeAtual = "registrado_sem_executor";
+        outcomeDetailAtual = detalheInicial;
       }
     }
 
-    const ack = await deps.ackCommand(comando.id);
+    const ack = await deps.ackCommand(comando.id, {
+      status: statusDoAck(outcomeAtual),
+      reason: truncarReason(outcomeDetailAtual),
+    });
+    // 409 = o CMSaaS já considera o comando vencido: é encerramento, não falha — sem isso a
+    // próxima reentrega tentaria ackar para sempre em vez de cair no `continue` lá de cima.
+    const vencido = ack.status === 409;
     await db
       .updateTable("platform_commands")
       .set({
         acked_at: new Date().toISOString(),
-        ack_ok: ack.ok,
-        ack_error: ack.ok ? null : (ack.message ?? "confirmação recusada pelo CMSaaS"),
+        ack_ok: ack.ok || vencido,
+        ack_error: ack.ok
+          ? null
+          : vencido
+            ? "confirmação recusada: comando vencido (409) — CMSaaS já encerrou a entrega"
+            : (ack.message ?? "confirmação recusada pelo CMSaaS"),
       })
       .where("id", "=", idLocal)
       .execute();
-    if (ack.ok) resultado.comandosConfirmados += 1;
+    if (ack.ok || vencido) resultado.comandosConfirmados += 1;
   }
 
   return resultado;

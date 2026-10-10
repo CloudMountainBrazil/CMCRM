@@ -6,7 +6,7 @@ import { config } from "dotenv";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createDb, createPool, type Database } from "db";
 import type { Kysely } from "kysely";
-import { processarEntradaDoHeartbeat } from "../src/platform/heartbeat-inbox.js";
+import { processarEntradaDoHeartbeat, LIMITE_EM_EXECUCAO_MINUTOS } from "../src/platform/heartbeat-inbox.js";
 import {
   canonicalJsonDeep,
   verifyCommandsSignature,
@@ -140,7 +140,7 @@ describe("processamento da entrada do heartbeat", () => {
     expect(resultado.commandsSignatureOk).toBe(true);
     expect(resultado.comandosRegistrados).toBe(1);
     expect(resultado.comandosConfirmados).toBe(1);
-    expect(ackCommand).toHaveBeenCalledWith(commandId);
+    expect(ackCommand).toHaveBeenCalledWith(commandId, { status: "completed", reason: expect.stringContaining("NÃO aplicado") });
 
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(gravado?.type).toBe("apply_update");
@@ -176,7 +176,7 @@ describe("processamento da entrada do heartbeat", () => {
 
     const ackQueFunciona = vi.fn(async () => ({ ok: true }));
     const segunda = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), { ackCommand: ackQueFunciona, verifyCommands: () => true });
-    expect(ackQueFunciona).toHaveBeenCalledWith(commandId);
+    expect(ackQueFunciona).toHaveBeenCalledWith(commandId, { status: "completed", reason: expect.stringContaining("NÃO aplicado") });
     expect(segunda.comandosConfirmados).toBe(1);
     const apósSucesso = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(apósSucesso?.ack_ok).toBe(true);
@@ -333,6 +333,7 @@ describe("Fase 3 — os dois comandos que ganharam executor", () => {
     // O ack acontece: sem ele o CMSaaS reentregaria para sempre um comando cujo executor falha
     // por motivo permanente. O registro local guarda o motivo, que é onde ele é útil.
     expect(ackCommand).toHaveBeenCalledTimes(1);
+    expect(ackCommand).toHaveBeenCalledWith(commandId, { status: "failed", reason: expect.stringContaining("registro do pnpm inacessível") });
     expect(resultado.forcamentos).toEqual([]);
 
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
@@ -371,5 +372,156 @@ describe("Fase 3 — os dois comandos que ganharam executor", () => {
     const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
     expect(gravado?.outcome).toBe("registrado_sem_executor");
     expect(gravado?.outcome_detail).toContain("D5");
+  });
+});
+describe("contrato 2/2 da idempotência de comando (ordem do dono, 10/10/2026)", () => {
+  function respostaComTipo(commandId: string, tipo: string): HeartbeatResponse {
+    return { success: true, commands: [{ id: commandId, type: tipo }], latest_release: null, messages: [] };
+  }
+
+  it("mesmo id entregue duas vezes com desfecho `executado`: o executor roda uma vez só, e o ack é repetido", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const executor = vi.fn(async () => "Executado: cache invalidado.");
+    const ackCommand = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, message: "falha de rede ao confirmar o comando" })
+      .mockResolvedValueOnce({ ok: true });
+
+    const primeira = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade: executor },
+    });
+    expect(primeira.comandosConfirmados).toBe(0);
+
+    const segunda = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade: executor },
+    });
+
+    // A prova central: a reentrega de um desfecho terminal NÃO reexecuta — só repete o ack, que
+    // é exatamente o que a reentrega existe para resolver.
+    expect(executor).toHaveBeenCalledTimes(1);
+    expect(ackCommand).toHaveBeenCalledTimes(2);
+    expect(ackCommand).toHaveBeenLastCalledWith(commandId, { status: "completed", reason: expect.stringContaining("cache invalidado") });
+    expect(segunda.comandosConfirmados).toBe(1);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("executado");
+    expect(gravado?.ack_ok).toBe(true);
+  });
+
+  it("`em_execucao` com `started_at` de muito tempo atrás: o processo que começou morreu, executa de novo", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const antigoDemais = new Date(Date.now() - (LIMITE_EM_EXECUCAO_MINUTOS + 60) * 60 * 1000).toISOString();
+    await db
+      .insertInto("platform_commands")
+      .values({
+        id: randomUUID(),
+        cmsaas_command_id: commandId,
+        type: "force_vulnerability_scan",
+        outcome: "em_execucao",
+        outcome_detail: "travado de um processo anterior que morreu",
+        started_at: antigoDemais,
+      })
+      .execute();
+
+    const executor = vi.fn(async () => "Executado: scan refeito.");
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade: executor },
+    });
+
+    expect(executor).toHaveBeenCalledTimes(1);
+    expect(resultado.comandosConfirmados).toBe(1);
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("executado");
+    // started_at foi atualizado para agora antes de reexecutar — não ficou com o carimbo velho.
+    expect(gravado!.started_at!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it("`em_execucao` com `started_at` de agora: não executa e não acka nesta rodada", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    await db
+      .insertInto("platform_commands")
+      .values({
+        id: randomUUID(),
+        cmsaas_command_id: commandId,
+        type: "force_vulnerability_scan",
+        outcome: "em_execucao",
+        outcome_detail: "começou agora mesmo",
+        started_at: new Date().toISOString(),
+      })
+      .execute();
+
+    const executor = vi.fn(async () => "não deveria ser chamado");
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    const resultado = await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade: executor },
+    });
+
+    // Não terminou: afirmar um desfecho (executando o ack) aqui seria mentira.
+    expect(executor).not.toHaveBeenCalled();
+    expect(ackCommand).not.toHaveBeenCalled();
+    expect(resultado.comandosConfirmados).toBe(0);
+    expect(resultado.forcamentos).toEqual([]);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.outcome).toBe("em_execucao");
+    expect(gravado?.ack_ok).toBeNull();
+  });
+
+  it("ack que devolve 409: a linha fica encerrada, e a entrega seguinte não executa nem acka de novo", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const ackVencido = vi.fn(async () => ({ status: 409, ok: false, message: "comando vencido" }));
+
+    const primeira = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), {
+      ackCommand: ackVencido,
+      verifyCommands: () => true,
+    });
+    expect(primeira.comandosConfirmados).toBe(1);
+
+    const gravado = await db.selectFrom("platform_commands").selectAll().where("cmsaas_command_id", "=", commandId).executeTakeFirst();
+    expect(gravado?.ack_ok).toBe(true);
+    expect(gravado?.ack_error).toContain("409");
+
+    // Entrega seguinte: ack_ok já é true, cai no `continue` que já existia — sem executor, sem ack.
+    const segunda = await processarEntradaDoHeartbeat(db, respostaComComando(commandId, "v1.0.0"), {
+      ackCommand: ackVencido,
+      verifyCommands: () => true,
+    });
+    expect(ackVencido).toHaveBeenCalledTimes(1);
+    expect(segunda.comandosRegistrados).toBe(0);
+    expect(segunda.comandosConfirmados).toBe(0);
+  });
+
+  it("o corpo do ack leva `status` e `reason`, truncado em 500", async () => {
+    const commandId = `cmd_teste_${randomUUID()}`;
+    idsCriados.push(commandId);
+    const detalheGigante = "x".repeat(600);
+    const ackCommand = vi.fn(async () => ({ ok: true }));
+
+    await processarEntradaDoHeartbeat(db, respostaComTipo(commandId, "force_vulnerability_scan"), {
+      ackCommand,
+      verifyCommands: () => true,
+      executores: { forcarScanDeVulnerabilidade: async () => detalheGigante },
+    });
+
+    expect(ackCommand).toHaveBeenCalledTimes(1);
+    const corpo = ackCommand.mock.calls[0][1] as { status: string; reason?: string };
+    expect(corpo.status).toBe("completed");
+    expect(corpo.reason).toHaveLength(500);
+    expect(corpo.reason).toBe(detalheGigante.slice(0, 500));
   });
 });
