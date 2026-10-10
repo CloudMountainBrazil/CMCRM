@@ -177,7 +177,7 @@ export class PipelinesService {
     });
   }
 
-  /** Nova etapa sempre entra depois da última etapa 'aberta' e antes de qualquer 'ganha'/'perdida' — mesma posição do wireframe (`prototype/.../AdminPipelinesPage.tsx`). */
+  /** Nova etapa sempre entra depois da última etapa 'aberta' e antes de qualquer 'ganha'/'perdida' — mesma posição do wireframe (`a tela navegável de validação do Gate E (.../AdminPipelinesPage.tsx)`). */
   async createStage(tenantContext: TenantContext, pipelineId: string, dto: CreateStageDto) {
     return withTenant(this.db, tenantContext, async (trx) => {
       await this.requirePipeline(trx, pipelineId);
@@ -348,7 +348,7 @@ export class PipelinesService {
   }
 
   /**
-   * Seed real do pipeline fixo "Vendas Diretas" (7 etapas, `prototype/packages/mock-data/
+   * Seed real do pipeline fixo "Vendas Diretas" (7 etapas, `o pacote de dados mockados do Gate E/
    * src/fixtures/pipeline.ts`) para uma organização nova — chamado por
    * `OrganizationsService.bootstrap()` dentro da MESMA transação (`trx` do pool
    * `cmcrm_bootstrap`, migration 0005 concede `insert` em `pipelines`/`stages` a esse role,

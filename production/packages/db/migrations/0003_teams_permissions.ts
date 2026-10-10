@@ -45,7 +45,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
   await sql`grant select on permission_profiles to cmcrm_app`.execute(db);
 
   // Os 4 perfis do doc 01 §13.3-13.6, copiados tal qual de
-  // prototype/packages/mock-data/src/fixtures/organization.ts (doc 10 §2 item 7 — dado
+  // o pacote de dados mockados do Gate E/src/fixtures/organization.ts (doc 10 §2 item 7 — dado
   // real reaproveitado do protótipo, não reinventado).
   await db
     .insertInto("permission_profiles" as never)

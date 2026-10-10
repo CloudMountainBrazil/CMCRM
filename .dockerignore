@@ -10,10 +10,11 @@ design
 # o próximo baseline; o que não tem função na imagem simplesmente não entra nela.
 artifacts
 
-# Fase 12 (doc 10 §3): design-system é a ÚNICA parte de prototype/ que a imagem de produção
-# precisa (doc 10 §2 item 2, workspace fora de production/) — todo o resto do protótipo
-# (spikes descartáveis, mock-data, apps/web prototype, e2e do protótipo) fica fora do
-# contexto de build para não inflar as imagens nem arriscar puxar dependência errada.
+# Fase 12 (doc 10 §3): design-system é a ÚNICA parte da árvore descartável de validação do
+# Gate E que a imagem de produção precisa (doc 10 §2 item 2, workspace fora de production/)
+# — todo o resto daquela árvore (spikes descartáveis, mock-data, tela navegável, e2e do
+# protótipo) fica fora do contexto de build para não inflar as imagens nem arriscar puxar
+# dependência errada.
 
 **/node_modules
 **/dist

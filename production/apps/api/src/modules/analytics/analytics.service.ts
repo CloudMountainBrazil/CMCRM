@@ -60,7 +60,7 @@ export interface DistributionSliceDto {
 }
 
 /**
- * Mesma heurística de `prototype/apps/web/src/pages/reports/ReportsPage.tsx`
+ * Mesma heurística de `a tela navegável de validação do Gate E/src/pages/reports/ReportsPage.tsx`
  * (`opportunityRiskLevel`), portada tal qual (doc 10 §3 Fase 11): `risks` explícito
  * (doc 05 §6.5/§6.6) e ausência de próxima ação contam como risco de fato.
  */

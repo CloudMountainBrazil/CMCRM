@@ -37,7 +37,7 @@ jobs:
 
       - name: Build imagem ${{ matrix.image }}
         # Contexto de build = raiz do repo (R8: dependência real em
-        # prototype/packages/design-system) — mesmo racional do job container-scan em
+        # o design system, antes da promoção) — mesmo racional do job container-scan em
         # ci.yml.
         #
         # Os dois valores entram por `env`, e não interpolados no script. `${{ }}` é

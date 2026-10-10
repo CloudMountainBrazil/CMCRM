@@ -1,6 +1,7 @@
 // Config única na raiz do workspace de production/ — o ESLint (flat config) resolve este
 // arquivo mesmo quando invocado via `eslint .` de dentro de apps/api, apps/web, etc.
-// Nunca cobre prototype/ (fora do escopo do programa de qualidade, decisão D1 — ver
+// Nunca cobre a árvore descartável de validação do Gate E (fora do escopo do programa
+// de qualidade, decisão D1 — ver
 // docs/engineering-control/00-registro-de-decisoes.md) nem código gerado.
 import js from "@eslint/js";
 import globals from "globals";

@@ -86,7 +86,7 @@ const EMPTY_COUNTS: NavCounts = { communications: 0, approvals: 0, leads: 0, mes
 /**
  * Dados de sessão/organização/contadores de nav do App Shell real (Fase 0 do plano de
  * fidelidade de interface, `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`) — adaptado
- * de `prototype/apps/web/src/shell/useSession.ts`: troca os endpoints mock
+ * de `a tela navegável de validação do Gate E/src/shell/useSession.ts`: troca os endpoints mock
  * (`/api/organization`, `/api/users/me`, `/api/communications`, `/api/approvals`,
  * `/api/leads`) pelos endpoints reais já existentes (`GET /session`,
  * `GET /organizations/me`, `listCommunications`/`listApprovals`/`listLeads`), e remove o

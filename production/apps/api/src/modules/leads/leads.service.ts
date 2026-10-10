@@ -206,7 +206,7 @@ export class LeadsService {
    * `OpportunitiesService.create()` (chamada de serviço, não INSERT cruzado) dentro da MESMA
    * transação/tenant, marca o lead `convertido` e grava a FK de volta — mesmo par
    * bidirecional que `Lead.convertedOpportunityId`/`Lead.convertedCompanyId` já modelava no
-   * protótipo (`prototype/packages/mock-data/src/fixtures/leads.ts`).
+   * protótipo (`o pacote de dados mockados do Gate E/src/fixtures/leads.ts`).
    */
   async convert(
     tenantContext: TenantContext,

@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Gate F, Fase 3 — infra/temporal: primeira instância real de Temporal de PRODUÇÃO do CMCRM (ADR 0003), copiada tal qual de `prototype/packages/spike-04-temporal` (proxyActivities/sleep/timer real), mesmo padrão de co-locação docker-compose+worker já usado por `infra/keycloak`. Varredura de SLA/reatribuição de lead parado (doc 07 §2.19) via Temporal Schedule — backend-first, sobrevive a worker restart e aba fechada.",
+  "description": "Gate F, Fase 3 — infra/temporal: primeira instância real de Temporal de PRODUÇÃO do CMCRM (ADR 0003), copiada tal qual de `o spike de Temporal do Gate E` (proxyActivities/sleep/timer real), mesmo padrão de co-locação docker-compose+worker já usado por `infra/keycloak`. Varredura de SLA/reatribuição de lead parado (doc 07 §2.19) via Temporal Schedule — backend-first, sobrevive a worker restart e aba fechada.",
   "scripts": {
     "temporal:up": "docker compose up -d --wait",
     "temporal:down": "docker compose down",

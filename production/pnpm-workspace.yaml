@@ -3,11 +3,12 @@ packages:
   - "packages/*"
   - "infra/temporal"
   - "e2e"
-  # doc 19 Fase 0 (D07): o design system deixou de ser "reaproveitado do protótipo por
-  # referência" e passou a MORAR aqui (production/packages/design-system), coberto pelo glob
-  # `packages/*` acima. A linha que apontava para fora desta árvore
-  # (`../prototype/packages/design-system`) era a última dependência estrutural da produção
-  # numa pasta chamada "prototype" — é ela que este plano existe para cortar.
+  # doc 19 Fase 0 (D07): o design system deixou de ser "reaproveitado por referência"
+  # (quando ainda vivia na árvore descartável de validação do Gate E) e passou a MORAR
+  # aqui (production/packages/design-system), coberto pelo glob `packages/*` acima. A linha
+  # que apontava para fora desta árvore, para aquela árvore já removida do repositório em
+  # 08/10/2026, era a última dependência estrutural da produção numa pasta externa — é ela
+  # que este plano existe para cortar.
 allowBuilds:
   '@scarf/scarf': false
   '@swc/core': true
@@ -62,8 +63,8 @@ overrides:
   # js-yaml 4.x. ACHADO NA EPOCA: o mesmo erro ja acontecia sem nenhum override, porque este
   # override nunca teve teto de major e ja tinha deslizado sozinho para 5.2.3/5.3.0.
   # Dependabot 03/10/2026 (3a rodada): a faixa vulneravel do alerta e >=5.0.0 <=5.4.0 - a
-  # linha 4.x nao e afetada. Posto o teto <5.0.0 (espelha o override de
-  # prototype/pnpm-workspace.yaml): fecha o alerta E conserta o codegen, que so fala
+  # linha 4.x nao e afetada. Posto o teto <5.0.0 (espelha o override do antigo workspace
+  # da validação do Gate E): fecha o alerta E conserta o codegen, que so fala
   # js-yaml 4.x, de uma vez. Quem passa a receber 4.x: depcheck@1.4.7 (dev, resolvia 5.2.3) e
   # nestjs/swagger@11.4.6 / redocly/openapi-core@1.34.18 (resolviam 5.3.0).
   "js-yaml": ">=4.3.1 <5.0.0"

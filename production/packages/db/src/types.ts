@@ -983,7 +983,7 @@ export interface ActivitiesTable {
 
 /**
  * Dono: módulo `tasks` (doc 10 §2 item 3). Evolui
- * `prototype/packages/mock-data/src/fixtures/tasks.ts`; `person_id` é campo novo sem
+ * `o pacote de dados mockados do Gate E/src/fixtures/tasks.ts`; `person_id` é campo novo sem
  * precedente no fixture (doc 10 §3 Fase 4 pede vínculo também a pessoas).
  */
 export interface TasksTable {

@@ -1,7 +1,7 @@
 import type { BadgeVariant } from "design-system";
 
 /**
- * doc 12 Fase 4: mesmo rótulo do protótipo (`prototype/apps/web/src/pages/opportunities/format.ts`,
+ * doc 12 Fase 4: mesmo rótulo do protótipo (`a tela navegável de validação do Gate E/src/pages/opportunities/format.ts`,
  * `STAKEHOLDER_ROLE_LABEL`) — a coluna "Papel de decisão" de Pessoas nunca foi religada em
  * produção, apesar do campo `decisionRole` já vir real da API desde a Fase 2 do Gate F.
  *

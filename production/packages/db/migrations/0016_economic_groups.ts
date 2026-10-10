@@ -2,7 +2,7 @@ import { Kysely, sql } from "kysely";
 
 /**
  * `docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md` Fase 1: "Grupos econômicos" existia no
- * nav do protótipo (`prototype/apps/web/src/shell/nav.ts`) apontando para `/app/groups` sem
+ * nav do protótipo (`a tela navegável de validação do Gate E/src/shell/nav.ts`) apontando para `/app/groups` sem
  * NENHUM módulo de backend nos 27 do Gate F — confirmado por grep antes desta fase começar.
  * Decisão do proprietário do produto: construir o módulo completo, modelo cheio do
  * `docs/CMCRM_01_CONCEITO_MODELO_FUNCIONAL_E_PERMISSOES_v1.0.md` §7.4 (não o subconjunto

@@ -1,4 +1,4 @@
-/** Helpers de formatação de Meu Dia (doc 12 §3 Fase 2) — adaptados de `prototype/apps/web/src/pages/today/format.ts`, sem dependência de `mock-data`. */
+/** Helpers de formatação de Meu Dia (doc 12 §3 Fase 2) — adaptados de `a tela navegável de validação do Gate E/src/pages/today/format.ts`, sem dependência de `mock-data`. */
 
 export { formatCurrencyBRL } from "../../shared/currency.js";
 /**

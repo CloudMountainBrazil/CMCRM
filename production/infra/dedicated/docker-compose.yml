@@ -78,7 +78,7 @@ services:
     build:
       # Contexto = raiz do repositório (não `production/`) — `design-system` (workspace
       # dependency real de `apps/web`) vive fora de `production/`, em
-      # `prototype/packages/design-system` (doc 10 §2 item 2); achado real ao tentar buildar
+      # `o design system, antes da promoção` (doc 10 §2 item 2); achado real ao tentar buildar
       # `web` só com `production/` como contexto ("Cannot find module 'design-system'").
       context: ../../..
       dockerfile: production/infra/dedicated/Dockerfile.api

@@ -2,7 +2,7 @@ import { createHmac, createPublicKey, verify as cryptoVerify } from "node:crypto
 
 /**
  * Fase 12 (doc 10 §3): cliente real do hook de governança do CMSaaS (ADR 0011 §6) — reaproveita
- * o DESENHO provado no Gate E, Spike 11/12 (`prototype/packages/spike-11-openapi-client/src/
+ * o DESENHO provado no Gate E, Spike 11/12 (`o spike de cliente OpenAPI do Gate E/src/
  * cmsaasGovernanceClient.ts`, `X-Signature = HMAC-SHA256(apiKey, rawBody)`), mas escrito à mão
  * em vez de `openapi-fetch` + codegen: o contrato real que esta fase precisa (heartbeat +
  * ai-proxy, confirmado contra `saasmanager-01` em 06/08/2026) tem só 2 endpoints estáveis — a

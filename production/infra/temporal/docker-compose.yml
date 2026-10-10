@@ -1,7 +1,7 @@
 name: cmcrm-prod-temporal
 
 # Fase 3 (doc 10 §3): primeira infra de Temporal de PRODUÇÃO do Gate F (ADR 0003) — copiada
-# tal qual de `prototype/packages/spike-04-temporal/docker-compose.yml` (2 achados reais já
+# tal qual de `o spike de Temporal do Gate E/docker-compose.yml` (2 achados reais já
 # corrigidos lá: sem DYNAMIC_CONFIG_FILE_PATH, sem healthcheck no serviço `temporal`, imagem
 # `auto-setup` não tem tctl/shell), só com nomes/portas/volumes próprios de produção
 # (`cmcrm-prod-*`, mesmo padrão de `packages/db` e `infra/keycloak`) — nunca compartilhando

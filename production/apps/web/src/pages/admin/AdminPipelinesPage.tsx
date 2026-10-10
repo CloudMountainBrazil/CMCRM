@@ -54,7 +54,7 @@ const EMPTY_STAGE_DRAFT: StageDraft = {
 
 /**
  * `/app/admin/pipelines` (Fase 22, doc 12 §3/§6) — CRUD real de pipeline/etapas, religando
- * `prototype/apps/web/src/pages/admin/AdminPipelinesPage.tsx` (wireframe do Gate D, Fase 11):
+ * `a tela navegável de validação do Gate E/src/pages/admin/AdminPipelinesPage.tsx` (wireframe do Gate D, Fase 11):
  * mesma disposição visual (cartão por pipeline, "Editar etapas" expansível, diálogo de
  * criar/editar etapa), agora contra o backend real (`PipelinesController`, `OrgAdminGuard`).
  *

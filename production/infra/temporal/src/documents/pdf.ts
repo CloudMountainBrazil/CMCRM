@@ -1,4 +1,4 @@
-// Porta literal de `prototype/packages/spike-10-documents-meetings/src/documents/pdf.ts`
+// Porta literal de `o spike de documentos e reuniões do Gate E/src/documents/pdf.ts`
 // (ADR 0010 §4.4/§7): `pdfjs-dist` (build legacy para Node), NUNCA `pdf-parse` — a versão de
 // pdf.js empacotada dentro de `pdf-parse@1.1.1` (2017) rejeita tanto um PDF hand-rolled quanto
 // a saída de `pdf-lib`/geradores modernos ("bad XRef entry"/"Invalid PDF structure"),

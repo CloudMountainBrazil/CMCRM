@@ -1,8 +1,9 @@
 /*
  * doc 19 Fase 0 — este arquivo tinha 19 linhas, das quais 18 eram um comentário explicando
  * por que a produção precisava declarar `@source
- * "../../../../prototype/packages/design-system/src"`: uma raiz de scan do Tailwind apontando
- * para dentro de uma árvore chamada "prototype".
+ * "../../../../packages/design-system/src"` (relativo, quatro níveis acima): uma raiz
+ * de scan do Tailwind apontando para dentro da árvore onde o design system morava antes
+ * da promoção.
  *
  * O design system foi promovido para `production/packages/design-system` (D07) e passou a
  * declarar a própria raiz de scan dentro do seu `styles.css` — que é o que este `@import`

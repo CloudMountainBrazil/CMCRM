@@ -1,5 +1,5 @@
 /**
- * Portado tal qual de `prototype/packages/spike-08-google-workspace/src/gmail/watchRenewal.ts`
+ * Portado tal qual de `o spike de Google Workspace do Gate E/src/gmail/watchRenewal.ts`
  * (ADR 0008 §4.2/§9) — lógica pura, sem chamada de rede, provada com 6 testes automatizados no
  * spike, reaproveitada aqui sem reescrita (doc 10 §2 item 3: nenhum framework novo quando um já
  * validado existe). Decide QUANDO renovar (`isWatchRenewalDue`) e calcula o delay até lá

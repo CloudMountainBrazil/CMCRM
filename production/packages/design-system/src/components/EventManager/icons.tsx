@@ -2,7 +2,7 @@ import type { ReactNode, SVGProps } from "react";
 import { cx } from "../../utils/cx";
 
 /*
- * Ícones próprios do `EventManager`, não do catálogo de `prototype/apps/web/
+ * Ícones próprios do `EventManager`, não do catálogo de `a tela navegável de validação do Gate E/
  * src/shell/icons.tsx` — aquele catálogo vive num app consumidor
  * (`apps/web`), e `design-system` é o pacote de nível mais baixo que os
  * apps consomem; importar dali inverteria a direção de dependência do

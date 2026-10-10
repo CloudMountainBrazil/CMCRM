@@ -1,6 +1,6 @@
 # CMCRM — production/
 
-Backend e frontend de **produção** do CMCRM (Gate F, `docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md`). Irmão de `docs/`, `design/` e `prototype/` — nunca dentro de `prototype/`, que continua existindo intacto como protótipo descartável.
+Backend e frontend de **produção** do CMCRM (Gate F, `docs/CMCRM_10_PLANO_GATE_F_PRODUCAO_v1.0.md`). Irmão de `docs/` e `design/`; a árvore descartável de validação do Gate E foi removida do repositório em 08/10/2026.
 
 ## Fase 0 — bootstrap (login real de ponta a ponta)
 
@@ -62,7 +62,7 @@ pnpm --filter db exec tsx scripts/import-tenant-export.ts <arquivo.json> [--data
 
 ```
 apps/api/          NestJS 11 + Fastify 5 — identity (parcial, só autenticação nesta fase)
-apps/web/          evolução do prototype/apps/web — tela de entrada própria + App Shell
+apps/web/          evolução da tela navegável de validação do Gate E — tela de entrada própria + App Shell
 packages/db/        schema Kysely, migrations, RLS (ADR 0002)
 packages/contracts/  tipos gerados de /api/docs-json (openapi-typescript, ADR 0011)
 e2e/                 Playwright contra API/web reais

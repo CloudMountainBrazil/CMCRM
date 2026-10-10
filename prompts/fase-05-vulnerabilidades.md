@@ -111,7 +111,7 @@ Repositório `https://github.com/ASFKM/CMCRM` (privado), host `cmcrm-dev-01`
   reaproveite as regras.
 - Sem gitleaks/trufflehog, sem Trivy, sem SBOM, sem dashboard de vulnerabilidades.
 - Contexto de build Docker (`infra/dedicated`) = raiz do repo inteiro, por causa da
-  dependência em `prototype/packages/design-system` — isso amplia a superfície do que
+  dependência em `o design system, antes da promoção` — isso amplia a superfície do que
   entra na imagem/contexto de build; audite `.dockerignore` como parte do container
   scanning.
 - CI mínimo (lint/typecheck/build) já deve existir desde a Fase 1 — você adiciona jobs a

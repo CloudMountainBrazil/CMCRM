@@ -10,7 +10,7 @@ export interface InfoPopoverProps {
 /**
  * Popover pequeno e local à página (não promovido a `design-system`: só usado aqui, no
  * popover de definição de etapa do Kanban). Cópia exata do componente do protótipo
- * (`prototype/apps/web/src/pages/opportunities/InfoPopover.tsx`) — sem data layer, nada a
+ * (`a tela navegável de validação do Gate E/src/pages/opportunities/InfoPopover.tsx`) — sem data layer, nada a
  * trocar. `radix-ui` precisou ser adicionado como dependência direta de `apps/web`
  * (`package.json`) porque este import é direto, não via `design-system`.
  */

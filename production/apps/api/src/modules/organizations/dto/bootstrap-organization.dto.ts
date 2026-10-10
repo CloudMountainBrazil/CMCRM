@@ -56,7 +56,7 @@ export class BootstrapTeamDto {
 
 /**
  * Espelha exatamente `SetupAdminData`/`SetupOrganizationData`/`SetupTeamsData`
- * (prototype/apps/web/src/pages/setup/steps.ts) — o wizard de Setup real (Fase 1) evolui
+ * (a tela navegável de validação do Gate E/src/pages/setup/steps.ts) — o wizard de Setup real (Fase 1) evolui
  * as mesmas 3 sub-etapas do protótipo (doc 10 §2 item 7), só troca `localStorage` por esta
  * chamada real de uma vez ao fim da etapa "Equipes".
  */

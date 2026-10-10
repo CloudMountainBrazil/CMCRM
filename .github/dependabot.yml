@@ -1,9 +1,10 @@
 # CMCRM — configuração formal do Dependabot (Fase 5, ver docs/engineering-control/fase-05/relatorio-fechamento.md)
 #
 # Escopo: production/ (real, D1) recebe cadência semanal e agrupamento por severidade de
-# manifest; prototype/ (descartável, D1) recebe cadência mensal só para não acumular dívida
-# grande demais a ponto de travar um upgrade futuro de production/ que reaproveite
-# design-system — nunca no mesmo nível de prioridade de production/.
+# manifest; a árvore descartável de validação do Gate E (D1, removida do repositório em
+# 08/10/2026) recebia cadência mensal só para não acumular dívida grande demais a ponto de
+# travar um upgrade futuro de production/ que reaproveitasse design-system — nunca no mesmo
+# nível de prioridade de production/.
 version: 2
 updates:
   # production/ — 3 manifests: raiz do workspace + apps/api + apps/web (mesmo padrão dos

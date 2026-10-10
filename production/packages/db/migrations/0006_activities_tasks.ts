@@ -5,13 +5,13 @@ import { Kysely, sql } from "kysely";
  * 3). Mesmo esqueleto de RLS/trigger de `updated_at` das migrations 0004/0005
  * (`f_unaccent`/`set_updated_at` já existem, reaproveitados, não recriados).
  *
- * Nenhum fixture de `Activity` existia no protótipo (`prototype/packages/mock-data`) — a
+ * Nenhum fixture de `Activity` existia no protótipo (`o pacote de dados mockados do Gate E`) — a
  * aba "Atividades" da Oportunidade 360/Empresa 360 era uma timeline DERIVADA de
  * `communications`+`meetings` (ainda não reais, Fases 5/6). `activities` aqui é desenhada do
  * zero como log manual real (ligação/e-mail/reunião/nota), vinculável a empresa/oportunidade/
  * pessoa — supre a aba com dado real sem depender de módulos futuros.
  *
- * `tasks` evolui o fixture `prototype/packages/mock-data/src/fixtures/tasks.ts` (title,
+ * `tasks` evolui o fixture `o pacote de dados mockados do Gate E/src/fixtures/tasks.ts` (title,
  * description, assigneeUserId, priority, dueAt, status, relatedCompanyId,
  * relatedOpportunityId, origin, createdByUserId) com um campo NOVO sem precedente no
  * fixture: `person_id` — doc 10 §3 Fase 4 pede "vinculadas a empresas/oportunidades/
@@ -93,7 +93,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn("title", "text", (c) => c.notNull())
     .addColumn("description", "text")
     .addColumn("assignee_user_id", "uuid", (c) => c.references("users.id").onDelete("set null"))
-    // 'alta' | 'media' | 'baixa' (prototype/packages/mock-data/src/fixtures/tasks.ts)
+    // 'alta' | 'media' | 'baixa' (o pacote de dados mockados do Gate E/src/fixtures/tasks.ts)
     .addColumn("priority", "text", (c) => c.notNull().defaultTo("media"))
     .addColumn("due_at", "timestamptz")
     // 'aberta' | 'em-andamento' | 'aguardando' | 'concluida' | 'cancelada'

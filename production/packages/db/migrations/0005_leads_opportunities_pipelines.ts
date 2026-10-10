@@ -7,7 +7,7 @@ import { Kysely, sql } from "kysely";
  * não recriados).
  *
  * `stages.requires_next_action`/`requires_expected_close_date` são a versão real-de-backend
- * do `STAGE_ENTRY_REQUIREMENTS` hoje hardcoded em `prototype/.../opportunities/format.ts`
+ * do `STAGE_ENTRY_REQUIREMENTS` hoje hardcoded em `a tela navegável de validação do Gate E (.../opportunities/format.ts)`
  * (item 43 do doc08) — dado no banco, não fixture de frontend, para o service poder validar
  * de verdade (doc 10 §3, "agora contra regra real de backend, não só front"). Seedado abaixo
  * só para `negociacao` (único caso real hoje), mas qualquer etapa futura pode exigir os
@@ -324,7 +324,7 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     using (current_setting('app.is_scheduler', true) = 'true')
   `.execute(db);
 
-  // --- seed do pipeline fixo "Vendas Diretas" (7 etapas, prototype/packages/mock-data/src/
+  // --- seed do pipeline fixo "Vendas Diretas" (7 etapas, o pacote de dados mockados do Gate E/src/
   // fixtures/pipeline.ts) para toda organização já existente (criada nas Fases 0-2) —
   // organizações criadas depois desta migration são seedadas por
   // `PipelinesService.seedDefaultPipeline()`, chamado dentro de `OrganizationsService.

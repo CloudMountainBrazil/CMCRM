@@ -5,7 +5,7 @@ import { entrarComCredencial, esperarTelaDeLogin, irParaLogin, trocarSenhaObriga
 
 /**
  * Fase 14 (doc 10 §3): migra para API real a suíte genérica de navegação/responsividade do
- * protótipo (Gate D, `prototype/e2e/tests/{smoke,routes,responsiveness}.spec.ts`) — a única
+ * protótipo (Gate D, `e2e/tests/{smoke,routes,responsiveness}.spec.ts` da validação do Gate E) — a única
  * categoria de teste do protótipo que não tinha equivalente real em `production/e2e` (as
  * outras 13 specs de lá já cobrem cenário de negócio por módulo real, uma a uma). Não porta
  * `?scenario=` mockado nem o usuário fixo `fernanda.rocha@...`/MSW do protótipo — login real

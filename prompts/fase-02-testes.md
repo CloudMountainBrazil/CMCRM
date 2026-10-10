@@ -40,7 +40,7 @@ mudado entre o fechamento da Fase 1 e a abertura desta conversa):
   (autenticação/autorização/aprovações/billing/RLS) foi refatorado (só extrações mecânicas
   de ternário/template-literal, verificadas por `tsc`, sem risco de comportamento). Você
   parte de zero mesmo, sem duplicar nada.
-- **`design-system` não foi movido** de `prototype/packages/` para `production/packages/`
+- **`design-system` não foi movido** da árvore descartável de validação do Gate E (`packages/`) para `production/packages/`
   — ficou como recomendação registrada (`CMCRM-P1-017`), não executada (decisão de
   arquitetura pendente do dono do produto). Não presuma que isso mudou.
 - **Achados da Fase 1 que viram pré-requisito ou ponto de partida para você** (detalhe
@@ -106,7 +106,7 @@ Repositório `https://github.com/ASFKM/CMCRM` (privado), host de desenvolvimento
 mudado — confirme), repo em `/home/sakae/projects/cmcrm`. Escopo real é `production/`
 (NestJS+Fastify+Kysely em `apps/api`, Vite+React+TanStack Router em `apps/web`, Temporal
 em `infra/temporal`, Postgres com RLS multi-tenant por `organization_id`, Keycloak/OIDC).
-`prototype/` é descartável, fora de escopo.
+A árvore descartável de validação do Gate E ficava fora de escopo.
 
 **Estado confirmado por inspeção real, ainda válido salvo indicação em contrário no
 handoff da Fase 1:**

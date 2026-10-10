@@ -1,4 +1,4 @@
-// Porta quase literal de `prototype/packages/spike-10-documents-meetings/src/storage/mime.ts`
+// Porta quase literal de `o spike de documentos e reuniões do Gate E/src/storage/mime.ts`
 // (ADR 0010 §4.1) — MIME real por magic bytes (doc 06 §12.3), nunca confiar em extensão de
 // arquivo ou Content-Type declarado pelo cliente, ambos triviais de forjar.
 

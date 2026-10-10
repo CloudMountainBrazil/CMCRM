@@ -3,7 +3,7 @@ import { appRoute } from "./shell.js";
 
 /**
  * Rota-índice de `/app` (exata) — redireciona para `/app/today` (Meu Dia), mesmo
- * comportamento do protótipo (`prototype/apps/web/src/routes/app/shell.tsx`,
+ * comportamento do protótipo (`a tela navegável de validação do Gate E/src/routes/app/shell.tsx`,
  * `appIndexRoute`). Achado real: produção nunca aplicou esse redirect — manteve como tela
  * inicial o conteúdo de prova de sessão/tenant da Fase 0 (`AppShellPage`, token/org_id/
  * SELECT 1 sob RLS), que nunca deveria ter sido a Home real do produto depois que "Meu Dia"

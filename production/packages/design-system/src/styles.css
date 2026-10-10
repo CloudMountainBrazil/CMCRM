@@ -6,7 +6,7 @@
  * próprio pacote, em vez de no CSS de entrada de cada app que o consome.
  *
  * Histórico: `apps/web/src/index.css` declarava
- * `@source "../../../../prototype/packages/design-system/src"` porque a detecção automática
+ * `@source "../../../../o design system, antes da promoção/src"` porque a detecção automática
  * de conteúdo do Tailwind v4 parte da raiz do Vite (`apps/web`) e ignora `node_modules` —
  * onde o pacote aparece, por ser um link de workspace. Sem essa declaração, nenhuma classe
  * GENUINAMENTE exclusiva do pacote gerava CSS: `ChartContainer`/`PieChart` foram os primeiros

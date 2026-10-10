@@ -142,7 +142,7 @@ function NavLink({ item, count, isActive }: { item: NavItem; count?: number; isA
 
 /**
  * Sidebar do App Shell real (Fase 0 do plano de fidelidade de interface),
- * adaptado de `prototype/apps/web/src/shell/Sidebar.tsx`: mantém a estrutura
+ * adaptado de `a tela navegável de validação do Gate E/src/shell/Sidebar.tsx`: mantém a estrutura
  * visual (grupos, active state, badges de contador), mas troca os tipos mock
  * (`Organization`/`Session`/`User` de `mock-data`) pelos tipos reais de
  * `useSession.ts`, e remove a interação de "trocar organização simulada" —

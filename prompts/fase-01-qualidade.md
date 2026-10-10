@@ -32,9 +32,9 @@ devem rodar** — nunca clone ou instale dependências em outra máquina para es
 
 Estrutura do monorepo:
 - `production/` — código real (Gate F, fechado em 06/08/2026). **É o seu escopo.**
-- `prototype/` — protótipo descartável (Gate D), com dados mockados. **Fora de escopo**,
+- a árvore descartável de validação do Gate E — protótipo descartável (Gate D), com dados mockados. **Fora de escopo**,
   exceto se `production/` depender de algo real nele (hoje: `design-system` ainda mora em
-  `prototype/packages/design-system` — confirme e trate como achado de arquitetura, não
+  `o design system, antes da promoção` — confirme e trate como achado de arquitetura, não
   corrija com refatoração grande nesta fase).
 - Dentro de `production/`: `apps/api` (NestJS + Fastify + Kysely), `apps/web` (Vite + React
   19.2 + TanStack Router), `packages/db/migrations` (28 migrations Kysely, RLS multi-tenant
@@ -90,7 +90,7 @@ tratado conforme acima), `production/infra/dedicated`. Configuração de ferrame
 qualidade, correção de achados priorizados, criação do pipeline CI mínimo.
 
 ## 8. Fora de escopo
-`prototype/` (exceto a dependência real confirmada); qualquer suíte de testes além de
+a árvore descartável de validação do Gate E (exceto a dependência real confirmada); qualquer suíte de testes além de
 testes de proteção mínimos pontuais (Fase 2); qualquer análise de segurança formal
 (Fase 3); refatoração arquitetural extensa sem testes de proteção prévios nos trechos
 tocados.
@@ -119,7 +119,7 @@ atualizar a Matriz de Achados e o Registro de Decisões.
 
 ## 12. Ações que exigem aprovação
 Commit/push/merge em `master`; qualquer refatoração que mude comportamento observável;
-mover `design-system` de `prototype/` para `production/` (é uma mudança arquitetural, não
+mover `design-system` da árvore descartável de validação do Gate E para `production/` (é uma mudança arquitetural, não
 uma limpeza — registre como recomendação, não execute sem aprovação); qualquer decisão
 sobre o WIP do Copiloto (seção 6).
 

@@ -107,7 +107,7 @@ import { elapsedDays, type BusinessCalendar, type BusinessHours, type HolidayRow
 
 /**
  * Regra determinística (doc 07 §2.19, portada de
- * `prototype/packages/spike-05-ai-runtime/src/rules/leadReassignRule.ts` — as funções puras
+ * `o spike de runtime de IA do Gate E/src/rules/leadReassignRule.ts` — as funções puras
  * `evaluateLeadReassignRule`/`evaluateSlaAlertRule` viram, aqui, consultas reais contra o
  * Postgres real, executadas pela activity do Temporal (ADR 0003), nunca pelo frontend
  * (premissa operacional backend-first do doc 07 §2.19: "nenhuma execução longa pode depender

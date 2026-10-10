@@ -12,7 +12,7 @@ import { obterAccessToken } from "./helpers/sessao.js";
  * SLA dispara mesmo com a aba fechada (prova real: crie um lead parado, feche o browser,
  * confirme que a reatribuição/alerta aconteceu via Temporal, não via frontend)". "Lead
  * parado" aqui é modelado como Oportunidade parada (`last_contact_at`), mesmo desenho da
- * regra original (`prototype/packages/spike-05-ai-runtime/src/rules/leadReassignRule.ts`,
+ * regra original (`o spike de runtime de IA do Gate E/src/rules/leadReassignRule.ts`,
  * que já operava sobre oportunidades, não sobre o registro de Lead em si — ver doc 10 §6).
  *
  * `last_contact_at` é backdated diretamente no Postgres (via o MESMO `withTenant()`/pool

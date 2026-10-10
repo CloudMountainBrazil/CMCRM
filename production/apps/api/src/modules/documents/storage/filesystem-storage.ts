@@ -4,7 +4,7 @@ import { dirname, join, sep } from "node:path";
 import { detectMimeType } from "./mime.js";
 
 /**
- * Porta quase literal de `prototype/packages/spike-10-documents-meetings/src/storage/
+ * Porta quase literal de `o spike de documentos e reuniões do Gate E/src/storage/
  * filesystemStorage.ts` (ADR 0010 §4.1) — doc 06 §12.2 permite explicitamente "filesystem
  * somente para instalação pequena, se aprovado", mesma topologia dedicada de host único desta
  * instalação (doc 10 §2 item 2, ADR 0012). Isolamento por tenant (doc 06 §12.3): toda chave é

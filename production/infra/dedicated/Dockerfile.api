@@ -3,7 +3,7 @@
 # tsconfig.build.json`), não `tsx watch` (só para desenvolvimento em cmcrm-dev-01). Contexto
 # de build é a RAIZ DO REPOSITÓRIO (não só `production/`) — achado real ao tentar buildar
 # `web` só com `production/` como contexto: `design-system` (workspace dependency real,
-# doc 10 §2 item 2) morava fora de `production/`, em `prototype/packages/design-system`, até a
+# doc 10 §2 item 2) morava fora de `production/`, em `o design system, antes da promoção`, até a
 # Fase 0 do doc 19 — hoje vive em `production/packages/design-system`, dentro deste workspace.
 # Na época, o build falhava com "Cannot find module 'design-system'". `packages/db` (dependência de
 # workspace DENTRO de `production/`) também precisa estar buildada ANTES de

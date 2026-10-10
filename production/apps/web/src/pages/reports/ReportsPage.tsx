@@ -156,7 +156,7 @@ const TARGET_STATUS_VARIANT: Record<ForecastDto["status"], BadgeVariant> = {
 
 /**
  * `/app/reports` (doc 10 §3 Fase 11) — porta a estrutura de 3 abas de
- * `prototype/apps/web/src/pages/reports/ReportsPage.tsx`, agora consumindo os 3 endpoints
+ * `a tela navegável de validação do Gate E/src/pages/reports/ReportsPage.tsx`, agora consumindo os 3 endpoints
  * reais de `analytics` (`api/analytics.ts`), sem nenhum KPI hardcoded. "Criar ação ao
  * vendedor" cria uma tarefa real (`api/tasks.ts`, mesma função da Fase 4), não mais um objeto
  * `Task` fictício em `useState` como no protótipo.

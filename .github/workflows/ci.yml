@@ -423,7 +423,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # Mesmas 4 regras já validadas na Fase 3 (artifacts/security/fase-03/semgrep-depois.stderr.txt:
       # "Rules run: 132", 0 achados após os fixes daquela fase) — baseline conhecido, não
-      # regra nova. Escopo = production/ (D1: prototype/ fora do escopo formal).
+      # regra nova. Escopo = production/ (D1: a árvore descartável de validação do Gate E,
+      # já removida do repositório, ficava fora do escopo formal).
       - name: semgrep scan (relatório completo, SARIF para o GitHub Security tab)
         working-directory: .
         run: |
@@ -571,7 +572,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build imagem ${{ matrix.image }}
         # working-directory: . (raiz do repo) — Dockerfiles fazem COPY do repo inteiro (R8:
-        # dependência real em prototype/packages/design-system), contexto de build tem que
+        # dependência real em o design system, antes da promoção), contexto de build tem que
         # ser a raiz, não production/ (default do workflow).
         working-directory: .
         run: |

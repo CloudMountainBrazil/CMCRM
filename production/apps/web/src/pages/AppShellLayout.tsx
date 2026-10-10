@@ -22,7 +22,7 @@ import { useShellData } from "../shell/useSession.js";
  * Chrome persistente do App Shell — Fase 0 do plano de fidelidade de interface
  * (`docs/CMCRM_12_PLANO_FIDELIDADE_INTERFACE_v1.0.md`): substituiu a barra de navegação de
  * topo simplificada (13 itens numa `<nav>`, Fase 14 do Gate F) pelo shell real portado de
- * `prototype/apps/web/src/shell/AppShell.tsx` — sidebar com grupos/contadores reais,
+ * `a tela navegável de validação do Gate E/src/shell/AppShell.tsx` — sidebar com grupos/contadores reais,
  * topbar com busca/tema, e `CommandMenu` (⌘K/Ctrl+K).
  *
  * Tarefa B2 (plano de remoção da barra lateral): a `Sidebar` deu lugar ao `TopNav` (mesmos

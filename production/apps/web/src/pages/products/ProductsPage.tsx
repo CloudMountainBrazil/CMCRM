@@ -33,7 +33,7 @@ export function productReferencePriceNumber(product: Pick<ProductDto, "reference
 
 /**
  * Catálogo de produtos real (Fase 8, doc 10 §3, módulo `products`) — evolução real de
- * `ProductsPage.tsx` do protótipo (Gate D, `prototype/apps/web/src/pages/products`): mesma
+ * `ProductsPage.tsx` do protótipo (Gate D, `a tela navegável de validação do Gate E/src/pages/products`): mesma
  * tabela/colunas, agora dado real via `GET /products` e CRUD real ("+ Produto"/editar/
  * remover eram só leitura no protótipo, sem criação/edição — aqui são ações reais).
  *

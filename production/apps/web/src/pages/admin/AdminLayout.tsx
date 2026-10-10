@@ -32,7 +32,7 @@ interface AdminNavItem {
 }
 
 /**
- * Evolução de `prototype/apps/web/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
+ * Evolução de `a tela navegável de validação do Gate E/src/pages/admin/AdminLayout.tsx` (Gate D, Fase 11/12):
  * mesma disciplina de lá ("sidebar só lista o que a fase implementa de fato"). "Dados e
  * branding" e "Usuários e equipes" desde a Fase 1; "Integrações" desde a Fase 7; "Regras
  * comerciais" desde a Fase 9. Fase 10 (doc 10 §3) adiciona o segundo grupo "Inteligência

@@ -4,7 +4,7 @@ import { Kysely, sql } from "kysely";
  * Fase 2 (doc 10 §3): primeiro dado de negócio real do CRM — `companies`/`people`, dono do
  * módulo `companies`/`people` (doc 10 §2 item 3, nenhum outro módulo consulta estas tabelas
  * direto). Busca full-text real (FTS + pg_trgm + unaccent) reaproveitada tal qual do Gate E,
- * Spike 2 (ADR 0002 §3.7/§4 item 4) — `prototype/packages/spike-02-db/migrations/
+ * Spike 2 (ADR 0002 §3.7/§4 item 4) — `o spike de banco de dados do Gate E/migrations/
  * 0001_extensions.ts` e `0004_companies.ts` copiados, não reinventados: extensões,
  * `f_unaccent` schema-qualificado (achado do spike: `CREATE INDEX` faz inlining de função
  * IMMUTABLE fora do search_path da sessão, exige `public.unaccent('public.unaccent'::

@@ -9,14 +9,14 @@ import { Kysely, sql } from "kysely";
  * delete) desde a criação — mesmo padrão da migration 0008 (achado 1.1/1.6: só uma tabela
  * EXISTENTE ganhando seu primeiro UPDATE novo precisa de grant revisado, tabela nova não).
  *
- * `products` evolui o fixture `prototype/packages/mock-data/src/fixtures/products.ts` (code,
+ * `products` evolui o fixture `o pacote de dados mockados do Gate E/src/fixtures/products.ts` (code,
  * name, description, category, unit, referencePrice, currency, status, tags) — catálogo real
  * com CRUD completo (doc 10 §3, "catálogo de produtos real"). Unique index em
  * `(organization_id, code)`: catálogo real não deveria ter 2 produtos com o mesmo código
  * dentro da mesma organização — violação vira 400 real no service (`23505` capturado), não
  * uma trava silenciosa.
  *
- * `proposals`/`proposal_items` evoluem `prototype/packages/mock-data/src/fixtures/
+ * `proposals`/`proposal_items` evoluem `o pacote de dados mockados do Gate E/src/fixtures/
  * proposals.ts` (opportunityId, version, status, value, currency, validUntil, items[]
  * productId/description/quantity/unitPrice/value, conditions, responsibleUserId, sentAt) —
  * simplificado para o que o critério de validação desta fase pede literalmente ("itens do
