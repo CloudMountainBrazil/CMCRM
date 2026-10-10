@@ -495,6 +495,24 @@ Registrado aqui, e não só no doc 14, porque é a rota da qual esta tela depend
 administrador aceite uma atualização às cegas: "existe a versão v0.5.0" sem dizer o que ela muda é
 um botão, não uma decisão.
 
+## 2.13 — Idempotência de comando por `cmsaas_command_id` (ordem do dono, 10/10/2026)
+
+`cmsaas_command_id` é `unique` em `platform_commands` desde a 0070 (§2.2) — reentrega não duplica a
+linha. O que faltava é o caso de o CMCRM morrer no meio da execução de um comando: a linha fica
+presa em `outcome = 'em_execucao'` para sempre, e a unicidade por id passa a impedir a instalação
+de executar aquele comando de novo, mesmo que a execução original nunca tenha terminado.
+
+Decisão do dono: `em_execucao` ganha **carimbo de início**, não um novo desfecho. Um id que
+reaparece nesse estado com carimbo **velho** executa de novo — repetir uma varredura que já rodou é
+barato; uma varredura que devia ter rodado e nunca aparece não é. A migration 0089
+(`packages/db/migrations/0089_platform_commands_started_at.ts`) acrescenta a coluna nullable
+`started_at` a `platform_commands` só para isto: distinguir "está executando agora" de "morreu no
+meio".
+
+Dois contratos, um por vez: esta migration é o contrato 1 (só a coluna). O contrato 2 — a regra de
+retomada em si, no caminho de recepção de comando (`heartbeat-inbox.ts`/`cmsaas-client.ts`) — ainda
+não está implementado nesta entrega.
+
 ## 3. Alternativas descartadas
 
 - **Fronteira no agrupamento de erro** (CMCRM dono do grupo, CMSaaS recebendo só o agregado) —

@@ -45,7 +45,7 @@ function lifecycleUrl(): string {
  * Conferidas uma a uma contra `packages/db/migrations/` antes de subir o número — este teste
  * existe para PEGAR migration inesperada, não para ser ajustado às cegas.
  */
-const EXPECTED_MIGRATIONS = 88;
+const EXPECTED_MIGRATIONS = 89;
 
 describe(`migrations: up() e down() de verdade, todas as ${EXPECTED_MIGRATIONS}`, () => {
   beforeAll(async () => {
