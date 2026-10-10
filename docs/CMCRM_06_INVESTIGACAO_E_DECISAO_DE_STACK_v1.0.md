@@ -1254,7 +1254,7 @@ Estrutura candidata:
  /web  
  /api  
  /worker  
- /prototype  
+ /validacao-gate-e  
 /packages  
  /domain  
  /application  

@@ -43,7 +43,7 @@ relatório registrava, corrigido na revisão).
 - `.github/workflows/ci.yml` criado (jobs `lint`, `typecheck`, `build`).
 - knip, jscpd, depcheck, madge rodados; achados triados (a maioria falso positivo
   verificado manualmente, ver seção 6).
-- Dependência real de `design-system` em `prototype/packages/` reconfirmada (D1/R8) — não
+- Dependência real de `design-system` na árvore de validação do Gate E reconfirmada (D1/R8) — não
   movida (mudança arquitetural, exige aprovação explícita do dono do produto).
 - 18 commits pequenos, um assunto por commit, prefixo `[Fase1]` (mais 1 commit de correção
   pós-revisão, ver seção 15).
@@ -142,7 +142,7 @@ próprio). Correções reais de lógica/tipagem tocaram 46 arquivos. Ver `git lo
 | eslint-plugin-sonarjs | 4.2.0 | Complexidade/duplicação/segurança estática |
 | eslint-plugin-react-hooks | 7.1.1 | Regras de hooks (inclui checks do React Compiler) |
 | eslint-plugin-react-refresh | 0.5.4 | Fast refresh (apps/web) |
-| prettier | 3.9.6 | Formatação (mesmo estilo já usado em `prototype/`) |
+| prettier | 3.9.6 | Formatação (mesmo estilo já usado na validação do Gate E) |
 | husky | 9.1.7 | Git hooks (`.husky/` na raiz do repo git, não em `production/`) |
 | lint-staged | 17.3.0 | Roda eslint+prettier só nos arquivos staged |
 | knip | 6.32.1 | Código morto — **não confiável sem config de monorepo dedicada** |
@@ -257,7 +257,7 @@ Tudo abaixo foi reexecutado ou lido diretamente pelo revisor, do zero, no host r
 | # | Verificação | Método | Resultado |
 |---|---|---|---|
 | 1 | Gates de qualidade | `pnpm install --frozen-lockfile` do zero, depois `pnpm run lint`, `pnpm run typecheck`, `pnpm -r run build`, `pnpm run format:check` | **Confirmado.** Todos exit 0. Lint: `0 errors, 133 warnings`. Prettier: `All matched files use Prettier code style!`. Números batem exatamente com o relatório. |
-| 2 | Escopo do lint/format | `git show eng/fase-01-qualidade:production/package.json` | **Confirmado.** `lint` = `eslint apps/api apps/web packages`; `format:check` idem + `*.json *.js`. **Não** cobrem `prototype/`, `e2e/`, `infra/temporal`, `infra/keycloak`. `eslint.config.js` também não. Decisão D1 respeitada. |
+| 2 | Escopo do lint/format | `git show eng/fase-01-qualidade:production/package.json` | **Confirmado.** `lint` = `eslint apps/api apps/web packages`; `format:check` idem + `*.json *.js`. **Não** cobrem a validação do Gate E, `e2e/`, `infra/temporal`, `infra/keycloak`. `eslint.config.js` também não. Decisão D1 respeitada. |
 | 3 | Commits de formatação são só formatação | Comparação token-a-token de cada arquivo (`git show <c>^:f` vs `git show <c>:f`, normalizando espaço/aspas/vírgula/`;`/`()`/`{}`/`\|`) + leitura visual dos residuais | **Confirmado.** `6180bcf`: 4/4 arquivos idênticos. `1a7188f`: 317/319 idênticos por normalização; os 2 residuais (`agent-catalog.ts`, `AdminOrganizationPage.tsx`) revisados linha a linha — só quebra de linha e troca de `"…\"…\""` por `'…"…"'` pelo Prettier. **Nenhuma mistura de formatação com lógica.** |
 | 4 | Diffs de "fix" são mecânicos | Leitura completa de `1870b73`, `a0313e4`, `9019276`, `b3c049b`, `9e37278`, `1d65808` | **Confirmado.** Ver 15.3. |
 | 5 | Pre-commit hook | Inserido `const revisorTesteLintErro: any = 1;` em `apps/api/src/modules/products/products.service.ts`, `git add` + `git commit` a partir da **raiz do repo** | **Confirmado — commit REALMENTE bloqueado.** lint-staged falhou com 2 erros (`no-unused-vars`, `no-explicit-any`), reverteu o estado e HEAD permaneceu em `d680be8`. Working tree restaurado (`git reset` + `git checkout`); `git status` e `git stash list` limpos ao fim. |
@@ -408,7 +408,7 @@ mecânica sem alteração de comportamento observável.**
 - **CMCRM-P1-020 (2 arquivos órfãos): concordo em não deletar.** Não é código morto acidental;
   é wiring pendente de um gap já conhecido da Fase 7 (integração Microsoft sem credencial).
   Deletar destruiria trabalho útil. A marcação "Parcial" na seção 16 é honesta.
-- **CMCRM-P1-017 (`design-system` em `prototype/`): concordo em não executar.** É mudança
+- **CMCRM-P1-017 (`design-system` na árvore de validação do Gate E): concordo em não executar.** É mudança
   arquitetural e exige decisão do dono do produto. Registrar e escalar foi o correto.
 - **CMCRM-P1-018 (`knip`): concordo.** 100% de falso positivo em `packages/db` sem config de
   monorepo; agir sobre esses achados brutos teria sido pior que não rodar a ferramenta.
@@ -488,7 +488,7 @@ não aceito do relatório:
    323 arquivos + leitura dos residuais). A disciplina de "um assunto por commit" foi honrada.
 5. Os 6 diffs de correção amostrados são mecânicos e preservam comportamento, como alegado.
 6. O escopo declarado foi respeitado: lint/format cobrem apenas `apps/api`, `apps/web`,
-   `packages` — nunca `prototype/`, `e2e/`, `infra/temporal` ou `infra/keycloak` (D1/R9 OK).
+   `packages` — nunca a validação do Gate E, `e2e/`, `infra/temporal` ou `infra/keycloak` (D1/R9 OK).
 7. Nenhum segredo, credencial ou `.env` em nenhum commit.
 8. O único desvio de escopo (`a0313e4`, ClamAV) corrige um bug real de segurança, é
    revertível isoladamente e foi **declarado abertamente** em três lugares, gerando ainda um

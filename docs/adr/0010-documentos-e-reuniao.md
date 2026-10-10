@@ -12,7 +12,7 @@ Quarto e último spike do Grupo 3 — Integrações externas (doc 09 §3). Os tr
 
 Mas um achado mudou a profundidade real deste spike em relação aos três anteriores: `spike-05-ai-runtime/.env` já tem `OPENAI_API_KEY`/`ANTHROPIC_API_KEY`/`GOOGLE_GENERATIVE_AI_API_KEY` reais e não-vazias, copiadas com autorização explícita do proprietário do produto para validar o ADR 0005. Diferente do WhatsApp/Google/Microsoft (onde a integração *é* com o provedor bloqueado, sem alternativa), aqui **parte do que o spike precisa provar (embeddings, mecanismo de transcrição) é servida pela MESMA OpenAI já credenciada** — permitindo testes reais que os três spikes anteriores não puderam ter. Além disso, ClamAV (scan) e o adapter filesystem de storage não dependem de credencial nenhuma, só de recurso local (Docker) — outra diferença estrutural em relação aos spikes anteriores, cujo bloqueio era 100% de credencial de terceiro.
 
-Protótipo de validação isolado em `prototype/packages/spike-10-documents-meetings` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–9). Depende de workspace de `spike-04-temporal` (`"spike-04-temporal": "workspace:*"`, reaproveitando `client-helper.ts` por import direto) e de `spike-05-ai-runtime` (idem, reaproveitando `ports.ts` — as interfaces `EmbeddingProvider`/`TranscriptionProvider`/`ModelCallUsage` já definidas lá, doc 06 §11.2 — e a credencial OpenAI) — mesmo padrão de dependência de workspace já usado pelos Spikes 7/9.
+Protótipo de validação isolado em `packages/spike-10-documents-meetings` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–9). Depende de workspace de `spike-04-temporal` (`"spike-04-temporal": "workspace:*"`, reaproveitando `client-helper.ts` por import direto) e de `spike-05-ai-runtime` (idem, reaproveitando `ports.ts` — as interfaces `EmbeddingProvider`/`TranscriptionProvider`/`ModelCallUsage` já definidas lá, doc 06 §11.2 — e a credencial OpenAI) — mesmo padrão de dependência de workspace já usado pelos Spikes 7/9.
 
 ## 2. Critérios avaliados (doc 09 §3 + doc 06 §22, Spike 10)
 
@@ -139,7 +139,7 @@ O doc 09 §23 lista 17 ADRs obrigatórios para o Gate E, com o item 11 ("Storage
 
 - Débito técnico documentado, não bloqueante: nenhuma prova real de Deepgram (incluindo diarização), Whisper self-hosted ou S3 gerenciado — a lacuna é exclusivamente falta de credencial/instalação, não uma decisão de arquitetura em aberto.
 - Diferente dos Spikes 7/8/9, a maior parte do escopo deste spike (upload, storage filesystem, scan, PDF, chunking, embeddings, custo, backend-first) já está validada com evidência real, reduzindo o risco de retrabalho no Gate F para essas partes especificamente.
-- O código deste spike (`prototype/packages/spike-10-documents-meetings`) não é o backend de produção — é a evidência executável desta decisão, fica no repositório como referência viva (mesmo padrão dos Spikes 2–9).
+- O código deste spike (documentos e reuniões, Gate E) não é o backend de produção — é a evidência executável desta decisão, fica no repositório como referência viva (mesmo padrão dos Spikes 2–9).
 - O achado sobre `pdf-parse`/`pdfjs-dist` (§7) precisa ser levado como restrição de dependência para quem for implementar extração de documentos no Gate F — evita redescobrir a mesma incompatibilidade.
 - Painel de Integrações do CMCRM ainda não tem uma tela de configuração de provider de transcrição/storage (mesma pendência de UI já registrada para Google/Microsoft nos Spikes 8/9) — não bloqueia este spike técnico.
 

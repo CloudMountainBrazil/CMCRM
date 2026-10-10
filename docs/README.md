@@ -29,7 +29,7 @@ Divergência confirmada nesta varredura:
 
 ## O que esta varredura NÃO cobriu
 
-- `prototype/` — protótipo de design e spikes técnicos do Gate E, explicitamente não é código de produção (`README.md` da raiz do repositório) — não inventariado aqui.
+- (removida em 08/10/2026) a árvore descartável de validação do Gate E: protótipo de design e spikes técnicos, que explicitamente não era código de produção (`README.md` da raiz do repositório) — não inventariado aqui.
 - `docs/manual/MANUAL_DO_USUARIO.md`, `docs/reference/`, `docs/evidence/`, `docs/design/` — não lidos nesta varredura.
 - Ambiente de produção real (se existir fora de `cmcrm-dev-01`) — esta varredura mediu o host de desenvolvimento autorizado, cujo banco está vazio de dado de negócio. Não há acesso nem menção a outro host nesta varredura.
 - Módulos individuais além dos citados em `03-FLUXOS.md` e `04-INTEGRACOES.md` não foram lidos linha a linha — o inventário de `01-ARQUITETURA.md` é estrutural (contagem, mapa), não uma leitura completa dos 62 módulos.

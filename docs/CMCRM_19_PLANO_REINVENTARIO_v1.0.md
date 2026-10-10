@@ -33,9 +33,9 @@ tem anatomia diferente dos outros três e a Análise de IA põe um campo de 320p
 880px.
 
 E havia um detalhe estrutural que ninguém tinha notado: **a produção do CMCRM importava o
-design system de dentro da árvore `prototype/`**. O `pnpm-workspace.yaml` de `production/`
-listava `"../prototype/packages/design-system"` como pacote do workspace, e
-`apps/web/src/index.css` declarava `@source "../../../../prototype/packages/design-system/src"`.
+design system de dentro da árvore descartável de validação do Gate E**. O `pnpm-workspace.yaml` de `production/`
+listava o caminho do design system antes da promoção como pacote do workspace, e
+`apps/web/src/index.css` declarava `@source` apontando para o `src` do design system antes da promoção.
 
 Este documento sequencia a correção em **9 fases**, cada uma executada em **uma conversa
 nova**, com prompt de abertura pronto no Artifact do §7.
@@ -86,7 +86,7 @@ qualquer uma exige decisão explícita dele, registrada aqui como emenda.
 | D04 | **Grupo econômico** | Só dado público agora; Econodata em fase própria — **emendada na Fase 8.5** | A conta Econodata tem 310 tokens e uma busca completa custa ~14.845 (15.395 medidos em 21/08). **Emenda (§5.9.1)**: a Econodata não publica controlador de S.A., então recarregar não resolveria; o dado existe, gratuito, nos dados abertos da CVM. Ela deixa de ter fase própria e vira fornecedor da camada de decisores |
 | D05 | **Ambiente** | Trabalhar no tenant CloudMountain, sem criar tenant novo | A limpeza dos registros de teste entra como item da Fase 8 |
 | D06 | **Credencial Econodata** | Cadastrar a mesma chave no CloudMountain | A credencial já existe no ambiente, válida, porém só em tenants de teste efêmeros |
-| D07 | **Design system** | Promovido de `prototype/` para a árvore de produção, com a **API pública intacta** | Sai da pasta do protótipo na Fase 0, com a suíte e2e completa como rede |
+| D07 | **Design system** | Promovido da árvore de validação do Gate E para a árvore de produção, com a **API pública intacta** | Sai da pasta do protótipo na Fase 0, com a suíte e2e completa como rede |
 | D08 | **Cabeçalho de e-mail** | Migração **aditiva** de De/Para/Cc por mensagem | Colunas novas por mensagem, nada removido. As 12 threads atuais ficam vazias até a próxima sincronização |
 | D09 | **Acesso por nome e TLS** | **Fora deste programa** | Vira pré-requisito da entrada em produção, junto com o resto da topologia (incluindo o issuer do Keycloak, que hoje aponta para o IP). Segue por IP até lá |
 
@@ -100,8 +100,8 @@ contra o sistema imaginado, não contra o que existe.
 ### A01 — O design system existe, mas mora na pasta do protótipo *(estrutural)*
 
 `production/apps/web/src/index.css` fazia `@import "design-system/styles.css"` e declarava
-`@source "../../../../prototype/packages/design-system/src"`; o `pnpm-workspace.yaml` de
-`production/` listava `"../prototype/packages/design-system"` entre seus pacotes. Não existia
+`@source` apontando para o `src` do design system antes da promoção; o `pnpm-workspace.yaml` de
+`production/` listava o caminho do design system antes da promoção entre seus pacotes. Não existia
 `production/packages/design-system` — só `contracts`, `db` e `integrations-security`.
 
 **Vira requisito**: Fase 0, entregável 2 (D07).
@@ -229,21 +229,21 @@ pontos afetados (`analytics.service.ts:1112`, `today-overview.service.ts:392,536
 
 #### 5.0.2 — Promoção do design system (D07)
 
-`git mv prototype/packages/design-system → production/packages/design-system`, com histórico
+`git mv` do design system (antes da promoção) `→ production/packages/design-system`, com histórico
 preservado e **API pública inalterada** (os 26 exports anteriores intactos; o que entrou é
 aditivo).
 
 A **seta de dependência entre as duas árvores foi invertida**: `production/pnpm-workspace.yaml`
-deixou de listar `"../prototype/packages/design-system"` e `prototype/pnpm-workspace.yaml`
+deixou de listar o caminho do design system antes da promoção e o workspace da validação do Gate E (`pnpm-workspace.yaml`)
 passou a listar `"../production/packages/design-system"`. Quem é histórico depende de quem é
-produção, nunca o contrário — `prototype/apps/web` continua resolvendo `design-system:
+produção, nunca o contrário — a tela navegável de validação do Gate E continua resolvendo `design-system:
 workspace:*` sem alteração no seu `package.json`.
 
 **Prova de que a produção não aponta mais para o protótipo**: `grep -rE
-'(from|import|@source|require\()\s*"[^"]*prototype'` sobre `production/` (fora de
+uma busca por `import`/`@source`/`require()` que ainda apontasse para a árvore de validação do Gate E` sobre `production/` (fora de
 `node_modules`) devolve **uma única linha**, e é a citação do caminho antigo dentro de um
 comentário do próprio `styles.css`. O link de workspace, que antes era
-`apps/web/node_modules/design-system → ../../../../prototype/packages/design-system`, agora é
+`apps/web/node_modules/design-system` apontava para o design system antes da promoção; agora é
 `→ ../../../packages/design-system`.
 
 #### 5.0.3 — O `@source` do Tailwind: onde ficou, e o achado que apareceu ao prová-lo
@@ -3664,7 +3664,7 @@ com autorização do dono, um único arquivo alterado: 350 linhas inseridas e 3 
 
 **O gate de CI não se aplica a este PR, e a razão foi verificada em vez de presumida.** O bloco
 `on:` de `.github/workflows/ci.yml` filtra por `paths` — `production/**`,
-`prototype/packages/design-system/**`, o próprio workflow e os arquivos de configuração dos
+os arquivos do design system antes da promoção (`**`), o próprio workflow e os arquivos de configuração dos
 scanners. Um diff que toca apenas `docs/` **não dispara workflow nenhum, por desenho**;
 `gh pr checks` devolveu *"no checks reported"* e o PR ficou `MERGEABLE`/`CLEAN`. Registrar isso
 importa porque "sem checks" e "checks vermelhos" se parecem no relatório e significam coisas

@@ -44,7 +44,7 @@ após as ressalvas serem corrigidas**: **APROVADO COM RESSALVAS**.
 | # | Item | Status |
 |---|---|---|
 | 1 | Triar 18 alertas Dependabot já `fixed` | ✅ `CMCRM-P5-001` — 18/18 causa raiz real confirmada (upgrade real via override / remoção de dep. não usada / patch direto), 0 falso positivo |
-| 2 | `.github/dependabot.yml` | ✅ Feito — production/prototype semanal/mensal + github-actions + docker |
+| 2 | `.github/dependabot.yml` | ✅ Feito — produção e validação do Gate E, semanal/mensal + github-actions + docker |
 | 3 | Confirmar/integrar semgrep ao CI | ✅ Já existia (Fase 3, manual) mas nunca virou job de CI (confirmado lendo o relatório de fechamento da Fase 3) — job `sast` novo, mesmas 4 regras reaproveitadas |
 | 4 | gitleaks histórico + CI | ✅ `CMCRM-P5-002` — 228+ commits, 0 real, 7 falso positivo triado; job `secrets` novo |
 | 5 | Auditar `.dockerignore` (R8) | ✅ `CMCRM-P5-003` — achado real (chave TLS de dev não coberta), corrigido |

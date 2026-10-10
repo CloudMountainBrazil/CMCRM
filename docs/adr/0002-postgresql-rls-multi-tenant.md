@@ -10,7 +10,7 @@
 
 Este é o primeiro spike do Grupo 1 — Fundação (doc 09 §3): bloqueia Keycloak (Spike 3), Temporal (Spike 4) e todos os grupos seguintes, porque o modelo de dados multi-tenant é a base sobre a qual identidade e workflows duráveis se apoiam. Diferente do Spike 1 (que comparou duas tecnologias concorrentes), aqui o doc 06 §7 já havia escolhido PostgreSQL 18 + RLS + Kysely como baseline candidata — este spike não é sobre escolher entre alternativas, é sobre **provar que a baseline funciona de verdade**, com código real rodando, antes de autorizar o Gate F a construir os 26 módulos de produção (doc 06 §3.1) em cima dela.
 
-O CMCRM até este spike só tem o protótipo navegável do Gate D (`prototype/apps/web`) — nenhum backend real existe. Este spike não constrói o backend do Gate F; constrói um protótipo técnico isolado (`prototype/packages/spike-02-db`, fora do build do app) que valida cada critério do doc 06 §22 com Postgres real, RLS real, dados reais — não é leitura de documentação nem um schema vazio.
+O CMCRM até este spike só tem o protótipo navegável do Gate D (tela navegável de validação do Gate E) — nenhum backend real existe. Este spike não constrói o backend do Gate F; constrói um protótipo técnico isolado (o spike de banco de dados do Gate E, fora do build do app) que valida cada critério do doc 06 §22 com Postgres real, RLS real, dados reais — não é leitura de documentação nem um schema vazio.
 
 ## 2. Critérios avaliados (doc 06 §22, Spike 02)
 
@@ -18,7 +18,7 @@ Contexto de organização; queries; migrations; RLS; pooling; jobs; testes; pgve
 
 ## 3. Investigação técnica realizada
 
-Código em `prototype/packages/spike-02-db` (README lá aponta de volta para este ADR). Ambiente: Postgres real rodando em container Docker isolado (`cmcrm-spike02-postgres`, rede/porta/volume próprios — nunca o `twenty-db-1` do TwentyCRM de referência já rodando no mesmo host), não simulado, não em memória.
+Código no spike de banco de dados do Gate E (README lá aponta de volta para este ADR). Ambiente: Postgres real rodando em container Docker isolado (`cmcrm-spike02-postgres`, rede/porta/volume próprios — nunca o `twenty-db-1` do TwentyCRM de referência já rodando no mesmo host), não simulado, não em memória.
 
 ### 3.1 Ambiente
 
@@ -99,7 +99,7 @@ Volume semeado (`pnpm seed:volume`, `scripts/seed-volume.ts`): **5 tenants × 30
 
 Tamanhos reais pós-carga: `companies` 82 MB, `audit_log` 109 MB, `company_embeddings` 80 MB (dos quais o índice HNSW sozinho é 39 MB para 5.000 vetores de 1536 dimensões — dado real para dimensionar capacidade quando o volume de embeddings de produção for decidido).
 
-`EXPLAIN (ANALYZE, BUFFERS)` real contra o tenant `perf-tenant-1` (30.000 empresas), resultado completo em `prototype/packages/spike-02-db/perf/RESULTS.md`:
+`EXPLAIN (ANALYZE, BUFFERS)` real contra o tenant `perf-tenant-1` (30.000 empresas), resultado completo no spike de banco de dados do Gate E (`perf/RESULTS.md`):
 
 | Consulta | Plano | Tempo real |
 |---|---|---|
@@ -125,7 +125,7 @@ Achado honesto que vale registrar: mesmo após `ANALYZE` (necessário — sem is
 ✓ test/fts-trgm.test.ts (3 tests)
 ```
 
-Reprodução: `docs/adr/../../prototype/packages/spike-02-db/README.md` documenta a sequência completa (`db:up` → `bootstrap:roles` → `migrate:up` → `seed:tenants` → `pnpm test`). `pnpm typecheck` (`tsc --noEmit`, mesmas `strict`/`noUncheckedIndexedAccess`/`noUnusedLocals` do `tsconfig.base.json` do monorepo) passa limpo.
+Reprodução: o `README.md` do spike de banco do Gate E documenta a sequência completa (`db:up` → `bootstrap:roles` → `migrate:up` → `seed:tenants` → `pnpm test`). `pnpm typecheck` (`tsc --noEmit`, mesmas `strict`/`noUncheckedIndexedAccess`/`noUnusedLocals` do `tsconfig.base.json` do monorepo) passa limpo.
 
 ## 4. Decisão
 
@@ -144,7 +144,7 @@ Reprodução: `docs/adr/../../prototype/packages/spike-02-db/README.md` document
 - Nenhuma migração de tecnologia é necessária — Postgres 18 + Kysely + RLS confirmados, reduz risco do Gate F.
 - Débito técnico documentado, não bloqueante: tuning fino de índice combinado (organização + GIN) fica para quando houver volume de produção real para medir; a decisão de purga real de tenant (GDPR/hard delete) precisa de um fluxo deliberado (provavelmente desabilitando o trigger de auditoria explicitamente ou arquivando antes), não um `DELETE CASCADE` ingênuo — este spike só resolveu o cascade para o propósito de limpar tenants de teste.
 - Dois achados de compatibilidade Postgres 18 (convenção de volume Docker; `search_path` durante inlining de `CREATE INDEX`) e um de API do Kysely 0.29 (`kysely/migration`) ficam registrados aqui para não serem redescobertos no Gate F.
-- O código deste spike (`prototype/packages/spike-02-db`) não é o backend de produção — é a evidência executável desta decisão. Fica no repositório como referência viva (mesmo padrão do trial removido no ADR 0001, mas aqui mantido porque a decisão foi *adotar*, não descartar).
+- O código deste spike (banco de dados, Gate E) não é o backend de produção — é a evidência executável desta decisão. Fica no repositório como referência viva (mesmo padrão do trial removido no ADR 0001, mas aqui mantido porque a decisão foi *adotar*, não descartar).
 
 ## 6. Alternativas descartadas
 

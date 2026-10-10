@@ -211,7 +211,7 @@ para `js-yaml@5.2.3`/`5.3.0` (via `@nestjs/swagger` e `depcheck`), fora da faixa
 
 Medido em 03/10/2026: a faixa vulneravel do alerta Dependabot e `>=5.0.0 <=5.4.0` - a linha 4.x
 nao e afetada. Posto o teto `<5.0.0` no override de `production/pnpm-workspace.yaml` (mesmo
-padrao que `prototype/pnpm-workspace.yaml` ja tinha desde 08/08/2026). Resultado: lock resolve
+padrao que o workspace da validação do Gate E (`pnpm-workspace.yaml`) ja tinha desde 08/08/2026). Resultado: lock resolve
 `js-yaml@4.3.2` unico, o alerta fecha, e `codegen` volta a rodar - os dois de uma vez. Confirmado
 com `pnpm --filter contracts run codegen` rodando com sucesso contra a API real.
 
@@ -254,7 +254,7 @@ forma assíncrona).
 Ao destravar a suíte de teste da API (AppArmor, ver `06-LICOES.md`), medi também `apps/web` e
 `design-system` como critério de aceite. Na primeira passada, `apps/web` apareceu em 121/149
 (28 falhas, `TypeError: ... reading 'useId'` em `Tabs.tsx`, rastro de pilha apontando para uma
-cópia de React de `prototype/node_modules`). Investigado antes de reportar como pendência real:
+cópia de React do node_modules da validação do Gate E). Investigado antes de reportar como pendência real:
 não é efeito desta entrega (`git diff` só tocou `packages/db/docker-compose.test.yml`; `tsc
 --noEmit` do workspace inteiro limpo) — outra sessão estava, no mesmo checkout e ao mesmo tempo,
 fechando alertas Dependabot (`seroval`, depois `proxy-addr`, `smol-toml`, `fast-copy`,
@@ -270,7 +270,7 @@ reexecutar antes de abrir incidente.
 
 `seroval` tinha dois avisos abertos ao mesmo tempo: crítico (`>=0.12.0 <=1.6.0`, `production`
 estava em `1.6.2`) e alto (`<=1.6.2`), os dois corrigidos juntos em `1.6.3`. `proxy-addr`
-crítico em `prototype` (`2.0.7`, corrige em `2.0.8`). `smol-toml`, `fast-copy` e
+crítico na validação do Gate E (`2.0.7`, corrige em `2.0.8`). `smol-toml`, `fast-copy` e
 `@fastify/busboy` médios em `production`, cada um corrigido no primeiro patch publicado.
 Nenhum dos cinco é dependência direta de `package.json` algum — todos transitivos, com faixa
 do pai já larga o bastante para o alvo (`pnpm update <pkg>@<alvo>` não pega nada que não esteja
@@ -287,7 +287,7 @@ sem o override, ou com ele pinado em `1.6.3`). Não investigado qual versão ent
 (149/149) e `design-system` (138/138) confirmados verdes depois do pin exato. Commits
 `50c2b49` (críticos) e `6897679` (médios).
 
-`source-map-js` (2 alertas ALTOS, `production` e `prototype`, alvo `1.2.2`) fica de fora **de
+`source-map-js` (2 alertas ALTOS, `production` e a validação do Gate E, alvo `1.2.2`) fica de fora **de
 propósito** — não é defeito, é bloqueio de política: `1.2.2` foi publicada em 30/09/2026, 6 dias
 antes desta medição; `minimumReleaseAge: 10080` (7 dias) em ambos os `pnpm-workspace.yaml`
 recusa instalar versão publicada há menos tempo que isso, e essa é exatamente a política —

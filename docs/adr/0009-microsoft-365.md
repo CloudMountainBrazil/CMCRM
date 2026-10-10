@@ -10,7 +10,7 @@
 
 Terceiro spike do Grupo 3 — Integrações externas, imediatamente após o Google Workspace (Spike 8, ADR 0008), que já havia antecipado (ADR 0008 §11) esta mesma situação para o Microsoft 365. Doc 07 §2.19 já fechou a profundidade da integração — inbox completo, não só agenda/reuniões — e o doc 09 §3 explicita que este spike segue a **mesma profundidade e a MESMA decisão de retenção/criptografia do Spike 8, adaptada ao Graph API da Microsoft**: não é uma segunda decisão, é a mesma decisão aplicada a um segundo provedor.
 
-Protótipo de validação isolado em `prototype/packages/spike-09-microsoft-365` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–8). Depende de workspace de `spike-08-google-workspace` (`"spike-08-google-workspace": "workspace:*"`, `package.json`) — mesmo padrão já usado pelo Spike 7 para depender de `spike-05-ai-runtime` — para reaproveitar, por IMPORT direto (não reimplementação), duas peças já provadas: a função de temporização de renovação (`src/gmail/watchRenewal.ts`) e o motor de decisão de retenção/criptografia (`src/privacy/retentionPolicy.ts`).
+Protótipo de validação isolado em `packages/spike-09-microsoft-365` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–8). Depende de workspace de `spike-08-google-workspace` (`"spike-08-google-workspace": "workspace:*"`, `package.json`) — mesmo padrão já usado pelo Spike 7 para depender de `spike-05-ai-runtime` — para reaproveitar, por IMPORT direto (não reimplementação), duas peças já provadas: a função de temporização de renovação (`src/gmail/watchRenewal.ts`) e o motor de decisão de retenção/criptografia (`src/privacy/retentionPolicy.ts`).
 
 ## 2. Critérios avaliados (doc 09 §3 + doc 06 §22, Spike 06)
 
@@ -111,7 +111,7 @@ O Graph aplica rate limiting agressivo por tenant/aplicação e sempre devolve `
 
 ## 10. Consequências
 
-- O scaffold em `prototype/packages/spike-09-microsoft-365` (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
+- O scaffold no spike de Microsoft 365 do Gate E (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
 - Débito técnico documentado, não bloqueante: nenhuma prova real de OAuth/admin consent end-to-end, subscriptions/delta/webhook contra a infraestrutura real do Microsoft Graph, ou renovação real foi feita — a lacuna é exclusivamente falta de credencial, não uma decisão de arquitetura em aberto.
 - A decisão de retenção/criptografia de e-mail permanece fechada e agora comprovadamente reaproveitável por um segundo provedor sem retrabalho de lógica — evidência de que o desenho agnóstico a provedor do Spike 8 estava correto.
 - O achado de segurança do shared mailbox app-only (§8) precisa ser levado ao runbook de onboarding de qualquer tenant de cliente que use o modo de aplicação — não é suficiente documentar aqui, sem operacionalizar a checagem da Application Access Policy antes de ativar a integração em produção (registrado como pendência para o Gate F, fora do escopo deste spike de validação).
@@ -132,7 +132,7 @@ O Graph aplica rate limiting agressivo por tenant/aplicação e sempre devolve `
 
 Quando o lote de testes for executado (retomada deste spike especificamente):
 
-1. Proprietário do produto provisiona um tenant Microsoft 365/Entra ID de teste, o App Registration (Client ID/Secret, permissões delegadas e, se necessário, de aplicação), concede o admin consent, e — se for testar shared mailbox em modo aplicação — configura a Application Access Policy no Exchange Online. Decide o túnel HTTPS — roteiro completo em `prototype/packages/spike-09-microsoft-365/README.md`.
+1. Proprietário do produto provisiona um tenant Microsoft 365/Entra ID de teste, o App Registration (Client ID/Secret, permissões delegadas e, se necessário, de aplicação), concede o admin consent, e — se for testar shared mailbox em modo aplicação — configura a Application Access Policy no Exchange Online. Decide o túnel HTTPS — roteiro completo no README do spike de Microsoft 365 do Gate E.
 2. Preencher `.env` a partir de `.env.example`.
 3. Rodar, nesta ordem: `prove:oauth-url` → completar consentimento manual → `prove:oauth-token-exchange <code>` (obtém o access/refresh token) → `prove:admin-consent-url` (visitar como admin, se for testar modo de aplicação) → subir `notifications:serve` atrás do túnel → `prove:subscription-create` → `prove:delta-sync` → `start:renewal-workflow`/`check:renewal-workflow` (com `pnpm worker` rodando).
 4. Atualizar este ADR com os resultados reais (status → "aceito") e marcar o Spike 9 como concluído (não mais "adiado") em `design/gate-e-painel-spikes.html`.

@@ -8,7 +8,7 @@
 
 **Aviso:** conteúdo colado literal pelo usuário, não reconstruído/resumido. Preservar tal qual ao reutilizar como referência.
 
-**Achado real de geometria (não presente no aviso do autor):** o `path` do contorno (variável `d`) tem pontos de controle fora da `viewBox="0 0 18 18"` (`y: -8`), o que faz o contorno renderizar como um arco quebrado/incompleto em vez do círculo/quadrado arredondado esperado — confirmado reproduzindo o HTML/CSS abaixo, sem nenhuma adaptação, num navegador real (Playwright). O `polyline` do check está correto. Na adaptação real (`prototype/packages/design-system/src/components/Checkbox/Checkbox.tsx`), o `path` foi substituído por um círculo matematicamente correto (r=8, centro 9,9, 4 curvas de Bézier), decisão do proprietário do produto — ver seção 6 do plano.
+**Achado real de geometria (não presente no aviso do autor):** o `path` do contorno (variável `d`) tem pontos de controle fora da `viewBox="0 0 18 18"` (`y: -8`), o que faz o contorno renderizar como um arco quebrado/incompleto em vez do círculo/quadrado arredondado esperado — confirmado reproduzindo o HTML/CSS abaixo, sem nenhuma adaptação, num navegador real (Playwright). O `polyline` do check está correto. Na adaptação real, no design system antes da promoção (`src/components/Checkbox/Checkbox.tsx`), o `path` foi substituído por um círculo matematicamente correto (r=8, centro 9,9, 4 curvas de Bézier), decisão do proprietário do produto — ver seção 6 do plano.
 
 ## HTML
 

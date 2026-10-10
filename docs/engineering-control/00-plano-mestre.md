@@ -36,7 +36,7 @@ acumula os dois papéis); sem ambiente SaaS para testar isolamento multi-tenant 
 modelo (só existe RLS validado na instalação dedicada); nenhuma ferramenta de qualidade,
 segurança ou observabilidade pré-existente para aproveitar — tudo será introduzido do zero.
 
-**Premissas:** (a) `production/` é o único alvo real; `prototype/` fica fora de escopo
+**Premissas:** (a) `production/` é o único alvo real; a árvore de validação do Gate E fica fora de escopo
 (D1); (b) o usuário resolve ou autoriza a resolução do working tree sujo antes da Fase 1
 (D4); (c) testes de carga/pentest agressivo só rodam em ambiente autorizado, nunca contra
 a instalação dedicada de um cliente real sem autorização explícita adicional.
@@ -140,11 +140,11 @@ seções exigidas) está no respectivo prompt em `prompts/fase-0X-*.md`.
   limpo), remover dívida técnica crítica, e criar o pipeline CI mínimo que todas as fases
   seguintes reaproveitam.
 - **Escopo:** `production/apps/api`, `production/apps/web`, `production/packages/*`
-  (exceto o que for puramente do `prototype/`), `infra/dedicated`. Configuração de
+  (exceto o que for puramente da árvore de validação do Gate E), `infra/dedicated`. Configuração de
   ESLint+typescript-eslint, Prettier, husky+lint-staged, detecção de código morto
   (`knip`/`ts-prune`), duplicação (`jscpd`), dependências não usadas (`depcheck`),
   dependências circulares (`madge`), complexidade (`eslint-plugin-sonarjs`).
-- **Fora de escopo:** `prototype/` (exceto a dependência real do `design-system`, que é
+- **Fora de escopo:** a árvore de validação do Gate E (exceto a dependência real do `design-system`, que é
   documentada como achado, não corrigida nesta fase se exigir refatoração grande);
   qualquer teste automatizado além dos testes de proteção mínimos necessários para
   refatorar com segurança (isso é a Fase 2); qualquer análise de segurança formal (Fase 3).

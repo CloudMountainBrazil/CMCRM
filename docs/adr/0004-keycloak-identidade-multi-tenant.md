@@ -12,7 +12,7 @@ Segundo spike do Grupo 1 — Fundação a fechar (depois do Spike 2/PostgreSQL+R
 
 O doc 06 §7.6 já exige que `organization_id` nunca venha de um valor confiado sem prova ("service account sem confiar em tenant recebido do body"). O Spike 2 implementou o lado Postgres dessa regra (RLS + `withTenant()`); este spike prova o outro lado: de onde vem, de forma verificável, o `organization_id` que `withTenant()` recebe.
 
-Protótipo técnico em `prototype/packages/spike-03-keycloak` (README lá aponta de volta para este ADR). Ambiente: Keycloak 26.4.7 real, Postgres 17 dedicado ao Keycloak (nunca o Postgres do Spike 2 nem o `twenty-db-1` do TwentyCRM de referência já rodando em `cmcrm-dev-01`), OpenLDAP 1.5.0 real — três containers isolados (`docker-compose.yml`, rede `cmcrm_spike03`, portas `127.0.0.1:8180`/`3890`), não simulados, não em memória.
+Protótipo técnico no spike de Keycloak do Gate E (README lá aponta de volta para este ADR). Ambiente: Keycloak 26.4.7 real, Postgres 17 dedicado ao Keycloak (nunca o Postgres do Spike 2 nem o `twenty-db-1` do TwentyCRM de referência já rodando em `cmcrm-dev-01`), OpenLDAP 1.5.0 real — três containers isolados (`docker-compose.yml`, rede `cmcrm_spike03`, portas `127.0.0.1:8180`/`3890`), não simulados, não em memória.
 
 ## 2. Critérios avaliados (doc 06 §22, Spike 04)
 
@@ -139,7 +139,7 @@ Achado adicional, reaproveitando o padrão do §3.1.2: `GET /admin/realms/{realm
 - Débito técnico documentado, não bloqueante: SAML tem só prova de capacidade de protocolo, sem SP real integrado (fica para quando um cliente concreto exigir); a topologia dedicada foi validada arquiteturalmente e via reprodutibilidade de script, não via uma segunda instância Keycloak física separada rodando lado a lado neste spike (limite de tempo/recursos do host, não um risco técnico não coberto — o mecanismo de reprovisionamento é o mesmo script testado).
 - O gap do `partial-export` não cobrir Organizations precisa entrar como item de atenção operacional do Gate F (runbook de disaster recovery do Keycloak precisa combinar export + script de Organizations, não confiar só no export).
 - `otpPolicyLookAheadWindow=30` é exclusivo deste realm de teste (conveniência de suíte automatizada) — o realm de produção do Gate F deve manter o padrão do Keycloak (1) ou um valor pequeno equivalente; documentado aqui para não vazar por engano para produção via cópia de configuração.
-- O código deste spike (`prototype/packages/spike-03-keycloak`) não é o backend de produção — é a evidência executável desta decisão, incluindo os scripts de bootstrap que o Gate F pode reaproveitar quase diretamente para provisionar o realm real.
+- O código deste spike (Keycloak, Gate E) não é o backend de produção — é a evidência executável desta decisão, incluindo os scripts de bootstrap que o Gate F pode reaproveitar quase diretamente para provisionar o realm real.
 
 ## 6. Alternativas descartadas
 

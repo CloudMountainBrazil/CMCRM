@@ -12,7 +12,7 @@ Terceiro spike do Grupo 1 — Fundação (doc 09 §3), em paralelo ao Spike 3 (K
 
 O doc 09 §1 eleva isso a princípio transversal do Gate E — **backend-first**: nenhuma execução longa (sincronização de e-mail, processamento de reunião, execução de agente de IA, follow-up) pode depender da aba do navegador continuar aberta. O Spike 4 é onde esse critério é testado de forma mais direta e literal, porque é exatamente o motor que precisa entregá-lo.
 
-Protótipo de validação isolado em `prototype/packages/spike-04-temporal` (não é o backend de produção do Gate F, mesmo padrão do Spike 2).
+Protótipo de validação isolado em `packages/spike-04-temporal` (não é o backend de produção do Gate F, mesmo padrão do Spike 2).
 
 ## 2. Critérios avaliados (doc 09 §3 + doc 06 §22, Spike 03)
 
@@ -122,7 +122,7 @@ Padrões a copiar tal qual para o Gate F (não é sugestão, é o contrato prova
 - Dois achados de compatibilidade da imagem `auto-setup:1.28.1` (variável de dynamic config inexistente; ausência de `tctl`/shell para healthcheck) ficam registrados aqui para não serem redescobertos no Gate F.
 - Achado sobre granularidade de histórico de retry (§3.4) é relevante para quem for desenhar telas de auditoria/observabilidade de workflow no Gate F — contagem de tentativas não vem de `fetchHistory()`.
 - Débito técnico documentado, não bloqueante: deploy real do Helm chart (multi-tenant, 1 Namespace por tenant) não foi executado por falta de cluster Kubernetes disponível neste host — fica como escopo confirmado, mas não provado operacionalmente, para o Spike 12; métricas Prometheus do servidor não foram expostas/testadas neste spike (ponto de extensão simples, não um risco de arquitetura).
-- O código deste spike (`prototype/packages/spike-04-temporal`) não é o backend de produção — é a evidência executável desta decisão, fica no repositório como referência viva (mesmo padrão do Spike 2).
+- O código deste spike (Temporal, Gate E) não é o backend de produção — é a evidência executável desta decisão, fica no repositório como referência viva (mesmo padrão do Spike 2).
 
 ## 6. Alternativas descartadas
 

@@ -10,7 +10,7 @@
 
 O CMCRM precisa de uma tabela de dados densa para as telas de lista (Empresas, Oportunidades, Leads, Pessoas, Produtos, Propostas, Grupos, Relatórios, Tarefas, Reuniões — 10 telas reais hoje no protótipo do Gate D). O doc 06 §5.7 exige suporte a: densidade, colunas configuráveis, ordenação, filtros, agrupamento, seleção, edição, pinning, resize, exportação, acessibilidade e virtualização — com volume real de milhares de linhas, não os ~50 registros sintéticos das stories originais.
 
-O Gate D já entregou um componente `DataTable` (`prototype/packages/design-system/src/components/DataTable/DataTable.tsx`) construído sobre `@tanstack/react-table` v8: paginação client-side, ordenação, seleção com checkbox, acessibilidade auditada (um bug real de ARIA — `role="row"` sobrescrito quebrando a cadeia `role="cell"` — foi encontrado e corrigido na Fase 9, doc 08), 6 testes automatizados e uso em produção em 10 páginas do protótipo. O doc 06 §5.7, porém, registrou preferência inicial por AG Grid Community, condicionada a validação técnica — este spike é essa validação.
+O Gate D já entregou um componente `DataTable` (`packages/design-system/src/components/DataTable/DataTable.tsx`) construído sobre `@tanstack/react-table` v8: paginação client-side, ordenação, seleção com checkbox, acessibilidade auditada (um bug real de ARIA — `role="row"` sobrescrito quebrando a cadeia `role="cell"` — foi encontrado e corrigido na Fase 9, doc 08), 6 testes automatizados e uso em produção em 10 páginas do protótipo. O doc 06 §5.7, porém, registrou preferência inicial por AG Grid Community, condicionada a validação técnica — este spike é essa validação.
 
 ## 2. Critérios avaliados
 

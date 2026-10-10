@@ -65,7 +65,7 @@ lote no fim. IDs sequenciais e nunca reutilizados: `CMCRM-P<fase>-<seq3>`.
 | CMCRM-P1-015 | 1 | 2026-08-11 | qualidade | `react-hooks/set-state-in-effect` em **31 ocorrências, 26 arquivos** de apps/web (contagem corrigida pelo revisor independente — versão original registrava só 3, só em ReportsPage.tsx) | Baixa-Média | apps/web/src/pages/* (lista completa nos detalhes abaixo) | Aberto | — |
 | CMCRM-P1-021 | 1 | 2026-08-11 | qualidade | `react-refresh/only-export-components` (14) + `react-hooks/incompatible-library` (12) + 1 `eslint-disable` não usado — warnings informativos dos plugins, nunca triados individualmente nesta fase | Baixa | apps/web (diversos) | Aberto (não priorizado — nenhum indica bug, só limitação de otimização/HMR) | — |
 | CMCRM-P1-016 | 1 | 2026-08-11 | segurança | Regex do parser de link markdown do copiloto com backtracking superlinear (DoS client-side) | Média | apps/web/src/shell/CopilotWidget.tsx | Aberto (deferido, documentado no código) | — |
-| CMCRM-P1-017 | 1 | 2026-08-11 | arquitetura | `design-system` mora em `prototype/packages/`, dependência real de `production/apps/web` fora do repo lógico de produção | Média | apps/web (workspace dependency) | Aberto (recomendação, não executado — decisão de arquitetura) | — |
+| CMCRM-P1-017 | 1 | 2026-08-11 | arquitetura | `design-system` morava na árvore de validação do Gate E, dependência real de `production/apps/web` fora do repo lógico de produção | Média | apps/web (workspace dependency) | Aberto (recomendação, não executado — decisão de arquitetura) | — |
 | CMCRM-P1-018 | 1 | 2026-08-11 | qualidade (tooling) | `knip` sem config de monorepo gera falso positivo generalizado (100% em packages/db: 34 migrations + 33 interfaces `*Table`) | Baixa | ferramenta, não código | Aberto (recomendação de investimento futuro) | — |
 | CMCRM-P1-019 | 1 | 2026-08-11 | qualidade | Duplicação de 4,46% (jscpd), cluster relevante em 7 hooks similares de `pages/today/use*.ts` | Baixa | apps/web/src/pages/today/*.ts | Aberto (recomendação Fase 2, precisa teste antes de extrair abstração) | — |
 | CMCRM-P1-020 | 1 | 2026-08-11 | qualidade | 2 arquivos órfãos (`subscriptions.ts`, `watch-renewal-timing.ts`) ligados a gap conhecido da Fase 7 (integração Microsoft parcial) | Baixa | apps/api/src/modules/integrations/microsoft, shared | Aberto (documentado, não deletado) | — |
@@ -260,12 +260,12 @@ arquivos** de `apps/web`.
 - **Commit:** `1d65808` (comentário de supressão documentado) · **Teste de regressão:** — · **Resultado do reteste:** N/A
 - **Risco residual:** Baixo (impacto limitado ao navegador do próprio usuário que recebe a resposta adversarial).
 
-### CMCRM-P1-017 — `design-system` mora em `prototype/packages/`
+### CMCRM-P1-017 — `design-system` morava na árvore de validação do Gate E
 
 - **Fase:** 1 · **Data:** 2026-08-11 · **Categoria:** arquitetura
 - **Severidade:** Média · **Probabilidade:** Confirmada (já existe) · **Impacto:** Médio (superfície de scanners/lint futuros, contexto de build Docker = raiz do repo) · **Score:** —
-- **Componente:** `apps/web` (dependência de workspace) · **Arquivo:** `pnpm-workspace.yaml` (glob `../prototype/packages/design-system`)
-- **Descrição:** Confirmado por inspeção (decisão D1/risco R8 do programa): `production/apps/web` depende de verdade de `prototype/packages/design-system`, nunca copiado. Já era um achado conhecido da Conversa 0, apenas reconfirmado nesta fase.
+- **Componente:** `apps/web` (dependência de workspace) · **Arquivo:** `pnpm-workspace.yaml` (glob apontando para o design system, antes da promoção)
+- **Descrição:** Confirmado por inspeção (decisão D1/risco R8 do programa): `production/apps/web` depende de verdade do design system, antes da promoção, nunca copiado. Já era um achado conhecido da Conversa 0, apenas reconfirmado nesta fase.
 - **Evidência:** `pnpm-workspace.yaml` linha do glob + comentário original no arquivo.
 - **Recomendação:** Mover `design-system` para `production/packages/` é uma mudança arquitetural (seção 12 do prompt desta fase: exige aprovação, não é limpeza) — **não executado**, permanece como recomendação registrada para decisão explícita do usuário/dono do produto.
 - **Responsável:** dono do produto (decisão) · **Prazo:** — · **Status:** Aberto (recomendação)
@@ -457,14 +457,14 @@ arquivos** de `apps/web`.
 
 - **Fase:** 5 · **Data:** 2026-08-11 · **Categoria:** vulnerabilidade
 - **Severidade:** — (achado de processo, não de código) · **Probabilidade:** N/A · **Impacto:** N/A
-- **Componente:** `production/pnpm-lock.yaml`, `production/apps/api/package.json`, `prototype/pnpm-lock.yaml`, `prototype/pnpm-workspace.yaml`
+- **Componente:** `production/pnpm-lock.yaml`, `production/apps/api/package.json`, o lockfile e o workspace da validação do Gate E (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
 - **Descrição:** R4 da matriz de riscos exigia triagem do alerta HIGH pendente desde
   04/08/2026 antes de qualquer trabalho novo de SCA. Confirmado via `gh api
   repos/ASFKM/CMCRM/dependabot/alerts` (2026-08-11): os 18 alertas já registrados aparecem
   `state: "fixed"`. Triagem manual de causa raiz de cada um confirmou: 11 fechados por
   upgrade real via `overrides` em `production/pnpm-workspace.yaml` (commit `541f054`), 4
   fechados por remoção de dependência direta não usada (`600c20d`), 2 fechados por upgrade
-  real com teto deliberado em `prototype/pnpm-workspace.yaml` (`b273577`), 1 fechado por
+  real com teto deliberado no workspace da validação do Gate E (`pnpm-workspace.yaml`, `b273577`), 1 fechado por
   patch direto (`a7df9b2`). 0 falsos positivos, 0 fechamento por desaparecimento de
   manifest/lockfile inteiro.
 - **Evidência:** `artifacts/security/fase-05/triagem-dependabot.md` (tabela completa
@@ -702,7 +702,7 @@ arquivos** de `apps/web`.
 - **Descrição:** Achado do revisor independente. `.trivyignore.yaml`, `.grype.yaml`,
   `.gitleaks.toml`, `.gitleaksignore`, `.dockerignore`, `.github/dependabot.yml` e
   `.github/workflows/release.yml` ficavam fora do filtro de paths (só `production/**`,
-  `prototype/packages/design-system/**` e `.github/workflows/ci.yml` disparavam o CI).
+  os arquivos do design system antes da promoção (`**`) e `.github/workflows/ci.yml` disparavam o CI).
 - **Evidência:** `.github/workflows/ci.yml:27-38` (versão anterior à correção).
 - **Recomendação:** Aplicada — os 7 arquivos adicionados ao filtro de `paths` de ambos os
   triggers (`push`/`pull_request`).

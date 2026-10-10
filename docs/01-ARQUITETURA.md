@@ -1,6 +1,6 @@
 # 01 — Arquitetura
 
-Medido no host `cmcrm-dev-01` (192.168.3.110), checkout `/home/sakae/projects/cmcrm/production`, commit `4f9d2c8`. O monorepo tem também `prototype/` (protótipo de design, explicitamente não é produção — `README.md` da raiz) — não coberto aqui.
+Medido no host `cmcrm-dev-01` (192.168.3.110), checkout `/home/sakae/projects/cmcrm/production`, commit `4f9d2c8`. O monorepo tinha também uma árvore descartável de validação do Gate E (removida em 08/10/2026; explicitamente não era produção — `README.md` da raiz) — não coberto aqui.
 
 ## 1. Stack
 
@@ -108,7 +108,7 @@ Nota registrada no próprio `docker-compose.yml` de `infra/dedicated` (linha ~10
 
 ## 8. Testes
 
-Vitest 4.1.10. **150 arquivos** de teste (`find . -name '*.spec.ts' -o -name '*.test.tsx' ... | wc -l`, excluindo `prototype/`), **652 blocos** `describe`/`it` (`grep -rc 'describe\|it(' apps/api/test`). Estrutura de `apps/api/test/integration/`: inclui testes de segurança nomeados por achado (`calendar-events-idor`, `documents-path-traversal`, `tenant-isolation`, `security-headers`) — cruzar com `06-LICOES.md`. Há também `apps/api/test/migrations/` e `apps/api/test/perf/`, testes unitários `.spec.ts` dentro dos próprios módulos, testes `.test.tsx` em `apps/web/src/`, e uma suíte e2e em `production/e2e/` (21+ diretórios, não contados individualmente nesta varredura).
+Vitest 4.1.10. **150 arquivos** de teste (`find . -name '*.spec.ts' -o -name '*.test.tsx' ... | wc -l`, excluindo a árvore de validação do Gate E, então existente), **652 blocos** `describe`/`it` (`grep -rc 'describe\|it(' apps/api/test`). Estrutura de `apps/api/test/integration/`: inclui testes de segurança nomeados por achado (`calendar-events-idor`, `documents-path-traversal`, `tenant-isolation`, `security-headers`) — cruzar com `06-LICOES.md`. Há também `apps/api/test/migrations/` e `apps/api/test/perf/`, testes unitários `.spec.ts` dentro dos próprios módulos, testes `.test.tsx` em `apps/web/src/`, e uma suíte e2e em `production/e2e/` (21+ diretórios, não contados individualmente nesta varredura).
 
 ## 9. Pendências técnicas no código
 

@@ -52,7 +52,7 @@ Saída esperada: `324`. Se divergir, `01-ARQUITETURA.md` §3 está desatualizado
 ## Suíte de teste existe e está no lugar declarado
 
 ```bash
-ssh sakae@192.168.3.110 'cd /home/sakae/projects/cmcrm/production && find . -path "./prototype" -prune -o -name "*.spec.ts" -type f -print | wc -l'
+ssh sakae@192.168.3.110 'cd /home/sakae/projects/cmcrm/production && find . -name "*.spec.ts" -type f -print | wc -l'
 ```
 Saída esperada: `150` (contagem de arquivo `.spec.ts`, sem contar `.test.tsx` do web nem a suíte e2e separadamente — ver `01-ARQUITETURA.md` §8 para o total combinado).
 

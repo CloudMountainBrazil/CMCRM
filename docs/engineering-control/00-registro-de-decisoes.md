@@ -4,13 +4,13 @@ Formato: ID, data, decisão, motivo, responsável, alternativas avaliadas.
 
 ---
 
-### D1 — Escopo real é `production/`, não `prototype/`
+### D1 — Escopo real é `production/`, não a árvore de validação do Gate E
 **Data:** 2026-08-10 · **Responsável:** Orquestrador Principal (Conversa 0)
 
-O alvo de todas as 6 fases é `production/` (código Gate F, real). `prototype/` (Gate D) é
+O alvo de todas as 6 fases é `production/` (código Gate F, real). A árvore de validação do Gate E (Gate D) é
 código descartável e fica **fora de escopo** de lint, testes, SAST/SCA, threat modeling e
 observabilidade — exceto onde `production/` tiver dependência real confirmada nele (hoje:
-`design-system` ainda mora em `prototype/packages/`). Cada fase deve confirmar essa
+`design-system` ainda morava na árvore de validação do Gate E). Cada fase deve confirmar essa
 dependência no início da execução e tratá-la como achado de arquitetura (candidato a mover
 para `production/packages`), não silenciar.
 

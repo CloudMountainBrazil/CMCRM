@@ -7,7 +7,7 @@ Coletado por inspeção somente leitura em `cmcrm-dev-01` (192.168.3.197), repos
 
 - `docs/` — 14 documentos normativos `CMCRM_00_*.md` a `CMCRM_13_*.md` (próximo número livre: `14`).
 - `design/` — artefatos de design/paineis Artifact.
-- `prototype/` — Gate D, protótipo navegável com dados mockados (MSW). **Código descartável,
+- (removida em 08/10/2026) a árvore descartável de validação do Gate E — Gate D, protótipo navegável com dados mockados (MSW). **Código descartável,
   fora do escopo do programa**, exceto onde `production/` ainda referencia pacotes dele
   (ex. `design-system`, a confirmar no início da Fase 1).
 - `production/` — Gate F, código real. **É o alvo de todas as 6 fases.** Contém:
@@ -18,7 +18,7 @@ Coletado por inspeção somente leitura em `cmcrm-dev-01` (192.168.3.197), repos
   - `e2e/tests/` — 22 specs Playwright (+1 novo não commitado do Copiloto).
   - `infra/dedicated/` — `Dockerfile.api` / `Dockerfile.web` / `Dockerfile.worker` +
     `docker-compose.yml` do modelo de deploy "instalação dedicada". Contexto de build =
-    raiz do repo (por causa da dependência em `prototype/packages/design-system`).
+    raiz do repo (por causa da dependência no design system, antes da promoção).
 - `infra/keycloak/`, `infra/temporal/` — docker-compose de orquestração de dependências de dev.
 - `prompts/`, `artifacts/` na raiz — **não existem ainda**; criados por este programa.
 
@@ -29,7 +29,7 @@ Coletado por inspeção somente leitura em `cmcrm-dev-01` (192.168.3.197), repos
 | Backend | NestJS + Fastify + Kysely (query builder, não ORM completo) |
 | Jobs assíncronos | Temporal (worker dedicado em `infra/temporal`) |
 | Frontend | Vite + React 19.2 + TanStack Router |
-| Design system | Storybook, compartilhado (hoje ainda em `prototype/packages/`) |
+| Design system | Storybook, compartilhado (então ainda na árvore de validação do Gate E) |
 | Banco | PostgreSQL, RLS multi-tenant por `organization_id` |
 | Auth | Keycloak (OIDC) |
 | Testes | Playwright (e2e apenas — 22 specs) |

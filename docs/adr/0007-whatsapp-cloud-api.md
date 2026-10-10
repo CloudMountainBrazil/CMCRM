@@ -10,7 +10,7 @@
 
 Primeiro spike do Grupo 3 — Integrações externas. Diferencial competitivo explícito sobre o TwentyCRM (que não tem WhatsApp nativo). O modelo híbrido de números (número de equipe compartilhado + número pessoal por vendedor) já foi fechado no Gate C e está registrado no doc 01 §12.1 — **não reaberto por este ADR**, só implementado tecnicamente.
 
-Protótipo de validação isolado em `prototype/packages/spike-07-whatsapp` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–6). Depende de `spike-05-ai-runtime` como dependência de workspace (`workspace:*`, mesmo padrão já usado por `spike-06-mcp` → `spike-05-ai-runtime`) para reaproveitar, sem reescrever, o `AgentRuntime`, o `ToolRegistry`, a tool `requestHandoffToHuman` e `sanitizeObjectForLog`.
+Protótipo de validação isolado em `packages/spike-07-whatsapp` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–6). Depende de `spike-05-ai-runtime` como dependência de workspace (`workspace:*`, mesmo padrão já usado por `spike-06-mcp` → `spike-05-ai-runtime`) para reaproveitar, sem reescrever, o `AgentRuntime`, o `ToolRegistry`, a tool `requestHandoffToHuman` e `sanitizeObjectForLog`.
 
 ## 2. Critérios avaliados (doc 09 §3 + doc 06 §22, Spike 07)
 
@@ -64,7 +64,7 @@ Modelado como política nativa do Temporal (`src/workflows/workflows.ts`, `proxy
 
 ## 7. Consequências
 
-- O scaffold em `prototype/packages/spike-07-whatsapp` (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
+- O scaffold no spike de WhatsApp do Gate E (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
 - Débito técnico documentado, não bloqueante: nenhuma prova real de Embedded Signup, webhook end-to-end, envio/recebimento de mensagem, status ou retry contra falha real da Cloud API foi feita — a lacuna concreta é exclusivamente falta de credencial, não uma decisão de arquitetura em aberto.
 - A adição do `meta_developer_tools` MCP (§3) fica registrada como ferramenta de apoio operacional para quando a conexão OAuth for concluída — não é parte da arquitetura de produção do CMCRM, só uma ferramenta de trabalho deste agente/sessão.
 - Painel de Integrações do CMCRM (`design/gate-e-painel-spikes.html` e `/app/admin/integrations/whatsapp` no protótipo Gate D) ganhou um formulário de cadastro simulado para as credenciais técnicas (App ID, App Secret, token, Configuration ID, verify token, URL do webhook) — não persiste nada real, é só o cadastro do protótipo Fase 11.
@@ -83,7 +83,7 @@ Modelado como política nativa do Temporal (`src/workflows/workflows.ts`, `proxy
 
 Quando o lote de testes for executado (retomada deste spike especificamente):
 
-1. Proprietário do produto provisiona o Meta App de teste (App ID/Secret, token de System User permanente, Configuration ID de Embedded Signup) e decide o túnel HTTPS (ngrok/Cloudflare Tunnel) — roteiro completo em `prototype/packages/spike-07-whatsapp/README.md`.
+1. Proprietário do produto provisiona o Meta App de teste (App ID/Secret, token de System User permanente, Configuration ID de Embedded Signup) e decide o túnel HTTPS (ngrok/Cloudflare Tunnel) — roteiro completo no README do spike de WhatsApp do Gate E.
 2. Preencher `.env` a partir de `.env.example`.
 3. Rodar, nesta ordem: `prove:number-status` → `prove:send-template` → subir `webhook:serve` atrás do túnel e cadastrar a URL/verify token no Meta App Dashboard → enviar mensagem real de um número de teste para confirmar o webhook → `prove:media` → `start:retry-workflow`/`check:retry-workflow` (com `pnpm worker` rodando).
 4. Atualizar este ADR com os resultados reais (status → "aceito") e marcar o Spike 7 como concluído (não mais "adiado") em `design/gate-e-painel-spikes.html`.

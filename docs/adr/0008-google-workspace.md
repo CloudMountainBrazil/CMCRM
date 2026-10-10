@@ -10,7 +10,7 @@
 
 Segundo spike do Grupo 3 — Integrações externas. Doc 07 §2.19 (gap analysis TwentyCRM, 04/08/2026) já fechou a profundidade da integração: **inbox completo via IMAP/SMTP (não só agenda/reuniões), nos moldes do TwentyCRM** — decisão **não reaberta por este ADR**, só implementada e refinada tecnicamente (ver §8 sobre a escolha real de transporte). O mesmo parágrafo já antecipava que este é "o spike de integração mais pesado dos cinco" por forçar, durante o próprio spike, a decisão de retenção/criptografia de e-mail — cumprida em §6.
 
-Protótipo de validação isolado em `prototype/packages/spike-08-google-workspace` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–7). Sem dependência de workspace de outro spike (diferente do Spike 7, que depende de `spike-05-ai-runtime` para handoff — este spike não tem critério de IA/handoff no doc 06 §22).
+Protótipo de validação isolado em `packages/spike-08-google-workspace` (não é o backend de produção do Gate F, mesmo padrão dos Spikes 2–7). Sem dependência de workspace de outro spike (diferente do Spike 7, que depende de `spike-05-ai-runtime` para handoff — este spike não tem critério de IA/handoff no doc 06 §22).
 
 ## 2. Critérios avaliados (doc 09 §3 + doc 06 §22, Spike 05)
 
@@ -104,7 +104,7 @@ A decisão do doc 07 §2.19 usa a expressão "IMAP/SMTP" para descrever a PROFUN
 
 ## 9. Consequências
 
-- O scaffold em `prototype/packages/spike-08-google-workspace` (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
+- O scaffold no spike de Google Workspace do Gate E (README.md) é o contrato de referência para quem retomar este spike: qual script prova qual critério, o que já roda hoje e o que precisa de credencial.
 - Débito técnico documentado, não bloqueante: nenhuma prova real de OAuth end-to-end, watch/Pub-Sub/webhook contra a infraestrutura real do Google, `history.list` real, ou renovação real foi feita — a lacuna é exclusivamente falta de credencial, não uma decisão de arquitetura em aberto.
 - A decisão de retenção/criptografia de e-mail (§6) está fechada e implementada como motor de decisão testável — pronta para ser ligada ao cliente OpenAPI do CMSaaS (Spike 11) quando esse existir, sem retrabalho de lógica.
 - Painel de Integrações do CMCRM ainda não tem um formulário de cadastro simulado para Google Workspace (diferente do WhatsApp no Spike 7) — registrado como pendência de UI do protótipo Fase 11, não bloqueia este spike técnico.
@@ -123,7 +123,7 @@ A decisão do doc 07 §2.19 usa a expressão "IMAP/SMTP" para descrever a PROFUN
 
 Quando o lote de testes for executado (retomada deste spike especificamente):
 
-1. Proprietário do produto provisiona o projeto Google Cloud (OAuth Client, Gmail API + Calendar API habilitadas, tópico Pub/Sub com `gmail-api-push@system.gserviceaccount.com` autorizado, assinatura push com OIDC) e decide o túnel HTTPS — roteiro completo em `prototype/packages/spike-08-google-workspace/README.md`.
+1. Proprietário do produto provisiona o projeto Google Cloud (OAuth Client, Gmail API + Calendar API habilitadas, tópico Pub/Sub com `gmail-api-push@system.gserviceaccount.com` autorizado, assinatura push com OIDC) e decide o túnel HTTPS — roteiro completo no README do spike de Google Workspace do Gate E.
 2. Preencher `.env` a partir de `.env.example`.
 3. Rodar, nesta ordem: `prove:oauth-url` → completar consentimento manual → `prove:oauth-token-exchange <code>` (obtém o refresh token) → `prove:gmail-watch` → `prove:calendar-watch` → subir `pubsub:serve` atrás do túnel e cadastrar a URL na assinatura push/no canal do Calendar → `start:watch-renewal-workflow`/`check:watch-renewal-workflow` (com `pnpm worker` rodando).
 4. Atualizar este ADR com os resultados reais (status → "aceito") e marcar o Spike 8 como concluído (não mais "adiado") em `design/gate-e-painel-spikes.html`.

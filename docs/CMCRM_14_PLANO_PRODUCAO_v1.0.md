@@ -38,7 +38,7 @@ nova**. O §6 traz o prompt de abertura de cada fase.
 - Host: `cmcrm-dev-01` (192.168.3.197), usuário `sakae`, chave `openai_ops_ed25519`
 - Repo: `~/projects/cmcrm` — subprojeto ativo `production/`
 - Branch base: `master` (HEAD na abertura: `b3c6f8a`)
-- Design system: `prototype/packages/design-system` (workspace glob, **nunca copiar**)
+- Design system: antes da promoção (workspace glob, **nunca copiar**)
 - Stack: NestJS/Fastify + React/Vite + PostgreSQL (RLS) + Temporal + Keycloak + Kysely
 
 ---
@@ -1566,7 +1566,7 @@ contexto comum (§6.1) e o ritual de fechamento (§6.2), que a própria conversa
 - Repo: `~/projects/cmcrm` — código em `production/`, docs em `docs/`
 - Branch: `master`, upstream `origin/master`
 - Remote: `github-cmcrm:ASFKM/CMCRM.git` (alias SSH — **push funciona a partir do dev-01**)
-- Design system: `prototype/packages/design-system` (workspace glob, **NUNCA copiar**)
+- Design system: antes da promoção (workspace glob, **NUNCA copiar**)
 - Ative o Serena apontando para o caminho correto antes da primeira edição
 
 ⚠ **Assimetria de GitHub, verificada em 12/08** — economiza tempo em toda fase:

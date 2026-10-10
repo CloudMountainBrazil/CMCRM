@@ -18,7 +18,7 @@
    nome da regra/CVE). Casos conhecidos de ruído neste repositório: qualquer coisa dentro de
    `usr/local/lib/node_modules/npm/**` ou `root/.cache/node/corepack/**` numa imagem
    (ferramenta de build empacotada, não app — ver CMCRM-P5-005); qualquer "secret" dentro de
-   `node_modules`/pnpm store de terceiro sem ser em `production/`/`prototype/` próprio (ver
+   `node_modules`/pnpm store de terceiro sem ser em `production/` ou na validação do Gate E próprios (ver
    CMCRM-P5-002 — checar sempre o conteúdo real do arquivo antes de descartar OU de tratar
    como real).
 2. **Atribuir severidade** usando a Convenção de Severidade de

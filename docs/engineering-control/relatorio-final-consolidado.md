@@ -233,7 +233,7 @@ corrigida com prova real ou triada explicitamente — nenhum descartado silencio
 8. **Baixa —** 22 das 23 funções de alta complexidade cognitiva sem teste de proteção
    (pior caso `EmailQueueView.tsx`, 88/15) — só a de maior risco de negócio (aprovações por
    IA) recebeu proteção formal.
-9. **Baixa —** `design-system` continua em `prototype/packages/` em vez de
+9. **Baixa —** `design-system` continuava na árvore de validação do Gate E em vez de
    `production/packages/` (recomendação da Fase 1/`R8`, nunca executada — refatoração
    grande, decisão do dono do produto).
 10. **Baixa —** cobertura de teste fora dos módulos de alto risco permanece baixa (~14% de
