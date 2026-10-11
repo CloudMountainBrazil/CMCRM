@@ -60,8 +60,10 @@ A cor vai pelo token **semântico** `brand-action`, nunca por `bg-brand-600` lit
 ## E. Campo de formulário
 
 ```
-h-[38px] rounded-lg border border-border bg-surface
+h-[38px] rounded-lg border border-border-strong bg-surface
 ```
+
+border-border-strong, nao border-border: campo e componente de interface (WCAG 1.4.11, exige 3:1); border-border e so decoracao (cartao, divisor) e mede 1,29:1 claro / 1,32:1 escuro — ver tokens.css.
 
 Altura 38px — `--control-height-field` em `tokens.css`.
 

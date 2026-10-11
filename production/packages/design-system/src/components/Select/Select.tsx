@@ -55,7 +55,7 @@ export function Select({
            * padrão, não um efeito colateral: quem está digitando precisa ver onde digita.
            */
           "data-[placeholder]:text-text-muted focus:border-accent",
-          error ? "border-danger" : "border-border",
+          error ? "border-danger" : "border-border-strong",
           className,
         )}
       >

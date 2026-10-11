@@ -1,16 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import type { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
-  Badge,
-  type BadgeVariant,
-  Button,
-  DataTable,
-  EmptyState,
-  FilterBar,
-  PAGE_FRAME,
-  SkeletonStack,
-} from "design-system";
+  flexRender,
+  getCoreRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import { InlineError } from "../../shared/InlineError.js";
 import { mensagemDeCarregamento } from "../../shared/mensagens.js";
@@ -19,7 +16,34 @@ import { formatEventDateTime } from "../../shared/datetime.js";
 import { formatCount } from "../../shared/number.js";
 import { CreateLeadDialog } from "./CreateLeadDialog.js";
 
-const STATUS_VARIANT: Record<LeadStatus, BadgeVariant> = {
+/** Variante do selo local — mesma anatomia do `Badge` do pacote compartilhado, sem o import (Fase 3). */
+type BadgeTone = "success" | "warning" | "inactive";
+
+const badgeToneClasses: Record<BadgeTone, string> = {
+  success: "bg-success-bg text-success",
+  warning: "bg-warning-bg text-warning",
+  inactive: "bg-inactive-bg text-inactive",
+};
+
+const badgeDotClasses: Record<BadgeTone, string> = {
+  success: "bg-success",
+  warning: "bg-warning",
+  inactive: "bg-inactive",
+};
+
+/** Selo local — mesma anatomia (ponto + rótulo) do `Badge` do pacote compartilhado, sem o import. */
+function Badge({ variant, children }: { variant: BadgeTone; children: ReactNode }) {
+  return (
+    <span
+      className={`inline-flex h-[22px] items-center gap-1.5 rounded-full px-2.5 font-sans text-[11px] font-semibold ${badgeToneClasses[variant]}`}
+    >
+      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${badgeDotClasses[variant]}`} />
+      {children}
+    </span>
+  );
+}
+
+const STATUS_VARIANT: Record<LeadStatus, BadgeTone> = {
   novo: "warning",
   "em-qualificacao": "warning",
   qualificado: "success",
@@ -45,6 +69,9 @@ const STATUS_LABEL: Record<LeadStatus, string> = {
  * `GET /leads` não documenta um parâmetro `?q=` no contrato desta fase (diferente de
  * `/companies`/`/opportunities`) — a busca abaixo filtra em memória sobre a lista já
  * carregada, decisão local forçada pelo contrato real disponível, não um atalho evitável.
+ *
+ * Fase 3 do refactor de interface (doc VOCABULARIO-DE-CLASSES.md): classes Tailwind inline,
+ * sem o pacote compartilhado — mesma técnica já aplicada a `OpportunitiesPage.tsx` (tela-modelo).
  */
 export function LeadsPage() {
   const navigate = useNavigate();
@@ -160,48 +187,252 @@ export function LeadsPage() {
   });
 
   return (
-    <div className={PAGE_FRAME}>
-      <FilterBar
-        searchValue={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Buscar por contato, canal ou mensagem…"
-        searchLabel="Buscar leads"
-      />
+    <div className="flex w-full flex-col gap-3.5 px-4 py-6 lg:px-6 lg:py-8">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input
+            type="search"
+            aria-label="Buscar leads"
+            placeholder="Buscar por contato, canal ou mensagem…"
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="h-[38px] w-56 rounded-lg border border-border-strong bg-surface px-2.5 pl-7 font-sans text-sm text-text focus:border-accent"
+          />
+        </div>
+      </div>
 
       {loading ? (
         <div className="flex flex-col gap-3" aria-live="polite" aria-busy="true">
-          <SkeletonStack widths={["30%", "70%", "50%"]} />
+          <div className="flex max-w-[420px] flex-col gap-2.5">
+            <div className="skeleton-line" style={{ width: "30%" }} />
+            <div className="skeleton-line" style={{ width: "70%" }} />
+            <div className="skeleton-line" style={{ width: "50%" }} />
+          </div>
         </div>
       ) : erroDeCarregamento ? (
         <InlineError message={erroDeCarregamento} variant="banner" />
       ) : leads.length === 0 ? (
-        <EmptyState
-          title="Nenhum lead cadastrado ainda"
-          description="Leads aparecem aqui assim que forem criados ou recebidos por um canal integrado."
-          action={
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+          <h4 className="font-sans text-sm font-semibold text-text">
+            Nenhum lead cadastrado ainda
+          </h4>
+          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+            Leads aparecem aqui assim que forem criados ou recebidos por um canal integrado.
+          </p>
+          <div className="pt-1">
             <CreateLeadDialog onCreated={handleCreated} triggerLabel="Cadastrar primeiro lead" />
-          }
-        />
+          </div>
+        </div>
       ) : filteredLeads.length === 0 ? (
-        <EmptyState
-          title="Nenhum resultado para a busca"
-          description="Ajuste o termo buscado ou limpe a busca."
-          action={
-            <Button variant="secondary" onClick={() => setSearchQuery("")}>
+        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border bg-neutral-50 px-6 py-7">
+          <h4 className="font-sans text-sm font-semibold text-text">
+            Nenhum resultado para a busca
+          </h4>
+          <p className="max-w-[46ch] font-sans text-sm text-text-soft">
+            Ajuste o termo buscado ou limpe a busca.
+          </p>
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-surface px-3.5 text-sm font-semibold text-text hover:bg-neutral-100"
+            >
               Limpar busca
-            </Button>
-          }
-        />
+            </button>
+          </div>
+        </div>
       ) : (
-        <DataTable
-          columns={columns}
-          data={filteredLeads}
-          getRowId={(lead) => lead.id}
-          onRowClick={openLead}
-          pageSize={20}
-          caption="Leads"
-        />
+        <LeadTable columns={columns} rows={filteredLeads} onRowClick={openLead} />
       )}
     </div>
+  );
+}
+
+/**
+ * Reimplementação local da tabela do pacote compartilhado (`DataTable.tsx`), Fase 3 — mesma
+ * técnica de `OpportunityTable` em `OpportunitiesPage.tsx` (Fase 2-B): ordenação por coluna e
+ * paginação (mesmo `pageSize` que a página já passava, 20), sem `selectable`/alinhamento por
+ * coluna — esta tabela nunca usou seleção de linha nem coluna numérica à direita.
+ */
+function LeadTable({
+  columns,
+  rows,
+  onRowClick,
+}: {
+  columns: ColumnDef<LeadDto>[];
+  rows: LeadDto[];
+  onRowClick: (row: LeadDto) => void;
+}) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+
+  const table = useReactTable({
+    data: rows,
+    columns,
+    state: { sorting },
+    getRowId: (row) => row.id,
+    onSortingChange: setSorting,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    initialState: { pagination: { pageSize: 20 } },
+  });
+
+  const tableRows = table.getRowModel().rows;
+  const { pageIndex, pageSize: currentPageSize } = table.getState().pagination;
+  const total = table.getFilteredRowModel().rows.length;
+  const firstRow = total === 0 ? 0 : pageIndex * currentPageSize + 1;
+  const lastRow = Math.min(total, (pageIndex + 1) * currentPageSize);
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">
+        <table className="w-full border-collapse font-sans text-sm">
+          <caption className="sr-only">Leads</caption>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const sortState = header.column.getIsSorted();
+                  /*
+                   * doc 19 Fase 7: coluna SEM rótulo não é ordenável — nenhuma coluna desta
+                   * tabela está nesse caso hoje, mas a guarda é a mesma do `DataTable`
+                   * removido, não um atalho que assume "aqui sempre tem nome".
+                   */
+                  const rotuloDoCabecalho = header.column.columnDef.header;
+                  const cabecalhoTemNome =
+                    typeof rotuloDoCabecalho === "string" ? rotuloDoCabecalho.trim() !== "" : true;
+                  const canSort = header.column.getCanSort() && cabecalhoTemNome;
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        sortState === "asc"
+                          ? "ascending"
+                          : sortState === "desc"
+                            ? "descending"
+                            : "none"
+                      }
+                      className="h-9 whitespace-nowrap border-b border-border px-2.5 text-left text-[11px] font-mono font-semibold uppercase tracking-[0.05em] text-text-muted"
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          /*
+                           * doc 19 Fase 7: o alvo de toque é a altura do cabeçalho, não a
+                           * altura da palavra (mínimo 24px, WCAG 2.5.8). `-my` anula o vão
+                           * que o `h-9` do `<th>` já reserva, para o cabeçalho não crescer.
+                           */
+                          className="-my-2 inline-flex h-9 items-center gap-1 font-mono uppercase tracking-[0.05em] text-text-muted hover:text-text"
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <SortIcon direction={sortState} />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {tableRows.length === 0 ? (
+              <tr>
+                <td colSpan={columns.length} className="px-2.5 py-6 text-center text-text-muted">
+                  Nenhum registro encontrado.
+                </td>
+              </tr>
+            ) : (
+              tableRows.map((row) => (
+                // `role="row"` é o padrão implícito de `<tr>` — não sobrescrever para "button"
+                // (bug real encontrado na Fase 9, doc 08): invalida a cadeia ARIA que os `<td>`
+                // filhos precisam para expor `role="cell"`. `tabIndex`/`onClick`/`onKeyDown` já
+                // tornam a linha operável por teclado sem precisar de `role="button"`.
+                <tr
+                  key={row.id}
+                  tabIndex={0}
+                  aria-label={`Abrir detalhes da linha ${row.index + 1}`}
+                  className="cursor-pointer border-b border-border last:border-b-0 hover:bg-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:-outline-offset-2"
+                  onClick={() => onRowClick(row.original)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onRowClick(row.original);
+                    }
+                  }}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id} className="h-9 px-2.5 text-text">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      {total > currentPageSize ? (
+        <div className="flex items-center justify-between font-sans text-[11px] text-text-muted">
+          <span>
+            {firstRow}–{lastRow} de {total}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => table.previousPage()}
+              disabled={!table.getCanPreviousPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              onClick={() => table.nextPage()}
+              disabled={!table.getCanNextPage()}
+              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs font-semibold text-text hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Próxima
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SortIcon({ direction }: { direction: false | "asc" | "desc" }) {
+  return (
+    <svg
+      width="8"
+      height="10"
+      viewBox="0 0 8 10"
+      fill="none"
+      aria-hidden="true"
+      className="flex-shrink-0"
+    >
+      <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor" opacity={direction === "asc" ? 1 : 0.35} />
+      <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor" opacity={direction === "desc" ? 1 : 0.35} />
+    </svg>
+  );
+}
+
+function SearchIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 12 12"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <circle cx="5.2" cy="5.2" r="4" stroke="currentColor" strokeWidth="1.3" />
+      <path d="M8.2 8.2L11 11" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
   );
 }

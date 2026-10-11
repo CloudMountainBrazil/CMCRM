@@ -91,7 +91,7 @@ export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Che
           aria-hidden="true"
           className={cx(
             "relative z-[1] fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:1.5px] transition-colors",
-            isChecked ? "stroke-accent" : "stroke-border group-hover:stroke-accent",
+            isChecked ? "stroke-accent" : "stroke-border-strong group-hover:stroke-accent",
           )}
         >
           <path

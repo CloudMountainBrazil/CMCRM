@@ -165,7 +165,14 @@ export function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
          * cliques atrás dela.
          */}
         <div className="pointer-events-none fixed inset-x-0 top-[14vh] z-50 flex justify-center px-4">
+          {/*
+           * Fase 5 item (c), alinhamento com o produto irmão (CMSaaS, decisão do dono, 11/10):
+           * o Radix já marca o Content como role="dialog" por padrão, mas não marca
+           * aria-modal — os dois ficam explícitos aqui. Não mexe na função de busca.
+           */}
           <RadixDialog.Content
+            role="dialog"
+            aria-modal="true"
             aria-label="Busca e comandos"
             className="pointer-events-auto w-full max-w-[520px] overflow-hidden rounded-lg border border-border bg-surface shadow-ds-card outline-none"
           >
