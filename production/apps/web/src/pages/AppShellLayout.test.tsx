@@ -55,6 +55,28 @@ describe("PageHeader", () => {
     expect(screen.queryByRole("button", { name: "Nova oportunidade" })).not.toBeInTheDocument();
   });
 
+  /**
+   * Defeito medido no navegador (1850px, 11/10/2026): em `/app/pipeline` o subtítulo precisa
+   * de 825px e recebia só 672px, porque disputava a MESMA linha com as ações (`flex-shrink-0`
+   * nelas jogava todo o aperto no bloco do título). jsdom não calcula layout — não dá para
+   * medir o recorte real aqui —, então este teste prova o fato estrutural que garante a
+   * largura disponível: a linha que contém as ações (`.flex`, a mesma do `<h1>`) não é mais
+   * ancestral do subtítulo, que ganhou linha própria, fora da disputa.
+   */
+  it("subtítulo não compete com as ações pela mesma linha — usa a largura disponível antes de truncar", () => {
+    render(
+      <PageChromeProvider>
+        <PageHeader pageTitle="Pipeline" />
+        <TelaQuePublica actions={<button type="button">Nova oportunidade</button>} />
+      </PageChromeProvider>,
+    );
+    const subtitulo = screen.getByText("12 oportunidades abertas");
+    const acao = screen.getByRole("button", { name: "Nova oportunidade" });
+    const linhaDasAcoes = acao.closest(".flex");
+    expect(linhaDasAcoes).not.toBeNull();
+    expect(linhaDasAcoes?.contains(subtitulo)).toBe(false);
+  });
+
   it("título publicado pela tela prevalece sobre o rótulo de navegação", () => {
     function TelaQuePublicaTitulo() {
       usePageChrome({ title: "Usuários" });

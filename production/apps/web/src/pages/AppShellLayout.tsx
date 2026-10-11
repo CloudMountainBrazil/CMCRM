@@ -60,18 +60,26 @@ import { useShellData } from "../shell/useSession.js";
  * Exportada (Fase 5, item c) só para o teste próprio da casca chegar nela sem montar as 25
  * rotas do AppShellLayout — continua instanciada UMA vez, aqui mesmo, dentro do mesmo
  * PageChromeProvider; exportar não muda onde ela vive.
+ *
+ * Subtítulo em linha própria (defeito medido no navegador, 1850px, 11/10/2026): título e
+ * ações ficam juntos na primeira linha (o `<h1>` cresce com `flex-1` para empurrar as ações à
+ * direita, sem `ml-auto`); o subtítulo desce para a linha de baixo, fora do `flex` que disputa
+ * espaço com as ações. Antes, o subtítulo brigava pela mesma largura que as ações — `flex-
+ * shrink-0` nelas jogava todo o aperto no bloco do título, truncando a frase bem antes do fim
+ * (672px de 825px necessários em `/app/pipeline`). Na linha própria ele recebe a largura cheia
+ * do cabeçalho, e só trunca se nem isso bastar.
  */
 export function PageHeader({ pageTitle }: { pageTitle: string }) {
   const { title, subtitle, actions } = usePageChromeValue();
   return (
-    <div className="flex items-center gap-3 px-4 pt-4 lg:px-6">
-      <div className="flex min-w-0 flex-col">
-        <h1 className="truncate font-sans text-xl font-semibold text-text">{title ?? pageTitle}</h1>
-        {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}
+    <div className="px-4 pt-4 lg:px-6">
+      <div className="flex items-center gap-3">
+        <h1 className="min-w-0 flex-1 truncate font-sans text-xl font-semibold text-text">
+          {title ?? pageTitle}
+        </h1>
+        {actions ? <div className="flex flex-shrink-0 items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? (
-        <div className="ml-auto flex flex-shrink-0 items-center gap-2">{actions}</div>
-      ) : null}
+      {subtitle ? <p className="truncate font-sans text-sm text-text-muted">{subtitle}</p> : null}
     </div>
   );
 }
