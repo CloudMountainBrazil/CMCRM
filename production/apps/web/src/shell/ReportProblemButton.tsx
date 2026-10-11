@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, Field, Textarea } from "design-system";
+import { Button, Dialog, Field, Textarea } from "./ui.js";
 import { InlineError } from "../shared/InlineError.js";
 import { ApiError } from "../api/client.js";
 import { reportProblem } from "../api/report-problem.js";

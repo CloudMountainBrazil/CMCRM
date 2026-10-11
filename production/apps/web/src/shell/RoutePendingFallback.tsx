@@ -1,4 +1,4 @@
-import { SkeletonStack } from "design-system";
+import { SkeletonStack } from "./ui.js";
 
 /**
  * Doc 18 §2 Fase 2, item 6: código-fonte de cada rota agora carrega via `import()`

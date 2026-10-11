@@ -1,6 +1,6 @@
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { Link } from "@tanstack/react-router";
-import { Button, EmptyState } from "design-system";
+import { Button, EmptyState } from "./ui.js";
 import { ApiError } from "../api/client.js";
 
 /**
