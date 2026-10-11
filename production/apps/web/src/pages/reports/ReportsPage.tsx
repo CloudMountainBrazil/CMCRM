@@ -31,7 +31,7 @@ import {
   SkeletonStack,
   StatTile,
   Tabs,
-} from "design-system";
+} from "./ui.js";
 import { usePageChrome } from "../../shell/PageChromeContext.js";
 import {
   getClosingMetrics,

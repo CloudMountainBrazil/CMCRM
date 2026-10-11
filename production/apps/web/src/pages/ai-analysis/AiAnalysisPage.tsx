@@ -14,7 +14,7 @@ import {
   Select,
   SkeletonStack,
   Textarea,
-} from "design-system";
+} from "../reports/ui.js";
 import {
   type AiReportBlock,
   type AnalysisScheduleDto,
