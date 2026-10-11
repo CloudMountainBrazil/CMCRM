@@ -439,7 +439,7 @@ export function EventManager({
             />
           </div>
 
-          <div className="hidden items-center gap-1 rounded-ds border border-border bg-surface p-1 sm:flex">
+          <div className="hidden items-center gap-1 rounded-ds border border-border-strong bg-surface p-1 sm:flex">
             {(
               [
                 { value: "month", label: "Mês", icon: <CalendarViewIcon /> },
@@ -706,7 +706,7 @@ export function EventManager({
                       "rounded-full border px-2.5 py-1 font-sans text-[11px] font-semibold transition-colors",
                       isSelected
                         ? "border-transparent bg-accent text-accent-contrast"
-                        : "border-border bg-surface text-text-soft hover:bg-neutral-100",
+                        : "border-border-strong bg-surface text-text-soft hover:bg-neutral-100",
                     )}
                   >
                     {tag}
