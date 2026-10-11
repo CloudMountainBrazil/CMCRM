@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Tabs as RadixTabs } from "radix-ui";
 import {
   Activity,
@@ -183,13 +183,23 @@ interface TabItem {
 /**
  * Abas locais — `radix-ui` direto (mesma técnica já usada por `InfoPopover` nesta pasta), sem o
  * `Tabs` do pacote compartilhado e sem a camada de animação (`motion/react`), que não é
- * dependência direta de `apps/web`. Mesmo contrato de antes: só `ariaLabel`+`items`, não
- * controlado — nenhuma tela desta página passava `value`/`onValueChange`.
+ * dependência direta de `apps/web`. Decisão do dono em 11/10 (D.. aba endereçável por `?tab=`):
+ * passou a ser controlado por `value`/`onValueChange` — quem decide a aba ativa é
+ * `OpportunityDetailPage`, não mais um `useState` interno aqui.
  */
-function Tabs({ items, ariaLabel }: { items: TabItem[]; ariaLabel: string }) {
-  const [active, setActive] = useState<string | undefined>(() => items[0]?.value);
+function Tabs({
+  items,
+  ariaLabel,
+  value,
+  onValueChange,
+}: {
+  items: TabItem[];
+  ariaLabel: string;
+  value: string;
+  onValueChange: (value: string) => void;
+}) {
   return (
-    <RadixTabs.Root value={active} onValueChange={setActive}>
+    <RadixTabs.Root value={value} onValueChange={onValueChange}>
       <RadixTabs.List
         aria-label={ariaLabel}
         className="flex flex-shrink-0 gap-1 overflow-x-auto rounded-full bg-mist p-1"
@@ -842,10 +852,63 @@ function HistoryTab({
  * (divergência real contra o protótipo, que sempre teve essa aba) — adicionada usando
  * `listMeetings({opportunityId})`, já real desde o Gate F, só nunca consumida aqui.
  */
+
+/**
+ * Valores aceitos em `?tab=` — mantenha em sincronia com os `items` do `<Tabs>` no fim do
+ * arquivo. Decisão do dono em 11/10: a nova tela de Propostas (`pages/proposals/ProposalsPage`)
+ * navega para aqui com `search: { tab: "propostas" }`, mesmo idioma de `?tab=` já usado por
+ * `routes/app/reports/index.tsx`. O primeiro valor é o padrão — sem o parâmetro (link antigo,
+ * ou link sem `tab` nenhum) continua abrindo exatamente a aba de hoje.
+ */
+const TAB_VALUES = [
+  "visao",
+  "stakeholders",
+  "atividades",
+  "comunicacoes",
+  "reunioes",
+  "produtos",
+  "propostas",
+  "documentos",
+  "presales",
+  "mensagens",
+  "historico",
+];
+/** `TAB_VALUES[0]` sem o `| undefined` do `noUncheckedIndexedAccess` (tsconfig.base.json). */
+const FIRST_TAB: string = TAB_VALUES[0] ?? "visao";
+
 export function OpportunityDetailPage() {
   const params = useParams({ strict: false }) as { opportunityId?: string };
   const navigate = useNavigate();
   const opportunityId = params.opportunityId;
+  const searchTab = useSearch({
+    from: "/app/opportunities/$opportunityId",
+    select: (search) => search.tab,
+  });
+  const resolvedSearchTab = TAB_VALUES.includes(searchTab ?? "") ? searchTab! : FIRST_TAB;
+  /**
+   * `activeTab` espelha a URL, mas não é lido direto dela: esta página (ao contrário de
+   * `ReportsPage`) é testada sem `RouterProvider` real, então um clique precisa trocar de aba
+   * já no mesmo render, sem depender do router re-renderizar com um `search` novo. Ajuste de
+   * estado durante a renderização (padrão oficial do React para "estado derivado de uma prop
+   * que mudou") em vez de `useEffect` — o lint da casa (`react-hooks/set-state-in-effect`)
+   * proíbe o `useEffect(() => setActiveTab(...), [searchTab])` que seria a forma óbvia disto.
+   */
+  const [activeTab, setActiveTab] = useState(resolvedSearchTab);
+  const [lastAppliedSearchTab, setLastAppliedSearchTab] = useState(resolvedSearchTab);
+  if (resolvedSearchTab !== lastAppliedSearchTab) {
+    setLastAppliedSearchTab(resolvedSearchTab);
+    setActiveTab(resolvedSearchTab);
+  }
+
+  function handleTabChange(next: string) {
+    setActiveTab(next);
+    void navigate({
+      to: "/app/opportunities/$opportunityId",
+      params: { opportunityId: opportunityId ?? "" },
+      search: next === FIRST_TAB ? {} : { tab: next },
+      replace: true,
+    });
+  }
 
   const [opportunity, setOpportunity] = useState<OpportunityListItemDto | null>(null);
   const [stages, setStages] = useState<PipelineStageDto[]>([]);
@@ -1116,6 +1179,8 @@ export function OpportunityDetailPage() {
 
       <Tabs
         ariaLabel={`Abas de ${opportunity.name}`}
+        value={activeTab}
+        onValueChange={handleTabChange}
         items={[
           {
             value: "visao",
