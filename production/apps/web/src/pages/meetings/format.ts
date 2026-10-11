@@ -1,4 +1,4 @@
-import type { BadgeVariant } from "design-system";
+import type { BadgeVariant } from "./ui.js";
 import type { MeetingStatus } from "../../api/meetings.js";
 import { formatEventDateTime } from "../../shared/datetime.js";
 
